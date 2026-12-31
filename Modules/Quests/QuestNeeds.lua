@@ -66,7 +66,7 @@ function Q.NeedMissing(need, has)
         if name then return "a " .. name, sellers end
     end
     if need.item and not has.item(need.item) then
-        return (has.itemName and has.itemName(need.item)) or ("item " .. need.item), nil
+        return (has.itemName and has.itemName(need.item)) or ns.itemName.InStep(need.item), nil
     end
     return nil
 end

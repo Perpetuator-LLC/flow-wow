@@ -308,7 +308,7 @@ ns:Register("auctionRead", "experiments", {
     done = function(at)
         local s = store()
         for id, list in pairs(reading) do
-            local w = s.watch[id] or { name = A.ItemInfo and A.ItemInfo(id) or ("item " .. id), reads = {} }
+            local w = s.watch[id] or { name = A.ItemInfo and A.ItemInfo(id) or ns.itemName.Say(id), reads = {} }
             s.watch[id] = w
             w.reads[#w.reads + 1] = { t = at, levels = X.Levels(list) }
             capped(w.reads, X.KEEP_READS)
@@ -393,7 +393,7 @@ function X.WatchLines(id, w, coin)
             if i > 5 then break end
             shown[#shown + 1] = string.format("%d at %s (%d seller%s)", p.lv.q, coin(p.price), p.lv.sellers, p.lv.sellers == 1 and "" or "s")
         end
-        out[#out + 1] = string.format("  watching %s [%d]: %d read(s); at the last (%s): %s", tostring(w.name), id, #reads,
+        out[#out + 1] = string.format("  watching %s [%d]: %d read(s); at the last (%s): %s", tostring(ns.itemName.Late(w.name, id)), id, #reads,
             date("%d %b %H:%M", last.t), #shown > 0 and table.concat(shown, ", ") or "none listed")
     end
     for i = math.max(2, #reads - 5), #reads do
@@ -486,7 +486,7 @@ function X.VendorLines()
         local it = A.MerchantItem(i)
         if it then
             local name, _, _, _, _, _, _, _, _, _, sell = A.ItemInfo(it.id)
-            items[#items + 1] = { id = it.id, name = name or ("item " .. it.id), cost = it.price / math.max(1, it.stack or 1), stack = it.stack, sell = sell }
+            items[#items + 1] = { id = it.id, name = name or ns.itemName.Say(it.id), cost = it.price / math.max(1, it.stack or 1), stack = it.stack, sell = sell }
         end
     end
     local cands = X.Candidates(items, readsOf)
@@ -551,11 +551,11 @@ function X.Command(arg)
         local id, itemName = itemArg(rest)
         if not id then return "Flow doesn't know that item: shift-click it into the line." end
         if cmd == "watch" then
-            s.watch[id] = s.watch[id] or { name = itemName or ("item " .. id), reads = {} }
-            return "watching " .. tostring(itemName) .. "'s listings at each read of the auction house."
+            s.watch[id] = s.watch[id] or { name = itemName or ns.itemName.Say(id), reads = {} }
+            return "watching " .. ns.itemName.Late(itemName, id) .. "'s listings at each read of the auction house."
         end
         s.watch[id] = nil
-        return "not watching " .. tostring(itemName) .. " any more."
+        return "not watching " .. ns.itemName.Late(itemName, id) .. " any more."
     elseif cmd == "vendor" then
         return table.concat(X.VendorLines(), "\n")
     elseif cmd == "end" or cmd == "forget" then

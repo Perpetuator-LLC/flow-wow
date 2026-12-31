@@ -824,7 +824,7 @@ local function describe(s)
     if s.type == "clear" then return "clear target" end
     if not (s.spell or s.item) then return ns.stepPress.Text(s) end
     if s.spell then return "spell " .. s.spell .. " @" .. tostring(s.unit or "player") end
-    return "item " .. tostring(s.item) .. " slot " .. tostring(s.targetSlot) .. (s.unit and (" @" .. s.unit) or "")
+    return "item " .. tostring(s.item) .. " slot " .. tostring(s.targetSlot) .. (s.unit and (" @" .. s.unit) or "")   -- (not a name: what's compared)
 end
 
 local function setAction(s)

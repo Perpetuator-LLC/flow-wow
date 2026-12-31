@@ -133,7 +133,7 @@ end
 
 local function itemName(id)
     local s = ns:Get("itemSource", id)
-    return (s and s.name) or (A.ItemInfo and A.ItemInfo(id)) or ("item " .. id)
+    return (s and s.name) or (A.ItemInfo and A.ItemInfo(id)) or ns.itemName.Say(id, true)
 end
 H._itemName = itemName
 

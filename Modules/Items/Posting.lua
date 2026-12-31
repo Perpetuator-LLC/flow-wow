@@ -1750,7 +1750,7 @@ function P.Apply(why, list, skipped, unpriced)
         local row = byId[id]
         local live = row and P.Live(row) == "ok"
         if (was[id] ~= nil or wasReading[id]) and (live or not row) then
-            local words = P.RefreshWords(row and row.name or (ns.api.ItemInfo and ns.api.ItemInfo(id)) or ("item " .. id), was[id], row and row.each or nil, AH and AH.Money)
+            local words = P.RefreshWords(row and row.name or (ns.api.ItemInfo and ns.api.ItemInfo(id)) or ns.itemName.Diag(id), was[id], row and row.each or nil, AH and AH.Money)
             if words and BL and BL.Add then pcall(BL.Add, "post", words, id) end
         end
     end

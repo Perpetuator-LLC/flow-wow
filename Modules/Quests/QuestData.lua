@@ -1716,7 +1716,7 @@ function Q.ComingLines()
     for id, need in pairs(questItems) do
         local held = (need.refused or need.laterOut) and (tonumber(ns.api.Safe(ns.api.Count(id))) or 0) + (tonumber(ns.skillPlan.BankCount(id)) or 0) or 0
         if held > 0 then
-            list[#list + 1] = string.format("  %s x%d: %s", tostring(ns.api.ItemInfo(id) or ("item " .. id)), held,
+            list[#list + 1] = string.format("  %s x%d: %s", tostring(ns.api.ItemInfo(id) or ns.itemName.Diag(id)), held,
                 need.inLog and "a quest in your log keeps the number it asks for; one coming up is refused" or Q.ComingWords(need.refused, need.quest, need.level))
         end
     end

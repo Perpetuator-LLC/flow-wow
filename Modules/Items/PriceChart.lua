@@ -294,7 +294,7 @@ function PC.PriceTexts(prices)
 end
 local function nameOf(id)
     local name = (ns.api and ns.api.ItemInfo or GetItemInfo)(id)
-    return name or ("item " .. tostring(id))
+    return name or ns.itemName.Say(id)
 end
 
 
@@ -735,6 +735,7 @@ ns:Register("testAside", "price chart", {
     end,
 })
 function PC._Frame() return PC.frame end
+ns:Register("nameDraw", "price chart", function(ids) if PC.frame and PC.frame:IsShown() and ids[PC.item] then PC:Fill() end end)
 
 -- Alt + click on an item opens its chart (bags, chat links, the auction
 -- house: whatever hands the game a modified click on an item).

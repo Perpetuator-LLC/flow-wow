@@ -261,7 +261,7 @@ local function itemName(id)
 end
 
 local function nameOf(id)
-    return itemName(id) or ("item " .. tostring(id))
+    return itemName(id) or ns.itemName.Say(id)
 end
 
 -- An item named in a word: a link, or a bare ID. -> itemID or nil.

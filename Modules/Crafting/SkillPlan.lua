@@ -58,7 +58,7 @@ end
 local function src(id) return ns:Get("itemSource", id) end
 local function itemName(id)
     local s = src(id)
-    return (s and s.name) or (A.ItemInfo and A.ItemInfo(id)) or SP.NoNameYet(id)
+    return (s and s.name) or ns.itemName.InStep(id, true)
 end
 SP.ItemName = itemName   -- (HeldMats.lua)
 
@@ -1299,11 +1299,7 @@ end
 for _, ev in ipairs({ "PLAYER_EQUIPMENT_CHANGED", "PLAYER_LEVEL_UP", "PLAYER_SPECIALIZATION_CHANGED", "EQUIPMENT_SETS_CHANGED" }) do
     ns:On(ev, function() wipe(gainCache) end)
 end
--- (26.53.108) "Bank: take out 12 item 3685": the game hadn't loaded its name. The steps are gathered again when it comes.
-function SP.NoNameYet(id)
-    if gainCache[id] == nil then pendingItems[id] = true end   -- (false: the game said there's no such item)
-    return "item " .. id
-end
+
 -- The game answered about an item an upgrade check asked for. Loaded: re-plan
 -- with it. "No such item" (item IDs differ on Forever): it's not an upgrade.
 -- Asking again would only fail again, and each answer refreshed the whole

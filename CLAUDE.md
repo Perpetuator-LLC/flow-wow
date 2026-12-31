@@ -343,6 +343,8 @@ If anything is there, fix it before other work, even if nobody mentioned it:
 - Comments explain *why* and what the player sees, in plain English.
 - Player-facing text is short, plain and specific ("Loot Stringy Wolf Meat 9/66"), never
   jargon.
+- An item's name comes from `ns.itemName` (26.53.128, `Modules/Items/ItemName.lua`: `Say`, `InStep` in a step, `Diag` in the
+  diagnostics), never `"item " .. id`: the game loads names late. Lint refuses it.
 - **Where to send a problem** is always GitHub's issue forms, https://github.com/Perpetuator-LLC/flow-wow/issues/new/choose
   (`.github/ISSUE_TEMPLATE/`: a bug form, an idea form). In the game take it from `ns.report.ISSUES` (the link) or
   `ns.report.PLACE` (said shortly), never a second address; in the docs, link the forms. No email addresses and no

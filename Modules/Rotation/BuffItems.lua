@@ -262,7 +262,7 @@ function BI.FoodWhyText(foods, class, role, fed)
     local out = {}
     for _, it in ipairs(sorted) do
         local note = it == best and "" or (it.score == 0 and "; does nothing for you: never suggested" or "")
-        out[#out + 1] = string.format("%s%s (%s; score %s%s)", it == best and "*" or "", it.name or ("item " .. tostring(it.id)),
+        out[#out + 1] = string.format("%s%s (%s; score %s%s)", it == best and "*" or "", it.name or ns.itemName.Diag(it.id),
             gainText(it.gain), it.score and string.format("%.1f", it.score) or "unknown, counts a little", note)
     end
     return string.format("Well Fed food for %s %s (* = Flow's pick, after your buff spells and any healing up%s): %s",

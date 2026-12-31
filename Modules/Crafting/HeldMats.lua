@@ -369,9 +369,9 @@ function H.UseText(u, nameOf, money)
     end
     local can = string.format("can make %d", u.can or 0)
     local buy = {}
-    for _, id in ipairs(sortedIds(u.buy)) do buy[#buy + 1] = (nameOf and nameOf(id)) or ("item " .. tostring(id)) end
+    for _, id in ipairs(sortedIds(u.buy)) do buy[#buy + 1] = (nameOf and nameOf(id)) or ns.itemName.Diag(id) end
     if #buy > 0 then can = can .. " with " .. table.concat(buy, ", ") .. " from a vendor" end
-    if (u.can or 0) == 0 and u.lack then can = can .. " (no " .. ((nameOf and nameOf(u.lack)) or ("item " .. tostring(u.lack))) .. ")" end
+    if (u.can or 0) == 0 and u.lack then can = can .. " (no " .. ((nameOf and nameOf(u.lack)) or ns.itemName.Diag(u.lack)) .. ")" end
     return string.format("%s x%d [%s] %s", tostring(u.recipe), u.q or 1, table.concat(bits, ", "), can)
 end
 
@@ -488,7 +488,7 @@ end
 function H.Lines()
     local A, SP, RS, R = ns.api, ns.skillPlan, ns.recipeSources, ns.recipes
     local out = { "Flow: the materials you hold (bags and bank) and what your professions can do with them" }
-    local nameOf = function(id) return SP and SP.ItemName and SP.ItemName(id) or ("item " .. tostring(id)) end
+    local nameOf = function(id) return SP and SP.ItemName and SP.ItemName(id) or ns.itemName.Diag(id) end
     local money = ns.auction and ns.auction.Money or ns.Money
     -- The trainers' lists: without one, a recipe you haven't learned can't be judged.
     local lists = RS and RS.Lines and RS.Lines(ns.db and ns.db.recipeSources, time()) or {}

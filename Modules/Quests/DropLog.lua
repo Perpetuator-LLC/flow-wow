@@ -203,7 +203,7 @@ end
 function DL.Line(itemID, droppers)
     local t = DL.Tally(log(), itemID, droppers, not DL.Counts(itemID))
     if not t then return nil end
-    local name = (ns.api and ns.api.ItemInfo and ns.api.ItemInfo(itemID)) or ("item " .. tostring(itemID))
+    local name = (ns.api and ns.api.ItemInfo and ns.api.ItemInfo(itemID)) or ns.itemName.InStep(itemID)
     local who = #droppers == 1 and (droppers[1] .. "s") or "of them"
     return DL.Words(t, who, name)
 end
@@ -347,7 +347,7 @@ function DL.Lines()
     for i = 1, math.min(8, #names) do
         local e = store[names[i]]
         if (e.a or 0) + (e.s or 0) == 0 then break end
-        for _, l in ipairs(DL.TipLines(e, { name = function(id) return A.ItemInfo(id) or ("item " .. id) end })) do out[#out + 1] = "    " .. names[i] .. ": " .. l end
+        for _, l in ipairs(DL.TipLines(e, { name = function(id) return A.ItemInfo(id) or ns.itemName.Diag(id) end })) do out[#out + 1] = "    " .. names[i] .. ": " .. l end
     end
     return out
 end

@@ -622,7 +622,7 @@ function K.Lines()
         if list then
             n = n + 1
             local left = K.Left(g)
-            out[#out + 1] = string.format("  for %s%s:", g.loot or A.ItemInfo(g.item) or g.target or ("item " .. g.item), left and string.format(" (%d to go)", left) or "")
+            out[#out + 1] = string.format("  for %s%s:", g.loot or A.ItemInfo(g.item) or g.target or ns.itemName.Diag(g.item), left and string.format(" (%d to go)", left) or "")
             for _, l in ipairs(ns.dropTip.ListLines(list)) do out[#out + 1] = "  " .. l end
             local line = K.StepLine(list, left)
             if line then out[#out + 1] = "    on the step: " .. line end

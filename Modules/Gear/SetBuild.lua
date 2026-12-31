@@ -323,7 +323,7 @@ function SB.Run(jobs, each, finished)
             res.job = job
             run.results[i] = res
             local on = {}
-            for n, w in ipairs(res.on) do on[n] = tostring(w.link):match("%[(.-)%]") or ("item " .. tostring(w.id)) end
+            for n, w in ipairs(res.on) do on[n] = tostring(w.link):match("%[(.-)%]") or ns.itemName.Diag(w.id) end
             run.rec = SB.Note({ at = time(), what = job.label, on = on, saved = res.ok and "saved" or ("not saved: " .. tostring(res.why)) })
             ns:Log("gear", SB.Text(run.rec, "build"))
             if each then each(res.ok, res.ok and job.text(res) or string.format("%s: %s.", job.keep or ("Your " .. job.label .. " set is as it was"), tostring(res.why)), job) end

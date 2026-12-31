@@ -138,7 +138,7 @@ ns:Register("need", "item", {
     met = function(id) return ns.api.Count(tonumber(id)) > 0 end,
     label = function(id)
         local name = ns.api.ItemInfo and ns.api.ItemInfo(tonumber(id))
-        return name or ("item " .. id)
+        return name or ns.itemName.InStep(id)
     end,
 })
 

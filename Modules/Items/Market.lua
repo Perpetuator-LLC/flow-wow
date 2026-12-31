@@ -156,7 +156,7 @@ function M.Lines(n, now)
         local mk = m[id]
         local d = mk and B.Demand(mk.d) or nil
         local st = PL and PL.Stats and PL.Stats(id, now, now - 30 * 86400) or nil
-        local name = (mk and mk.nm) or (st and st.name) or (ns.api.ItemInfo and ns.api.ItemInfo(id)) or ("item " .. id)
+        local name = (mk and mk.nm) or (st and st.name) or (ns.api.ItemInfo and ns.api.ItemInfo(id)) or ns.itemName.Diag(id)
         rows[#rows + 1] = { rate = d and d.perHour or -1, line = M.Line(name, mk, d, st, now) }
     end
     table.sort(rows, function(a, b) return a.rate > b.rate end)
@@ -302,7 +302,7 @@ function M.Gather(now)
             local ok, bags, bank = pcall(HC.Counts, id)
             if ok then have = (bags or 0) + (bank or 0) end
         end
-        rows[#rows + 1] = M.Row{ id = id, name = (mk and mk.nm) or (st and st.name) or name or ("item " .. id), have = have,
+        rows[#rows + 1] = M.Row{ id = id, name = (mk and mk.nm) or (st and st.name) or name or ns.itemName.Say(id), have = have,
             price = (book and book.p25) or (e and e.price) or nil, deep = (book and book.p25) and true or false,
             vendor = vendor, cut = cut, mk = mk, d = mk and B.Demand(mk.d) or nil, st = st, farm = farm[id] }
     end
@@ -448,3 +448,4 @@ function M.Page(parent)
     return M.frame
 end
 function M._Frame() return M.frame end
+ns:Register("nameDraw", "market", function() if M.frame and M.frame:IsVisible() then M.Fill() end end)

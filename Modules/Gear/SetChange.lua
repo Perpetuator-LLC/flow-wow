@@ -184,7 +184,7 @@ function SX.Name(p)
     local link = p and p.link
     if type(link) ~= "string" or not link:find("|h%[") then
         local ok, name, full = pcall(ns.api.ItemInfo, p and p.id)
-        link = ok and full or (ok and name) or ("item " .. tostring(p and p.id))
+        link = ok and full or (ok and name) or ns.itemName.Say(p and p.id)
     end
     local color, name = link:match("^(|c.-)|H"), link:match("%[(.-)%]")
     if not name then return link end

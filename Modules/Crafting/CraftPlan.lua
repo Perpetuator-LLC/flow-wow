@@ -80,7 +80,7 @@ function CP.StageLine(st, name, hint)
         local parts = {}
         for _, m in ipairs(st.mats) do
             local n = short and m.short or m.need
-            if n > 0 then parts[#parts + 1] = string.format("%d %s", n, tostring(name and name(m.id) or ("item " .. m.id))) end
+            if n > 0 then parts[#parts + 1] = string.format("%d %s", n, tostring(name and name(m.id) or ns.itemName.InStep(m.id, true))) end
         end
         return table.concat(parts, ", ")
     end
@@ -169,10 +169,8 @@ function CP.Plans()
     return CP.Order(plans)
 end
 
-local function itemName(id)
-    local ok, name = pcall(function() return ns.api.ItemInfo and ns.api.ItemInfo(id) end)
-    return ok and type(name) == "string" and name or ("item " .. id)
-end
+-- (26.53.128: "Buy 1 item 16113 at the auction house": it asked the game alone, while Flow's own guide has the name.)
+local function itemName(id) return ns.itemName.InStep(id, true) end
 
 -------------------------------------------------------------------------------
 -- What to buy for the next steps (0.35.474)
@@ -294,7 +292,7 @@ function CP.ShopLines(rows, name, money)
     if #(rows or {}) == 0 then return out, ids end
     out[#out + 1] = "|cff66ccffTo buy for the next steps|r  |cff999999(auction house, at the price Flow last saw)|r"
     for _, r in ipairs(rows) do
-        local what = string.format("%d %s", r.need, tostring(name and name(r.id) or ("item " .. r.id)))
+        local what = string.format("%d %s", r.need, tostring(name and name(r.id) or ns.itemName.InStep(r.id, true)))
         local forWhom = table.concat(r.profs or {}, ", ")
         if r.buy then
             out[#out + 1] = string.format("   |cff33e64dOn your route:|r %s for %s, about %s", what, forWhom, money(r.cost))
@@ -496,6 +494,10 @@ function CP:Toggle()
     CP:Show()
 end
 CP._Frame = function() return frame end
+ns:Register("nameDraw", "crafting plan", function()
+    CP.buys = { at = -100, goals = nil }   -- (its steps are made anew with the name)
+    if frame and frame:IsShown() then CP:Fill() end
+end)
 
 -- /flow craftplan: the window; "/flow craftplan print": the lines in chat.
 ns.commands.craftplan = function(arg)

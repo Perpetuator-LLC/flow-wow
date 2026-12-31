@@ -63,14 +63,8 @@ function BS.FieldOf(g)
     end
     return nil
 end
--- An item's name: the game's, else the quest data's, else its number.
-function BS.NameOf(id)
-    local ok, n = pcall(function() return A.ItemInfo and (A.ItemInfo(id)) end)
-    if ok and type(n) == "string" and n ~= "" then return n end
-    local Q = ns.quests
-    local okQ, item = pcall(function() return Q and Q.QuestieGet and Q:QuestieGet("GetItem", id) end)
-    return okQ and type(item) == "table" and item.name or ("item " .. tostring(id))
-end
+-- An item's name as a step says it, behind its number (Items/ItemName.lua).
+function BS.NameOf(id) return ns.itemName.InStep(id, true) end
 
 -- Pure: does a step look like a purchase though it says nothing of what it buys? For the checks only: nothing
 -- is bought or listed by this guess. (A quest's own objective or a party member's step may start with "Buy".)
@@ -99,7 +93,7 @@ function BS.Merge(goals, extraOf, from)
             if g.key then seen[g.key] = true end
             local it = byId[f.item]
             if not it then
-                it = { id = f.item, name = f.name or ("item " .. f.item), steps = {}, groups = {}, texts = {} }
+                it = { id = f.item, name = f.name or ns.itemName.InStep(f.item, true), steps = {}, groups = {}, texts = {} }
                 byId[f.item] = it
                 out[#out + 1] = it
             end

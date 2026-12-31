@@ -160,7 +160,7 @@ ns:Register("selfCheck", "banker.thrash", {
         local B = ns.banker
         if not (B and B.Thrash) then return {} end
         local out = {}
-        for _, id in ipairs(B.Thrash(B.TakeOut(true), B.List())) do out[#out + 1] = "item " .. tostring(id) end
+        for _, id in ipairs(B.Thrash(B.TakeOut(true), B.List())) do out[#out + 1] = ns.itemName.Diag(id) end
         return out
     end,
 })

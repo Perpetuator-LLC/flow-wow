@@ -111,7 +111,7 @@ function CB.Where(rows, nameOf)
     local parts = {}
     for _, r in ipairs(rows or {}) do
         if (r.bank or 0) > 0 then
-            local name = (nameOf and nameOf(r.id)) or ("item " .. tostring(r.id))
+            local name = (nameOf and nameOf(r.id)) or ns.itemName.InStep(r.id, true)
             if (r.bags or 0) == 0 and r.bank == r.need then
                 parts[#parts + 1] = r.need == 1 and string.format("the %s is in your bank", name)
                     or string.format("the %d %s are in your bank", r.need, name)
@@ -145,7 +145,7 @@ function CB.Step(g, rows, bank, nameOf)
     for _, r in ipairs(rows) do
         if r.bank > 0 then
             fetch[r.id] = r.bank
-            words[#words + 1] = string.format("%d %s", r.bank, (nameOf and nameOf(r.id)) or ("item " .. tostring(r.id)))
+            words[#words + 1] = string.format("%d %s", r.bank, (nameOf and nameOf(r.id)) or ns.itemName.InStep(r.id, true))
         end
     end
     local what = tostring(g.recipe or g.title or "the next step")
@@ -206,7 +206,7 @@ end
 function CB.Missing(rows, nameOf)
     local bits = {}
     for _, r in ipairs(rows) do
-        if r.short > 0 then bits[#bits + 1] = string.format("%d more %s", r.short, (nameOf and nameOf(r.id)) or ("item " .. tostring(r.id))) end
+        if r.short > 0 then bits[#bits + 1] = string.format("%d more %s", r.short, (nameOf and nameOf(r.id)) or ns.itemName.InStep(r.id, true)) end
     end
     return #bits > 0 and ("needs " .. table.concat(bits, " and ")) or nil
 end

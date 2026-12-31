@@ -885,7 +885,7 @@ function DB.Tip(row)
     local tip = ns.Tip(row, "ANCHOR_RIGHT")
     if row.item then
         local ok = pcall(tip.SetHyperlink, tip, row.item.link or ("item:" .. row.item.id))
-        if not ok then tip:AddLine("item " .. tostring(row.item.id)) end
+        if not ok then tip:AddLine(ns.itemName.Say(row.item.id)) end
         for _, l in ipairs(DB.TipLines(row.item, tipName())) do tip:AddLine(l, 0.4, 0.8, 1, true) end
     elseif row.isNote and row.boss then
         tip:AddLine(row.boss.name or "Boss")

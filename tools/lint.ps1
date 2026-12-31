@@ -100,6 +100,15 @@ foreach ($s in ($luaFiles | Where-Object { $_.FullName -notlike "*\Modules\Rotat
 }
 if ($binds -eq 0) { "every key is bound in one place" }
 
+# (26.53.128) An item without a name yet is never "item 16113" to the player: Modules\Items\ItemName.lua says it (ns.itemName).
+$itemNo = 0
+foreach ($s in ($luaFiles | Where-Object { $_.FullName -notlike "*\Modules\Items\ItemName.lua" -and $_.FullName -notlike "*\Modules\Tests*" } | Select-String -Pattern '^(?!\s*--)(?:(?!--).)*?["''](item |[^"'']* item )#?["'']\s*\.\.')) {
+    if ($s.Line -match 'not a name') { continue }   # (a signature, never shown: say so on the line)
+    "{0}:{1}: an item's number where its name belongs: use ns.itemName.Say(id), InStep(id) in a step, or Diag(id) in the diagnostics (Modules\Items\ItemName.lua): {2}" -f $s.Path.Substring($root.Length + 1), $s.LineNumber, $s.Line.Trim()
+    $itemNo = 1
+}
+if ($itemNo -eq 0) { "an item is always called by its name" }
+
 # A function defined twice in one file (function N:InArea ... function N:InArea):
 # the later one silently replaces the first, and every call meant for the
 # first gets the wrong arguments. It broke the map twice (ShowStop, 0.35.76;
@@ -419,5 +428,5 @@ if (-not $tocV -or $tocV -ne $logV) {
     $version = 1
 } else { "Flow.toc and CHANGELOG.md agree on the version" }
 
-if ($noval -ne 0 -or $selnum -ne 0 -or $safeor -ne 0 -or $version -ne 0 -or $ui -ne 0 -or $toplevel -ne 0 -or $andor -ne 0 -or $lua -ne 0 -or $tex -ne 0 -or $taint -ne 0 -or $asks -ne 0 -or $held -ne 0 -or $catches -ne 0 -or $binds -ne 0 -or $ownBars -ne 0 -or $dupes -ne 0 -or $closes -ne 0 -or $cmds -ne 0 -or $tables -ne 0 -or $untimed -ne 0) { "LINT FAILED: fix the lines above before committing."; exit 1 }
+if ($itemNo -ne 0 -or $noval -ne 0 -or $selnum -ne 0 -or $safeor -ne 0 -or $version -ne 0 -or $ui -ne 0 -or $toplevel -ne 0 -or $andor -ne 0 -or $lua -ne 0 -or $tex -ne 0 -or $taint -ne 0 -or $asks -ne 0 -or $held -ne 0 -or $catches -ne 0 -or $binds -ne 0 -or $ownBars -ne 0 -or $dupes -ne 0 -or $closes -ne 0 -or $cmds -ne 0 -or $tables -ne 0 -or $untimed -ne 0) { "LINT FAILED: fix the lines above before committing."; exit 1 }
 "lint OK"

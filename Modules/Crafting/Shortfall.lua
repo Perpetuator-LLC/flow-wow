@@ -210,7 +210,7 @@ end
 
 local function nameOf(id)
     local H = ns.craftHint
-    return (H and H._itemName and H._itemName(id)) or ("item " .. id)
+    return (H and H._itemName and H._itemName(id)) or ns.itemName.Say(id, true)
 end
 
 -- Who sells it. A "nobody" isn't kept: Questie's data may not have been ready when Flow

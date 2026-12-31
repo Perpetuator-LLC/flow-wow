@@ -460,7 +460,7 @@ local function questGoals(db, q, goals, opts)
                         for _, o in pairs(type(from and from.ObjectiveData) == "table" and from.ObjectiveData or {}) do
                             if o.Type == "item" and type(o.Id) == "number" then
                                 local it = call(db, "GetItem", o.Id)
-                                asks[#asks + 1] = { id = o.Id, name = it and it.name or ("item " .. o.Id) }
+                                asks[#asks + 1] = { id = o.Id, name = it and it.name or ns.itemName.InStep(o.Id) }
                             end
                         end
                         waitsFor = { id = offered, name = from and from.name or ("quest " .. offered), pickup = true, npc = offeredBy,

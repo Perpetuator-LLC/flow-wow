@@ -476,7 +476,7 @@ function G.Lines(d)
         G.lined = d   -- (the plan's lines, just after, go by the same: GoldPlan.lua)
     end
     local coin = ns.Money
-    local function name(id) return A.ItemInfo and (A.ItemInfo(id)) or ("item " .. id) end
+    local function name(id) return A.ItemInfo and (A.ItemInfo(id)) or ns.itemName.Diag(id) end
     local out = { "Flow: gold an hour, as Flow Auctions' Gold view has it" .. (d.whole and "" or " (where things live and grow: not all looked up in the time given)")
         .. (d.err and ("; failed: " .. d.err) or "") }
     out[2] = "  " .. (G.Headline(d, coin):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
@@ -615,7 +615,7 @@ function G.Paint(f, can)
     local has = {}
     for _, p in ipairs({ "Skinning", "Herbalism", "Mining" }) do has[p] = A.Skill(p) ~= nil end
     for i = 1, math.min(G.SHOWN, d and #d.mobs or 0) do G.Live(d.mobs[i]) end
-    local function name(id) return A.ItemInfo and (A.ItemInfo(id)) or ("item " .. id) end
+    local function name(id) return A.ItemInfo and (A.ItemInfo(id)) or ns.itemName.Say(id) end
     for _, col in ipairs(COLS) do
         local lines = G.ListOf(col.key, d, has, coin, name)
         for i, r in ipairs(b.cols[col.key].rows) do

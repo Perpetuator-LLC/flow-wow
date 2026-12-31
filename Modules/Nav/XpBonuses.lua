@@ -362,7 +362,7 @@ XB.BECAUSE = "\"Get my XP bonuses\" is on, and you're short of Well Fed food."  
 function XB.BuyGoal(choice, effect, points, names)
     if type(choice) ~= "table" or (choice.kind ~= "buy" and choice.kind ~= "mail") then return nil end
     local b = choice.buy
-    local name = tostring(b.name or ("item " .. tostring(b.id)))
+    local name = tostring(b.name or ns.itemName.InStep(b.id, true))
     local ah = b.from == "ah"
     local function words(n) return string.format("Buy %d %s (Well Fed: %s)", n, name, BN.EffectText(effect)) end
     local details = {

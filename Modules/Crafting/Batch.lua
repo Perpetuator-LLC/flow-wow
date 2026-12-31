@@ -191,7 +191,7 @@ local function rowFor(i)
         table.sort(ids)
         for _, id in ipairs(ids) do
             local H = ns.craftHint
-            local name = (H and H._itemName and H._itemName(id)) or ("item " .. id)
+            local name = (H and H._itemName and H._itemName(id)) or ns.itemName.Say(id, true)
             GameTooltip:AddLine(string.format("%d x %s (you have %d)", self.row.reagents[id], name, A.Count(id) or 0), 0.8, 0.8, 0.8)
         end
         GameTooltip:AddLine("Leave the count empty for all you can make.", 0.6, 0.9, 1, true)
@@ -263,6 +263,7 @@ function B._Frame() return frame end
 function B._Row(i) return rowFor(i) end   -- (tests)
 function B.Frame() return frame or build() end
 
+ns:Register("nameDraw", "batch", function() B:Refresh() end)
 function B:Refresh()
     if not (frame and frame:IsShown()) then return end
     local rows, prof, win = B.CurrentRows()

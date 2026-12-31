@@ -323,7 +323,7 @@ function T.Deals(aggs, name, ok, minGain, depths, budget, cut, askOf, guard, bre
                 if okG and why then drop(why); row = nil end
             end
             if row and row.gain >= (minGain or T.MIN_GAIN) then
-                row.name = (name and name(id)) or ("item " .. id)
+                row.name = (name and name(id)) or ns.itemName.Say(id, true)
                 out[#out + 1] = row
             elseif row then
                 drop("too little to gain")
@@ -432,12 +432,11 @@ function T.OpenFilter(filter, routeRows)
     return filter
 end
 -- The window's lines: what your route needs, then the deals.
-local nameOf   -- (below: an item's name)
 function T.Rows()
     local out = T.Needs()
     for _, d in ipairs(T.deals) do
         -- A name the game didn't have at the read: asked again each time the list is drawn.
-        if type(d.name) == "string" and d.name:find("^item %d+$") and nameOf then d.name = nameOf(d.id) or d.name end
+        if ns.itemName.IsPlain(d.name) then d.name = ns.itemName.Say(d.id, true) end
         out[#out + 1] = d
     end
     return out
@@ -501,7 +500,7 @@ end
 --   name: its link or name; coin(copper) -> text
 function T.Cells(d, name, coin)
     coin = coin or money
-    local item = string.format("%d x %s", d.qty or 1, tostring(name or d.name or ("item " .. tostring(d.id))))
+    local item = string.format("%d x %s", d.qty or 1, tostring(name or d.name or ns.itemName.Say(d.id, true)))
     if d.kind == "route" then
         return item, d.cost and coin(d.cost) or "?", "|cff66ccffa step on your route needs it|r", ""
     end
@@ -602,17 +601,10 @@ function T.ReadListing(id, count, buyout)
         depths[id] = T.Seen(depths[id], count, buyout / count, usual and usual * T.DEAL or nil)
     end
 end
--- An item's name: what the game has now, asked for when it hasn't (0.35.455:
+-- An item's name, asked for when the game hasn't loaded it (0.35.455:
 -- "it says 2 x item, but it doesn't tell me what item").
-nameOf = function(id)
-    local ok, name = pcall(function() return ns.api.ItemInfo and ns.api.ItemInfo(id) end)
-    if ok and type(name) == "string" and name ~= "" then return name end
-    if C_Item and C_Item.GetItemNameByID then
-        local okN, n = pcall(C_Item.GetItemNameByID, id)
-        if okN and type(n) == "string" and n ~= "" then return n end
-    end
-    if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
-    return nil
+local function nameOf(id)
+    return ns.itemName.Say(id, true)
 end
 -- May Flow trade this item for you? Not one it keeps (a material, a quest thing).
 function T.Tradable(id)

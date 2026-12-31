@@ -596,7 +596,7 @@ end
 -- -> { prof, rank, target, total, buys, unpriced, lines = { text }, rows = { { id, n, each, cost, where } } }
 function PC.FastPlanOf(p, price, vendor, recipeCost, name, money)
     money = money or ns.Money
-    name = name or function(id) return "item " .. id end
+    name = name or function(id) return ns.itemName.Say(id, true) end
     local out = { prof = p.prof, rank = p.rank, target = p.target, total = 0, buys = 0, unpriced = 0, lines = {}, rows = {} }
     local by = {}
     local function cheapest(id)
@@ -689,7 +689,7 @@ function PC.FastPlan(prof)
                 end,
                 function(id)
                     local ok, n = pcall(function() return ns.api.ItemInfo and ns.api.ItemInfo(id) end)
-                    return ok and type(n) == "string" and n or ("item " .. id)
+                    return ok and type(n) == "string" and n or ns.itemName.Say(id, true)
                 end,
                 AH and AH.Money or ns.Money)
         end
@@ -698,6 +698,7 @@ function PC.FastPlan(prof)
     return plan
 end
 function PC.ForgetPlans() fastCache = {} end
+ns:Register("nameDraw", "profession plans", PC.ForgetPlans)
 
 -------------------------------------------------------------------------------
 -- A self-test goes by the usual choices, never yours (26.53.115)

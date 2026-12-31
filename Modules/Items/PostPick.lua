@@ -130,7 +130,7 @@ function K.Pick(bag, slot)
     local link = K.LinkAt(bag, slot)
     local id = link and tonumber(link:match("item:(%d+)"))
     if not id then return false end
-    local name = link:match("%[(.-)%]") or ("item " .. id)
+    local name = link:match("%[(.-)%]") or ns.itemName.Say(id)
     local why = not P.AtHouse() and "open an auction house first" or nil
     if not why then
         local okC, class = pcall(function() return (select(6, (C_Item and C_Item.GetItemInfoInstant or GetItemInfoInstant)(id))) end)

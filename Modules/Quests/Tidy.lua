@@ -60,7 +60,7 @@ function T.Held(quests, bags, bank, nameOf)
             if inBags + inBank > 0 then
                 local e = at[id]
                 if not e then
-                    e = { id = id, name = nameOf and nameOf(id) or ("item " .. tostring(id)), bags = inBags, bank = inBank }
+                    e = { id = id, name = nameOf and nameOf(id) or ns.itemName.Say(id), bags = inBags, bank = inBank }
                     at[id] = e
                     out[#out + 1] = e
                 end
@@ -276,7 +276,7 @@ end
 local function nameOf(id)
     local info = ns.api and ns.api.ItemInfo
     local ok, name = pcall(function() return info and info(id) end)
-    return ok and type(name) == "string" and name or ("item " .. tostring(id))
+    return ok and type(name) == "string" and name or ns.itemName.Say(id)
 end
 
 -- The quest things you hold now (kept 3 s: the details panel asks for every row you point at).

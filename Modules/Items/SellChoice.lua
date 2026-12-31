@@ -81,7 +81,7 @@ end
 local function nameOf(id, name)
     if type(name) == "string" then return name:match("%[(.-)%]") or name end
     local known = ns.api.ItemInfo and ns.api.ItemInfo(id)
-    return type(known) == "string" and known ~= "" and known or ("item " .. tostring(id))
+    return type(known) == "string" and known ~= "" and known or ns.itemName.Say(id)
 end
 
 -------------------------------------------------------------------------------

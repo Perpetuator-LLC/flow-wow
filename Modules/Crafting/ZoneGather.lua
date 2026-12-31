@@ -91,7 +91,7 @@ end
 -- -> { { id, n, name } }
 function ZG.Skins(e, nameOf)
     local out = {}
-    for id, n in pairs(e and e.k or {}) do out[#out + 1] = { id = id, n = n, name = nameOf(id) or ("item " .. id) } end
+    for id, n in pairs(e and e.k or {}) do out[#out + 1] = { id = id, n = n, name = nameOf(id) or ns.itemName.Say(id) } end
     table.sort(out, function(a, b) if a.n ~= b.n then return a.n > b.n end return a.id < b.id end)
     return out
 end
@@ -428,6 +428,7 @@ end
 
 local kept, keptAt, keptFor = nil, -100, nil
 function ZG.Forget() kept = nil end
+ns:Register("nameDraw", "what to gather here", ZG.Forget)
 ns:On("SKILL_LINES_CHANGED", function() ZG.Forget() end)
 
 -- Each kind made ready to show: its key, its nearest place, how many there are.

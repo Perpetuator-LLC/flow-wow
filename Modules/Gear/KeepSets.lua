@@ -668,7 +668,7 @@ K.CLICKS = 8
 function K.CanEquip() return equip ~= nil end
 function K.After(secs, fn) C_Timer.After(secs, fn) end   -- (the tests stand in for the waiting)
 ns:PerCharacter("gear.setClicks")
-local function nameOf(p) return tostring(p.link):match("%[(.-)%]") or ("item " .. tostring(p.id)) end
+local function nameOf(p) return tostring(p.link):match("%[(.-)%]") or ns.itemName.Say(p.id) end
 function K.NoteClick(rec)
     local g = ns.db.gear
     g.setClicks = g.setClicks or {}

@@ -163,7 +163,7 @@ function CA.Past(v)
         out.lines[#out.lines + 1] = string.format("Their materials cost about %s a point (auction prices Flow has seen).", ns.Money(math.ceil(v.perPoint)))
     end
     for id, other in pairs(v.elsewhere or {}) do
-        local name = v.nameOf and v.nameOf(id) or ("item " .. tostring(id))
+        local name = v.nameOf and v.nameOf(id) or ns.itemName.Say(id)
         out.lines[#out.lines + 1] = string.format("%s also goes into %s, a step of your plan.", name, other)
     end
     out.lines[#out.lines + 1] = "Points come less often as the recipe turns yellow, then green; grey gives none."

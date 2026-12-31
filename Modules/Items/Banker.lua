@@ -503,16 +503,16 @@ function B.ChoiceRows(mine, never, name)
     for id, what in pairs(mine or {}) do
         if type(id) == "number" and (what == "sell" or what == "keep") then
             seen[id] = true
-            out[#out + 1] = { id = id, name = (name and name(id)) or ("item " .. id), count = 0, mine = true, listed = true,
+            out[#out + 1] = { id = id, name = (name and name(id)) or ns.itemName.Say(id), count = 0, mine = true, listed = true,
                               kept = what == "keep" or nil, action = what == "keep" and "keep" or "sell",
                               reason = what == "keep" and "your choice" or "you chose to sell it" }
         elseif type(id) == "number" and what == "destroy" then   -- (26.53.76: it was listed only while you carried it)
             seen[id] = true
-            out[#out + 1] = { id = id, name = (name and name(id)) or ("item " .. id), count = 0, mine = true, listed = true,
+            out[#out + 1] = { id = id, name = (name and name(id)) or ns.itemName.Say(id), count = 0, mine = true, listed = true,
                               destroy = true, action = "destroy", reason = "you marked it" }
         elseif type(id) == "number" and (what == "list" or what == "wear") then   -- (26.52.76: SellNotWear.lua)
             seen[id] = true
-            out[#out + 1] = { id = id, name = (name and name(id)) or ("item " .. id), count = 0, mine = true, listed = true,
+            out[#out + 1] = { id = id, name = (name and name(id)) or ns.itemName.Say(id), count = 0, mine = true, listed = true,
                               kept = what == "wear" or nil, notWorn = what == "list" or nil, wear = what == "wear" or nil,
                               action = what == "wear" and "keep" or "ah",
                               reason = what == "wear" and "you chose to wear it" or "you chose to sell it, not wear it" }
@@ -520,7 +520,7 @@ function B.ChoiceRows(mine, never, name)
     end
     for id in pairs(never or {}) do
         if type(id) == "number" and not seen[id] then
-            out[#out + 1] = { id = id, name = (name and name(id)) or ("item " .. id), count = 0, listed = true, kept = true, bought = true,
+            out[#out + 1] = { id = id, name = (name and name(id)) or ns.itemName.Say(id), count = 0, listed = true, kept = true, bought = true,
                               action = "keep", reason = "you bought it back" }
         end
     end
@@ -558,29 +558,29 @@ function B.TakeOutRows(items, decide, rules, quest, route, prof)
             local goal = ns.itemGoals and ns.itemGoals.Want and ns.itemGoals.Want(id) or 0
             local spare = math.max(0, count - goal)
             if rules and rules[id] == "carry" then
-                out[#out + 1] = { id = id, name = (item and item.name) or ("item " .. id), count = count, action = "carry",
+                out[#out + 1] = { id = id, name = (item and item.name) or ns.itemName.Say(id), count = count, action = "carry",
                                   reason = "you chose to carry it", mine = true, bank = true }
             elseif step then
                 -- (0.35.669) As many as the step says (route(id)'s second answer), not the whole stack.
                 local n = (tonumber(stepN) and stepN > 0) and math.min(count, stepN) or count
-                out[#out + 1] = { id = id, name = (item and item.name) or ("item " .. id), count = n, take = n < count and n or nil,
+                out[#out + 1] = { id = id, name = (item and item.name) or ns.itemName.Say(id), count = n, take = n < count and n or nil,
                                   action = "route", reason = step, bank = true }
             elseif title then
-                out[#out + 1] = { id = id, name = (item and item.name) or ("item " .. id), count = count, action = "quest", reason = title, bank = true }
+                out[#out + 1] = { id = id, name = (item and item.name) or ns.itemName.Say(id), count = count, action = "quest", reason = title, bank = true }
             elseif plan then
                 local n = math.min(count, math.max(1, plan.n or count))
-                out[#out + 1] = { id = id, name = (item and item.name) or ("item " .. id), count = n, take = n, action = "prof", reason = plan.reason, bank = true }
+                out[#out + 1] = { id = id, name = (item and item.name) or ns.itemName.Say(id), count = n, take = n, action = "prof", reason = plan.reason, bank = true }
             -- (0.35.656) Something bought to resell comes out whatever its kind: an Eggscilloscope
             -- Prototype (a quest item, which otherwise stays in the bank) sat there, unsold.
             -- (0.35.661) A leftover quest item Flow would sell or destroy comes out too: "it left all of those
             -- quest items in the bank that we don't need anymore" (Nugget Slug, Deepmoss Egg...). Quest items
             -- stayed in the bank whatever Flow thought of them.
             elseif item and v.destroy and v.rule == "leftover" and spare > 0 then
-                out[#out + 1] = { id = id, name = item.name or ("item " .. id), count = spare, take = spare < count and spare or nil,
+                out[#out + 1] = { id = id, name = item.name or ns.itemName.Say(id), count = spare, take = spare < count and spare or nil,
                                   action = "destroy", reason = v.reason, bank = true }
             elseif item and (v.action == "sell" or v.action == "ah") and (v.resale or v.listed or v.rule == "leftover" or not B.NOT_OUT[item.classID or 0])
                 and spare > 0 then
-                out[#out + 1] = { id = id, name = item.name or ("item " .. id), count = spare, take = spare < count and spare or nil,
+                out[#out + 1] = { id = id, name = item.name or ns.itemName.Say(id), count = spare, take = spare < count and spare or nil,
                                   action = v.action, reason = v.reason, bank = true, mine = v.rule == "yourChoice" or nil, notWorn = v.listed }
             elseif item and v.action == "keep" and (v.rule == "professionMaterial" or v.bankOver) and type(v.keepCount) == "number"
                 and (#(v.reasons or {}) <= 1 or (v.bankOver and ns.disposition.KeepTotal(v) ~= nil))
@@ -598,7 +598,7 @@ function B.TakeOutRows(items, decide, rules, quest, route, prof)
                     if how == "ah" then act = "ah" elseif how == "drop" then act = nil end
                 end
                 if act then
-                    out[#out + 1] = { id = id, name = item.name or ("item " .. id), count = over, take = over, action = act, bank = true,
+                    out[#out + 1] = { id = id, name = item.name or ns.itemName.Say(id), count = over, take = over, action = act, bank = true,
                                       reason = string.format("%s (%d kept, %s)", v.keepWords or "more than your professions need", v.keepCount, tostring(v.reason)) }
                 end
             end
@@ -1150,7 +1150,7 @@ function B.BankRows(items, name)
     local out = {}
     for id, c in pairs(items or {}) do
         if type(id) == "number" and type(c) == "number" and c > 0 then
-            out[#out + 1] = { id = id, name = (name and name(id)) or ("item " .. id), count = c }
+            out[#out + 1] = { id = id, name = (name and name(id)) or ns.itemName.Say(id), count = c }
         end
     end
     table.sort(out, byName)
@@ -1162,7 +1162,7 @@ function B.PriceRows(prices, name)
     local out = {}
     for id, e in pairs(prices or {}) do
         if type(id) == "number" and type(e) == "table" and tonumber(e.price) then
-            out[#out + 1] = { id = id, name = (name and name(id)) or ("item " .. id), price = e.price, at = e.at }
+            out[#out + 1] = { id = id, name = (name and name(id)) or ns.itemName.Say(id), price = e.price, at = e.at }
         end
     end
     table.sort(out, byName)
@@ -1184,7 +1184,7 @@ function B.KeptPriceRows(kept, prices, name, now)
             n = n + 1
             local r = has[id]
             if not r then
-                r = { id = id, name = "item " .. id, unnamed = true }
+                r = { id = id, name = ns.itemName.Plain(id), unnamed = true }
                 has[id], rows[#rows + 1], fresh = r, r, true
             end
             r.price, r.at = e.price, e.at
@@ -1207,7 +1207,8 @@ function B.KeptPriceRows(kept, prices, name, now)
 end
 -- Pure: one price's line. Written for the lines you see, not for all of them.
 function B.PriceLine(r, now, money)
-    return string.format("%s  |cffffd100%s|r each  |cff999999(%s)|r", r.name, money(r.price), B.Ago(now - (r.at or 0)))
+    local name = r.unnamed and ns.itemName.Say(r.id) or r.name   -- (asked for here: the lines you see, never all of them)
+    return string.format("%s  |cffffd100%s|r each  |cff999999(%s)|r", name, money(r.price), B.Ago(now - (r.at or 0)))
 end
 
 -- Pure: the lines for a window of `rows` lines over `n` things, starting
@@ -1517,7 +1518,7 @@ function B.RuleCells(rules, name, side)
     local out = {}
     for id, rule in pairs(rules or {}) do
         if type(id) == "number" and (rule == "bank" or rule == "carry") then
-            out[#out + 1] = { id = id, name = (name and name(id)) or ("item " .. id), count = 0, bank = rule == "bank", mine = rule,
+            out[#out + 1] = { id = id, name = (name and name(id)) or ns.itemName.Say(id), count = 0, bank = rule == "bank", mine = rule,
                               side = side, out = side == "bank" and rule == "carry" or nil, row = side == "bank" and { action = rule } or nil,
                               why = rule == "bank" and "you chose to bank it" or "you chose to carry it" }
         end
@@ -2148,6 +2149,12 @@ end)
 function B.FillSoon()
     return B.WhenSure(function() if B.frame and B.frame:IsShown() then B:Fill() end end)
 end
+ns:Register("nameDraw", "banker", function(ids)
+    if not (B.frame and B.frame:IsShown()) then return end
+    local asked = B.priceKept and B.priceKept.asked
+    for id in pairs(asked and ids or {}) do asked[id] = nil end
+    B.FillSoon()
+end)
 -- (26.53.74) fn() once your bags and bank are decided: at once when they are, else a few frames on, before what nobody
 -- waits for. For whatever goes by both lists after something moved. -> true when it ran there and then
 function B.WhenSure(fn)

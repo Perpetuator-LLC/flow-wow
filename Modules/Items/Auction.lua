@@ -556,8 +556,11 @@ AH.ItemId = itemId
 local function alertIfCheap(id, unit)
     local w = ns.db.ah.watch[id]
     if not (w and w.max and unit <= w.max) then return end
-    ns:Print(string.format("|cff40ff40watch: %s is on the auction house for %s each|r (your price: %s)",
-        w.name or ("item " .. id), AH.Money(unit), AH.Money(w.max)))
+    local max = w.max
+    local function say(name)
+        ns:Print(string.format("|cff40ff40watch: %s is on the auction house for %s each|r (your price: %s)", name, AH.Money(unit), AH.Money(max)))
+    end
+    if ns.itemName.IsPlain(w.name) then ns.itemName.When(id, say) else say(w.name) end
     pcall(PlaySound, (SOUNDKIT and SOUNDKIT.RAID_WARNING) or 8959)
 end
 

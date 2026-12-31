@@ -565,7 +565,7 @@ function P.Choices(cands)
         if id and not seen[id] then
             seen[id] = true
             local name = ns.api.ItemInfo and select(1, ns.api.ItemInfo(id)) or nil
-            out.Items[#out.Items + 1] = { item = "item:" .. id, name = type(name) == "string" and name or ("item " .. id) }
+            out.Items[#out.Items + 1] = { item = "item:" .. id, name = type(name) == "string" and name or ns.itemName.Say(id) }
         end
     end
     for _, name in ipairs(P.SECTIONS) do
@@ -580,7 +580,7 @@ function P.Name(s)
     if s.spell then return s.spell end
     local id = s.item and tonumber(tostring(s.item):match("(%d+)"))
     local name = id and ns.api.ItemInfo and select(1, ns.api.ItemInfo(id)) or nil
-    return type(name) == "string" and name or (s.name or ("item " .. tostring(id)))
+    return type(name) == "string" and name or (s.name or ns.itemName.Say(id))
 end
 local function pressTitle(b, slot)
     local J = ns.buttons

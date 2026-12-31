@@ -1,5 +1,12 @@
 # Changelog
 
+## 26.53.128
+
+Not checked in game yet:
+
+- **An item is always called by its name, never "item 16113".** Flow wrote its number wherever the game hadn't loaded the name yet: "Buy 1 item 16113 at the auction house" was the Manual: Mageweave Bandage, on the step, its tooltip, Flow Auctions' list and Flow Crafting Plan. Now Flow says the name it knows itself (its guides, recipes, the auction house's reads, the quest data) until the game has it.
+- **A name nobody knows yet is "a recipe" or "an item" for a moment,** and the step or the open window says the real one as soon as the game sends it. That goes for every window, tooltip and chat line of Flow's.
+
 ## 26.53.127
 
 Not checked in game yet:

@@ -567,7 +567,7 @@ function F.Lines(nDays)
     local coin = ns.Money
     local out = { string.format("Flow: farming, the last %d day(s): %.1f h out in the world, %s looted at today's prices%s", nDays, secs / 3600, coin(total),
         secs >= F.MIN_RATE and string.format(" (%s an hour)", coin(total / secs * 3600)) or "") }
-    local function name(id) return (A.ItemInfo and A.ItemInfo(id)) or ("item " .. id) end
+    local function name(id) return (A.ItemInfo and A.ItemInfo(id)) or ns.itemName.Diag(id) end
     for _, r in ipairs(rows) do out[#out + 1] = "  " .. F.Line(r, coin, name) end
     if #rows == 0 then out[#out + 1] = "  nothing yet: it's counted from now on, as you loot" end
     return out

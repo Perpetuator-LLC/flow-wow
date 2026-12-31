@@ -263,7 +263,7 @@ function SN.Choose(id, what, name, quiet)
     if what ~= "wear" then ns.gearWait.End("wear" .. id, "you chose otherwise") end   -- (it was to go on after the fight)
     follow()
     if not quiet then
-        name = tostring(name or (ns.api.ItemInfo and ns.api.ItemInfo(id)) or ("item " .. id))
+        name = tostring(name or (ns.api.ItemInfo and ns.api.ItemInfo(id)) or ns.itemName.Say(id))
         local text
         if what == "wear" then
             local ok, now, others, after = pcall(ns.keepSets.WearChosen, id)

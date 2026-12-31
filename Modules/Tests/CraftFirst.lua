@@ -267,14 +267,14 @@ ns:Register("test", "craft first: a name the game hadn't loaded is said once it 
     local name, asked
     with(ns.api, "ItemInfo", function() return name end, function()
         with(ns.nav, "RequestCollect", function(why) asked = why end, function()
-            t:eq(SP.ItemName(id), "item " .. id, "not loaded yet: its number")
-            SP.ItemInfoArrived(id, true)
-            t:eq(asked, "an item's info loaded (skill plan)", "it came: the steps are gathered again")
+            t:eq(SP.ItemName(id), "item", "not loaded yet: a plain word, never its number")
             name = "Raptor Egg"
+            ns.itemName.Arrived(id, true)
+            ns.itemName.Draw()
+            t:eq(asked, "an item's name came", "it came: the steps are gathered again")
             t:eq(SP.ItemName(id), "Raptor Egg", "with the name")
         end)
     end)
-    SP._pendingItems[id] = nil
     local step = { key = BANK, text = "Bank: take out 12 item 3685" }
     with(ns.nav, "Goals", function() return { step } end, function()
         local pick = { key = BANK, title = step.text }

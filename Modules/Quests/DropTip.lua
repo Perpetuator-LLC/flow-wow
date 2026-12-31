@@ -168,7 +168,7 @@ function DT.Groups(steps, o)
         local same = who .. "|" .. tostring(g.title) .. "|" .. tostring(g.item)
         if not seen[same] and not (o.enough and o.enough(g)) then
             seen[same] = true
-            local name = tostring((o.name and o.name(g.item)) or g.target or ("item " .. tostring(g.item)))
+            local name = tostring((o.name and o.name(g.item)) or g.target or ns.itemName.Say(g.item))
             local stem = DT.Family(name)
             local chain = o.chain and o.chain(g)
             local keys = { stem and (who .. "|like|" .. stem) or false, g.title and (who .. "|quest|" .. g.title) or false,

@@ -235,7 +235,7 @@ function GP.State(list, d, now)
         if h.house == "Neutral" and up.n > 0 then o.neutral = up.n end
     end
     o.farm, o.inside = GP.Farm(d, GP.Outdoors)
-    local function name(id) return A.ItemInfo and (A.ItemInfo(id)) or ("item " .. id) end
+    local function name(id) return A.ItemInfo and (A.ItemInfo(id)) or ns.itemName.Say(id) end
     if o.farm then
         local tips = { zones = G.ZoneTip, mobs = G.MobTip, runs = G.RunTip }
         o.farmTip = tips[o.farm.kind](o.farm.row, coin, name)
@@ -388,7 +388,7 @@ function GP.Paint()
     local f = GP.frame
     if not f then return end
     local G, coin, now = ns.goldHour, ns.Money, time()
-    local function name(id) return A.ItemInfo and (A.ItemInfo(id)) or ("item " .. id) end
+    local function name(id) return A.ItemInfo and (A.ItemInfo(id)) or ns.itemName.Say(id) end
     local d = G.Now()
     G.Paint(f, GP.Can)   -- (first: it fills in where a mob lives once that's known)
     local lines = GP.Lined(GP.State(GP.list, d, now), coin)
@@ -440,6 +440,7 @@ function GP.Fill()
 end
 -- (A mob's places by its name came: one search of the quest data, over frames, that waits while this is closed.)
 function GP.Repaint() if shown() then GP.Paint() end end
+ns:Register("nameDraw", "gold an hour", GP.Repaint)
 local due
 ns:On("BAG_UPDATE_DELAYED", function()
     if due or not shown() then return end

@@ -339,7 +339,7 @@ function OW.Lines()
     local out = { string.format("  read %s: %d up, %d sold waiting for the mail", date("%d %b %H:%M", s.at), up, sold) }
     for i, e in ipairs(s.list or {}) do
         if i > 15 then break end
-        local name = (A.ItemInfo and A.ItemInfo(e.id)) or ("item " .. e.id)
+        local name = (A.ItemInfo and A.ItemInfo(e.id)) or ns.itemName.Diag(e.id)
         out[#out + 1] = string.format("    %s x%d at %s, %s%s", tostring(name), e.q, ns.Money(e.price or 0), e.status,
             e.left and e.status == "up" and string.format(", %.1f h left", e.left / 3600) or "")
     end
