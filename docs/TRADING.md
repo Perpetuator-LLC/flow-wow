@@ -978,6 +978,13 @@ The rule (`Modules/Nav/BuyWays.lua`), for every recipe and material of a profess
 - No price seen at your own side's house: the vendor. The neutral house counts only while you're in its town.
 - A vendor with limited stock (`limited` in `itemSource`): the trip counts twice, and the step says "may be sold out".
 - The way chosen stays unless the other is 15% cheaper in all.
+- What you hold isn't bought (26.53.135): a recipe in the bags, the bank or the mail is off the list (`CP.HoldsRecipe`), and what's in the
+  mail comes off either way's need. On 31 Dec the manual bought at 16:00 was on the route again at 16:08 and 16:21: the shopping
+  list asked only "known yet?", and First Aid 201 can't learn it before 210.
+
+The same afternoon the other manual, Heavy Silk, stood at 25.9s in Thunder Bluff and about 22s at the vendor, with a quest 1,330 yards
+from that vendor on the route. That's four minutes there and back, about 15s of time, for 4 silver: bought where you stand. With the quest
+150 yards from the vendor it's the vendor, and so it is when no auction house is near.
 
 This is about buying only: the 10% rule for selling (`P.Pays`) has nothing to do with it. "--- buy steps" lists each thing's two ways.
 

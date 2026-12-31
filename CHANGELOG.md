@@ -1,5 +1,12 @@
 # Changelog
 
+## 26.53.135
+
+Not checked in game yet:
+
+- **A recipe you have is never bought again.** Manual: Mageweave Bandage lay in the bags, waiting for First Aid 210, and Flow went on sending you to the auction house for another. A recipe in your bags, your bank, your mailbox or on its way by mail now counts as yours: no step to buy it, not on Flow Auctions' list, and not in what a profession's plan says it will cost. The Flow Crafting Plan says "you have the recipe".
+- **What's in your mail comes off what a vendor should sell you too,** as it did at the auction house: the step says "Take 1 Manual: Mageweave Bandage out of your mailbox", or buys only the rest.
+
 ## 26.53.134
 
 Not checked in game yet:

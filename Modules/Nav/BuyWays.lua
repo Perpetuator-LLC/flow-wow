@@ -17,6 +17,7 @@
 --   * an auction price far over the vendor's (BW.MOST) is never paid; where no price is known here, it's the vendor;
 --   * the auction house only for a profession that may buy there ("Buy what's missing", ProfChoice.lua), at your own side's
 --     prices, or the neutral house's while you're in its town;
+--   * what's in your mail is yours already: the step takes it out, or buys only the rest;
 --   * a vendor with a few of it only may be sold out: that trip counts twice;
 --   * the way chosen stays until the other is clearly better (BW.KEEP), so it doesn't change as you walk;
 --   * of two recipes bought in one place, the one you can learn first comes first.
@@ -217,18 +218,23 @@ function BW.Things(list, hidden)
 end
 
 -- The list with each thing's steps as one, at the way that's cheapest in all. Changes list; what the makers made stays as
--- it was. ask: { hidden, picked = { [key] = any }, was = { [id] = way }, perHour, money,
+-- it was. ask: { mail(e) -> how many are in your mailbox or on their way, hidden, picked = { [key] = any }, was = { [id] = way }, perHour, money,
 --   vendor(e) -> { each, sure, limited, place, points, npcs, trip } or nil, trips = { [name] = secs } (filled by then),
 --   houses = { { points, secs, price(e) -> copper each or nil } }: the auction houses you could use (none: {}) }
 -- -> { things: way, why, vendor, ah, step }
 function BW.Plan(list, ask)
     local things = BW.Things(list, ask.hidden)
-    for _, e in ipairs(things) do e.vendor, e.was = ask.vendor(e), ask.was and ask.was[e.id] end
+    local buying = {}
+    for _, e in ipairs(things) do
+        e.mail = ask.mail and ask.mail(e) or 0
+        e.all, e.need = e.need, e.need - e.mail
+        if e.need > 0 then e.vendor, e.was = ask.vendor(e), ask.was and ask.was[e.id]; buying[#buying + 1] = e end
+    end
     -- Everything at one house: the one with a price for the most, then the one that comes to least.
     local best
     for _, h in ipairs(#ask.houses > 0 and ask.houses or { { points = {}, secs = 0, price = function() end } }) do
         local weigh, each, left = {}, {}, 0
-        for _, e in ipairs(things) do
+        for _, e in ipairs(buying) do
             each[e.id] = h.price(e)
             e.ah = each[e.id] and { each = each[e.id], secs = h.secs } or nil
             if e.vendor or e.ah then weigh[#weigh + 1] = e else left = left + 1 end
@@ -241,22 +247,29 @@ function BW.Plan(list, ask)
     local swap, gone = {}, {}
     for _, e in ipairs(things) do
         e.way, e.why = best.way[e.id], best.why[e.id]
+        local fromMail = e.mail > 0 and (e.need <= 0 or e.way == "vendor" and (e.atVendor or e.need) <= e.mail)
+        if fromMail then e.way, e.why = "mail", "yours already" end
         if e.vendor then e.vendor.secs = ask.trips[e.vendor.trip] end
         e.ah = best.each[e.id] and { each = best.each[e.id], secs = best.house.secs } or nil
         -- The one that stays: what you put first, else the first made (the skill plan's: the craft waits for its key).
         local g = e.steps[1]
         for _, s in ipairs(e.steps) do if ask.picked and ask.picked[s.key] then g = s break end end
-        local n, keeps, optional = e.way == "vendor" and e.atVendor or e.need, g.keeps, true
+        local n, keeps, optional = e.way == "vendor" and e.atVendor and e.atVendor - e.mail or e.need, g.keeps, true
         for _, s in ipairs(e.steps) do
             keeps, optional = keeps or s.keeps, optional and s.optional
             if s ~= g then gone[s.key] = g.key; swap[s] = false end
         end
         local new
-        if e.way == "ah" and (e.vendor or #e.steps > 1 or g.buys.from ~= "ah") then
+        if fromMail then
+            -- As a step at the auction house: BuySteps.lua makes the one at a mailbox of it, and Flow Auctions says you have it.
+            local all = e.need > 0 and e.atVendor or e.all
+            new = copy(g, { kind = "buy", buys = { item = e.id, name = e.name, need = all, from = "ah", bank = "counted", same = "craft",
+                profs = e.profs, learn = e.learn } }, { "npcs", "blockedBy", "cost" })
+        elseif e.way == "ah" then   -- (always made anew: at that house's auctioneers and its price)
             local cost = math.ceil(e.ah.each * n)
             local function words(k, c) return BW.HouseWords(k, e.name, c or 0, ask.money) end
             new = copy(g, { kind = "buy", points = best.house.points, cost = cost, text = words(n, cost),
-                buys = { item = e.id, name = e.name, need = n, price = e.ah.each, from = "ah", bank = "counted", same = "craft", words = words,
+                buys = { item = e.id, name = e.name, need = e.all, price = e.ah.each, from = "ah", bank = "counted", same = "craft", words = words,
                          profs = e.profs, learn = e.learn } }, { "npcs", "blockedBy" })
         elseif e.way == "vendor" and (e.ah or #e.steps > 1 or g.buys.from ~= "vendor") then
             local v = e.vendor
@@ -279,7 +292,7 @@ function BW.Plan(list, ask)
     for i, e in ipairs(rec) do
         for k = i - 1, 1, -1 do
             local b = rec[k]
-            if b.profs[1] == e.profs[1] and b.learn < e.learn and b.way == e.way and (e.way == "ah" or b.vendor.trip == e.vendor.trip) then
+            if b.profs[1] == e.profs[1] and b.learn < e.learn and b.way == e.way and (e.way ~= "vendor" or b.vendor.trip == e.vendor.trip) then
                 local g = e.step
                 local new = copy(g, { deps = add(g.deps, b.step.key) })
                 local from = g
@@ -389,6 +402,7 @@ function BW.Ask(ids)
             end }
         end
     end
+    function ask.mail(e) return ns.buyLog.MailCount(e.id, e.name) + ns.buyLog.Coming(e.id) end
     local trips = {}
     function ask.vendor(e)
         local src = ns:Get("itemSource", e.id)
@@ -442,7 +456,8 @@ function BW.Lines()
     local out = { string.format("  vendor or auction house: an hour counts as %s (%s)", money(BW.PerHour()),
         ns.db.buyWays and ns.db.buyWays.perHour and "what your zones brought this week, luck left out" or "by your level: not seen yet") }
     for _, e in ipairs(BW.last) do
-        out[#out + 1] = string.format("    %d %s: %s -> %s (%s)", e.need, ns.itemName.Diag(e.id), BW.Weighed(e, money), tostring(e.way or "neither"), tostring(e.why or "as it was"))
+        local what = e.way == "mail" and "in your mail" or string.format("%s -> %s (%s)", BW.Weighed(e, money), tostring(e.way or "neither"), tostring(e.why or "as it was"))
+        out[#out + 1] = string.format("    %d %s: %s", e.all, ns.itemName.Diag(e.id), what)
     end
     return out
 end

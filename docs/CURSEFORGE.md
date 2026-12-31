@@ -27,6 +27,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **A vendor or the auction house, with the way counted:** Flow no longer sends you across a continent to save 2 silver on a recipe. Each thing your professions need is one step, where it costs least in all, and its tooltip says the other place and price (not checked in game yet).
 - **A quest's objectives are the route's steps:** click a quest in Flow Quest Log and see, beside the list, which step of your route each objective is or what it waits for, its quest line and its text. A click on an objective shows it on the map (not checked in game yet).
 - **Flow Plan is your route:** see every step as a few stops in order, each with why it's there. Move, skip or tick what you want, and the arrow follows at once; every change can be undone (not checked in game yet).
 - **A quest that can't go on says so:** with "Only this quest" on one that waits, the arrow and the route say what for, "Needs 40 Mageweave Cloth, you have 9", and take you to the nearest auctioneer, until you press "x back" (not checked in game yet).

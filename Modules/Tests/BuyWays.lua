@@ -26,6 +26,7 @@ end
 -- o: prices = { [id] = copper at the auction house }, house, vendor = seconds there and back, was, limited, each
 local function ask(o)
     local a = { trips = { marsh = o.vendor or 1200 }, perHour = o.perHour or 10000, money = coin, was = o.was, picked = o.picked, hidden = o.hidden }
+    a.mail = function(e) return o.mail and o.mail[e.id] or 0 end
     a.houses = { { points = HOUSE, secs = o.house or 20, price = function(e) return o.prices and o.prices[e.id] end } }
     a.vendor = function(e)
         return { each = (o.each or { [SILK] = 2200, [WEAVE] = 5000, [THREAD] = 100 })[e.id], limited = o.limited, place = "Dustwallow Marsh", points = MARSH, npcs = { "Balai Lok'Wein" }, trip = "marsh" }
@@ -129,6 +130,90 @@ ns:Register("test", "buy ways: many of one thing, a step you put first, a step y
     list = both()
     BW.Plan(list, ask({ prices = TODAY, hidden = { ["buy:" .. SILK] = true } }))
     t:eq(list[1].text, "Buy Manual: Heavy Silk Bandage", "one you skipped is left as it is")
+end)
+
+-- 31 Dec, 16:23: the manual came by mail and lay in the bags for First Aid 210; Flow went on sending the player to buy it.
+ns:Register("test", "buy ways: a recipe you hold is never bought, wherever it lies and whatever it costs", function(t)
+    local CP, SP, BL, HC = ns.craftPlan, ns.skillPlan, ns.buyLog, ns.haveCount
+    local step = { recipe = "Flow Test Bandage", recipeItem = 990001, learn = 210, yellow = 220, green = 230, grey = 240, mats = { [990002] = 1 } }
+    local has = { bags = 0, bank = 0, mail = 0, coming = 0 }
+    local function wants(price)
+        local st = CP.Stages({ step }, { [step] = 5 }, {}, { [990002] = 5 }, function() return false end, CP.HoldsRecipe)
+        local rows = CP.Shopping({ { prof = "First Aid", stages = st } }, function() return price end, function() return true end)
+        return #rows, st[1]
+    end
+    with(HC, "Counts", function() return has.bags, has.bank end, function()
+        with(BL, "MailCount", function() return has.mail end, function()
+            with(BL, "Coming", function() return has.coming end, function()
+                t:eq(wants(4690), 1, "not held: on the shopping list")
+                for where in pairs({ bags = 1, bank = 1, mail = 1, coming = 1 }) do
+                    has[where] = 1
+                    t:eq(wants(4690), 0, "held (" .. where .. "), skill too low: not on it")
+                    t:eq(wants(10), 0, "nor when a house has it for next to nothing (" .. where .. ")")
+                    has[where] = 0
+                end
+                has.bags = 1
+                local _, st = wants(4690)
+                t:ok(CP.StageLine(st, tostring, "you have the recipe"):find("you have the recipe", 1, true), "the plan says you have it")
+                local plan = ns.profChoice.FastPlanOf({ prof = "First Aid", stages = { st } }, function() return 4690 end, nil, nil, tostring, coin)
+                t:ok(plan.total == 0 and plan.lines[1]:find("you have the recipe", 1, true), "and what it all costs leaves it out")
+                has.bags = 0
+                t:eq(SP._recipeStop("First Aid", step, {}, 150, 0), nil, "not held, skill far too low: not yet")
+                has.mail = 1
+                local g = SP._recipeStop("First Aid", step, {}, 150, 0)
+                t:ok(g and g.key == "buy:990001", "in the mail: a step, whatever your skill ...")
+                t:eq(SP.RecipeWait(false, false, false, "the manual", "First Aid", 210, 201, true), "take the manual out of your mailbox first", "... and what the craft waits for")
+            end)
+        end)
+    end)
+end)
+
+ns:Register("test", "buy ways: what's in your mail is taken out, not bought again", function(t)
+    local BW, BS = ns.buyWays, ns.buySteps
+    -- (as BS.Apply does it: the two ways first, then the mail)
+    local function route(list, o)
+        BW.Plan(list, ask(o))
+        local swap = BS.Plan(list, function(id) return o.mail[id] or 0, { mail = o.mail[id] } end, nil, function() return HOUSE end)
+        for i, g in pairs(swap) do list[i] = g end
+        return byKey(list), list
+    end
+    -- At the vendor, at the auction house, and where no house has a price: always the mailbox.
+    for _, o in ipairs({ { prices = TODAY, vendor = 0, house = 1200 }, { prices = TODAY }, { prices = {} } }) do
+        o.mail = { [WEAVE] = 1 }
+        local at, list = route(both(), o)
+        local g = at["buy:" .. WEAVE]
+        t:ok(g and g.mailbox and g.text == "Take 1 Manual: Mageweave Bandage out of your mailbox", "the manual waits in the mail: " .. tostring(g and g.text))
+        t:eq(#list, 3, "and no second step for it")
+        t:ok(not at["buy:" .. SILK].mailbox, "the other one is still bought")
+        for _, r in ipairs(ns.trader.RouteNeeds(list, function(id) return o.mail[id] or 0, { mail = o.mail[id] } end)) do t:ok(r.id ~= WEAVE, "not on Flow Auctions' list") end
+    end
+    local list = { vendorStep(THREAD, "Fine Thread", 100, nil, 30), houseStep(THREAD, "Fine Thread", 60, nil, 30) }
+    local at = route(list, { prices = { [THREAD] = 60 }, mail = { [THREAD] = 10 } })
+    t:eq(at["buy:" .. THREAD].text, "Buy 20 Fine Thread at the auction house (about 12s)", "10 of 30 in the mail: 20 more")
+    list = { vendorStep(THREAD, "Fine Thread", 100, nil, 30) }
+    at = route(list, { prices = { [THREAD] = 190 }, vendor = 0, house = 3600, mail = { [THREAD] = 10 } })
+    t:eq(at["buy:" .. THREAD].text, "Buy 20 Fine Thread from a vendor in Dustwallow Marsh (about 20s)", "at the vendor too")
+end)
+
+-- 31 Dec, 15:59: Heavy Silk at 25.9s in Thunder Bluff, about 22s at Balai Lok'Wein. The route goes to Dustwallow Marsh for
+-- Razzeric's Tweaking anyway: about 1,330 yards from the vendor.
+ns:Register("test", "buy ways: Heavy Silk at the auctioneer you stand at, unless your route passes the vendor", function(t)
+    local BW = ns.buyWays
+    local vendor = { cont = 1, wx = 0, wy = 0 }
+    local function at(quest, house)
+        local _, secs = BW.Detour({ vendor }, { { cont = 1, wx = 9000, wy = 0 }, quest }, 11)
+        local list = { vendorStep(SILK, "Manual: Heavy Silk Bandage", 2200, 180) }
+        BW.Plan(list, ask({ prices = { [SILK] = 2590 }, vendor = secs, house = house, perHour = 23000 }))
+        return list[1]
+    end
+    local g = at({ cont = 1, wx = 1330, wy = 0 }, 0)
+    t:eq(g.text, "Buy Manual: Heavy Silk Bandage at the auction house (about 26s)", "4 minutes out of the way for 4 silver: bought where you stand")
+    t:eq(#ns.trader.RouteNeeds({ g }, function() return 0 end), 1, "and Flow Auctions offers it")
+    g = at({ cont = 1, wx = 150, wy = 0 }, 0)
+    t:eq(g.buys.from, "vendor", "a quest beside the vendor: there")
+    t:eq(g.otherWay, "The auction house had it for about 26s.", "and it says so")
+    g = at({ cont = 1, wx = 1330, wy = 0 }, 1200)
+    t:eq(g.buys.from, "vendor", "away from any auction house: the vendor, near a quest of yours")
 end)
 
 ns:Register("test", "buy ways: how far, and what your time brings", function(t)

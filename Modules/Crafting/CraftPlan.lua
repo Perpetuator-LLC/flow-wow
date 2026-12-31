@@ -23,15 +23,16 @@ CP.ROWS = 18
 -- Pure: a guide's steps as stages, with your stock set against them in order.
 --   order: steps in the order they're used; crafts[step] = how many;
 --   spans[step] = { from, to } skill; stock: { [itemID] = count } (used up
---   here); known(recipe) -> you know it
--- -> { { recipe, from, to, crafts, can, known, mats = { { id, need, have, short } } } }
-function CP.Stages(order, crafts, spans, stock, known)
+--   here); known(recipe) -> you know it; held(recipe item) -> you own it (26.53.135), learned or not
+-- -> { { recipe, from, to, crafts, can, known, held, mats = { { id, need, have, short } } } }
+function CP.Stages(order, crafts, spans, stock, known, held)
     local out = {}
     for _, s in ipairs(order or {}) do
         local n = math.ceil((crafts and crafts[s]) or 0)
         local span = spans and spans[s] or {}
         local st = { recipe = s.recipe, from = span[1], to = span[2], crafts = n, can = n, mats = {},
                      known = (not known) or known(s.recipe) or false, learn = s.learn, recipeItem = s.recipeItem }
+        if not st.known and s.recipeItem and held and held(s.recipeItem) then st.held = true end
         local ids = {}
         for id in pairs(s.mats or {}) do ids[#ids + 1] = id end
         table.sort(ids)
@@ -110,7 +111,8 @@ function CP.Lines(plans, name)
             out[#out + 1] = string.format("%s  %d to %d", head, p.rank or 0, p.target or 0)
             for _, st in ipairs(p.stages or {}) do
                 -- Where a recipe you don't know comes from, when a trainer showed it (RecipeSources.lua).
-                local hint = (not st.known) and ns.recipeSources and ns.recipeSources.LearnHint(p.prof, st.recipe) or nil
+                local hint = st.held and "you have the recipe"
+                    or (not st.known) and ns.recipeSources and ns.recipeSources.LearnHint(p.prof, st.recipe) or nil
                 out[#out + 1] = CP.StageLine(st, name, hint)
             end
             local first = p.stages and p.stages[1]
@@ -126,6 +128,13 @@ function CP.Note(n, ready)
     local first = (ready or 0) > 0 and string.format("%d of them can be worked on now with what you've saved (bags and bank).", ready)
         or "None can be worked on yet with what you've saved."
     return first .. " In order, top first. What these steps and the rest of each guide don't need is sold as you go."
+end
+
+-- Do you own a recipe's item: in your bags, your bank, your mailbox or on its way by mail? ("flow still seems to tell me to
+-- get the manual", 31 Dec: it lay in the bags, waiting for First Aid 210.)
+function CP.HoldsRecipe(id)
+    local h = ns.buyLog.Held(id, ns.itemName.Known(id))
+    return h.bags + h.bank + h.mail + h.coming > 0
 end
 
 -- Your plans now.
@@ -160,7 +169,7 @@ function CP.Plans()
                     if ok and type(order) == "table" then
                         local known = ns.recipes and ns.recipes:Known(p.name) or nil
                         plans[#plans + 1] = { prof = p.name, rank = p.rank, target = target,
-                            stages = CP.Stages(order, crafts, spans, stock, known and function(r) return known[r] ~= nil end or nil) }
+                            stages = CP.Stages(order, crafts, spans, stock, known and function(r) return known[r] ~= nil end or nil, CP.HoldsRecipe) }
                     end
                 end
             end
@@ -227,7 +236,7 @@ function CP.Shopping(plans, price, whole)
             end
         end
         for _, st in ipairs(stages) do
-            if not st.known and st.recipeItem then want(st.recipeItem, 1, p.prof, st.recipe, st.learn) end
+            if not st.known and st.recipeItem and not st.held then want(st.recipeItem, 1, p.prof, st.recipe, st.learn) end
             for _, m in ipairs(st.mats or {}) do
                 if (m.short or 0) > 0 then want(m.id, m.short, p.prof) end
             end

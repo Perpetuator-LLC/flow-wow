@@ -1146,7 +1146,7 @@ end
 -- Pure: why a "Make X" step waits on its recipe, in a few words. A recipe
 -- you own (bags or bank) never reads "buy ... first" ("I bought it, and Flow
 -- tells me to buy the recipe", 0.35.205).
-function SP.RecipeWait(inBags, inBank, fromQuest, name, prof, learn, rank)
+function SP.RecipeWait(inBags, inBank, fromQuest, name, prof, learn, rank, inMail)
     local tooLow = learn and rank and rank < learn
     if inBags then
         return tooLow and string.format("you have the recipe: learn it at %s %d", prof, learn) or "use the recipe in your bags first"
@@ -1154,8 +1154,15 @@ function SP.RecipeWait(inBags, inBank, fromQuest, name, prof, learn, rank)
     if inBank then
         return tooLow and string.format("the recipe is in your bank: learn it at %s %d", prof, learn) or ("take " .. name .. " out of your bank first")
     end
+    if inMail then return "take " .. name .. " out of your mailbox first" end
     if fromQuest then return "get the plans from the quest first" end
     return "buy " .. name .. " first"
+end
+
+-- How many of an item are in your mailbox, or on their way there (BuyLog.lua).
+function SP.InMail(id)
+    local name = ns.itemName.Known(id)
+    return ns.buyLog.MailCount(id, name) + ns.buyLog.Coming(id)
 end
 
 -- "Buy Recipe: X" for a bought recipe you don't have (as far as Flow knows).
@@ -1186,7 +1193,8 @@ local function recipeStop(prof, s, known, rank, banked, ahead)
                  blockedBy = #pts == 0 and "Flow doesn't know where a bank is" or nil }
     end
     if s.quest then return questRecipeStop(s) end
-    if not SP.RecipeDue(s.learn, rank, ahead) then return nil end   -- (too early to buy: it waits until you're nearly there)
+    -- (26.53.135) In your mail: this step takes it out (Nav/BuyWays.lua makes it so), whatever your skill.
+    if SP.InMail(s.recipeItem) == 0 and not SP.RecipeDue(s.learn, rank, ahead) then return nil end   -- (too early to buy: it waits until you're nearly there)
     local fish = false
     for mid in pairs(s.mats or {}) do
         local ms = src(mid)
@@ -2214,7 +2222,7 @@ local function planProfession(prof, t, out, pause)
             local blocked = toolMissing and ("needs a " .. toolMissing)
                 or (s.tool and not haveStepTool(s.tool) and ("needs a " .. itemName(s.tool) .. " (make it first)"))
                 or (known and not known[s.recipe] and ((s.recipeItem and SP.RecipeWait(count(s.recipeItem) > 0, SP.BankCount(s.recipeItem) > 0,
-                        s.quest ~= nil, itemName(s.recipeItem), prof, s.learn, rank))
+                        s.quest ~= nil, itemName(s.recipeItem), prof, s.learn, rank, SP.InMail(s.recipeItem) > 0))
                     or ("learn " .. s.recipe .. " first")))
             blocked = blocked or depBlocked
             -- The count is the point: exactly what reaches your target, so

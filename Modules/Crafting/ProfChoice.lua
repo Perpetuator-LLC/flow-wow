@@ -612,10 +612,10 @@ function PC.FastPlanOf(p, price, vendor, recipeCost, name, money)
         if not st.known then
             local c, where = nil, nil
             if recipeCost then c, where = recipeCost(p.prof, st) end
-            if not c and st.recipeItem then c, where = cheapest(st.recipeItem) end
+            if not c and st.recipeItem and not st.held then c, where = cheapest(st.recipeItem) end
             if c then out.total = out.total + c end
             out.lines[#out.lines + 1] = string.format("Learn %s%s%s", tostring(st.recipe),
-                where and (" " .. WHERE[where]) or "", c and (" (" .. tostring(money(c)) .. ")") or "")
+                where and (" " .. WHERE[where]) or st.held and " (you have the recipe)" or "", c and (" (" .. tostring(money(c)) .. ")") or "")
         end
         local parts = {}
         for _, m in ipairs(st.mats or {}) do

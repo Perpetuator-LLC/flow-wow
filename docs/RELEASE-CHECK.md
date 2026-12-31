@@ -27,7 +27,9 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.134; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.135; unchecked)
+- [ ] (26.53.135) With a recipe in your bags that your skill can't learn yet (Manual: Mageweave Bandage, First Aid under 210), `/reload` and open an auction house. **See:** no step to buy it, and it isn't on Flow Auctions' list; the Flow Crafting Plan says "you have the recipe". **(unchecked)**
+- [ ] (26.53.135) Buy a recipe or material your route asks for and walk to the mailbox. **See:** the step turns to "Take ... out of your mailbox", and is gone once it's in your bags. **(unchecked)**
 - [ ] (26.53.134) Click a quest of yours with two or more objectives in Flow Quest Log. **See:** Flow Quest Text beside the list and no Flow Quest Line; after each open objective "step N", the number that step has in the Flow Router, or "waits: ..."; point at one: the step's words and the whole reason. **(unchecked)**
 - [ ] (26.53.134) With the map closed click an objective that is a step. **See:** the map opens on its zone with the step lit. With the map open on another zone: it turns there. In a fight: it says to press M. **(unchecked)**
 - [ ] (26.53.134) Under the objectives, click another quest of the quest line, then "Open its quest line in a window of its own". **See:** that quest in the same place; then Flow Quest Line. Scroll a long quest: no line over another, and the lit bar stays inside the panel. **(unchecked)**
