@@ -166,12 +166,23 @@ end)
 
 ns:Register("test", "inside view: the panel's words, when it stands, and out of Flow Look's way", function(t)
     local IV = ns.insideView
-    local l = IV.Text({ place = "The Library", known = true, left = 2, boss = "Loksey", at = 1, all = 2 })
-    t:ok(l[2]:find("2 things of yours left in here", 1, true) and l[3]:find("Next boss: Loksey", 1, true) and l[3]:find("1 of 2", 1, true), "what's left comes first")
-    t:ok(IV.Text({ place = "x", known = true, left = 1 })[2]:find("1 thing of yours", 1, true), "one thing")
-    l = IV.Text({ place = "x", known = true, left = 0, all = 4, dead = true })
-    t:ok(l[2]:find("Nothing of yours", 1, true) and l[3]:find("All 4 bosses beaten", 1, true), "all done")
-    t:eq(#IV.Text({ place = "x", all = 0 }), 1, "nothing known yet: only its name")
+    local two = { { title = "Tubers", text = "3/6 Blueleaf Tuber" }, { title = "Lore", text = "pick up a book (0/1)", where = "On a table" } }
+    local l = IV.Text({ place = "The Library", known = true, beaten = 1, all = 3, last = "Loksey", done = 2, quests = 4, left = two, boss = "Doan" })
+    t:eq(l[2], "Bosses: 1 of 3 beaten, last Loksey", "what's done comes first")
+    t:eq(l[3], "Your quests here: 2 of 4 done", "your quests")
+    t:ok(l[4]:find("Still yours (2):", 1, true) and l[4]:find("3/6 Blueleaf Tuber", 1, true), "what's still yours, how many before the name")
+    t:eq(l[5], "Next boss: Doan", "and who is next")
+    t:ok(not IV.Text({ place = "x", known = true, beaten = 0, all = 0, done = 0, quests = 1, left = { two[1] } })[4]:find("(", 1, true), "one thing isn't counted")
+    l = IV.Text({ place = "x", known = true, beaten = 4, all = 4, last = "y", done = 3, quests = 3, left = {} })
+    t:ok(l[2]:find("ff66ff66All 4 bosses beaten", 1, true) and l[3]:find("ff66ff66Your quests here are all done", 1, true) and #l == 3, "all done, clearly")
+    l = IV.Text({ place = "x", known = true, beaten = 2, all = 0, last = "y", done = 0, quests = 0, left = {} })
+    t:ok(l[2] == "Bosses: 2 beaten, last y" and l[3]:find("No quest of yours", 1, true), "a dungeon Flow has no list of")
+    t:ok(IV.Text({ place = "x" })[2]:find("in a moment", 1, true) and IV.Text({ place = "x", fight = true })[2]:find("after this fight", 1, true), "nothing known yet: when it will be")
+    local tip = table.concat(IV.Tip({ left = two }), "\n")
+    t:ok(tip:find("pick up a book (0/1). On a table", 1, true) and tip:find("Tubers:", 1, true), "its tooltip has all of them, and where")
+    local f = IV.Facts("D", { wing = "W", beaten = 1, all = 2, last = "a", ahead = { { name = "b" } }, left = { two[1] }, mine = {
+        { complete = true, objectives = {} }, { objectives = { { text = "3/6" } } }, { failed = true, objectives = {} }, { objectives = { { text = "1/2", elsewhere = "the Armory" } } } } })
+    t:ok(f.done == 1 and f.quests == 2 and f.boss == "b" and f.place == "D, W", "a failed quest, or one whose rest is in another wing, isn't one to do here")
     t:ok(IV.Wanted(true, nil, nil, true, nil), "in a dungeon")
     t:ok(not IV.Wanted(false, nil, nil, true, nil), "not outside")
     t:ok(not IV.Wanted(true, false, nil, true, nil), "not with the arrow hidden")
@@ -190,12 +201,18 @@ end)
 
 -- The panel in a made-up dungeon with two things left; the question's work stood in for. fn(calls)
 local function inside(fn)
-    local IV, DL, DT, N, D = ns.insideView, ns.dungeonLeft, ns.dungeonTracker, ns.nav, ns.dungeons
+    local IV, DL, N, D = ns.insideView, ns.dungeonLeft, ns.nav, ns.dungeons
     local visit = { name = DUNGEON.name, key = nil, start = time() }
     local calls = { gathered = 0, planned = 0, looked = 0, log = { { id = 9, objectives = {} } } }
     local at = { map = 7, x = 0.5, y = 0.5, cont = 1, wx = 0, wy = 0 }
     local ok, err
-    swaps({ { DL, "cur", visit }, { DL, "looked", { 1, 2 } }, { DL, "lookedAt", visit }, { DT, "BossesAhead", function() return { { name = "The Last" } }, 3 end },
+    -- (What the dungeon's last moment had worked out.)
+    local function facts(name)
+        if name ~= DUNGEON.name then return nil end
+        return { name = name, visit = visit, log = calls.log, mine = { { objectives = { { text = "Thing: 1/2" } } } }, left = { { title = "A", text = "1/2 Thing" }, { title = "B", text = "0/1 Other" } },
+            ahead = { { name = "The Last" } }, all = 3, beaten = 2, last = "The Second" }
+    end
+    swaps({ { DL, "cur", visit }, { ns.dungeonMoments, "Facts", facts },
         { D, "Indexing", function() return false end }, { ns, "InFight", function() return calls.fight == true end },
         { DL, "Ghost", function() return false end },   -- (26.53.43: reloaded as a ghost, you're "in there" until you're back in your body)
         { IV, "Spot", function() return at, true end }, { N, "litePending", nil }, { ns.reveal, "Shown", function() return true end }, { N, "intro", nil },
@@ -222,7 +239,9 @@ ns:Register("test", "click: What's next? in the arrow's panel answers once, and 
     inside(function(calls, IV)
         t:ok(IV.Refresh(), "the panel stands")
         local f = IV._Frame()
-        t:ok(f:IsShown() and f.text:GetText():find("2 things of yours left", 1, true), "what's left first")
+        t:eq(f:IsShown() and f.lines[2]:GetText(), "Bosses: 2 of 3 beaten, last The Second", "what's done first")
+        t:ok(f.lines[4]:GetText():find("Still yours (2):", 1, true) and f.lines[5]:GetText() == "Next boss: The Last", "what's still yours, who's next")
+        local tall = f:GetHeight()
         t:eq(calls.gathered, 0, "nothing is worked out until you ask")
         t:runs("the click", f.ask:GetScript("OnClick"), f.ask)
         t:ok(IV.job ~= nil and f.box.head:GetText():find("Working it out", 1, true), "it says it's working")
@@ -244,6 +263,9 @@ ns:Register("test", "click: What's next? in the arrow's panel answers once, and 
         t:eq(calls.looked, 1, "and still isn't worked out again")
         t:runs("Put away", f.away:GetScript("OnClick"), f.away)
         t:ok(IV.ans == nil and not f.box:IsShown() and f:IsShown(), "the answer goes, the panel stays")
+        swaps({ { ns.dungeonMoments, "Facts", function() return nil end } }, function() IV.Refresh() end)
+        t:ok(f.lines[2]:GetText():find("in a moment", 1, true) and f.lines[5]:GetText() == "", "less to say: empty lines")
+        t:near(f:GetHeight(), tall, 0.5, "and the same size")
         IV.Ask("panel"); finish(IV)
         ns.inside.stand = ns.inside.OUTSIDE
         IV.Refresh()

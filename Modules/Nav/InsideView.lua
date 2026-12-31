@@ -3,9 +3,10 @@
 -- What Flow Arrow is inside a dungeon or a raid: a small panel where the arrow stands outside.
 --
 -- "I know that we don't show the flow arrow inside of dungeons, but after I finish a dungeon, I need to know if I should
--- hearth." The game gives no position in there, so there is nothing to point at. The panel says what is known without any
--- work: the dungeon, how much of yours is left in it, the next boss (all from DungeonLeft.lua and DungeonTracker.lua, when
--- they have looked anyway). "What's next?" is the one thing that costs something, and it's done when you click it, once.
+-- hearth." The game gives no position in there, so there is nothing to point at. The panel tells what's done (26.53.81: "it does
+-- make sense for it to start telling the user what's done"): the bosses beaten and the last one, your quests here, what's
+-- still yours, the next boss. All of it was worked out at the dungeon's last moment (DungeonMoments.lua); the panel only
+-- writes it, always the same size. "What's next?" is the one thing that costs something, and it's done when you click it, once.
 --
 -- The question: your steps are gathered as if you stood at the dungeon's door (N.AsIfAt), a source a frame, and put in order
 -- by the route's own planner (N.NextFrom), so the step it names is the one the arrow has when you come out. Then the ways
@@ -20,8 +21,9 @@ local _, ns = ...
 local IV = {}
 ns.insideView = IV
 
-IV.WIDTH = 270
+IV.WIDTH = 300
 IV.PAD = 10
+IV.LINE_H = 16
 IV.INDEX_SECS = 20   -- the dungeons are still being read from the quest data: waited for this long
 IV.ROW = "what's next, asked in a dungeon"   -- (/flow perf)
 
@@ -47,16 +49,44 @@ function IV.Sig(entries)
     return table.concat(parts, "|")
 end
 
--- Pure: the panel's lines. o: { place, left = how many things of yours, known = your quests here have been looked at,
--- boss = the next one's name, at, all = which one of how many, dead = every boss of the list is }
+-- Pure: the panel's lines, at most IV.LINES of them, each short enough for one line. o: { place, known = it has been worked
+-- out, beaten, all = bosses beaten of how many (0: Flow has no list), last = the last one beaten, done, quests = your quests
+-- here done of how many, left = what's still yours (DungeonLeft.lua's DL.Left), boss = the next one's name }
+IV.LINES = 5
+-- Pure: you just came in, or reloaded: what the panel and the Flow Tracker say until the first look.
+function IV.NotYet(fight) return "Your quests and bosses here: " .. (fight and "after this fight." or "in a moment.") end
 function IV.Text(o)
     local out = { "|cffffd200" .. tostring(o.place) .. "|r" }
-    if o.known then
-        out[2] = o.left == 0 and "|cff66ff66Nothing of yours left in here|r"
-            or string.format("|cffff9040%d thing%s of yours left in here|r", o.left, o.left == 1 and "" or "s")
+    if not o.known then
+        out[2] = "|cff888888" .. IV.NotYet(o.fight) .. "|r"
+        return out
     end
-    if o.boss then out[#out + 1] = string.format("Next boss: %s  |cff888888%d of %d|r", o.boss, o.at, o.all)
-    elseif o.dead then out[#out + 1] = string.format("|cff66ff66All %d bosses beaten|r", o.all) end
+    if o.all > 0 and o.beaten >= o.all then out[2] = string.format("|cff66ff66All %d bosses beaten|r", o.all)
+    elseif o.beaten == 0 then out[2] = o.all > 0 and string.format("Bosses: none of %d beaten yet", o.all) or "Bosses: none beaten yet"
+    else
+        out[2] = "Bosses: " .. (o.all > 0 and string.format("%d of %d", o.beaten, o.all) or o.beaten) .. " beaten" .. (o.last and (", last " .. o.last) or "")
+    end
+    local n = #o.left
+    if n > 0 then
+        out[3] = string.format("Your quests here: %d of %d done", o.done, o.quests)
+        -- (What there is most need to see first, and how many: a long name is cut at the panel's edge. All of them: its tooltip.)
+        out[4] = string.format("|cffff9040Still yours%s:|r %s", n > 1 and string.format(" (%d)", n) or "", o.left[1].text)
+    elseif o.quests > 0 then out[3] = "|cff66ff66Your quests here are all done|r"
+    else out[3] = "|cff888888No quest of yours in here|r" end
+    if o.boss then out[#out + 1] = "Next boss: " .. o.boss end
+    return out
+end
+
+-- Pure: its tooltip: what's still yours, each on a line, where it lies when that's known.
+function IV.Tip(o)
+    local out = { "Flow Arrow, in a dungeon" }
+    for i, l in ipairs(o and o.left or {}) do
+        if i > 8 then out[#out + 1] = string.format("and %d more", #o.left - 8) break end
+        out[#out + 1] = string.format("|cffffd200%s:|r %s%s", l.title, l.text, l.where and (". " .. l.where) or "")
+    end
+    out[#out + 1] = "The game doesn't say where you are in here, so there's nothing to point at. Flow rests until you're out: it looks again "
+        .. "when a boss is beaten or a quest of yours here moves on, never in a fight."
+    out[#out + 1] = "Ctrl + drag: move it (and the arrow). Right-click: options."
     return out
 end
 
@@ -149,6 +179,12 @@ function IV.Work(pause, spot, door, from, gather)
     return ans
 end
 
+-- Your quests as the dungeon's last moment had them; a ghost's outside, from the log.
+local function sigNow(name)
+    local f = ns.dungeonMoments.Facts(name)
+    return IV.Sig(f and f.log or ns.quests.LogEntries())
+end
+
 local tick
 local function later(secs) ns.perf.Later(secs or 0, function() tick() end) end
 local function finish(job)
@@ -192,7 +228,7 @@ tick = function()
         return finish(job)
     end
     if not done then return later(0) end
-    ans.at, ans.name, ans.sig, ans.frames = time(), job.name, IV.Sig(ns.quests.LogEntries()), job.frames
+    ans.at, ans.name, ans.sig, ans.frames = time(), job.name, sigNow(ns.dungeonTracker.Inside()), job.frames
     IV.ans = ans
     ns:Log("dungeon", string.format("what's next in %s: %s, %d way(s), %d frame(s)", tostring(job.name),
         ans.step and tostring(ans.step.key) or "no step", #ans.ways, job.frames))
@@ -277,7 +313,7 @@ function IV.Fill(box, width)
         y = y + h
     end
     for i = #rows + 1, #box.rows do box.rows[i]:Hide() end
-    local old = ans and ans.sig ~= IV.Sig(ns.quests.LogEntries())
+    local old = ans and ans.sig ~= sigNow(ns.dungeonTracker.Inside())
     box.foot:SetShown(old and true or false)
     if old then
         box.foot:SetText("Worked out at " .. clock(ans.at) .. ". You've done more since: ask again for how it is now.")
@@ -348,15 +384,19 @@ local function build()
     f:SetScript("OnMouseUp", function(_, button)
         if button == "RightButton" then ns.nav.arrowFrame:GetScript("OnClick")(ns.nav.arrowFrame, button) end
     end)
-    ns.TipOnHover(f, { "Flow Arrow, in a dungeon", "The game doesn't say where you are in here, so there's nothing to point at. "
-        .. "Flow rests until you're out: only what you use in here goes on.", "Ctrl + drag: move it (and the arrow). Right-click: options." })
-    f.text = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    f.text:SetPoint("TOPLEFT", IV.PAD, -(ns.theme.TITLE_H + 8))
-    f.text:SetPoint("RIGHT", -IV.PAD, 0)
-    f.text:SetJustifyH("LEFT")
-    f.text:SetSpacing(3)
+    ns.TipOnHover(f, function() return IV.Tip(f.facts) end)
+    -- (Each line has its place, said or not: the panel keeps its size, and the button stays under your mouse.)
+    f.lines = {}
+    for i = 1, IV.LINES do
+        local l = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        l:SetPoint("TOPLEFT", IV.PAD, -(ns.theme.TITLE_H + 8 + (i - 1) * IV.LINE_H))
+        l:SetPoint("RIGHT", -IV.PAD, 0)
+        l:SetJustifyH("LEFT")
+        l:SetWordWrap(false)
+        f.lines[i] = l
+    end
     f.ask = ns.theme.PanelButton(f, "What's next?", 130, 22)
-    f.ask:SetPoint("TOPLEFT", f.text, "BOTTOMLEFT", 0, -8)
+    f.ask:SetPoint("TOPLEFT", IV.PAD, -(ns.theme.TITLE_H + 8 + IV.LINES * IV.LINE_H + 6))
     f.ask:SetScript("OnClick", function() IV.Ask("panel") end)
     ns.TipOnHover(f.ask, IV.ASK_TIP)
     f.away = ns.theme.PanelButton(f, "Put away", 90, 22)
@@ -371,14 +411,18 @@ end
 IV.ASK_TIP = { "What's next?", "Your next step outside, and the ways to it with their times: running out, your hearthstone, your own "
     .. "travel spells, a portal when there's a mage with you. Worked out once, when you click; in a fight, when it's over." }
 
--- What the panel says, from what the dungeon's own parts know already.
-function IV.Facts(name)
-    local DL, DT = ns.dungeonLeft, ns.dungeonTracker
-    local v = DL.VisitFor(name)
-    local ahead, all = DT.BossesAhead(name)
-    local left = v and (DL.lookedAt == v and DL.looked or DL.LeftIn(v))
-    return { place = v and v.wing and (name .. ", " .. v.wing) or name, known = v ~= nil, left = left and #left or 0,
-        boss = ahead[1] and tostring(ahead[1].name) or nil, at = all - #ahead + 1, all = all, dead = all > 0 and #ahead == 0 }
+-- What the panel says, from what was worked out at the dungeon's last moment (f: DungeonMoments.lua's facts, or nil).
+-- (A quest whose rest is in another wing, or that failed, isn't one to do in here.)
+function IV.Facts(name, f)
+    if not f then return { place = name, fight = ns.InFight() } end
+    local done, quests = 0, 0
+    for _, q in ipairs(f.mine) do
+        local s = ns.dungeonTracker.State(q)
+        if s == "done" then done = done + 1 end
+        if s == "done" or s == "todo" then quests = quests + 1 end
+    end
+    return { place = f.wing and (name .. ", " .. f.wing) or name, known = true, left = f.left, done = done, quests = quests,
+        beaten = f.beaten, all = f.all, last = f.last, boss = f.ahead[1] and tostring(f.ahead[1].name) or nil }
 end
 
 function IV.Refresh()
@@ -393,14 +437,16 @@ function IV.Refresh()
         return false
     end
     panel = panel or build()
-    panel.text:SetText(table.concat(IV.Text(IV.Facts(name)), "\n"))
+    panel.facts = IV.Facts(name, ns.dungeonMoments.Facts(name))
+    local text = IV.Text(panel.facts)
+    for i, l in ipairs(panel.lines) do l:SetText(text[i] or "") end
     -- (Asked in Flow Dungeon Reminder: it's read there, while that is up.)
     local there = IV.asked == "reminder" and ns.dungeonNotice.Up()
     local h = 0
     if there then panel.box:Hide() else h = IV.Fill(panel.box, IV.WIDTH - 2 * IV.PAD + 4) end
     panel.away:SetShown(h > 0 and not IV.job)
     panel.ask:SetEnabled(IV.job == nil)
-    panel:SetHeight(ns.theme.TITLE_H + 8 + height(panel.text, 3) + 8 + 22 + (h > 0 and h + 8 or 0) + IV.PAD)
+    panel:SetHeight(ns.theme.TITLE_H + 8 + IV.LINES * IV.LINE_H + 6 + 22 + (h > 0 and h + 8 or 0) + IV.PAD)
     IV.Hang()
     if not panel:IsShown() then panel:Show() end
     return true
@@ -432,9 +478,10 @@ end })
 ns.settings:AddCheck({
     group = "route", topic = "travel.arrow", window = "arrow",
     label = "In a dungeon, a panel in the arrow's place",
-    note = "(what's left, the next boss, \"What's next?\")",
-    tip = "Inside a dungeon or a raid the game doesn't say where you are, so the arrow can't point. In its place stands a small panel: how much "
-        .. "of yours is left in there, the next boss, and \"What's next?\", which names your next step outside and the quickest way to it. "
+    note = "(what's done, what's left, \"What's next?\")",
+    tip = "Inside a dungeon or a raid the game doesn't say where you are, so the arrow can't point. In its place stands a small panel: the bosses "
+        .. "beaten, your quests in there done and what's still yours, the next boss, and \"What's next?\", which names your next step outside and "
+        .. "the quickest way to it. It's brought up to date after a boss and when a quest of yours moves on, never in a fight. "
         .. "Off: nothing stands there. Flow Dungeon Reminder keeps its own \"What's next?\".",
     get = function() return ns.db.nav.insidePanel ~= false end,
     set = function(on)

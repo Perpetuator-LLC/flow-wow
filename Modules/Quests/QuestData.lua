@@ -285,6 +285,8 @@ function Q:NPCsByName(wanted, while_, done)
     local function step()
         if npcScanWhile and not npcScanWhile() then npcScanState = "paused" return end
         if InCombatLockdown and InCombatLockdown() then ns.perf.Later(1, step) return end
+        -- (26.53.81) Trainers and the like, for your route outside: not while you're in a dungeon, unless a window of yours waits for it.
+        if not npcScanWhile and ns.Paused() then ns.perf.Later(10, step) return end
         t0 = clock()
         local ok, err = coroutine.resume(co)
         if ok and coroutine.status(co) ~= "dead" then ns.perf.Later(0, step)
@@ -1318,7 +1320,8 @@ end
 function Q:Missed()
     local src = self:Source()
     if not src then return nil end
-    if dirty and not running then
+    -- (26.53.81) Nothing in a dungeon goes by it: it's looked through again once you're out.
+    if dirty and not running and not (missedCache and ns.Paused()) then
         dirty = false
         scan(src)
     end

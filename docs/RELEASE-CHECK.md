@@ -27,7 +27,14 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.80; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.81; unchecked)
+- [ ] (26.53.81) Go into a dungeon. **See:** in the arrow's place, after a few seconds, five short lines: the place, "Bosses: none of 8 beaten yet", your quests here done of how many, what's still yours, the next boss; and "What's next?" under them. Point at it.
+  **See:** everything still yours, each on a line. **(unchecked)**
+- [ ] (26.53.81) Kill things for a quest there. **See:** its count changes in the panel and the Flow Tracker a second or two after each fight, never during one. Beat a boss. **See:** the same way, one more beaten and its name, and the next one. The panel's size and its button
+  never move. **(unchecked)**
+- [ ] (26.53.81) Finish all of yours in there. **See:** "Your quests here are all done" in green. Pick up something in the last seconds before you cast your hearthstone. **See:** Flow Dungeon Reminder doesn't name it any more. **(unchecked)**
+- [ ] (26.53.81) `/reload` in there, out of a fight and in one. **See:** "in a moment", then all of it; in the fight "after this fight". **(unchecked)**
+- [ ] (26.53.81) Afterwards the diagnostics, "When the dungeon is worked out". **See:** about as many as you came in, bosses beaten and quest lines finished, not hundreds. **(unchecked)**
 - [ ] (26.53.80) `/flow test` in a group inside a dungeon, and again outside holding Ctrl, then the left mouse button, for part of it. **See:** 0 failed each time. **(unchecked)**
 - [ ] (26.53.80) `/flow problems` with any of the game's yellow hints up on a button Flow hides. **See:** under "action buttons" the help tips line says how many were found and on what, not "can't tell". **(unchecked)**
 - [ ] (26.53.80) The Flow menu with no dungeon run ticked. **See:** one "Clear all", and a grey "Clear the dungeon runs". **(unchecked)**

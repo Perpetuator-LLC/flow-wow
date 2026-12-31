@@ -36,7 +36,6 @@ DL.NOTES = 12             -- notes kept for each
 DL.OUT_GAP = 30 * 60      -- back inside within this long: the same visit, and the time the message says "go back in"
 DL.IN_GAP = 3 * 3600      -- logged out inside: the same visit for this long
 DL.OUT_SECS = 5 * 60      -- how long the reminder stays up once you're out (the route keeps it)
-DL.WING_SECS = 20         -- how long to wait for the game to name the area you came in at (it tells the wing)
 DL.ENTER_MAX = 6          -- lines said going in
 DL.ENTER_SECS = 90        -- "going in" is over after this
 
@@ -345,11 +344,12 @@ local function questLog()
     return ok and type(log) == "table" and log or {}
 end
 -- What's left of yours in a visit's wing. -> DL.Left's, and the log it was read from
+-- (26.53.81) Of the visit going on: as of the last moment (DungeonMoments.lua), not read again at each asking.
 function DL.LeftIn(v)
+    local f = v == DL.cur and not v.out and ns.dungeonMoments.Facts(v.name) or nil
+    if f and f.visit == v and f.wing == v.wing then return f.left, f.log end
     local log = DL.Log(v.name, questLog(), v.wing)
-    local left = DL.Left(log, v.name, ns.dungeons.DoneIn)
-    DL.looked, DL.lookedAt = left, v   -- (the last look: the arrow's panel says how many, InsideView.lua)
-    return left, log
+    return DL.Left(log, v.name, ns.dungeons.DoneIn), log
 end
 -- "the Library", or the dungeon's name when it has no wings or Flow can't tell which.
 function DL.Place(v)
@@ -419,12 +419,12 @@ function DL.Refresh()
     local v = DL.cur
     local N = ns.dungeonNotice
     if not v or not v.open then N.Hide(); ns.insideView.Again() return end
+    if ns.InFight() then N.Hide(); ns.dungeonMoments.Redraw() return end   -- (nothing is read in one: it's back after it)
     local left = DL.LeftIn(v)
     if #left == 0 or v.closed or not DL.On() or (v.out and time() - math.max(v.out, v.asked or 0) > DL.OUT_SECS) then
         if #left == 0 then DL.Note(v, time(), "the reminder went: all done") end
         v.open = nil
         N.Hide()
-    elseif ns.InFight() then N.Hide()
     else N.Show(DL.Place(v), left, { out = v.out ~= nil, back = DL.CanGoBack(v, time()), name = v.name }) end
     ns.insideView.Again()
 end
@@ -437,6 +437,7 @@ DL.MOMENTS = { last = "its last boss is dead", all = "every boss of it is dead",
 function DL.Moment(why, extra)
     local v = DL.cur
     if not v or (v.out and why ~= "out" and why ~= "asked") then return false end
+    ns.dungeonMoments.Now()   -- (a line finished a moment ago is counted first)
     if why == "asked" then
         v.closed, v.asked = nil, time()
         ns.perf.After(DL.OUT_SECS + 2, function() DL.Refresh() end)
@@ -447,6 +448,7 @@ function DL.Moment(why, extra)
     ns:Log("dungeon", string.format("left: %s, %s: %s, %d left", DL.Place(v), DL.MOMENTS[why] or why, ok and "shown" or no, #left))
     if not ok and no:find("^in a fight") then
         DL.pending = why
+        ns.dungeonMoments.Redraw()
         -- (A cast can't be told after it's done: one line at once, in a fight too.)
         if why == "cast" and UIErrorsFrame then
             pcall(UIErrorsFrame.AddMessage, UIErrorsFrame, string.format("Before you leave %s: %s: %s", DL.Place(v), left[1].title, left[1].text), 1, 0.82, 0)
@@ -466,9 +468,8 @@ end
 
 -- Bosses of the visit's wing as DL.Over wants them, and who your quests here ask for.
 local function bossesOf(v)
-    local n = 0
-    for _ in pairs(v.npcs or {}) do n = n + 1 end
-    local built = ns.dungeonTracker.Built(v.name, n + #(v.kills or {}))
+    local f = ns.dungeonMoments.Facts(v.name)
+    local built = f and f.built
     local out = {}
     for _, b in ipairs(built and built.bosses or {}) do
         if not v.wing or b.wing == v.wing then
@@ -492,9 +493,9 @@ function DL.CheckOver()
     if not why then return end
     v.over = why
     DL.Moment(why)
-    ns.routeTracker:Refresh()
 end
-local function settle()
+-- After a fight, and at the end of each moment (DungeonMoments.lua).
+function DL.Settle()
     if ns.InFight() then return end
     if DL.check then DL.check = nil; DL.CheckOver() end
     if DL.pending then local p = DL.pending; DL.pending = nil; DL.Moment(p) end
@@ -524,9 +525,10 @@ function DL.Killed(npc, name)
         v.kills[#v.kills + 1] = name
         DL.Note(v, time(), name .. " beaten")
     elseif v.npcs[npc] then return end
-    if npc then v.npcs[npc], v.last = true, npc end
+    -- (lastName: a creature told after the encounter's end is the same boss, and has the better name in the list.)
+    if npc then v.npcs[npc], v.last, v.lastName = true, npc, nil else v.lastName = name end
     DL.check = true
-    if not ns.InFight() then ns.perf.After(2, function() safely(settle) end) end
+    ns.dungeonMoments.Tell("boss", ns.dungeonMoments.AFTER_FIGHT)
 end
 
 local function leave(v)
@@ -536,33 +538,21 @@ local function leave(v)
     ns.perf.After(DL.OUT_SECS + 2, function() safely(DL.Refresh) end)
 end
 
--- Where you are, and what's left there. Asked when the game says you moved or your quests did.
-local waitFrom
-local function again(secs)
-    if DL.asked then return end
-    DL.asked = true
-    ns.perf.After(secs, function() DL.asked = nil; safely(DL.Look) end)
-end
-DL.Again = again
-function DL.Look()
+-- One of the dungeon's moments (DungeonMoments.lua): your visit, what's left, and whether the run of this wing is over.
+-- name: the dungeon you're in, nil once you're out.
+function DL.At(whys, name)
     local visits = store().visits
-    local name, key = DL.Inside()
     if not name then
         DL.cur = DL.cur or visits[1]
         if DL.cur and not DL.cur.out and not DL.Ghost() then leave(DL.cur) else DL.Refresh() end
         return
     end
-    if ns.dungeons.Indexing() then return again(3) end
-    local wing = key and ns.dungeons.WingNames(key) and ns.dungeonWings.Now() or nil
-    if key and not wing and ns.dungeons.WingNames(key) then
-        if DL.VisitFor(name) then wing = DL.cur.wing   -- (an area of it Flow doesn't know: the wing you're in is the same)
-        else
-            waitFrom = waitFrom or GetTime()
-            if GetTime() - waitFrom < DL.WING_SECS then return again(3) end
-        end
+    local v, new = DL.cur, false
+    if whys.came or whys.wing or not DL.VisitFor(name) then
+        local MO = ns.dungeonMoments
+        v, new = DL.Step(visits, { name = name, key = MO.key, wing = MO.wing, copy = DL.copy }, time())
     end
-    waitFrom = nil
-    local v, new = DL.Step(visits, { name = name, key = key, wing = wing, copy = DL.copy }, time())
+    v.seen = time()
     DL.cur = v
     if new then DL.Note(v, v.start, "came in"); ns:Log("dungeon", "left: a new visit to " .. DL.Place(v)) end
     local left, log = DL.LeftIn(v)
@@ -577,8 +567,14 @@ function DL.Look()
     local mine = {}
     for _, q in ipairs(log) do if ns.dungeonTracker.Belongs(q, name, ns.dungeons.DoneIn) then mine[#mine + 1] = q end end
     ns.dungeonPickups.Look(mine, v.last)
-    DL.Refresh()
+    DL.Settle()
 end
+ns:Register("dungeonMoment", "left", { order = 10, at = DL.At, count = function(name)
+    local f, v = ns.dungeonMoments.Facts(name), DL.cur
+    if not (f and v) then return end
+    ns.dungeonPickups.Look(f.mine, v.last)   -- (where a thing was picked up is told as its count moves)
+    DL.Refresh()
+end })
 
 -- A creature near you says which copy of the dungeon this is.
 local function seen(unit)
@@ -586,28 +582,27 @@ local function seen(unit)
     local copy = DL.Copy(ns.api.Safe(UnitGUID(unit)))
     if not copy or not DL.Inside() then return end
     DL.copy = copy
-    if DL.cur.copy ~= copy then again(0.5) end
+    if DL.cur.copy == nil then DL.cur.copy = copy
+    elseif DL.cur.copy ~= copy then ns.dungeonMoments.Tell("came", 0.5) end   -- (another copy: another run)
 end
 ns:On("PLAYER_TARGET_CHANGED", function() safely(seen, "target") end)
 ns:On("UPDATE_MOUSEOVER_UNIT", function() safely(seen, "mouseover") end)
 ns:On("NAME_PLATE_UNIT_ADDED", function(unit) safely(seen, unit) end)
 
 ns:On("PLAYER_ENTERING_WORLD", function()
-    DL.copy, waitFrom = nil, nil
+    DL.copy = nil
     ns.dungeonPickups.Forget()
-    again(5)
 end)
-for _, ev in ipairs({ "ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "ZONE_CHANGED_NEW_AREA", "PLAYER_UNGHOST" }) do ns:On(ev, function() again(1.5) end) end
+-- (Out of it with the reminder still up: a quest handed in goes from it. Inside: DungeonMoments.lua.)
 ns:On("QUEST_LOG_UPDATE", function()
-    if DL.cur and (not DL.cur.out or DL.cur.open) then again(0.4) end
+    if DL.cur and DL.cur.out and DL.cur.open then ns.dungeonMoments.Redraw(); ns.dungeonMoments.Ask(1) end
 end)
 ns:On("ENCOUNTER_END", function(_, name, _, _, success)
     name, success = ns.api.Safe(name), ns.api.Safe(success)
     if (success == 1 or success == true) and type(name) == "string" and name ~= "" then safely(DL.Killed, nil, name) end
 end)
-ns:On("PLAYER_REGEN_DISABLED", function() ns.dungeonNotice.Hide() end)
-ns:On("PLAYER_REGEN_ENABLED", function()
-    if DL.cur and (DL.check or DL.pending or DL.cur.open) then ns.perf.After(2, function() safely(settle) end) end
+ns:On("PLAYER_REGEN_DISABLED", function()
+    if DL.cur and DL.cur.open then ns.dungeonNotice.Hide(); ns.dungeonMoments.Redraw() end
 end)
 
 -- Pure: does this cast take you out? id, name: the spell's; nameOf(id) -> a spell's name; travel: { [name] = true }.
@@ -671,6 +666,7 @@ function DL.Lines()
         out[#out + 1] = "    left when last looked: " .. (#(v.left or {}) > 0 and table.concat(v.left, "; ") or "nothing")
         for _, n in ipairs(v.notes or {}) do out[#out + 1] = "    " .. at(n.at) .. " " .. tostring(n.what) end
     end
+    for _, l in ipairs(ns.dungeonMoments.Lines()) do out[#out + 1] = l end
     for _, l in ipairs(ns.dungeonPickups.Lines()) do out[#out + 1] = l end
     for _, l in ipairs(ns.insideView.Lines()) do out[#out + 1] = l end
     return out

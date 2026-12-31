@@ -74,7 +74,9 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 - **Ctrl makes the whole visit yours** (26.53.35, not checked in game yet): hold it as you click an NPC and Flow accepts, hands in and picks nothing there until you're done, the key let go or not. Their tooltip and a line over the quest
   window say so. Click them again without Ctrl and Flow is back.
 - **Nobody misses the escort** (26.53.35, not checked in game yet): when someone in your group starts one, Flow answers the game's "Join?" with yes at once, whatever you're doing. Start one yourself and a line in your chat names who isn't on it.
-- **"What's next?" inside a dungeon** (26.53.33, not checked in game yet): in the arrow's place stands a small panel with what's left of yours in there and the next boss. One press names your next step outside and
+- **In a dungeon Flow tells you what's done, and looks only after a boss or a quest** (26.53.81, not checked in game yet): the panel in the arrow's place says how many bosses are beaten and the last one, your quests in there done of how many,
+  what's still yours and the next boss. It, the Flow Tracker and Flow Dungeon Reminder are brought up to date when a boss is beaten, when a quest of yours in there moves on, in another wing and as you come in or out; never in a fight, and never in between.
+- **"What's next?" inside a dungeon** (26.53.33, not checked in game yet): on the small panel in the arrow's place. One press names your next step outside and
   the ways to it, the quickest first: run out, your hearthstone, a travel spell, a portal to ask your group's mage for, with the quests you can hand in where each one lands.
 - **Next to nothing runs in a dungeon but what you use there** (26.53.32, not checked in game yet): your route, trails, profession plans and improvements wait until you're out, and your bags are judged only for
   what you loot. Buttons, heals, threat bars and meters are as they were.
@@ -1275,7 +1277,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
 - **Lite mode**: in dungeons, raids and boss fights Flow eases off route planning and map
   updates so it never adds lag; the rotation and the Flow key run as normal. Inside a dungeon or a raid your route
   waits altogether (26.53.32) and is worked out once when you come out, with the step you were heading for kept.
-- **In a dungeon the arrow is a panel** (26.53.33): what's left of yours, the next boss and "What's next?", which weighs running out, the
+- **In a dungeon the arrow is a panel** (26.53.33): bosses beaten, your quests done, what's still yours, the next boss and "What's next?", which weighs running out, the
   hearthstone, your travel spells and a mage's portal once, when you ask. Flow Dungeon Reminder has the same button.
 - **Light on your computer**: while you play, Flow does as little as it can. The arrow works
   out the route twice a second and only turns between those looks; in a fight the route waits

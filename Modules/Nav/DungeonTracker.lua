@@ -34,7 +34,6 @@ DT.MAX_LOOT = 3   -- drop rows at most
 DT.READY = "Interface\\RaidFrame\\ReadyCheck-Ready"
 DT.LEFT = "Interface\\RaidFrame\\ReadyCheck-NotReady"   -- (26.52.120) still to do with the last boss dead
 DT.BOSS = "Interface\\TargetingFrame\\UI-TargetingFrame-Skull"
-DT.REBUILD = 30   -- seconds before the boss list is read again (sooner after a kill, never in a fight unless there's none)
 
 function DT.On() return not (ns.db and ns.db.tracker and ns.db.tracker.dungeonGroup == false) end
 
@@ -269,23 +268,22 @@ function DT.Killed(name)
     return killed, names
 end
 
--- The boss list, read again now and then: not every refresh (it reads each drop and compares it with your gear).
+-- The boss list. It reads each drop and compares it with your gear, so it's read again only when a moment asks for it
+-- (anew: you came in, a boss was beaten, a quest was taken or given in, names of drops arrived: DungeonMoments.lua). It was
+-- every 30 s, and every 3 while a name was missing.
 local cache = {}
-function DT.Built(name, killedCount)
+function DT.Built(name, killedCount, anew)
     local DB = ns.dungeonBosses
     if not (DB and DB.Build) then return nil end
-    local now = GetTime()
-    local fresh = cache.name == name and cache.at and (now - cache.at) < DT.REBUILD and cache.kills == killedCount
-        and not ((cache.loading or 0) > 0 and now - cache.at > 3)
-    if fresh or (cache.name == name and cache.built and ns.InFight and ns.InFight()) then return cache.built end
+    if cache.name == name and cache.built and (ns.InFight() or not anew and cache.kills == killedCount) then return cache.built end
     local ok, built = pcall(DB.Build, name)
     if not ok then ns:Log("dungeon", "tracker: boss list failed: " .. tostring(built)) built = nil end
-    cache = { name = name, at = now, kills = killedCount, built = built, loading = built and built.loading or 0 }
+    cache = { name = name, kills = killedCount, built = built }
     return built
 end
 
 -- This visit's own kills (26.52.120), else the run's. -> killed, their names, how many, the visit (DungeonLeft.lua) or nil
-local function killsNow(name)
+function DT.KillsNow(name)
     local visit = ns.dungeonLeft.VisitFor(name)
     local killed, names
     if visit then killed, names = ns.dungeonLeft.KillsOf(visit) else killed, names = DT.Killed(name) end
@@ -294,28 +292,25 @@ local function killsNow(name)
     for _ in pairs(names) do n = n + 1 end
     return killed, names, n, visit
 end
--- (26.53.33) The bosses still ahead where you are, and how many in all: the group's own list, for the arrow's panel.
-function DT.BossesAhead(name)
-    local killed, names, n, visit = killsNow(name)
-    return DT.Ahead(DT.OfWing(DT.Built(name, n), visit and visit.wing), killed, names)
-end
-
--- The group's rows now, or nil (not in a dungeon, or the group is turned off).
+-- The group's rows now, or nil (not in a dungeon, or the group is turned off). (26.53.81) From what was worked out at the
+-- last moment (DungeonMoments.lua): your log read for the wing you're in, the bosses, what's beaten.
 function DT.Collect(max)
     if not DT.On() then return nil end
     local name = DT.Inside()
     if not name then return nil end
-    local okL, log = pcall(ns.quests and ns.quests.Log or function() return {} end)
-    if not okL then ns:Log("dungeon", "tracker: quest log: " .. tostring(log)) log = {} end
-    -- (26.52.120) Your log read for the wing you're in (DungeonLeft.lua).
-    log = ns.dungeonLeft.Log(name, log)
-    local killed, names, n, visit = killsNow(name)
+    local now = ns.dungeonMoments.Facts(name)
+    if not now then   -- (you just came in; or a reload in a fight: nothing is read in one)
+        return { { kind = "head", open = "quests", dungeon = name, click = DT.Click, text = string.format("|cffffd200%s|r", name),
+                tip = { name, "Click: Flow Dungeon Quests." } },
+            { kind = "more", open = "quests", dungeon = name, click = DT.Click, text = "|cff888888" .. ns.insideView.NotYet(ns.InFight()) .. "|r",
+                tip = { "Flow works nothing out in a fight." } } }, "in " .. name
+    end
     local DB, F = ns.dungeonBosses, ns.bossFight
     local role = DB and DB.ViewRole and DB.ViewRole() or "dps"
-    local rows, title = DT.Rows(name, log, {
+    local rows, title = DT.Rows(name, now.log, {
         dungeonOf = ns.dungeons and ns.dungeons.DoneIn,   -- (26.52.74: not one given in here and done outside)
-        built = DT.Built(name, n), killed = killed, killedNames = names, role = role, max = max,
-        over = visit and visit.over ~= nil, wing = visit and visit.wing,
+        built = now.built, killed = now.killed, killedNames = now.killedNames, role = role, max = max,
+        over = now.visit and now.visit.over ~= nil, wing = now.wing,
         rowText = F and F.RowText,
         tipLines = DB and DB.TipLines and function(r) return DB.TipLines(r, DB.TipName and DB.TipName() or nil) end,   -- (0.35.962: several specs ticked: each named)
     })
@@ -354,7 +349,9 @@ function DT.Click(row, _, shift)
 end
 
 -- (0.35.928) The map button on the Flow Tracker's title bar while you're inside (RouteTracker.lua RT.SetButton).
+-- still: between the dungeon's moments the rows stay as they are, so the tracker doesn't look by itself.
 ns:Register("trackerGroup", "dungeon", { order = 10, rows = function(max) return DT.Collect(max) end,
+    still = function() return ns.dungeonMoments.snap ~= nil end,
     button = ns.dungeonFocus and ns.dungeonFocus.BUTTON or nil })
 
 -- Leaving with a quest of the dungeon not done: said once, as you come out alive. (A release after a death
@@ -369,12 +366,12 @@ function DT.Moved(now, ghost, log, dungeonOf)
     if #lines == 0 then return nil end
     return was, lines
 end
-local function moved()
+local function out()
     local ghost = UnitIsDeadOrGhost and ns.api and ns.api.Safe and ns.api.Safe(UnitIsDeadOrGhost("player")) == true or false
     local okL, log = pcall(ns.quests and ns.quests.Log or function() return {} end)
     -- (26.52.120) What's left in the wing you were in, not the whole dungeon; and to go back in while that can be done.
     log = ns.dungeonLeft.Log(DT.wasIn, okL and log or {})
-    local was, lines = DT.Moved(DT.Inside(), ghost, log, ns.dungeons and ns.dungeons.DoneIn)
+    local was, lines = DT.Moved(nil, ghost, log, ns.dungeons and ns.dungeons.DoneIn)
     if not was then return end
     local v = ns.dungeonLeft.cur
     if v and v.name ~= was then v = nil end
@@ -387,21 +384,13 @@ local function moved()
     ns:Log("dungeon", "tracker: left " .. tostring(was) .. " with " .. #lines .. " quest(s) not done")
     DT.lastLeft = { name = was, n = #lines, at = time() }
 end
-local function soon() if C_Timer and C_Timer.After then ns.perf.Later(2, function() pcall(moved) end) end end
-ns:On("PLAYER_ENTERING_WORLD", soon)
-ns:On("ZONE_CHANGED_NEW_AREA", soon)
-ns:On("PLAYER_UNGHOST", soon)   -- (26.52.120: brought back outside is leaving too)
--- A count that moves shows at once, not at the tracker's next look (every 2 s in a dungeon). The game sends
--- this many times a kill: one refresh for a burst of them.
-local queued = false
-ns:On("QUEST_LOG_UPDATE", function()
-    if not DT.wasIn or queued or not (C_Timer and C_Timer.After) then return end
-    queued = true
-    ns.perf.Later(0.25, function()
-        queued = false
-        if ns.routeTracker and ns.routeTracker.Refresh then pcall(ns.routeTracker.Refresh, ns.routeTracker) end
-    end)
-end)
+-- (26.53.81) At the dungeon's moments, and when a count of yours went up: nothing is asked in between.
+local function redraw() ns.routeTracker:Refresh() end
+ns:Register("dungeonMoment", "tracker", { order = 20, count = redraw, at = function(_, name)
+    if name then DT.wasIn = name
+    elseif DT.wasIn then out() end
+    redraw()
+end })
 
 -- /flow dungeontracker: what the group would show, for the diagnostics.
 function DT.Lines()

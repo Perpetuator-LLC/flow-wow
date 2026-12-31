@@ -2222,8 +2222,17 @@ local function currentDungeon()
     return D.KeyNamed((ns.inside.Info()))
 end
 -- A dungeon or a raid by the name the game gives it. -> its key, or nil
+-- (26.53.81) Kept for each name: every look at where you are asks it, and it went through every area of every dungeon.
+local keyNamed, keyNamedOf = {}, nil
+local keyOf
 function D.KeyNamed(name)
     if not (name and dungeons) then return nil end
+    if keyNamedOf ~= dungeons then keyNamed, keyNamedOf = {}, dungeons end
+    if D.Indexing() then return keyOf(name) end   -- (their areas are still coming in)
+    if keyNamed[name] == nil then keyNamed[name] = keyOf(name) or false end
+    return keyNamed[name] or nil
+end
+function keyOf(name)
     for key, d in pairs(dungeons) do
         if d.name == name then return key end
         for area in pairs(d.areas) do

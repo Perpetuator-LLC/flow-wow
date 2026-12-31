@@ -91,6 +91,8 @@ end
 -- (0.35.916) The same for other files: the Flow Tracker's dungeon group reads it (DungeonTracker.lua), and its
 -- tests stand in for it.
 ns.quests.Log = questLog
+-- (26.53.81) The lines of one quest as the game has them now ({ text, finished }), without reading the rest of the log.
+function ns.quests.Objectives(id) return C_QuestLog and C_QuestLog.GetQuestObjectives and C_QuestLog.GetQuestObjectives(id) or nil end
 
 -- (0.35.637) What using an item does, as the game names it ("Bind Chapter 1"), or nil while the game
 -- hasn't sent the item yet (asked for, so the next look has it).

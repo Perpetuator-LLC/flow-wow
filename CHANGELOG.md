@@ -1,5 +1,14 @@
 # Changelog
 
+## 26.53.81
+
+Not checked in game yet:
+
+- **In a dungeon the panel in the arrow's place tells you what's done:** how many bosses are beaten and which was the last, your quests in there done of how many, what's still yours, and the next boss. When all of yours is done it says so in green. It stays the same size, and pointing at it lists everything that's still yours.
+- **Flow only looks at your dungeon at a few moments now:** as you come in or reload, after a boss, when a line of one of your quests in there is finished or you take or hand in a quest, in another wing, and as you leave. Never in a fight. A count such as 3/10 just changes its number after the fight. Before, the Flow Tracker looked through your quests and the boss list every two seconds.
+- For the first few seconds in a dungeon the panel and the Flow Tracker say that your quests and bosses are on their way.
+- Two searches through the quest data for the world outside now wait until you're out as well.
+
 ## 26.53.80
 
 Not checked in game yet:

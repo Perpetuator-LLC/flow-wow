@@ -323,6 +323,7 @@ list to walk through.
 
 ## Dungeons
 
+- **26.53.81** What's done in the dungeon you're in: bosses beaten and the last one, your quests done, what's still yours, the next boss; brought up to date after a boss and when a quest moves on, never in a fight or in between (not checked in game yet). *The panel in the arrow's place inside a dungeon or a raid; point at it for all that's still yours*
 - **26.53.47** Where each boss stands on Flow Dungeon Map's picture: numbered skulls, and a circle round the one you point at, wide where the spot is rough (not checked in game yet). *Flow Dungeon Map, "Bosses and loot": point at a boss, a drop or a skull; click to keep it*
 - **26.53.33** "What's next?": your next step outside and the ways to it, the quickest first (run out, hearthstone, travel spells, a mage's portal), with what you can hand in where each lands (not checked in game yet). *The panel in the arrow's place inside a dungeon or a raid, and Flow Dungeon Reminder; Flow Settings, "In a dungeon, a panel in the arrow's place"*
 - **26.53.32** Inside a dungeon or a raid the route and everything else about the outside waits, and is worked out once when you're out; bags are judged for what you loot only, never in a fight (not checked in game yet). *Just happens; "Ease off in raids, dungeons and battlegrounds" turns it off*

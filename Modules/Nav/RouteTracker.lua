@@ -628,10 +628,19 @@ local function layout(q)
     if docked then
         frame:ClearAllPoints()
         frame:SetPoint("TOPLEFT", q, "BOTTOMLEFT", 0, -2)
+        frame.dockedW = q:GetWidth()
         frame:SetWidth(math.max(220, math.min(360, q:GetWidth())))
     else
         frame:SetWidth(260)
     end
+end
+
+-- (26.53.81) A group that says by itself when it has something new (its `still`): the look twice a second, or every two, has
+-- nothing to do then. It was about 600 looks in a 19-minute dungeon. Questie's tracker, which Flow's hangs from, may have
+-- come, gone or changed its width: that still is.
+function RT.Still(q)
+    if not (RT.groupStill and frame and frame:IsShown() and RT.groupStill()) then return false end
+    return (q ~= nil) == (frame.docked == true) and (q == nil or q:GetWidth() == frame.dockedW)
 end
 
 RT.ITEM_ROOM = 18   -- room at a row's right end for its quest item
@@ -792,7 +801,7 @@ function RT:Refresh()
     local rareHere = ns.rareDrops.OnWay(true)
     -- (0.35.916) A group in place of the route: inside a dungeon, its quests and bosses (DungeonTracker.lua).
     local group, groupTitle, _, groupDef = RT.Group(ROWS)
-    RT.groupShown = group ~= nil
+    RT.groupShown, RT.groupStill = group ~= nil, group and groupDef.still or nil
     -- (0.35.928) The route being redone is nothing to a group: its title stays ("in Razorfen Kraul", not
     -- "updating route...": the click test failed on that at a reload, while the route was worked out).
     if group then busy = false end
@@ -1003,6 +1012,7 @@ ns:On("PLAYER_ENTERING_WORLD", function()
             acc = acc + dt
             if acc < ((ns.Lite and ns.Lite()) and 2 or 0.5) then return end   -- lite: every 2 s
             acc = 0
+            if RT.Still(questieFrame()) then return end
             if ns.nav and ns.nav.planVersion ~= lastVersion then lastVersion = ns.nav.planVersion end
             RT:Refresh()
         end)
