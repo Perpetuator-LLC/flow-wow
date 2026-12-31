@@ -7197,9 +7197,11 @@ end
 --               Thunder Bluff, the pass into the next zone), then on
 -- (0.35.949) The parts of "the way there" for /flow perf, on the arrow's own row: it was 50 ms at worst on
 -- 0.35.945 and nothing said whether that was the travel spells, a ride, the gates, the flights or a trail.
+-- (26.53.105) Only these parts, no "the way there" for all of them together beside them: the sum is always the longest, so
+-- Flow Problems named it (39 ms of 65, 30 Dec) and never the part. What isn't a part of its own is "the rest".
 local wayMark = ns.perf.Marker(N.ARROW_ROW)
 local function steerTimed(p, pt, direct, key, inside)
-    wayMark()
+    wayMark("the way: the rest (a flight master's gate, a giver's path, inside or not)")
     local wx, wy, how, len = steerTo(p, pt, direct, key, inside)
     wayOf = N.NextWay(wayOf, key, how, GetTime())   -- (26.52.7: the way's hold)
     wayMark("the way: a trail you've walked (or straight)")
@@ -7359,8 +7361,15 @@ local function steer(p, choice)
     local inside = N.InsideHeld(insideHeld, choice.goal.key, GetTime(), reading)
     N.howInside = inside and (reading and "the step is indoors, you're outside" or "the step is indoors, you were outside a moment ago")
         or (reading and "the step is indoors, you've only just stepped out") or nil
-    wayMark("the way: the rest (a flight master's gate, a giver's path, inside or not)")
     return steerTimed(p, pt, direct, choice.goal.key, inside)
+end
+-- (tests) The same for a made-up step, with nothing kept of it: your own trail and holds are as they were after.
+function N._steer(p, choice)
+    local r, w, h, g = route, wayOf, insideHeld, gatePast
+    route, wayOf, insideHeld, gatePast = nil, { at = -math.huge }, {}, nil
+    local ok, err = pcall(steer, p, choice)
+    route, wayOf, insideHeld, gatePast = r, w, h, g
+    if not ok then error(err, 0) end
 end
 
 -- The places a leg of the route passes between its two ends ({ cont, wx,
@@ -9190,7 +9199,7 @@ local function update()
 
     mark("nameplate marks")
     local wx, wy, how, length = steer(p, choice)
-    mark("the way there")
+    mark()   -- (26.53.105: steer's own parts are on this row, "the way: ...")
     -- (0.35.708) The way the arrow takes changing back and forth for the same step: noted (RouteWatch.lua).
     -- (0.35.880) Not in the air: you aren't walking it (half the flips kept were on a flight, RW.HowCounts).
     -- (0.35.936) With what the arrow leads to (the step, a gate, a flight master): another target isn't a flip.

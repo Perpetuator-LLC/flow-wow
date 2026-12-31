@@ -1,5 +1,12 @@
 # Changelog
 
+## 26.53.105
+
+Not checked in game yet:
+
+- **A short freeze says what caused it.** `/flow problems` and `/flow perf` now name which status icon above button 1 took long (worn gear, camp, sleeping bag), and which part of the arrow's way did (the gates, the flights, a trail you've walked). For the arrow it only said "the way there" until now. What made the two freezes of 30 December isn't known yet: the next one will say.
+- The self-test of the professions line goes by what a click does since 26.53.95: it opens the step's menu with your custom route first, in the Flow Router and the Flow Tracker.
+
 ## 26.53.104
 
 Not checked in game yet:

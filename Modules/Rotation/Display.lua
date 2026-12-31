@@ -1321,11 +1321,18 @@ end
 local PIP = 20
 local pips = {}
 
+-- (26.53.105) Each entry is a part of the row in /flow perf and Flow Problems, by its key: one run took 94 ms (30 Dec 23:36)
+-- and nothing said whose it was.
+E.STATUS_ROW = "status icons (1/s)"
+local statusMark = ns.perf.Marker(E.STATUS_ROW)
+
 -- The status entries to show now, in order: { key, icon, text, color, tip, click }.
 function E.StatusList()
     local out = {}
+    statusMark()
     for key, def in ns:Each("status") do
         local ok, st = pcall(def.get)
+        statusMark(key)
         if ok and type(st) == "table" then
             st.key, st.order = key, def.order or 50
             out[#out + 1] = st
@@ -1373,6 +1380,7 @@ local function renderStatus()
         list = E.StatusList()
     end
     E.status = list   -- (for the Flow key's tooltip)
+    statusMark()
     for i = 1, math.max(#list, #pips) do
         local st = list[i]
         if st then
@@ -1389,9 +1397,10 @@ local function renderStatus()
             pips[i]:Hide()
         end
     end
+    statusMark("drawing them")
 end
 
-local timedStatus = ns.perf.Wrap("status icons (1/s)", renderStatus)   -- (/flow perf)
+local timedStatus = ns.perf.Wrap(E.STATUS_ROW, renderStatus)   -- (/flow perf)
 -- (0.35.864) Button 1's small icons, for the ring every button shares (HeldRing.lua): repainted the
 -- moment a modifier goes down or up, as buttons 2 to 4's are; the tick paints them as its spells change.
 ns:Register("pressDeck", "target button", function()

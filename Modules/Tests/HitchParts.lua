@@ -99,6 +99,49 @@ ns:Register("test", "hitches: a hitch names its slowest part, and a row that is 
     t:eq(N.ARROW_ROW, "arrow + minimap (2/s)", "the way's parts go on the arrow's row")
 end)
 
+-- The parts a run adds to a row, by name (the row's own are put back after).
+local function partsOf(row, fn)
+    local st = ns.perf.stats[row]
+    if not st then return nil end
+    local was = st.parts
+    st.parts = nil
+    local ok, err = pcall(fn)
+    local got = st.parts or {}
+    st.parts = was
+    return got, ok, err
+end
+
+ns:Register("test", "hitches: a slow status icon and a slow way of the arrow's are named, not their row's sum (26.53.105)", function(t)
+    local E, N = ns.rotation, ns.nav
+    local ran = {}
+    local def = ns:Get("status", "repair")
+    local got, ok, err = partsOf(E.STATUS_ROW, function()
+        with(def, "get", function() ran.repair = true return { icon = 1, text = "9%" } end, E.StatusList)
+    end)
+    t:ok(got ~= nil and ok, "the status icons have a row, and run: " .. tostring(err))
+    if got then
+        for key in ns:Each("status") do t:ok(got[key] and got[key].n == 1, "a part for " .. key) end
+        t:ok(ran.repair, "(the worn gear's was asked)")
+    end
+    local p = { cont = 987, map = 987654, wx = 0, wy = 0 }
+    local keep = {}
+    local fields = { "via", "fly", "jump", "ride", "rideHint", "port", "portHint", "mustTrail", "leadHint", "howInside", "how", "howWhy", "flyFor", "jumpFor" }
+    for _, k in ipairs(fields) do keep[k] = N[k] end
+    got, ok, err = partsOf(N.ARROW_ROW, function()
+        N._steer(p, { goal = { key = "test:way", text = "A test's step" }, point = { cont = 987, map = 987654, wx = 300, wy = 0 }, d = 300 })
+    end)
+    for _, k in ipairs(fields) do N[k] = keep[k] end
+    t:ok(got ~= nil and ok, "the arrow's way runs: " .. tostring(err))
+    local n = 0
+    for part in pairs(got or {}) do
+        n = n + 1
+        t:ok(part:find("^the way: ") ~= nil, "each part says which: " .. part)
+    end
+    t:ok(n >= 5, "all of them: " .. n)
+    local parts = ns.perf.stats[N.ARROW_ROW] and ns.perf.stats[N.ARROW_ROW].parts
+    t:ok(not (parts and parts["the way there"]), "and no sum beside them, which would always be the one named")
+end)
+
 ns:Register("test", "hitches: a slow plan is kept with what it was (0.35.949)", function(t)
     local P = ns.planner
     t:ok(P.SlowLine and P.NoteSlow and P.SlowLines, "the record is there")

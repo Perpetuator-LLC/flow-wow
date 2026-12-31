@@ -161,8 +161,9 @@ ns:Register("test", "professions: the line's tooltip says what, how far, which z
 end)
 
 ns:Register("test", "hover list: pointing at the professions line puts its place on the map, and leaving takes it off", function(t)
+    -- (26.53.105) In a dungeon too, where the game gives no place: it looked at nothing there, and passed.
+    if not ns.nav:PlayerPos() then ns.nav.standAt = { map = 1443, x = 0.5, y = 0.5, cont = 1, wx = 0, wy = 0 } end
     local HL, M, RT = ns.hoverList, ns.mapOverlay, ns.routeTracker
-    if not ns.nav:PlayerPos() then t:ok(true, "(your place isn't known here)") return end
     local was, collapsed = M._HoverKey(), ns.db.nav.mapListCollapsed
     ns.db.nav.mapListCollapsed = false
     M._updateList()
@@ -211,15 +212,31 @@ ns:Register("test", "hover list: pointing at the professions line puts its place
             M:Focus(nil, 0)
             M.HoverClear()
         end)
+        -- (26.53.95) With a step a click opens that step's menu, your custom route first; "Open it" is on the right-click. The
+        -- menu's Open is stood in for, so none is left on the screen.
+        local function clicks(line, where)
+            local menu, card
+            with(ns.nav, "OpenStop", function(_, g) card = g end, function()
+            with(ns.menu, "Open", function(_, items) menu = items end, function()
+                local function has(text)
+                    for _, it in ipairs(menu or {}) do if it.text == text then return true end end
+                    return false
+                end
+                script(line, "OnClick", "LeftButton")
+                t:eq(menu and menu[1].text, FISH.goal.text, where .. ", clicked: its step's menu")
+                t:ok(menu and menu[2] and menu[2].customAdd and not has("Open it"), where .. ", clicked: your custom route first, and no Open it")
+                menu = nil
+                script(line, "OnClick", "RightButton")
+                t:ok(menu and menu[1].text == FISH.goal.text and has("Open it"), where .. ", right-clicked: the same menu with Open it")
+                t:eq(card, nil, where .. ": neither click opens the step's card by itself")
+            end) end)
+        end
         profs("minimap", FISH, {}, function()
-            local opened
-            with(ns.nav, "OpenStop", function(_, g) opened = g end, function()
-                script(row, "OnEnter")
-                t:ok(M._HoverKey() == FISH.goal.key and M._OffStop().goal == FISH.goal, "a step: its own area and point")
-                script(row, "OnClick", "LeftButton")
-                t:eq(opened, FISH.goal, "a click opens it, as before")
-                script(row, "OnLeave"); q.Run()
-            end)
+            script(row, "OnEnter")
+            t:ok(M._HoverKey() == FISH.goal.key and M._OffStop().goal == FISH.goal, "a step: its own area and point")
+            clicks(row, "the Flow Router's line")
+            t:eq(M._HoverKey(), FISH.goal.key, "and its place stays lit under the menu")
+            script(row, "OnLeave"); q.Run()
         end)
         profs("minimap", nil, {}, function()
             script(row, "OnEnter")
@@ -234,8 +251,15 @@ ns:Register("test", "hover list: pointing at the professions line puts its place
             profs("beside", FISH, near, function()
                 script(nb, "OnEnter")
                 t:eq(M._HoverKey(), FISH.goal.key, "the Flow Tracker's line: the same place on the map")
+                clicks(nb, "the Flow Tracker's line")
                 script(nb, "OnLeave"); q.Run()
                 t:eq(M._HoverKey(), nil, "and off again")
+            end)
+            profs("beside", nil, near, function()
+                script(nb, "OnClick", "LeftButton")
+                t:ok(M._OffStop() ~= nil and M._PointedKey() == "nearby:Liferoot", "the Flow Tracker's line with no step: a click holds its place on the map too")
+                M:Focus(nil, 0)
+                M.HoverClear()
             end)
         end
     end) end) end)
