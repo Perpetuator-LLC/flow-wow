@@ -1,0 +1,152 @@
+-- A vendor or the auction house, the way included (Nav/BuyWays.lua), 26.53.129.
+--
+-- "Flow is suggesting that I buy the Mageweave bandage. Manual? ... isn't that something I can buy at a vendor? or no? can
+-- we go get the heavy silk bandage?" In Thunder Bluff, First Aid 201: Heavy Silk 22s at a vendor in Dustwallow Marsh and
+-- 23.9s at the auction house, Mageweave 50s and 46.9s.
+local _, ns = ...
+local function with(...) return ns.tests.With(...) end
+
+local SILK, WEAVE, THREAD = 16112, 16113, 2321
+local HOUSE, MARSH = { { map = 1456, x = 0.4, y = 0.5 } }, { { map = 1445, x = 0.36, y = 0.3 } }
+local function coin(c) return string.format("%.4gs", c / 100) end
+local FA = { "First Aid" }
+
+-- The two plans' own steps, as they make them.
+local function vendorStep(id, name, price, learn, n)
+    return { key = "buy:" .. id, provider = "skillplan", kind = "merchant", points = MARSH, npcs = { "Balai Lok'Wein" }, cost = price * (n or 1), text = "Buy " .. name,
+             buys = { item = id, name = name, need = n or 1, price = price, from = "vendor", profs = FA, learn = learn } }
+end
+local function houseStep(id, name, price, learn, n)
+    return ns.craftPlan.BuyGoals({ { id = id, need = n or 1, price = price, cost = price * (n or 1), profs = FA, learn = learn } }, HOUSE, function() return name end, coin, true)[1]
+end
+local function both()
+    return { vendorStep(SILK, "Manual: Heavy Silk Bandage", 2200, 180), vendorStep(WEAVE, "Manual: Mageweave Bandage", 5000, 210),
+             houseStep(WEAVE, "Manual: Mageweave Bandage", 4690, 210), { key = "craft:First Aid:Mageweave Bandage", deps = { "craftbuy:" .. WEAVE } } }
+end
+-- o: prices = { [id] = copper at the auction house }, house, vendor = seconds there and back, was, limited, each
+local function ask(o)
+    local a = { trips = { marsh = o.vendor or 1200 }, perHour = o.perHour or 10000, money = coin, was = o.was, picked = o.picked, hidden = o.hidden }
+    a.houses = { { points = HOUSE, secs = o.house or 20, price = function(e) return o.prices and o.prices[e.id] end } }
+    a.vendor = function(e)
+        return { each = (o.each or { [SILK] = 2200, [WEAVE] = 5000, [THREAD] = 100 })[e.id], limited = o.limited, place = "Dustwallow Marsh", points = MARSH, npcs = { "Balai Lok'Wein" }, trip = "marsh" }
+    end
+    return a
+end
+local TODAY = { [SILK] = 2390, [WEAVE] = 4690 }
+local function byKey(list) local out = {} for _, g in ipairs(list) do out[g.key] = g end return out end
+
+ns:Register("test", "buy ways: beside the auction house both manuals are bought there, one step each, Heavy Silk first", function(t)
+    local BW = ns.buyWays
+    local list = both()
+    local mine = list[1]
+    BW.Plan(list, ask({ prices = TODAY }))
+    local at = byKey(list)
+    t:eq(#list, 3, "two to buy and the craft")
+    t:eq(at["craftbuy:" .. WEAVE], nil, "never two steps for one manual")
+    local silk, weave = at["buy:" .. SILK], at["buy:" .. WEAVE]
+    t:eq(silk.text, "Buy Manual: Heavy Silk Bandage at the auction house (about 24s)", "the step")
+    t:eq(silk.otherWay, "A vendor in Dustwallow Marsh has it for about 22s: not worth the way there.", "and the other way")
+    t:eq(weave.text, "Buy Manual: Mageweave Bandage at the auction house (about 47s)", "the other one")
+    t:eq(weave.otherWay, "A vendor in Dustwallow Marsh has it for about 50s.", "that's dearer: no more to say")
+    t:eq(silk.points, HOUSE, "at the auctioneer")
+    t:ok(silk.npcs == nil and silk.cost == 2390 and silk.buys.from == "ah", "and not at the vendor")
+    t:eq(weave.deps and weave.deps[1], silk.key, "what makes the plan start comes first")
+    t:eq(at["craft:First Aid:Mageweave Bandage"].deps[1], weave.key, "what waited for the step that's gone waits for this one")
+    t:ok(weave.keeps ~= nil, "what the crafting plan buys is still kept for it")
+    t:eq(mine.text, "Buy Manual: Heavy Silk Bandage", "the maker's own step isn't changed")
+    local rows = ns.trader.RouteNeeds(list, function() return 0 end)
+    t:ok(#rows == 2 and rows[1].id == SILK and rows[2].id == WEAVE, "Flow Auctions lists the same two")
+end)
+
+ns:Register("test", "buy ways: the vendor when you pass it anyway, or have no price, or the auction house asks far too much", function(t)
+    local BW = ns.buyWays
+    local function at(o)
+        local list = both()
+        BW.Plan(list, ask(o))
+        local k = byKey(list)
+        return k["buy:" .. SILK], k["buy:" .. WEAVE], list
+    end
+    local silk, weave, list = at({ prices = TODAY, vendor = 40, house = 1200 })
+    t:ok(silk.buys.from == "vendor" and weave.buys.from == "vendor", "beside the vendor, the auction house far off: both there, one trip")
+    t:eq(silk.text, "Buy Manual: Heavy Silk Bandage from a vendor in Dustwallow Marsh (about 22s)", "the step")
+    t:eq(silk.otherWay, "The auction house had it for about 24s.", "and the other way")
+    t:eq(weave.otherWay, "The auction house had it for about 47s: not worth the way there.", "3 silver less isn't worth 20 minutes")
+    t:eq(#ns.trader.RouteNeeds(list, function() return 0 end), 0, "nothing on Flow Auctions' list")
+    silk, weave = at({ prices = { [SILK] = 9500, [WEAVE] = 18000 } })
+    t:ok(silk.buys.from == "vendor" and weave.buys.from == "vendor", "95s for a 22s manual: never")
+    t:eq(silk.otherWay, "The auction house had it for about 95s: far too much.", "and why")
+    silk, weave, list = at({ prices = {} })
+    t:ok(silk.buys.from == "vendor" and silk.otherWay == nil and weave.buys.from == "vendor", "no price seen: the vendor, and nothing to compare")
+    t:eq(#list, 3, "one step each all the same")
+end)
+
+ns:Register("test", "buy ways: a trip of its own is for real money, shared by what one vendor sells", function(t)
+    local BW = ns.buyWays
+    local function thing(id, v, a, was, limited) return { id = id, need = 1, was = was, vendor = { each = v, trip = "m", limited = limited }, ah = { each = a } } end
+    local far = { perHour = 10000, trips = { m = 600 }, ahSecs = 0 }   -- (ten minutes: 16.7s)
+    t:eq(BW.Choose({ thing(1, 10000, 11000) }, far)[1], "ah", "10s saved: not worth ten minutes")
+    t:eq(BW.Choose({ thing(1, 10000, 12000) }, far)[1], "vendor", "20s saved: worth it")
+    local two = BW.Choose({ thing(1, 10000, 11000), thing(2, 10000, 11000) }, far)
+    t:ok(two[1] == "vendor" and two[2] == "vendor", "two things at 10s saved each: one trip, worth it")
+    t:eq(BW.Choose({ thing(1, 10000, 12000, nil, true) }, far)[1], "ah", "it may be sold out: the trip counts twice")
+    t:eq(BW.Choose({ thing(1, 100000, 105000) }, { perHour = 100, trips = { m = 600 }, ahSecs = 0 })[1], "ah", "5% saved: no trip of its own, however little your time brings")
+    t:eq(BW.Choose({ thing(1, 10000, 11700) }, far)[1], "vendor", "just better")
+    t:eq(BW.Choose({ thing(1, 10000, 11700, "ah") }, far)[1], "ah", "chosen already: a hair better doesn't change it")
+    t:eq(BW.Choose({ thing(1, 10000, 14900, "ah") }, far)[1], "vendor", "clearly better does")
+    t:eq(BW.Choose({ { id = 1, need = 1, was = "ah", vendor = { each = 2200, trip = "m" } } }, far)[1], "vendor", "no price any more: not kept")
+end)
+
+ns:Register("test", "buy ways: a profession that only uses what it finds never sends you to the auction house", function(t)
+    local BW, PC = ns.buyWays, ns.profChoice
+    local fast = false
+    with(PC, "AnyFast", function() return fast end, function()
+        with(ns.craftPlan, "HousePoints", function() return { { cont = 1, wx = 0, wy = 0, map = 1456 } } end, function()
+            with(ns.auction, "PriceAt", function(_, _, neutral) return not neutral and 2390 or nil end, function()
+                local a = BW.Ask({})
+                local e = { id = SILK, profs = FA, steps = { { buys = { from = "vendor" }, points = { { cont = 1, wx = 9000, wy = 0, map = 1445 } } } } }
+                t:eq(a.houses[1].price(e), nil, "as you go: no auction price is looked at")
+                fast = true
+                t:eq(a.houses[1].price(e), 2390, "buying allowed: your own side's price")
+                local v = a.vendor(e)
+                t:ok(v.each and a.trips[v.trip] and a.trips[v.trip] > 0, "the vendor's price, and how far it is")
+            end)
+        end)
+    end)
+end)
+
+ns:Register("test", "buy ways: many of one thing, a step you put first, a step you skipped", function(t)
+    local BW = ns.buyWays
+    local list = { vendorStep(THREAD, "Fine Thread", 100, nil, 4), houseStep(THREAD, "Fine Thread", 60, nil, 30) }
+    BW.Plan(list, ask({ prices = { [THREAD] = 60 } }))
+    t:ok(#list == 1 and list[1].buys.need == 30, "the auction house: all the plan needs")
+    t:eq(list[1].text, "Buy 30 Fine Thread at the auction house (about 18s)", "in words")
+    list = { vendorStep(THREAD, "Fine Thread", 100, nil, 4), houseStep(THREAD, "Fine Thread", 60, nil, 30) }
+    BW.Plan(list, ask({ prices = { [THREAD] = 60 }, vendor = 0, house = 3600 }))
+    t:ok(#list == 1 and list[1].buys.from == "vendor" and list[1].buys.need == 4, "the vendor: only for what you can make now")
+    list = both()
+    BW.Plan(list, ask({ prices = TODAY, picked = { ["craftbuy:" .. WEAVE] = 1 } }))
+    t:ok(byKey(list)["craftbuy:" .. WEAVE] and not byKey(list)["buy:" .. WEAVE], "the one you put first is the one that stays")
+    list = both()
+    BW.Plan(list, ask({ prices = TODAY, hidden = { ["buy:" .. SILK] = true } }))
+    t:eq(list[1].text, "Buy Manual: Heavy Silk Bandage", "one you skipped is left as it is")
+end)
+
+ns:Register("test", "buy ways: how far, and what your time brings", function(t)
+    local BW = ns.buyWays
+    t:near(BW.Secs(700, 7), 100, 0.1, "a short way on foot")
+    t:near(BW.Secs(9000, 7), 120 + 300, 0.1, "a long one flown")
+    local i, secs = BW.Detour({ false, { cont = 1, wx = 7000, wy = 0 }, { cont = 0, wx = 0, wy = 0 } }, { { cont = 1, wx = 0, wy = 0 }, { cont = 1, wx = 6930, wy = 0 } }, 7)
+    t:ok(i == 2 and math.abs(secs - 20) < 0.1, "from a step you go to anyway: 70 yards there and back")
+    t:eq(select(2, BW.Detour({ { cont = 0, wx = 0, wy = 0 } }, { { cont = 1, wx = 0, wy = 0 } }, 7)), 2 * BW.SEA, "across the sea")
+    t:eq(BW.Detour({}, {}, 7), nil, "nowhere")
+    t:near(BW.RateOf({ { items = {}, total = 20000, secs = 3600 }, { items = {}, total = 0, secs = 3600 } }, function(_, total) return total end), 10000, 0.1, "an hour over all your zones")
+    t:eq(BW.RateOf({ { items = {}, total = 20000, secs = 600 } }, function(_, total) return total end), nil, "ten minutes say nothing")
+end)
+
+ns:Register("test", "buy ways: the next recipe comes along when the same vendor has it and you can learn it soon", function(t)
+    local SP = ns.skillPlan
+    t:eq(SP.RecipeDue(225, 201, SP.BUY_ALONG), true, "24 points off: along")
+    t:eq(SP.RecipeDue(230, 201, SP.BUY_ALONG), false, "29: not yet")
+    t:ok(SP.SameSeller({ npcs = { "Balai Lok'Wein" } }, { npcs = { "Another", "Balai Lok'Wein" } }), "one vendor for both")
+    t:ok(not SP.SameSeller({ npcs = { "Balai Lok'Wein" } }, { npcs = { "Another" } }), "two vendors")
+end)

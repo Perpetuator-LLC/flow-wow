@@ -24,6 +24,7 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **A vendor or the auction house, with the way counted** (26.53.129, not checked in game yet): Flow no longer sends you across a continent to save 2 silver on a recipe. Each thing your professions need is one step, where it costs least in all, and its tooltip says the other place and price.
 - **"Finish the selected zones first" finishes them** (26.53.126, not checked in game yet): one zone at a time, and what you started before new quests elsewhere or a trip
   over the sea. The Flow Router says how many quests are left there and what comes next, and a line in chat says how many you leave behind.
 - **Only this quest** (26.53.125, not checked in game yet): one click makes a quest your whole route, with what must be done first for it, and says where to go. Right-click it in Flow Quest Log

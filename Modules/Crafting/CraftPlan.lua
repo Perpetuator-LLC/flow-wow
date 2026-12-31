@@ -204,7 +204,7 @@ CP.FAST_SHARE = 0.9   -- (0.35.1026: a profession on "Level it fast")
 --   stage of its path is bought for, not only the next, and a recipe sold as an item is bought too.
 function CP.Shopping(plans, price, whole)
     local by, out = {}, {}
-    local function want(id, n, prof, recipe)
+    local function want(id, n, prof, recipe, learn)
         local row = by[id]
         if not row then
             row = { id = id, need = 0, profs = {} }
@@ -212,7 +212,7 @@ function CP.Shopping(plans, price, whole)
             out[#out + 1] = row
         end
         row.need = row.need + n
-        row.recipe = row.recipe or recipe
+        row.recipe, row.learn = row.recipe or recipe, row.learn or learn
         local seen = false
         for _, x in ipairs(row.profs) do if x == prof then seen = true end end
         if not seen then row.profs[#row.profs + 1] = prof end
@@ -227,7 +227,7 @@ function CP.Shopping(plans, price, whole)
             end
         end
         for _, st in ipairs(stages) do
-            if not st.known and st.recipeItem then want(st.recipeItem, 1, p.prof, st.recipe) end
+            if not st.known and st.recipeItem then want(st.recipeItem, 1, p.prof, st.recipe, st.learn) end
             for _, m in ipairs(st.mats or {}) do
                 if (m.short or 0) > 0 then want(m.id, m.short, p.prof) end
             end
@@ -253,12 +253,7 @@ function CP.VendorBeats(vendorEach, auctionEach)
     if type(vendorEach) ~= "number" or vendorEach <= 0 then return false end
     return type(auctionEach) ~= "number" or vendorEach <= auctionEach
 end
--- Pure: the step's line about a vendor, or nil when none sells it.
-function CP.VendorLine(vendorEach, auctionEach, money)
-    if type(vendorEach) ~= "number" or vendorEach <= 0 then return nil end
-    return string.format("A vendor sells it too, for %s each: the auction house was cheaper (%s each) when Flow last looked.",
-        tostring(money(vendorEach)), tostring(money(math.floor(auctionEach or 0))))
-end
+
 
 -- Pure: which of them to buy with `money` copper: cheapest first while it
 -- fits in `share` of it. Sets row.buy = true, or row.why (why not).
@@ -335,7 +330,8 @@ function CP.BuyGoals(rows, points, nameOf, money, optional)
             key = "craftbuy:" .. r.id, item = r.id, kind = "buy", optional = optional,
             weight = 1.2, points = points, cost = r.cost, profs = r.profs,
             -- (26.52.30) What it buys (BuySteps.lua): Flow Auctions lists it by this. (need: your bags and bank are off it already.)
-            buys = { item = r.id, name = name, need = r.need, price = r.price, from = "ah", bank = "counted", same = "craft", words = words },
+            buys = { item = r.id, name = name, need = r.need, price = r.price, from = "ah", bank = "counted", same = "craft", words = words,
+                     profs = r.profs or {}, learn = r.learn },
             -- (26.52.4) What you buy for the plan is kept for it (Items/RouteKeep.lua).
             keeps = { id = r.id, count = r.need, reason = "bought for your crafting plan (" .. table.concat(r.profs or {}, " and ") .. ")" },
             title = "Flow Crafting Plan",
@@ -345,8 +341,7 @@ function CP.BuyGoals(rows, points, nameOf, money, optional)
                         string.format("About %s each when Flow last looked. The price there changes, so look before you buy.", money(math.floor(r.price or 0))),
                         "Only on the route when an auction house is roughly on your way. If Flow also has you loot or buy it elsewhere, either will do." },
         }
-        local vline = CP.VendorLine(r.vendor, r.price, money)
-        if vline then table.insert(g.details, vline) end
+
         goals[#goals + 1] = g
     end
     return goals
@@ -358,7 +353,22 @@ function CP.BagsMoved(goals, countOf)
 end
 local function bagCount(id) return ns.api.Count and ns.api.Count(id) or 0 end
 
--- On the route: a step at an auction house for each thing to buy.
+-- The auctioneers on this continent, nearest first, without one whose place a banker takes now and then (Banker.lua).
+function CP.HousePoints()
+    local S, B = ns.services, ns.banker
+    if not (S and S.All) then return {} end
+    local okA, auctioneers = pcall(S.All, S, "auction", 20)
+    local okB, bankers = pcall(S.All, S, "bank", 20)
+    local points = {}
+    for _, a in ipairs(okA and auctioneers or {}) do
+        if not (B and B.TakesTurns and B.TakesTurns(a, okB and bankers or {})) then
+            points[#points + 1] = { map = a.map, x = a.x, y = a.y, npc = a.name }
+        end
+    end
+    return points
+end
+
+-- On the route: a step at an auction house for each thing to buy. (Weighed against a vendor in Nav/BuyWays.lua.)
 -- (CP.buys: the last answer, a new table each time, so a self-test's is dropped after it: the testAside below.)
 CP.buys = { at = -100, goals = nil }
 ns:Register("testAside", "what the plan buys", { of = function() return CP end, keep = { "buys" } })
@@ -369,8 +379,7 @@ ns:Register("navGoal", "craftbuy", {
         if now - CP.buys.at < 10 and not CP.BagsMoved(CP.buys.goals, bagCount) then return CP.buys.goals end
         local buys = { at = now, goals = nil }
         CP.buys = buys
-        local S, B = ns.services, ns.banker
-        if not (S and S.All and ns.auction) then return nil end
+        if not ns.auction then return nil end
         local okR, rows = pcall(CP.ShoppingNow)
         if not okR then return nil end
         local buy = {}
@@ -378,14 +387,7 @@ ns:Register("navGoal", "craftbuy", {
         local PC = ns.profChoice
         for _, r in ipairs(rows) do if r.buy and (not PC or PC.AnyFast(r.profs)) then buy[#buy + 1] = r end end
         if #buy == 0 then return nil end
-        local okA, auctioneers = pcall(S.All, S, "auction", 20)
-        local okB, bankers = pcall(S.All, S, "bank", 20)
-        local points = {}
-        for _, a in ipairs(okA and auctioneers or {}) do
-            if not (B and B.TakesTurns and B.TakesTurns(a, okB and bankers or {})) then
-                points[#points + 1] = { map = a.map, x = a.x, y = a.y, npc = a.name }
-            end
-        end
+        local points = CP.HousePoints()
         if #points == 0 then return nil end
         local money = ns.auction.Money or ns.Money
         -- (In professions mode, ProfFocus.lua, buying is part of the plan: not only when it's on the way.)

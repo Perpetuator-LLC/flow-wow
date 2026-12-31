@@ -958,6 +958,29 @@ is shopped for and a recipe sold as an item too (`CP.Shopping`'s `whole`), up to
 `PC.FastPlanOf` adds it up: each material at the cheaper of a vendor and the auction house, recipes at the
 trainer's price read from its list (`RS.Row`) or the recipe item's price; no price seen is counted, never guessed.
 
+## A vendor or the auction house (31 Dec 2026, 26.53.129)
+
+"It's only 48 silver. It seems like, isn't that something I can buy at a vendor? or no? can we go get the heavy silk bandage?"
+In Thunder Bluff, First Aid 201: Manual: Heavy Silk Bandage was a trip to Dustwallow Marsh (22s there, 23.9s at the auction house,
+117 listed), and Manual: Mageweave Bandage was on the route twice (50s and 46.9s, 109 listed). Prices alone were compared, and two
+plans each made a step. Recipes a vendor sells are resold in number near the vendor's price, so for these the way decides, not the price.
+
+The rule (`Modules/Nav/BuyWays.lua`), for every recipe and material of a profession that may buy at the auction house:
+
+- In all = the price + the time there and back x what an hour brings. The hour: your zones of the last 7 days, luck left out
+  (`F.Week`, `F.Luck`), once an hour's worth is known; until then 2.5s a level (1g at level 40). In this save it comes to about 2.3g,
+  so ten minutes cost about 38s.
+- The time is from where you are, or from a step you go to anyway, whichever is nearer; long ways as flown (2 minutes and 30 yards a
+  second), 15 minutes one way to another continent. What one vendor sells shares one trip, and so does all the auction house has.
+- A trip of its own (over a minute) must also save 10% of the price.
+- Never at the auction house: over 1.5 times the vendor's price and 20s or more above it. 95s and 1.8g listings of a 22s manual have
+  been seen.
+- No price seen at your own side's house: the vendor. The neutral house counts only while you're in its town.
+- A vendor with limited stock (`limited` in `itemSource`): the trip counts twice, and the step says "may be sold out".
+- The way chosen stays unless the other is 15% cheaper in all.
+
+This is about buying only: the 10% rule for selling (`P.Pays`) has nothing to do with it. "--- buy steps" lists each thing's two ways.
+
 ## Research: gold on Forever (2026-12)
 
 "How are people making money in Forever? ... We have these waylaid crates that keep coming in. It seems like we're

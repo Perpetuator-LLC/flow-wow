@@ -57,18 +57,18 @@ ns:Register("itemSource", 6217,  { name = "Copper Rod", vendor = true, price = 1
 ns:Register("itemSource", 2880,  { name = "Weak Flux", vendor = true, price = 100 })
 
 -- Bought patterns, recipes, formulas and schematics.
-ns:Register("itemSource", 14481, { name = "Pattern: Runecloth Gloves", vendor = true, price = 16000 }) -- Qia, Everlook (limited)
-ns:Register("itemSource", 15725, { name = "Pattern: Wicked Leather Gauntlets", vendor = true, price = 12000 }) -- limited
-ns:Register("itemSource", 15756, { name = "Pattern: Runic Leather Headband", vendor = true, price = 22000 }) -- Jase Farlane, Eastern Plaguelands (limited)
-ns:Register("itemSource", 13477, { name = "Recipe: Superior Mana Potion", vendor = true, price = 12000 }) -- limited
-ns:Register("itemSource", 13480, { name = "Recipe: Major Healing Potion", vendor = true, price = 15000 }) -- Everlook (limited)
-ns:Register("itemSource", 11039, { name = "Formula: Enchant Cloak - Minor Agility", vendor = true, price = 800 }) -- limited
-ns:Register("itemSource", 11101, { name = "Formula: Enchant Bracer - Lesser Strength", vendor = true, price = 2500 }) -- limited
+ns:Register("itemSource", 14481, { name = "Pattern: Runecloth Gloves", vendor = true, price = 16000, limited = true }) -- Qia, Everlook (limited)
+ns:Register("itemSource", 15725, { name = "Pattern: Wicked Leather Gauntlets", vendor = true, price = 12000, limited = true }) -- limited
+ns:Register("itemSource", 15756, { name = "Pattern: Runic Leather Headband", vendor = true, price = 22000, limited = true }) -- Jase Farlane, Eastern Plaguelands (limited)
+ns:Register("itemSource", 13477, { name = "Recipe: Superior Mana Potion", vendor = true, price = 12000, limited = true }) -- limited
+ns:Register("itemSource", 13480, { name = "Recipe: Major Healing Potion", vendor = true, price = 15000, limited = true }) -- Everlook (limited)
+ns:Register("itemSource", 11039, { name = "Formula: Enchant Cloak - Minor Agility", vendor = true, price = 800, limited = true }) -- limited
+ns:Register("itemSource", 11101, { name = "Formula: Enchant Bracer - Lesser Strength", vendor = true, price = 2500, limited = true }) -- limited
 ns:Register("itemSource", 20754, { name = "Formula: Lesser Mana Oil", vendor = true, price = 10000 })
-ns:Register("itemSource", 16217, { name = "Formula: Enchant Shield - Greater Stamina", vendor = true, price = 12000 }) -- limited
-ns:Register("itemSource", 16224, { name = "Formula: Enchant Cloak - Superior Defense", vendor = true, price = 20000 }) -- limited
-ns:Register("itemSource", 16042, { name = "Schematic: Thorium Widget", vendor = true, price = 12000 }) -- limited
-ns:Register("itemSource", 16047, { name = "Schematic: Thorium Tube", vendor = true, price = 16000 }) -- Xizzer Fizzbolt, Everlook (limited)
+ns:Register("itemSource", 16217, { name = "Formula: Enchant Shield - Greater Stamina", vendor = true, price = 12000, limited = true }) -- limited
+ns:Register("itemSource", 16224, { name = "Formula: Enchant Cloak - Superior Defense", vendor = true, price = 20000, limited = true }) -- limited
+ns:Register("itemSource", 16042, { name = "Schematic: Thorium Widget", vendor = true, price = 12000, limited = true }) -- limited
+ns:Register("itemSource", 16047, { name = "Schematic: Thorium Tube", vendor = true, price = 16000, limited = true }) -- Xizzer Fizzbolt, Everlook (limited)
 
 -- Made by an earlier step of the same profession.
 ns:Register("itemSource", 2996,  { name = "Bolt of Linen Cloth", made = "Tailoring" })

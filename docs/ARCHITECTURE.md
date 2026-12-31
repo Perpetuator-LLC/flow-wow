@@ -43,7 +43,7 @@ for key, value in ns:Each(kind) do ... end   -- all of a kind, in load order
 | `advisor` | any | `{ check = fn(rest) -> { {importance, text, improves}, ... } }` (26.53.55: `rest()` between the pieces of a long check, never inside a `pcall`, a sort or a `gsub`; nil when it must be done in one go. 26.52.76: `menu = fn` for a right-click on its row, `tips = { lines }` for its tooltip; 26.53.71: `act = fn, actLabel = "put Rank 7 there"`: a click does it at once, instead of `onClick`, which opens something; 26.52.82: `rows = fn(list, hidden)` turns the advice into the rows shown, `sub = { advice }` on a row opens under it) | Advice button, `/flow advice` |
 | `gearAnalyzer` | any | `fn(item) -> bonus{dps,heal,tank}, notes` | Gear scores, quest reward badges |
 | `profGuide` | profession name | `{ kind = "craft"|"gather", tool, steps = { {recipe, item, learn, yellow, green, grey, mats, station} }, nodes }` | Skill planner (`Modules/Crafting/SkillPlan.lua`) |
-| `itemSource` | item ID | `{ name, gather, objects, node, skill, yield }` or `{ smelt = {from, n, skill} }` or `{ drops = {npc names} }` or `{ vendor = true }` | Skill planner: where materials come from |
+| `itemSource` | item ID | `{ name, gather, objects, node, skill, yield }` or `{ smelt = {from, n, skill} }` or `{ drops = {npc names} }` or `{ vendor = true, price, limited }` (`limited`, 26.53.129: the vendor has only a few, so it may be sold out) | Skill planner: where materials come from |
 | (fights) | `ns.AfterCombat(key, fn)`, `ns.afterCombat.Held(key, fn)`, `ns.MovableNow(frame)` | the one "after this fight" queue (26.51.47, `Modules/AfterCombat.lua`): every Flow window opens, moves and works in a fight; only what the game locks then (a secure button's attributes, show, hide or move; a key binding; a macro; a game setting) waits here, keyed, last ask wins, run as the fight ends. `Held` stops the caller in a fight (its function asks again after); `MovableNow` is false only for a protected frame in a fight. Never refuse a window in a fight: queue the secure part and say `ns.afterCombat.NOTE`. `ns.afterCombat.Put(key, fn, ready)` (26.53.40) for what waits for more than the fight: `ready()` gives why not yet, asked as the fight ends and every `AC.AGAIN` s after it. Gear goes through `ns.gearWait`, below | diagnostics "after this fight" |
 | (perf) | `ns.perf.Wrap(name, fn)` | timed function | `/flow perf`, diagnostics snapshot |
 | (perf) | `ns.perf.Every(secs, name, fn, { calm = true, outside = true })` | a repeating background job, timed; `calm` waits out fights (`ns.InFight()`); `outside` (26.53.32) waits inside a dungeon or a raid, `"last"` after one more run in there, for a job with something to put away | `/flow perf` |
@@ -1588,6 +1588,14 @@ recipes, `ns.db.ah.mkt`, the quest data), else "a recipe" / "an item", with the 
 answers; `IN.Say(id, true)` the same behind a number ("12 item"); `IN.InStep` for a step's words (the steps are gathered again);
 `IN.When(id, fn)` for a chat line; `IN.Late(name, id)` for a name that was saved; `IN.Diag(id)` for the diagnostics, with the number.
 Never save what `IN.Say` gave without reading it back through `IN.Late`.
+
+A vendor or the auction house (26.53.129, `Modules/Nav/BuyWays.lua`, `ns.buyWays`): a step whose `goal.buys.profs` names the
+professions it's for may be bought either way. `BS.Apply` calls `BW.Apply` first: all the steps for one item become one (the first
+made keeps its key, or the one the player put first; `deps` on the others follow), at the way `BW.Choose` finds cheapest in all:
+price, plus the detour from you or from a step of the last plan (`BW.Detour`, `BW.Secs`), at `BW.PerHour()`. The step's copy has
+`otherWay` (its tooltip's line) and `weighed` (with Ctrl). `buys.learn` puts recipes bought in one place in order. `BW.was` keeps the
+way chosen. A maker outside the profession plans that leaves `profs` out (food, quests) keeps its own choice. The numbers and why:
+docs/TRADING.md, "A vendor or the auction house".
 
 What a step buys (26.52.30, `Modules/Nav/BuySteps.lua`, `ns.buySteps`): whoever makes a step that buys something sets
 `goal.buys = { item, name, need, price, from, bank, same, words }`. `need` is what the maker still lacks by its own count,

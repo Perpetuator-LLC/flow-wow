@@ -25037,9 +25037,7 @@ ns:Register("test", "crafting plan: no auction house trip for what a vendor sell
     t:ok(not rows[1].buy and rows[1].why:find("vendor", 1, true), "cheaper at a vendor: no auction step, and why")
     t:ok(rows[2].buy == true, "cheaper at the auction house: bought there")
     t:ok(rows[3].buy == true, "no vendor: as before")
-    local line = CP.VendorLine(25, 7, function(c) return c .. "c" end)
-    t:ok(line and line:find("25c", 1, true) and line:find("7c", 1, true), "the step says what the vendor asks, so you see why it's the auction house")
-    t:eq(CP.VendorLine(nil, 7, tostring), nil, "no vendor: no line")
+
 end)
 
 -------------------------------------------------------------------------------

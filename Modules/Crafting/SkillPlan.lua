@@ -1125,6 +1125,7 @@ end
 -- Flow sent a cook at 32 to buy it, then asked to use a recipe the game
 -- wouldn't let them learn (0.35.172). Pure: rank nil = unknown, so yes.
 SP.BUY_AHEAD = 10
+SP.BUY_ALONG = 25   -- (26.53.129: the next one too when the vendor you're going to anyway has it)
 function SP.RecipeDue(learn, rank, ahead)
     if not (learn and rank) then return true end
     return rank >= learn - (ahead or SP.BUY_AHEAD)
@@ -1160,7 +1161,8 @@ end
 -- "Buy Recipe: X" for a bought recipe you don't have (as far as Flow knows).
 -- rank: your skill in the profession (nil: not looked at). banked: how many
 -- are in your bank (nil: Flow looks).
-local function recipeStop(prof, s, known, rank, banked)
+-- ahead: how many points before you can learn it (nil: SP.BUY_AHEAD).
+local function recipeStop(prof, s, known, rank, banked, ahead)
     if not s.recipeItem or (known and known[s.recipe]) then return nil end
     local name = itemName(s.recipeItem)
     watched[s.recipeItem] = true
@@ -1184,7 +1186,7 @@ local function recipeStop(prof, s, known, rank, banked)
                  blockedBy = #pts == 0 and "Flow doesn't know where a bank is" or nil }
     end
     if s.quest then return questRecipeStop(s) end
-    if not SP.RecipeDue(s.learn, rank) then return nil end   -- (too early to buy: it waits until you're nearly there)
+    if not SP.RecipeDue(s.learn, rank, ahead) then return nil end   -- (too early to buy: it waits until you're nearly there)
     local fish = false
     for mid in pairs(s.mats or {}) do
         local ms = src(mid)
@@ -1192,7 +1194,7 @@ local function recipeStop(prof, s, known, rank, banked)
     end
     local pts, _, sellers = vendorAnywhere(s.recipeItem)
     return { key = "buy:" .. s.recipeItem, kind = "merchant", points = pts, npcs = sellers,
-             cost = SP.Price(s.recipeItem), buys = SP.VendorBuys(s.recipeItem, name),
+             cost = SP.Price(s.recipeItem), buys = SP.VendorBuys(s.recipeItem, name, 1, prof, s.learn),
              text = "Buy " .. name,
              details = { fish and ("So you can cook what you catch (skip it if you already know " .. s.recipe .. ").")
                              or ("The levelling guides make " .. s.recipe .. " here. A vendor sells it; the trainer doesn't teach it.") },
@@ -1213,6 +1215,13 @@ function SP.StepTrainers(prof, s)
     return both, table.concat(both, " / ")
 end
 SP._recipeStop = recipeStop  -- for /flow test
+-- Pure: do two buying steps share a seller?
+function SP.SameSeller(a, b)
+    local has = {}
+    for _, n in ipairs(a and a.npcs or {}) do has[n] = true end
+    for _, n in ipairs(b and b.npcs or {}) do if has[n] then return true end end
+    return false
+end
 
 -------------------------------------------------------------------------------
 -- Gear you can make: recipes you know whose item would be an upgrade for
@@ -1609,10 +1618,14 @@ function SP.NeedWhy(name, cost, auctioneer, fast)
 end
 -- (26.52.30) What a step buys (goal.buys, Nav/BuySteps.lua): Flow Auctions lists the auction house's by it.
 -- From a vendor: n (nil: 1) of an item.
-function SP.VendorBuys(id, name, n) return { item = id, name = name, need = n or 1, price = SP.Price(id), from = "vendor" } end
+-- prof (26.53.129): the profession it's for, when the auction house will do as well (Nav/BuyWays.lua weighs the two);
+-- learn: the skill a recipe asks for.
+function SP.VendorBuys(id, name, n, prof, learn)
+    return { item = id, name = name, need = n or 1, price = SP.Price(id), from = "vendor", profs = prof and { prof } or nil, learn = learn }
+end
 -- At the auction house, for the plan (n: your bags are off it already, and your bank where the plan counts it).
-function SP.AuctionBuys(id, name, n, price, money)
-    return { item = id, name = name, need = n, price = price, from = "ah", bank = "counted", same = "craft",
+function SP.AuctionBuys(id, name, n, price, money, prof)
+    return { item = id, name = name, need = n, price = price, from = "ah", bank = "counted", same = "craft", profs = prof and { prof } or nil,
              words = function(k, cost) return SP.AuctionText(k, name, cost or 0, money) end }
 end
 -- Pure: the step's words.
@@ -2101,10 +2114,16 @@ local function planProfession(prof, t, out, pause)
 
     -- Learn recipes the plan uses that your profession window doesn't list.
     local lessons = {}   -- { [guide step] = the step that gets you its recipe }
+    local buying         -- the recipe you buy first: the next one at the same visit when you can learn it soon
     for _, s in ipairs(order) do
         if s.recipeItem then
             -- Bought, not trained (Recipe: Brilliant Smallfish).
             local r = recipeStop(prof, s, known, rank)
+            if not r and buying then
+                r = recipeStop(prof, s, known, rank, nil, SP.BUY_ALONG)
+                if r and not SP.SameSeller(buying, r) then r = nil end
+            end
+            if r and r.buys and not r.blockedBy then buying = buying or r end
             if r then add(r); lessons[s] = r end
         elseif known and not known[s.recipe] and s.learn <= rank then
             local names, who = SP.StepTrainers(prof, s)
@@ -2134,7 +2153,7 @@ local function planProfession(prof, t, out, pause)
         -- (26.53.107) Only what you can use comes out: "Get from your bank: 7 Mageweave Cloth" stood there while the manual
         -- for the bandage was still to be bought. Unless you get the recipe on that same trip, beside the bank.
         local toLearn = (known and not known[s.recipe]) and true or false
-        local trip = toLearn and rank >= (s.learn or 0) and SP.SameTrip(lessons[s], bankPts) and lessons[s].key or nil
+        local trip = toLearn and rank >= (s.learn or 0) and SP.SameTrip(ns.buyWays.AsPlanned(lessons[s]), bankPts) and lessons[s].key or nil
         local use = (not toLearn or trip ~= nil) and not toolMissing and not (s.tool and not haveStepTool(s.tool)) and not noFire(s.station)
         if n > 0 then
             for _, id in ipairs(ids) do
@@ -2435,7 +2454,7 @@ local function planProfession(prof, t, out, pause)
             pause()
             local pts, _, sellers = vendorPoints(id)
             add({ key = "buy:" .. id, kind = "merchant", points = pts, npcs = sellers,
-                  cost = SP.Price(id) and SP.Price(id) * n or nil, buys = SP.VendorBuys(id, name, n),
+                  cost = SP.Price(id) and SP.Price(id) * n or nil, buys = SP.VendorBuys(id, name, n, prof),
                   text = string.format("Buy %d %s", n, name),
                   blockedBy = #pts == 0 and ("Flow doesn't know who sells " .. name) or nil })
         elseif s and s.made then
@@ -2453,7 +2472,7 @@ local function planProfession(prof, t, out, pause)
             local fast = not ns.profChoice or ns.profChoice.IsFast(prof)
             if cost and okA and #ahPts > 0 and fast then
                 local money = ns.auction.Money
-                add({ key = "need:" .. id, kind = "buy", points = ahPts, cost = cost, buys = SP.AuctionBuys(id, name, n, price, money),
+                add({ key = "need:" .. id, kind = "buy", points = ahPts, cost = cost, buys = SP.AuctionBuys(id, name, n, price, money, prof),
                       text = SP.AuctionText(n, name, cost, money),
                       details = { string.format("Nothing Flow knows of drops or sells %s. At the auction house it was about %s each when Flow last looked.",
                                       name, (money or ns.Money)(math.floor(price))),

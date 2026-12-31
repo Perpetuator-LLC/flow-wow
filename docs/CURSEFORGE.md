@@ -27,6 +27,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **A vendor or the auction house, with the way counted:** Flow no longer sends you across a continent to save 2 silver on a recipe. Each thing your professions need is one step, where it costs least in all, and its tooltip says the other place and price (not checked in game yet).
 - **Finish the selected zones first:** the route finishes one of your ticked zones at a time, and the quests you started before new ones elsewhere or a trip over the sea. It says how many are left and what comes next, and tells you when you leave some behind (not checked in game yet).
 - **Only this quest:** one click makes a quest your whole route, with what must be done first for it, and says where to go. Right-click a quest in Flow Quest Log or on any of its steps; "x back" brings your route back as it was (not checked in game yet).
 - **Flow Copy says when it's copied:** "Selected. Press Ctrl+C.", then "Copied: 42 lines", for every text Flow gives you to copy, with a "Select all" button for when the keyboard has left it (not checked in game yet).

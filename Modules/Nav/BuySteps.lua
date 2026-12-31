@@ -22,6 +22,9 @@
 --             bank doesn't matter),
 --     same  = a name shared by makers that count the same shortfall (the skill
 --             plan and the crafting plan): their needs aren't added up,
+--     profs = the professions it's for ({ name, ... }), when a vendor and the
+--             auction house will both do: Nav/BuyWays.lua weighs the two and
+--             makes one step of them (26.53.129); learn: a recipe's skill,
 --     words = fn(n, cost) -> the step's text for n of them }
 -- and everything reads that: Flow Auctions' list (Trader.lua T.RouteNeeds), the
 -- step's own count, its tooltip and the checks. Never the words, the kind or the key.
@@ -262,6 +265,7 @@ BS.last = {}   -- the last plan's changed steps, for the diagnostics
 function BS.Apply(list)
     if type(list) ~= "table" then return 0 end
     for _, g in ipairs(list) do if BS.LooksBought(g) then noteMissing(g) end end
+    ns.buyWays.Apply(list)   -- (a vendor or the auction house, one step a thing)
     noteBags(list)
     local T, BL, QB = ns.trader, ns.buyLog, ns.questBuy
     local pts
@@ -356,5 +360,6 @@ function BS.Lines()
     out[#out + 1] = "  locked: " .. BS.Words(ns.nav and ns.nav.blockedGoals)
     out[#out + 1] = string.format("  changed by what's in your mail at the last plan: %d", #BS.last)
     for _, g in ipairs(BS.last) do out[#out + 1] = string.format("    %s: %s%s", tostring(g.key), tostring(g.text), g.blockedBy and ("; locked: " .. g.blockedBy) or "") end
+    for _, l in ipairs(ns.buyWays.Lines()) do out[#out + 1] = l end
     return out
 end

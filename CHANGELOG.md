@@ -1,5 +1,16 @@
 # Changelog
 
+## 26.53.129
+
+Not checked in game yet:
+
+- **A vendor or the auction house: Flow counts the way there too.** Beside Thunder Bluff's auction house, Flow sent you to Dustwallow Marsh for a manual that is 2 silver cheaper there. Now a step for your professions goes where the thing costs least in all: its price, and the time there and back at what your time has brought you this week. If you pass the vendor anyway, it's the vendor when that's cheaper; two things from one vendor share the trip.
+- **The step says where and about how much, and its tooltip the other way:** "Buy Manual: Heavy Silk Bandage at the auction house (about 24s)", and under it "A vendor in Dustwallow Marsh has it for about 22s: not worth the way there."
+- **One step for each thing.** Manual: Mageweave Bandage was on the route twice, at the vendor and at the auction house. Flow Auctions lists exactly what the route has you buy there.
+- **The recipe you can learn first comes first,** and the next one comes along when the same vendor has it and you're within 25 points of it.
+- **Never far too much:** an auction price over one and a half times the vendor's, and at least 20 silver more, sends you to the vendor. So does having seen no price. A vendor who has only a few counts as "may be sold out".
+- Only a profession with "Buy what's missing at the auction house" ticked is ever sent to one, as before.
+
 ## 26.53.128
 
 Not checked in game yet:
