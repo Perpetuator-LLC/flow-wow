@@ -27,7 +27,12 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.85; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.86; unchecked)
+- [ ] (26.53.86) With the arrow under Flow Top Bar and a custom route on, `/reload`, then get a red message ("Out of range"). **See:** the step's name where it was, right under the bar; the arrow a little smaller; the custom route's line under it and
+  the red message below that, neither lying on the other. Clear the custom route. **See:** only that line goes, nothing else moves. **(unchecked)**
+- [ ] (26.53.86) Turn all the way round. **See:** the arrow never touches the line above or below it. Then stand on a step, and on one your hearthstone is quicker for. **See:** the ring, the beam and the round icon are smaller in proportion. **(unchecked)**
+- [ ] (26.53.86) Ctrl + drag the arrow to the top edge, then to the bottom edge. **See:** it stops with its text on the edge, and a little further with itself on it, as before; after a `/reload` it's where you left it. **(unchecked)**
+- [ ] (26.53.86) The diagnostics, "--- screen". **See:** "the arrow's lines, from the top: ..." ending in "fits by" about 2. **(unchecked)**
 - [ ] (26.53.85) As a druid, pull in cat, in bear and in no form, and change form in each fight. **See:** every button casts what its icon shows, before and after the change, as it did before this version. Learn or train a spell, or give one a press in Flow Buttons, and pull
   at once. **See:** the change is on the buttons in that fight. **(unchecked)**
 - [ ] (26.53.85) `/flow problems` after an evening of fights. **See:** nothing named "ready for the pull" (a form's presses came out otherwise with nothing changed). **(unchecked)**

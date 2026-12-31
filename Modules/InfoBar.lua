@@ -2073,6 +2073,18 @@ function IB.RepLine()
     local bar = tostring(shownText.rep or "no text"):gsub("|", "!")
     return "rep: " .. (#parts > 0 and table.concat(parts, "; ") or "no API for the watched faction") .. "; on the bar " .. bar
 end
+-- How far down from the top of the screen the bar and its strips reach (0: hidden, or docked elsewhere). By the choices, not by
+-- what has been drawn yet: right after a login the strips may not have been.
+function IB.Ends()
+    if not IB.Shown() or dock() ~= "top" then return 0 end
+    local strips = 0
+    if IB.ProgressOn() then
+        local p = bar and bar.prog
+        strips = p and p:IsShown() and num(p:GetHeight()) or 2 * IB.STRIP + 1
+    end
+    local k = bar and (num(bar:GetEffectiveScale()) or 1) / (num(UIParent:GetEffectiveScale()) or 1) or 1
+    return (barHeight() + strips) * k
+end
 local mouseDownOK
 function IB.Lines()
     local d = saved()

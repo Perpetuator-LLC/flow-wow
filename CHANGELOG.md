@@ -1,5 +1,12 @@
 # Changelog
 
+## 26.53.86
+
+Not checked in game yet:
+
+- **The Flow Arrow with its lines fits between Flow Top Bar and the game's red messages.** The arrow is about a fifth smaller and stands closer to its lines, so the line under it ("Custom route: ...") no longer lies on "Out of range". The words are the same size, in the same order, and the step's name stays where it is.
+- You don't have to move anything. If the arrow's text sits against Flow Top Bar or the top of the screen, the arrow moves up a little by itself, once. Anywhere else on the screen it keeps its middle where it was.
+
 ## 26.53.85
 
 Not checked in game yet:

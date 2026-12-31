@@ -196,6 +196,9 @@ function SC.Lines()
         out[#out + 1] = string.format("  %s: %s of %s %s %.1f, %.1f%s%s", tostring(f.GetName and f:GetName() or "?"), tostring(p), tostring(relName), tostring(a),
             tonumber(x) or 0, tonumber(y) or 0, f:IsShown() and "" or " (hidden)", (ok and user) and " (the game keeps a copy!)" or "")
     end
+    -- (26.53.86: the arrow and its lines, between the bar at the top and the game's red text)
+    local okF, fit = pcall(ns.nav.FitLine)
+    out[#out + 1] = "  " .. (okF and tostring(fit) or ("the arrow's lines: " .. tostring(fit)))
     return out
 end
 

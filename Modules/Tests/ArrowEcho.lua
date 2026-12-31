@@ -45,8 +45,8 @@ ns:Register("test", "profession echo: how far under the main arrow it sits", fun
     t:eq(N.EchoDrop(56, false), N.ECHO_NEST, "tucked: a little under its middle")
     t:eq(N.EchoDrop(56, nil), N.ECHO_NEST, "not decided yet: tucked")
     t:eq(N.EchoDrop(56, true), 56 + N.ARROW_GAP, "slid: below the main arrow, a gap between")
-    t:eq(N.EchoDrop(nil, true), 56 + N.ARROW_GAP, "no size: the main arrow's usual 56")
-    t:ok(N.ECHO_NEST < 56 / 2, "tucked, it overlaps the main arrow")
+    t:eq(N.EchoDrop(nil, true), N.ARROW_SIZE + N.ARROW_GAP, "no size: the main arrow's usual one")
+    t:ok(N.ECHO_NEST < N.ARROW_SIZE / 2, "tucked, it overlaps the main arrow")
     t:ok(N.ECHO_ALPHA > 0 and N.ECHO_ALPHA < 1, "see-through")
 end)
 
@@ -147,7 +147,7 @@ ns:Register("test", "profession echo: not chosen, the needle and the small arrow
         local mini = f.prof.mini
         t:ok(f.prof.side == true and mini ~= nil and f.prof.arrow == mini, "beside: the small copy")
         if mini then
-            t:near(mini:GetScale(), N.PROF_SIDE.scale, 0.01, "at its small size")
+            t:near(mini:GetScale(), N.PROF_SIDE.scale * N.ARROW_K, 0.01, "at its small size")
             t:near(mini:GetAlpha(), 1, 0.01, "not see-through")
         end
         local _, rel, _, x, y = f.prof:GetPoint(1)
@@ -172,7 +172,7 @@ ns:Register("test", "profession echo: full size, see-through art, its words full
     local mini = f.prof.mini
     t:ok(f.prof.side == "echo" and mini ~= nil and f.prof.arrow == mini, "the echo: a copy of the main arrow")
     if mini then
-        t:near(mini:GetScale(), 1, 0.01, "the main arrow's size")
+        t:near(mini:GetScale(), N.ARROW_K, 0.01, "the main arrow's size")
         t:near(mini:GetAlpha(), N.ECHO_ALPHA, 0.01, "its art see-through")
     end
     t:near(f.prof:GetAlpha(), 1, 0.01, "its words at full strength")
@@ -200,7 +200,7 @@ ns:Register("test", "profession echo: full size, see-through art, its words full
     -- And back: the small arrow beside is itself again.
     cfg.profFree, cfg.profFreeAt = nil, nil
     N.PlaceProf(f, true)
-    if mini then t:ok(math.abs(mini:GetScale() - N.PROF_SIDE.scale) < 0.01 and math.abs(mini:GetAlpha() - 1) < 0.01, "beside again: small, not see-through") end
+    if mini then t:ok(math.abs(mini:GetScale() - N.PROF_SIDE.scale * N.ARROW_K) < 0.01 and math.abs(mini:GetAlpha() - 1) < 0.01, "beside again: small, not see-through") end
     cfg.profFree, cfg.profFreeAt, cfg.profTextAbove = free, at, above
     f.prof.slid = slid
     N.PlaceProf(f, was)

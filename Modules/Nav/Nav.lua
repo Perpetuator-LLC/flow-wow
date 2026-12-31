@@ -3134,6 +3134,27 @@ function N:Goals() return goals end
 function N._Goals(list) if list then goals = list end return goals end   -- (tests)
 
 -------------------------------------------------------------------------------
+-- The arrow's size (26.53.86): "If we can do that precisely and ensure that it'll fit just above the default
+-- text, I think it'll look so clean." Two lines, the arrow and the line under it fit between Flow Top Bar with its
+-- strips and the game's red messages (ArrowFit.lua has the sum). One number: the arrow is drawn for a frame of
+-- 56, and everything on it (rings, beam, icons, the profession arrows) is that times N.ARROW_K.
+-------------------------------------------------------------------------------
+N.ARROW_DRAWN, N.ARROW_SIZE = 56, 44
+N.ARROW_K = N.ARROW_SIZE / N.ARROW_DRAWN
+-- How far each style's arrow reaches above and below its middle, whichever way it points and as it floats, in the
+-- units it's drawn in. (Modern: measured on all 128 turns of its picture, and 1.5 of floating.)
+N.ARROW_REACH = { modern = { 23.5, 29.5 }, ["3d"] = { 27, 27.5 }, flat = { 29.5, 29.5 } }
+N.ARROW_CLEAR = 0.8   -- the least room between it and a line of text
+-- Pure: from the arrow's frame to the nearest line above it and below it: past where the arrow reaches. -> above, below
+function N.ArrowGaps(style)
+    local reach = N.ARROW_REACH[style] or N.ARROW_REACH.modern
+    local function gap(r) return math.max(0, math.ceil(r * N.ARROW_K - N.ARROW_SIZE / 2 + N.ARROW_CLEAR)) end
+    return gap(reach[1]), gap(reach[2])
+end
+-- An arrow's scale: k (default 1) of its usual size.
+function N.ScaleArrow(a, k) a:SetScale(N.ARROW_K * (k or 1)) end
+
+-------------------------------------------------------------------------------
 -- HUD arrow: a chevron drawn from thin lines with a soft glow, a centre
 -- spine, and a faint ring of dots with one bright dot in the direction of
 -- travel. Lines can point anywhere, so the arrow is redrawn rotated instead
@@ -3783,9 +3804,10 @@ end
 -- The arrow in the style you chose.
 function N:MakeArrow(parent)
     local style = self:ArrowStyle()
-    if style == "flat" then return self:MakeHudArrow(parent) end
-    if style == "3d" then return self:MakeArrow3D(parent) end
-    return self:MakeArrowModern(parent)
+    local make = style == "flat" and self.MakeHudArrow or style == "3d" and self.MakeArrow3D or self.MakeArrowModern
+    local a = make(self, parent)
+    N.ScaleArrow(a)
+    return a
 end
 
 -- Arrow colour: "distance" (default: grey in another zone, orange to green as
@@ -3835,7 +3857,7 @@ end
 -- pointing-up picture is tilted away, so it looks shorter), shown at
 -- ON_NEEDLE_SCALE while this arrow is out. The pointing-up cell this one is
 -- cut from holds an arrow ART0_W x ART0_H inside its 64 px.
-N.MAIN_WID, N.MAIN_LEN = 40, 54
+N.MAIN_WID, N.MAIN_LEN = 40 * N.ARROW_K, 54 * N.ARROW_K
 N.ART0_W, N.ART0_H = 40, 38
 N.ON_NEEDLE_SCALE, N.ON_NEEDLE_ALPHA = 0.8, 0.7
 N.PROF_WID_K, N.PROF_LEN_K = 0.5, 1.5   -- vs the main arrow you see: thinner, longer
@@ -3917,7 +3939,7 @@ function N.OnScreen(f)
     return not SC.OffScreen(l * s, b * s, w * s, h * s, (UIParent:GetWidth() or 0) * k, (UIParent:GetHeight() or 0) * k)
 end
 function N.NeedleClearance(f)
-    local h = (f and f.GetHeight and f:GetHeight()) or 56
+    local h = (f and f.GetHeight and f:GetHeight()) or N.ARROW_SIZE
     return math.max(0, math.ceil(N.PROF_LEN / 2 - h / 2)) + 2
 end
 
@@ -3929,7 +3951,7 @@ function N.SetOverNeedle(f, on)
     on = on and true or false
     if not a or a.overNeedle == on then return end
     a.overNeedle = on
-    a:SetScale(on and N.ON_NEEDLE_SCALE or 1)
+    N.ScaleArrow(a, on and N.ON_NEEDLE_SCALE or 1)
     a:SetAlpha(on and N.ON_NEEDLE_ALPHA or 1)
     -- (The arrow's lines move clear of the long profession arrow: N.LayoutLines.)
     f.stackSig = nil
@@ -4131,7 +4153,8 @@ function N.LayoutLines(f)
     local _, cy0 = f:GetCenter()
     local scale0 = (f:GetEffectiveScale() or 1) / (UIParent:GetEffectiveScale() or 1)
     local all = arrowLines(f, N.TopHalf(cy0 or 0, (UIParent:GetHeight() or 768) / scale0, N.TextSide()))
-    local h = f:GetHeight() or 56
+    local h = f:GetHeight() or N.ARROW_SIZE
+    local gapAbove, gapBelow = N.ArrowGaps(N:ArrowStyle())
     local clear = ((f.arrow and f.arrow.overNeedle) or (f.prof and f.prof:IsShown() and not f.prof.side)) and N.NeedleClearance(f) or nil   -- (0.35.586: not for the side arrow)
     local travel = (f.travel and f.travel:IsShown()) and (((N.TRAVEL_ICON or 0) - h) / 2 + 4) or 0
     -- (0.35.975) The docked echo and its name sit under the arrow: the lines below start past them.
@@ -4145,34 +4168,40 @@ function N.LayoutLines(f)
     -- (0.35.626) And for the lines below it, all of them: the bottom edge flips them too, and the edge
     -- snap (N.EdgeSnapYs) stops the arrow with them on either edge.
     local _, needBelow = N.StackOffsets((N.StackSplit(all, "below")), 0, N.LINE_GAP)
-    needBelow = needBelow + math.max(clear or 2, travel, echo)
-    f.stackNeed = { above = need + (clear or 4), below = needBelow }
-    local side, why = N.StackSide(cy or 0, screenH, f:GetTop() or 0, need + (clear or 4), N.TextSide(), f:GetBottom() or 0, needBelow)
+    needBelow = needBelow + math.max(clear or gapBelow, travel, echo)
+    f.stackNeed = { above = need + (clear or gapAbove), below = needBelow }
+    local side, why = N.StackSide(cy or 0, screenH, f:GetTop() or 0, need + (clear or gapAbove), N.TextSide(), f:GetBottom() or 0, needBelow)
     local lines, other = N.StackSplit(all, side, why)
     -- (Why the text is where it is, in the log when it changes: "is there a
     -- setting somewhere that I have enabled that is forcing it to the bottom?")
     if why ~= f.stackWhy then
         f.stackWhy = why
-        ns:Log("arrow", N.StackWhyText(side, why, f:GetTop() or 0, screenH, need + (clear or 4)))
+        ns:Log("arrow", N.StackWhyText(side, why, f:GetTop() or 0, screenH, need + (clear or gapAbove)))
     end
-    local first = math.max(clear or (side == "above" and 4 or 2), travel, side == "below" and echo or 0)
-    local otherFirst = math.max(clear or 2, travel, side == "above" and echo or 0)
+    local first = math.max(clear or (side == "above" and gapAbove or gapBelow), travel, side == "below" and echo or 0)
+    local otherFirst = math.max(clear or gapBelow, travel, side == "above" and echo or 0)
     local parts = { side, tostring(math.floor(first + 0.5)) }
     if echo > 0 then parts[#parts + 1] = "echo:" .. math.floor(echo + 0.5) end   -- (the lines on the other side move with it too)
     for _, l in ipairs(lines) do parts[#parts + 1] = string.format("%s:%d:%d", l.key, math.floor(l.w + 0.5), math.floor(l.h + 0.5)) end
     for _, l in ipairs(other) do parts[#parts + 1] = string.format("o:%s:%d:%d", l.key, math.floor(l.w + 0.5), math.floor(l.h + 0.5)) end
     local sig = table.concat(parts, "|")
-    f.stackSide, f.stackFirst, f.stackOrder, f.stackOther = side, first, lines, other
+    f.stackSide, f.stackFirst, f.stackOrder, f.stackOther, f.stackOtherFirst = side, first, lines, other, otherFirst
     if sig == f.stackSig then return false end
     f.stackSig = sig
     local function place(list, where, from)
         local offsets, total = N.StackOffsets(list, from, N.LINE_GAP)
         for _, l in ipairs(list) do
-            local r = l.region
-            if r ~= l.fs then r:SetSize(math.max(60, l.w), math.max(16, l.h)) end   -- (a button: as wide as its words)
+            local r, at = l.region, offsets[l.key]
+            if r ~= l.fs then
+                -- (A button: as wide as its words, a little taller. 26.53.86: its words stand at their place in the
+                -- stack, not the button's edge, which had put them 3 further from the arrow.)
+                local tall = math.max(16, l.h)
+                r:SetSize(math.max(60, l.w), tall)
+                at = at - (tall - l.h) / 2
+            end
             r:ClearAllPoints()
-            if where == "above" then r:SetPoint("BOTTOM", f, "TOP", 0, offsets[l.key])
-            else r:SetPoint("TOP", f, "BOTTOM", 0, -offsets[l.key]) end
+            if where == "above" then r:SetPoint("BOTTOM", f, "TOP", 0, at)
+            else r:SetPoint("TOP", f, "BOTTOM", 0, -at) end
         end
         return total
     end
@@ -8147,7 +8176,7 @@ end
 
 local function buildArrow()
     local f = CreateFrame("Button", "FlowNavArrow", UIParent)
-    f:SetSize(56, 56)
+    f:SetSize(N.ARROW_SIZE, N.ARROW_SIZE)
     f:SetFrameStrata("HIGH")
     local p = ns.db.nav.point
     if p then f:SetPoint(p[1], UIParent, p[2], p[3], p[4])
@@ -8167,6 +8196,7 @@ local function buildArrow()
                     ns:Log("screen", "the arrow's place is kept from the nearest edge now")
                 end
             end
+            N.KeepPlace(f)   -- (26.53.86, once: a place from when the arrow was bigger: ArrowFit.lua)
         end)
     end
     -- The faint profession needle sits under the main arrow (a lower frame
@@ -8183,8 +8213,8 @@ local function buildArrow()
     f.prof.ring = f.prof:CreateTexture(nil, "BACKGROUND", nil, 2)
     f.prof.ring:SetTexture(ART .. "ArrowRing")
     f.prof.ring:SetBlendMode("ADD")
-    f.prof.ring:SetSize(HALO_W, HALO_H)
-    f.prof.ring:SetPoint("CENTER", f.prof, "CENTER", 0, HALO_Y)
+    f.prof.ring:SetSize(HALO_W * N.ARROW_K, HALO_H * N.ARROW_K)
+    f.prof.ring:SetPoint("CENTER", f.prof, "CENTER", 0, HALO_Y * N.ARROW_K)
     f.prof.ring:SetAlpha(N.PROF_RING_ALPHA)
     f.prof.ring:Hide()
     f.prof.text = f.prof:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -8228,6 +8258,7 @@ local function buildArrow()
             local a, _, r, x, y = f:GetPoint()
             ns.db.nav.point = { a, r, x, y }
         end
+        ns.db.nav.pointSize = N.ARROW_SIZE   -- (the size of the arrow this place is for: ArrowFit.lua)
         if ns.screenChange then ns.screenChange.AfterDrag(f) end   -- (0.35.547: the game keeps no copy of its own)
     end
     f.savePlace = savePlace   -- (26.53.33: moved by its view inside a dungeon: InsideView.lua)
@@ -8817,7 +8848,7 @@ function N.ProfSide() return ns.db and ns.db.nav and ns.db.nav.profArrowSide == 
 -- (a gap under the main arrow) and has its own tooltip, click and menu. ECHO_BAND keeps it from
 -- flapping at the edge: once slid it comes back only inside ECHO_SPREAD - ECHO_BAND, and once tucked
 -- it slides only past ECHO_SPREAD + ECHO_BAND.
-N.ECHO_NEST, N.ARROW_GAP, N.ECHO_ALPHA = 12, 8, 0.7
+N.ECHO_NEST, N.ARROW_GAP, N.ECHO_ALPHA = 12 * N.ARROW_K, 8 * N.ARROW_K, 0.7
 N.ECHO_SPREAD, N.ECHO_BAND = math.rad(30), math.rad(5)
 N.ECHO_WORDS = 16   -- room kept for its step's name under it
 function N.ProfEcho() return ns.db and ns.db.nav and ns.db.nav.profArrowEcho == true or false end
@@ -8844,7 +8875,7 @@ function N.EchoSlid(spread, was)
 end
 -- Pure: how far down from the main arrow's middle the echo's middle sits. size: the main arrow's height.
 function N.EchoDrop(size, slid)
-    if slid then return (size or 56) + N.ARROW_GAP end
+    if slid then return (size or N.ARROW_SIZE) + N.ARROW_GAP end
     return N.ECHO_NEST
 end
 -- Whether the echo has the mouse: slid out, or Free (somewhere of its own). Tucked under, it's behind.
@@ -8869,7 +8900,7 @@ function N.EchoRoomOf(f)
     local h = f and f.prof
     if not (h and h.side == "echo" and h:IsShown()) or N.ProfFree() then return nil end
     local named = h.text and h.text:IsShown() and (h.text:GetText() or "") ~= ""
-    return N.EchoRoom(f:GetHeight() or 56, h.slid, named and N.ECHO_WORDS or 0)
+    return N.EchoRoom(f:GetHeight() or N.ARROW_SIZE, h.slid, named and N.ECHO_WORDS or 0)
 end
 -- Pure: whether a drag of the profession arrow (or of both arrows by it) is going: nothing re-places it
 -- then. drag: its drag button's state (moving, a right-press not yet a drag, the group, the alignment lines).
@@ -8892,7 +8923,7 @@ function N.ProfMini(h)
     local a = N:MakeArrow(h)
     a:ClearAllPoints()
     a:SetPoint("CENTER", h, "CENTER", 0, 0)
-    a:SetScale(N.PROF_SIDE.scale)   -- (N.PlaceProf sets it each time: the echo is full size)
+    N.ScaleArrow(a, N.PROF_SIDE.scale)   -- (N.PlaceProf sets it each time: the echo is full size)
     local c = ns.theme.profSide
     -- (Its colour at once: the modern arrow otherwise eases from orange over a second.)
     a.spinning = true
@@ -8910,7 +8941,7 @@ function N.PlaceProf(f, side)
     h.hit:ClearAllPoints()
     h.needle = h.needle or h.arrow
     if side then
-        local w, ht = f:GetWidth() or 56, f:GetHeight() or 56
+        local w, ht = f:GetWidth() or N.ARROW_SIZE, f:GetHeight() or N.ARROW_SIZE
         local echo = side == "echo"
         local S = echo and 1 or N.PROF_SIDE.scale
         h:SetScale(1)
@@ -8937,7 +8968,7 @@ function N.PlaceProf(f, side)
             h.hit:SetPoint("TOP", h, "BOTTOM", 0, 0)
         end
         local mini = N.ProfMini(h)
-        mini:SetScale(S)
+        N.ScaleArrow(mini, S)
         mini:SetAlpha(echo and N.ECHO_ALPHA or 1)
         if h.needle and h.needle ~= mini then h.needle:Hide() end
         h.arrow = mini

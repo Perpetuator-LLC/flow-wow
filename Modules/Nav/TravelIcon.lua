@@ -23,7 +23,7 @@ local _, ns = ...
 local N = ns.nav
 if not N then return end
 
-N.TRAVEL_ICON = 38
+N.TRAVEL_ICON = 38 * N.ARROW_K   -- (the arrow's size: Nav.lua)
 -- "Make the icon for the arrow not look like it is clickable: it looks like a
 -- button (to cast) and it opens the arrow dialog" (0.35.302). A square icon
 -- in a bright frame is what every action button looks like. So it's round
@@ -165,7 +165,7 @@ function N.ShowTravel(frame, key, pt, yards)
     if not act then
         if frame.travel and frame.travel:IsShown() then
             frame.travel:Hide()
-            arrow:SetScale(1)
+            N.ScaleArrow(arrow)
             arrow:SetAlpha(1)
             arrow:ClearAllPoints()
             arrow:SetPoint("CENTER")
@@ -182,7 +182,7 @@ function N.ShowTravel(frame, key, pt, yards)
         t:Show()
         t.arrow = arrow
         -- The arrow steps aside, small: the way on foot, if you'd rather.
-        arrow:SetScale(N.TRAVEL_ARROW_SCALE)
+        N.ScaleArrow(arrow, N.TRAVEL_ARROW_SCALE)
         arrow:ClearAllPoints()
         arrow:SetPoint("LEFT", t, "RIGHT", 6, 0)
     end

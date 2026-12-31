@@ -75,6 +75,7 @@ I.TEXT_ALPHA = 0.5
 local function deepText(f, arrow)
     local host = CreateFrame("Frame", nil, f)
     host:SetAllPoints(f)
+    host:SetScale(ns.nav.ARROW_K)   -- (its letters go with the arrow's size)
     host:SetFrameLevel(arrow:GetFrameLevel() + 10)
     host:SetAlpha(I.TEXT_ALPHA)   -- (each layer's own fade multiplies this)
     local layers = {}

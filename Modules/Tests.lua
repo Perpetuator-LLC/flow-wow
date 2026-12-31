@@ -3953,7 +3953,7 @@ ns:Register("test", "profession arrow: the main arrow's art, narrow and long, cl
     t:ok(f:GetHeight() / 2 + clear > N.PROF_LEN / 2, "the texts sit past the arrow's tip")
     local was = f.arrow.overNeedle
     N.SetOverNeedle(f, true)
-    t:ok(math.abs(f.arrow:GetScale() - N.ON_NEEDLE_SCALE) < 0.01 and f.arrow:GetAlpha() < 1,
+    t:ok(math.abs(f.arrow:GetScale() - N.ON_NEEDLE_SCALE * N.ARROW_K) < 0.01 and f.arrow:GetAlpha() < 1,
         "arrow showing: the main arrow is smaller and see-through")
     -- (0.35.489: only while the arrow is up. In a dungeon it's hidden, LayoutLines
     -- does nothing, and this failed on what the last layout had left.)
@@ -3962,7 +3962,7 @@ ns:Register("test", "profession arrow: the main arrow's art, narrow and long, cl
         t:ok((f.stackFirst or 0) >= N.NeedleClearance(f) - 0.5, "the arrow's lines move clear of it")
     end
     N.SetOverNeedle(f, false)
-    t:ok(math.abs(f.arrow:GetScale() - 1) < 0.01 and math.abs(f.arrow:GetAlpha() - 1) < 0.01,
+    t:ok(math.abs(f.arrow:GetScale() - N.ARROW_K) < 0.01 and math.abs(f.arrow:GetAlpha() - 1) < 0.01,
         "no profession arrow: the main arrow back to full size")
     if f:IsVisible() and not (f.prof and f.prof:IsShown()) then
         N.LayoutLines(f)
@@ -13319,13 +13319,13 @@ ns:Register("test", "click: 'Walk there instead' in the Flow menu drops the trav
             N.port = "Teleport: Moonglade"
             local okS, shown = pcall(N.ShowTravel, frame, "flowtest:2", nil, 100)
             t:ok(okS and shown and frame.travel and frame.travel:IsShown(), "the icon stands where the arrow was" .. (okS and "" or (": " .. tostring(shown))))
-            t:near(frame.arrow:GetScale(), N.TRAVEL_ARROW_SCALE, 0.01, "the arrow is small beside it")
+            t:near(frame.arrow:GetScale(), N.TRAVEL_ARROW_SCALE * N.ARROW_K, 0.01, "the arrow is small beside it")
             N.port = nil
             N.travelSkip["flowtest:2"] = true
             local okH, gone = pcall(N.ShowTravel, frame, "flowtest:2", nil, 100)
             t:ok(okH and gone == nil, "walking: nothing to cast for the step" .. (okH and (gone and (": " .. tostring(gone.text)) or "") or (": " .. tostring(gone))))
             t:ok(not (frame.travel and frame.travel:IsShown()), "no cast needed any more: the icon goes")
-            t:near(frame.arrow:GetScale(), 1, 0.01, "and the arrow is its own size again")
+            t:near(frame.arrow:GetScale(), N.ARROW_K, 0.01, "and the arrow is its own size again")
         end)
         N.port = port
     end
@@ -28642,7 +28642,7 @@ ns:Register("test", "professions: nodes only by default, the Nearby line above y
         ns.db.nav.profFree, ns.db.nav.profTextAbove = nil, nil
         t:ok(pcall(N.PlaceProf, f, true) and f.prof.side == true, "placed beside")
         local p, rel = f.prof:GetPoint(1)
-        t:ok(p == "CENTER" and rel == f and f.prof.mini and f.prof.arrow == f.prof.mini and math.abs(f.prof.mini:GetScale() - N.PROF_SIDE.scale) < 0.01,
+        t:ok(p == "CENTER" and rel == f and f.prof.mini and f.prof.arrow == f.prof.mini and math.abs(f.prof.mini:GetScale() - N.PROF_SIDE.scale * N.ARROW_K) < 0.01,
             "down and to the right of the main arrow: the main arrow, smaller (0.35.599)")
         local tp, trel = f.prof.text:GetPoint(1)
         t:ok(tp == "TOP" and trel == f.prof, "its words under it")
