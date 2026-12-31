@@ -10,6 +10,8 @@
 --                          the merchant's 12-slot buyback tab.
 --   Sold this visit        each with "Buy back"; buying back teaches Flow to
 --                          never sell that item again.
+--   Lines under those      (26.53.106) what you sold by hand and Flow would have kept ("Just this once.", with "Always
+--                          sell it"), and a choice you just made, with "Undo" (SellChoice.lua).
 -- Buttons grey out when there's nothing left, and the drawer folds away when
 -- there's nothing to sell or buy back, leaving the normal vendor window.
 
@@ -461,14 +463,59 @@ local function makeRow(parent)
     r:SetScript("OnLeave", function() GameTooltip:Hide() end)
     return r
 end
--- Your click on a thing Flow would sell: it's kept, by your choice (D.SetChoice). Not while a sale is under way.
+-- Your click on a thing Flow would sell: it's kept, by your choice (SellChoice.lua). Not while a sale is under way.
 -- e: { id, link }; quiet: no chat line (the self-tests). -> true when it changed
 function V.Keep(e, quiet)
-    if running or not (e and e.id) or not D.SetChoice(e.id, "keep") then return false end
-    if not quiet then ns:Print(tostring(e.link) .. ": kept, your choice. Overrides undoes it.") end
+    if running or not (e and e.id) then return false end
+    local line = ns.sellChoice.Make(e.id, "keep", "a click in Flow Seller", e.link)
+    if not line then return false end
+    ns.sellChoice.Say(line, quiet)
     V:Refresh()
     return true
 end
+-- (26.53.106) A line of what you sold by hand, or of a choice just made, with its one button (SellChoice.lua).
+local SAY_W, SAY_BTN = 276, 98
+local function makeSay(parent)
+    local r = CreateFrame("Frame", nil, parent)
+    r:SetWidth(380)
+    r:EnableMouse(true)
+    r.text = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    r.text:SetPoint("LEFT")
+    r.text:SetWidth(SAY_W)
+    r.text:SetJustifyH("LEFT")
+    r.btn = ns.theme.PanelButton(r, "Always sell it", SAY_BTN, 18)
+    r.btn:SetPoint("RIGHT")
+    V.SmallText(r.btn)
+    r.btn:SetScript("OnClick", function()
+        if r.line and ns.sellChoice.Click(r.line) then V:Refresh() end
+    end)
+    local function tip() return r.line and ns.sellChoice.Tip(r.line) or {} end
+    ns.TipOnHover(r, tip)
+    ns.TipOnHover(r.btn, tip)
+    return r
+end
+-- Draws them from y down. -> y under the last one
+function V.DrawLines(f, y)
+    local lines = ns.sellChoice.Now()
+    if #lines > 0 then y = y - 6 end
+    for i, r in ipairs(f.sayRows) do
+        local line = lines[i]
+        r.line = line
+        if line then
+            local words, button = ns.sellChoice.Words(line)
+            r.text:SetText(words)
+            r.btn:SetText(button)
+            local h = math.max(20, (r.text:GetStringHeight() or 0) + 4)   -- (a long name takes two lines)
+            r:SetHeight(h)
+            r:ClearAllPoints(); r:SetPoint("TOPLEFT", 10, y)
+            y = y - h - 2
+        end
+        r:SetShown(line ~= nil)
+    end
+    return y
+end
+-- Is Flow Seller open to say something in? (Folded by itself, it opens for a line as for a sale; folded by you, it stays.)
+function V.Says() return panel ~= nil and canSell() and ns.db.sell.enabled and V.visitCollapsed ~= true or false end
 
 local function build()
     local f = CreateFrame("Frame", "FlowVendorPanel", UIParent)
@@ -554,7 +601,8 @@ local function build()
     f.footer:SetJustifyH("LEFT")
     f.footer:SetWidth(320)
 
-    f.propRows, f.soldRows = {}, {}
+    f.propRows, f.soldRows, f.sayRows = {}, {}, {}
+    for i = 1, ns.sellChoice.MAX do f.sayRows[i] = makeSay(f) end
     for i = 1, BATCH do f.propRows[i] = makeRow(f); f.soldRows[i] = makeRow(f) end
 
     f.sellAll = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
@@ -632,12 +680,13 @@ function V:Refresh()
     else
         junk, proposed, ah, de, room = self:Candidates()
         shown = { junk, proposed, ah, de, room }
+        ns.sellChoice.Offered(proposed)
     end
     local f = panel
 
     -- Collapsed (just the header) when there's nothing to sell or buy back,
     -- unless you opened it this visit; open otherwise unless you closed it.
-    local nothing = #junk == 0 and #proposed == 0 and #sold == 0 and not running
+    local nothing = #junk == 0 and #proposed == 0 and #sold == 0 and #ns.sellChoice.Now() == 0 and not running
     local collapsed = V.visitCollapsed
     if collapsed == nil then collapsed = nothing end
     f.collapsed = collapsed
@@ -651,6 +700,7 @@ function V:Refresh()
     local parts = { f.junk, f.junkLabel, f.propHeader, f.soldHeader, f.footer, f.sellAll, f.close, f.overrides }
     for _, r in ipairs(f.propRows) do parts[#parts + 1] = r end
     for _, r in ipairs(f.soldRows) do parts[#parts + 1] = r end
+    for _, r in ipairs(f.sayRows) do parts[#parts + 1] = r end
     if ns.gameButtons then ns.gameButtons:Attach() end   -- (the tab is there at a vendor)
     if V._tabSoon then V._tabSoon() end                  -- (and shows whether the panel is open)
     if collapsed then
@@ -736,9 +786,9 @@ function V:Refresh()
             r.act = function()
                 local idx = buybackIndex(e.link)
                 if not idx then ns:Print("that item is no longer in the buyback tab") return end
-                -- The buyback hook remembers it and says so.
+                -- The buyback hook remembers it and says so (V.BoughtBack; here for a client without the hook).
                 BuybackItem(idx)
-                if e.id then ns.db.sell.never[e.id] = true end
+                if e.id and not ns.db.sell.never[e.id] then V.BoughtBack(e.id, e.link) end
                 for k, s in ipairs(sold) do if s == e then table.remove(sold, k) break end end
                 D:Invalidate()
                 C_Timer.After(0.3, V.RefreshSoon)
@@ -748,6 +798,7 @@ function V:Refresh()
             r:Hide()
         end
     end
+    y = V.DrawLines(f, y)
 
     local kept = {}
     if ah > 0 then kept[#kept + 1] = ah .. " for the auction house" end
@@ -787,7 +838,9 @@ function V:Refresh()
         f.sellAll:SetText(string.format("Selling... %d left", V.Left(running)))
     end
     -- (26.53.76) What's under the mouse changed (sold, kept, the list moved up): its tooltip says so at once.
-    ns.TipAgain(f.propRows, f.soldRows, f.room)
+    local says = {}
+    for i, r in ipairs(f.sayRows) do says[i] = r.btn end
+    ns.TipAgain(f.propRows, f.soldRows, f.sayRows, says, f.room)
 end
 
 -- Pure: the items sold this visit that the vendor can still sell back
@@ -1264,13 +1317,19 @@ function V.BoughtBackId(index, seen, live)
     return type(link) == "string" and tonumber(link:match("item:(%d+)")) or nil
 end
 
--- Remember it: Flow never sells it again (Disposition's "neverSell").
-function V.RememberBoughtBack(id)
+-- Remember it: Flow never sells it again (Disposition's "neverSell"). -> true, and the line that says so (nil: it stood already)
+function V.RememberBoughtBack(id, name)
     if not id then return false end
-    ns.db.sell.never[id] = true
+    local line = ns.sellChoice.Make(id, "back", "buying it back at a vendor", name)
     if ns.salesLog then ns.salesLog.Back(id) end
-    D:Invalidate()
-    return true
+    return true, line
+end
+-- And says it, with "Undo" (SellChoice.lua).
+function V.BoughtBack(id, name)
+    local ok, line = V.RememberBoughtBack(id, name)
+    if line then ns.sellChoice.Say(line) elseif ok then ns.sellChoice.TookBack(id) end   -- (it was never sold already)
+    if ok then V.RefreshSoon() end
+    return ok
 end
 
 ns:On("MERCHANT_SHOW", function() seeBuyback() end)
@@ -1278,13 +1337,7 @@ ns:On("MERCHANT_UPDATE", function() seeBuyback() end)
 if hooksecurefunc and type(BuybackItem) == "function" then
     hooksecurefunc("BuybackItem", function(index)
         if takingBack then return end   -- (Flow's own, for a quest: V.BuyBack says so, and it may be sold once the quest is done)
-        local id = V.BoughtBackId(index, buybackSeen, GetBuybackItemLink)
-        if V.RememberBoughtBack(id) then
-            local link
-            -- (ns.api.ItemInfo: the bare GetItemInfo isn't there on WoW: Forever, so this said "that item".)
-            if ns.api.ItemInfo then link = select(2, ns.api.ItemInfo(id)) end
-            ns:Print((link or "that item") .. " bought back. Flow won't sell it again.")
-        end
+        V.BoughtBack(V.BoughtBackId(index, buybackSeen, GetBuybackItemLink), buybackSeen[index])
     end)
 end
 
@@ -1327,8 +1380,9 @@ ns.commands.sell = function(arg)
         ns.db.sell.enabled = (arg == "on")
         ns:Print("Flow Seller " .. arg)
     elseif arg == "forget" then
-        wipe(ns.db.sell.never)
-        D:Invalidate()
+        local ids = {}
+        for id in pairs(ns.db.sell.never) do ids[#ids + 1] = id end
+        for _, id in ipairs(ids) do D.SetNever(id, false, "/flow sell forget") end
         ns:Print("forgot your never-sell list")
     else
         local n = 0

@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Sold by hand is just that once** (26.53.106, not checked in game yet): Flow Seller says so, with "Always sell it" if you do want that; a choice that lasts says
+  so as you make it, there and in Flow Banker, with "Undo" beside it.
 - **Your potion in time** (26.53.104, not checked in game yet): your healthstone or potion comes before all other advice at the low-health warning, sooner when you're
   alone with three or more on you, and the notes on a death say what you still carried and which press uses it.
 - **What your crafting plan counts on is never sold** (26.53.103, not checked in game yet): Flow Seller, the bank and Flow Auctions keep each material by the plan's own count,
@@ -1624,6 +1626,8 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   the listing fee; with none known they're vendored (rare gear is always held). Ammunition
   your class can't shoot and other classes' spell reagents are sold too. Buy any item back with one click, and
   Flow then never sells it again. Auto-sell has its own switch on the drawer and in Options.
+  What you sell by hand is that one sale: a line says "Just this once.", with "Always sell it" if you do want that. A choice
+  that lasts says so as you make it, with "Undo" beside it, there and in Flow Banker.
   With full bags a "sell at a merchant" step goes on the route. After 12 sales the drawer says
   why it stopped and what selling the rest costs you.
 - **Skill books**: tells you to hold "+N skill" items until the last points before a cap.

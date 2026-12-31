@@ -258,7 +258,7 @@ end
 -- what: "list", "wear" or nil (Flow decides). quiet: nothing in chat, and nothing put on. -> true when it changed
 function SN.Choose(id, what, name, quiet)
     if not id or (what ~= nil and what ~= "list" and what ~= "wear") then return false end
-    local changed = D.SetChoice(id, what)
+    local changed = D.SetChoice(id, what, "the menu \"sell it or wear it\"")
     if not changed then return false end
     if what ~= "wear" then ns.gearWait.End("wear" .. id, "you chose otherwise") end   -- (it was to go on after the fight)
     follow()
@@ -400,7 +400,7 @@ function SN.Settle(now)
     for id, why in pairs(over) do
         n = n + 1
         ns:Log("gear", string.format("the choice to %s item %d ended: %s", mine[id] == "list" and "sell" or "wear", id, why))
-        D.SetChoice(id, nil)
+        D.SetChoice(id, nil, "Flow: it ended, " .. tostring(why))
     end
     if n > 0 then follow() end
     if wait then SN.SettleSoon(SN.GONE_AFTER + 2) end

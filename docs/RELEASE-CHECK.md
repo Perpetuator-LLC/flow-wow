@@ -27,7 +27,10 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.105; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.106; unchecked)
+- [ ] (26.53.106) At a vendor, sell two stacks by hand of something Flow keeps (a cloth for First Aid). **See:** within a few seconds one line in Flow Seller, under what was sold: "You sold 2 x 20 ... Just this once.", with "Always sell it"; nothing in chat. Click it: "From now on Flow always sells ..." and "Undo". Click Undo: the first line again, and Seller overrides doesn't have it. Close the vendor and open it: no line. **(unchecked)**
+- [ ] (26.53.106) Sell a grey thing by hand, and something from Flow Seller's own list. **See:** no line. Fold Flow Seller and sell a stack it keeps: one line in chat. Buy it back: "From now on Flow never sells ...". **(unchecked)**
+- [ ] (26.53.106) In Flow Banker, Deposit, Shift-click a thing a vendor buys. **See:** "From now on Flow always sells ..." over the grid with "Undo" at its right, no word running into the button or the first row of slots; Undo brings the usual words back. `/reload`, and "--- sell choices" in the diagnostics says the click and when. **(unchecked)**
 - [ ] (26.53.105) After an evening's play, `/reload` and the diagnostics, "--- problems" and "--- perf". **See:** if "status icons (1/s)" or "arrow + minimap (2/s)" is there with a hitch, its slowest part is an icon's name (repair, camp, sleepingBag) or starts with "the way:", never "the way there". **(unchecked)**
 - [ ] (26.53.104) Carry a healing potion. In Cat Form (or any class, no form) let one enemy bring you down until the game's red low-health warning comes. **See:** the potion on the icon at once, with its press, and it stays until you drink it; you're still a cat, and it isn't shown again in that fight. **(unchecked)**
 - [ ] (26.53.104) Alone, pull three enemies and cast no heal. **See:** first your class's advice, and once you're badly hurt and a heal was up for 3 seconds, the potion, before the warning; not drunk, it goes for 12 seconds. With two on you it waits for the warning. **(unchecked)**

@@ -2129,6 +2129,10 @@ bank, `BB.Swap` does one and looks (`BB.Look`, `BB.Done`) whether the game did i
 `Modules/Items/BagSlots.lua` (`ns.bagSlots`) is the one place that asks for a bag's equipment slot and moves bags; Flow Top Bar's strip uses it too.
 `Modules/Items/SalesLog.lua` (`ns.salesLog`, 26.52.119): `ns.db.sales` (this character's), the last `SL.MAX` vendor sales `{ id, name, n, price, at, why, slots, back }`:
 Flow Seller's as each leaves your bags, yours from the buyback tab (`why` nil). The bank's containers are `SkillPlan.lua`'s, never the keyring (`SP.IsBank`).
+`Modules/Items/SellChoice.lua` (`ns.sellChoice`, 26.53.106): the words for a sale by hand and for a choice that lasts, and its Undo. `D.SetChoice(id, what, by)` and `D.SetNever(id, on, by)`
+(Disposition.lua) are the only writers of `ns.db.sell.mine` and `.never`; `by` is the click in words, kept by `SC.Note` in `ns.db.sell.how` (per character: `{ what, by, at, was }`). A choice the
+player should see made goes through `SC.Make(id, what, by, name)` ("sell", "keep", "list", "back"), which gives a line with what was `before`; `SC.Say` puts it in Flow Seller (`V.DrawLines`) or, with
+that closed, in chat, and Flow Banker shows its own over the grid (`B.said`). `SalesLog.lua` hands each stack you sold yourself to `SC.Sold`: no line where Flow would have sold it (`SC.Offered`, `D:DecideId`).
 `Modules/Items/HowGot.lua` (`ns.howGot`, 26.53.94): how you got each item, the `howGot` part of the item tooltip. `ns.db.howGot` (this character's): `copies` by the item's own ID (its GUID, which the tooltip's data has too)
 `{ id, name, o = { how, who, what, at, paid, first } }` (or `either`: two alike that came together), `stacks` by item number `{ lots, cut }` (`cut`: some were used, so only the last lot is told), and `notes`, what came and isn't
 put to its copy yet. An event only calls `G.Note` or, where your bags must prove it (a vendor, a quest's reward, a trade), `G.Expect`; `G.Settle` does the rest 1.5 s later, never in a fight or a dungeon unless you point at the item.

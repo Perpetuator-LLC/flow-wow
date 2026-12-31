@@ -549,13 +549,11 @@ end
 -- Let Flow sell something you once bought back (0.35.341: "it says you
 -- bought it back before, so now Flow thinks I want to keep it forever, and
 -- that's not true"). True when it was on the list.
-function D.Forget(id)
-    local never = ns.db.sell and ns.db.sell.never
-    local was = never and id and never[id] and true or false
-    if was then never[id] = nil end
+-- by: the click, in words (D.SetChoice).
+function D.Forget(id, by)
+    local was = D.SetNever(id, false, by)
     -- (And a "keep" of your own: Flow's rules decide again.)
-    if D.Choice(id) == "keep" then D.SetChoice(id, nil); was = true end
-    if was then D:Invalidate() end
+    if D.Choice(id) == "keep" then D.SetChoice(id, nil, by); was = true end
     return was
 end
 
@@ -846,25 +844,42 @@ end
 -- what: "sell", "keep", "destroy" (0.35.662: a flag only, Flow never destroys), "list" (26.52.76: sell it at the
 -- auction house, don't wear it), "wear" (wear it after all: both SellNotWear.lua), or nil for Flow's own
 -- choice. True when it changed.
+-- by (26.53.106): the click that made it, in words ("Shift-click in Flow Banker"), for the diagnostics. This and
+-- D.SetNever are the only two places a lasting choice is written; one the player should see made goes through
+-- ns.sellChoice.Make (SellChoice.lua), which has the words and the way back.
 D.CHOICES = { sell = true, keep = true, destroy = true, list = true, wear = true }
-function D.SetChoice(id, what)
-    if not id or (what ~= nil and not D.CHOICES[what]) then return false end
-    ns.db.sell.mine = ns.db.sell.mine or {}
-    if ns.db.sell.mine[id] == what then return false end
-    ns.db.sell.mine[id] = what
-    if ns.sellNotWear then ns.sellNotWear.Note(id, what) end
+local function chosen(id, by, was)
+    ns.sellChoice.Note(id, by, was)
     D:Invalidate()
     if ns.bagIcons and ns.bagIcons.MarkDirty then ns.bagIcons.MarkDirty() end
     return true
 end
+function D.SetChoice(id, what, by)
+    if not id or (what ~= nil and not D.CHOICES[what]) then return false end
+    ns.db.sell.mine = ns.db.sell.mine or {}
+    if ns.db.sell.mine[id] == what then return false end
+    local was = ns.sellChoice.State(id)
+    ns.db.sell.mine[id] = what
+    if ns.sellNotWear then ns.sellNotWear.Note(id, what) end
+    return chosen(id, by, was)
+end
+-- Bought back at a vendor: never sold again (on), or no longer so. True when it changed.
+function D.SetNever(id, on, by)
+    local never = ns.db.sell and ns.db.sell.never
+    if not (never and id) or (never[id] and true or false) == (on and true or false) then return false end
+    local was = ns.sellChoice.State(id)
+    never[id] = on and true or nil
+    return chosen(id, by, was)
+end
 -- Every sell or keep choice of yours, and every buy-back, forgotten: Flow
 -- decides again (0.35.348). -> how many there were.
-function D.ResetChoices()
-    local n = 0
+function D.ResetChoices(by)
+    local n, was = 0, {}
     for _, list in ipairs({ ns.db.sell and ns.db.sell.mine or {}, ns.db.sell and ns.db.sell.never or {} }) do
-        for _ in pairs(list) do n = n + 1 end
-        wipe(list)
+        for id in pairs(list) do n = n + 1; was[id] = ns.sellChoice.State(id) or was[id] end
     end
+    wipe(ns.db.sell and ns.db.sell.mine or {}); wipe(ns.db.sell and ns.db.sell.never or {})
+    for id, w in pairs(was) do ns.sellChoice.Note(id, by, w) end
     D:Invalidate()
     if ns.bagIcons and ns.bagIcons.MarkDirty then ns.bagIcons.MarkDirty() end
     return n

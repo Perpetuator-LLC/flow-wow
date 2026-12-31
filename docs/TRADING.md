@@ -616,6 +616,8 @@ none (`SellEvidence.lua` weighs only what the auction house paid). It sold 19 Si
 - On that save (First Aid 201/225, Cooking 144/225): Silk Cloth 23 to 72 (32 for the plan, 40 to go on with; 31 held, none spare), Raptor Egg 39 to 47 (44 held, all
   in the bank), Mageweave Cloth 88 to 119 (9 held), Thunder Lizard Tail 0 to 15 (none held), Raptor Flesh 63 to 57 (45 held). Cost: 1 bag slot and 1 bank slot.
 - The strict tenth (`P.Pays`) is as it was: it says where a spare goes, not what is spare.
+- **A sale by hand makes no choice, and says so** (26.53.106, `ns.sellChoice`): "Just this once.", with "Always sell it". Only four things make a lasting one: that button, a click in Flow
+  Seller, buying back at a vendor, and Flow Banker (Shift-click, Seller overrides). Each says how it came about in "--- sell choices": read that first when a player says Flow "learned" to sell something.
 
 ## What your bags would bring (29 Dec 2026, 26.53.60)
 

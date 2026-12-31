@@ -393,6 +393,7 @@ list to walk through.
 
 ## Bags, vendors and the bank
 
+- **26.53.106** What you sell by hand is that one sale, and Flow Seller says so, with "Always sell it"; a choice that lasts (always sold, always kept, never sold again) says so as you make it, with "Undo" (not checked in game yet). *Flow Seller, under what was sold; Flow Banker, over the grid after a Shift-click; all of them: Seller overrides*
 - **26.53.94** How you got an item, on its tooltip: sent by whom, back from the auction house unsold, looted from what, a quest's, a vendor's, traded or made, and how long ago; two alike each have their own (not checked in game yet). *Point at an item of yours; Ctrl for cloth, herbs, food and the like; Flow Settings, Loot and selling*
 - **26.53.82** Bags nearly full (4 slots free or fewer): an amber x on each stack worth 10 silver or less in all that Flow would sell or auction anyway, the cheapest in an amber box; Flow Improvements names the same ones (not checked in game yet). *Your bags; point at one for its worth; `/flow bagroom`*
 - **26.53.76** Flow Banker's Withdraw shows your bank as a grid like Deposit's: green comes out, grey stays, a click switches one, and it's one choice for both; each button says how many stacks go now, or why none. The Summary has Deposit, Withdraw and Move all (not checked in game yet). *At a bank, Flow Banker; `/flow banker withdraw`*

@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **Selling by hand never makes a rule:** Flow Seller says "Just this once.", with a button to always sell it. Any choice that lasts says so as you make it, with Undo beside it (not checked in game yet).
 - **What your crafting needs is never sold:** Flow Seller, the bank and Flow Auctions keep each material by your crafting plan's own count, and a little more while you hold too little of the next one (not checked in game yet).
 - **Very slim nameplates:** each enemy as a few thin lines, health, threat and your combo points, with a cast's name and seconds in the name's own line and your target's health as "1.24K/2.01K". Off until you tick them; try sizes and looks first with `/flow threat sample` (not checked in game yet).
 - **Where should I fish?** Focus on Fishing and Flow names the best place to level and the best for the catch, each with its reason: how far, how many fish get away, what an hour brings. A lure is on the way only when it saves you missed catches (not checked in game yet).

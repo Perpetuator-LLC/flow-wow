@@ -58,6 +58,7 @@ function SL.Note(e)
     local id = e.id or (type(e.link) == "string" and tonumber(e.link:match("item:(%d+)"))) or nil
     if not id then return nil end
     mine[id] = (mine[id] or 0) + 1
+    ns.sellChoice.FlowSold(id, e.count)
     if e.junk then return nil end
     return record(e.link, id, e.count, e.price, e.reason or "Flow's choice")
 end
@@ -87,14 +88,20 @@ local was, waiting = {}, false
 function SL.Look()
     local new, counts = SL.New(SL.Tab(), was)
     was = counts
-    local found = 0
+    local found, say = 0, {}
     for _, e in ipairs(new) do
         if (mine[e.id] or 0) > 0 then mine[e.id] = mine[e.id] - 1
         else
             local quality = A.ItemInfo and select(3, A.ItemInfo(e.id))
-            if quality ~= 0 then record(e.link, e.id, e.n, e.price, nil); found = found + 1 end
+            if quality ~= 0 then
+                record(e.link, e.id, e.n, e.price, nil)
+                found = found + 1
+                say[e.id] = ns.sellChoice.Sold(e.id, e.n, e.link)   -- (26.53.106: "Just this once.", where Flow would have kept it)
+            end
         end
     end
+    for _, line in pairs(say) do ns.sellChoice.Say(line) end
+    if next(say) then ns.vendor.RefreshSoon() end
     return found
 end
 ns:On("MERCHANT_SHOW", function()

@@ -1,5 +1,14 @@
 # Changelog
 
+## 26.53.106
+
+Not checked in game yet:
+
+- **What you sell by hand is that one sale, and Flow says so.** Sell something Flow would have kept, and Flow Seller has a line: "You sold 4 x 20 Silk Cloth. Just this once.", with a small button, "Always sell it", if you do want that. One line however many stacks, gone when the vendor closes, and nothing to answer. Not for grey things, or what Flow would sell anyway. With Flow Seller folded or off it's one line in chat.
+- **A choice that lasts says so as you make it, with "Undo" beside it:** "From now on Flow always sells Silk Cloth." The same for a click that keeps a thing in Flow Seller, for buying something back at a vendor ("From now on Flow never sells ..."), and for a Shift-click in Flow Banker, where it stands over the grid until your next click. Those were lines in chat before. The list of all your choices is where it was: Seller overrides.
+- Buying back a thing you had chosen to always sell now ends that choice. The next vendor got it again before.
+- The diagnostics list each choice with the click that made it and when ("--- sell choices"), and the last ones you took back.
+
 ## 26.53.105
 
 Not checked in game yet:

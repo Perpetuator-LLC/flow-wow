@@ -1009,6 +1009,11 @@ local function build()
     f.note:SetPoint("TOPLEFT", 10, -50)
     f.note:SetPoint("TOPRIGHT", -10, -50)
     f.note:SetJustifyH("LEFT")
+    f.undo = ns.theme.PanelButton(f, "Undo", 54, 18)
+    f.undo:SetPoint("TOPRIGHT", -10, -48)
+    f.undo:SetScript("OnClick", function() B:UndoClick() end)
+    ns.TipOnHover(f.undo, function() return B.said and ns.sellChoice.Tip(B.said) or {} end)
+    f.undo:Hide()
     f.rows = {}
     for i = 1, B.ROWS do
         local r = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -1580,6 +1585,22 @@ function B.CellChart(c)
     if rule == "neverSell" or rule == "yourChoice" then return nil end
     return c.id
 end
+-- (26.53.106) A choice that lasts, made here: the words over the grid say it, with Undo beside them, until your next click
+-- (SellChoice.lua). -> true when it changed
+function B.Choose(cell, what, quiet)
+    local line = ns.sellChoice.Make(cell.id, what, "Shift-click in Flow Banker", cell.name)
+    if not line then return false end
+    if not quiet then B.said = line end
+    B:Fill()
+    return true
+end
+function B:UndoClick()
+    local line = B.said
+    B.said = nil
+    if line then ns.sellChoice.Undo(line) end
+    B:Fill()
+    return line ~= nil
+end
 -- A click on a cell of Deposit or Withdraw: bank it or carry it, one choice for both; right-click: Flow's own choice.
 -- Alt-click on something you once bought back: Flow may sell it again.
 function B:CellClick(c, button, alt, shift)
@@ -1589,12 +1610,10 @@ function B:CellClick(c, button, alt, shift)
     if shift == nil then shift = ns.hands.Shift() end
     if cell.side == "bank" and (alt or shift) then return false end   -- (selling is said of what you carry: Deposit, Flow Seller)
     B.KeepOrder()   -- (the cells stay where they are: a second click switches the same one back)
+    B.said = nil    -- (what the last click said has been read)
     -- (26.52.76) Gear that isn't bound yet: to the auction house, and not worn (SellNotWear.lua).
     if shift and not alt and cell.unbound then
-        if not ns.disposition.SetChoice(cell.id, "list") then return false end
-        if not c.quiet then ns:Print(tostring(cell.name) .. ": Flow puts it on the auction house and won't have you wear it. Your choice: " .. B.UNDO .. ".") end
-        B:Fill()
-        return true
+        return B.Choose(cell, "list", c.quiet)
     end
     -- Shift-click: sell it (your choice), when a vendor buys it.
     if shift and not alt then
@@ -1602,13 +1621,10 @@ function B:CellClick(c, button, alt, shift)
             if not c.quiet then ns:Print(tostring(cell.name) .. ": vendors won't buy it, so there's nothing to choose.") end
             return false
         end
-        if not ns.disposition.SetChoice(cell.id, "sell") then return false end
-        if not c.quiet then ns:Print(tostring(cell.name) .. ": the Flow Seller sells it at the next vendor. Your choice: " .. B.UNDO .. ".") end
-        B:Fill()
-        return true
+        return B.Choose(cell, "sell", c.quiet)
     end
     if alt then
-        if (cell.rule ~= "neverSell" and cell.rule ~= "yourChoice") or not ns.disposition.Forget(cell.id) then return false end
+        if (cell.rule ~= "neverSell" and cell.rule ~= "yourChoice") or not ns.disposition.Forget(cell.id, "Alt-click in Flow Banker") then return false end
         if not c.quiet then ns:Print(tostring(cell.name) .. ": Flow may sell it again (it goes by its usual rules now).") end   -- (quiet: the self-test)
         if ns.bagIcons and ns.bagIcons.MarkDirty then ns.bagIcons.MarkDirty() end
         B:Fill()
@@ -1713,7 +1729,10 @@ function B:Fill()
         note, lines = B.ViewLines(B.view)
         B:FillGrid(nil)
     end
-    f.note:SetText(note)
+    if B.said and not ns.sellChoice.Stands(B.said) then B.said = nil end   -- (changed elsewhere since)
+    f.note:SetPoint("TOPRIGHT", B.said and -(f.undo:GetWidth() + 16) or -10, -50)
+    f.undo:SetShown(B.said ~= nil)
+    f.note:SetText(B.said and (ns.sellChoice.Words(B.said)) or note)
     local first, last, below = 1, 0, 0
     if not gridView then
         local offset
@@ -1832,7 +1851,7 @@ end
 -- Reset all, on your choices: every sell or keep choice of yours is dropped,
 -- and Flow decides what sells again. quiet: no chat line (the self-test).
 function B:ResetSell(quiet)
-    local n = ns.disposition.ResetChoices()
+    local n = ns.disposition.ResetChoices("Reset all in Seller overrides")
     takeOutReset()
     if not quiet then
         ns:Print(n > 0 and string.format("Flow Banker: %d sell or keep choice(s) of yours dropped. Flow decides what sells again.", n)
@@ -1982,8 +2001,9 @@ function B:RowClick(rb, button)
         -- (A thing no vendor buys can't be sold: back to Flow's own choice.)
         if want == "sell" and not row.listed and not ((row.sell or 0) > 0 or row.quality == 0) then want = nil end
         local changed = false
-        if row.bought then changed = D.Forget(rb.id) end   -- (a buy-back is undone either way)
-        changed = D.SetChoice(rb.id, want) or changed
+        local by = reset and "right-click in Seller overrides" or ns.hands.Shift() and "Shift-click in Seller overrides" or "a click in Seller overrides"
+        if row.bought then changed = D.Forget(rb.id, by) end   -- (a buy-back is undone either way)
+        changed = D.SetChoice(rb.id, want, by) or changed
         takeOutReset()
         B:Fill()
         return changed
@@ -2054,6 +2074,7 @@ function B:Show(view)
     local known = B.PAGES[view or ""]
     for _, v in ipairs(B.VIEWS) do if v.key == view then known = true end end
     B.view, B.offset = known and view or "sum", 0
+    B.said = nil
     B.allRules, B.order = false, nil   -- (a view opens on its own list, sorted; Overrides is a click away)
     takeOutReset()   -- (0.35.465: a view opens on things as they are now, not as remembered a few seconds ago)
     B:Fill()
