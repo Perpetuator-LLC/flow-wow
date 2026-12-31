@@ -481,6 +481,9 @@ ns:Register("action", "craft:make", { order = 47, get = function(ctx)
     local g = craftHere(ctx)
     local hint = _G.FlowCraftGoal
     if not (g and professionOpen() and hint and hint:IsShown() and hint.btn and hint.btn:IsEnabled()) then return nil end
+    -- (26.53.90) In a form that forbids it: this press leaves the form, the next one makes it (CraftForm.lua).
+    local leave = ns.craftForm.KeyStep(g.recipe, g.prof, "make " .. g.recipe)
+    if leave then return leave end
     return { type = "click", button = hint.btn, icon = g.icon or profIcon(g.prof),
              label = (hint.btn:GetText() or "Make") .. " x " .. g.recipe }
 end })

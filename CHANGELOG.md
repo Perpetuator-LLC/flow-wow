@@ -1,5 +1,14 @@
 # Changelog
 
+## 26.53.90
+
+Not checked in game yet:
+
+- **Make takes you out of your form first.** Pressing Make in Cat, Bear or Travel Form (or as a Ghost Wolf) only got you "You are in shapeshift form". Now the press leaves the form and letting go starts the craft: one click. If the form takes a moment longer to go, the box says so and one more press makes it, because the game wants a click of yours for each craft.
+- That goes for the Make button beside the profession window and for Flow Batch's. With the Flow key it's two presses: "Leave Cat Form to make ...", then the craft.
+- Bandages are still made in your form, as the game lets you. Without the fire or anvil a recipe needs, you keep your form and Flow says what's missing. In a fight, on a mount or while you move nothing has changed.
+- **"Make 7", but the button says "Make 4"?** The line under it now says why: "4 now; 3 more Tangy Clam Meat are in your bank." The same for what a vendor sells, bars still to smelt, or what you've still to get.
+
 ## 26.53.89
 
 Not checked in game yet:

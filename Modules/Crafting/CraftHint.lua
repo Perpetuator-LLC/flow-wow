@@ -62,7 +62,8 @@ function H.Pick(stops, choice, profPlan, plan)
 end
 
 -- Where each material for `left` more of a step comes from, one line each,
--- and how many you can make right now from your bags.
+-- how many you can make right now from your bags, and what holds back the rest
+-- (for H.NowWords: { id, name, can = how many it makes, take = SP.Stock's answer }).
 -- bagsOf / bankOf(id) -> count (tests); defaults: your bags and bank.
 function H.MaterialLines(g, left, bagsOf, bankOf)
     local SP = ns.skillPlan
@@ -81,14 +82,42 @@ function H.MaterialLines(g, left, bagsOf, bankOf)
     local ids = {}
     for id in pairs(reagents) do ids[#ids + 1] = id end
     table.sort(ids)
-    local st, lines, now = SP.Stock(bagsOf, bankOf, smeltOf), {}, left
+    local st, lines, now, holds = SP.Stock(bagsOf, bankOf, smeltOf), {}, left, {}
     for _, id in ipairs(ids) do
         local q = reagents[id]
         local r = st:Take(id, q * left)
         lines[#lines + 1] = SP.SourceLine(name(id), r, r.from and name(r.from))
-        now = math.min(now, math.floor((bagsOf(id) or 0) / q))
+        local can = math.floor((bagsOf(id) or 0) / q)
+        now = math.min(now, can)
+        if can < left then holds[#holds + 1] = { id = id, name = name(id), can = can, take = r } end
     end
-    return lines, math.max(0, now)
+    return lines, math.max(0, now), holds
+end
+
+-- (26.53.90) "It says make 7, and then the button said make 4": why the button makes fewer than the plan, in one
+-- short sentence, by the material you run out of first. Pure. now: how many the button makes; holds: H.MaterialLines'
+-- third answer; sold(id): does a vendor sell it? nil when there's nothing to explain (all of them, or none: the
+-- line then says "Get the materials below first").
+--   "4 now; 3 more Tangy Clam Meat are in your bank."
+function H.NowWords(now, left, holds, sold)
+    if now <= 0 or now >= left or not (holds and holds[1]) then return nil end
+    local first = holds[1]
+    for _, h in ipairs(holds) do if h.can < first.can then first = h end end
+    local r, parts = first.take, {}
+    if r.bank > 0 then
+        parts[1] = string.format("%d more %s %s in your bank", r.bank, first.name, r.bank == 1 and "is" or "are")
+    end
+    if r.smelt > 0 then parts[#parts + 1] = string.format("smelt %d more %s", r.smelt, first.name) end
+    if r.short > 0 then
+        local what = #parts > 0 and tostring(r.short) or string.format("%d more %s", r.short, first.name)
+        parts[#parts + 1] = (sold and sold(first.id)) and ("buy " .. what .. " from a vendor") or (what .. " still to get")
+    end
+    if #parts == 0 then return nil end
+    return string.format("%d now; %s%s.", now, table.concat(parts, ", "), #holds > 1 and " (all below)" or "")
+end
+local function soldByVendor(id)
+    local S = ns.craftShort
+    return (S and S.WhereNow and S.WhereNow(id)) ~= nil
 end
 
 -- The upgrades fold-out's lines: what each one still needs.
@@ -221,6 +250,7 @@ end
 -- Crafts n of a recipe by name, through the game's own call.
 function H.Craft(recipe, n)
     if InCombatLockdown() then return false end
+    ns.craftForm.Sent(recipe)
     -- The new-style window still has the old calls, but they make nothing
     -- there: only use them for the old-style window.
     local newWindow = ProfessionsFrame and ProfessionsFrame:IsShown()
@@ -328,6 +358,8 @@ local function build()
         if not g then return end
         if n <= 0 then
             ns:Print("You don't have the materials in your bags to make " .. g.recipe .. " yet.")
+        elseif ns.craftForm.Stops(self, g.recipe, panel.prof) then
+            return   -- (26.53.90: in a form that forbids it; Flow said what to do)
         elseif not H.Craft(g.recipe, n) then
             ns:Print("Couldn't find " .. g.recipe .. " in this profession window.")
         end
@@ -365,6 +397,11 @@ local function build()
     goal:SetScript("OnLeave", function() GameTooltip:Hide() end)
     panel.btn:SetScript("OnEnter", function() if panel.goal then tooltip(panel.btn, panel.goal) end end)
     panel.btn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    -- (26.53.90) In a form that forbids crafting, the click takes you out of it first (CraftForm.lua).
+    ns.craftForm.Cover(panel.btn, function()
+        local g, n = panel.goal, panel.makeNow or 0
+        return g and n > 0 and { recipe = g.recipe, n = n, prof = panel.prof } or nil
+    end, function() if goal:IsShown() then H:Refresh() end end)
     panel:Hide()
     goal:Hide()
 end
@@ -572,20 +609,25 @@ function H:Refresh()
         panel.btn:Disable()
     else
         local left = remaining(g)
-        local now
-        matLines, now = H.MaterialLines(g, left)
+        local now, holds
+        matLines, now, holds = H.MaterialLines(g, left)
+        local why = H.NowWords(now, left, holds, soldByVendor)
         panel.makeNow = now
         panel.text:SetText(string.format("Flow: make %s%d|r x %s", GOLD, left, g.recipe))
         panel.sub:SetText((g.extra == "upgrade" and "An upgrade for you, not needed for the skill (hover for more).")
             or (g.extra == "smelt" and string.format("Bars for your %s plan.", g.serves or "profession"))
             or (g.nextRecipe and string.format("%s %d -> %d%s.", prof, rank or 0, g.stepTo or g.target or 0, H.ThenText(g)))
-            or string.format("%s %d -> %d. More would be wasted (hover for why).", prof, rank or 0, g.target or 0))
+            or string.format(why and "%s %d -> %d." or "%s %d -> %d. More would be wasted (hover for why).", prof, rank or 0, g.target or 0))
+        if why then panel.sub:SetText(panel.sub:GetText() .. " " .. why) end
         if now < left and now == 0 then
             panel.sub:SetText(panel.sub:GetText() .. " Get the materials below first.")
         end
         panel.btn:SetText("Make " .. now)
         panel.btn:SetEnabled(now > 0)
     end
+    -- (26.53.90) What to do after a click that took you out of a form, or couldn't.
+    local said = panel.goal and ns.craftForm.Said(panel.goal.recipe)
+    if said then panel.sub:SetText(said) end
     -- The goal box only with a goal (or one waiting for materials): without
     -- one it said "nothing to make here" with a dead "Make 0", right beside
     -- a list of what you can make now (review of pull request 18).
@@ -604,6 +646,7 @@ function H:Refresh()
         panel:SetPoint("TOPRIGHT", goal, "BOTTOMRIGHT", 0, -2)
     end
     if layout(upLines, ups, cheap, nowRows) then panel:Show() else panel:Hide() end
+    ns.craftForm.Look(panel.btn)
 end
 
 -- The skill reached its target while you craft: say step, and where next.

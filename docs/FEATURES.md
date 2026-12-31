@@ -426,6 +426,7 @@ list to walk through.
 
 ## Professions
 
+- **26.53.90** Make in a form that forbids crafting: the click takes you out of it first, then makes the thing; and the line under "make 7" says why the button says 4 (not checked in game yet). *Make beside the profession window; Make in Flow Batch; the Flow key*
 - **26.53.61** Fishing too low for a zone's water: what gets you there now, from your bags (a food, a lure) or a vendor near you, with how much and for how long; the fishing button offers the food before the first cast, and the Fishing step stays in this zone (not checked in game). *The Flow Router, the Fishing tab; Ctrl for the other ways*
 - **26.53.42** Right-click a profession step wherever it shows and act on it: open it, point the arrow there or at its trainer, your custom route, later, hide; then that profession's choices and "Do only Herbalism for now" (not checked in game yet). *Right-click a profession's tab or line, the small arrow, a mark on the map or the minimap*
 - **26.53.11** A green recipe doesn't use up a material the levelling guide's better recipe takes when you only have to learn that one; the material names it and who sells it (not checked in game yet). *Point at the material; Flow Professions, point at a profession's button*

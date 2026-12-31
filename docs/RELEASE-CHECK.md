@@ -27,7 +27,12 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.89; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.90; unchecked)
+- [ ] (26.53.90) In Cat Form, out of a fight, standing still at a fire, with the materials for a Cooking recipe in your bags: open Cooking and click Make beside the window, once. **See:** the form goes and the cooking starts. If only the form goes, the line in the box says "You're out of Cat Form. Press Make 4." and the next click cooks. No "You are in shapeshift form", no "Flow has been blocked". Say which of the two it was. **(unchecked)**
+- [ ] (26.53.90) The same in Travel Form with Flow Batch's Make, two recipes ticked; and with the Flow key ("Leave Travel Form to make ...", then the craft). **See:** the recipe not made yet stays ticked. **(unchecked)**
+- [ ] (26.53.90) In Cat Form, make a bandage. **See:** it's made and you're still a cat. Away from any fire, click Make for a Cooking recipe: "This needs: ..." and you're still a cat. **(unchecked)**
+- [ ] (26.53.90) Be attacked with the mouse on Make in Cat Form. **See:** no "blocked" message; after the fight Make works as before. **(unchecked)**
+- [ ] (26.53.90) A step to make more than your bags hold, the rest in your bank. **See:** "4 now; 3 more ... are in your bank." under it, whole, inside the box. **(unchecked)**
 - [ ] (26.53.89) In a dungeon with the arrow under Flow Top Bar, get a red message ("Out of range"). **See:** the panel stands between the bar and the red text, touching neither: the dungeon's name in its title bar, four lines, "What's next?" at the end of the last one. **(unchecked)**
 - [ ] (26.53.89) Press "What's next?". **See:** the answer opens under the lines, "Put away" in the title bar, no line cut by a button; put away, it's as low as before. **(unchecked)**
 - [ ] (26.53.89) In there, Ctrl + drag the panel a little and back, with Flow Look's button under the arrow if you have it there; go out. **See:** the arrow stands where the panel's place says, no further. **(unchecked)**

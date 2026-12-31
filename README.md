@@ -528,6 +528,8 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   next buff or person.
 - **Craft the right amount**: on the profession window, Flow says how many to make to reach your
   target, with a Make N button for exactly that many, and tells you when to stop.
+  When your bags hold less than that, the line under it says why ("4 now; 3 more Tangy Clam Meat are in your bank."). In a
+  form that forbids crafting, a click on Make takes you out of it first (26.53.90, not checked in game yet); bandages are made in your form.
 - **Past your goal**: once a crafting profession is right for your level, the profession window still
   says what your bags make for more points (to your training cap), what that costs a point and what
   else wants those materials. Its Aim button picks per profession: keep pace with your level, use what

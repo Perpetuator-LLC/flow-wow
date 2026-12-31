@@ -2373,6 +2373,12 @@ can't be opened by an add-on then (`Settings.OpenToCategory` runs the protected 
 - **What the key asks of your bags all the time is kept until they move** (26.53.89): `CR.ForKey()` (`Crates.lua`; worked out over frames, never in a fight or a dungeon, the last list standing meanwhile) and `BR.OpensNow()` (`BagRoom.lua`).
 - **What a recipe is short of** is `SP.Stock` (bags, bank, bars from ore), also for Flow Batch's "Almost"
   (`Modules/Crafting/Shortfall.lua`, `S.Short`) and the "Used in" tooltip lines (`S.TipLines`, off).
+- **Making things in a form** (26.53.90) is `Modules/Crafting/CraftForm.lua` (`ns.craftForm`). `CancelShapeshiftForm()` is protected, so while the mouse is on a covered Make button (`F.Cover(button, job, draw)`) and `F.Plan` says "leave", a secure
+  button lies over it: its press casts the form's own spell, which leaves the form, and its release runs the button's own click. If the form is still on at the release nothing is sent; the box says to press again (`F.Said`), since a craft
+  needs a click. It's never a child of a panel or anchored to one, and hides as a fight starts. A click that could still be refused asks `F.Stops` first; the Flow key's step is `F.KeyStep`. Which recipes: `F.Refuses`, from what `FormSpells.lua`
+  recorded (`FlowDB.facts.forms`); unseen, all but First Aid (the logs have bandages made in three forms, and cooking refused in all of them). Opening crates, eating and using a bandage were never refused in a form, so they aren't covered. A test starts
+  in no form; one that wants a form sets `F.stand`. "--- craft in a form" in the diagnostics has each click: how the form went, after how long, how long the button was held, and what the game said.
+  `H.NowWords` (`CraftHint.lua`, pure) is the sentence for "Make 4" under "make 7".
 - **Aura lists**: `A.Auras(unit, "HELPFUL" | "HARMFUL", into)` in `Modules/Rotation/Compat.lua` (`A.Buffs`, `A.Debuffs`,
   26.52.2), beside `A.Buff`: nil when any name or time is hidden, so a list keeps what it had (Flow Buffs, `B.Latest`).
   Flow Buffs' look is pure: `B.Layout(n, { style, dir, perRow, size, width, from })` gives every cell's place and the

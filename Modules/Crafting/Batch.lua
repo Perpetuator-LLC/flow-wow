@@ -20,6 +20,7 @@ ns.craftBatch = B
 B.ICON = "Interface\\Icons\\Trade_BlackSmithing"
 
 B.MAX_ROWS = 18     -- rows shown; more than that are counted under the list
+B.HINT = "Tick what to make. Count: empty for all you can."
 local WIDTH, ROW_H = 300, 20
 local frame
 B.picks = {}        -- [recipe] = count (a number) or "all"
@@ -117,7 +118,7 @@ end
 
 -- One press of Make: starts the next ticked recipe and unticks it, so the
 -- list shows what's still to do. True when something was started.
-function B.MakeNext(rows, craft)
+function B.MakeNext(rows, craft, prof)
     craft = craft or (ns.craftHint and ns.craftHint.Craft)
     if B.Busy() then
         ns:Print("Flow Batch: still making the last one. Press Make again when it's done.")
@@ -125,6 +126,8 @@ function B.MakeNext(rows, craft)
     end
     local q = B.Queue(rows, B.picks)[1]
     if not q then return false end
+    -- (26.53.90) In a form that forbids it: said, not sent, and it stays ticked (CraftForm.lua).
+    if frame and ns.craftForm.Stops(frame.make, q.recipe, prof) then return false end
     if not (craft and craft(q.recipe, q.n)) then
         ns:Print("Flow Batch: couldn't start " .. q.recipe .. " in this profession window.")
         return false
@@ -220,7 +223,7 @@ local function build()
     f.hint = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     f.hint:SetPoint("TOPLEFT", 8, -(ns.theme.TITLE_H + 4))
     f.hint:SetWidth(WIDTH - 16); f.hint:SetJustifyH("LEFT")
-    f.hint:SetText("Tick what to make. Count: empty for all you can.")
+    f.hint:SetText(B.HINT)
     f.all = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
     f.all:SetSize(70, 20)
     f.all:SetText("Tick all")
@@ -239,10 +242,16 @@ local function build()
         -- (Only the rows: B.CurrentRows also returns the profession and its window,
         -- and handed on whole the profession's name became MakeNext's `craft`, so
         -- every press of Make ended in an error and made nothing. 0.35.408.)
-        local rows = B.CurrentRows()
-        B.MakeNext(rows)
+        local rows, prof = B.CurrentRows()
+        B.MakeNext(rows, nil, prof)
         B:Refresh()
     end)
+    -- (26.53.90) In a form that forbids crafting, the click takes you out of it first (CraftForm.lua).
+    ns.craftForm.Cover(f.make, function()
+        local rows, prof = B.CurrentRows()
+        local q = not B.Busy() and B.Queue(rows, B.picks)[1]
+        return q and { recipe = q.recipe, n = q.n, prof = prof } or nil
+    end, function() B:Refresh() end)
     f.rows = {}
     f:SetScript("OnHide", function() GameTooltip:Hide() end)
     f:Hide()
@@ -297,6 +306,8 @@ function B:Refresh()
     frame.make:ClearAllPoints(); frame.make:SetPoint("TOPLEFT", frame, "TOPLEFT", 8, -y)
     frame.make:SetText(B.ButtonText(queue, busy))
     frame.make:SetEnabled(#queue > 0 and not busy and not InCombatLockdown())
+    frame.hint:SetText(queue[1] and ns.craftForm.Said(queue[1].recipe) or B.HINT)
+    ns.craftForm.Look(frame.make)
     y = y + 32
     -- What you're close to making, and what's missing (Shortfall.lua).
     local S = ns.craftShort
