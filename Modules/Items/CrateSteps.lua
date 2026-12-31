@@ -75,14 +75,15 @@ function CS.Left(g)
 end
 
 -- Pure: the bundle to aim for: the one you're nearest to (bags and bank together, as a share of what it
--- takes), the first on the crate's list on a tie. stock(name) -> bags, bank. -> bundle, bags, bank
-function CS.Nearest(bundles, stock)
+-- takes), on a tie the cheapest to buy (cheapest: the crate's e.fill.bundle, 26.53.122), else the first on the crate's
+-- list. stock(name) -> bags, bank. -> bundle, bags, bank
+function CS.Nearest(bundles, stock, cheapest)
     local best, bestShare, bags, bank
     for _, b in ipairs(bundles or {}) do
         local inBags, inBank = stock(b.name)
         inBags, inBank = tonumber(inBags) or 0, tonumber(inBank) or 0
         local share = math.min(1, (inBags + inBank) / math.max(1, b.n))
-        if not best or share > bestShare then best, bestShare, bags, bank = b, share, inBags, inBank end
+        if not best or share > bestShare or share == bestShare and b == cheapest then best, bestShare, bags, bank = b, share, inBags, inBank end
     end
     return best, bags, bank
 end
@@ -102,7 +103,8 @@ function CS.Keeps(matId, bundle, crateName, questTitle)
 end
 
 -- Pure: one crate's steps, last first in `deps`: what the objective waits for.
---   e: a crate of CR.Now ({ id, name, kind, bundles }); stock(name) -> bags, bank, itemID.
+--   e: a crate of CR.Now ({ id, name, kind, bundles }); stock(name) -> bags, bank, itemID, and (CrateShare.lua) the words
+--   for what more you have that something else counts on, and how many that counts on.
 --   -> steps, the key the objective waits for
 function CS.CrateSteps(e, stock, questTitle)
     local why = string.format("For %s: each one you fill is one to deliver.", questTitle or "your quest")
@@ -120,13 +122,16 @@ function CS.CrateSteps(e, stock, questTitle)
         fill.blockedShort = "list not read"
         return { fill }, fillKey
     end
-    local b, bags, bank = CS.Nearest(e.bundles, stock)
+    local b, bags, bank = CS.Nearest(e.bundles, stock, e.fill and e.fill.bundle)
     fill.text = string.format("Fill %s: %d %s", e.name, b.n, b.name)
     table.insert(fill.details, "It takes one of: " .. listOf(e.bundles) .. ". Your Flow key fills it.")
-    local _, _, matId = stock(b.name)
+    local _, _, matId, more, held = stock(b.name)
+    if more then table.insert(fill.details, string.format("Of your %s, %s: Flow doesn't count those for the crate.", b.name, more)) end
     -- (26.52.11) What fills it is kept while the crate waits (RouteKeep.lua's goal.keeps): Flow Seller sold the 4 Wild
     -- Steelbloom a Journeyman Herbs crate was waiting on, as "crafting material none of your professions use".
     fill.keeps = CS.Keeps(matId, b, e.name, questTitle)
+    -- (The crate's and the other's: Flow Seller keeps the larger of two wants of one thing, and here both are wanted.)
+    if fill.keeps and more then fill.keeps.count = fill.keeps.count + held end
     if bags >= b.n then return { fill }, fillKey end
     if bags + bank >= b.n then
         local key = "crate:bank:" .. e.id
@@ -139,13 +144,14 @@ function CS.CrateSteps(e, stock, questTitle)
     local key = "crate:mats:" .. e.id
     fill.deps = { key }
     local have = bags + bank
-    local mats = CS.Keeps(matId, b, e.name, questTitle)
+    local mats = fill.keeps
     -- (0.35.915) Where they come from, in the reason: the step has no place, so the route can't send you
     -- (route-check listed it as "CHECK: other reason"). CS.GET's words also tell route-check it's expected.
     return { { key = key, kind = "collect", anywhere = true, crate = e.id,
         text = string.format("Get %d %s for %s", b.n, b.name, e.name),
-        details = { why, "It takes one of: " .. listOf(e.bundles) .. ".", "Gather them, or buy them at the auction house." },
-        blockedBy = string.format("you have %d of %d %s%s%s", have, b.n, b.name,
+        details = { why, "It takes one of: " .. listOf(e.bundles) .. ".", "Gather them, or buy them at the auction house.",
+            more and string.format("You have %d to spare: %s.", have, more) or nil },
+        blockedBy = string.format("you have %d of %d %s%s%s%s", have, b.n, b.name, more and (" to spare, " .. more) or "",
             #e.bundles > 1 and string.format(" (or one of: %s)", listOf((function()
                 local others = {}
                 for _, o in ipairs(e.bundles) do if o ~= b then others[#others + 1] = o end end
@@ -168,7 +174,7 @@ function CS.Plan(g, crates, ready, stock)
     local function rank(e)
         if e.kind == "unread" then return 4 end
         if #(e.bundles or {}) == 0 then return 3 end
-        local b, bags, bank = CS.Nearest(e.bundles, stock)
+        local b, bags, bank = CS.Nearest(e.bundles, stock, e.fill and e.fill.bundle)
         if bags >= b.n then return 0 end
         if bags + bank >= b.n then return 1 end
         return 2
@@ -218,6 +224,7 @@ function CS.Stock(name)
         local ok, _, link = pcall(ns.api.ItemInfo, name)
         if ok then id = idOfLink(link) end
     end
+    id = id or ns.crateShare.IdOf(name)
     local SP = ns.skillPlan
     local bank = (id and SP and SP.BankCount and SP.BankCount(id)) or 0
     return bags or 0, bank, id
@@ -261,6 +268,7 @@ function CS.Apply(list)
     local CR = ns.crates
     if not (CR and CR.Cached) then return end
     local wanted, last = {}, {}
+    ns.crateShare.steps = ns.crateShare.Kept(list)
     local crates = CR.Cached()
     -- The families of crates you carry, and of any you've carried (kept: once they're all filled, the hand-in
     -- that counts them is still read and learned).
@@ -306,7 +314,7 @@ function CS.Apply(list)
                 local mine = {}
                 for _, e in ipairs(crates) do if e.family == family and (e.kind == "fill" or e.kind == "unread") then mine[#mine + 1] = e end end
                 if CV and CV.QuestCrates then mine = CV.QuestCrates(mine, CS.Left(g) - ready) end
-                local plan = CS.Plan(g, mine, ready, CS.Stock)
+                local plan = CS.Plan(g, mine, ready, ns.crateShare.Stock)
                 last[#last + 1] = { text = g.text, title = g.title, family = family, plan = plan }
                 if #plan.deps > 0 then
                     local deps = {}

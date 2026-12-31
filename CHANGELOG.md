@@ -1,5 +1,12 @@
 # Changelog
 
+## 26.53.122
+
+Not checked in game yet:
+
+- **A crate no longer takes what your crafting plan counts on.** With 25 Mageweave Cloth, all for First Aid's bandages, the step for a quest's crate said "you have 25 of 40", and with 15 more the Flow key would have used the lot. It now says "you have 0 of 40 Mageweave Cloth to spare, 25 more are for First Aid", and the key fills a crate only with what's free. You can still fill one with them by hand.
+- **The cheapest crate is the one asked for, also when the game hasn't loaded a material's name.** Liferoot had a price and Flow said "no price is known for anything that fills it", so the dearer crate went first. With nothing in your bags for a crate, its step names the cheapest thing that fills it.
+
 ## 26.53.121
 
 Not checked in game yet:

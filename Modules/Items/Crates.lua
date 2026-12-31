@@ -196,7 +196,8 @@ function CR.Now(breathe)
 end
 
 -- The bundle a crate is filled with now, by its plan (CrateValue.lua's e.value.act): a quest's crate from
--- everything in your bags, a crate for Favor or for the setting from what's spare, a crate to sell not at all.
+-- everything in your bags but what your crafting plan counts on (CrateShare.lua), a crate for Favor or for the setting from
+-- what's spare, a crate to sell not at all.
 function CR.PickFor(e, breathe)
     local act = e.value and e.value.act
     local function spare(name)
@@ -206,11 +207,11 @@ function CR.PickFor(e, breathe)
     if act == nil or act == "spare" then
         e.pick, e.spare = CR.Pick(e.bundles, spare)
         if not e.pick and CR.wanted[(e.family or ""):lower()] then
-            e.pick, e.spare = CR.Pick(e.bundles, CR.HaveOf)
+            e.pick, e.spare = CR.Pick(e.bundles, ns.crateShare.Stock)
             e.forQuest = e.pick and true or nil
         end
     elseif act == "quest" then
-        e.pick, e.spare = CR.Pick(e.bundles, CR.HaveOf)
+        e.pick, e.spare = CR.Pick(e.bundles, ns.crateShare.Stock)
         e.forQuest = e.pick and true or nil
     elseif act == "favor" then
         e.pick, e.spare = CR.Pick(e.bundles, spare)
@@ -318,7 +319,7 @@ function CR.Lines()
         for _, b in ipairs(e.bundles or {}) do list[#list + 1] = b.n .. " " .. b.name end
         local SI = ns.starterItems
         out[#out + 1] = string.format("  %s [%d] x%d: %s%s%s%s", e.name, e.id, e.count or 1, e.kind, #list > 0 and (" (takes one of: " .. table.concat(list, ", ") .. ")") or "",
-            e.pick and string.format("; fill with %d %s, %d %s", e.pick.n, e.pick.name, e.spare or 0, e.forQuest and "in your bags (for a quest)" or "spare") or "",
+            e.pick and string.format("; fill with %d %s, %d %s", e.pick.n, e.pick.name, e.spare or 0, e.forQuest and "free in your bags (for a quest)" or "spare") or "",
             (e.kind == "label" and SI and SI.Words) and ("; " .. SI.Words(e.id)) or "")
         -- (0.35.908) What the game's tooltip says, word for word, when Flow can't read the list from it.
         if e.kind == "fill" and #list == 0 then

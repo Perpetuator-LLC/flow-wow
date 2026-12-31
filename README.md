@@ -1428,7 +1428,8 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
 - **Kept things worth selling**: Flow Improvements names food, potions and things vendors won't buy that Flow keeps
   but the auction house pays well for, with what they'd fetch. Flow never sells them for you.
   A quest that asks for crates delivered ("You're Hired!") gets steps to get the materials and fill each crate
-  first; delivering it and handing the quest in wait until they're filled. A crate you've filled is known in your bags
+  first; delivering it and handing the quest in wait until they're filled. What your crafting plan counts on isn't used for
+  one: the step says how many are to spare and what the rest are for (26.53.122, not checked in game yet). A crate you've filled is known in your bags
   (26.53.119, not checked in game yet): with enough of them the step says "hand in 2 sealed crates to Dokimi" and no more are
   asked for, they're kept with the quest's name in the reason, and with auto turn-in on each hand-in is pressed through until
   the quest has enough.

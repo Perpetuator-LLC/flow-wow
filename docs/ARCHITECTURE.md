@@ -2134,7 +2134,9 @@ Kingsblood`, the Flow key's crate:use) and adds their keys to the objective's `d
 objective and its turn-in with "first: ..." until the crates are filled. The game's count still decides when it's done.
 What a hand-in of the family takes (QUEST_PROGRESS's required items) is kept by item number once the objective's count goes
 down after it (`CS.ConfirmNow`, `CS.Confirm`; `ns.db.crates.handIn`, account; `.notFor` when the count stood still for `CS.SETTLE`
-seconds). A crate a quest wants is filled from everything in your bags (`CR.wanted`, `e.forQuest`), not only what's spare. The crate's
+seconds). A crate a quest wants is filled from everything in your bags (`CR.wanted`, `e.forQuest`), not only what's spare, but for what
+something else counts on (`Modules/Items/CrateShare.lua`, `ns.crateShare`, 26.53.122: `SH.Held` = your crafting plans' own sums,
+`PK.Plan`, or what another step's `keeps` names, whichever is more; `SH.Stock` gives what's free, with the words for the rest). The crate's
 list is read from its bag slot (`C_TooltipInfo.GetBagItem`); what can't be read is printed word for word in the diagnostics' "--- crates".
 `Modules/Items/FilledCrates.lua` (`ns.filledCrates`, 26.53.119) answers "is this a crate I've filled?" for all of it. `FC.Judge` (pure), surest
 first: a hand-in took one and it counted, or didn't; filling a crate made it (`sealedOf`); else inferred from the item: soulbound, no

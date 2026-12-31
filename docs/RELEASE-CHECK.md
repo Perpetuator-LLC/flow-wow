@@ -27,7 +27,8 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.121; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.122; unchecked)
+- [ ] (26.53.122) With a quest that still wants a crate filled, and cloth or herbs your crafting plan counts on, `/reload`. **See:** the crate's step says "... to spare, N more are for First Aid" (or your craft), the Flow key doesn't fill it with those, and a crate herbs fill has a price in its reason, not "no price is known". **(unchecked)**
 - [ ] (26.53.121) Open Flow Plan (`/flow plan`) beside the Flow Router. **See:** the same steps in the same order, gathered by place; the first is the arrow's; the words over the list say whose order it is; no Start button. Open each stop, and go through the reasons: none wrong. Close it. **See:** the route is as it was. **(unchecked)**
 - [ ] (26.53.121) With Flow Plan open, finish a step, skip one from the Flow Router and turn Focus on and off. **See:** the list follows within a second or two, no stutter; "Skipped steps" has the skipped one with when it's back, and Bring back puts it on the route. The minutes at the end are about right, or not there. **(unchecked)**
 - [ ] (26.53.120) `/flow test`; at the end press Copy. **See:** Flow Copy with all of it selected and "Selected. Press Ctrl+C."; the first line has the version and when the run ended. Press Ctrl+C. **See:** green, "Copied: N lines". Paste it outside the game. **See:** the same text, N lines. **(unchecked)**
