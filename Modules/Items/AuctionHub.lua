@@ -128,12 +128,12 @@ function H.SumLines(sell, deals, needs, atHouse, money, more)
     return out, n, d
 end
 
--- (26.53.73) The Summary's last two lines: how a neutral house differs (the first visit in a while), and what's up at the
+-- (26.53.73) The Summary's last two lines: how a neutral house differs (26.53.110: at every visit), and what's up at the
 -- house you're not at.
 function H.HouseLines()
     local out = {}
-    local new = ns.houseFees.line
-    if new then out[1] = "|cffc69bffNew here:|r " .. new end
+    local here = ns.houseFees.Here()
+    if here then out[1] = here .. "." end
     local ok, other = pcall(ns.ownedAuctions.OtherLine)
     if ok and other then out[#out + 1] = other end
     return out

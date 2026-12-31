@@ -808,6 +808,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   one your sale letters show. Posts made in the game's own auction window are kept too.
 - **Fees by auction house** (26.53.73, not checked in game yet): the cut and the deposit are learned for your own side's house and the neutral ones apart, from your letters and
   posts, and every rule goes by the house you're at. Each Post button's tooltip has the total, what reaches you and the deposit (Ctrl: more); a deposit bigger than what the sale leaves is in red.
+  At a neutral house the Summary and the Sell page say so at every visit, with its cut and how much dearer its deposits are (26.53.110).
   Flow also reads your gold before and after a post: `/flow posts` shows the deposit quoted against what was paid.
 - **Prices learned from your sales** (26.52.69): each row in Flow Auctions' Sell view asks the price that has earned you most after the
   house's cut and lost deposits, read from where your posts stood in the listings and what became of them. The bulk of a stack goes up

@@ -1,5 +1,12 @@
 # Changelog
 
+## 26.53.110
+
+Not checked in game yet:
+
+- **Flow Auctions says so whenever you're at a neutral auction house,** not once a week. The Summary has "Neutral house: 15% cut, deposits 5 times your own side's", and the Sell page has it shortly beside Post next; point at it there for more. In Booty Bay only the first auctioneer you opened said it, so the one beside it looked cheaper. They are the same house. At your own side's house there's no such line.
+- **The route's auction step says when its auctioneer is a neutral one,** on the step's card, with the same numbers. What the step says you'd list goes by your own side's prices and fees.
+
 ## 26.53.109
 
 Not checked in game yet:

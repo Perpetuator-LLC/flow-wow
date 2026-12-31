@@ -1548,6 +1548,8 @@ you're at, else your own side's. Learned from the ledger, whose posts and letter
 `back` and `kept` (`PostLog.lua` `PL.Letter` puts a letter on its post and names its house). Item records are by house (`P.Records(house)`), and so is `L.BackSince`. `HF.Home(fn)` runs fn as if away
 from any auction house: at the neutral one the bag marks ask it for what doesn't pay there (`D.Elsewhere`, `v.elsewhere`). Never use a cut or a deposit of your own.
 What a post brings and costs is `P.CostOf(row, ask)` and `P.CostLines` (every Post button's tooltip: `P.AddCost`), the list's line `P.TotalText`. Your auctions at both houses: `OW.Houses()`.
+(26.53.110) That a neutral house is open is said by `HF.Here(short)`, asked at each drawing and never kept: the Summary's line (`H.HouseLines`) and the Sell page's mark (`f.house`, its tooltip
+`HF.TipLines`). Whether a spot on the map has a neutral house: `AH.NeutralSpot(point)`; the auction step's card uses it (`stepNote` "neutralHouse", `P.TripNote`).
 
 (26.53.77) **Which auction letters are new is decided in one place**: `Modules/Items/Letters.lua` (`ns.letters`). `LT.Read` lists the mailbox's, `LT.Sort` says which weren't
 counted yet, by what never changes in a letter (`LT.Key`, no buyer's name: it comes late) and when it ends; `ns.db.ledger.known` keeps them. `L.ScanInbox(early, letters, now)`

@@ -61,6 +61,10 @@ function AH.HouseOf(npcFaction, maps, faction)
     end
     return faction
 end
+-- Is a spot on the map ({ map }) in a town with a neutral house?
+function AH.NeutralSpot(p)
+    return p ~= nil and (AH.NEUTRAL_MAPS[p.map] == true or AH.NEUTRAL_MAPS[ns.nav.ZoneOf(p.map) or 0] == true)
+end
 -- The map you stand on and its parents, innermost first.
 function AH.MapChain()
     local out = {}

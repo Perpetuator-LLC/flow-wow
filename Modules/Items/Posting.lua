@@ -1384,6 +1384,17 @@ local function build(parent)
         GameTooltip:Show()
     end)
     f.next:SetScript("OnLeave", function() ns.postSent.Hover(false); P.Over(nil); GameTooltip:Hide() end)
+    -- (26.53.110) At a neutral house: that it is one, beside the lengths, which set the deposit (HouseFees.lua). On one line
+    -- between Read prices and Post next; the fuller words when you point at it.
+    f.house = CreateFrame("Frame", nil, f)
+    f.house:SetHeight(20)
+    f.house:SetPoint("LEFT", f.read, "RIGHT", 14, 0)
+    f.house:SetPoint("RIGHT", f.next, "LEFT", -10, 0)
+    f.house.text = f.house:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    f.house.text:SetAllPoints()
+    f.house.text:SetJustifyH("LEFT")
+    f.house.text:SetWordWrap(false)
+    ns.TipOnHover(f.house, ns.houseFees.TipLines)
     -- (26.53.73) All of them together: what's asked, and the deposits.
     f.total = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     f.total:SetPoint("BOTTOMLEFT", 10, 36 + P.TOTAL_H)
@@ -1401,6 +1412,9 @@ end
 function P:Fill()
     local f = frame
     if not f then return end
+    local here = ns.houseFees.Here(true)
+    f.house.text:SetText(here or "")
+    f.house:SetShown(here ~= nil)
     local skipped, unpriced = {}, {}
     local list = P.Listed(skipped, unpriced)
     P.offset = P.Offset(P.offset, #list)
@@ -1435,9 +1449,9 @@ function P:Fill()
             P.Copper() == nil and " (Flow is finding out whether this auction house takes prices under a silver.)" or "",
             P.ReadingText(reading),
             P.MoreText(P.offset, #list, P.ROWS)))
-        .. P.UnpricedText(unpriced)) .. P.HomeText(home, ns.houseFees.Times(P.Duration())) .. (atHouse and " " .. ns.postPick.HINT or "")
+        .. P.UnpricedText(unpriced)) .. P.HomeText(home) .. (atHouse and " " .. ns.postPick.HINT or "")
     local held = P.HeldOf(unpriced)
-    f.note:SetText(P.ShortNote(#list, #skipped, reading, #unpriced - held, P.MoreText(P.offset, #list, P.ROWS), held, atHouse and ns.postPick.HINT, quiet, P.HomeText(home, ns.houseFees.Times(P.Duration()))))
+    f.note:SetText(P.ShortNote(#list, #skipped, reading, #unpriced - held, P.MoreText(P.offset, #list, P.ROWS), held, atHouse and ns.postPick.HINT, quiet, P.HomeText(home)))
     for i = 1, P.ROWS do
         local r, row = f.rows[i], list[P.offset + i]
         r.row = row
@@ -1612,10 +1626,11 @@ function P.ShortNote(n, skipped, reading, unpriced, more, held, hint, quiet, hom
     if hint and #parts == 1 and (more or "") == "" then return parts[1] .. " " .. hint end
     return table.concat(parts, " ") .. (more or "") .. " Point here for more."
 end
--- (26.53.73) Pure: " 7 left for your own auction house: the deposit here is 5 times as high.", or "" (n 0). times: HF.Times
-function P.HomeText(n, times)
+-- (26.53.73) Pure: " 7 left for your own auction house: worth posting there, not here.", or "" (n 0). (26.53.110: how much dearer
+-- it is here is said by the mark at the bottom, f.house.)
+function P.HomeText(n)
     if (n or 0) <= 0 then return "" end
-    return string.format(" %d left for your own auction house: the deposit here is %d times as high.", n, math.floor(times + 0.5))
+    return string.format(" %d left for your own auction house: worth posting there, not here.", n)
 end
 -- Pure: a row's total beside its count, "= 58.7s"; in the warning's colour when its deposit is more than the sale leaves.
 function P.RowTotal(c, coin)
@@ -2175,6 +2190,14 @@ ns:Register("navGoal", "auctionhouse", {
         } }
     end,
 })
+
+-- (26.53.110) On the step's card: the auctioneer it leads to is a neutral one. The step's words can't say it: it may lead to
+-- any of several, and the route picks which.
+function P.TripNote(goal)
+    if goal.key ~= "auctionhouse" or not ns.auction.NeutralSpot(ns.nav:Spot(goal)) then return nil end
+    return { "This one is a neutral auction house: " .. ns.houseFees.NeutralWords() .. ". What the step says you'd list is by your own side's prices and fees." }
+end
+ns:Register("stepNote", "neutralHouse", { order = 13, lines = P.TripNote })
 
 -------------------------------------------------------------------------------
 -- /flow auctions

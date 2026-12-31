@@ -27,7 +27,9 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.109; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.110; unchecked)
+- [ ] (26.53.110) In Booty Bay open one auctioneer, then the other a few steps away. **See:** with both, "Neutral house: 15% cut, deposits 5 times your own side's." on the Summary, and "Neutral house: 15% cut, 5x deposits" on Sell between Read prices and Post next, whole and over nothing; pointing at it says more. Then at your own side's house: neither. **(unchecked)**
+- [ ] (26.53.110) With things to list and the route's auction step leading to Booty Bay, click the step. **See:** its card says "This one is a neutral auction house: ..."; not when it leads to your own side's. **(unchecked)**
 - [ ] (26.53.109) Buy a recipe you can learn (or the book for your next profession tier) while another step is first, bags open. **See:** the (o) on it within a second, no bank icon; its tooltip ends with "Use it now ..."; read it, and the next one, or nothing, has the mark, no reload. **(unchecked)**
 - [ ] (26.53.109) Carry a recipe your skill is too low for and one you know. **See:** no (o) on either; `/reload`, and "--- use now" in the diagnostics names both with why. Raise the skill far enough: the (o) comes. **(unchecked)**
 - [ ] (26.53.109) At a bank with a book or recipe you can read now. **See:** in Flow Banker, Deposit, it stays with you, and pointing at it says why; click it ("put it in the bank") and Deposit takes it. **(unchecked)**
@@ -184,7 +186,7 @@ master. Parts 1 to 4 are the ones that must pass.
   whether it comes back; Ctrl adds a line or two and takes them off again. Each row has its total beside the count, and a line under the list has all asks and all deposits. No row's name is cut too short. **(unchecked)**
 - [ ] (26.53.73) Post 3 stacks at Booty Bay, a few seconds apart, with nothing else going on, one of them a single bag or piece of gear. `/reload`, read "--- posts". **See:** "deposit ... quoted, ... paid" for each. This answers whether
   stacks really cost the quote there or a fifth of it. Then the same at your own side's house: paid is the quote. **(unchecked)**
-- [ ] (26.53.73) At Booty Bay, first visit in a week. **See:** one line on the Summary, "New here: A neutral auction house ..."; on Sell, "... left for your own auction house: the deposit here is 5 times as high", and none of those under Post next. Away from
+- [ ] (26.53.73) At Booty Bay. **See:** on Sell, "... left for your own auction house: worth posting there, not here", and none of those under Post next. Away from
   there the same things are still marked for the auction house. **(unchecked)**
 - [ ] (26.53.73) With auctions up at Booty Bay, open Flow Auctions at your own side's house. **See:** the Summary says how many are up there, what they'd bring and when the last ends; and the other way round. Nothing at the other house is said to be sold or back. **(unchecked)**
 - [ ] (26.53.73) Flow Auctions, Market. **See:** seven columns, the figures right under one another, a line for each heading as you point at it, "you're usually undercut in ... min" in a row's tooltip. **(unchecked)**

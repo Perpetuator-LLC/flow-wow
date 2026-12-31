@@ -181,8 +181,21 @@ auctions, the first at a neutral house. From the player's save of 30 Dec 00:48 (
 - **24 hours cost three fifths at home, not the fifth every rule reckoned with.** With Auto, a thing goes up for 24 h only when it
   pays by the rule with that deposit; between about 1.4 and 1.8 times a vendor's price it goes up for 8 h instead.
 - **What pays at home and not at the neutral house** keeps its auction-house mark there and isn't put up ("7 left for your own
-  auction house: the deposit here is 5 times as high"). At the neutral house a thing must bring about 2.5 times a vendor's price for 8 h.
+  auction house: worth posting there, not here"). At the neutral house a thing must bring about 2.5 times a vendor's price for 8 h.
 - **Each house lists only its own auctions**: not to be seen from the other. The letters reach any mailbox (those of 00:36 were read far from Booty Bay).
+- **Booty Bay's two auctioneers are one house** (31 Dec 2026, 26.53.110). O'reely and Graves stand a few steps apart. Whole reads 33 minutes apart:
+
+  | | O'reely, 11:55 | Graves, 12:28 | Horde |
+  |---|---|---|---|
+  | Listings / items | 35,496 / 4,665 | 36,502 / 4,656 | |
+  | Boar Ribs | 1.80s | 1.80s | |
+  | Wild Hog Shank | 102 at 50c | 102 at 50c | |
+  | Ashwood Seed | 30s | 30s | 3.98s |
+  | Superior Healing Potion | 7.96s | 7.55s | 2.71s |
+
+  The game names no faction for either auctioneer, so Flow goes by the map (`AH.NEUTRAL_MAPS`).
+- **Say it at every visit, or its absence says something too.** The line about a neutral house came once in seven days, so O'reely's window had it and Graves'
+  didn't, and the player took Graves for a cheaper auctioneer. Since 26.53.110 it's there for as long as a neutral house is open, on the Summary and beside Post next.
 - Trading between the two houses isn't built. The player agreed to a small test by hand (30 Dec): "Experiment: two houses", below.
 
 ## A letter once (30 Dec 2026, 26.53.77)

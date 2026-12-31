@@ -314,7 +314,6 @@ local function toSave()
     if not ns.sellNotWear.Saving() then return nil end
     return math.max(0, ns.mounts.Price(ns.db.mount and ns.db.mount.riding) - (GetMoney() or 0))
 end
-local function neutral(p) return ns.auction.NEUTRAL_MAPS[p.map] == true or ns.auction.NEUTRAL_MAPS[ns.nav.ZoneOf(p.map) or 0] == true end
 RD._pay, RD._toSave = pay, toSave   -- (tests stand in for these: RD._pay, RD._toSave are what's asked)
 
 local function budgetNow()
@@ -326,7 +325,7 @@ end
 function RD.BuyStep(steps, name, key)
     local AH = ns.auction
     local spots = { own = {}, neutral = {} }
-    for _, p in ipairs(steps[1].points or NONE) do local s = neutral(p) and spots.neutral or spots.own; s[#s + 1] = p end
+    for _, p in ipairs(steps[1].points or NONE) do local s = AH.NeutralSpot(p) and spots.neutral or spots.own; s[#s + 1] = p end
     local budget = budgetNow()
     local offers, dear, coin = {}, 0, AH.Money or ns.Money
     for _, house in ipairs({ "own", "neutral" }) do

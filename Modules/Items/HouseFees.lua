@@ -224,23 +224,30 @@ end
 ns:On("PLAYER_LOGIN", function() pcall(HF.TagOnce) end)
 
 -------------------------------------------------------------------------------
--- The neutral house, the first time in a while
+-- The neutral house, said for as long as it's open (26.53.110)
 -------------------------------------------------------------------------------
-HF.AGAIN = 7 * 86400
--- Pure: how it differs, in a line; nil: you were there lately. was: when you last opened one (nil: never).
-function HF.NewHere(was, now, cut, times)
-    if was and now - was < HF.AGAIN then return nil end
-    return string.format("A neutral auction house: its own listings, a cut of %d%%, and deposits about %d times as high as at your own.", math.floor(cut * 100 + 0.5), math.floor(times + 0.5))
+-- "One auctioneer shows that it costs more etc and Graves doesn't have that message in Flow Auctions." Both are the one
+-- neutral house of Booty Bay. The line came once in seven days (26.53.73), so the second auctioneer looked like the cheaper
+-- one. Now it's asked at every drawing, never kept: the house open now, at each visit.
+-- Pure: how it differs, in a few words. times: how many times your own side's deposit its is; short: for the Sell page.
+function HF.Differs(cut, times, short)
+    local words = string.format("%d%% cut", math.floor(cut * 100 + 0.5))
+    times = math.floor(times + 0.5)
+    if times < 2 then return words end
+    return words .. string.format(short and ", %dx deposits" or ", deposits %d times your own side's", times)
 end
-HF.line = nil   -- this visit's
-ns:On("AUCTION_HOUSE_SHOW", function()
-    HF.line = nil
-    if not HF.AtNeutral() then return end
-    local now = time()
-    HF.line = HF.NewHere(ns.db.ah.neutralAt, now, HF.Cut("Neutral"), HF.Times(2))
-    ns.db.ah.neutralAt = now
-end)
-ns:On("AUCTION_HOUSE_CLOSED", function() HF.line = nil end)
+-- (The deposit's by the length chosen on the Sell page.)
+function HF.NeutralWords(short) return HF.Differs(HF.Cut("Neutral"), HF.Times(ns.posting.Duration()), short) end
+HF.LABEL = "|cffc69bffNeutral house:|r "
+-- The line, at a neutral house; nil at your own side's and away from both.
+function HF.Here(short) return HF.AtNeutral() and HF.LABEL .. HF.NeutralWords(short) or nil end
+-- The fuller words: the tooltip of the Sell page's mark.
+function HF.TipLines()
+    return { "A neutral auction house", string.format("Here: %s. Your own side's house keeps %d%%.", HF.NeutralWords(), math.floor(HF.Cut(HF.Own()) * 100 + 0.5)),
+        "Every auctioneer in this town is the same house. It has listings of its own: what you post here isn't seen at your own side's." }
+end
+-- (The old line kept when you were last at one.)
+ns:OnLoad(function(saved) if saved.ah then saved.ah.neutralAt = nil end end)
 
 -------------------------------------------------------------------------------
 -- /flow posts and the diagnostics
@@ -259,4 +266,4 @@ function HF.Lines()
     end
     return out
 end
-ns:Register("testAside", "house fees", { of = function() return HF end, empty = { "kinds", "stacks" }, none = { "line" } })
+ns:Register("testAside", "house fees", { of = function() return HF end, empty = { "kinds", "stacks" } })
