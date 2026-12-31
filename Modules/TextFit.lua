@@ -73,7 +73,7 @@ end
 local function setScale(fs, s)
     if fs.SetTextScale then pcall(fs.SetTextScale, fs, s) end
 end
--- The words' whole width at full size.
+-- The words' whole width at full size; nil while the game doesn't know it yet. For a card sized to its words too (F.FullWidth).
 local function fullWidth(fs)
     if fs.GetUnboundedStringWidth then
         local ok, w = pcall(fs.GetUnboundedStringWidth, fs)
@@ -82,6 +82,7 @@ local function fullWidth(fs)
     local ok, w = pcall(fs.GetStringWidth, fs)
     return ok and type(w) == "number" and w or nil
 end
+F.FullWidth = fullWidth
 -- The words placed the template's way (one point, centred). A button that placed its own (two points: cut at
 -- its edges already, as AuctionHub's bar does) is left to it.
 local function fitsOurWay(b)

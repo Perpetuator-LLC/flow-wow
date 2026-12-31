@@ -956,6 +956,7 @@ yet: [UI.md](UI.md). A new shared part goes in `Modules/UI/`; `tools/lint.ps1` c
   `T.Page(hub)`), never a window of its own docked beside or under it, which is raised apart and lies
   behind or over the rest. Only `Windows.lua` makes a frame toplevel (lint), and the self-test "windows:
   no Flow window is made inside another Flow window" fails on a registered window inside another.
+- The click-casting card (`Modules/ClickHint.lua`, `CH.Layout`, pure, 26.53.113): the card's size and where its rows stand come from the same few numbers, measured at every look with `ns.textFit.FullWidth(fontString)` (nil while the game doesn't know the width yet). A card sized to its words does the same.
 - `ns.textFit` (`Modules/TextFit.lua`, 26.52.1): a button's words stay inside the button. Every button with words
   that `ns.theme.PanelButton` makes is watched from the start, and every other one in a Flow window when the window
   shows (a hook on `W.HOOKED.OnShow`): words that don't fit are drawn a step smaller (`F.SCALES`, `SetTextScale`),

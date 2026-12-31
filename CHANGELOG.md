@@ -1,5 +1,11 @@
 # Changelog
 
+## 26.53.113
+
+Not checked in game yet:
+
+- **The card that says what your clicks cast is as wide as its words.** A long spell ("Rejuvenation") ran past the dark ground on the right, and there was more room under the last line than over the first. Now the room is the same on all four sides, for one spell or five, and the button and the spell are level with the icon.
+
 ## 26.53.112
 
 Not checked in game yet:

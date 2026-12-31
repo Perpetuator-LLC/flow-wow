@@ -143,6 +143,32 @@ end
 local function spellName(id) return (ns.api.SpellInfo(id or 0)) end
 local function spellIcon(id) return select(2, ns.api.SpellInfo(id or 0)) end
 
+-- (26.53.113) "The background of the click to cast hover isn't as long as text and the bottom padding is bigger than the
+-- top": the size was worked out from numbers of its own, 6 short of where the words really end. These place the rows and size the card.
+CH.PAD = 6         -- the same on all four sides
+CH.ICON = 14
+CH.KEY = 28        -- the buttons' column ("MMB"), wider for a wider one ("MB10")
+CH.GAP = 4         -- button to icon, icon to spell
+CH.BETWEEN = 3     -- row to row
+CH.UNKNOWN = 60    -- a spell's name the game can't measure yet: for the one look until it can
+
+-- Pure: the card for rows whose buttons and spell names are this wide -> its width, its height, how far in the icons
+-- stand and each row's middle, down from the top.
+function CH.Layout(keys, names)
+    local key, name, middle = CH.KEY, 0, {}
+    for i = 1, #names do
+        key, name = math.max(key, math.ceil(keys[i])), math.max(name, math.ceil(names[i]))
+        middle[i] = CH.PAD + CH.ICON / 2 + (i - 1) * (CH.ICON + CH.BETWEEN)
+    end
+    local iconAt = CH.PAD + key + CH.GAP
+    return iconAt + CH.ICON + CH.GAP + name + CH.PAD, 2 * CH.PAD + #names * CH.ICON + (#names - 1) * CH.BETWEEN, iconAt, middle
+end
+-- How wide words are, or nil while the game doesn't say.
+function CH.Wide(fs)
+    local w = ns.textFit.FullWidth(fs)
+    return w and w > 0 and w or nil
+end
+
 -- The card, built the first time it's needed.
 local card
 local function build()
@@ -162,15 +188,30 @@ local function row(i)
     r = {}
     r.key = card:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     r.icon = card:CreateTexture(nil, "ARTWORK")
-    r.icon:SetSize(14, 14)
+    r.icon:SetSize(CH.ICON, CH.ICON)
     r.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
     r.text = card:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    local y = -5 - (i - 1) * 17
-    r.key:SetPoint("TOPLEFT", card, "TOPLEFT", 6, y - 1)
-    r.icon:SetPoint("TOPLEFT", card, "TOPLEFT", 38, y)
-    r.text:SetPoint("LEFT", r.icon, "RIGHT", 4, 0)
+    r.text:SetPoint("LEFT", r.icon, "RIGHT", CH.GAP, 0)   -- (the button and the icon: size, below)
     card.rows[i] = r
     return r
+end
+-- The card to its words, the button and the name level with the icon's middle. At every look, not only when the words
+-- change: a name just set can read as nothing, or as the one before it, until the game has drawn it.
+local function size(n)
+    local keys, names = {}, {}
+    for i = 1, n do
+        local r = card.rows[i]
+        keys[i], names[i] = CH.Wide(r.key) or CH.KEY, CH.Wide(r.text) or CH.UNKNOWN
+    end
+    local width, height, iconAt, middle = CH.Layout(keys, names)
+    if card.wide == width and card.tall == height and card.iconAt == iconAt then return end
+    card.wide, card.tall, card.iconAt = width, height, iconAt
+    for i = 1, n do
+        local r = card.rows[i]
+        r.key:SetPoint("LEFT", card, "TOPLEFT", CH.PAD, -middle[i])
+        r.icon:SetPoint("LEFT", card, "TOPLEFT", iconAt, -middle[i])
+    end
+    card:SetSize(width, height)
 end
 
 local shownSig
@@ -186,18 +227,16 @@ function CH.Paint(rows)
     sig = table.concat(sig, ";")
     if sig ~= shownSig then
         shownSig = sig
-        local width = 0
         for i, r in ipairs(rows) do
             local w = row(i)
             w.key:SetText(r.button)
             w.icon:SetTexture(r.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
             w.text:SetText(r.text)
             w.key:Show(); w.icon:Show(); w.text:Show()
-            width = math.max(width, 42 + (w.text:GetStringWidth() or 60) + 8)
         end
         for i = #rows + 1, #card.rows do card.rows[i].key:Hide(); card.rows[i].icon:Hide(); card.rows[i].text:Hide() end
-        card:SetSize(width, 10 + #rows * 17)
     end
+    size(#rows)
     local x, y = GetCursorPosition()
     local s = UIParent:GetEffectiveScale()
     card:ClearAllPoints()

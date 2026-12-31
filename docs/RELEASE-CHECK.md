@@ -27,7 +27,8 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.112; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.113; unchecked)
+- [ ] (26.53.113) Hold Shift, Ctrl, Alt, and two of them, over a party frame or your own. **See:** the card's dark ground goes past the longest spell by as much as it begins before "LMB", and is as deep under the last icon as over the first; the button and the spell are level with the icon; right the first time after a `/reload`, and when a longer spell comes. **(unchecked)**
 - [ ] (26.53.112) Right-click a step on the map, in the Flow Router, in the Flow Tracker and on the arrow. **See:** one "Skip this step" with a pull-out (Until cleared, For 30 minutes, For 2 levels), its words white like the lines beside it, and no "Hide this step" or "Later: ...". Bank, trainer or repair step: "Not here: use another" right under it. **(unchecked)**
 - [ ] (26.53.112) Click each of the three on a step you don't mind losing. **See:** the route moves on; the first says nothing, the others say in chat when it's back. "Show skipped steps" at the end of the Flow Router's list has all three, a click there clears one, "Clear all skips" in the route menu the rest. `/flow nav skipped` lists them. What you had hidden before the update is still on that list. **(unchecked)**
 - [ ] (26.53.111) Point at something you've seen at both auction houses (Silk Cloth), away from a neutral town, then with Ctrl. **See:** "Auction (Horde): ..." (or Alliance) under the game's Sell Price and nothing of the neutral house; with Ctrl "Auction (Neutral): ..." right under it, and below, every auction line begins with its house. **(unchecked)**
