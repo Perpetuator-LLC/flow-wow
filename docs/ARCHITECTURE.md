@@ -1573,6 +1573,10 @@ answers; `IN.Say(id, true)` the same behind a number ("12 item"); `IN.InStep` fo
 `IN.When(id, fn)` for a chat line; `IN.Late(name, id)` for a name that was saved; `IN.Diag(id)` for the diagnostics, with the number.
 Never save what `IN.Say` gave without reading it back through `IN.Late`.
 
+Whose auction house it is (26.53.136, `Modules/Items/NeutralHouse.lua`, `ns.neutralHouse`): the auctioneer's own word, else the goblin
+towns' zones, else neutral when the auctioneer is there and says no side (`AH.HouseOf`). Places outside those towns are `NH.CAMPS` and
+`ns.db.ah.camps`; `AH.NeutralSpot` and `AH.InNeutralTown` know them. A plan's price is `ns.buyWays.Prices()(id)`.
+
 A vendor or the auction house (26.53.129, `Modules/Nav/BuyWays.lua`, `ns.buyWays`): a step whose `goal.buys.profs` names the
 professions it's for may be bought either way. `BS.Apply` calls `BW.Apply` first: all the steps for one item become one (the first
 made keeps its key, or the one the player put first; `deps` on the others follow), at the way `BW.Choose` finds cheapest in all:

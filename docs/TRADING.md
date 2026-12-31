@@ -988,6 +988,21 @@ from that vendor on the route. That's four minutes there and back, about 15s of 
 
 This is about buying only: the 10% rule for selling (`P.Pays`) has nothing to do with it. "--- buy steps" lists each thing's two ways.
 
+## The camp's house was kept as our own (31 Dec 2026, 26.53.136)
+
+Read at 15:59 in Thunder Bluff: 300,081 listings, Manual: Mageweave Bandage 48.9s (9 found at the press). Read at 16:22 at the camp by the Crossroads:
+43,185 listings, the same manual 1.95g (6). Both went into the Horde's prices, because Flow told a neutral house by its zone and
+knew only the three goblin towns.
+
+- **The auctioneer's side tells.** `UnitFactionGroup("npc")` said "Horde" at 23 of 23 visits in two Horde cities, and nothing at Booty
+  Bay or the camp. So an auctioneer who is there and has no side is a neutral one (`AH.HouseOf`, `Modules/Items/NeutralHouse.lua`);
+  a map where one said our side is never taken for neutral.
+- **Not measured yet:** the cut and deposit at the camp. Flow takes them, and the listings, for the same as Booty Bay's. The first
+  post or sale from there says ("--- posts", "what each auction house keeps").
+- Prices read there before are moved once (`NH.PutRight`), by the times the camp's window opened. An older visit no longer in that
+  list stays in the history.
+- Any price for a plan is `AH:PriceAt(id)` or `BW.Prices()`, never `AH:Price(id)`, which is the open house's.
+
 ## Research: gold on Forever (2026-12)
 
 "How are people making money in Forever? ... We have these waylaid crates that keep coming in. It seems like we're

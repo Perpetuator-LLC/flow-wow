@@ -313,12 +313,7 @@ end
 -- Your shopping list now.
 function CP.ShoppingNow(plans)
     local PC = ns.profChoice
-    local AH = ns.auction
-    local rows = CP.Shopping(plans or CP.Plans(), function(id)
-        if not (AH and AH.Price) then return nil end
-        local ok, p = pcall(AH.Price, AH, id)
-        return ok and p or nil
-    end, PC and PC.IsFast)
+    local rows = CP.Shopping(plans or CP.Plans(), ns.buyWays.Prices(), PC and PC.IsFast)
     -- What a vendor sells it for (Guides.lua's item sources).
     for _, row in ipairs(rows) do
         local src = ns:Get("itemSource", row.id)

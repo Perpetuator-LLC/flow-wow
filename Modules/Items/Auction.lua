@@ -54,17 +54,19 @@ AH.NEUTRAL_MAPS = { [1434] = true, [1446] = true, [1452] = true }
 AH.house = nil   -- "Neutral" while a neutral house is open; nil: your faction's
 AH.leftHouse = nil   -- (26.53.111) "Neutral" from a neutral house's close to the next opening (AH.AsRead); nil: your faction's
 -- Pure: the house's name: your faction, or "Neutral". npcFaction: UnitFactionGroup("npc") (nil: not
--- said); maps: the map you stand on and its parents, innermost first; faction: yours.
-function AH.HouseOf(npcFaction, maps, faction)
+-- said); maps: the map you stand on and its parents, innermost first; faction: yours. there (26.53.136): the auctioneer
+-- can be asked, and isn't at a house known for yours: with no side of theirs it's a neutral one, wherever it stands.
+function AH.HouseOf(npcFaction, maps, faction, there)
     if npcFaction ~= nil and npcFaction == faction then return faction end
     for _, m in ipairs(maps or {}) do
         if AH.NEUTRAL_MAPS[m] then return "Neutral" end
     end
-    return faction
+    return there and "Neutral" or faction
 end
--- Is a spot on the map ({ map }) in a town with a neutral house?
+-- Is a spot on the map ({ map }) in a town with a neutral house, or ({ map, x, y }) at a camp that has one (NeutralHouse.lua)?
 function AH.NeutralSpot(p)
-    return p ~= nil and (AH.NEUTRAL_MAPS[p.map] == true or AH.NEUTRAL_MAPS[ns.nav.ZoneOf(p.map) or 0] == true)
+    return p ~= nil and (AH.NEUTRAL_MAPS[p.map] == true or AH.NEUTRAL_MAPS[ns.nav.ZoneOf(p.map) or 0] == true
+        or ns.neutralHouse.Near(p, ns.neutralHouse.SPOT_YARDS))
 end
 -- (26.53.111) Are you in one of those towns? The item tooltip has the neutral house's price on a line of its own there. By the
 -- town, not its zone: Grom'gol is in Booty Bay's zone, and the whole of Tanaris in Gadgetzan's. The middle of each town
@@ -75,6 +77,7 @@ AH.TOWN_YARDS = 300
 function AH.InNeutralTown(p)
     if AH.house then return true end
     p = p or ns.nav:PlayerPos()
+    if ns.neutralHouse.Near(p, AH.TOWN_YARDS) then return true end
     if not AH.NeutralSpot(p) then return false end
     local map = AH.NEUTRAL_MAPS[p.map] and p.map or ns.nav.ZoneOf(p.map)
     local town = AH.NEUTRAL_TOWNS[map]
@@ -1583,9 +1586,12 @@ end
 function AH.NoteHouse()
     local faction = UnitFactionGroup and UnitFactionGroup("player") or "?"
     local okF, npc = pcall(UnitFactionGroup, "npc")
-    npc = okF and ns.api.Safe(npc) or nil
+    local told = okF and ns.api.Safe(npc) or nil
+    local there = okF and npc == nil and ns.api.Safe(UnitExists("npc")) == true   -- (hidden isn't "no side")
+    npc = told
     local maps = AH.MapChain()
-    local house = AH.HouseOf(npc, maps, faction)
+    local house = AH.HouseOf(npc, maps, faction, there and not ns.neutralHouse.Sided(maps, faction))
+    ns.neutralHouse.Note(house, npc, maps, faction, ns.nav:PlayerPos())
     local was = AH.house
     AH.house, AH.leftHouse = (house == "Neutral") and "Neutral" or nil, nil
     if was ~= AH.house and ns.disposition and ns.disposition.Invalidate then ns.disposition:Invalidate("prices") end

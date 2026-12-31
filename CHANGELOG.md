@@ -1,5 +1,14 @@
 # Changelog
 
+## 26.53.136
+
+Not checked in game yet:
+
+- **The auction house at the camp by the Crossroads is a neutral one, and Flow knows it now.** Flow kept its prices as your own side's: Manual: Mageweave Bandage, 48.9s in Thunder Bluff, stood at 1.95g after a look there. Its prices, its 15% cut and its dearer deposits are now told apart, as in Booty Bay, and the route says so before you walk there.
+- **Any neutral auctioneer is recognised, wherever they stand:** yours say which side they're on, a neutral one doesn't. Flow remembers the place.
+- **The prices it mixed up are put right by themselves,** once, a little after your next login or `/reload`: your own side's go back to the look before, the camp's go to the neutral house's.
+- **What your professions buy goes by your own side's prices wherever you stand.** With a neutral auction house open, the plan used that one's. It counts only while you're there, and when it's cheaper.
+
 ## 26.53.135
 
 Not checked in game yet:

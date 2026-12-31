@@ -672,12 +672,7 @@ function PC.FastPlan(prof)
         if p.prof == prof and p.stages then
             local AH = ns.auction
             local RS = ns.recipeSources
-            plan = PC.FastPlanOf(p,
-                function(id)
-                    if not (AH and AH.Price) then return nil end
-                    local ok, v = pcall(AH.Price, AH, id)
-                    return ok and v or nil
-                end,
+            plan = PC.FastPlanOf(p, ns.buyWays.Prices(),
                 function(id)
                     local src = ns:Get("itemSource", id)
                     return type(src) == "table" and src.vendor and src.price or nil

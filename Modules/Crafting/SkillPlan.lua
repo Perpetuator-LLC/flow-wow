@@ -427,7 +427,7 @@ SP.Chance = chance   -- (26.53.103: how much of a material is kept is counted wi
 -- else a vendor's price, else what a vendor pays you for it (a low guess,
 -- but it still ranks rare materials above common ones). nil: no idea.
 function SP.MatCost(id)
-    local ok, ah = pcall(function() return ns.auction and ns.auction:Price(id) end)
+    local ok, ah = pcall(function() return ns.auction and ns.auction:PriceAt(id) end)   -- (your own side's, wherever you stand)
     if ok and ah and ah > 0 then return ah end
     local v = SP.Price(id)
     if v and v > 0 then return v end
@@ -2472,7 +2472,7 @@ local function planProfession(prof, t, out, pause)
                   blockedBy = string.format("make %d %s first (%s)", n, name, s.made) })
         else
             -- Nothing drops or sells it in Flow's data: the auction house, on a price Flow has seen there.
-            local price = ns.auction and ns.auction.Price and ns.auction:Price(id)
+            local price = ns.buyWays.Prices()(id)
             local cost = SP.AuctionCost(n, price)
             local okA, ahPts = pcall(SP.AuctionPoints)
             -- (0.35.1025) Only for a profession you chose "Level it fast" for (ProfChoice.lua): "As I go"

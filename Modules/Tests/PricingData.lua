@@ -15,6 +15,8 @@ ns:Register("test", "auction house: a neutral town's house is told apart from yo
     t:eq(AH.HouseOf(nil, { 9999, 1434 }, "Horde"), "Neutral", "a place inside Stranglethorn Vale (Booty Bay): neutral too")
     t:eq(AH.HouseOf(nil, { 1452 }, "Alliance"), "Neutral", "Everlook, for the Alliance as well")
     t:eq(AH.HouseOf(nil, { 1454 }, "Horde"), "Horde", "no faction said, in Orgrimmar: your own")
+    t:eq(AH.HouseOf(nil, { 1413, 1414 }, "Horde", true), "Neutral", "an auctioneer who is there and has no side, at a camp in the Barrens: neutral")
+    t:eq(AH.HouseOf("Horde", { 1413, 1414 }, "Horde", true), "Horde", "one of yours there: yours")
     t:eq(AH.HouseOf(nil, {}, "Horde"), "Horde", "nothing known: your own (where you sell)")
     t:eq(AH.HouseOf("Horde", { 1446 }, "Horde"), "Horde", "the auctioneer's own word comes first")
     local was = AH.house

@@ -27,7 +27,9 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.135; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.136; unchecked)
+- [ ] (26.53.136) A minute after the first `/reload`, point at Manual: Mageweave Bandage with Ctrl held. **See:** about 48.9s for your own side, 1.95g for the neutral house; the log has "price(s) read at the neutral house by the Crossroads ... moved". **(unchecked)**
+- [ ] (26.53.136) Open the auctioneer at the camp by the Crossroads. **See:** the line about a neutral house on the Summary and beside Post next; the log says "auction house: Neutral (the auctioneer's faction: not said". Then open your own city's. **See:** no such line, "Horde (the auctioneer's faction: Horde". **(unchecked)**
 - [ ] (26.53.135) With a recipe in your bags that your skill can't learn yet (Manual: Mageweave Bandage, First Aid under 210), `/reload` and open an auction house. **See:** no step to buy it, and it isn't on Flow Auctions' list; the Flow Crafting Plan says "you have the recipe". **(unchecked)**
 - [ ] (26.53.135) Buy a recipe or material your route asks for and walk to the mailbox. **See:** the step turns to "Take ... out of your mailbox", and is gone once it's in your bags. **(unchecked)**
 - [ ] (26.53.134) Click a quest of yours with two or more objectives in Flow Quest Log. **See:** Flow Quest Text beside the list and no Flow Quest Line; after each open objective "step N", the number that step has in the Flow Router, or "waits: ..."; point at one: the step's words and the whole reason. **(unchecked)**

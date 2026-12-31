@@ -372,6 +372,17 @@ function BW.Detour(points, bases, speed)
     return best, secs
 end
 
+-- What a thing costs at the auction house, for the plans: your own side's price wherever you stand (AH:Price is the one of
+-- the house that's open), or the neutral house's while you're in its town, when that's less. -> fn(id) -> copper or nil
+function BW.Prices()
+    local AH = ns.auction
+    local town = AH.InNeutralTown()
+    return function(id)
+        local own, there = AH:PriceAt(id), town and AH:PriceAt(id, true) or nil
+        return own and there and math.min(own, there) or own or there
+    end
+end
+
 -- What BW.Plan asks, from the game. ids: { [key] = true }: the steps being weighed (they don't make their own trip shorter).
 function BW.Ask(ids)
     local N, SP, AH, PC = ns.nav, ns.skillPlan, ns.auction, ns.profChoice
