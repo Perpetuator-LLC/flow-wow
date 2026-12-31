@@ -986,16 +986,8 @@ end
 -- first (a hand-made /fstack whose answer goes into the diagnostics). Hover
 -- the thing that ignores your clicks, then type /flow under.
 function CC.Under()
-    local frames = {}
-    if GetMouseFoci then
-        local ok, foci = pcall(GetMouseFoci)
-        if ok and type(foci) == "table" then for _, f in ipairs(foci) do frames[#frames + 1] = f end end
-    elseif GetMouseFocus then
-        local ok, f = pcall(GetMouseFocus)
-        if ok and f then frames[1] = f end
-    end
     local out = {}
-    for _, f in ipairs(frames) do
+    for _, f in ipairs(ns.UnderMouse()) do
         local ok, name = pcall(function()
             return (f.GetDebugName and f:GetDebugName()) or (f.GetName and f:GetName()) or "a frame with no name"
         end)

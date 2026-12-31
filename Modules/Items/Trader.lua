@@ -60,7 +60,6 @@ T.MIN_LOOKS = 4       -- visits an item's usual price needs
 T.MIN_GAIN = 50       -- copper: a trade worth less than this isn't listed
 T.SHARE = 0.25        -- of your gold, at most, on one trade
 T.ROWS = 10
-T.WIDTH = 680       -- (0.35.528: the table's columns; Flow Auctions is as wide)
 
 local CA = C_AuctionHouse
 
@@ -1091,7 +1090,7 @@ end)
 -- position or close button of its own: the window has those.
 local function build(parent)
     local f = CreateFrame("Frame", "FlowTrader", parent)
-    f:SetSize(T.WIDTH, 108 + T.ROWS * 22)   -- (0.35.528: a table, with filters and a header)
+    f:SetSize(ns.auctionHub.WIDTH, 108 + T.ROWS * 22)   -- (0.35.528: a table, with filters and a header)
     f.bg = f:CreateTexture(nil, "BACKGROUND")
     f.bg:SetAllPoints()
     ns.theme:PaintGround(f.bg, 0.94)
@@ -1120,7 +1119,7 @@ local function build(parent)
         f.filters[fl.key] = b
     end
     -- The columns: what, what you pay, what then happens, the gain, the button.
-    local COLS = { { "item", 210 }, { "pay", 64 }, { "after", 190 }, { "gain", 66 } }
+    local COLS = { { "item", 240 }, { "pay", 64 }, { "after", 224 }, { "gain", 66 } }
     local function cells(parent, font)
         local out, x = {}, 0
         for _, c in ipairs(COLS) do

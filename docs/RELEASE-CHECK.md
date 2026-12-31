@@ -27,7 +27,12 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.76; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.77; unchecked)
+- [ ] (26.53.77) At an auction house, Flow Auctions, Sell, with a long name in the list. **See:** more of the name than before between its icon and the Ladder button, beside the total. Then Buy, Market and Gold. **See:** each fills the wider window, nothing cut off or
+  lying over its neighbour. **(unchecked)**
+- [ ] (26.53.77) `/flow trades` after the first `/reload`. **See:** at the end "sales counted twice before 26.53.77 and taken out" with a number (10 on the character this was found on). **(unchecked)**
+- [ ] (26.53.77) Open a mailbox with sold and returned auctions in it, close it, open it again without taking them, take them, `/reload`. **See:** `/flow trades` counted each once; under it "letters known", and how many "got the buyer's name only later". **(unchecked)**
+- [ ] (26.53.77) With a dungeon run ticked on another continent, `/flow test Flow Router`. **See:** 0 failed, and the run is still ticked after. **(unchecked)**
 - [ ] (26.53.76) At a bank, Flow Banker, Withdraw. **See:** your bank as a grid like Deposit's, green first, and the button's number is the stacks that come out. Click a grey one, then again. **See:** it turns green, then grey, in the
   same place, and its tooltip and the button's number change while the mouse stays on it. Right-click it. **See:** the gold edge is gone. **(unchecked)**
 - [ ] (26.53.76) Click a grey one to green, press Withdraw, then open Deposit. **See:** just the green ones came out, as many as the button said, and the one you picked is grey on Deposit: it isn't put back. Click it green there and press Deposit. **See:** it goes in. **(unchecked)**

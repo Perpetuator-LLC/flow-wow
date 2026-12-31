@@ -46,7 +46,9 @@ H.VIEWS = {
     { key = "gold", label = "Gold" },       -- (26.53.53) a plan, and what makes you the most gold an hour (GoldPlan.lua)
 }
 H.view = "sum"
-H.WIDTH, H.LINES = 680, 5   -- (0.35.528: as wide as Flow Trader's table, docked under it)
+-- Every page under the bar is as wide as the window and asks here. (26.53.77: it was 680. The total each Sell row shows since
+-- 26.53.73 left an item's name 107, where it wants 120 at least: "Craftsman's Writ" and no more of it.)
+H.WIDTH, H.LINES = 744, 5
 H.CHECKS_H = 26             -- (0.35.658) room for the Summary's two switches
 H.BAR_H = 48                -- (0.35.920) the bar's height on Sell and Buy: the page starts under it
 H.BAR_BUTTON_W = 200       -- (0.35.940) on the bar, beside the views' words (26.53.53: five of them, it was 225)

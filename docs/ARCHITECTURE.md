@@ -1179,6 +1179,7 @@ yet: [UI.md](UI.md). A new shared part goes in `Modules/UI/`; `tools/lint.ps1` c
   `ns.TipOwn(tt, owner)` after it. One that still comes out wider than `ns.TIP_MAX_W` (an unwrapped
   line) is wrapped again as it shows (`ns.FitTip`; never an item's, spell's or unit's tooltip).
   A list or grid filled again ends with `ns.TipAgain(rows, ...)` (26.53.76): its tooltip follows the click.
+  What's under the mouse is asked with `ns.UnderMouse()`, and any frame Flow didn't make with `ns.MayRead(f)` and `ns.ParentOf(f)` first (26.53.77, `Core.lua`): the game lets no add-on ask some frames anything.
 - A step's tooltip (`Modules/Nav/StepTip.lua`, `ns.stepTip`, 26.53.52): `N:FillTooltip` and `MK.Fill` show `ST.Overview` without Ctrl
   (title with number and yards, `ST.Do` or `ST.Things` a line a thing, the steps also there, `ST.Now`, the hint; `ST.Layout` is pure
   and keeps it to `ST.ROWS`) and `N:FillDetails` with it, which is also the step card's text. What shows one calls
@@ -1454,6 +1455,10 @@ you're at, else your own side's. Learned from the ledger, whose posts and letter
 `back` and `kept` (`PostLog.lua` `PL.Letter` puts a letter on its post and names its house). Item records are by house (`P.Records(house)`), and so is `L.BackSince`. `HF.Home(fn)` runs fn as if away
 from any auction house: at the neutral one the bag marks ask it for what doesn't pay there (`D.Elsewhere`, `v.elsewhere`). Never use a cut or a deposit of your own.
 What a post brings and costs is `P.CostOf(row, ask)` and `P.CostLines` (every Post button's tooltip: `P.AddCost`), the list's line `P.TotalText`. Your auctions at both houses: `OW.Houses()`.
+
+(26.53.77) **Which auction letters are new is decided in one place**: `Modules/Items/Letters.lua` (`ns.letters`). `LT.Read` lists the mailbox's, `LT.Sort` says which weren't
+counted yet, by what never changes in a letter (`LT.Key`, no buyer's name: it comes late) and when it ends; `ns.db.ledger.known` keeps them. `L.ScanInbox(early, letters, now)`
+puts the new ones in the ledger, and from there everything else hears of them (`ledgerEntry`). Never count from the mailbox yourself.
 
 (26.52.69) What Flow Auctions asks is learned: `Modules/Items/PriceLearn.lua` (`ns.priceLearn`) reads every post with its book and result
 (`ns.db.postLog`) into six price steps, and `P.List` asks `LN.Ask` for each row's price and count (`row.learn`; `p.plan` "main" or "try" on the post).
@@ -2198,7 +2203,7 @@ both windows as the player left them after.
   that remembers which table each was, Flow's own functions, everything stood in with `ns.tests.With` (`ns.tests.Unwind`), the verdicts.
 - **What you're in the middle of is put aside for each test** (26.53.12, `Modules/TestAside.lua`): `ns.tests.RunOne` calls `A.Take` before a test and `A.Back` after it, `R.MendLight` calls `A.BackAll` for one that was stopped.
   The trip there and back, picks, custom route, hidden steps, a crossing or flight set off with, and the crossings on the route are gone during a test, so a made-up step is picked as itself whichever continent you're on; the route's steps and plan
-  stay and are put back. (26.53.49) The Flow Router is open and unfolded in a test too (`mapListCollapsed`, `wayFolded`, `profPinned`): folded by the player it has no tabs to point at. It matters most at a reload: the tests run before the step you were on and your picks are saved (the order in `Flow.toc`). Where you stand isn't stood in for: a test that needs a place stands in `N.PlayerPos`.
+  stay and are put back. (26.53.49) The Flow Router is open and unfolded in a test too (`mapListCollapsed`, `wayFolded`, `profPinned`): folded by the player it has no tabs to point at. (26.53.77) No dungeon run is ticked (`dungeonRun`, `dungeonOnly`, `dungeonGo`). It matters most at a reload: the tests run before the step you were on and your picks are saved (the order in `Flow.toc`). Where you stand isn't stood in for: a test that needs a place stands in `N.PlayerPos`.
 - **Where a typed run is** (26.53.51, `Modules/TestWindow.lua`, `ns.testWindow`): Flow Self-Tests. `R.Typed` calls `TW.Begin`, `TW.Tick` between two lots of tests (written every `TW.EVERY` s at most, not at all when hidden) and `TW.End`,
   through a guard that logs what goes wrong there and goes on; `R.Stop` ends a run and keeps it to carry on. `R.AtLogout` never opens it. A `testAside` takes it out of `ns.windows`' list for each test; its own tests make another one (`TW.unnamed`).
 - **What a test sets off isn't your problem** (26.53.49, `Modules/Problems.lua`): while one runs, `ns.problems.Note` keeps what it's given in a list of the tests' own; a Lua error and a blocked action are real and go to yours. A test that

@@ -281,14 +281,7 @@ end
 AT.PLAIN = { Minimap = true, MinimapCluster = true, MinimapBackdrop = true, WorldFrame = true }
 -- -> true when nothing but the minimap is under the mouse, else false and that frame's name
 function AT.Free()
-    local f
-    if GetMouseFoci then
-        local ok, foci = pcall(GetMouseFoci)
-        f = ok and type(foci) == "table" and foci[1] or nil
-    elseif GetMouseFocus then
-        local ok, one = pcall(GetMouseFocus)
-        f = ok and one or nil
-    end
+    local f = ns.UnderMouse()[1]
     if f == nil or f == Minimap or f == WorldFrame then return true end
     local ok, name = pcall(function() return f:GetName() end)
     name = ok and ns.api.Safe(name) or nil

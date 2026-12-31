@@ -572,6 +572,34 @@ end
 ns.MOVE_KEY = "Ctrl"
 function ns.MoveKeyDown() return IsControlKeyDown() and true or false end
 
+-- (26.53.77) What's under the mouse can be a frame the game lets no add-on ask anything ("Attempt to access forbidden object
+-- from code tainted by an AddOn", three times in Flow's own click watch, Windows.lua): the first thing to ask any frame Flow
+-- didn't make is whether it may be asked. These three are the one way there; none of them ever errors.
+local function readable(f) return not (f.IsForbidden and f:IsForbidden()) end
+-- May Flow ask this frame anything? (nil: no.)
+function ns.MayRead(f)
+    if type(f) ~= "table" then return false end
+    local ok, yes = pcall(readable, f)
+    return ok and yes == true
+end
+-- The frame it's part of; nil at the top, and where Flow may not look.
+function ns.ParentOf(f)
+    if not ns.MayRead(f) or not f.GetParent then return nil end
+    local ok, up = pcall(f.GetParent, f)
+    return ok and up or nil
+end
+-- The frames under the mouse, the one on top first (the game's own answer; one of them may be unreadable).
+function ns.UnderMouse()
+    if GetMouseFoci then
+        local ok, foci = pcall(GetMouseFoci)
+        if ok and type(foci) == "table" then return foci end
+    elseif GetMouseFocus then
+        local ok, one = pcall(GetMouseFocus)
+        if ok and one then return { one } end
+    end
+    return {}
+end
+
 -- (0.35.621) The mouse cursor Flow sets, always put back. "I'm right clicking, and it's actually showing
 -- the like movement icon with the arrow going left, right, and up, down ... it's kind of glitchy." A
 -- Flow frame set the move cursor (or the hand) when the mouse came over it and put it back when the mouse
@@ -581,7 +609,7 @@ function ns.MoveKeyDown() return IsControlKeyDown() and true or false end
 local cursorOwner
 function ns.SetFlowCursor(owner, cursor)
     if not SetCursor then return end
-    cursorOwner = owner
+    cursorOwner = ns.MayRead(owner) and owner or nil   -- (it's asked where it is ten times a second)
     pcall(SetCursor, cursor)
 end
 function ns.ResetFlowCursor(owner)

@@ -35,7 +35,7 @@ local function onMap(owner, map)
     for _ = 1, 40 do
         if not f then return false end
         if f == map then return true end
-        f = f.GetParent and f:GetParent()
+        f = ns.ParentOf(f)
     end
     return false
 end

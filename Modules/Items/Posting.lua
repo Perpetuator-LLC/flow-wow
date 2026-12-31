@@ -1167,7 +1167,7 @@ P.TOTAL_H = 16    -- (26.53.73) the line with all of them together
 P.TOTAL_W = 62    -- and each row's total, beside its count
 local function build(parent)
     local f = CreateFrame("Frame", "FlowAuctions", parent)
-    f:SetSize(600, 72 + P.TOTAL_H + P.ROWS * P.ROW_STEP)   -- (0.35.537: wider, for each row's count and price boxes; 0.35.541: three price boxes; 0.35.543: room around them)
+    f:SetSize(ns.auctionHub.WIDTH, 72 + P.TOTAL_H + P.ROWS * P.ROW_STEP)   -- (0.35.537: wider, for each row's count and price boxes; 0.35.541: three price boxes; 0.35.543: room around them)
     f.bg = f:CreateTexture(nil, "BACKGROUND")
     f.bg:SetAllPoints()
     ns.theme:PaintGround(f.bg, 0.94)

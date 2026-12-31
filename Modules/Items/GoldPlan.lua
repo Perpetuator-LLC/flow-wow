@@ -323,14 +323,15 @@ local function build(parent)
     local G = ns.goldHour
     local f = CreateFrame("Frame", "FlowGold", parent)
     local y = 8
-    f:SetWidth(680)
+    local w = ns.auctionHub.WIDTH
+    f:SetWidth(w)
     f.bg = f:CreateTexture(nil, "BACKGROUND")
     f.bg:SetAllPoints()
     ns.theme:PaintGround(f.bg, 0.94)
     f:EnableMouse(true)
     f.plan = {}
     for i = 1, GP.ROWS do
-        local r = G.LineOf(f, 660, false, GP.Click)
+        local r = G.LineOf(f, w - 20, false, GP.Click)
         r:SetPoint("TOPLEFT", 10, -(y + (i - 1) * PLAN_LINE))
         f.plan[i] = r
     end
@@ -341,7 +342,7 @@ local function build(parent)
     y = y + 22
     G.Build(f, y, GP.Click)
     y = y + G.H + 8
-    f.tryHead = G.LineOf(f, 660, true)
+    f.tryHead = G.LineOf(f, w - 20, true)
     f.tryHead:SetPoint("TOPLEFT", 10, -y)
     G.SetLine(f.tryHead, { left = "Worth a try: mobs whose drops sell", right = "", title = "Mobs whose drops sell", tip = function() return {
         "Things that sell at your auction house, dear enough that one from every ten kills would come near what you make now, and the mobs that drop them. You can fight them alone, and you haven't looted enough of them for a count.",
@@ -351,7 +352,7 @@ local function build(parent)
     y = y + G.LINE + 1
     f.tries = {}
     for i = 1, GP.TRIES do
-        local r = G.LineOf(f, 660, false, GP.Click)
+        local r = G.LineOf(f, w - 20, false, GP.Click)
         r:SetPoint("TOPLEFT", 10, -(y + (i - 1) * G.LINE))
         f.tries[i] = r
     end

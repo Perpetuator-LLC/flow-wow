@@ -549,7 +549,7 @@ function PC.WorksOn(owner, id)
     for _ = 1, 4 do
         if type(at) ~= "table" then return false end
         if at.flowChartHook then return true end
-        at = at.GetParent and at:GetParent() or nil
+        at = ns.ParentOf(at)
     end
     return false
 end

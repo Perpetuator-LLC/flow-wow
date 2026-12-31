@@ -5754,11 +5754,9 @@ function N:ClickCursor(on)
     -- (0.35.621: kept with the frame under the mouse, so it goes back even when that frame is hidden
     -- before the mouse leaves it: Core.lua ns.SetFlowCursor.)
     if on then
-        local okF, focus = pcall(function()
-            if GetMouseFoci then return (GetMouseFoci())[1] end
-            return GetMouseFocus and GetMouseFocus()
-        end)
-        if ns.SetFlowCursor and okF and focus then ns.SetFlowCursor(focus, "INTERACT_CURSOR")
+        local focus
+        for _, f in ipairs(ns.UnderMouse()) do if ns.MayRead(f) then focus = f break end end
+        if ns.SetFlowCursor and focus then ns.SetFlowCursor(focus, "INTERACT_CURSOR")
         elseif SetCursor then pcall(SetCursor, "INTERACT_CURSOR") end
     elseif ns.ResetFlowCursor then
         ns.ResetFlowCursor()

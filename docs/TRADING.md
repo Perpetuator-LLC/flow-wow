@@ -185,6 +185,29 @@ auctions, the first at a neutral house. From the player's save of 30 Dec 00:48 (
 - **Each house lists only its own auctions**: not to be seen from the other. The letters reach any mailbox (those of 00:36 were read far from Booty Bay).
 - Trading between the two houses isn't built. The player agreed to a small test by hand (30 Dec): "Experiment: two houses", below.
 
+## A letter once (30 Dec 2026, 26.53.77)
+
+Two faults in how the ledger knew a letter it had counted. Both from the player's save of 30 Dec 20:30 (500 entries, 277 posts):
+
+- **Ten sales stood twice**, 1 to 11 seconds apart: Tiger Meat x11 and Scroll: UPDOG that evening, eight more since 23 Dec, a Ring of the Underwood at
+  7g the dearest (6.69g too much). Each pair is alike in every field kept (price, cut, deposit, what it paid), and each time only as many had ever been
+  up at that price as one of the two sold. Of what a letter was known by, only the buyer's name isn't kept, so that must have changed between two
+  reads: the game seems to hand it over later. **By elimination, not seen**: "got the buyer's name only later" under `/flow trades` in the
+  diagnostics counts it from now on. The mailbox errors of that minute weren't the cause: the other eight had none.
+- **Seven returned auctions were counted at each of seven visits** (42 false "back unsold"). The first read of a visit often comes before the game's
+  list, sees 0 letters, and that was kept as "nothing there", so the next read took every letter still lying there for new.
+- Everything that follows the letters was fed the same: the posts (`PL.Letter`; the ten found no post of theirs left, the returns closed older ones),
+  the ladder, learned prices, the house's fees (a false sale of a neutral post, on no post, counted its 15% cut as your own side's), and giving up on
+  an item (`L.BackSince`).
+- **Now** (`Modules/Items/Letters.lua`): a letter is known by what never changes in it and by when the game will throw it away (now + days left), which
+  is as good as the moment it came. Two equal sales are two because they came at two moments, or lie there together. Known letters are remembered
+  three days after they're gone; the first read of a visit only adds.
+- **The false sales are taken out once** at login (`LT.Doubles`): only an exact twin within 10 seconds whose removal still leaves all you ever had up at
+  that price sold. On that save: those ten and no other.
+- **The false returns before 26.53.77 are still there.** They look like real ones (a thing can come back twice), so a reading of returns from before this
+  version should count a thing back at visit after visit once. (29 Dec 18:41 to 30 Dec 00:23: Heavy Hide, Heavy Leather, Heavy Stone, Liferoot, a writ.)
+- What it can still miss: a letter alike in everything that came within a minute of one already taken.
+
 ## Prices Flow learns by itself (27 Dec 2026, 26.52.69)
 
 "I expect you to be learning and improving ... should you be undercutting or not? I can't tell you that." Flow had asked 1% under the

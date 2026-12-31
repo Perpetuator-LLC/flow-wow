@@ -47,7 +47,7 @@ ns:Register("test", "auction market: a row an item, the most gold an hour first,
         wide = wide + col[3]
         t:ok(type(col[4]) == "string" and not col[2]:find("/", 1, true), "a plain heading with a line of its own: " .. col[2])
     end
-    t:ok(#M.COLS <= 7 and wide <= 660, "seven columns at most, inside the page: " .. wide)
+    t:ok(#M.COLS <= 7 and wide <= ns.auctionHub.WIDTH - 20, "seven columns at most, inside the page: " .. wide)
     t:ok(M.Cells(cloth, nil, coin).over:find("-55c", 1, true) ~= nil, "under a vendor shows the loss")
     for _, col in ipairs(M.COLS) do t:ok(type(c[col[1]]) == "string" and type(c2[col[1]]) == "string", "a cell for the column " .. col[2]) end
     -- The tooltip says where each number comes from.

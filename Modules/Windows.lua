@@ -167,25 +167,14 @@ function W.WindowOf(frame)
     local n = 0
     while frame and n < 50 do
         if W.known[frame] then return frame end
-        frame = frame.GetParent and frame:GetParent() or nil
+        frame = ns.ParentOf(frame)   -- (nil too for one Flow may not ask: not a window of Flow's)
         n = n + 1
     end
     return nil
 end
 
--- The frames under the mouse (the game's own answer; nothing of ours is guessed).
-local function mouseFrames()
-    if GetMouseFoci then
-        local ok, foci = pcall(GetMouseFoci)
-        if ok and type(foci) == "table" then return foci end
-    elseif GetMouseFocus then
-        local ok, one = pcall(GetMouseFocus)
-        if ok and one then return { one } end
-    end
-    return {}
-end
 function W.UnderMouse(frames)
-    for _, fr in ipairs(frames or mouseFrames()) do
+    for _, fr in ipairs(frames or ns.UnderMouse()) do
         local win = W.WindowOf(fr)
         if win then return win end
     end

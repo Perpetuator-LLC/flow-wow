@@ -552,10 +552,8 @@ local function noteFocus()
         local t = h.target
         local okO, over = pcall(t.IsMouseOver, t)
         if okO and over and t:IsVisible() and h.opts and h.opts.name ~= "test" then
-            local foci = GetMouseFoci and GetMouseFoci() or nil
-            local focus = (not foci) and GetMouseFocus and GetMouseFocus() or nil
             stats.focus = string.format("Ctrl down over %s at %s: under the mouse %s (its handle %s)", h.opts.name, date("%H:%M:%S"),
-                ns.MouseFocusName(foci, focus), h:IsShown() and "showing" or "not showing")
+                ns.MouseFocusName(ns.UnderMouse()), h:IsShown() and "showing" or "not showing")
             return
         end
     end

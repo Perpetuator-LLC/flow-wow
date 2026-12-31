@@ -267,3 +267,26 @@ ns:Register("test", "windows: a look-only window stays look only once it's a Flo
     t:ok(a:IsMouseEnabled(), "a window that takes clicks still does")
     noClick()
 end)
+
+ns:Register("test", "windows: a frame the game lets no add-on look at isn't a window of Flow's, and the next under the mouse is asked", function(t)
+    local W = ns.windows
+    local a, b = windowPair()
+    -- (Like the game's: any question but this one is an error.)
+    local function closed(up)
+        return setmetatable({ IsForbidden = function() return true end }, { __index = function(_, k) return function() error("Attempt to access forbidden object: " .. k .. tostring(up)) end end })
+    end
+    local shut = closed()
+    t:ok(ns.MayRead(a) and not ns.MayRead(shut) and not ns.MayRead(nil) and not ns.MayRead(5), "which may be asked")
+    t:ok(not ns.MayRead({ IsForbidden = function() error("no") end }), "one that won't even say: no")
+    t:ok(ns.ParentOf(shut) == nil and ns.ParentOf(a) == a:GetParent() and ns.ParentOf(nil) == nil, "the frame it's part of: nil where Flow may not look")
+    t:runs("walking up from it", W.WindowOf, shut)
+    t:eq(W.WindowOf(shut), nil, "not a window of Flow's")
+    local child = { IsForbidden = function() return false end, GetParent = function() return shut end }
+    t:eq(W.WindowOf(child), nil, "nor a frame inside it")
+    t:eq(W.UnderMouse({ shut, child, a.rows[2].inner, b }), a, "the next frame under the mouse is asked, and it's a window's")
+    t:eq(W.UnderMouse({ shut }), nil, "nothing else there: no window")
+    t:eq(type(ns.UnderMouse()), "table", "what's under the mouse now: a list, whatever the game says")
+    t:ok(ns.MouseFocusName({ shut }) == "an unnamed frame" and ns.ui.FormOf(shut) == shut, "and the other places that ask don't fall over it")
+    noClick()
+    pairDone(a, b)
+end)

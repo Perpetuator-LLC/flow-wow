@@ -649,14 +649,7 @@ function O.TurnedLine(from, to, mouse, kind, recentFlow)
         tostring(from), tostring(kind(from) or "?"), tostring(to), tostring(kind(to) or "?"), who)
 end
 local function mouseName()
-    local f
-    if GetMouseFoci then
-        local ok, foci = pcall(GetMouseFoci)
-        f = ok and type(foci) == "table" and foci[1] or nil
-    elseif GetMouseFocus then
-        local ok, one = pcall(GetMouseFocus)
-        f = ok and one or nil
-    end
+    local f = ns.UnderMouse()[1]
     if not f or f == WorldFrame then return nil end
     local ok, name = pcall(function() return f.GetDebugName and f:GetDebugName() or f:GetName() end)
     return ok and name or "a frame with no name"

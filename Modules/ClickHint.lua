@@ -116,14 +116,7 @@ end
 
 -- The unit of the frame under the mouse ("party1"), or nil when it isn't a unit frame.
 local function unitUnderMouse()
-    local f
-    if GetMouseFoci then
-        local ok, foci = pcall(GetMouseFoci)
-        f = ok and type(foci) == "table" and foci[1] or nil
-    elseif GetMouseFocus then
-        local ok, one = pcall(GetMouseFocus)
-        f = ok and one or nil
-    end
+    local f = ns.UnderMouse()[1]
     if not f then return nil end
     local okN, name = pcall(function() return f.GetName and f:GetName() end)
     local ok, unit = pcall(function() return (f.GetAttribute and f:GetAttribute("unit")) or f.unit end)

@@ -192,7 +192,7 @@ M.FARM_DAYS = 7
 -- undercut are in the row's tooltip: most rows had nothing there.
 -- { key, heading, width, what it is }
 M.COLS = {
-    { "item", "Item", 160, "What sells here, the most gold an hour first." },
+    { "item", "Item", 224, "What sells here, the most gold an hour first." },
     { "have", "You have", 58, "How many you hold, in your bags and your bank." },
     { "price", "Price each", 74, "What one goes for here, as Flow last saw it, before the cut." },
     { "over", "More than a vendor", 118, "What one leaves you after the cut, less what a vendor pays. Red: the vendor pays more." },
@@ -331,7 +331,7 @@ end
 -- The page, made inside Flow Auctions' window (AuctionHub.lua): no title bar, strata or place of its own.
 local function build(parent)
     local f = CreateFrame("Frame", "FlowMarket", parent)
-    f:SetSize(680, 62 + M.ROWS * 20 + 24)
+    f:SetSize(ns.auctionHub.WIDTH, 62 + M.ROWS * 20 + 24)
     f.bg = f:CreateTexture(nil, "BACKGROUND")
     f.bg:SetAllPoints()
     ns.theme:PaintGround(f.bg, 0.94)

@@ -39,10 +39,13 @@ ns.testAside = A
 -- The trip there and back, the picks, the custom route, a crossing or a flight you've set off with, the step you've arrived at.
 -- (26.53.49) And how you've folded the Flow Router: with "On your way" folded it has no line and no tabs for your professions,
 -- and five tests that point at them failed (29 Dec). The Router is open and unfolded in a test, no drawer kept open.
+-- (26.53.77) And the dungeon runs you've ticked: The Drowned City was on the route (30 Dec), so a test's Flow Router, standing on
+-- the other continent, had its steps under the test's own ("away" rows), one more than the test had put there.
 ns:Register("testAside", "nav saved", {
     of = function() return ns.db and ns.db.nav end,
-    none = { "roundTrip", "roundDone", "selectedKey", "picks", "trip", "arrivedHold", "mapListCollapsed", "wayFolded", "profPinned" },
-    empty = { "focus", "focusLog", "hidden", "dungeonIn" },   -- (dungeonIn: the dungeon you're in or just left)
+    none = { "roundTrip", "roundDone", "selectedKey", "picks", "trip", "arrivedHold", "mapListCollapsed", "wayFolded", "profPinned",
+        "dungeonOnly", "dungeonGo" },
+    empty = { "focus", "focusLog", "hidden", "dungeonIn", "dungeonRun" },   -- (dungeonIn: the dungeon you're in or just left)
     keep = { "sorter", "baseSorter" },
     -- (A custom route without its lines is your usual order, as at a load: Focus.lua.)
     start = function(nav) if nav.sorter == "custom" or nav.sorter == "selected" then nav.sorter = nav.baseSorter end end,

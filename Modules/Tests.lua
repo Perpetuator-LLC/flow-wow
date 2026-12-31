@@ -26121,9 +26121,6 @@ ns:Register("test", "trades: what Flow Trader bought is set against what sold", 
     t:eq(L.SubjectCount("Auction successful: Linen Cloth (20)"), 20, "a stack's letter says how many")
     t:eq(L.SubjectCount("Auction successful: Red Woolen Bag"), 1, "one thing: one")
     t:eq(L.SubjectCount(nil), 1, "no subject: one")
-    local new = L.NewOnes({ a = 2, b = 1, c = 1 }, { a = 1, c = 1, d = 4 })
-    t:ok(new.a == 1 and new.b == 1 and new.c == nil, "a letter is new when there are more like it than at the last look")
-    t:ok(L.Key("seller", "X", "Bob", 100, 5, 5, "s") ~= L.Key("seller", "X", "Bob", 101, 5, 5, "s"), "another price: another letter")
     local rows, tot = L.Summary({
         { t = 1, kind = "buy", name = "Silk Cloth", qty = 20, money = -2000 },
         { t = 2, kind = "sale", name = "Silk Cloth", qty = 10, money = 1500 },

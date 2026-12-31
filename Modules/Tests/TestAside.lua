@@ -102,3 +102,19 @@ ns:Register("test", "tests: what a test's made-up steps set off isn't put on you
         t:eq(yours[1].count, 2, "and after it yours are counted again")
     end)
 end)
+
+ns:Register("test", "tests: the dungeon runs you've ticked are put aside for each test, and back (26.53.77)", function(t)
+    local D, nav = ns.dungeons, ns.db.nav
+    local run, go = { key = "test:", dungeon = 1, name = "Test Hall" }, { ["test:"] = true }
+    local step = { key = "test:door", provider = "dungeon", points = { { cont = 0, wx = 0, wy = 0 } } }
+    with(nav, "dungeonRun", run, function() with(nav, "dungeonOnly", true, function() with(nav, "dungeonGo", go, function()
+        t:eq(#D:AwayGoals({ step }, 1), 1, "on your route: its entrance on the other continent is a row under the Flow Router's")
+        A.Take()
+        local prepared, only, rows, going = D:Prepared(), nav.dungeonOnly, #D:AwayGoals({ step }, 1), D.GoingIn("test:")
+        nav.dungeonRun.key, nav.dungeonOnly = "test:other", true
+        A.Back()
+        t:ok(prepared == nil and only == nil and not going, "during a test: none")
+        t:eq(rows, 0, "and no row of it")
+        t:ok(nav.dungeonRun == run and run.key == "test:" and nav.dungeonOnly == true and nav.dungeonGo == go, "after it: yours, as it was")
+    end) end) end)
+end)

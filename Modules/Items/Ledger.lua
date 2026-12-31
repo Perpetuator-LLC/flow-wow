@@ -17,9 +17,7 @@
 -- was bought through Flow Trader counts as "bought"; a sale counts against
 -- it up to that many (the rest is what you gathered yourself).
 --
--- A letter is told from one seen at the last look by what's in it, so two
--- letters alike in every way (same item, buyer and price) that arrive and
--- are emptied between two looks can be missed.
+-- Which letters are new, each counted once: Letters.lua (26.53.77).
 -------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -37,7 +35,6 @@ local function store()
     ns.db.ledger = ns.db.ledger or {}
     local s = ns.db.ledger
     s.entries = s.entries or {}
-    s.inbox = s.inbox or {}
     return s
 end
 
@@ -48,21 +45,6 @@ end
 function L.SubjectCount(subject)
     local n = type(subject) == "string" and subject:match("%((%d+)%)%s*$")
     return tonumber(n) or 1
-end
-
--- What a letter is, as one string (to tell it from the ones seen before).
-function L.Key(kind, item, player, bid, deposit, cut, subject)
-    return table.concat({ tostring(kind), tostring(item), tostring(player), tostring(bid), tostring(deposit), tostring(cut), tostring(subject) }, "|")
-end
-
--- The letters that are new: { [key] = how many more than at the last look }.
-function L.NewOnes(now, last)
-    local out = {}
-    for key, n in pairs(now or {}) do
-        local more = n - ((last or {})[key] or 0)
-        if more > 0 then out[key] = more end
-    end
-    return out
 end
 
 -- Item by item, in time order: what was bought through Flow Trader, and what
@@ -536,57 +518,42 @@ function L.AuctionText(rows, tot, coin, cut)
     return out
 end
 
--- Reads the auction house's letters in your open mailbox. -> how many were new
-function L.ScanInbox()
-    if not (GetInboxNumItems and GetInboxHeaderInfo and GetInboxInvoiceInfo) then L.noMail = true return 0 end
-    local okN, n = pcall(GetInboxNumItems)
-    n = okN and tonumber(n) or 0
-    local counts, info = {}, {}
-    for i = 1, n do
-        local okI, kind, item, player, bid, _, deposit, cut = pcall(GetInboxInvoiceInfo, i)
-        if okI and (kind == "seller" or kind == "buyer") and type(item) == "string" then
-            local okH, _, _, _, subject, money = pcall(GetInboxHeaderInfo, i)
-            subject = okH and subject or nil
-            bid, deposit, cut = tonumber(A.Safe(bid)) or 0, tonumber(A.Safe(deposit)) or 0, tonumber(A.Safe(cut)) or 0
-            local key = L.Key(kind, item, player, bid, deposit, cut, subject)
-            counts[key] = (counts[key] or 0) + 1
-            info[key] = { kind = kind, name = item, qty = L.SubjectCount(subject), bid = bid, deposit = deposit, cut = cut,
-                          money = okH and tonumber(A.Safe(money)) or nil }
-        elseif okI then
-            -- (0.35.524) No invoice: an auction that came back unsold, or that you cancelled.
-            local okH, _, _, _, subject = pcall(GetInboxHeaderInfo, i)
-            local back, name, qty = L.ReturnOf(okH and A.Safe(subject) or nil, _G.AUCTION_EXPIRED_MAIL_SUBJECT, _G.AUCTION_REMOVED_MAIL_SUBJECT)
-            if back then
-                local key = L.Key(back, name, nil, 0, 0, 0, subject)
-                counts[key] = (counts[key] or 0) + 1
-                info[key] = { kind = back, name = name, qty = qty }
-            end
-        end
+-- Counts the auction house's letters in your open mailbox that weren't counted yet (which: Letters.lua). early: the first
+-- look of a visit. letters, now: a test's own. -> how many were new
+function L.ScanInbox(early, letters, now)
+    local LT = ns.letters
+    now = now or time()
+    if not letters then
+        if not (GetInboxNumItems and GetInboxHeaderInfo and GetInboxInvoiceInfo) then L.noMail = true return 0 end
+        letters = LT.Read(now)
     end
     local s = store()
-    local new = 0
-    for key, more in pairs(L.NewOnes(counts, s.inbox)) do
-        local m = info[key]
-        for _ = 1, more do
-            if m.kind == "seller" then
-                -- (What the letter pays: the price and your deposit back, less the house's cut.)
-                local paid = (m.money and m.money > 0) and m.money or (m.bid + m.deposit - m.cut)
-                local okV, vendor = pcall(L.VendorOf, m.name, s.entries)
-                -- (26.53.73: back: the deposit that came with it; inv: what the letter's own invoice calls the deposit.)
-                L.Add({ kind = "sale", name = m.name, qty = m.qty, money = paid, bid = m.bid, cut = m.cut, src = "mail",
-                        vendor = okV and vendor or nil, back = math.max(0, paid - m.bid + m.cut), inv = m.deposit > 0 and m.deposit or nil })
-            elseif m.kind == "expired" or m.kind == "cancelled" then
-                L.Add({ kind = m.kind, name = m.name, qty = m.qty, deposit = L.DepositOf(s.entries, m.name, m.qty), src = "mail" })
-            else
-                L.Add({ kind = "won", name = m.name, qty = m.qty, money = -m.bid, src = "mail" })
-            end
-            new = new + 1
+    if not s.known then s.known, s.inbox = LT.FromOld(s.inbox, now), nil end
+    local new, late, moved = LT.Sort(letters, s.known, now, early)
+    s.lateNames, s.endMoved = (s.lateNames or 0) + late, math.max(s.endMoved or 0, moved)
+    local said = {}
+    for _, m in ipairs(new) do
+        if m.kind == "seller" then
+            -- (What the letter pays: the price and your deposit back, less the house's cut.)
+            local paid = (m.money and m.money > 0) and m.money or (m.bid + m.deposit - m.cut)
+            local okV, vendor = pcall(L.VendorOf, m.name, s.entries)
+            -- (26.53.73: back: the deposit that came with it; inv: what the letter's own invoice calls the deposit.)
+            L.Add({ kind = "sale", name = m.name, qty = m.qty, money = paid, bid = m.bid, cut = m.cut, src = "mail", t = now,
+                    vendor = okV and vendor or nil, back = math.max(0, paid - m.bid + m.cut), inv = m.deposit > 0 and m.deposit or nil })
+        elseif m.kind == "expired" or m.kind == "cancelled" then
+            L.Add({ kind = m.kind, name = m.name, qty = m.qty, deposit = L.DepositOf(s.entries, m.name, m.qty), src = "mail", t = now })
+        else
+            L.Add({ kind = "won", name = m.name, qty = m.qty, money = -m.bid, src = "mail", t = now })
         end
+        if #said < 6 then said[#said + 1] = string.format("%s %d x %s", m.kind == "seller" and "sold" or m.kind, m.qty, m.name) end
     end
-    s.inbox = counts
     L.scans = (L.scans or 0) + 1
-    if new > 0 then ns:Log("trader", string.format("ledger: %d new auction letter(s) read from your mail", new)) end
-    return new
+    if #new > 0 or late > 0 then
+        ns:Log("trader", string.format("ledger: %d new auction letter(s) of %d read from your mail%s%s", #new, #letters,
+            #new > 0 and ": " .. table.concat(said, ", ") .. (#new > #said and ", ..." or "") or "",
+            late > 0 and string.format("; %d known one(s) have their buyer's name now", late) or ""))
+    end
+    return #new
 end
 -------------------------------------------------------------------------------
 -- What's waiting in your mailbox (0.35.666). "Can you see what is in my mail too? I have some items
@@ -661,7 +628,7 @@ L._mail = mail   -- (tests)
 function L.MailSettled(lastUpdate, now) return (now or 0) - (lastUpdate or 0) >= L.MAIL_SETTLE end
 local function readMail(why)
     if not mail.open then return end
-    pcall(L.ScanInbox)
+    pcall(L.ScanInbox, why == "opened")
     -- (26.52.30) Just opened and the game has no letter to show yet: what Flow knew of the mailbox stays until the
     -- game's list comes (its update is read a moment later). An empty read here said "buy 9 more" for a second.
     if not (why == "opened" and GetInboxNumItems and (A.Safe(GetInboxNumItems()) or 0) == 0) then pcall(L.ReadMailbox) end
@@ -746,6 +713,7 @@ function L.Lines()
     for _, l in ipairs(L.Text(rows, tot, ns.Money, nSales, nBuys)) do out[#out + 1] = l end
     out[#out + 1] = string.format("  on record: %d entr%s; purchases won per your mail: %d; mailbox read %d time(s) this session%s",
         #s.entries, #s.entries == 1 and "y" or "ies", nWon, L.scans or 0, L.noMail and "; this game doesn't hand out the letters' invoices" or "")
+    for _, l in ipairs(ns.letters.Lines()) do out[#out + 1] = l end
     out[#out + 1] = "  Open your mailbox so Flow reads the auction house's letters. /flow trades forget starts again."
     return out
 end

@@ -1,5 +1,16 @@
 # Changelog
 
+## 26.53.77
+
+Not checked in game yet:
+
+- **Each auction letter in your mailbox is counted once.** Some sales stood twice in `/flow trades`: Flow read the letter, then read it again a moment later when the game had filled in who bought it, and took it for another. Two real sales of the same thing at the same price still count as two.
+- **Auctions that came back unsold aren't counted again at every visit** while their letters wait in your mailbox. That made Flow give up too soon on things you hadn't taken out yet.
+- **Sales that were counted twice are taken out of your record**, once, when you next log in or reload. Only where it's certain: the same sale seconds apart, of something you never had that many of up for sale. Any other stays.
+- **Flow Auctions is a little wider**, so on Sell an item's name has room beside its total again. Buy, Market and Gold use the new width too.
+- Fixed an error when you clicked with one of the game's closed-off frames under the mouse.
+- Self-tests: a dungeon run you've ticked no longer gets into a test of the Flow Router.
+
 ## 26.53.76
 
 Not checked in game yet:

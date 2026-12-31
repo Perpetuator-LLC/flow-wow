@@ -39,7 +39,7 @@ U.forms = setmetatable({}, { __mode = "k" })   -- [form] = { box, box, ... }
 function U.FormOf(frame)
     local n = 0
     while frame and n < 50 do
-        local up = frame.GetParent and frame:GetParent() or nil
+        local up = ns.ParentOf(frame)
         if not up or up == UIParent then return frame end
         frame, n = up, n + 1
     end
