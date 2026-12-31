@@ -27,7 +27,17 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.86; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.87; unchecked)
+- [ ] (26.53.87) `/flow threat sample`. **See:** twelve sample enemies, six tanking at the left, six not at the right, each a thin bar without words: blue behind and green, orange or red-orange in front; red behind with a red edge when it's on someone it
+  shouldn't be on; the last one flashing. Two have round combo dots under them, one row green. The text at the bottom fits the window. **(unchecked)**
+- [ ] (26.53.87) A dungeon as a cat, with a tank in the group. **See:** as the tank pulls, a blue bar on each enemy the tank has touched, an empty one on those nobody but a healer or you has. They grow over the fight and differ from enemy to enemy; hit
+  one with a short blue: your green nears its end, then orange, red-orange, the rest of the bar tinted. Is the length useful, or are all full, or all tiny? Say which (`B.Top` sets it). **(unchecked)**
+- [ ] (26.53.87) The same as a bear. **See:** your own blue on each, the closest player in front; let one go: red behind, your blue in front filling it, a red edge; Growl: blue again. The blue never jumps to someone else while you're the tank. **(unchecked)**
+- [ ] (26.53.87) Several enemies together, one casting. **See:** its threat bar moves inside the health bar; the cast bar and the spell's name can be read; your combo dots are under the name while your target casts. Your target's bars are brighter than the others'. The plates
+  stand no further apart than without Flow. **(unchecked)**
+- [ ] (26.53.87) In Cat Form on a target, 4 combo points and enough energy. **See:** the dots turn green; with too little energy they're yellow again until it's back. **(unchecked)**
+- [ ] (26.53.87) After that, `/reload`, then "--- threat" in the diagnostics. **See:** "the bars fill"; who has it "hidden 0"; how many of each kind were drawn, with the tank on its list or not; who the tank was and why; samples with the tank's and one other's answers. "--- problems" has no
+  "threat bar". **(unchecked)**
 - [ ] (26.53.86) With the arrow under Flow Top Bar and a custom route on, `/reload`, then get a red message ("Out of range"). **See:** the step's name where it was, right under the bar; the arrow a little smaller; the custom route's line under it and
   the red message below that, neither lying on the other. Clear the custom route. **See:** only that line goes, nothing else moves. **(unchecked)**
 - [ ] (26.53.86) Turn all the way round. **See:** the arrow never touches the line above or below it. Then stand on a step, and on one your hearthstone is quicker for. **See:** the ring, the beam and the round icon are smaller in proportion. **(unchecked)**
@@ -546,12 +556,6 @@ master. Parts 1 to 4 are the ones that must pass.
 - [ ] (26.52.90) Point at a quest mob without Ctrl. **See:** the same lines as before, each once.
 - [ ] (26.52.89) Open Flow Improvements with Apothecary Gloves (or any "+N" profession gear) in your bags. **See:** no "Hold ... until" row for them. Hover them and
   hold Ctrl. **See:** "Keep: +2 Herbalism while you wear it" under the score when they're no better for any role, and no "Sell".
-- [ ] (26.52.88) `/flow threat sample`. **See:** Flow Threat Bars: eight sample enemies, tanking at the left, not at the right, each bar one colour from its left
-  end (no gap at three quarters), its words readable, the last one flashing. Tick "As in a dungeon". **See:** the same bars without names.
-- [ ] (26.52.88) Tank a dungeon in Bear Form. **See:** a bar under each enemy's health bar as wide as it, short and green while nobody is close, longer and yellow then
-  red as someone catches up; let one go to someone else: blue in a red border, filling as you hit it. Growl: green again. While one casts, the bar is under the cast
-  bar and the spell's name. Then `/reload` once and read "--- threat" in the diagnostics: which way "is it on you" was told, and the samples.
-- [ ] (26.52.88) The same dungeon as a cat. **See:** your own threat on each, yellow from 75%, red from 90%; pull one: flashing red. On your target: the combo points under the bar.
 - [ ] (26.52.87) In a zone with a quest that a quest from another zone leads to (Arathi Highlands: Sigil of Strom, with Trollbane at Grom'gol not done), with the
   zone ticked. **See:** "Accept: Sigil of Strom" is a step while you're in the zone, and its card says "Trollbane, from Nimboya in Stranglethorn Vale, leads here".
   Talk to its giver. **See:** auto accept takes it (with Flow's route ticked). "--- lead-ins" in the diagnostics lists each such quest, held or free, with yards.

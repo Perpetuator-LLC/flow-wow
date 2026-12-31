@@ -1,8 +1,9 @@
 -------------------------------------------------------------------------------
 -- Flow - PlateThreatSample.lua
 -- (26.52.88) Flow Threat Bars: each thing the threat bar can say, on sample nameplates, so it can be seen before
--- the next dungeon. Drawn by the bar's own code (PlateThreatBar.lua B.Paint), with made-up numbers. The tick
--- draws them the way they come when the game hides the numbers. /flow threat sample; shown by Flow Edit Mode too.
+-- the next dungeon. Drawn by the bar's own code (PlateThreatBar.lua B.Paint), with made-up numbers. (26.53.87: with the
+-- numbers hidden, as in a dungeon, the bars are drawn the same way, so there's no second set of samples any more.)
+-- /flow threat sample; shown by Flow Edit Mode too.
 -------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -12,56 +13,52 @@ local X = {}
 P.sample = X
 
 X.TITLE = "Flow Threat Bars"
-X.W, X.COL, X.ROW, X.PLATE = 500, 244, 52, 110
+X.W, X.COL, X.ROW, X.PLATE = 520, 254, 46, 110
 
--- What each sample shows. others: the others' shares (the longest is the closest one); says: beside it.
+-- What each sample shows. back: the threat behind, as a share of a full track (nil: none); vals: the bars in front;
+-- dots: combo points { how many, a finisher is ready }.
 X.ROWS = {
-    { tank = true,  holds = true,  mine = 100, others = { 48, 22 }, name = "Ana",  says = "It's on you. Nobody is close." },
-    { tank = true,  holds = true,  mine = 100, others = { 81, 35 }, name = "Ana",  says = "Someone is getting close." },
-    { tank = true,  holds = true,  mine = 100, others = { 95, 60 }, name = "Ana",  says = "About to lose it: hit this one." },
-    { tank = true,  holds = false, mine = 64,  others = { 100, 40 }, says = "On someone else. Full: it's yours again." },
-    { tank = false, holds = false, mine = 45,  others = { 100, 20 }, says = "Your threat is well under." },
-    { tank = false, holds = false, mine = 82,  others = { 100, 20 }, says = "Careful." },
-    { tank = false, holds = false, mine = 94,  others = { 100, 20 }, says = "About to pull it: stop." },
-    { tank = false, holds = true,  mine = 100, others = { 70, 20 }, name = "Ana", says = "It's on you. Full: the tank has it back." },
+    { mode = "hold", tank = true, back = 0.80, vals = { 20, 12 }, says = "Yours, well ahead." },
+    { mode = "hold", tank = true, back = 0.15, vals = { 30 },     says = "Yours, barely hit yet." },
+    { mode = "hold", tank = true, back = 0.55, vals = { 82, 35 }, says = "Someone is getting close." },
+    { mode = "hold", tank = true, back = 0.55, vals = { 95, 60 }, says = "About to lose it: hit this one." },
+    { mode = "lost", tank = true, back = 0.55, vals = { 60 },     says = "On someone else. Blue fills the red: yours again." },
+    { mode = "lost", tank = true, back = 0.30, vals = {},         says = "On someone else, and you haven't hit it." },
+    { mode = "pull", back = 0.80, vals = { 35 }, dots = { 3, false }, says = "The tank has plenty: safe to hit." },
+    { mode = "pull", back = 0.15, vals = { 40 }, dots = { 5, true },  says = "The tank has little on it yet." },
+    { mode = "pull", back = 0.55, vals = { 82 }, says = "Careful." },
+    { mode = "pull", back = 0.55, vals = { 94 }, says = "About to turn on you: stop." },
+    { mode = "loose", vals = {},                 says = "The tank hasn't touched it." },
+    { mode = "onyou", back = 0.55, vals = { 60 }, says = "It's on you. Blue fills the red: the tank has it back." },
 }
+X.LINES = 6
+X.TOP = 1000
 
--- Pure: a sample as B.Read would have found it. hidden: the way it comes while the game hides the numbers, told by `way`.
-function X.Made(row, hidden, way)
-    local r = { tank = row.tank, mine = row.mine, tanking = row.holds, vals = {}, has = {}, n = #row.others, listed = #row.others, way = "read" }
-    for i, v in ipairs(row.others) do r.vals[i], r.has[i] = v, true end
-    if hidden then
-        r.way, r.plain, r.mineHidden = way, false, true
-        return r
-    end
-    r.mode, r.plain = B.Mode(row.tank, row.holds, false), true
-    if B.OfOthers(r.mode) then r.closest, r.name = math.max(unpack(row.others)), row.name end
+X.NOTE = "Blue: the tank's threat, drawn to one scale on every enemy. In front: yours, or while you tank, the closest player's. Where the blue ends, the enemy turns. Dots: your combo points, green when a finisher is ready."
+
+-- Pure: a sample as B.Read would have found it.
+function X.Made(row)
+    local r = { mode = row.mode, top = X.TOP, back = row.back and row.back * X.TOP, whole = false, past = false, n = #row.vals, vals = {}, has = {}, tankOn = row.back ~= nil }
+    for i, v in ipairs(row.vals) do r.vals[i], r.has[i] = v, true end
     return r
-end
--- The way a hidden "is it on you" would be told on this game.
-function X.HiddenWay()
-    B.Calibrate()
-    return B.PickWay(false, false, B.can.alpha ~= false, B.can.curve ~= false, false)
 end
 
 function X.Fill()
     local f = X.frame
     if not f then return end
-    local way = X.HiddenWay()
-    for i, p in ipairs(f.plates) do B.Paint(p.bar, X.Made(X.ROWS[i], X.hidden, way)) end
-    f.tick:Put("As in a dungeon, where the game hides the numbers", X.W - 24, X.hidden, { "As in a dungeon",
-        "The game lets Flow draw a hidden number but not read it. So the bars look the same, with no name and no figure for the others." })
-    f.note:SetText(X.hidden and way == "two" and "This game doesn't let Flow tell whose the mob is while numbers are hidden: tanking, two thin bars, yours above and the others' below."
-        or X.hidden and "No names here: the longest bar is the closest player."
-        or "Full always means: about to switch.")
+    for i, p in ipairs(f.plates) do
+        local row = X.ROWS[i]
+        B.Paint(p.bar, X.Made(row), true)
+        if p.dots then ns.plateCombo.Draw(p.dots, row.dots[1], 5, row.dots[2]); p.dots:Show() end
+    end
 end
 
 local function plate(f, i)
     local row = X.ROWS[i]
-    local col, line = row.tank and 0 or 1, (i - 1) % 4
+    local col, line = row.tank and 0 or 1, (i - 1) % X.LINES
     local p = CreateFrame("Frame", nil, f)
     p:SetSize(X.PLATE, 9)
-    p:SetPoint("TOPLEFT", 14 + col * X.COL, -(ns.theme.TITLE_H + 40 + line * X.ROW))
+    p:SetPoint("TOPLEFT", 14 + col * X.COL, -(ns.theme.TITLE_H + 42 + line * X.ROW))
     p.name = p:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     p.name:SetPoint("BOTTOM", p, "TOP", 0, 2)
     p.name:SetText("Sample enemy")
@@ -72,7 +69,12 @@ local function plate(f, i)
     p.health:SetMinMaxValues(0, 100); p.health:SetValue(70)
     p.back = p:CreateTexture(nil, "BACKGROUND"); p.back:SetAllPoints(p); p.back:SetColorTexture(0, 0, 0, 0.8)
     p.bar = B.New(p)
+    p.bar:SetHeight(B.TARGET_HEIGHT)
     p.bar:SetPoint("TOPLEFT", p, "BOTTOMLEFT", 0, -B.DROP); p.bar:SetPoint("TOPRIGHT", p, "BOTTOMRIGHT", 0, -B.DROP)
+    if row.dots then
+        p.dots = ns.plateCombo.New(p)
+        p.dots:SetPoint("TOP", p.bar, "BOTTOM", 0, -ns.plateCombo.DROP - 1)
+    end
     p.says = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     p.says:SetPoint("LEFT", p, "RIGHT", 8, -4)
     p.says:SetWidth(X.COL - X.PLATE - 24)
@@ -83,7 +85,7 @@ end
 
 local function build()
     local f = CreateFrame("Frame", "FlowThreatBars", UIParent)
-    f:SetSize(X.W, ns.theme.TITLE_H + 40 + 4 * X.ROW + 46)
+    f:SetSize(X.W, ns.theme.TITLE_H + 42 + X.LINES * X.ROW + 50)
     f:SetPoint("CENTER", 0, 120)
     f:EnableMouse(true)
     f.bg = f:CreateTexture(nil, "BACKGROUND"); f.bg:SetAllPoints()
@@ -103,10 +105,9 @@ local function build()
     end
     f.plates = {}
     for i = 1, #X.ROWS do f.plates[i] = plate(f, i) end
-    f.tick = ns.ui.Check(f, { onClick = function(c) X.hidden = c:GetChecked() and true or false; X.Fill() end })
-    f.tick:SetPoint("BOTTOMLEFT", 10, 28)
     f.note = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    f.note:SetPoint("BOTTOMLEFT", 14, 8); f.note:SetPoint("BOTTOMRIGHT", -14, 8)
+    f.note:SetPoint("BOTTOMLEFT", 14, 10); f.note:SetPoint("BOTTOMRIGHT", -14, 10)
+    f.note:SetText(X.NOTE)
     f.note:SetJustifyH("LEFT")
     f:SetScript("OnHide", function(self)
         for _, p in ipairs(self.plates) do B.Off(p.bar) end   -- (nothing left pulsing)

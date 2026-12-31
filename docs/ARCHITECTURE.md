@@ -1293,32 +1293,36 @@ Flow's own record (0.35.937, `Modules/MeterRuns.lua`, `ns.meterRuns`, saved per 
   instead of the list of its own it had until 0.35.991. `/flow meters run`, `/flow meters runs`; the diagnostics' "meters"
   section ends with every kept run (`R.Lines`).
 
-### The threat bar on nameplates (26.52.88)
+### The threat bar on nameplates (26.52.88, slim since 26.53.87)
 
-`Modules/PlateThreat.lua` (`ns.plateThreat`, P) decides when threat shows, whether you're tanking (`P.Tanking`: `E.UnitKind`'s tank, else
-`P.Holds`: Defensive Stance, Righteous Fury), and gathers the game's events into one look each `P.GAP`. `Modules/PlateThreatBar.lua` (`P.bar`, B)
-draws. `B.Read` turns one mob into a mode and shares; `B.Paint` draws them; `Modules/PlateThreatSample.lua` (`P.sample`) paints the same way
-from made-up ones (Flow Threat Bars). The four modes (`B.Mode`): `hold` and `onyou` are about the others (the highest of their scaled shares),
-`lost` and `pull` about you. Full is always where the mob turns.
+What the player agreed to, and the steps after this one: [proposals/NAMEPLATES.md](proposals/NAMEPLATES.md).
 
-**Drawing what can't be read.** Threat is a secret value in dungeons: it may go to a widget, never be compared, added or tested.
+- `Modules/PlateThreat.lua` (`ns.plateThreat`, P): when threat shows, whether you're tanking (`P.Tanking`: `E.UnitKind`'s tank, else `P.Holds`: Defensive Stance,
+  Righteous Fury), and one look for all the game's events in `P.GAP`. The look goes round while you fight or a bar shows (`P.Goes`), so it starts with the group's fight.
+- `Modules/PlateTank.lua` (`ns.plateTank`, K): who the tank is, and who's asked about each mob. `K.Pick` (you, role, form, who holds most, your pet) and `K.Settle` (someone else
+  has to lead for `K.LEAD` seconds) are pure. `K.now` is what a look goes by. In a raid only those with the Tank role are asked, `K.RAID_TANKS` at most.
+- `Modules/PlateThreatBar.lua` (`P.bar`, B): `B.Read` turns one mob into a mode, the threat behind and the shares in front; `B.Style` says what a mode looks like; `B.Paint` draws it.
+  The modes: `hold`, `lost` (you're the tank), `pull`, `loose`, `onyou` (you aren't); the file's heading has each.
+- `Modules/PlateThreatSample.lua` (`P.sample`): the same drawing from made-up ones (Flow Threat Bars).
 
-- *The highest of several*: a bar for each, 0 to 100, in one place. The longest shows.
-- *A colour by the value*: per share a yellow pair over the green bar and a red pair over that. The first of a pair is `P.EDGE` wide (full from
-  75, or 90, up) and covers the bar up to there; the second fills the rest. The joint stands on an unseen bar filled to 75, so nothing is measured.
-  By layers, any red covers any yellow and any yellow any green, and the longer one always has the higher colour: one bar, one colour.
-- *One of two pictures by a hidden yes or no*: two layers in one place, `SetAlphaFromBoolean` (or `C_CurveUtil.EvaluateColorValueFromBoolean` into
-  `SetAlpha`) with the answer on one and its opposite on the other. `B.Calibrate` tries both with a plain yes and no first; a refusal with a hidden
-  one is kept (`B.can`, `B.why`, a problem note) and the next of `B.WAYS` taken, down to two thin bars.
+**Drawing what can't be read.** The amounts are secret values in dungeons: they may go to a widget, never be compared, added or tested. Who a mob is on isn't
+(`UnitThreatSituation` for you and your group), so the mode is read and only the lengths are handed on.
 
-Every game call goes through `B.Ask`, `B.AskState`, `B.AskTarget` and `B.Hidden`, which is what the tests stand in for. The diagnostics
-("threat") say which way was used and hold up to `B.SAMPLES` samples a fight of what each call answered. Where it hangs is `PC.Hang`
-(`Modules/PlateCombo.lua`), shared with the combo points, which hang under `plate.FlowThreatBar` when it shows. The badge at the side
-(`P.Read`, `P.PaintBadge`, `P.PaintHidden`) is a choice (`plateThreat.badge`), and what's left if the game won't fill a bar.
+- *One scale for all*: the bar behind goes from 0 to `B.Top(level)`, a fixed amount of threat; the game divides. It can't fit itself to the pull.
+- *Where the mob turns*: the bar in front is laid over the fill of the one behind (`GetStatusBarTexture`), 0 to 100 of the game's scaled share. Its end meets the blue's end at 100.
+- *The highest of several*: a bar for each, in one place. The longest shows.
+- *A colour by the value*: bars `P.EDGE` wide in range, 74.9 to 75 and 89.9 to 90, are empty or full. Two lie over the front bar's own fill (its colour), two over the whole track (its
+  tint). By frame level any red-orange covers any orange, and is the longer one as well.
 
-(26.53.28) A refusal is only this: the game's own call failed. A hidden number reaches a bar through `B.Give` alone, which raises any other error;
-`P.DrawBar` files it as a Lua error (`P.Failed`), draws the badge for that look and turns nothing off. A layer's bars (`l.sets`) have gaps, since not
-everyone in the group is on each mob's list: go through them by `l.most`, never by `#`.
+A hidden number reaches a bar through `B.Give` alone: a refusal is only that the game's own call failed on a hidden value; any other error is raised, filed as a Lua error
+(`P.DrawBar`, `P.Failed`) and turns nothing off (26.53.28). The bars in front (`f.sets`) have gaps, since not everyone is on each mob's list: go through them by `f.most`, never by `#`.
+A look makes no garbage: tables are filled again, colours and places are set only when they change.
+
+Every game call goes through `B.Ask`, `B.AskState`, `B.AskLead` and `B.Hidden`, which is what the tests stand in for. The bar is a child of the plate that ignores its see-through
+(`SetIgnoreParentAlpha`; the game draws all but your target at 0.6): nothing of the game's own plate is written, moved or hooked. Where it stands is `B.Place`: under the health bar, inside its lower edge while the mob casts.
+The combo dots (`Modules/PlateCombo.lua`) hang under it (`plate.FlowThreatBar`), or by `PC.Hang` under the spell's name while your target casts. `PC.Ready` asks the rotation's own list: a finisher
+(`ns.fightKinds.Of`) whose rule is met by `E.lastCtx` and that `E:Ready` could cast.
+The badge at the side (`P.Read`, `P.PaintBadge`, `P.PaintHidden`) is a choice (`plateThreat.badge`), and what's left if the game won't fill a bar.
 
 ### Rotation adaptation (and its limits)
 

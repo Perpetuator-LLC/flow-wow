@@ -1,7 +1,7 @@
 -- Your threat on each enemy's nameplate.
 --
--- (26.52.88) What shows is a bar under the health bar (PlateThreatBar.lua, P.bar), full when the mob is about to
--- switch. This file keeps when it shows, whether you're tanking, the settings and the diagnostics; and the small
+-- (26.52.88) What shows is a bar under the health bar (PlateThreatBar.lua, P.bar), with the tank's threat behind and
+-- yours in front (who the tank is: PlateTank.lua). This file keeps when it shows, whether you're tanking, the settings and the diagnostics; and the small
 -- badge at the side, which was all there was before and is a choice now (P.Badge). The rest of this heading is
 -- about the badge.
 --
@@ -37,7 +37,7 @@ local function cfg() return ns.db.plateThreat end
 function P.On() return cfg().off ~= true end
 
 P.TICK = 0.5         -- seconds between looks while you're in a fight
-P.GAP = 0.1          -- (26.52.88) at most this often on the game's own events: a pull of eight sends dozens a second
+P.GAP = 0.2          -- (26.52.88) at most this often on the game's own events: a pull of eight sends dozens a second
 P.CHASERS_MAX = 9    -- ask who's behind you only in a group this small (four others, five pets)
 
 -- Raised a little (0.35.273: "they overlap the level"), and for anyone not
@@ -490,9 +490,9 @@ function P.Failed(err)
     if PR and not PR.Caught(P.lastError) then PR.Note("threat bar", "nameplate", P.lastError) end
 end
 -- The bar on one plate. -> as B.Update; nil too when it failed (the badge for this look, and the bar is tried again at the next)
-local party = {}
-function P.DrawBar(plate, unit, tank, raid)
-    local ok, drawn = pcall(P.bar.Update, plate, unit, tank, party, raid)
+-- group: who's asked and who the tank is (PlateTank.lua K.now); target: this plate is your target's.
+function P.DrawBar(plate, unit, group, target)
+    local ok, drawn = pcall(P.bar.Update, plate, unit, group, target)
     if ok then return drawn end
     P.Failed(drawn)
     P.bar.Off(plate.FlowThreatBar)
@@ -500,14 +500,14 @@ function P.DrawBar(plate, unit, tank, raid)
 end
 
 P.shown = 0
-local function update(unit, wanted, tank, raid)
+local function update(unit, wanted, tank, group, target)
     local plate = C_NamePlate and C_NamePlate.GetNamePlateForUnit(unit)
     if not plate then return end
     local attack = wanted and ns.rotation.Yes(UnitCanAttack("player", unit), false)
     if not (attack and not P.Badge()) then
         if plate.FlowThreatBar then P.bar.Off(plate.FlowThreatBar) end
     else
-        local drawn = P.DrawBar(plate, unit, tank, raid)
+        local drawn = P.DrawBar(plate, unit, group, plate == target)
         if drawn ~= nil then
             if plate.FlowThreat then plate.FlowThreat:Hide() end
             if drawn then P.shown = P.shown + 1 end
@@ -543,13 +543,17 @@ end
 function P.UpdateAll()
     local wanted = P.Wanted()
     local tank = wanted and P.Tanking()
-    local raid = (IsInRaid and IsInRaid()) and true or false
-    others(party)
+    local group, target
+    if wanted and not P.Badge() then
+        group = ns.plateTank.Look(tank, (IsInRaid and IsInRaid()) and true or false, GetTime())
+        target = C_NamePlate and C_NamePlate.GetNamePlateForUnit("target") or nil
+    end
     P.shown = 0
     for unit in pairs(plates) do
-        local ok, err = pcall(update, unit, wanted, tank, raid)
+        local ok, err = pcall(update, unit, wanted, tank, group, target)
         if not ok then P.Failed(err) end
     end
+    if group then ns.plateTank.Done() end
 end
 
 local ticker
@@ -558,30 +562,48 @@ local function stop()
     for unit in pairs(plates) do pcall(hide, unit) end
     P.shown = 0
 end
+-- (26.53.87) From the moment anyone of yours is on a mob's list, not only once you're in the fight yourself: the look
+-- goes round for as long as you fight or a bar shows.
+function P.Goes(fighting, shown) return (fighting or shown > 0) and true or false end   -- (pure)
+local function round()
+    P.UpdateAll()
+    if not P.Goes(ns.InFight(), P.shown) then stop() end
+end
+local function go()
+    if not ticker then ticker = ns.perf.NewTicker(P.TICK, round) end
+end
 -- (26.52.88) The game's own events, gathered: one look for all that came in P.GAP.
 local waiting = false
+local cost = { cost = 0 }
 local function lookNow()
     waiting = false
-    if ticker then P.UpdateAll() end
-end
-function P.Soon()
-    if waiting or not ticker then return end
-    waiting = true
-    C_Timer.After(P.GAP, lookNow)
-end
-function P.Start()
-    P.bar.FightStarts()
-    if ticker or not P.Wanted() then return end
+    if not (ticker or P.Wanted()) then return end
+    local was = ticker
     P.UpdateAll()
-    ticker = ns.perf.NewTicker(P.TICK, P.UpdateAll)
+    if P.Goes(ns.InFight(), P.shown) then
+        if not was then P.bar.FightStarts(); go() end
+    elseif was then stop() end
 end
-ns:On("PLAYER_REGEN_DISABLED", P.Start)
+P.LookNow = lookNow   -- (tests)
+function P.Soon()
+    if waiting or not (ticker or P.Wanted()) then return end
+    waiting = true
+    ns.perf.Later(P.GAP, lookNow, cost)
+end
+-- soon: not in this frame (the one a fight begins in has enough to do).
+function P.Start(soon)
+    if not P.Wanted() then return end
+    if not ticker then P.bar.FightStarts() end
+    go()
+    if soon then P.Soon() else P.UpdateAll() end
+end
+ns:On("PLAYER_REGEN_DISABLED", function() P.Start(true) end)
 -- (FirstUp.lua: loaded into a fight, nobody says one begins.)
 ns:Register("firstUp", "threat bars", { order = 80, free = true, run = function(_, fight, last)
     if fight and ns.db then P.Start() end
     return fight or last
 end })
-ns:On("PLAYER_REGEN_ENABLED", stop)
+ns:On("PLAYER_REGEN_ENABLED", P.Soon)   -- (the others may still be at it)
 ns:On("NAME_PLATE_UNIT_ADDED", function(unit)
     plates[unit] = true
     pcall(hide, unit)   -- (nameplates are handed out again: nothing of the last mob's)
@@ -591,10 +613,19 @@ ns:On("NAME_PLATE_UNIT_REMOVED", function(unit)
     plates[unit] = nil
     pcall(hide, unit)
 end)
-for _, ev in ipairs({ "UNIT_THREAT_LIST_UPDATE",
-    -- (A cast bar comes and goes under the health bar: the threat bar makes room.)
-    "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_CHANNEL_START", "UNIT_SPELLCAST_CHANNEL_STOP" }) do
-    ns:On(ev, P.Soon)
+ns:On("UNIT_THREAT_LIST_UPDATE", P.Soon)
+ns:On("PLAYER_TARGET_CHANGED", function() if ticker then P.Soon() end end)   -- (which one is the bright one)
+-- A cast bar comes and goes under the health bar: that mob's threat bar makes room at once.
+local function castChanged(unit)
+    if not (unit and plates[unit]) then return end
+    local plate = C_NamePlate and C_NamePlate.GetNamePlateForUnit(unit)
+    local f = plate and plate.FlowThreatBar
+    if not (f and f:IsShown()) then return end
+    local ok, err = pcall(P.bar.Place, f, plate, unit, plate == C_NamePlate.GetNamePlateForUnit("target"))
+    if not ok then P.Failed(err) end
+end
+for _, ev in ipairs({ "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_CHANNEL_START", "UNIT_SPELLCAST_CHANNEL_STOP" }) do
+    ns:On(ev, castChanged)
 end
 
 -------------------------------------------------------------------------------
@@ -605,14 +636,13 @@ function P.Set(on)
     if not on then stop() end
 end
 -- (0.35.799) "It doesn't show the threat thing unless we're in a party ... a way to toggle it on
--- permanently in options." On your own too: every mob is yours (the badge reads 100% on red, the bar "yours");
+-- permanently in options." On your own too: every mob is yours (the badge reads 100% on red, the bar is your own blue);
 -- with a pet out it already shows. Ticked mid-fight, it starts at once.
 function P.Always() return cfg().always == true end
 function P.SetAlways(on)
     cfg().always = on and true or nil
     if on and not ticker and P.Wanted() and ns.InFight and ns.InFight() then
-        P.UpdateAll()
-        ticker = ns.perf.NewTicker(P.TICK, P.UpdateAll)
+        P.Start()
     elseif not on and ticker and not P.Wanted() then
         stop()
     end
@@ -628,10 +658,12 @@ if ns.settings and ns.settings.AddCheck then
         group = "screen", topic = "combat.plates",
         label = "Your threat on enemy nameplates", editMode = true,
         note = "(in a group, in a fight)",
-        tip = "A bar under each enemy's health bar. Full means the mob is about to switch. "
-            .. "Tanking (a Tank role, Bear Form, Defensive Stance, Righteous Fury): green, yellow, then red as the next player gets close to taking it; "
-            .. "blue in a red border when it's on someone else, filling as you get it back. "
-            .. "Otherwise: your own threat, yellow from 75%, red from 90%; flashing red when it's on you. "
+        tip = "A thin bar under each enemy's health bar, from the moment anyone in your group fights it.\n"
+            .. "Blue: how much threat the tank has on it. The longest blue is the safest to hit; an empty bar, and the tank hasn't touched it.\n"
+            .. "In front, not tanking: your threat. Where the blue ends, it turns on you.\n"
+            .. "In front, tanking: whoever is closest to taking it from you.\n"
+            .. "Green is fine, orange is close (75%), red-orange is about to turn (90%).\n"
+            .. "Red behind, with a red edge: it's on someone it shouldn't be on. Flashing: that's you.\n"
             .. "To see each one: /flow threat sample, or Flow Edit Mode. Enemy nameplates must be on (V).",
         get = function() return P.On() end,
         set = function(on) P.Set(on) end,
@@ -640,7 +672,7 @@ if ns.settings and ns.settings.AddCheck then
         group = "screen", topic = "combat.plates",
         label = "Show threat on your own too",
         note = "(not only in a group)",
-        tip = "Alone, every mob you fight is yours and nobody can take it, so the bar stays empty and says \"yours\". With a pet out it shows anyway. "
+        tip = "Alone, every mob you fight is yours and nobody can take it, so the bar only shows your own threat, in blue. With a pet out it shows anyway. "
             .. "To see how the bar looks, /flow threat sample.",
         get = function() return P.Always() end,
         set = function(on) P.SetAlways(on) end,

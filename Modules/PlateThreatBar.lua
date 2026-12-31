@@ -1,29 +1,42 @@
 -------------------------------------------------------------------------------
 -- Flow - PlateThreatBar.lua
--- (26.52.88) A threat bar under each enemy's health bar. Full always means: about to switch.
+-- (26.52.88) A threat bar under each enemy's health bar.
+-- (26.53.87) Slim, no words, and it shows the tank's threat too: "I want to see how much threat the tank has on each
+-- mob, so I know which one I can hit." One picture for every role, two bars on one track:
 --
--- "What's hard to see is on a per mob basis which ones am I about to lose threat on, so that way I can switch to
--- those ... if I don't have aggro, when will I get it back? If I do have aggro, when am I going to lose it? ...
--- It's nice that it shows 100%. That means I have aggro. The downside is it's not showing me how close the next
--- guy is to pulling aggro." And: "when it hits full 100%, that's when the mob should switch targets."
+--   the blue bar behind   the tank's threat on this mob (yours, while you're the tank). Every mob's is drawn to one
+--                         scale, so the longest blue is the mob the tank has most on.
+--   the bar in front      yours; while you're the tank, the closest of the others'. It runs along the blue: where the
+--                         blue ends the mob turns. Green, orange from P.WARN, red-orange from P.HIGH; from there on
+--                         what's left of the track is tinted too, so a short blue warns as clearly as a long one.
 --
---   tanking, it's on you ("hold")      how close the next one is to taking it: green, yellow from P.WARN, red from
---                                      P.HIGH, with their name
---   tanking, it isn't ("lost")         how close you are to getting it back: blue, in a red border
---   not tanking ("pull")               how close you are to pulling it: green, yellow, red
---   not tanking, it's on you ("onyou") how close the next one (the tank) is to taking it back: red, flashing
--- All four are the game's scaled share, 100 being the point where the mob turns.
+--   "hold"   you're the tank, it's on you         blue: yours. In front: the closest of the others
+--   "lost"   you're the tank, it's on another     red: theirs. In front, blue: yours, getting it back
+--   "pull"   you're not, the tank has it          blue: the tank's. In front: yours
+--   "loose"  you're not, the tank hasn't got it   blue: the tank's, an empty track when they haven't touched it. In
+--                                                 front: yours, on the same scale; red-orange when you're past whoever
+--                                                 has it
+--   "onyou"  you're not, it's on you              red: yours, a red edge and a flashing track. In front, blue: the tank's
 --
--- In dungeons the game hides threat ("secret" values): they can be handed to a bar, never compared, added or
--- tested. So:
---   * the closest of the others: a bar for each of them, all in one place. The longest is the closest.
---   * the colour: a yellow bar that is empty under 75 and as long as the share from there on, over the green one,
---     and a red one from 90 over that. Each is two bars (feed): one a hair wide that is full from 75 up and covers
---     the first 75%, one that fills the rest. Any yellow is longer than any green and any red longer than any
---     yellow, so what shows is one bar in one colour, whoever's it is.
---   * is it on you or not? That is hidden too. The two answers are drawn as two layers in one place, and one of
---     them shows. Told by the first of B.WAYS this client allows; what each did is in the diagnostics (B.Lines).
--- With neither way open: two thin bars, yours above, the others' below.
+-- THE SCALE. In dungeons the game hides threat ("secret" values): a number can be handed to a bar, never compared,
+-- added or tested. So "the most the tank has on any mob" can't be worked out, nor a scale fitted to it. The track's
+-- end is a fixed amount by your level instead (B.Top): the game's own bar divides by it, hidden or not, and it's the
+-- same for every mob. Its weakness: two mobs past it are both full, and at the pull all are short. "Full" reads as
+-- "plenty there". (The other ways: the share of the holder's threat is 100 for every mob the tank holds, which says
+-- nothing about how much; a curve needs untainted code to read a hidden number.)
+-- The bar in front needs no scale: the game's scaled share (100 = the mob turns) fills a bar as long as the blue.
+--
+-- WHO HAS IT is read with UnitThreatSituation, which this game leaves readable for you and your group (every sample
+-- of four dungeons, December). Should it be hidden: a tank is taken to hold, anyone else to be under the tank, and the
+-- diagnostics count how often.
+--
+-- THE COLOUR of a hidden share comes from bars whose range is a hair wide: from 89.9 to 90 such a bar is empty or
+-- full, so it covers the front bar in red-orange just when the share is there. Nothing is compared.
+--
+-- ROOM. The game keeps room for a cast bar under the health bar (18 of its units, 14 in the classic look); the bar,
+-- its edge and the combo dots need 16, without the dots 8. So nothing grows. While a mob casts, the bar stands on the bottom edge inside
+-- the health bar, and the cast bar is left alone. (Telling the game a plate's real size was looked at and left out:
+-- docs/proposals/NAMEPLATES.md.)
 -------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -32,105 +45,89 @@ local P = ns.plateThreat
 local B = {}
 P.bar = B
 
-B.HEIGHT, B.FONT, B.DROP = 10, 9, 2       -- the bar, its words, the gap under the health bar
+B.HEIGHT, B.TARGET_HEIGHT, B.DROP = 4, 5, 2       -- the bar, on your target; the gap under the health bar
 B.COLORS = {
-    green  = { 0.16, 0.62, 0.22 },
-    yellow = { 0.86, 0.68, 0.06 },
-    red    = { 0.88, 0.10, 0.10 },
+    green  = { 0.20, 0.75, 0.25 },
+    orange = { 1.00, 0.62, 0.05 },
+    red    = { 1.00, 0.32, 0.05 },        -- (red-orange: close to turning)
     blue   = { 0.20, 0.48, 0.95 },
-    back   = { 0.05, 0.05, 0.06 },
-    line   = { 0.00, 0.00, 0.00 },        -- the border when nothing is wrong
+    taken  = { 0.85, 0.06, 0.10 },        -- (someone has it who shouldn't)
+    track  = { 0.06, 0.06, 0.08 },
+    warn   = { 0.42, 0.24, 0.02 },        -- the rest of the track from P.WARN
+    alert  = { 0.52, 0.12, 0.02 },        -- and from P.HIGH
+    line   = { 0.00, 0.00, 0.00 },        -- the edge when nothing is wrong
     alarm  = { 1.00, 0.12, 0.12 },        -- and when it is
-    glow   = { 0.55, 0.00, 0.00 },        -- behind the bar, flashing
+    glow   = { 0.60, 0.00, 0.00 },        -- the track, flashing
 }
+B.DIMMED = 0.72                           -- other enemies' bars beside your target's
+B.DIM = {}
+for k, c in pairs(B.COLORS) do B.DIM[k] = { c[1] * B.DIMMED, c[2] * B.DIMMED, c[3] * B.DIMMED } end
 local FLAT = "Interface\\Buttons\\WHITE8X8"
 
 -- The game's calls, each through one of Flow's own (the self-tests stand in for these, never for the game's: taint).
 function B.Hidden(v) return issecretvalue ~= nil and issecretvalue(v) end
 function B.Ask(who, unit) return pcall(UnitDetailedThreatSituation, who, unit) end
-function B.AskState(unit)
+function B.AskState(who, unit)
     if not UnitThreatSituation then return false end
-    return pcall(UnitThreatSituation, "player", unit)
+    return pcall(UnitThreatSituation, who, unit)
 end
-local TARGET = setmetatable({}, { __index = function(t, unit) local v = unit .. "target"; t[unit] = v; return v end })
-function B.AskTarget(unit) return pcall(UnitIsUnit, "player", TARGET[unit]) end
+function B.AskLead(unit)
+    if not UnitThreatLeadSituation then return false end
+    return pcall(UnitThreatLeadSituation, "player", unit)
+end
+function B.InFight(unit) return ns.rotation.Yes(UnitAffectingCombat(unit), true) end
 local function isSecret(v) return B.Hidden(v) end
 
 -------------------------------------------------------------------------------
 -- The rules (pure)
 -------------------------------------------------------------------------------
--- holds: it's on you; alone: nobody else is there to take it (then it's simply yours, tank or not).
-function B.Mode(tank, holds, alone)
-    if holds then return (tank or alone) and "hold" or "onyou" end
-    return tank and "lost" or "pull"
+-- The threat that fills the track. Threat is about damage (read in fights: 119 for some 119 done), and what a tank
+-- builds on a mob over its life goes with the mob's health, which goes with the square of the level. 1950 at 42,
+-- 3950 at 60: some fifteen seconds of a bear's.
+function B.Top(level)
+    level = tonumber(level) or 60
+    return math.max(100, math.floor(1.1 * level * level / 50 + 0.5) * 50)
 end
--- Is this mode's bar about the others (true) or about you?
-function B.OfOthers(mode) return mode == "hold" or mode == "onyou" end
 function B.Band(pct)
     pct = pct or 0
     if pct >= P.HIGH then return "red" end
-    if pct >= P.WARN then return "yellow" end
+    if pct >= P.WARN then return "orange" end
     return "green"
 end
--- How a mode is drawn. -> "bands" (green, yellow, red by the share) or a colour; its border; flashing?
-function B.Style(mode)
-    if mode == "lost" then return "blue", "alarm", false end
-    if mode == "onyou" then return "red", "alarm", true end
-    return "bands", "line", false
+-- What a mode looks like. -> the bar behind, the one in front ("bands": by the share), the edge, flashing?,
+-- does the front one run along the one behind (else along the whole track)?
+function B.Style(mode, past)
+    if mode == "lost" then return "taken", "blue", "alarm", false, true end
+    if mode == "onyou" then return "taken", "blue", "alarm", true, true end
+    if mode == "loose" then return "blue", past and "red" or "green", "line", false, false end
+    return "blue", "bands", "line", false, true
 end
--- How far the bar is filled. mine: your share; closest: the highest of the others' (nil: nobody's on its list).
-function B.Fill(mode, mine, closest)
-    local v = B.OfOthers(mode) and closest or not B.OfOthers(mode) and mine or 0
-    return math.max(0, math.min(100, v))
+-- UnitThreatLeadSituation as a share, for a raid's tank (nobody else is asked there): 0 nobody near, 3 lost.
+function B.LeadShare(lead)
+    if lead == nil then return nil end
+    return lead >= 3 and 100 or lead == 2 and P.HIGH or lead == 1 and P.WARN or 0
 end
--- The words in it: whose (left), the bar's own figure (right). pct nil: none, or the game hides it.
-function B.Words(mode, pct, name)
-    local num = type(pct) == "number" and string.format("%d%%", math.floor(pct + 0.5)) or ""
-    if mode == "hold" then return pct and (name or "") or "yours", num end
-    if mode == "onyou" then return (pct and name) and ("on you: " .. name) or "on you", num end
-    return "", num
+-- How see-through a bar of Flow's is on a plate the game draws at `alpha`. The game draws every plate but your target's
+-- at 0.6, and layers that let each other through turn red into mud. One behind a wall is fainter still, and stays so.
+B.PLATE_ALPHA = 0.6
+function B.Alpha(alpha)
+    if type(alpha) ~= "number" or alpha >= B.PLATE_ALPHA - 0.1 then return 1 end
+    return math.max(0, alpha / B.PLATE_ALPHA)
 end
--- How "is it on you?" is told, best first:
---   read    the threat call says so in plain
---   state   UnitThreatSituation does (the game has a rule of its own for hiding that one)
---   alpha   it's hidden, and a frame's SetAlphaFromBoolean takes it: the game shows the right layer
---   curve   the same through C_CurveUtil.EvaluateColorValueFromBoolean
---   target  the mob's target is you
---   two     none of them: two thin bars
-B.WAYS = { "read", "state", "alpha", "curve", "target", "two" }
-function B.PickWay(read, state, alpha, curve, target)
-    if read then return "read" end
-    if state then return "state" end
-    if alpha then return "alpha" end
-    if curve then return "curve" end
-    if target then return "target" end
-    return "two"
-end
--- What shows while the mode is hidden: which layers, and where ("whole", "top", "bottom" or nil: not at all).
-function B.Layout(way, tank)
-    if way == "alpha" or way == "curve" then return "whole", "whole" end
-    if tank then return "top", "bottom" end
-    return "whole", nil     -- (your own share says it for anyone not tanking: at 100 it's on you)
-end
--- Who is asked about each mob besides you: a party and its pets. In a raid nobody: up to 39 calls a mob, ten times
--- a second, and as many bars; there the bar shows your own share, and nothing but "yours" while it's on you.
-function B.Asks(raid) return not raid end
 
 -------------------------------------------------------------------------------
--- What this client allows, tried once with plain values first
+-- What the game said and refused, for the diagnostics
 -------------------------------------------------------------------------------
-B.can = {}      -- alpha, curve = nil (not tried), true, false (refused)
-B.why = {}      -- what the try said
-B.used = {}     -- way .. " " .. mode -> how many times drawn
-B.scale = 1     -- what counts as "shown" to SetAlphaFromBoolean (its default is written as 255 in the game's papers)
-
--- v: what the call was given (a hidden yes / no; the samples hand plain ones).
-local function refuse(what, err, v)
-    B.can[what], B.why[what] = false, tostring(err)
-    ns:Log("threat", "threat bars: " .. what .. " refused: " .. tostring(err))
-    if ns.problems and ns.problems.Note then pcall(ns.problems.Note, "threat bar", what,
-        (isSecret(v) and "refused a hidden value: " or "refused: ") .. tostring(err)) end
+B.MODES = { "hold", "lost", "pull", "loose", "onyou" }
+B.seen = {}
+for _, m in ipairs(B.MODES) do B.seen[m] = { n = 0, hidden = 0, tank = 0, none = 0, full = 0, empty = 0, front = 0 } end
+B.stateHidden, B.stateRead, B.most, B.mostOf = 0, 0, 0, 0
+B.failed = {}       -- a call of the game's -> { n, why }
+local function failed(what, err)
+    local f = B.failed[what]
+    if f then f.n = f.n + 1 else B.failed[what] = { n = 1, why = tostring(err):sub(1, 120) } end
 end
+
 -- (26.53.28) The only way a number the game may hide reaches a bar. v: that number; the rest: what the call is
 -- given. -> true, or false and why: refused, which is remembered and not tried again.
 -- Refused is only this: the game's own call failed, and the value was hidden. Whatever else goes wrong is an error of
@@ -143,401 +140,351 @@ function B.Give(call, v, ...)
     error(err, 2)
 end
 
--- What a plain yes and no give through one of the two calls. -> on, off (nil: the game doesn't say)
-local function measured(f, set)
-    set(true); local on = A.Safe(f:GetAlpha())
-    set(false); local off = A.Safe(f:GetAlpha())
-    return tonumber(on), tonumber(off)
-end
--- Pure: did a plain yes show it and a plain no hide it?
-function B.Works(on, off) return on ~= nil and off ~= nil and on > 0.9 and off < 0.1 end
-function B.Calibrate()
-    if B.probe then return end
-    local f = CreateFrame("Frame", nil, UIParent)
-    B.probe = f
-    f:Hide()
-    if not f.SetAlphaFromBoolean then
-        B.can.alpha, B.why.alpha = false, "not on this game"
-    else
-        for _, scale in ipairs({ 1, 255 }) do
-            local ok, on, off = pcall(measured, f, function(v) f:SetAlphaFromBoolean(v, scale, 0) end)
-            if not ok then B.can.alpha, B.why.alpha = false, "a plain yes / no: " .. tostring(on) break end
-            B.why.alpha = string.format("a plain yes gives %s, no gives %s (asked for %d)", tostring(on), tostring(off), scale)
-            if B.Works(on, off) then B.can.alpha, B.scale = nil, scale break end
-            B.can.alpha = false
-        end
-    end
-    local eval = C_CurveUtil and C_CurveUtil.EvaluateColorValueFromBoolean
-    if not eval then
-        B.can.curve, B.why.curve = false, "not on this game"
-    else
-        local ok, on, off = pcall(measured, f, function(v) f:SetAlpha(eval(v, 1, 0)) end)
-        B.can.curve = nil
-        if not (ok and B.Works(on, off)) then B.can.curve = false end
-        B.why.curve = ok and string.format("a plain yes gives %s, no gives %s", tostring(on), tostring(off)) or ("a plain yes / no: " .. tostring(on))
-    end
-end
-
 -------------------------------------------------------------------------------
 -- One mob: what the game says
 -------------------------------------------------------------------------------
--- Is it on you? -> way, yes / no (nil when the game hides it: r.tanking is handed on)
-local function tell(unit, tanking, status)
-    if not isSecret(tanking) and tanking ~= nil then return "read", tanking and true or false end
-    if not isSecret(status) and type(status) == "number" then return "read", status >= 2 end
-    local okS, s = B.AskState(unit)
-    if okS and not isSecret(s) and type(s) == "number" then return "state", s >= 2 end
-    local secret = isSecret(tanking)
-    local alpha, curve = secret and B.can.alpha ~= false, secret and B.can.curve ~= false
-    local onMe
-    if not (alpha or curve) then
-        local ok, same = B.AskTarget(unit)
-        if ok and not isSecret(same) then onMe = same end
+-- Is `who` on this mob's list, and is it on them? -> on it?, holds it? (nil: hidden), the game's 0 to 3 (nil: hidden)
+function B.State(who, unit)
+    local ok, s = B.AskState(who, unit)
+    if ok and not isSecret(s) then
+        B.stateRead = B.stateRead + 1
+        if type(s) ~= "number" then return false, false, nil end
+        return true, s >= 2, s
     end
-    local way = B.PickWay(false, false, alpha, curve, onMe ~= nil)
-    if way == "target" then return way, onMe and true or false end
-    return way, nil
+    if ok then B.stateHidden = B.stateHidden + 1 elseif UnitThreatSituation then failed("UnitThreatSituation", s) end
+    local okD, tanking, status = B.Ask(who, unit)
+    if not okD then failed("UnitDetailedThreatSituation", tanking) return false, false, nil end
+    if isSecret(status) then
+        if isSecret(tanking) or tanking == nil then return true, nil, nil end
+        return true, tanking and true or false, nil
+    end
+    if type(status) ~= "number" then return false, false, nil end
+    return true, status >= 2, status
+end
+-- Their figures on it. -> the share of what turns it (0 to 100 and over), the threat itself; either may be hidden or nil
+local function figures(who, unit)
+    local ok, _, _, scaled, raw, threat = B.Ask(who, unit)
+    if not ok then failed("UnitDetailedThreatSituation", _) return nil, nil end
+    if isSecret(scaled) or scaled ~= nil then return scaled, threat end
+    return raw, threat
+end
+local function has(v) return isSecret(v) or v ~= nil end
+
+-- Who of those asked has it, and is any of them on its list? Counted when who the tank is hangs on it (PlateTank.lua).
+local function holder(unit, o)
+    local who, any = nil, false
+    for _, u in ipairs(o.units) do
+        local on, holds = B.State(u, unit)
+        if on then
+            any = true
+            if holds then
+                who = who or u
+                if o.count then o.holds[u] = (o.holds[u] or 0) + 1 end
+            end
+            if who and not o.count then break end
+        end
+    end
+    return who, any
+end
+local function isTank(u, o)
+    for _, t in ipairs(o.tanks) do if t == u then return true end end
+    return false
 end
 
--- One unit's share, as the bars take it: the scaled figure, else the other one. -> value, hidden?
-local function share(scaled, raw)
-    if isSecret(scaled) then return scaled, true end
-    if scaled ~= nil then return tonumber(scaled), false end
-    if isSecret(raw) then return raw, true end
-    return tonumber(raw), false
-end
-
--- r: a table used again and again: { mode, way, tanking, mine, mineHidden, vals, has, n, listed, closest, name,
--- plain, tank }. -> true, or false: nothing to show (nobody of yours is on its list).
-function B.Read(r, unit, tank, units, raid)
+-- r: a table used again and again; o: PlateTank.lua's K.now.
+--   r.mode; r.back: the threat behind (nil: none, an empty track); r.whole: the bar behind is the whole track (someone
+--   has it whom nobody asked about); r.n, r.has, r.vals: the bars in front; r.past; r.tankOn: the tank is on its list
+-- -> true, or false: nothing to show (nobody of yours is on its list)
+function B.Read(r, unit, o)
     r.vals, r.has = r.vals or {}, r.has or {}
-    r.tank, r.mode, r.way, r.closest, r.name, r.n, r.listed = tank, nil, nil, nil, nil, 0, 0
-    local ok, tanking, status, scaled, raw = B.Ask("player", unit)
-    if not ok then B.readError = tostring(tanking) return false end
-    local mineListed = isSecret(status) or isSecret(tanking) or status ~= nil
-    if not mineListed and not tank then return false end
-    local alone = not raid and #units == 0
-    local holds
-    r.tanking = tanking
-    if mineListed then
-        r.way, holds = tell(unit, tanking, status)
-        if holds == nil and alone then r.way, holds = "alone", true end
-        if holds ~= nil then r.mode = B.Mode(tank, holds, alone) end
-        r.mine, r.mineHidden = share(scaled, raw)
-    else
-        r.way, r.mine, r.mineHidden = "not listed", 0, false
-    end
-    local othersHidden = false
-    if r.mode == nil or B.OfOthers(r.mode) then
-        for i, u in ipairs(units) do
-            local okO, oTanking, oStatus, oScaled, oRaw = B.Ask(u, unit)
-            local on = okO and (isSecret(oStatus) or isSecret(oTanking) or oStatus ~= nil)
-            r.has[i] = false
-            if on then
-                local v, hidden = share(oScaled, oRaw)
-                r.listed = r.listed + 1
-                if hidden then
-                    r.vals[i], r.has[i], othersHidden = v, true, true
-                elseif v then
-                    r.vals[i], r.has[i] = v, true
-                    if not r.closest or v > r.closest then r.closest, r.closestUnit = v, u end
+    r.mode, r.back, r.whole, r.n, r.past, r.tankOn, r.top = nil, nil, false, 0, false, false, o.top
+    if not B.InFight(unit) then return false end
+    local on, mine, status = B.State("player", unit)
+    local alone = not o.raid and #o.units == 0
+    local main = o.main
+    if o.tank or alone then
+        local who, any
+        if not (on and mine ~= false) then
+            who, any = holder(unit, o)
+            if not (on or any) then return false end
+        end
+        if on and mine ~= false then
+            r.mode, r.tankOn = "hold", true
+            local _
+            _, r.back = figures("player", unit)
+            if o.raid then
+                local ok, lead = B.AskLead(unit)
+                if not ok and UnitThreatLeadSituation then failed("UnitThreatLeadSituation", lead) end
+                local v
+                if ok and not isSecret(lead) then v = B.LeadShare(lead) end
+                r.n, r.vals[1], r.has[1] = 1, v, v ~= nil
+            else
+                r.n = #o.units
+                for i, u in ipairs(o.units) do
+                    r.vals[i] = figures(u, unit)
+                    r.has[i] = has(r.vals[i])
                 end
             end
+            return true
         end
-        r.n = #units
+        if not (who and isTank(who, o)) then
+            r.mode, r.tankOn, r.n = "lost", on, 1
+            if who then
+                local _
+                _, r.back = figures(who, unit)
+            else r.whole = true end
+            r.vals[1], r.has[1] = nil, false
+            if on then r.vals[1] = figures("player", unit); r.has[1] = has(r.vals[1]) end
+            return true
+        end
+        main = who               -- (the other tank has it: theirs to hold, and you stay under it like anyone)
+    elseif #o.tanks > 1 then
+        for _, t in ipairs(o.tanks) do
+            local _, holds = B.State(t, unit)
+            if holds then main = t break end
+        end
     end
-    if not mineListed then
-        -- (A tank who hasn't touched it yet, while it's after someone of theirs: 0 of the way there.)
-        if r.listed == 0 then return false end
-        r.mode, othersHidden = "lost", false
+    local tOn, tHolds = false, false
+    if main then tOn, tHolds = B.State(main, unit) end
+    local who, any
+    if o.count then who, any = holder(unit, o) end       -- (who has what tells who the tank is)
+    r.tankOn, r.n = tOn, 1
+    r.vals[1], r.has[1] = nil, false
+    local _
+    if on and mine then
+        r.mode = "onyou"
+        _, r.back = figures("player", unit)
+        if tOn then r.vals[1] = figures(main, unit); r.has[1] = has(r.vals[1]) end
+        return true
     end
-    if r.closest and not othersHidden and r.closestUnit then r.name = A.Safe((UnitName(r.closestUnit))) end
-    if r.mode == nil then r.plain = false
-    elseif B.OfOthers(r.mode) then r.plain = not othersHidden
-    else r.plain = not r.mineHidden end
+    if tOn then _, r.back = figures(main, unit) end
+    if tOn and tHolds ~= false then
+        r.mode = "pull"
+        if on then r.vals[1] = figures("player", unit); r.has[1] = has(r.vals[1]) end
+        return true
+    end
+    if not (on or tOn) then
+        if not o.count then who, any = holder(unit, o) end
+        if not (who or any) then return false end
+    end
+    r.mode, r.past = "loose", status == 1
+    if on then _, r.vals[1] = figures("player", unit); r.has[1] = has(r.vals[1]) end
     return true
 end
 
 -------------------------------------------------------------------------------
 -- Drawing it
 -------------------------------------------------------------------------------
-local function color(tex, key, a) local c = B.COLORS[key]; tex:SetColorTexture(c[1], c[2], c[3], a or 1) end
-
-local function plainBar(l, up)
-    local b = CreateFrame("StatusBar", nil, l)
+local function plainBar(f, up, on)
+    local b = CreateFrame("StatusBar", nil, f)
     b:SetStatusBarTexture(FLAT)
-    b:SetFrameLevel(l:GetFrameLevel() + up)
+    b:SetFrameLevel(f:GetFrameLevel() + up)
+    b:SetAllPoints(on)
+    b:Hide()
     return b
 end
--- An unseen bar filled to a share: its end is where that share is, with nothing measured (as Flow's combo points do).
-local function markAt(l, at)
-    local b = plainBar(l, 1)
-    b:SetAllPoints(l)
-    b:SetStatusBarColor(0, 0, 0, 0)
-    b:SetMinMaxValues(0, 100)
-    b:SetValue(at)
-    return b:GetStatusBarTexture() or b
-end
-local function layer(f)
-    local l = CreateFrame("Frame", nil, f)
-    l:SetFrameLevel(f:GetFrameLevel() + 1)
-    l.edge = l:CreateTexture(nil, "BACKGROUND", nil, -3)
-    l.edge:SetPoint("TOPLEFT", -1, 1); l.edge:SetPoint("BOTTOMRIGHT", 1, -1)
-    l.back = l:CreateTexture(nil, "BACKGROUND", nil, -2)
-    l.back:SetAllPoints(l)
-    color(l.back, "back")
-    l.glow = l:CreateTexture(nil, "BACKGROUND", nil, -1)
-    l.glow:SetAllPoints(l)
-    color(l.glow, "glow")
-    l.glow:Hide()
-    l.at = { [P.WARN] = markAt(l, P.WARN), [P.HIGH] = markAt(l, P.HIGH) }
-    l.sets, l.most = {}, 0     -- (with gaps: the second of the others may be on a mob's list and the first never; so l.most, not #)
-    l.top = CreateFrame("Frame", nil, l)
-    l.top:SetAllPoints(l)
-    l.top:SetFrameLevel(l:GetFrameLevel() + 5)
-    l.num = l.top:CreateFontString(nil, "OVERLAY")
-    l.num:SetFont(STANDARD_TEXT_FONT, B.FONT, "OUTLINE")
-    l.num:SetPoint("RIGHT", l, "RIGHT", -2, 0)
-    l.name = l.top:CreateFontString(nil, "OVERLAY")
-    l.name:SetFont(STANDARD_TEXT_FONT, B.FONT, "OUTLINE")
-    l.name:SetPoint("LEFT", l, "LEFT", 3, 0)
-    l.name:SetPoint("RIGHT", l, "RIGHT", -30, 0)     -- (room for the figure; a long name is cut with "...")
-    l.name:SetJustifyH("LEFT")
-    l.name:SetWordWrap(false)
-    return l
-end
--- One share's bars on a layer: its own length in green (or the layer's one colour), and the yellow and red ones.
-local function setAt(l, i)
-    local s = l.sets[i]
-    if s then return s end
-    s = { base = plainBar(l, 1) }
-    s.base:SetAllPoints(l)
+-- One share's bars: its own length; over that, as long as it, orange and red-orange that are there or not; and the same
+-- two over the whole track, under everything. on: what 100 is as long as (the bar behind's own fill, or the track).
+local function newSet(f, on)
+    local s = { base = plainBar(f, 4, on), marks = {} }
     s.base:SetMinMaxValues(0, 100)
-    l.sets[i] = s
-    if i > l.most then l.most = i end
+    s.top = 100
+    local fill = s.base:GetStatusBarTexture() or s.base
+    for i, m in ipairs({ { P.WARN, "warn", 1, f }, { P.HIGH, "alert", 2, f }, { P.WARN, "orange", 5, fill }, { P.HIGH, "red", 6, fill } }) do
+        local b = plainBar(f, m[3], m[4])
+        b:SetMinMaxValues(m[1] - P.EDGE, m[1])
+        b.key = m[2]
+        s.marks[i] = b
+    end
     return s
 end
-local function bandsOf(l, s)
-    if s.bands then return s.bands end
-    s.bands = {}
-    for k, b in ipairs({ { P.WARN, "yellow" }, { P.HIGH, "red" } }) do
-        local c, mark = B.COLORS[b[2]], l.at[b[1]]
-        local first, rest = plainBar(l, 1 + k), plainBar(l, 1 + k)
-        first:SetPoint("TOPLEFT", l, "TOPLEFT"); first:SetPoint("BOTTOMRIGHT", mark, "BOTTOMRIGHT")
-        first:SetMinMaxValues(b[1] - P.EDGE, b[1])
-        rest:SetPoint("TOPLEFT", mark, "TOPRIGHT"); rest:SetPoint("BOTTOMRIGHT", l, "BOTTOMRIGHT")
-        rest:SetMinMaxValues(b[1], 100)
-        first:SetStatusBarColor(c[1], c[2], c[3], 1); rest:SetStatusBarColor(c[1], c[2], c[3], 1)
-        s.bands[#s.bands + 1] = first; s.bands[#s.bands + 1] = rest
-    end
-    return s.bands
+local function setAt(f, i)
+    if i > f.most then f.most = i end
+    local s = f.sets[i]
+    if not s then s = newSet(f, f.back:GetStatusBarTexture() or f.back); f.sets[i] = s end
+    return s
 end
-local function hideSet(s)
-    s.base:Hide()
-    if s.bands then for _, b in ipairs(s.bands) do b:Hide() end end
-end
--- The bars from the i-th on put away.
-local function hideFrom(l, i)
-    for k = i, l.most do if l.sets[k] then hideSet(l.sets[k]) end end
-end
--- v may be hidden: it's only ever handed to SetValue. tone: "bands" or one colour. -> ok, why the game refused it
-local function feed(l, i, v, tone)
-    local s = setAt(l, i)
-    local c = B.COLORS[tone == "bands" and "green" or tone]
-    s.base:SetStatusBarColor(c[1], c[2], c[3], 1)
+local function hideMarks(s) if s.marked then s.marked = false; for _, b in ipairs(s.marks) do b:Hide() end end end
+local function hideSet(s) if s and s.on then s.on = false; s.base:Hide(); hideMarks(s) end end
+local function hideFrom(f, i) for k = i, f.most do hideSet(f.sets[k]) end end
+
+local function tint(b, colors, key) local c = colors[key]; b:SetStatusBarColor(c[1], c[2], c[3], 1) end
+-- v may be hidden: it's only ever handed to SetValue. -> ok, why the game refused it
+local function feed(s, v, tone, top, colors)
+    if s.top ~= top then s.top = top; s.base:SetMinMaxValues(0, top) end
     local ok, err = B.Give(s.base.SetValue, v, s.base, v)
     if not ok then return false, err end
-    s.base:Show()
-    if tone == "bands" then
-        for _, b in ipairs(bandsOf(l, s)) do
+    local bands = tone == "bands"
+    if s.tone ~= tone or s.colors ~= colors then
+        s.tone, s.colors = tone, colors
+        tint(s.base, colors, bands and "green" or tone)
+        if bands then for _, b in ipairs(s.marks) do tint(b, colors, b.key) end end
+    end
+    if bands then
+        for _, b in ipairs(s.marks) do
             ok, err = B.Give(b.SetValue, v, b, v)
             if not ok then return false, err end
-            b:Show()
+            if not s.marked then b:Show() end
         end
-    elseif s.bands then
-        for _, b in ipairs(s.bands) do b:Hide() end
-    end
+        s.marked = true
+    else hideMarks(s) end
+    if not s.on then s.on = true; s.base:Show() end
     return true
-end
-local function feedOthers(l, r, tone)
-    for i = 1, r.n do
-        if r.has[i] then
-            local ok, err = feed(l, i, r.vals[i], tone)
-            if not ok then return false, err end
-        elseif l.sets[i] then hideSet(l.sets[i]) end
-    end
-    hideFrom(l, r.n + 1)
-    return true
-end
-local function feedMine(l, r, tone)
-    hideFrom(l, 2)
-    return feed(l, 1, r.mine or 0, tone)
-end
-local function flash(l, on)
-    on = on and true or false
-    if l.flashing == on then return end
-    l.flashing = on
-    l.glow:SetShown(on)
-    if on then ns.pulse.Add(l.glow) else ns.pulse.Remove(l.glow) end
-end
-local function dress(l, mode)
-    local tone, edge, blink = B.Style(mode)
-    color(l.edge, edge)
-    flash(l, blink)
-    return tone
-end
--- Where a layer stands: the whole bar, or a half of it (two thin bars).
-local function stand(l, f, where)
-    if where == nil then l:Hide() return end
-    if l.where ~= where then
-        l.where = where
-        l:ClearAllPoints()
-        if where == "bottom" then l:SetPoint("TOPLEFT", f, "LEFT", 0, -0.5) else l:SetPoint("TOPLEFT", f, "TOPLEFT") end
-        if where == "top" then l:SetPoint("BOTTOMRIGHT", f, "RIGHT", 0, 0.5) else l:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT") end
-        l.top:SetShown(where == "whole")   -- (no room for words in half a bar)
-    end
-    l:Show()
 end
 
--- up: how far above its parent (set before its layers are made: theirs count from it).
+local function flash(f, on)
+    if f.flashing == on then return end
+    f.flashing = on
+    f.glow:SetShown(on)
+    if on then ns.pulse.Add(f.glow) else ns.pulse.Remove(f.glow) end
+end
+
+-- up: how far above its parent (set before its bars are made: theirs count from it).
 function B.New(parent, up)
     local f = CreateFrame("Frame", nil, parent)
     f:SetFrameLevel((parent:GetFrameLevel() or 0) + (up or 1))
     f:SetHeight(B.HEIGHT)
-    f.own, f.others = layer(f), layer(f)
-    f.own:Hide(); f.others:Hide()
+    f.edge = f:CreateTexture(nil, "BACKGROUND", nil, -3)
+    f.edge:SetPoint("TOPLEFT", -1, 1); f.edge:SetPoint("BOTTOMRIGHT", 1, -1)
+    f.track = f:CreateTexture(nil, "BACKGROUND", nil, -2)
+    f.track:SetAllPoints(f)
+    f.glow = f:CreateTexture(nil, "BACKGROUND", nil, -1)
+    f.glow:SetAllPoints(f)
+    f.glow:Hide()
+    f.flashing = false
+    f.back = plainBar(f, 3, f)
+    f.sets, f.most = {}, 0         -- in front, along the bar behind (with gaps: some of the group on its list, some not)
+    f.own = newSet(f, f)           -- in front, along the whole track
+    setAt(f, 1)
     return f
 end
 -- Put away (nothing left pulsing).
 function B.Off(f)
-    if not f then return end
-    flash(f.own, false); flash(f.others, false)
+    if not f or f.away then return end
+    f.away = true
+    flash(f, false)
     f:Hide()
 end
 
--- (Only the game's own calls are tried here, never a function of Flow's: what fails is the game's answer, not a slip.)
-local function byBoolean(f, yes)
-    local ok, err = pcall(f.others.SetAlphaFromBoolean, f.others, yes, B.scale, 0)
-    if ok then ok, err = pcall(f.own.SetAlphaFromBoolean, f.own, yes, 0, B.scale) end
-    return ok, err
+local function refused(f, err)
+    P.secretBars, P.secretBarsWhy = false, tostring(err)
+    ns:Log("threat", "the game won't fill a bar from a hidden threat number: " .. tostring(err))
+    if ns.problems and ns.problems.Note then pcall(ns.problems.Note, "threat bar", "fill", "refused a hidden value: " .. tostring(err)) end
+    B.Off(f)
+    return nil
 end
-local function byCurve(f, yes)
-    local eval = C_CurveUtil.EvaluateColorValueFromBoolean
-    local ok, out = pcall(eval, yes, 1, 0)
-    if ok then ok, out = pcall(f.others.SetAlpha, f.others, out) end
-    if ok then ok, out = pcall(eval, yes, 0, 1) end
-    if ok then ok, out = pcall(f.own.SetAlpha, f.own, out) end
-    return ok, out
-end
--- Which layer shows. -> the way it was done
-local HIDDEN_WAYS = { "alpha", "curve" }
-local function gate(f, r)
-    if r.mode then
-        local theirs = B.OfOthers(r.mode)
-        f.others:SetAlpha(1); f.own:SetAlpha(1)
-        stand(f.others, f, theirs and "whole" or nil)
-        stand(f.own, f, (not theirs) and "whole" or nil)
-        return r.way
-    end
-    local way = r.way
-    for _, try in ipairs(HIDDEN_WAYS) do
-        if way == try then
-            local ok, err = (try == "alpha" and byBoolean or byCurve)(f, r.tanking)
-            if ok then
-                -- (Known only by a value that really is hidden: the samples hand plain ones.)
-                if isSecret(r.tanking) then B.can[try] = true end
-                break
-            end
-            refuse(try, err, r.tanking)
-            way = (try == "alpha" and B.can.curve ~= false) and "curve" or "two"
-        end
-    end
-    if way == "two" then f.others:SetAlpha(1); f.own:SetAlpha(1) end
-    local own, theirs = B.Layout(way, r.tank)
-    stand(f.own, f, own); stand(f.others, f, theirs)
-    return way
-end
+local function paint(tex, c) tex:SetColorTexture(c[1], c[2], c[3], 1) end
 
--- Draws what B.Read found. -> the way it was told, or nil: this game won't fill a bar from a hidden number.
-function B.Paint(f, r)
-    if r.plain then
-        f.others:Hide(); flash(f.others, false)
-        local value = B.Fill(r.mode, r.mine, r.closest)
-        local tone = dress(f.own, r.mode)
-        if tone == "bands" then tone = B.Band(value) end
-        f.own:SetAlpha(1)
-        stand(f.own, f, "whole")
-        feed(f.own, 1, value, tone)
-        hideFrom(f.own, 2)
-        local pct = value
-        if B.OfOthers(r.mode) then pct = r.closest end
-        local name, num = B.Words(r.mode, pct, r.name)
-        f.own.name:SetText(name); f.own.num:SetText(num)
-        f:Show()
-        return r.way
+-- Draws what B.Read found. target: it's your target (the bright one). -> its mode, or nil: this game won't fill a bar
+-- from a hidden number.
+function B.Paint(f, r, target)
+    local hidden = isSecret(r.back)
+    for i = 1, r.n do hidden = hidden or (r.has[i] and isSecret(r.vals[i])) end
+    r.hidden = hidden
+    if hidden and P.secretBars == false then B.Off(f) return nil end
+    local colors = target and B.COLORS or B.DIM
+    local behind, tone, edge, blink, along = B.Style(r.mode, r.past)
+    if f.colors ~= colors or f.edgeKey ~= edge then
+        f.edgeKey = edge
+        paint(f.edge, B.COLORS[edge])
+        paint(f.track, colors.track); paint(f.glow, colors.glow)
     end
-    if P.secretBars == false then return nil end
-    local mineMode = r.tank and "lost" or "pull"
-    local theirMode = r.mode and B.OfOthers(r.mode) and r.mode or (r.tank and "hold" or "onyou")
-    local ownTone, theirTone = dress(f.own, mineMode), dress(f.others, theirMode)
-    local ok, err = feedMine(f.own, r, ownTone)
-    if ok then ok, err = feedOthers(f.others, r, theirTone) end
-    if not ok then
-        P.secretBars, P.secretBarsWhy = false, tostring(err)
-        ns:Log("threat", "the game won't fill a bar from a hidden threat number: " .. tostring(err))
-        if ns.problems and ns.problems.Note then pcall(ns.problems.Note, "threat bar", "fill", "refused a hidden value: " .. tostring(err)) end
-        B.Off(f)
-        return nil
+    if f.colors ~= colors or f.behind ~= behind then f.behind = behind; tint(f.back, colors, behind) end
+    f.colors = colors
+    flash(f, blink)
+    -- Behind.
+    local ok, err
+    local shown = r.whole or has(r.back)
+    if shown then
+        if f.top ~= r.top then f.top = r.top; f.back:SetMinMaxValues(0, r.top) end
+        local v = r.back
+        if r.whole then v = r.top end
+        ok, err = B.Give(f.back.SetValue, v, f.back, v)
+        if not ok then return refused(f, err) end
     end
-    if isSecret(r.mine) or isSecret(r.tanking) then P.secretBars = true end
-    -- The words: your own share is this layer's own figure, so it may be shown; who of the others is closest can't
-    -- be told without comparing, so no name and no figure there.
-    local okT, text = pcall(string.format, "%.0f%%", r.mine)
-    f.own.num:SetText(okT and text or "")
-    f.own.name:SetText("")
-    local name = B.Words(theirMode, nil, nil)
-    f.others.name:SetText((theirMode == "hold" and r.listed > 0) and "" or name)
-    f.others.num:SetText("")
-    local way = gate(f, r)
-    f:Show()
-    return way
+    f.back:SetShown(shown)
+    -- In front. (Along nothing, there's nothing to run along: yours on the whole track.)
+    if along and shown then
+        hideSet(f.own)
+        for i = 1, r.n do
+            if r.has[i] then
+                ok, err = feed(setAt(f, i), r.vals[i], tone, 100, colors)
+                if not ok then return refused(f, err) end
+            else hideSet(f.sets[i]) end
+        end
+        hideFrom(f, r.n + 1)
+    else
+        hideFrom(f, 1)
+        if r.n > 0 and r.has[1] then
+            ok, err = feed(f.own, r.vals[1], tone, along and 100 or r.top, colors)
+            if not ok then return refused(f, err) end
+        else hideSet(f.own) end
+    end
+    if hidden then P.secretBars = true end
+    if f.away ~= false then f.away = false; f:Show() end
+    return r.mode
 end
 
 -------------------------------------------------------------------------------
 -- On a nameplate
 -------------------------------------------------------------------------------
 local work = {}
--- Right under the health bar and as wide; under the cast bar and its spell's name while it casts (PlateCombo.lua's rules).
-function B.Place(f, plate, unit)
+-- Right under the health bar (the power bar where there's one) and as wide. While the mob casts: on the bottom edge
+-- inside it, clear of the cast bar.
+function B.Place(f, plate, unit, target)
     local PC = ns.plateCombo
-    local under, what, drop = PC.Hang(plate, unit)
-    if f.under == under and f.drop == drop then return end
-    f.under, f.drop, B.under = under, drop, what
+    local under, what = PC.Health(plate)
+    local casting = PC.Casting(unit)
+    local height = target and B.TARGET_HEIGHT or B.HEIGHT
+    if f.under == under and f.casting == casting and f.height == height then return end
+    f.under, f.casting, f.height, B.under = under, casting, height, what
     f:ClearAllPoints()
+    f:SetHeight(height)
     if what == "plate" then
-        f:SetSize(PC.WIDTH, B.HEIGHT)
-        f:SetPoint("TOP", plate, "BOTTOM", 0, -B.DROP - drop)
+        f:SetWidth(PC.WIDTH)
+        f:SetPoint("TOP", plate, "BOTTOM", 0, -B.DROP)
+    elseif casting then
+        -- (Inside the health bar: over it, however high the game has put that.)
+        local okL, level = pcall(under.GetFrameLevel, under)
+        level = okL and tonumber(A.Safe(level)) or nil
+        if level and level >= f:GetFrameLevel() then f:SetFrameLevel(level + 1) end
+        f:SetPoint("BOTTOMLEFT", under, "BOTTOMLEFT", 0, 0)
+        f:SetPoint("BOTTOMRIGHT", under, "BOTTOMRIGHT", 0, 0)
     else
-        f:SetPoint("TOPLEFT", under, "BOTTOMLEFT", 0, -B.DROP - drop)
-        f:SetPoint("TOPRIGHT", under, "BOTTOMRIGHT", 0, -B.DROP - drop)
+        f:SetPoint("TOPLEFT", under, "BOTTOMLEFT", 0, -B.DROP)
+        f:SetPoint("TOPRIGHT", under, "BOTTOMRIGHT", 0, -B.DROP)
     end
 end
--- -> true: drawn; false: nothing to show; nil: can't be drawn on this game (the badge then)
-function B.Update(plate, unit, tank, units, raid)
+local function count(r)
+    local c = B.seen[r.mode]
+    c.n = c.n + 1
+    if r.hidden then c.hidden = c.hidden + 1 end
+    if r.tankOn then c.tank = c.tank + 1 else c.none = c.none + 1 end
+    local front
+    for i = 1, r.n do front = front or r.has[i] end
+    if front then c.front = c.front + 1 end
+    if not isSecret(r.back) and type(r.back) == "number" then
+        if r.back >= r.top then c.full = c.full + 1 elseif r.back <= 0 then c.empty = c.empty + 1 end
+        if r.back > B.most then B.most, B.mostOf = r.back, r.top end
+    end
+end
+-- o: K.now; target: it's your target's. -> true: drawn; false: nothing to show; nil: can't be drawn on this game (the
+-- badge then)
+function B.Update(plate, unit, o, target)
     local f = plate.FlowThreatBar
-    B.Calibrate()
-    if not B.Read(work, unit, tank, units, raid) then B.Off(f) return false end
+    if not B.Read(work, unit, o) then B.Off(f) return false end
     if not f then
         f = B.New(plate, 10)
+        if f.SetIgnoreParentAlpha then f:SetIgnoreParentAlpha(true) end
         plate.FlowThreatBar = f
     end
-    local way = B.Paint(f, work)
-    if not way then B.Off(f) return nil end
-    B.Place(f, plate, unit)
-    local did = way .. (work.plain and "" or ", numbers hidden") .. (work.mode and (": " .. work.mode) or "")
-    B.used[did] = (B.used[did] or 0) + 1
-    P.lastState, P.lastHidden = work.mode or "on you or not: hidden", not work.plain
-    B.Sample(f, unit, tank, units, way)
+    local mode = B.Paint(f, work, target)
+    if not mode then return nil end
+    f:SetAlpha(B.Alpha(A.Safe(plate:GetAlpha())))
+    B.Place(f, plate, unit, target)
+    count(work)
+    P.lastState, P.lastHidden = mode, work.hidden
+    B.Sample(work, unit, o)
     return true
 end
 
@@ -545,8 +492,8 @@ end
 -- What the game answered, for the diagnostics: a few samples a fight, only what may be read
 -------------------------------------------------------------------------------
 B.SAMPLES, B.KEEP = 4, 16
-B.samples, B.taken, B.seenKeys = {}, 0, {}
-function B.FightStarts() B.taken = 0; wipe(B.seenKeys) end
+B.samples, B.taken, B.sampled = {}, 0, {}
+function B.FightStarts() B.taken = 0; wipe(B.sampled) end
 -- Pure-ish: one answer in words. ok, v: from pcall
 function B.Said(there, ok, v)
     if not there then return "no such call" end
@@ -555,47 +502,56 @@ function B.Said(there, ok, v)
     return tostring(v)
 end
 local function threatWords(who, unit)
-    local ok, tanking, status, scaled, raw = B.Ask(who, unit)
+    local ok, tanking, status, scaled, raw, threat = B.Ask(who, unit)
     if not ok then return "error" end
-    return string.format("on it %s, status %s, scaled %s, raw %s", B.Said(true, true, tanking), B.Said(true, true, status), B.Said(true, true, scaled), B.Said(true, true, raw))
+    return string.format("state %s, on it %s, status %s, scaled %s, raw %s, threat %s", B.Said(UnitThreatSituation, B.AskState(who, unit)),
+        B.Said(true, true, tanking), B.Said(true, true, status), B.Said(true, true, scaled), B.Said(true, true, raw), B.Said(true, true, threat))
 end
-function B.Sample(f, unit, tank, units, way)
-    if B.taken >= B.SAMPLES then return end
-    -- (One of each kind: a mob that's after you, one that isn't, each way of telling.)
-    local okI, onMe = B.AskTarget(unit)
-    local key = way .. B.Said(true, okI, onMe)
-    if B.seenKeys[key] then return end
-    B.seenKeys[key], B.taken = true, B.taken + 1
-    local S = C_Secrets
-    local values, state = S and S.ShouldUnitThreatValuesBeSecret, S and S.ShouldUnitThreatStateBeSecret
-    local out = { string.format("%s %s, %d other(s) asked, told by %s", date and date("%H:%M:%S") or "", tank and "tanking" or "not tanking", #units, way) }
+-- One of each kind a fight.
+function B.Sample(r, unit, o)
+    if B.taken >= B.SAMPLES or B.sampled[r.mode] then return end
+    B.sampled[r.mode], B.taken = true, B.taken + 1
+    local out = { string.format("%s %s, %s, the tank %s, %d other(s) asked, full at %d", date and date("%H:%M:%S") or "", r.mode,
+        o.tank and "tanking" or "not tanking", tostring(o.main or "not known"), #o.units, o.top) }
     out[#out + 1] = "you: " .. threatWords("player", unit)
-    out[#out + 1] = "UnitThreatSituation " .. B.Said(UnitThreatSituation, B.AskState(unit))
-    out[#out + 1] = "UnitThreatLeadSituation " .. B.Said(UnitThreatLeadSituation, pcall(UnitThreatLeadSituation or type, "player", unit))
-    out[#out + 1] = "its target is you: " .. B.Said(true, okI, onMe)
-    out[#out + 1] = "the game says values are hidden: " .. B.Said(values, pcall(values or type, "player", unit)) .. ", state: " .. B.Said(state, pcall(state or type, "player", unit))
-    if units[1] then out[#out + 1] = units[1] .. ": " .. threatWords(units[1], unit) end
-    out[#out + 1] = string.format("layers: yours %s, theirs %s", B.Said(true, pcall(f.own.GetAlpha, f.own)), B.Said(true, pcall(f.others.GetAlpha, f.others)))
+    out[#out + 1] = "lead " .. B.Said(UnitThreatLeadSituation, B.AskLead(unit))
+    if o.main and o.main ~= "player" then out[#out + 1] = "the tank: " .. threatWords(o.main, unit) end
+    for _, u in ipairs(o.units) do
+        if u ~= o.main then out[#out + 1] = u .. ": " .. threatWords(u, unit) break end
+    end
     B.samples[#B.samples + 1] = table.concat(out, "; ")
     if #B.samples > B.KEEP then table.remove(B.samples, 1) end
 end
 
-local function canWords(what)
-    local c, why = B.can[what], B.why[what]
-    local said = c == nil and "ready, not tried with a hidden value yet" or c and "takes a hidden value" or "can't be used"
-    return said .. (why and " (" .. why .. ")" or "")
+-- What a plate's size is and which calls about it there are: only read.
+local function sizeWords()
+    local N = C_NamePlate
+    local out = {}
+    if N and N.GetNamePlateSize then
+        local ok, w, h = pcall(N.GetNamePlateSize)
+        out[1] = "the game's size for a plate: " .. B.Said(true, ok, w) .. " x " .. B.Said(true, ok, h)
+    end
+    local plate = N and N.GetNamePlateForUnit and N.GetNamePlateForUnit("target")
+    out[#out + 1] = "SetNamePlateSize " .. (N and N.SetNamePlateSize and "there" or "missing")
+        .. (plate and (", SetStackingBoundsFrame " .. (plate.SetStackingBoundsFrame and "there" or "missing")) or "") .. " (neither is used)"
+    return table.concat(out, "; ")
 end
 function B.Lines()
-    pcall(B.Calibrate)
-    local out = { string.format("  the bar: hung under %s; the calls: UnitThreatSituation %s, UnitThreatLeadSituation %s, C_Secrets %s",
-        tostring(B.under or "nothing yet"), UnitThreatSituation and "there" or "missing", UnitThreatLeadSituation and "there" or "missing", C_Secrets and "there" or "missing") }
-    out[#out + 1] = "  a layer shown by a hidden yes / no, SetAlphaFromBoolean: " .. canWords("alpha")
-    out[#out + 1] = "  the same by EvaluateColorValueFromBoolean: " .. canWords("curve")
-    local used = {}
-    for k, n in pairs(B.used) do used[#used + 1] = k .. " x" .. n end
-    table.sort(used)
-    out[#out + 1] = "  how \"is it on you\" was told this session: " .. (#used > 0 and table.concat(used, "; ") or "no bar drawn yet")
-    if B.readError then out[#out + 1] = "  the threat call failed: " .. B.readError end
+    local out = { string.format("  the bar: hung under %s; full at %d threat; %s", tostring(B.under or "nothing yet"), ns.plateTank.now.top, sizeWords()) }
+    out[#out + 1] = ns.plateTank.Line()
+    local any = false
+    for _, m in ipairs(B.MODES) do
+        local c = B.seen[m]
+        if c.n > 0 then
+            any = true
+            out[#out + 1] = string.format("  drawn \"%s\" x%d: numbers hidden %d; the tank on its list %d, not %d; a bar in front %d; of those readable, full %d, empty %d",
+                m, c.n, c.hidden, c.tank, c.none, c.front, c.full, c.empty)
+        end
+    end
+    if not any then out[#out + 1] = "  no bar drawn yet this session" end
+    out[#out + 1] = string.format("  who has it (UnitThreatSituation %s): readable %d time(s), hidden %d", UnitThreatSituation and "there" or "missing", B.stateRead, B.stateHidden)
+        .. (B.most > 0 and string.format("; most threat read %d, where %d is full", B.most, B.mostOf) or "")
+    for what, f in pairs(B.failed) do out[#out + 1] = string.format("  %s failed %d time(s): %s", what, f.n, f.why) end
     for _, s in ipairs(B.samples) do out[#out + 1] = "  sample " .. s end
     return out
 end

@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Which enemy can I hit?** (26.53.87, not checked in game yet): a thin bar under each enemy's health bar shows how much threat the tank has on it, in blue, to one scale: the longest is
+  the safest. Your own is in front, and where the blue ends the enemy turns on you. Combo points are small dots under it, green when a finisher is ready. `/flow threat sample` shows each picture.
 - **Better advice for a cat in a group** (26.53.84, not checked in game yet): Rake comes up whenever its bleed is missing, Faerie Fire while your energy comes back, and Flow no longer tells
   you to turn bear because your tank has several enemies on them. If your target turns on you, it says Cower. For every class, "several on you" in a group now means on you.
 - **Who takes care of the curses and poisons?** (26.53.83, not checked in game yet): right-click Flow Meters and tick Dispels for how many curses, poisons, diseases and magic effects each person took off, in a fight,
@@ -169,9 +171,6 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
   zone" shows them all. "Worth dropping (3)" beside it lists only the quests Flow would drop, wherever they are.
 - **Ctrl over a mob** (26.52.90, not checked in game yet): the skill it needs to be skinned and how likely a point is, and what its kind has dropped for you
   so far. It learns both from your own skinning and looting.
-- **A threat bar on every enemy** (26.52.88, not checked in game yet): under its health bar, and full means it's about to switch. Tanking, it shows
-  how close the next player is to taking the mob, or how close you are to getting it back; otherwise how close you are to pulling it.
-  `/flow threat sample` shows each one.
 - **Focus** (26.52.85, not checked in game yet): one tick and Flow picks the zone worth the most XP a minute at your level, finishes it before it
   leaves, skips quests far below you unless something needs them, and says why. Everything else in your log is parked with its reason, or
   safe to drop. The first row under Order in the Flow menu.
@@ -394,7 +393,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
 - **From stealth** (druid, Cat Form): out of a fight with an enemy targeted, Flow suggests
   Prowl; in stealth the target button opens with your best opener (Ravage, Pounce, Shred or
   Rake), then goes on to your usual attacks.
-- **Combo points on the nameplate**: a five-part bar under your target's health bar, in the
+- **Combo points on the nameplate**: small dots under your target's health bar, green when a finisher is ready, else in the
   game's own combo colour (`/flow combo`).
 - **Flow Cooldowns** (on unless you untick it, under Your easy key): your one cooldown display. It
   stands by itself, wherever you drag it, with a face for each of your spells on a cooldown of its own,
@@ -910,8 +909,8 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   and it settles on the line (26.52.111; before, only the first two buttons and the arrow). The
   arrow itself is a magnet: while you drag it, it jumps onto the middle of the screen (either
   way) or the middle of another piece and stays until you pull it away.
-- **Combo points on the nameplate**: a five-section bar under your target's health bar for a rogue or a
-  druid in Cat Form, in the game's combo point colour (`/flow combo`).
+- **Combo points on the nameplate**: small dots under your target's health bar for a rogue or a druid in
+  Cat Form, in the game's combo point colour, green when a finisher is ready (`/flow combo`).
 - **From group to group**: in a kill or collect step's area the arrow doesn't stop at the ring.
   When you leave a group of spots, or stand in one with nothing to do, it points to the nearest
   group you haven't just worked, of any such step near the front of your route (`/flow hop`).
@@ -1452,12 +1451,12 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
     fights. So someone with high DPS who joins few fights stands out. Hover the meters for the full
     lines. A run survives a death, a `/reload` and a step outside (the same dungeon within 30
     minutes); the last 5 are kept, to pick from in the right-click menu. `/flow meters runs`.
-- **A threat bar on enemy nameplates**: in a group, in a fight, a bar under each enemy's health bar. Full means
-  the mob is about to switch. Tanking and it's on you: how close the next player is to taking it, and who (green,
-  yellow from 75%, red from 90%). Tanking and it isn't: how close you are to getting it back (blue in a red
-  border). Not tanking: how close you are to pulling it; flashing red when it's on you. Where the game hides
-  threat numbers (dungeons) the bars still fill, with no name. `/flow threat on|off`, `/flow threat sample` to see
-  each one, `/flow threat badge` for a small number at the side instead.
+- **A threat bar on enemy nameplates**: in a group, a thin bar under each enemy's health bar from the moment anyone
+  of you fights it. Blue is the tank's threat on it, to one scale on every enemy, so the longest is the one
+  the tank has most on. In front is yours, or while you tank, the closest player's: green, orange from 75%,
+  red-orange from 90%, and where the blue ends the enemy turns. Red behind: it's on someone it shouldn't be on
+  (flashing: on you). It works where the game hides threat numbers (dungeons). `/flow threat on|off`,
+  `/flow threat sample` to see each picture, `/flow threat badge` for a small number at the side instead.
 - **How many you have**: every item's tooltip says how many you have, split between your bags
   and your bank.
 - **Your buffs on a player's tooltip**: hover a friendly player and see, for each buff you give

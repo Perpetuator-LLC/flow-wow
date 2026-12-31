@@ -1,5 +1,18 @@
 # Changelog
 
+## 26.53.87
+
+Not checked in game yet:
+
+- **Slim threat bars that show the tank's threat too.** Under each enemy's health bar is one thin bar without words. Blue is how much threat the tank has on it, drawn to one scale on every enemy: the longest blue is the safest to hit, and an empty bar means the tank hasn't touched it.
+- **In front of the blue is your own threat,** or, while you tank, whoever is closest to taking the enemy from you. Where the blue ends, the enemy turns. Green is fine, orange is close (75%), red-orange is about to turn (90%), and the rest of the bar is tinted with it, so you see it on a short bar too.
+- **Red behind means it's on someone it shouldn't be on.** Tanking, your blue in front shows how near you are to getting it back. Not tanking and it's on you: the bar flashes.
+- The bars come up as soon as anyone in your group fights an enemy, before you've hit anything.
+- **Combo points are small dots under your target's bar,** and turn green when a finisher is ready: enough points for Flow's advice to spend them, and the energy to cast it now.
+- While an enemy casts, its threat bar moves inside the health bar, so the cast bar stays free. Your target's bars are the brightest.
+- Two enemies the tank has a lot of threat on can both show a full bar: the game hides the numbers in dungeons, so Flow can't tell which has more.
+- `/flow threat sample` shows each picture, tanking and not. In a raid only the tanks' threat and your own is looked at.
+
 ## 26.53.86
 
 Not checked in game yet:

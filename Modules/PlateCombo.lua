@@ -11,35 +11,30 @@
 -- draws its own, which needs nothing from the game but the nameplate and the
 -- count, both of which Flow already reads.
 --
--- 0.35.334, how it looks: "I like the squares under the nameplate. They
--- should be right under the health bar, or under the energy or mana bar if
--- there is one, and look just like the experience bar where there's the
--- chunks: the full width of the default nameplate, five sections, each a
--- combo point, filling up as the points accrue, in the default colours the
--- game uses for combo points."
---   * one bar, as wide as the nameplate's health bar and right under it
---     (under its power bar when it shows one), with the game's bar texture,
---     a dark back and a thin dark edge, like the bars above it;
---   * cut into as many sections as you can hold points (five);
---   * filled a section a point, in the game's own combo point colour
---     (PowerBarColor.COMBO_POINTS).
--- Only for a class that uses them now (a rogue; a druid in Cat Form), with
--- an enemy targeted whose nameplate is on screen. Empty, the bar still shows.
--- (The sections are placed without measuring the nameplate: the game doesn't
--- let add-ons measure those. Each divider rides on an unseen bar filled to
--- that many points, so it sits where that many points end.)
--- It's on from the start. Off: Flow Settings (On your screen), /flow combo off.
+-- (26.53.87) How it looks: a small round dot for each point you can hold, in a row under the threat bar (under the
+-- health bar where there's none), dark until you have it, then in the game's own combo point colour
+-- (PowerBarColor.COMBO_POINTS). All you have turn green when a finisher is ready. (From 0.35.334 it was a bar in five
+-- sections, as wide as the health bar and as high: with the threat bar over it a plate stood twice as tall.)
+--
+-- "Ready" is Flow's own advice, not a count of its own (PC.Ready): one of the finishers in your rotation's list for
+-- this kind of fight has its rule met (Ferocious Bite at 4 points, Rip at 4 when it isn't on) and could be cast this
+-- moment: known, enough energy, no cooldown. Range isn't asked. A class whose rotation Flow doesn't use never gets green.
+--
+-- Only for a class that uses them now (a rogue; a druid in Cat Form), with an enemy targeted whose nameplate is on
+-- screen. It's on from the start. Off: Flow Settings (On your screen), /flow combo off.
 
 local _, ns = ...
 local A = ns.api
 local PC = {}
 ns.plateCombo = PC
 
-PC.HEIGHT = 5                         -- the bar's height (a nameplate's health bar is about this)
-PC.DROP = 1                           -- the gap under the bar above it
-PC.WIDTH = 110                        -- its width when the nameplate's health bar can't be found
+PC.HEIGHT, PC.GAP = 5, 4              -- a dot, and the space between two
+PC.DROP = 1                           -- the gap under the bar above them
+PC.WIDTH = 110                        -- a nameplate's width, when its health bar can't be found (the threat bar)
 PC.TICK = 0.2                         -- seconds between looks while it shows (the game's events come first)
-PC.TEXTURE = "Interface\\TargetingFrame\\UI-StatusBar"
+PC.READY_SECS = 0.15
+PC.DOT = "Interface\\CharacterFrame\\TempPortraitAlphaMask"   -- (a plain round one)
+PC.EMPTY, PC.GREEN = { 0.22, 0.21, 0.16 }, { 0.25, 0.95, 0.30 }
 PC.COLOR = { 1.00, 0.96, 0.41 }       -- the game's combo point colour, where its own table doesn't say
 
 ns:OnLoad(function(saved) saved.plateCombo = saved.plateCombo or {} end)
@@ -52,18 +47,18 @@ function PC.Uses(class, form)
     return class == "DRUID" and form == "Cat Form"
 end
 
--- Pure: show the bar? on: the setting; hostile: an enemy is targeted.
+-- Pure: show them? on: the setting; hostile: an enemy is targeted.
 function PC.Wanted(on, class, form, hostile)
     return (on and hostile and PC.Uses(class, form)) and true or false
 end
 
--- Pure: how full the bar is. -> points (0..max), max
+-- Pure: how many dots are filled. -> points (0..max), max
 function PC.Fill(points, max)
     max = math.max(1, math.min(tonumber(max) or 5, 10))
     return math.max(0, math.min(tonumber(points) or 0, max)), max
 end
 
--- Pure: the bar's colour: the game's own for combo points, else Flow's copy of it.
+-- Pure: a filled dot's colour: the game's own for combo points, else Flow's copy of it.
 --   colors: the game's PowerBarColor table (or nil)
 function PC.BarColor(colors)
     local c = type(colors) == "table" and (colors.COMBO_POINTS or colors[4]) or nil
@@ -87,6 +82,12 @@ function PC.Under(plate, uf, shown)
             local c = uf[key]
             if c and shown(c) then return c, "cast" end
         end
+    end
+    return PC.UnderBars(plate, uf, shown)
+end
+-- Pure: the same, its cast bar aside.
+function PC.UnderBars(plate, uf, shown)
+    if type(uf) == "table" then
         for _, key in ipairs(PC.POWER_BARS) do
             local p = uf[key]
             if p and shown(p) then return p, "power" end
@@ -96,6 +97,40 @@ function PC.Under(plate, uf, shown)
         if h and shown(h) then return h, "health" end
     end
     return plate, "plate"
+end
+
+-- Pure: is a finisher ready? list: the rotation's rules; points: yours; finisher(spell); can(rule) -> its rule is met
+-- and it could be cast now.
+function PC.ReadyOf(list, points, finisher, can)
+    if (tonumber(points) or 0) < 1 then return false end
+    for _, rule in ipairs(list or {}) do
+        if finisher(rule.spell) and can(rule) then return true end
+    end
+    return false
+end
+local isFin = {}      -- (a spell's kind doesn't change: asked once)
+local function finisher(spell)
+    local v = isFin[spell]
+    if v == nil then v = ns.fightKinds.Of(spell) == "finisher"; isFin[spell] = v end
+    return v
+end
+local ruleCtx
+local function can(rule)
+    local E = ns.rotation
+    if not E:Knows(rule.spell) then return false end
+    if rule.when then
+        local ok, met = pcall(rule.when, ruleCtx)
+        if not (ok and met) then return false end
+    end
+    return E:Ready(rule.spell)
+end
+-- Now, by what the rotation last looked at (only read).
+function PC.Ready(points)
+    local E = ns.rotation
+    local def = E and E:Definition()
+    ruleCtx = E and E.lastCtx
+    if not (def and ruleCtx and ns.fightKinds) then return false end
+    return PC.ReadyOf((def.priorities and def.priorities[ruleCtx.fightType]) or def.priority, points, finisher, can)
 end
 
 local function maxPoints()
@@ -114,63 +149,46 @@ local function hostileTarget()
     return Yes(UnitExists("target"), false) and Yes(UnitCanAttack("player", "target"), false) and not Yes(UnitIsDead("target"), false)
 end
 
-local bar
-local function build()
-    local f = CreateFrame("Frame", nil, UIParent)
-    f:SetSize(PC.WIDTH, PC.HEIGHT)
-    -- A thin dark edge and a dark back, like the bars above it.
-    f.edge = f:CreateTexture(nil, "BACKGROUND", nil, -2)
-    f.edge:SetPoint("TOPLEFT", -1, 1); f.edge:SetPoint("BOTTOMRIGHT", 1, -1)
-    f.edge:SetColorTexture(0, 0, 0, 0.9)
-    f.back = f:CreateTexture(nil, "BACKGROUND", nil, -1)
-    f.back:SetAllPoints()
-    f.back:SetTexture(PC.TEXTURE)
-    f.back:SetVertexColor(0.18, 0.17, 0.1, 0.9)
-    f.fill = CreateFrame("StatusBar", nil, f)
-    f.fill:SetAllPoints()
-    f.fill:SetStatusBarTexture(PC.TEXTURE)
-    f.marks = {}   -- unseen bars, one for each divider
-    f.lines = CreateFrame("Frame", nil, f)
-    f.lines:SetAllPoints()
-    f.lines:SetFrameLevel(f.fill:GetFrameLevel() + 2)
-    f.dividers = {}
+-- A row of dots; the threat bar's samples have one too. parent: what it's on.
+function PC.New(parent)
+    local f = CreateFrame("Frame", nil, parent)
+    f:SetSize(PC.HEIGHT, PC.HEIGHT)
+    f.dots = {}
     f:Hide()
     return f
 end
-
--- The dividers for `max` sections: each at the end of an unseen bar filled to
--- that many points (no measuring).
-local function sections(f, max)
-    if f.max == max then return end
-    f.max = max
-    f.fill:SetMinMaxValues(0, max)
-    for k = 1, math.max(#f.marks, max - 1) do
-        local m = f.marks[k]
-        if k <= max - 1 then
-            if not m then
-                m = CreateFrame("StatusBar", nil, f)
-                m:SetAllPoints()
-                m:SetStatusBarTexture(PC.TEXTURE)
-                m:SetStatusBarColor(0, 0, 0, 0)
-                f.marks[k] = m
-                local d = f.lines:CreateTexture(nil, "OVERLAY")
-                d:SetColorTexture(0, 0, 0, 1)
-                d:SetWidth(1)
-                local tex = m:GetStatusBarTexture()
-                d:SetPoint("TOP", tex, "TOPRIGHT", 0, 0)
-                d:SetPoint("BOTTOM", tex, "BOTTOMRIGHT", 0, 0)
-                f.dividers[k] = d
+local function round(f, layer, size, k)
+    local t = f:CreateTexture(nil, layer)
+    t:SetTexture(PC.DOT)
+    t:SetSize(size, size)
+    t:SetPoint("CENTER", f, "LEFT", PC.HEIGHT / 2 + (k - 1) * (PC.HEIGHT + PC.GAP), 0)
+    return t
+end
+-- points of max, green when a finisher is ready.
+function PC.Draw(f, points, max, ready)
+    if f.points == points and f.max == max and f.ready == ready then return end
+    if f.max ~= max then
+        f:SetWidth(max * PC.HEIGHT + (max - 1) * PC.GAP)
+        for k = 1, math.max(#f.dots, max) do
+            local d = f.dots[k]
+            if not d then
+                d = { rim = round(f, "BACKGROUND", PC.HEIGHT + 2, k), fill = round(f, "ARTWORK", PC.HEIGHT, k) }
+                d.rim:SetVertexColor(0, 0, 0, 0.9)
+                f.dots[k] = d
             end
-            m:SetMinMaxValues(0, max)
-            m:SetValue(k)
-            m:Show()
-            f.dividers[k]:Show()
-        elseif m then
-            m:Hide()
-            f.dividers[k]:Hide()
+            d.rim:SetShown(k <= max); d.fill:SetShown(k <= max)
         end
     end
+    f.points, f.max, f.ready = points, max, ready
+    local r, g, b = PC.BarColor(_G.PowerBarColor)
+    if ready then r, g, b = PC.GREEN[1], PC.GREEN[2], PC.GREEN[3] end
+    for k = 1, max do
+        local t = f.dots[k].fill
+        if k <= points then t:SetVertexColor(r, g, b) else t:SetVertexColor(PC.EMPTY[1], PC.EMPTY[2], PC.EMPTY[3]) end
+    end
 end
+
+local bar
 
 local ticker
 -------------------------------------------------------------------------------
@@ -268,8 +286,13 @@ local function isBar(k) return k.GetObjectType and k:GetObjectType() == "StatusB
 local function isText(r) return r.GetObjectType and r:GetObjectType() == "FontString" end
 local function otherBar(uf, under) return PC.OtherBar({ uf:GetChildren() }, under, isBar, isShown) end
 
--- What a bar of Flow's hangs under on one nameplate, and how far below it (26.52.88: the threat bar hangs by
--- the same rules, so this left PC.Update).
+-- What the threat bar goes by: the nameplate's power bar, else its health bar, else the plate. -> frame, what
+function PC.Health(plate)
+    local ok, under, what = pcall(PC.UnderBars, plate, plate.UnitFrame, isShown)
+    if not ok then return plate, "plate" end
+    return under, what
+end
+-- What the dots hang under on one nameplate, and how far below it.
 --   -> frame, "cast" | "power" | "health" | "plate", how much further down, what was learned of the
 --      spell's name (while it casts), casting?
 function PC.Hang(plate, unit)
@@ -304,7 +327,7 @@ function PC.Hang(plate, unit)
     return under, what, PC.ExtraDrop(what, true) + PC.TextDrop(true, textH), textHow, true
 end
 
--- Draws (or puts away) the bar for now.
+-- Draws (or puts away) the dots for now.
 function PC.Update()
     local _, class = UnitClass("player")
     local wanted = PC.Wanted(PC.On(), class, A.Form and A.Form() or nil, hostileTarget())
@@ -316,11 +339,15 @@ function PC.Update()
         if not wanted then stop() end
         return false
     end
-    bar = bar or build()
+    bar = bar or PC.New(UIParent)
     local points, max = PC.Fill(A.ComboPoints(), maxPoints())
-    sections(bar, max)
-    bar.fill:SetValue(points)
-    bar.fill:SetStatusBarColor(PC.BarColor(_G.PowerBarColor))
+    -- (The game says every bit of energy: the rules are asked at a new point, else at most every PC.READY_SECS.)
+    local now = GetTime()
+    if points ~= PC.readyFor or not PC.readyAt or now - PC.readyAt >= PC.READY_SECS or now < PC.readyAt then
+        PC.readyFor, PC.readyAt, PC.readyNow = points, now, PC.Ready(points)
+        if PC.readyNow then PC.readySeen = (PC.readySeen or 0) + 1 end
+    end
+    PC.Draw(bar, points, max, PC.readyNow)
     local under, what, drop, textHow, casting = PC.Hang(plate, "target")
     if casting then
         -- (Kept for the diagnostics: what the nameplate was made of during a cast.)
@@ -334,23 +361,15 @@ function PC.Update()
             c.parts = okP and parts or nil
         end
     end
-    -- (26.52.88) Flow's threat bar sits right under the health bar (or the cast bar): the points go under it.
+    -- (26.52.88) Flow's threat bar sits right under the health bar: the points go under it. (While it casts that one is
+    -- inside the health bar, and they go under the spell's name.)
     local threat = plate.FlowThreatBar
-    if threat and threat:IsShown() then under, what, drop = threat, "threat", 0 end
+    if threat and not casting and threat:IsShown() then under, what, drop = threat, "threat", 0 end
     if bar.under ~= under or bar.drop ~= drop then
         bar.under, PC.under, bar.drop = under, what, drop
         bar:SetParent(plate)
         bar:ClearAllPoints()
-        if what == "plate" then
-            -- (Its bars weren't found: a bar of Flow's own width under the nameplate.)
-            bar:SetSize(PC.WIDTH, PC.HEIGHT)
-            bar:SetPoint("TOP", plate, "BOTTOM", 0, -PC.DROP - 2 - drop)
-        else
-            -- As wide as the bar above it, right under it.
-            bar:SetHeight(PC.HEIGHT)
-            bar:SetPoint("TOPLEFT", under, "BOTTOMLEFT", 0, -PC.DROP - 1 - drop)
-            bar:SetPoint("TOPRIGHT", under, "BOTTOMRIGHT", 0, -PC.DROP - 1 - drop)
-        end
+        bar:SetPoint("TOP", under, "BOTTOM", 0, -PC.DROP - 1 - drop)   -- (1: the edge of the bar above)
         bar:SetFrameLevel((plate:GetFrameLevel() or 0) + 10)
     end
     bar:Show()
@@ -404,7 +423,7 @@ if ns.settings and ns.settings.AddCheck then
         group = "screen", topic = "combat.plates",
         label = "Combo points on your target's nameplate", editMode = true,
         note = "(rogue; druid in Cat Form)",
-        tip = "A bar under your target's health bar, as wide as it, cut into a section for each combo point you can hold and filled a section a point, in the game's combo point colour.",
+        tip = "Small dots under your target's health bar, one for each combo point you can hold, filled as you gain them. They turn green when a finisher is ready: enough points for Flow's advice to spend them, and the energy to cast it now.",
         get = function() return PC.On() end,
         set = function(on) PC.Set(on) end,
     })
@@ -439,8 +458,8 @@ end
 
 function PC.Lines()
     local _, class = UnitClass("player")
-    local out = { string.format("combo points on the nameplate: %s; this class uses them now: %s; shown: %s; points: %d of %d; hung under: %s", PC.On() and "on" or "off",
-        tostring(PC.Uses(class, A.Form and A.Form() or nil)), tostring(PC.shown and true or false), A.ComboPoints(), maxPoints(), tostring(PC.under or "nothing yet")) }
+    local out = { string.format("combo points on the nameplate: %s; this class uses them now: %s; shown: %s; points: %d of %d; a finisher ready: %s (%d look(s) this session); hung under: %s", PC.On() and "on" or "off",
+        tostring(PC.Uses(class, A.Form and A.Form() or nil)), tostring(PC.shown and true or false), A.ComboPoints(), maxPoints(), tostring(PC.readyNow and true or false), PC.readySeen or 0, tostring(PC.under or "nothing yet")) }
     out[#out + 1] = "  the game's own settings: " .. table.concat(PC.Native(), "; ")
     local okP, parts = pcall(PC.PlateParts)
     out[#out + 1] = "  your target's nameplate: " .. (okP and parts or ("unreadable: " .. tostring(parts)))

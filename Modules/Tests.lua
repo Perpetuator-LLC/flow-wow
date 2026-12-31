@@ -17794,7 +17794,7 @@ end)
 -- 0.35.333: combo points on your target's nameplate.
 -------------------------------------------------------------------------------
 
-ns:Register("test", "nameplates: your combo points show as a bar in sections under your target's health bar", function(t)
+ns:Register("test", "nameplates: your combo points show under your target's health bar", function(t)
     local PC = ns.plateCombo
     t:ok(PC.Uses("ROGUE", nil), "a rogue uses them")
     t:ok(PC.Uses("DRUID", "Cat Form"), "a druid in Cat Form does")
@@ -17803,12 +17803,12 @@ ns:Register("test", "nameplates: your combo points show as a bar in sections und
     t:ok(PC.Wanted(true, "DRUID", "Cat Form", true), "a cat with an enemy targeted: shown")
     t:ok(not PC.Wanted(true, "DRUID", "Cat Form", false), "no enemy targeted: not shown")
     t:ok(not PC.Wanted(false, "ROGUE", nil, true), "switched off: not shown")
-    -- (0.35.334: one bar in sections, not pips.)
+    -- (A dot for each: Modules/Tests/ThreatBar.lua.)
     local points, max = PC.Fill(3, 5)
-    t:ok(points == 3 and max == 5, "three of five sections filled")
+    t:ok(points == 3 and max == 5, "three of five filled")
     t:eq((PC.Fill(9, 5)), 5, "never more than you can hold")
-    t:eq((PC.Fill(nil, nil)), 0, "nothing known: an empty bar of five")
-    t:eq(select(2, PC.Fill(0, nil)), 5, "five sections when the game doesn't say")
+    t:eq((PC.Fill(nil, nil)), 0, "nothing known: five empty ones")
+    t:eq(select(2, PC.Fill(0, nil)), 5, "five when the game doesn't say")
     local r, g, b = PC.BarColor({ COMBO_POINTS = { r = 1, g = 0.96, b = 0.41 } })
     t:ok(r == 1 and g == 0.96 and b == 0.41, "the game's own colour for combo points")
     r, g, b = PC.BarColor(nil)
