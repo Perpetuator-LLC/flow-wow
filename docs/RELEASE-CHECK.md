@@ -27,7 +27,11 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.100; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.101; unchecked)
+- [ ] (26.53.101) `/flow threat sample`: click None, My target and All enemies, and tick Casting. **See:** on the brighter samples "1.24K/2.01K" at the right end of the name's line and "82%" beside the threat bar; with All, a small grey percent on the others; while casting the seconds in that place. No number cut off, none over the words beside it. **(unchecked)**
+- [ ] (26.53.101) Slim nameplates on, fight alone and then in a dungeon. **See:** your target's health falls in steps you can read and matches the game's target frame, rounded down; the name doesn't move; another target has its number at once. In a dungeon the same, or no number at all. **(unchecked)**
+- [ ] (26.53.101) After that dungeon, `/reload` and the diagnostics, "--- nameplates". **See:** "hidden health written" above 0 and "refused 0", "shortened by: Flow's three digits". **(unchecked)**
+- [ ] (26.53.101) Flow Unit Frames and Flow Meters in a dungeon fight. **See:** your health as "1.24K / 2.01K" where there was no number before, inside the bar beside the name; the meters say "1.23K", "45.6K". **(unchecked)**
 - [ ] (26.53.100) In Travel Form (any class: whatever form or mount you travel in) target an enemy and press button 1's key. **See:** auto attack goes on, the button stays, grey, "Leave Travel Form to cast", the badge lit beside it. Click the badge three times. **See:** off, on, off, the badge dim or lit each time, and nothing goes away or flickers. Then the same with the key after a click that stopped it: it starts again. **(unchecked)**
 - [ ] (26.53.100) The same in Cat Form, Bear Form, no form and mounted, and with a second class. **See:** button 1 is up as long as the enemy is targeted, and a press casts the spell it shows. **(unchecked)**
 - [ ] (26.53.100) Pull something from a distance and walk up to it. **See:** no line along the top of the buttons until you're in reach, then it fills with each swing; step away: gone. Point at the badge: it says what the line is. "swing timer:" in the diagnostics says how often the game told whether you're in reach. **(unchecked)**

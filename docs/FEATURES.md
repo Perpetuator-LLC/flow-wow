@@ -505,6 +505,7 @@ list to walk through.
 
 ## Fights, meters and nameplates
 
+- **26.53.101** Numbers on Flow's nameplates: your target's health and threat, or none, or every enemy's health in percent; at most three digits and a letter, there and in Flow Unit Frames and Flow Meters (not checked in game yet). *`/flow threat sample`, "Numbers"; `/flow plates numbers none`, `target`, `all`*
 - **26.53.99** Flow's own slim nameplates: name, health, threat and combo points as thin lines, a cast in the name's line; three sizes to try (not checked in game yet, off at first). *`/flow threat sample`, "Use these nameplates"; `/flow plates on|off`*
 - **26.53.87** Slim threat bars: the tank's threat on each enemy in blue, to one scale, with yours (or while you tank, the closest player's) in front; where the blue ends the enemy turns. Up as soon as anyone in the group fights it. *Just happens in a group; `/flow threat sample` shows each picture*
 - **26.53.87** Combo points as small dots under your target's bar, green when a finisher is ready. *Just happens; `/flow combo on|off`*

@@ -470,6 +470,7 @@ function D:Snapshot(reason, spread)
         { "threat", function() if c.threat then c.threat("") end end },
         { "nameplates", function()
             for _, l in ipairs(ns.plateOwn.Lines()) do print(l) end
+            for _, l in ipairs(ns.numbers.Lines()) do print(l) end
             for _, l in ipairs(ns.bars.Lines()) do print(l) end
         end },
         { "combo points", function() if c.combo then c.combo("") end end },

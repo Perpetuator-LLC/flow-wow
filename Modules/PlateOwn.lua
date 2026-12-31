@@ -141,7 +141,30 @@ end
 local function name(rec)
     S.Name(rec.f, (UnitName(rec.unit)), S.Level(A.Safe(UnitLevel(rec.unit)), A.Safe(UnitLevel("player")), A.Safe(UnitClassification(rec.unit))))
 end
-local function health(rec) rec.f.health:SetValue((UnitHealth(rec.unit))) end
+-- Health in numbers: at once when the last is O.EVERY old, else with the next look at those waiting (O.EVERY apart, and
+-- only while one waits). So a text changes four times a second at most, however often the game says the health changed.
+O.EVERY = 0.25
+local waiting = {}
+O._waiting = waiting   -- (tests)
+local later = CreateFrame("Frame")
+later:Hide()
+function O.Tell(rec, now)
+    rec.toldAt, waiting[rec] = now, nil
+    if mine[rec.plate] ~= rec then return end
+    S.Health(rec.f, rec.unit, UnitHealth(rec.unit), UnitHealthMax(rec.unit))
+end
+local function numbers(rec)
+    if not rec.f.nums[rec.f.what] then return end           -- (none on this one, or it casts)
+    local now = GetTime()
+    if now - (rec.toldAt or 0) >= O.EVERY then O.Tell(rec, now) return end
+    waiting[rec] = true
+    later:Show()
+end
+function O.TellWaiting(now)
+    if next(waiting) == nil then later:Hide() return end
+    for rec in pairs(waiting) do O.Tell(rec, now) end
+end
+local function health(rec) rec.f.health:SetValue((UnitHealth(rec.unit))); numbers(rec) end
 local function most(rec) rec.f.health:SetMinMaxValues(0, (UnitHealthMax(rec.unit))); health(rec) end
 local function color(rec)
     S.Color(rec.f, S.Tone(A.Safe(UnitReaction(rec.unit, "player")), ns.rotation.Yes(UnitIsTapDenied(rec.unit), false)))
@@ -202,6 +225,7 @@ function O.Give(plate)
     S.CastOver(rec.f)
     S.Threat(rec.f, nil)
     S.Combo(rec.f, nil)
+    waiting[rec] = nil
     rec.f:Hide()
     rec.f:ClearAllPoints()      -- (what it hung on goes to another nameplate)
     O.Restore(rec)
@@ -236,6 +260,7 @@ local function record(plate)
     if rec.f.bar.SetIgnoreParentAlpha then rec.f.bar:SetIgnoreParentAlpha(true) end     -- (its layers would show through each other: B.Alpha)
     rec.ev.rec = rec
     rec.cast = newCast(rec)
+    rec.f.tell = function() if mine[plate] == rec then O.Tell(rec, GetTime()) end end
     rec.ev:SetScript("OnEvent", function(ev, event)
         local ok, err = pcall(heard, ev, event)
         if not ok then O.Failed(err) end
@@ -293,6 +318,7 @@ end
 -- One look at what's still see-through, for all of them (after a new plate, and with each look at the threat).
 function O.Check() for _, rec in pairs(mine) do O.Keep(rec) end end
 local function check() safely(O.Check) end
+ns.perf.SetOnUpdate(later, function() safely(O.TellWaiting, GetTime()) end, O.EVERY)
 function O.Look(plate) local rec = mine[plate]; if rec then O.Keep(rec) end end      -- (PlateThreatBar.lua, with its look at this one)
 
 ns:On("NAME_PLATE_UNIT_ADDED", function(unit)
@@ -324,7 +350,7 @@ end
 -------------------------------------------------------------------------------
 -- Settings, /flow plates, diagnostics
 -------------------------------------------------------------------------------
-O.TIP = "Each enemy as a few thin lines on its nameplate: name, health, threat, and your combo points on your target. While it casts, the spell's name takes the place of its own, with the seconds left. "
+O.TIP = "Each enemy as a few thin lines on its nameplate: name, health, threat, and your combo points on your target, with your target's health and threat in numbers. While it casts, the spell's name takes the place of its own, with the seconds left. "
     .. "Your debuffs, raid marks and quest marks stay. Players, friends and special bosses keep the game's nameplates.\nOff again, the game's are back at once."
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
@@ -335,13 +361,22 @@ if ns.settings and ns.settings.AddCheck then
         get = function() return cfg().on == true end,
         set = function(on) O.Set(on) end,
     })
+    -- (26.53.101) Numbers: none, my target, all enemies: one row.
+    ns:Register("settingsSection", "plateNumbers", { group = "screen", topic = "combat.plates", title = "Numbers on Flow's nameplates", build = function()
+        local rows = {}
+        for _, d in ipairs(S.NUMBERS) do
+            rows[#rows + 1] = ns.menu.Radio("platenumbers", "Numbers", d.label, function() return S.Numbers() == d.key end,
+                function() S.Choose("numbers", d.key) end, d.tip)
+        end
+        return rows
+    end })
 end
 
 function O.Lines()
     local n, st = 0, O.stats
     for _ in pairs(mine) do n = n + 1 end
-    local out = { string.format("Flow's own nameplates: %s; sizes %s, combo points as %s, threat numbers %s; %d on screen now, %d drawn this session", cfg().on and (O.broken and "ticked, but off until a reload" or "on") or "off",
-        S.Size().label, S.Look(), S.Numbers() and "on" or "off", n, st.drawn) }
+    local out = { string.format("Flow's own nameplates: %s; sizes %s, combo points as %s, numbers: %s; %d on screen now, %d drawn this session", cfg().on and (O.broken and "ticked, but off until a reload" or "on") or "off",
+        S.Size().label, S.Look(), S.Numbers(), n, st.drawn) }
     if O.broken then out[#out + 1] = "  why: " .. O.broken end
     local left = {}
     for why, k in pairs(st.left) do left[#left + 1] = why .. " " .. k end
@@ -356,11 +391,17 @@ end
 ns.commands.plates = function(arg)
     arg = (arg or ""):lower()
     if arg == "sample" then ns.plateThreat.sample.Toggle() return end
+    local which = arg:match("^numbers%s+(%a+)$")
+    if which then
+        S.Choose("numbers", which == "target" and "mine" or which)
+        ns:Print("Numbers on Flow's nameplates: " .. S.Of(S.NUMBERS, S.Numbers()).label)
+        return
+    end
     if arg == "on" or arg == "off" then
         O.Set(arg == "on")
         ns:Print("Flow's own nameplates: " .. arg .. (arg == "on" and " (not checked in game yet; /flow plates off brings the game's back)" or ""))
         return
     end
     for i, l in ipairs(O.Lines()) do if i == 1 then ns:Print(l) else print(l) end end
-    print("  /flow plates on|off   /flow plates sample (sizes and looks to try)")
+    print("  /flow plates on|off   /flow plates sample (sizes and looks to try)   /flow plates numbers none, target or all")
 end

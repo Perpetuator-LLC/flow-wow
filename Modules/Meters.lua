@@ -114,14 +114,12 @@ function M.Pick(count, rows, me)
     return out
 end
 
--- Pure: "1.2k", "34.5k", "1.2m"; a number under a thousand to `decimals`
+-- Pure: "1.23K", "34.5K", "1.23M" (Numbers.lua, as everywhere); a number under a thousand to `decimals`
 -- places (0: whole).
 function M.Short(n, decimals)
     n = tonumber(n)
     if not n then return "" end
-    if n >= 1e6 then return string.format("%.1fm", n / 1e6) end
-    if n >= 1e4 then return string.format("%.0fk", n / 1e3) end
-    if n >= 1e3 then return string.format("%.1fk", n / 1e3) end
+    if n >= 1e3 then return ns.numbers.Short(n) end
     return string.format("%." .. math.max(0, math.min(3, math.floor(tonumber(decimals) or 0))) .. "f", n)
 end
 

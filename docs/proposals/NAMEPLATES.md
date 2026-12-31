@@ -33,7 +33,10 @@ itself to the pull: two mobs past a full track look the same, and at the start a
 - The game's plate is made see-through part by part (alpha only), never hidden: it's still what you click. Read in the game's own UI source; blocked actions are to be watched for in the game.
 - Debuffs are left to the game's own row, as it is.
 - Special bosses, players and friends keep the game's plates.
-- The threat in numbers is a tick. In dungeons a hidden number can be written only when there's one player to write it for: several can't be compared.
+- Numbers (26.53.101): none, my target (the start) or all enemies. Your target's health at the right end of the name's line, its threat outside beside the threat bar, the others' health in percent, a cast's seconds always.
+  Health at the left end was drawn too: names then start further in on your target than on the others and jump when you change target.
+- In dungeons a hidden threat number can be written only when there's one player to write it for: several can't be compared. Hidden health is written by the game itself.
+- Not built: your interrupt's cooldown beside a cast. In a fight the game hides cooldown times: the seconds could be written, but not whether they're fewer than the cast's.
 - Not built: energy and the global cooldown on your target.
 
 ## Step 3: unit frames in the same style (the shared style is built, the rest isn't approved)

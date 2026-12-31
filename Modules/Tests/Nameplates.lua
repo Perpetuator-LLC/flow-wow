@@ -55,11 +55,17 @@ ns:Register("test", "nameplates: which line stands where, and a cast moves nothi
     t:ok(C.castY == -3 and C.cast == 2 and C.nameY == -4, "the cast line between the words and the health bar")
     t:eq(S.Lay(size, 1, { combo = true }).comboY, 4, "no threat to show: the points move up")
     t:eq(S.Lay(size, 1, { combo = true, dots = true }).combo, ns.plateCombo.HEIGHT, "the dots are as high as they are")
-    local line, right = S.Words(true, true)
-    t:ok(line == "spell" and right == "secs", "casting: the spell and the seconds, threat numbers or not")
-    line, right = S.Words(false, true)
-    t:ok(line == "name" and right == "share", "else its name and the share, when ticked")
-    t:eq(select(2, S.Words(false, false)), "", "not ticked: nothing")
+    local function says(casting, numbers, target)
+        local line, right, share = S.Words(casting, numbers, target)
+        return line .. " " .. right .. (share and " +threat" or "")
+    end
+    t:eq(says(true, "none", true), "spell secs", "casting: the spell and the seconds, numbers or not")
+    t:eq(says(true, "mine", true), "spell secs +threat", "your target's threat has its own place, casting or not")
+    t:eq(says(false, "mine", true), "name health +threat", "your target: its health and the threat")
+    t:eq(says(false, "mine", false), "name ", "another enemy: nothing")
+    t:eq(says(false, "all", false), "name percent", "all: its health in percent")
+    t:eq(says(false, "all", true), "name health +threat", "all: your target as before")
+    t:eq(says(false, "none", true), "name ", "none: nothing")
 end)
 
 ns:Register("test", "nameplates: the level when it says something, the colour, and whose stays the game's (26.53.99)", function(t)
@@ -98,11 +104,13 @@ end)
 
 ns:Register("test", "nameplates: nothing chosen is the slimmest, off; a choice is kept and an unknown one isn't followed (26.53.99)", function(t)
     kept(function(db)
-        t:ok(not O.On() and S.Size().key == "321" and S.Look() == "dashes" and not S.Numbers(), "off, 3 2 1, dashes, no numbers")
-        S.Choose("size", "642"); S.Choose("combo", "dots"); S.Choose("numbers", true)
-        t:ok(db.size == "642" and S.Look() == "dots" and S.Numbers(), "kept")
-        S.Choose("size", "321"); S.Choose("combo", "dashes"); S.Choose("numbers", false)
+        t:ok(not O.On() and S.Size().key == "321" and S.Look() == "dashes" and S.Numbers() == "mine", "off, 3 2 1, dashes, numbers on your target")
+        S.Choose("size", "642"); S.Choose("combo", "dots"); S.Choose("numbers", "all")
+        t:ok(db.size == "642" and S.Look() == "dots" and S.Numbers() == "all", "kept")
+        S.Choose("size", "321"); S.Choose("combo", "dashes"); S.Choose("numbers", "mine")
         t:ok(next(db) == nil, "Flow's own choice again: nothing saved")
+        db.numbers = true
+        t:eq(S.Numbers(), "mine", "the tick of 26.53.98: your target's")
         db.size = "a size that's gone"
         t:eq(S.Size().key, "321", "a size there isn't any more")
     end)
@@ -195,13 +203,17 @@ ns:Register("test", "nameplates: threat and combo points go on Flow's own, and n
             O.Take("player")
             local f = O.Of(plate)
             with(B, { Read = function(r) r.mode, r.top, r.back, r.whole, r.n, r.vals, r.has, r.past = "pull", 1000, 600, false, 1, { 82 }, { true }, false return true end, Sample = function() end }, function()
-                S.Choose("numbers", true)
+                S.Target(f, true)
                 t:eq(P.DrawBar(plate, "player", { units = {} }, true), true, "drawn")
                 t:ok(f.has.threat and f.bar:IsShown() and f.bar.edge == nil and not plate.FlowThreatBar, "a line of the plate's own, without an edge; no second bar")
-                t:eq(f.right:GetText(), "82%", "and in numbers")
+                t:ok(f.share:GetText() == "82%" and f.share:IsShown(), "and in numbers, beside it")
+                S.Target(f, false)
+                t:eq(f.share:GetText() or "", "", "not your target any more: no number")
+                S.Target(f, true)
+                P.DrawBar(plate, "player", { units = {} }, true)
             end)
             B.Away(plate)
-            t:ok(not f.has.threat and not f.bar:IsShown() and (f.right:GetText() or "") == "", "over: gone, numbers and all")
+            t:ok(not f.has.threat and not f.bar:IsShown() and (f.share:GetText() or "") == "", "over: gone, numbers and all")
             ns.plateCombo.OnOwn(f, 4, 5, true)
             t:ok(f.has.combo and f.points == 4 and f.ready, "the points")
             ns.plateCombo.OnOwn(nil)
@@ -237,11 +249,21 @@ ns:Register("test", "click: every choice on Flow Threat Bars, and the nameplates
             click(f.choices, "combo", d.key)
             t:ok(S.Look() == d.key and f.plates[8].look == d.key and f.plates[8].dots:IsShown(), d.label .. ": on the samples")
         end
-        click(f.ticks, "numbers")
-        t:ok(S.Numbers() and f.plates[3].right:GetText() == "82%", "the threat in numbers")
+        local mine, other = f.plates[3], f.plates[12]
+        click(f.choices, "numbers", "mine")
+        t:ok(mine.nums.health:GetText() == "1.24K/2.01K" and mine.nums.health:IsShown() and mine.share:GetText() == "82%", "your target: its health and the threat")
+        t:ok(not other.nums.percent:IsShown() and not other.nums.health:IsShown() and not other.share:IsShown(), "nothing on another")
+        click(f.choices, "numbers", "all")
+        t:ok(other.nums.percent:GetText() == "5%" and other.nums.percent:IsShown() and mine.nums.health:IsShown(), "all: the others in percent")
         click(f.ticks, "casting")
         t:ok(X.casting and S.Casting(f.plates[1]) and S.Casting(f.plates[12]), "every sample casts")
+        t:ok(mine.right:IsShown() and not mine.nums.health:IsShown() and mine.share:IsShown() and not other.nums.percent:IsShown(), "the seconds in the number's place")
         click(f.ticks, "casting")
+        t:ok(mine.nums.health:IsShown() and mine.nums.health:GetText() == "1.24K/2.01K", "its health again")
+        click(f.choices, "numbers", "none")
+        t:ok(not mine.nums.health:IsShown() and (mine.share:GetText() or "") == "", "none: none")
+        local rows = ns:Get("settingsSection", "plateNumbers").build()
+        t:ok(#rows == 3 and pcall(ns.commands.plates, "numbers all") and S.Numbers() == "all", "three in Flow Settings, and /flow plates numbers all")
         t:ok(not X.casting and not S.Casting(f.plates[1]) and f.plates[1].name:GetText() == "Sample enemy", "and stops")
         click(f.ticks, "use")
         t:ok(db.on == true, "Use these nameplates: on")
@@ -257,4 +279,79 @@ ns:Register("test", "click: every choice on Flow Threat Bars, and the nameplates
         t:ok(not X.casting and next(S._casts) == nil or not S.Casting(f.plates[1]), "closed: nothing goes on running")
     end)
     X.Show(shown)
+end)
+
+ns:Register("test", "numbers: three digits and a letter, rounded down, never 0 for what's alive (26.53.101)", function(t)
+    local NU = ns.numbers
+    for _, c in ipairs({ { 0, "0" }, { 1, "1" }, { 0.4, "1" }, { 100, "100" }, { 999, "999" }, { 999.9, "999" }, { 1000, "1K" }, { 1249, "1.24K" }, { 1250, "1.25K" }, { 1205, "1.2K" }, { 1050, "1.05K" },
+        { 9999, "9.99K" }, { 10000, "10K" }, { 12345, "12.3K" }, { 99999, "99.9K" }, { 123456, "123K" }, { 999999, "999K" }, { 1250000, "1.25M" }, { 12345678, "12.3M" }, { 2147483647, "2.14B" }, { -1500, "-1.5K" } }) do
+        t:eq(NU.Short(c[1]), c[2], tostring(c[1]))
+    end
+    t:ok(NU.Short(nil) == nil and NU.Short("x") == nil and NU.Short(math.huge) == nil, "not a number: nothing")
+    t:ok(NU.Share(1, 2010) == 1 and NU.Share(2009, 2010) == 99 and NU.Share(2010, 2010) == 100 and NU.Share(0, 2010) == 0, "percent: 1 while it lives, 100 only when full")
+    t:ok(NU.Share(5, 0) == nil and NU.Share(nil, 5) == nil, "nothing to divide by: nothing")
+    for _, p in ipairs(NU.Points()) do
+        local n = p.breakpoint * 1.2345
+        t:near(math.floor(n / p.significandDivisor) / p.fractionDivisor, tonumber((NU.Short(n):gsub("%a", ""))), 0.0001, "the game is told the same cut, from " .. p.breakpoint)
+    end
+end)
+
+ns:Register("test", "numbers: a hidden one is only handed on, and nothing is written where the game won't (26.53.101)", function(t)
+    local NU = ns.numbers
+    local text = UIParent:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    local stats, why = NU.stats, NU.why
+    NU.stats = { written = 0, refused = 0 }
+    local function game(n) if hidden(n) then return "7.77K" end return NU.Short(n) end
+    local ok, err = pcall(function()
+        NU.Forget()
+        with(NU, { Hidden = hidden, Game = game, GameConfig = function() return {} end }, function()
+            t:ok(NU.Health(text, HID, 2010) and text:GetText() == "7.77K/2.01K", "hidden health, a known most")
+            t:ok(NU.Health(text, HID, HID, " / ") and text:GetText() == "7.77K / 7.77K", "both hidden")
+            t:ok(NU.Health(text, HID) and text:GetText() == "7.77K", "only what's left")
+        end)
+        NU.Forget()
+        with(NU, { Hidden = hidden, Game = function() error("not allowed") end, GameConfig = function() error("not allowed") end }, function()
+            t:ok(not NU.Health(text, HID, HID) and (text:GetText() or "") == "", "the game won't shorten it: empty, not wrong")
+            t:ok(NU.Health(text, 1249, 2010) and text:GetText() == "1.24K/2.01K", "one Flow can read needs no help")
+        end)
+        with(NU, { Hidden = hidden, GamePercent = function() error("not allowed") end }, function()
+            t:ok(not NU.Percent(text, "target", HID, HID) and (text:GetText() or "") == "", "nor a percent")
+            t:ok(NU.Percent(text, "target", 95, 1880) and text:GetText() == "5%", "a known one is worked out")
+        end)
+    end)
+    NU.Forget()
+    NU.stats, NU.why = stats, why
+    text:Hide()
+    if not ok then error(err, 0) end
+end)
+
+ns:Register("test", "nameplates: health in numbers four times a second at most, and the last one always lands (26.53.101)", function(t)
+    kept(function(db)
+        db.on, db.numbers = true, "all"
+        local plate = madeUp()
+        with(O, { PlateOf = function() return plate end, Facts = function() return { attack = true } end, CastNow = function() return false end }, function()
+            O.Take("player")
+            local f = O.Of(plate)
+            local rec = O._mine[plate]
+            local said = 0
+            with(S, { Health = function() said = said + 1 end }, function()
+                S.Target(f, not f.target)
+                said, rec.toldAt = 0, GetTime()
+                local heard = rec.ev:GetScript("OnEvent")
+                for _ = 1, 10 do heard(rec.ev, "UNIT_HEALTH", "player") end
+                t:ok(said == 0 and O._waiting[rec], "ten changes right after one: none written yet, one waits")
+                O.TellWaiting(GetTime() + O.EVERY)
+                t:ok(said == 1 and not O._waiting[rec], "then the last, once")
+                rec.toldAt = GetTime() - O.EVERY
+                heard(rec.ev, "UNIT_HEALTH", "player")
+                t:eq(said, 2, "a change after a quiet moment: at once")
+                S.Choose("numbers", "none")
+                said, rec.toldAt = 0, 0
+                heard(rec.ev, "UNIT_HEALTH", "player")
+                t:ok(said == 0 and not O._waiting[rec], "none: no work")
+            end)
+            O.Give(plate)
+        end)
+        plate:Hide()
+    end)
 end)

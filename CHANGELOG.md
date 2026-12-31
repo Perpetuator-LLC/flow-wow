@@ -1,5 +1,14 @@
 # Changelog
 
+## 26.53.101
+
+Not checked in game yet:
+
+- **Numbers on Flow's slim nameplates, each in one fixed place.** Your target's health stands at the right end of its name's line, "1.24K/2.01K". The threat at which it turns stands just outside, beside the threat bar and in its colour: yours, or while you tank the closest player's. Nothing is written on a bar, and nothing gets taller.
+- **One choice: none, my target, all enemies.** "My target" is what you start with. "All enemies" adds each other enemy's health in percent, small and grey. A cast shows its seconds whichever you pick, where the health was. In Flow Threat Bars (`/flow threat sample`), Flow Settings, or `/flow plates numbers none`, `target` or `all`. It takes the place of the "Threat in numbers" tick.
+- **Big numbers are written one way everywhere:** at most three digits and a letter, 999, 1.25K, 12.3K, 123K, 1.25M. Always rounded down, and never 0% for something still alive. On the nameplates, in Flow Unit Frames and in Flow Meters.
+- **Where the game hides health from add-ons, Flow asks the game to write it,** on the nameplates and in Flow Unit Frames, which showed no number there before. If it won't, you see none rather than a wrong one.
+
 ## 26.53.100
 
 Not checked in game yet:

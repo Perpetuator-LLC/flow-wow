@@ -1367,6 +1367,13 @@ in the same frame; `O.Keep` looks at all parts with each look at the threat and 
 `O.Of(plate)` when there is one. An error of Flow's gives every plate back and keeps them off until a reload (`O.Failed`).
 Hidden values go to `SetValue`, `SetText` and `SetFormattedText` only. Measured outside the game with 8 mobs in a fight: 0.36 ms a second and no garbage, against 0.29 for the threat bar alone.
 
+**Numbers** (26.53.101). `Modules/Numbers.lua` (`ns.numbers`, NU) is the one way to write a health or threat number: `NU.Short` (three digits and a letter, rounded down) and `NU.Share` (percent) are pure;
+`NU.Health` and `NU.Percent` put one in a text, hidden or not. A hidden one is shortened by the game (`AbbreviateNumbers` with `NU.Points`, checked first on numbers anyone may read) or turned into a percent by a
+curve (`UnitHealthPercent`); if the game refuses, the text is empty. Which number stands on a nameplate is `S.Words`, by the choice `S.NUMBERS` (none, mine, all). Each has a column as wide as its longest
+(`S.Column`, measured once on plain words), so nothing measures a hidden text and the name doesn't move. A health text changes every `O.EVERY` seconds at most, the last change always lands (`O.TellWaiting`).
+With numbers on your target 0.50 ms a second and 7 KB, on all 0.54 ms and 15 KB.
+Your interrupt's cooldown isn't shown beside a cast: in a fight the game hides cooldown times, so its seconds could be written but not compared with the cast's.
+
 ### Rotation adaptation (and its limits)
 
 - Rules marked `adaptive = true` that sit next to each other form a group of roughly equal

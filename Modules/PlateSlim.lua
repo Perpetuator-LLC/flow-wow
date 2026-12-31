@@ -3,15 +3,21 @@
 -- (26.53.99) How Flow's own nameplate is drawn: "really thin ... no borders ... 3 on the health, 2 on the threat, 1 on the
 -- combo, and then if they start casting, I think it should be 2 pixels tall." One plate, top to bottom:
 --
---   the name's line     the name, its level when that matters, and at the right the share of threat (when ticked)
---   the cast line       only while it casts: the spell's name takes the name's line, the seconds left stand at the right
+--   the name's line     the name, its level when that matters, and its health in numbers at the right end
+--   the cast line       only while it casts: the spell's name takes the name's line, the seconds left the number's place
 --   health
---   threat              the threat bar's own picture (PlateThreatBar.lua), without its edge
+--   threat              the threat bar's own picture (PlateThreatBar.lua), without its edge; your target's share stands
+--                       outside the plate at its right, so it takes no height
 --   combo points        five short dashes across the plate, or the round dots (PlateCombo.lua); your target's only
 --
 -- Each has a dark track and stands one unit from the next. While a mob casts only the name's line moves, up by the cast
 -- line; nothing under it does. (A taller cast bar with the words inside would be another S.Lay and another place for
 -- the words: S.Words and S.Lay are the two that say so.)
+--
+-- NUMBERS (26.53.101). None stands on a bar: 3 high holds no words. Each has one place, so the eye learns it, and a column
+-- of its own as wide as its longest, so the name never moves as digits change (and nothing has to measure a text the game
+-- hides). Health at the left end, before the name, was drawn too: the names then start at a different place on your target
+-- than on the others, and jump as you change target.
 --
 -- Drawn the same way on the samples (PlateThreatSample.lua) and on the real nameplates (PlateOwn.lua). A number the game
 -- may hide is only ever handed on: to a bar's SetValue, a text's SetText.
@@ -39,21 +45,28 @@ S.LOOKS = {
     { key = "dashes", label = "Dashes", tip = "Five short lines across the plate." },
     { key = "dots", label = "Dots", tip = "Small round ones in the middle." },
 }
+S.NUMBERS = {
+    { key = "none", label = "None", tip = "Only the seconds of a cast." },
+    { key = "mine", label = "My target", tip = "Your target's health, as 1.24K/2.01K, and the share of threat at which it turns, beside the threat bar: yours, or while you tank the closest player's. The seconds of every cast." },
+    { key = "all", label = "All enemies", tip = "The same, and each other enemy's health in percent." },
+}
 S.CAST, S.GAP, S.NAME, S.FONT = 2, 1, 10, 9     -- the cast line, between two lines, the name's line and its letters
-S.RIGHT = 28                                     -- room at the right for the seconds or the share
+S.SMALL = 8                                      -- the letters of the others' health
 S.WIDTH = 124                                    -- how wide, where the game doesn't say
 S.HOSTILE, S.NEUTRAL, S.TAPPED = { 0.80, 0.14, 0.12 }, { 0.88, 0.76, 0.12 }, { 0.50, 0.50, 0.50 }
 S.AMBER, S.GREY = { 1.00, 0.70, 0.15 }, { 0.62, 0.62, 0.64 }     -- a cast you can interrupt, one you can't
 S.TRACK = { 0.05, 0.05, 0.07, 0.85 }
 
--- Pure: one of a list by its key, else the first.
+-- Pure: one of a list by its key, else Flow's own choice (list.start, else the first).
 function S.Of(list, key)
     for _, d in ipairs(list) do if d.key == key then return d end end
-    return list[1]
+    return list[list.start or 1]
 end
+S.NUMBERS.start = 2
+S.LISTS = { size = S.SIZES, combo = S.LOOKS, numbers = S.NUMBERS }
 function S.Size() return S.Of(S.SIZES, cfg().size) end
 function S.Look() return S.Of(S.LOOKS, cfg().combo).key end
-function S.Numbers() return cfg().numbers == true end
+function S.Numbers() return S.Of(S.NUMBERS, cfg().numbers).key end      -- (26.53.98's tick saved true: "mine", as it is now)
 
 -------------------------------------------------------------------------------
 -- The rules (pure)
@@ -86,10 +99,12 @@ function S.Lay(size, k, has, out)
     return out
 end
 
--- Which words stand on the name's line. -> what the line says ("name", "spell"), what stands at its right ("share", "secs", "")
-function S.Words(casting, numbers)
-    if casting then return "spell", "secs" end
-    return "name", numbers and "share" or ""
+-- Which words stand on the name's line. numbers: "none", "mine", "all". -> what the line says ("name", "spell"), what
+-- stands at its right ("health", "percent", "secs", ""), and whether the share of threat stands beside its bar
+function S.Words(casting, numbers, target)
+    local mine = target and numbers ~= "none" or false
+    if casting then return "spell", "secs", mine end
+    return "name", mine and "health" or (numbers == "all" and "percent") or "", mine
 end
 
 -- The level, only when it says something: an elite or a rare one, one that's three levels or more above you, one whose
@@ -144,13 +159,30 @@ local function track(f, over)
     t:SetColorTexture(S.TRACK[1], S.TRACK[2], S.TRACK[3], S.TRACK[4])
     return t
 end
-local function words(f, justify)
+local function words(f, justify, size)
     local t = f:CreateFontString(nil, "OVERLAY")
-    t:SetFont(STANDARD_TEXT_FONT, S.FONT, "OUTLINE")
+    t:SetFont(STANDARD_TEXT_FONT, size or S.FONT, "OUTLINE")
     t:SetJustifyH(justify)
     t:SetWordWrap(false)
     t:SetHeight(S.NAME)
     return t
+end
+-- How wide each number's column is: its longest, measured once in the game's own letters on words anyone may see.
+S.LONGEST = { health = "188K/188K", healthPoint = "1.88K/1.88K", percent = "100%", secs = "88.8" }
+local columns
+function S.Column(what)
+    if not columns then
+        local f = CreateFrame("Frame", nil, UIParent)
+        f:Hide()
+        local function long(size, s, least)
+            local t = words(f, "LEFT", size)
+            t:SetText(s)
+            return math.max(least, math.ceil((tonumber(A.Safe(t:GetStringWidth())) or 0) + 2))
+        end
+        columns = { percent = long(S.SMALL, S.LONGEST.percent, 18), secs = long(S.FONT, S.LONGEST.secs, 18), share = long(S.FONT, S.LONGEST.percent, 20),
+            health = math.max(long(S.FONT, S.LONGEST.health, 40), long(S.FONT, S.LONGEST.healthPoint, 40)) }
+    end
+    return columns[what] or 0
 end
 local function line(f, y, h, region)
     region:ClearAllPoints()
@@ -163,7 +195,12 @@ function S.New(parent, up)
     local f = CreateFrame("Frame", nil, parent)
     f:SetFrameLevel((parent:GetFrameLevel() or 0) + (up or 1))
     f:SetSize(S.WIDTH, 3)
-    f.level, f.name, f.right = words(f, "LEFT"), words(f, "LEFT"), words(f, "RIGHT")
+    f.level, f.name = words(f, "LEFT"), words(f, "LEFT")
+    f.right = words(f, "RIGHT")                                       -- the seconds of a cast
+    f.nums = { health = words(f, "RIGHT"), percent = words(f, "RIGHT", S.SMALL) }
+    f.nums.percent:SetTextColor(0.66, 0.66, 0.66)
+    f.share = words(f, "LEFT")                                        -- the threat, outside at the right
+    f.share:SetWidth(S.Column("share"))
     f.health = ns.ui.Bar(f, { area = "plates" })
     f.health:SetFrameLevel(f:GetFrameLevel() + 1)
     track(f.health, f.health)
@@ -174,6 +211,7 @@ function S.New(parent, up)
     f.bar = B.New(f, 1, true)
     f.bar:Hide()
     f.bar.away = true
+    f.share:SetPoint("LEFT", f.bar, "RIGHT", 3, 0)
     f.has, f.lay, f.wide = {}, {}, S.WIDTH
     S.Place(f)
     S.all[f] = true
@@ -194,11 +232,19 @@ ns:On("DISPLAY_SIZE_CHANGED", function() high = nil end)
 -- The words across the line, in the room they have now.
 local function placeWords(f)
     local y, casting = -f.lay.nameY, f.has.casting
-    local right = (casting or S.Numbers()) and S.RIGHT or 0
-    f.right:ClearAllPoints()
-    f.right:SetPoint("BOTTOMRIGHT", f, "TOPRIGHT", 0, y)
-    f.right:SetWidth(S.RIGHT)
-    f.right:SetShown(right > 0)
+    local _, what, share = S.Words(casting, S.Numbers(), f.target)
+    local right = S.Column(what)
+    f.what = what
+    for key, text in pairs(f.nums) do text:SetShown(key == what) end
+    f.right:SetShown(what == "secs")
+    f.share:SetShown(share)
+    local text = what == "secs" and f.right or f.nums[what]
+    if text then
+        text:ClearAllPoints()
+        text:SetPoint("BOTTOMRIGHT", f, "TOPRIGHT", 0, y)
+        text:SetWidth(right)
+        right = right + 2
+    end
     local left = 0
     if not casting and f.levelWords and f.levelWords ~= "" then
         left = (tonumber(A.Safe(f.level:GetStringWidth())) or 14) + 3
@@ -267,6 +313,23 @@ function S.Target(f, target)
     if f.target == target then return end
     f.target = target
     nameColor(f)
+    placeWords(f)
+    if not target then S.Write(f, nil) end
+    if f.tell then f.tell(f) end
+end
+-- Its health in numbers, in the place it has now. cur, max: the game's (they may be hidden). f.tell(f) is whoever draws
+-- the plate asked to say it again, when the place changed.
+function S.Health(f, unit, cur, max)
+    local what = f.what
+    local text = f.nums[what]
+    if not text then return end
+    if B.Hidden(cur) or B.Hidden(max) then f.told = nil
+    else
+        local now = what == "percent" and ns.numbers.Share(cur, max) or cur
+        if f.told == what and f.toldCur == now and (what == "percent" or f.toldMax == max) then return end
+        f.told, f.toldCur, f.toldMax = what, now, max
+    end
+    if what == "percent" then ns.numbers.Percent(text, unit, cur, max) else ns.numbers.Health(text, cur, max) end
 end
 function S.Color(f, c)
     if f.tone == c then return end
@@ -278,9 +341,8 @@ end
 function S.Threat(f, r)
     if not r then B.Off(f.bar) end
     set(f, "threat", r ~= nil)
-    if f.has.casting then return end    -- (the seconds are there)
     local v, key
-    if r and S.Numbers() then v, key = S.Share(r, B.Hidden) end
+    if r and f.target and S.Numbers() ~= "none" then v, key = S.Share(r, B.Hidden) end
     S.Write(f, v, key)
 end
 S.PLAIN = { 0.9, 0.9, 0.9 }          -- (a hidden share: whether it's close can't be told)
@@ -288,25 +350,25 @@ S.refused = nil      -- why the game wouldn't take a hidden share in a text (nil
 S.wrote = 0          -- hidden shares written
 function S.Write(f, v, key)
     if key == nil then
-        if f.wrote ~= nil then f.wrote = nil; f.right:SetText("") end
+        if f.wrote ~= nil then f.wrote = nil; f.share:SetText("") end
         return
     end
     if f.wroteKey ~= key or f.wrote == nil then
         f.wroteKey = key
         local c = B.COLORS[key] or S.PLAIN
-        f.right:SetTextColor(c[1], c[2], c[3])
+        f.share:SetTextColor(c[1], c[2], c[3])
     end
     if B.Hidden(v) then
         if S.refused then return end
-        local ok, err = B.Give(f.right.SetFormattedText, v, f.right, "%.0f%%", v)
-        if ok then S.wrote = S.wrote + 1 else S.refused = tostring(err); f.right:SetText("") end
+        local ok, err = B.Give(f.share.SetFormattedText, v, f.share, "%d%%", v)
+        if ok then S.wrote = S.wrote + 1 else S.refused = tostring(err); f.share:SetText("") end
         f.wrote = false
         return
     end
-    v = math.floor(v + 0.5)
+    v = math.floor(v)
     if f.wrote == v then return end
     f.wrote = v
-    f.right:SetFormattedText("%d%%", v)
+    f.share:SetFormattedText("%d%%", v)
 end
 
 -- Combo points: five short dashes as wide as the plate together.
@@ -423,7 +485,6 @@ function S.Cast(f, c)
     if not casts[f] then n = n + 1 end
     casts[f] = c
     c.readable = not (B.Hidden(c.start) or B.Hidden(c.finish)) and type(c.start) == "number" and type(c.finish) == "number"
-    f.wrote, f.wroteKey = nil, nil
     f.right:SetText("")
     f.right:SetTextColor(0.95, 0.95, 0.95)
     f.name:SetText(c.name)
@@ -453,6 +514,7 @@ function S.CastOver(f)
     set(f, "casting", false)
     nameColor(f)
     f.name:SetText(f.said)
+    if f.tell then f.tell(f) end        -- (its health has the place again)
 end
 function S.Casting(f) return casts[f] ~= nil end
 function S.CastLook(now)
@@ -478,14 +540,15 @@ function S.Again()
         S.Combo(f, nil)
         S.Place(f)
         if points then S.Combo(f, points, max, ready) end
-        if not S.Numbers() and not f.has.casting then S.Write(f, nil) end
+        if S.Numbers() == "none" then S.Write(f, nil) end
+        if f.tell then f.tell(f) end
     end
 end
 S.heard = {}
 function S.OnChange(fn) S.heard[#S.heard + 1] = fn end
 -- what: "size", "combo", "numbers"; Flow's own first choice is kept as none.
 function S.Choose(what, value)
-    if value == false or (what == "size" and value == S.SIZES[1].key) or (what == "combo" and value == S.LOOKS[1].key) then value = nil end
+    if value == S.Of(S.LISTS[what], nil).key then value = nil end
     ns.db.plateOwn[what] = value
     S.Again()
     for _, fn in ipairs(S.heard) do fn() end

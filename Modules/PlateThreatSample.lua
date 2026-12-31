@@ -14,10 +14,11 @@ local X = {}
 P.sample = X
 
 X.TITLE = "Flow Threat Bars"
-X.W, X.COL, X.ROW = 596, 290, 34
+X.W, X.COL, X.ROW = 664, 324, 34
 
 -- What each sample shows. back: the threat behind, as a share of a full track (nil: none); vals: the bars in front;
--- dots: combo points { how many, a finisher is ready }.
+-- dots: combo points { how many, a finisher is ready }; target: this one is your target (one in each column, and the ones
+-- with combo points: only your target has them). hp: its health, of how much.
 X.ROWS = {
     { mode = "hold", tank = true, back = 0.80, vals = { 20, 12 }, says = "Yours, well ahead." },
     { mode = "hold", tank = true, back = 0.15, vals = { 30 },     says = "Yours, barely hit yet." },
@@ -32,11 +33,17 @@ X.ROWS = {
     { mode = "loose", vals = {},                 says = "The tank hasn't touched it." },
     { mode = "onyou", back = 0.55, vals = { 60 }, says = "It's on you. Blue fills the red: the tank has it back." },
 }
+X.HP = { { 2010, 2010 }, { 1902, 2010 }, { 1249, 2010 }, { 12345, 45600 }, { 640, 1880 }, { 1880, 1880 },
+    { 1249, 2010 }, { 187, 2010 }, { 1500, 1920 }, { 123456, 456000 }, { 2010, 2010 }, { 95, 1880 } }
+for i, row in ipairs(X.ROWS) do
+    row.hp = X.HP[i]
+    row.target = row.dots ~= nil or i == 3 or i == 4 or i == 10
+end
 X.LINES = 6
 X.TOP = 1000
 X.CAST_SECS = 3
 
-X.NOTE = "Blue: the tank's threat, drawn to one scale on every enemy. In front: yours, or while you tank, the closest player's. Where the blue ends, the enemy turns. Combo points turn green when a finisher is ready. Without the tick above, the bar stands under the health bar of the game's own nameplates."
+X.NOTE = "Blue: the tank's threat, drawn to one scale on every enemy. In front: yours, or while you tank, the closest player's. Where the blue ends, the enemy turns. Combo points turn green when a finisher is ready. The brighter samples are your target, with its numbers. Without the tick above, the bar stands under the health bar of the game's own nameplates."
 
 -------------------------------------------------------------------------------
 -- What you can try: a line for each choice, then the ticks
@@ -60,18 +67,17 @@ X.CHOICES = {
       options = listed(S.SIZES, "How high health, threat and combo points are, in that order. Always whole pixels of your screen, never less than one.") },
     { key = "combo", label = "Combo points", get = function() return S.Look() end, set = function(k) S.Choose("combo", k) end,
       options = listed(S.LOOKS) },
+    { key = "numbers", label = "Numbers", get = function() return S.Numbers() end, set = function(k) S.Choose("numbers", k) end,
+      options = listed(S.NUMBERS) },
 }
 X.casting = false       -- the samples cast (only while the window is looked at)
 X.TICKS = {
-    { key = "casting", label = "Casting", width = 90, tip = "Shows every sample casting. Amber can be interrupted, grey can't.",
+    { key = "casting", label = "Casting", width = 90, tip = "Shows every sample casting. Amber can be interrupted, grey can't. The seconds left stand where its health was.",
       get = function() return X.casting end, set = function(on) X.casting = on end },
-    { key = "numbers", label = "Threat in numbers", width = 140,
-      tip = "The share of the threat at which the enemy turns, at the right of its name: yours, or while you tank the closest player's. Where the game hides several at once, none is written.",
-      get = function() return S.Numbers() end, set = function(on) S.Choose("numbers", on) end },
     { key = "use", label = "Use these nameplates", width = 300, words = "Use these nameplates (not checked in game yet)", tip = O.TIP,
       get = function() return ns.db.plateOwn.on == true end, set = function(on) O.Set(on) end },
 }
-X.CHOICE_H, X.CHOICE_X, X.CHOICE_W, X.TICK_H = 18, 100, 80, 24
+X.CHOICE_H, X.CHOICE_X, X.CHOICE_W, X.TICK_H = 18, 100, 96, 24
 function X.TicksAt() return ns.theme.TITLE_H + 6 + #X.CHOICES * X.CHOICE_H + 2 end
 function X.Top() return X.TicksAt() + X.TICK_H + 6 end                 -- where the samples' headings start
 
@@ -103,7 +109,7 @@ function X.Fill()
         local row = X.ROWS[i]
         if X.casting and not S.Casting(p) then castAgain(p) elseif not X.casting then S.CastOver(p) end
         local r = X.Made(row)
-        B.Paint(p.bar, r, true)
+        B.Paint(p.bar, r, row.target)
         S.Threat(p, r)
         if row.dots then S.Combo(p, row.dots[1], 5, row.dots[2]) end
     end
@@ -120,12 +126,14 @@ local function plate(f, i)
     S.Wide(p, math.max(90, math.min(140, O.Wide())))
     p:SetPoint("TOPLEFT", 14 + col * X.COL, -(X.Top() + 34 + line * X.ROW))
     S.Name(p, "Sample enemy", "")
-    S.Target(p, true)
+    p.tell = function(q) S.Health(q, nil, row.hp[1], row.hp[2]) end
+    S.Target(p, row.target)
+    p.tell(p)
     S.Color(p, S.HOSTILE)
-    p.health:SetMinMaxValues(0, 100); p.health:SetValue(70)
+    p.health:SetMinMaxValues(0, row.hp[2]); p.health:SetValue(row.hp[1])
     p.says = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    p.says:SetPoint("LEFT", p, "RIGHT", 8, 2)
-    p.says:SetWidth(X.COL - p.wide - 20)
+    p.says:SetPoint("LEFT", p, "RIGHT", 34, 2)        -- (past the threat in numbers)
+    p.says:SetWidth(X.COL - p.wide - 44)
     p.says:SetJustifyH("LEFT")
     p.says:SetText(row.says)
     return p

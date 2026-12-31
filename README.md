@@ -26,7 +26,8 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
 - **Button 1 stays while there's something to fight** (26.53.100, not checked in game yet): with an enemy targeted, auto attack on or in a fight, in every form. The auto-attack badge
   beside it can be clicked off and on, the swing line shows only when you're in reach, and the crossed swords in a fight are bigger.
-- **Flow's own slim nameplates** (26.53.99, not checked in game yet; off until you tick them): name, health, threat and combo points as thin lines without borders; a cast takes the name's line, with the seconds left.
+- **Flow's own slim nameplates** (26.53.99, numbers 26.53.101, not checked in game yet; off until you tick them): name, health, threat and combo points as thin lines without borders; a cast takes the name's line, with the seconds left.
+  Your target's health ("1.24K/2.01K") and threat in numbers, or none, or every enemy's health in percent.
   Try the sizes and looks in `/flow threat sample`, then "Use these nameplates".
 - **What am I aiming at?** (26.53.98, not checked in game yet): each craft has one aim, "Use what I carry", "Keep pace with my level", "Push to the cap" or "Not now", in every profession menu, on the buttons in
   Flow Professions and in the box under Flow Cooking and Flow First Aid; choose it in one and all show it. "Buy what's missing at the auction house" is a tick beside it.
@@ -1491,7 +1492,8 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   `/flow threat sample` to see each picture, `/flow threat badge` for a small number at the side instead.
 - **Flow's own slim nameplates** (not checked in game yet; off at first): each enemy as a few thin lines: name, health, threat, and
   your combo points on your target. While it casts, the spell's name takes the name's line with the seconds left: amber
-  you can interrupt, grey you can't. Three sizes, combo points as dashes or dots, the threat in numbers if you like.
+  you can interrupt, grey you can't. Three sizes, combo points as dashes or dots. Numbers (26.53.101) for none, your target or all
+  enemies: your target's health at the end of its name's line ("1.24K/2.01K") and its threat beside the threat bar; "all" adds the others' health in percent.
   Your debuffs and all marks stay the game's; players, friends and special bosses keep the game's nameplates.
   Try them in `/flow threat sample`; `/flow plates on|off`, or Flow Settings, On your screen.
 - **How many you have**: every item's tooltip says how many you have, split between your bags

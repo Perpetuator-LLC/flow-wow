@@ -167,14 +167,10 @@ function UF.EventsFor(unit, auras)
     return out
 end
 
--- 1234 -> "1.2k", 2000 -> "2k" (0.35.987: no ".0"), 25000 -> "25k", 1500000 -> "1.5m"; nil for a number the game hides.
+-- 1234 -> "1.23K", 2000 -> "2K" (0.35.987: no ".0"), 25000 -> "25K", 1500000 -> "1.5M" (Numbers.lua); nil for a number the game hides.
 function UF.Short(n)
     if not finite(n) then return nil end
-    n = math.floor(n + 0.5)
-    if n >= 1000000 then return (string.format("%.1fm", n / 1000000):gsub("%.0m$", "m")) end
-    if n >= 10000 then return string.format("%.0fk", n / 1000) end
-    if n >= 1000 then return (string.format("%.1fk", n / 1000):gsub("%.0k$", "k")) end
-    return tostring(n)
+    return ns.numbers.Short(n)
 end
 
 -- How full: 0 to 1, or nil when either number isn't readable.
@@ -191,13 +187,12 @@ function UF.StateText(dead, ghost, offline)
     return nil
 end
 
--- The words on the bar: the state if there is one, else per mode "1.2k / 3.4k", "36%", "1.2k" or nothing.
+-- The words on the bar: the state if there is one, else per mode "1.24K / 3.41K", "36%", "1.24K" or nothing.
 function UF.HealthText(cur, max, mode, state)
     if state then return state end
     if mode == "none" then return nil end
-    local f = UF.Frac(cur, max)
-    if not f then return nil end
-    if mode == "percent" then return string.format("%d%%", math.floor(f * 100 + 0.5)) end
+    if not UF.Frac(cur, max) then return nil end
+    if mode == "percent" then return string.format("%d%%", ns.numbers.Share(cur, max)) end
     if mode == "current" then return UF.Short(cur) end
     return UF.Short(cur) .. " / " .. UF.Short(max)
 end
@@ -427,7 +422,8 @@ local function updateHealth(f)
         f.hpText:SetText("")
         return
     end
-    local cur, max = fillBar(bar, UnitHealth(unit), UnitHealthMax(unit))
+    local rawCur, rawMax = UnitHealth(unit), UnitHealthMax(unit)
+    local cur, max = fillBar(bar, rawCur, rawMax)
     local r, g, b = colorFor(unit)
     bar:SetStatusBarColor(r, g, b)
     local level = UnitLevel and safe(UnitLevel(unit)) or nil
@@ -443,7 +439,14 @@ local function updateHealth(f)
     local ghost = safe(UnitIsGhost and UnitIsGhost(unit)) == true
     local offline = safe(UnitIsConnected and UnitIsConnected(unit)) == false
     local mode = f.compact and (UF.TextMode() == "none" and "none" or "percent") or UF.TextMode()
-    f.hpText:SetText(UF.HealthText(cur, max, mode, UF.StateText(dead, ghost, offline)) or "")
+    local state = UF.StateText(dead, ghost, offline)
+    if not state and mode ~= "none" and (cur == nil or max == nil) then
+        -- (26.53.101) Hidden: the game writes them itself (Numbers.lua), or there's nothing.
+        if mode == "percent" then ns.numbers.Percent(f.hpText, unit, rawCur, rawMax)
+        else ns.numbers.Health(f.hpText, rawCur, mode ~= "current" and rawMax or nil, " / ") end
+        return
+    end
+    f.hpText:SetText(UF.HealthText(cur, max, mode, state) or "")
 end
 
 local function updatePower(f)

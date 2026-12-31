@@ -3,7 +3,7 @@ The CurseForge project description for Flow (unfettered), project 1790624. Every
 line of dashes is pasted into the site by the maintainer: authors.curseforge.com, the project,
 Description, editor set to Markdown (docs/PUBLISHING.md). Keep it short enough to read on the
 page: a new feature goes at the top of "New lately" and an old line drops off its end;
-docs/FEATURES.md is the full index and README.md tells each at length. Last matched to 26.53.99.
+docs/FEATURES.md is the full index and README.md tells each at length. Last matched to 26.53.101.
 -->
 
 ----------------------------------------------------------------------------------------------
@@ -26,7 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
-- **Very slim nameplates:** each enemy as a few thin lines, health, threat and your combo points, with a cast's name and seconds in the name's own line. Off until you tick them; try sizes and looks first with `/flow threat sample` (not checked in game yet).
+- **Very slim nameplates:** each enemy as a few thin lines, health, threat and your combo points, with a cast's name and seconds in the name's own line and your target's health as "1.24K/2.01K". Off until you tick them; try sizes and looks first with `/flow threat sample` (not checked in game yet).
 - **Where should I fish?** Focus on Fishing and Flow names the best place to level and the best for the catch, each with its reason: how far, how many fish get away, what an hour brings. A lure is on the way only when it saves you missed catches (not checked in game yet).
 - **A shorter professions menu:** ticks that say what they do, "Keep herbs for Alchemy", an aim for each craft ("Use what I carry", "Keep pace with my level", "Push to the cap"), a tick to buy what's missing, and "Focus on Fishing" to make your route one profession (not checked in game yet).
 - **Who sent me this?** An item's tooltip says how you got it: sent by a friend, back from the auction house unsold, looted from what, a quest's, a vendor's or a trade, and how long ago. Hold Ctrl for cloth, herbs and the like (not checked in game yet).
