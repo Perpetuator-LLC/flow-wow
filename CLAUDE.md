@@ -253,6 +253,7 @@ If anything is there, fix it before other work, even if nobody mentioned it:
    the Flow key (0.35.102). Stand in for Flow's own functions or pass values in; lint refuses it.
    **The game's own action buttons blocked** (`MultiBar...:SetAttribute()`): the log says who, not what. Read "action buttons" under
    "--- problems" (26.53.67, `Modules/BarTaint.lua`): when a button's field was touched, what ran just before, and all of it at the block.
+   The "help tip" lines there come first (26.53.79, `Modules/HelpTips.lua`): one an add-on put up marks the bars at each change of form for as long as it's up.
 4. Add a test (see "taint:" tests in `Modules/Tests.lua`, which use `issecurevariable`).
 5. If you can't tell the root cause from the log and taint.log, ask the player what they clicked.
    Don't guess-fix.

@@ -512,6 +512,7 @@ list to walk through.
 
 ## Settings, set-up and your screen
 
+- **26.53.79** An add-on's minimap button (or a part of the game's screen) that Flow hides stays in sight while a yellow hint hangs from it, so you can click the hint away (not checked in game yet). *The add-on buttons' item on Flow Top Bar: "Hide them on the minimap"*
 - **26.52.111** Every Flow piece lines up with every other while you move it (edges and middles, a small gap where two meet), and settles exactly in line whatever its size (not checked in game). *Flow Edit Mode: drag one near another; off: Flow Settings, "Alignment lines while you move Flow's buttons or arrow"*
 - **26.52.111** Where the icons stand: Flow Buffs' left, center or right and top, middle or bottom of their room; Flow Cooldowns from the first icon or centered (not checked in game). *Right-click a buff: "Icons across", "Icons up and down"; right-click a cooldown icon: "Line up"*
 - **26.53.60** The auction house mark in your bags, Flow Auctions' Sell list, Flow Seller and the route's count go by one answer: what the list wouldn't take is a vendor's, and says why; "bought to resell" only for a real resale (not checked in game yet). *Point at the item in your bags; `/flow auctions`*
@@ -604,6 +605,7 @@ list to walk through.
 - **26.51.41** "--- auction house actions": each buy press, look-up, price and payment with its time, the scans' times and the game's errors, the last three sessions; a buy loop, a stale buy row, a slow scan or an error after a press goes on the problems list. *`/flow buylog`; `tools\read-diag.ps1`*
 - **26.51.6** "--- settings cog": what the last cog asked the game for (the sub-page, its ID), what opened, and the scroll it wanted and got. *`tools\read-diag.ps1`*
 
+- **26.53.79** Which yellow hints are up, on what and whether they can be seen, and whether Questie's was clicked away; Flow says once how to be rid of it when it blocked your bars. *`/flow problems`, under "action buttons"*
 - **26.53.67** Who touched the game's action buttons, when, and what had just run; at a blocked action, all of it as it stood. *`/flow problems`, or `tools\read-diag.ps1`, "--- problems"*
 - **26.53.63** What the word several mobs share found when Flow Look's key asked for it: how often one looked for, how often another and which. *`tools\read-diag.ps1`, "--- look"*
 - **26.53.59** Whether a mark Flow Look's key asked for was on the mob a second later, for your target and by nameplate, and at each press that cast nothing. *`tools\read-diag.ps1`, "--- look"*

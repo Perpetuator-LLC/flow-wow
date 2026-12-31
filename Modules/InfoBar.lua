@@ -2024,7 +2024,7 @@ function IB.AddonRows()
     if #list == 0 then rows[#rows + 1] = { text = "None of your other add-ons has a minimap button", disabled = true } end
     rows[#rows + 1] = { sep = true }
     rows[#rows + 1] = { kind = "hideAddonButtons", text = "Hide them on the minimap", stay = true,
-        checked = IB.HideAddonButtonsOn(), tip = "See-through and not clickable there; here they still work. " .. IB.NOT_CHECKED,
+        checked = IB.HideAddonButtonsOn(), tip = "See-through and not clickable there; here they still work. One with a yellow hint on it stays until you've clicked the hint away. " .. IB.NOT_CHECKED,
         refresh = function(it) it.checked = IB.HideAddonButtonsOn() end,
         func = function()
             db().infoBarHideAddonButtons = (not IB.HideAddonButtonsOn()) or nil

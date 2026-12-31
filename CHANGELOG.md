@@ -1,5 +1,12 @@
 # Changelog
 
+## 26.53.79
+
+Not checked in game yet:
+
+- **Flow Top Bar no longer hides another add-on's hint.** With "Hide them on the minimap" ticked, Questie's minimap button went see-through, and so did its "The Journey has been rebuilt!" hint, so you couldn't see it to click "Got it". A hint left up like that can block your action and stance bars in fights. A button with a yellow hint on it now stays in sight until you've clicked the hint away, then it hides again. The same goes for the game's bag buttons, XP bars, minimap and unit frames where Flow hides them.
+- **If your bars were blocked because of Questie's hint, Flow tells you once what to do**: out of a fight type `/questie journey`, close that window, then `/reload`.
+
 ## 26.53.78
 
 Not checked in game yet:

@@ -29,6 +29,12 @@ local _, ns = ...
 -- border and count and leaves the button's own alpha at 1, so its frame was never see-through. Every call here
 -- now goes to the widget's own method (native, below), whatever a frame's mixin named the same. And only what is
 -- drawn is a problem: a frame at 1 inside one at 0 is one nobody sees.
+--
+-- (26.53.79) What one of the game's yellow help tips hangs from stays in sight till the tip is gone, whoever's tip it is, and
+-- goes then (HelpTips.lua). A tip is a child of what it hangs from, so it went see-through with it: Questie's "Got it", on its
+-- minimap button, couldn't be seen, and a tip like that left up blocks the game's bars in fights. Why not Hide() on the
+-- button, so that Questie puts its hint on the world map instead: hiding it closes a tip that's there, in Flow's name, and that
+-- lays Flow's own mark on the game's list of tips. Nor is a tip itself ever touched, its mouse included.
 -------------------------------------------------------------------------------
 local F = {}
 ns.fade = F
@@ -82,9 +88,10 @@ end
 
 -- One keeper. world: how it reaches the game, so a test can hand it frames of its own:
 --   get(name) -> frame; fight() -> bool; hook(frame, fn): fn(frame, alpha) after each SetAlpha;
---   note(name, why): a frame that should be away has been showing; who() -> what called (words), if it can tell.
+--   note(name, why): a frame that should be away has been showing; who() -> what called (words), if it can tell;
+--   held(stays) -> the set of frames a help tip hangs from, or nil (stays: frames that stay in sight by themselves).
 function F.New(world)
-    local K = { askers = {}, changed = {}, kept = {}, waiting = false }
+    local K = { askers = {}, changed = {}, kept = {}, spared = {}, waiting = false }
     local askers, changed, kept = K.askers, K.changed, K.kept
     local hooked, listened = setmetatable({}, { __mode = "k" }), setmetatable({}, { __mode = "k" })
     local own = false      -- Flow's own SetAlpha is running
@@ -248,9 +255,22 @@ function F.New(world)
         end
         for n in pairs(changed) do names[n] = true end
         for n in pairs(kept) do keeps[n] = true end
+        local held
+        if world.held and next(names) then
+            local stays = {}
+            for n in pairs(keeps) do
+                local fr = F.Wanted(askers, n, "keep") and not F.Wanted(askers, n) and frameOf(n)
+                if fr then stays[fr] = true end
+            end
+            held = world.held(stays)
+        end
+        K.spared = {}
         for n in pairs(names) do
             local fr = frameOf(n)
-            local step = F.Step(F.Wanted(askers, n), changed[n] ~= nil)
+            local want = F.Wanted(askers, n)
+            local stands = changed[n] and changed[n].frame or fr
+            if want and held and stands and held[stands] then want, K.spared[n] = false, true end
+            local step = F.Step(want, changed[n] ~= nil)
             if step == "restore" then restore(n) elseif step == "fade" and fr then fade(n, fr) end
         end
         local roots, skip = {}, {}
@@ -328,6 +348,14 @@ function F.New(world)
         return out
     end
 
+    -- The frames asked away that are left in sight, a help tip hanging from them.
+    function K.Spared()
+        local out = {}
+        for n in pairs(K.spared) do out[#out + 1] = n end
+        table.sort(out)
+        return out
+    end
+
     -- How one frame stands, in words: for the diagnostics. "PlayerFrame: alpha 0.00, mouse off, hidden by Flow
     -- (9 parts), put back by the game 2 times".
     function K.Say(name)
@@ -348,6 +376,8 @@ function F.New(world)
                 rec.deaf and ", its alpha doesn't follow SetAlpha" or "", rec.noted and ", KEEPS SHOWING" or "")
         elseif keep then
             out[#out + 1] = "kept by Flow, though the frame it sits in is hidden"
+        elseif K.spared[name] then
+            out[#out + 1] = "left in sight: a help tip hangs from it"
         else
             out[#out + 1] = "left alone"
         end
@@ -367,11 +397,15 @@ local real = F.New({
     fight = function() return InCombatLockdown() and true or false end,
     hook = function(frame, fn) hooksecurefunc(frame, "SetAlpha", fn) end,
     who = function() return debugstack and F.Caller(debugstack(2)) or nil end,
+    held = function(stays)
+        local tips = ns.helpTips.Now()
+        return tips and #tips > 0 and ns.helpTips.Held(tips, stays) or nil
+    end,
     note = function(name, why)
         if ns.problems then ns.problems.Note("game frame", name, "should be out of sight while Flow stands in for it, and kept showing: " .. why) end
     end,
 })
-F.Changed, F.Say = real.Changed, real.Say
+F.Changed, F.Say, F.Spared = real.Changed, real.Say, real.Spared
 
 -- The timer runs only while something is faded.
 local ticker

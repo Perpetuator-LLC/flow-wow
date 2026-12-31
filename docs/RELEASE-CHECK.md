@@ -27,7 +27,12 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.78; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.79; unchecked)
+- [ ] (26.53.79) With "Hide them on the minimap" ticked (the add-on buttons' item on Flow Top Bar) and Questie's hint never clicked away, `/reload` and wait for Questie to load. **See:** Questie's minimap button and its
+  "The Journey has been rebuilt!" hint come in sight; the other add-ons' buttons stay hidden. Click "Got it". **See:** both are gone within a second or two. **(unchecked)**
+- [ ] (26.53.79) Then `/reload` again and change form in a few fights. **See:** the stance and action bars follow, and "Blocked actions" has nothing new with Questie blamed. This is what says whether the hint was the whole cause. **(unchecked)**
+- [ ] (26.53.79) If the bars are blocked in a fight before the hint is clicked away. **See:** after the fight, once, a chat line that names `/questie journey` and `/reload`. **(unchecked)**
+- [ ] (26.53.79) `/flow problems`. **See:** under "action buttons" a line for the help tips: what they hang from, how they're drawn, and "Questie's hint about its Journey: put away" after you clicked it. **(unchecked)**
 - [ ] (26.53.78) `/flow trades` after the first `/reload`. **See:** at the end "returns counted again at later visits ... taken out" with a number (42 on the character this was found on) and of what. `/reload` again. **See:** the same number, nothing more gone. Then, with
   one of those things in your bags, Flow Auctions. **See:** it can be posted again if its price is worth it, not "didn't sell at auction". **(unchecked)**
 - [ ] (26.53.77) At an auction house, Flow Auctions, Sell, with a long name in the list. **See:** more of the name than before between its icon and the Ladder button, beside the total. Then Buy, Market and Gold. **See:** each fills the wider window, nothing cut off or
