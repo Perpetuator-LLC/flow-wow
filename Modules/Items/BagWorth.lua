@@ -34,6 +34,24 @@ W.PERF = "bags: what they'd bring"
 -------------------------------------------------------------------------------
 -- Pure: the sum
 -------------------------------------------------------------------------------
+-- (26.53.82) One row, all of it. r: as D.Inventory's; copper: P.AllowCopper's; rowOf: P.RowOf. -> copper (nil: it doesn't go, or
+-- no price is known yet), whether by the auction house, how many of it, whether it's a price Flow Auctions asks, whether it
+-- waits for one. The sum below, and what costs least to drop (BagRoom.lua), go by this one answer.
+function W.Brings(r, cut, copper, rowOf)
+    local P = ns.posting
+    local n, sell = r.count or 1, math.max(0, tonumber(r.sell) or 0)
+    if r.action == "sell" then return sell * n, false, n end
+    if r.action ~= "ah" then return nil end
+    local ok, row, thin, wait
+    if not (r.bound or P.CantList(r, copper)) then ok, row, thin, wait = pcall(rowOf or P.RowOf, r, cut) end
+    if ok and (wait or (row and row.noPrice)) then return nil, false, n, false, true end
+    if ok and row then return P.WorthOf(row, cut, P.UsualOf(r, cut)), true, row.have or n, true end
+    if ok and thin and thin.elsewhere then   -- (26.53.73: at the neutral house, and for your own side's)
+        return math.max(thin.each * (1 - ns.houseFees.Cut(ns.houseFees.Own())), sell) * thin.have, true, thin.have
+    end
+    n = thin and thin.have or n
+    return sell * n, false, n   -- (the list leaves it out, or can't take it: a vendor's)
+end
 -- rows: D.Inventory's. o: { cut, now, copper (P.AllowCopper), row (P.RowOf), breathe, unsure (slots with no verdict yet) }
 -- -> { ah, vendor, total (copper), wait (things not counted: no price yet), top = { { name, n, v, ah } } dearest first,
 --      oldest, newest (when the prices were seen), old (copper that goes by old ones), cut, unsure }
@@ -44,25 +62,12 @@ function W.Sum(rows, o)
     local s = { ah = 0, vendor = 0, wait = 0, old = 0, top = {}, cut = cut, unsure = o.unsure or 0 }
     for _, r in ipairs(rows or {}) do
         if o.breathe then o.breathe() end
-        local n, sell = r.count or 1, math.max(0, tonumber(r.sell) or 0)
-        local v, ah
-        if r.action == "sell" then v = sell * n
-        elseif r.action == "ah" then
-            local ok, row, thin, wait
-            if not (r.bound or P.CantList(r, o.copper)) then ok, row, thin, wait = pcall(rowOf, r, cut) end
-            if ok and (wait or (row and row.noPrice)) then s.wait = s.wait + 1
-            elseif ok and row then
-                n, ah = row.have or n, true
-                v = P.WorthOf(row, cut, P.UsualOf(r, cut))
-                local at = tonumber(r.ahAt)
-                if at then
-                    s.oldest, s.newest = math.min(s.oldest or at, at), math.max(s.newest or at, at)
-                    if now - at > W.OLD then s.old = s.old + v end
-                end
-            elseif ok and thin and thin.elsewhere then   -- (26.53.73: at the neutral house, and for your own side's)
-                n, ah = thin.have, true
-                v = math.max(thin.each * (1 - ns.houseFees.Cut(ns.houseFees.Own())), sell) * n
-            else v = sell * (thin and thin.have or n) end   -- (the list leaves it out, or can't take it: a vendor's)
+        local v, ah, n, asked, wait = W.Brings(r, cut, o.copper, rowOf)
+        if wait then s.wait = s.wait + 1 end
+        local at = asked and v and tonumber(r.ahAt)
+        if at then
+            s.oldest, s.newest = math.min(s.oldest or at, at), math.max(s.newest or at, at)
+            if now - at > W.OLD then s.old = s.old + v end
         end
         if v and v > 0 then
             v = math.floor(v + 0.5)

@@ -1,5 +1,14 @@
 # Changelog
 
+## 26.53.82
+
+Not checked in game yet:
+
+- **Bags nearly full? A small amber x marks what costs you least to throw away.** With four slots free or fewer it stands on every stack worth 10 silver or less in all, of what Flow would sell or auction anyway. The cheapest is a big X in an amber box: drop that one first. Point at one for what the whole stack is worth. A stack of 20 at 10 silver each is 2 gold, so it's never marked.
+- It never marks quest items, what Flow or you keep, what's in a gear set, soulbound gear that's still an upgrade, or anything whose price Flow doesn't know. A red X still means "destroy it", and stands alone. Flow throws nothing away by itself.
+- The line in Flow Improvements names the same stacks, so nothing worth more than 10 silver is on it any more (it was a gold). It counts the auction house's cut, and one hopeful listing no longer makes junk look dear.
+- Free slots in a quiver, a herb bag or another special bag no longer count as room for what drops.
+
 ## 26.53.81
 
 Not checked in game yet:

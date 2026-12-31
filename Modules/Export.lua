@@ -91,16 +91,8 @@ local function spot(fields, pt)
     fields[#fields + 1] = { "wy", wy }
 end
 
-function X.BagsFree()
-    local free = 0
-    local get = (C_Container and C_Container.GetContainerNumFreeSlots) or GetContainerNumFreeSlots
-    if not get then return nil end
-    for bag = 0, 4 do
-        local ok, n = pcall(get, bag)
-        if ok and type(n) == "number" then free = free + n end
-    end
-    return free
-end
+-- (26.53.82: only bags that take anything, as Flow Top Bar counts: a quiver's or a herb bag's free slots take no drop.)
+function X.BagsFree() return ns.lootRoom.Free(true) end
 
 -- Every line of the export, as it is right now.
 function X.Lines()

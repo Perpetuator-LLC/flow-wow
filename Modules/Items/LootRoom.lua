@@ -101,18 +101,22 @@ end
 -- Free slots in your bags. ordinary = true (Flow Top Bar): only bags that take anything
 -- (a quiver, a soul bag or a herb bag has a family and is left out; one the game won't
 -- say the family of is counted, as before).
+local function freeIn() return C_Container and C_Container.GetContainerNumFreeSlots or GetContainerNumFreeSlots end
+-- One bag: its free slots (nil: not known), and whether it takes only some things.
+function R.FreeIn(bag)
+    local ok, free, family = pcall(freeIn(), bag)
+    free = ok and ns.api.Safe(free) or nil
+    family = ok and ns.api.Safe(family) or nil
+    return type(free) == "number" and free or nil, type(family) == "number" and family ~= 0
+end
 function R.Free(ordinary)
-    local get = C_Container and C_Container.GetContainerNumFreeSlots or GetContainerNumFreeSlots
-    if not get then return nil end
-    local n = 0
+    local n, read = 0, false
     for bag = 0, (NUM_BAG_SLOTS or 4) do
-        local ok, free, family = pcall(get, bag)
-        free = ok and ns.api.Safe(free) or nil
-        family = ok and ns.api.Safe(family) or nil
-        local special = ordinary and type(family) == "number" and family ~= 0
-        if type(free) == "number" and not special then n = n + free end
+        local free, special = R.FreeIn(bag)
+        read = read or free ~= nil
+        if free and not (ordinary and special) then n = n + free end
     end
-    return n
+    return (read or freeIn()) and n or nil
 end
 
 -- What's in your bags, as R.Cheapest wants it.

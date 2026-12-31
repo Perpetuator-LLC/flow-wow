@@ -384,6 +384,7 @@ list to walk through.
 
 ## Bags, vendors and the bank
 
+- **26.53.82** Bags nearly full (4 slots free or fewer): an amber x on each stack worth 10 silver or less in all that Flow would sell or auction anyway, the cheapest in an amber box; Flow Improvements names the same ones (not checked in game yet). *Your bags; point at one for its worth; `/flow bagroom`*
 - **26.53.76** Flow Banker's Withdraw shows your bank as a grid like Deposit's: green comes out, grey stays, a click switches one, and it's one choice for both; each button says how many stacks go now, or why none. The Summary has Deposit, Withdraw and Move all (not checked in game yet). *At a bank, Flow Banker; `/flow banker withdraw`*
 - **26.53.76** What you chose to sell or keep is a page of its own, with what Flow sells from your bags; click a thing in the Flow Seller to keep it (not checked in game yet). *Flow Seller, Overrides; the Flow menu, Windows, Seller overrides; `/flow banker sell`*
 - **26.53.70** Your bags keep nothing for a quest your route won't send you to: too high for your Quest levels setting, low-level with that tick off, or one you took off your route. Only what has a price and isn't soulbound goes (not checked in game yet). *Point at the item: the reason names the quest; Flow menu, Quest levels*

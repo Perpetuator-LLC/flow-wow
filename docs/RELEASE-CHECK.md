@@ -27,7 +27,12 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.81; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.82; unchecked)
+- [ ] (26.53.82) Fill your bags to 4 free slots, out of a fight. **See:** within a few seconds a small amber x beside the coin or the auctioneer's mark on cheap stacks, one of them a big X in an amber box; both marks can be read. With something marked with the red X in your bags there's
+  no box, and the red X stands alone. **(unchecked)**
+- [ ] (26.53.82) Point at the boxed one, then at another. **See:** "Worth 7s in all: drop this first if you need the room", and "it can go if you need the room". Nothing you keep, no quest item and no stack worth more than 10 silver has one; your food and drink don't. **(unchecked)**
+- [ ] (26.53.82) Drop or sell until 5 slots are free. **See:** every amber x goes. Loot to 4 free in a fight. **See:** they come after it, not during it. **(unchecked)**
+- [ ] (26.53.82) `/flow bagroom` and Flow Improvements with 4 free or fewer. **See:** the same stacks in the same order as the marks. **(unchecked)**
 - [ ] (26.53.81) Go into a dungeon. **See:** in the arrow's place, after a few seconds, five short lines: the place, "Bosses: none of 8 beaten yet", your quests here done of how many, what's still yours, the next boss; and "What's next?" under them. Point at it.
   **See:** everything still yours, each on a line. **(unchecked)**
 - [ ] (26.53.81) Kill things for a quest there. **See:** its count changes in the panel and the Flow Tracker a second or two after each fight, never during one. Beat a boss. **See:** the same way, one more beaten and its name, and the next one. The panel's size and its button

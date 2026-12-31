@@ -3,7 +3,7 @@ The CurseForge project description for Flow (unfettered), project 1790624. Every
 line of dashes is pasted into the site by the maintainer: authors.curseforge.com, the project,
 Description, editor set to Markdown (docs/PUBLISHING.md). Keep it short enough to read on the
 page: a new feature goes at the top of "New lately" and an old line drops off its end;
-docs/FEATURES.md is the full index and README.md tells each at length. Last matched to 26.53.76.
+docs/FEATURES.md is the full index and README.md tells each at length. Last matched to 26.53.82.
 -->
 
 ----------------------------------------------------------------------------------------------
@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **What to drop when your bags are nearly full:** with four slots free or fewer, a small amber x marks each stack worth 10 silver or less that Flow would sell anyway, and an X in an amber box the cheapest. Point at one for its worth. Flow throws nothing away by itself (not checked in game yet).
 - **Withdraw is your bank, as a grid:** in Flow Banker, green comes out and grey stays; click a thing to switch it, and the button says how many stacks it takes. What you take out isn't put back by the next Deposit. What you chose to sell or keep has a page of its own, behind the Flow Seller's Overrides button (not checked in game yet).
 - **What posting costs, before you post:** point at a Post button in Flow Auctions for the total, what reaches you after the cut, and the deposit with how much of it comes back. Neutral auction houses have fees of their own, and what you have up there is shown from home (not checked in game yet).
 - **Your professions on Flow Top Bar:** each with its icon and level, and what your gear, food or a lure adds beside it. Click one to open it, again to close it; orange means there's a next rank to train (not checked in game yet).
@@ -106,8 +107,6 @@ each marked "not checked in game yet": reports are very welcome.
 - **Quests beside you first, and why one isn't on your route:** quests right where you stand go before a step a long way off when leaving them would mean walking back; open a quest Flow left off and one line says why and what changes it; a zone you tick has its quests on the route within seconds (not checked in game yet).
 - **Professions mode:** tick Fishing, any other professions or all of them, and your whole route is raising them, with no quests until you stop it: the nearest water your skill can fish, the trainer when you can train, what to gather and make (not checked in game yet).
 - **What a buff does, when you point at it:** Flow Buffs and the buffs and debuffs on Flow Unit Frames show the game's own tooltip, with the time left counting down (not checked in game yet).
-- **Flow Buffs, your way:** right-click a buff for how many to show, a list or icons in rows, icons per row, the width, the icon size, which way it grows, your debuffs with your buffs or apart, and sort by time left; it changes at once, in a fight too (not checked in game yet).
-  or buy, and a quiet bag reminder on your route (not checked in game yet).
 
 The full list, with where to click: [every feature](https://github.com/Perpetuator-LLC/flow-wow/blob/main/docs/FEATURES.md).
 

@@ -77,6 +77,9 @@ B.CORNER = {
     -- (0.35.432: up and out over the corner, as the left one is, and a little further: it sat
     -- inside the border and covered more of the item's own picture.)
     kind   = { point = "TOPRIGHT", x = 3, y = 3 },     -- what it is
+    -- (26.53.82) That it could go when the bags are nearly full (BagRoom.lua): beside the coin or the auctioneer's mark,
+    -- which every such thing has, so both are read.
+    drop   = { point = "TOPLEFT", x = 13, y = 3 },
 }
 
 -- The marks, by their order (built once: every registration is made as the
@@ -296,6 +299,21 @@ local function marks(button)
     return m
 end
 
+-- Each corner's mark for this thing, the others hidden. m: marks(button)'s
+function B.ShowMarks(m, ctx)
+    local list = B.MarkList()
+    local pick = B.PickMarks(list, ctx)
+    for _, e in ipairs(list) do
+        local r = m.marks[e.key]
+        if r then
+            local on = pick[e.group] == e.key
+            if on and e.def.paint then pcall(e.def.paint, r, ctx) end
+            r:SetShown(on)
+        end
+    end
+end
+B._Marks = marks   -- (tests)
+
 local function clear(button)
     local m = button.flowMarks
     if not m then return end
@@ -334,19 +352,11 @@ local function paint(button, bag, slot, inBank)
     local id = tonumber(link:match("item:(%d+)"))
     local focusItem = B.FocusItem()
     if inBank then v = B.BankVerdict(v, B.bankOut and B.bankOut[id] or nil, B.bankOutWhy and B.bankOutWhy[id] or nil) end
-    local ctx = { v = v, id = id, focus = id ~= nil and id == focusItem }
+    m.bag, m.slot = not inBank and bag or nil, not inBank and slot or nil   -- (26.53.82: which stack the button shows, for the tooltip)
+    local ctx = { v = v, id = id, focus = id ~= nil and id == focusItem, bag = m.bag, slot = m.slot }
     -- (The "goes to the bank" mark is for your bags: a thing in the bank is there already.)
     ctx.bank = (not inBank) and v.action == "keep" and B.ToBank(id, B.bankSet, focusItem)
-    local list = B.MarkList()
-    local pick = B.PickMarks(list, ctx)
-    for _, e in ipairs(list) do
-        local r = m.marks[e.key]
-        if r then
-            local on = pick[e.group] == e.key
-            if on and e.def.paint then pcall(e.def.paint, r, ctx) end
-            r:SetShown(on)
-        end
-    end
+    B.ShowMarks(m, ctx)
     -- (26.52.126) The arrows go by what a click on each spec's set icon does: green goes on, yellow waits (KeepSets.lua).
     local g = v.item.gear
     if g and g.canUse then m.specs:Set(g.diffs, not inBank and ns.keepSets.MarkStates(g.diffs, bag .. ":" .. slot, id) or nil) else m.specs:Hide() end
@@ -370,16 +380,7 @@ function B.PaintId(button, id, inBank, toBank)
     end
     local m = marks(button)
     local ctx = { v = v, id = id, focus = id == B.FocusItem(), bank = (not inBank) and toBank == true }
-    local list = B.MarkList()
-    local pick = B.PickMarks(list, ctx)
-    for _, e in ipairs(list) do
-        local r = m.marks[e.key]
-        if r then
-            local on = pick[e.group] == e.key
-            if on and e.def.paint then pcall(e.def.paint, r, ctx) end
-            r:SetShown(on)
-        end
-    end
+    B.ShowMarks(m, ctx)
     local g = v.item and v.item.gear
     if g and g.canUse then m.specs:Set(g.diffs, not inBank and ns.keepSets.MarkStates(g.diffs, nil, id) or nil) else m.specs:Hide() end
     return true
@@ -658,6 +659,21 @@ local refreshBankSlots = ns.perf.Wrap(B.PERF, function()
     drain()
     mark("slots, a few each frame")
 end)
+-- (26.53.82) A mark changed and no bag did: your bags' slots once more, if any shows (they're painted as a bag opens).
+-- (Queued whatever is still waiting: those painted before it changed are painted again.)
+local slotsCost = { cost = 0 }
+local slotsAgain = ns.perf.Wrap(B.PERF, function()
+    local mark = ns.perf.Marker(B.PERF)
+    mark()
+    eachButton(queueSlot)
+    drain()
+    mark("slots, a few each frame")
+end)
+function B.SlotsAgain()
+    if not B.AnyBagShown() then return false end
+    ns.turns.Due(slotsAgain, slotsCost)
+    return true
+end
 local drainSlots = ns.perf.Wrap(B.PERF, function()
     local mark = ns.perf.Marker(B.PERF)
     mark()
@@ -759,7 +775,8 @@ ns.commands.bags = function(arg)
         ns:Print("bag icons " .. arg)
     else
         ns:Print("/flow bags on|off. Top left, what Flow will do with it: (o) your current step uses it, the bank icon (goes into your bank at your next visit), "
-            .. "the gold coin (sell), the auctioneer's mark (auction house), DE (disenchant). Top right, what it is: a quest item's !, a profession's icon. "
+            .. "the gold coin (sell), the auctioneer's mark (auction house), DE (disenchant), a red X (nothing uses it: destroy it). "
+            .. "With 4 free slots or fewer an amber x beside the coin or the auctioneer's mark: worth 10 silver or less, it could go; the one in a box first. Top right, what it is: a quest item's !, a profession's icon. "
             .. "Bottom: spec icons, green arrow up = better, yellow = better but waiting (hover it), red down = worse, grey dash = same.")
         print(string.format("  the same marks on the bank's slots: %s", B.bankHow and string.format("%d slot(s) found (%s)", B.bankButtons or 0, B.bankHow)
             or "the bank hasn't been open this session"))

@@ -517,7 +517,10 @@ function D:Redecide(bag, slot, link)
     local id = tonumber(link:match("item:(%d+)"))
     if id then overMemo[id] = nil end
     local v = self:Decide(bag, slot, link)
-    if was and (not v or v.action ~= was.action) and ns.bagWorth then ns.bagWorth.Soon() end   -- (it goes, or stays after all)
+    if was and (not v or v.action ~= was.action) then   -- (it goes, or stays after all)
+        if ns.bagWorth then ns.bagWorth.Soon() end
+        if ns.bagRoom then ns.bagRoom.Soon() end
+    end
     return v
 end
 

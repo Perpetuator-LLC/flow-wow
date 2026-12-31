@@ -55,6 +55,7 @@ local topics = {
         "/flow spec - levelling spec advice; /flow spec dps, heal, tank or auto",
         "Bags: green arrow = equip now, spec icons = better for another role, gold coin = sell, AH, DE,",
         "  quest ! = needed for a quest, profession icon = crafting material. Tooltips say why. /flow bags on|off",
+        "  4 free slots or fewer: an amber x = worth 10 silver or less, it could go; in a box = drop it first. /flow bagroom",
         "Vendors: Flow lists what to sell; sells 12 at a time on click, buy back any (it learns). /flow sell",
     } },
     { "learning", 70, "Learning from your fights", {

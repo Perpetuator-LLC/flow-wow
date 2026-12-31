@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **What to drop when your bags are nearly full** (26.53.82, not checked in game yet): with four slots free or fewer, a small amber x marks each stack worth 10 silver or less in all that
+  Flow would sell or auction anyway, and an X in an amber box the cheapest of them. Point at one for what it's worth. Nothing is thrown away by itself.
 - **Withdraw is your bank, as a grid** (26.53.76, not checked in game yet): Flow Banker's Withdraw shows what's in your bank the way Deposit shows your bags. Green comes out, grey stays,
   a click switches one, and its button says how many stacks it takes. The Summary has Deposit, Withdraw and Move all. What you chose to sell or keep is behind the Flow Seller's Overrides button.
 - **What posting costs, before you post** (26.53.73, not checked in game yet): point at a Post button in Flow Auctions for the price each and in all, what reaches you after the cut, and the deposit with
@@ -1366,8 +1368,9 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   A quest that asks for crates delivered ("You're Hired!") gets steps to get the materials and fill each crate
   first; delivering it and handing the quest in wait until they're filled.
 - **Room in your bags before you need it**: the Flow key opens clams, crates and boxes early, while a slot
-  is free for what comes out; with nearly full bags Flow Improvements names the stacks worth least that
-  Flow would part with anyway (outgrown food, other classes' reagents). `/flow bagroom`. A locked box isn't opened: Flow
+  is free for what comes out; with four slots free or fewer, an amber x marks the
+  stacks that cost least to throw away (10 silver a stack at most, of what Flow would part with anyway: outgrown food, other
+  classes' reagents), the cheapest in an amber box, and Flow Improvements names the same ones. `/flow bagroom`. A locked box isn't opened: Flow
   says what opens it (your Pick Lock or key, else a rogue) and what it fetches as it is.
 - **Spell reagents by rank**: what each of your spells takes is read from its own tooltip, every class. The one it takes
   now is kept, an outgrown one sold; with none left, a line in Flow Improvements and a stop when a vendor of it is on
