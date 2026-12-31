@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Who takes care of the curses and poisons?** (26.53.83, not checked in game yet): right-click Flow Meters and tick Dispels for how many curses, poisons, diseases and magic effects each person took off, in a fight,
+  over all fights or a whole run. Point at the meters for the spells.
 - **What to drop when your bags are nearly full** (26.53.82, not checked in game yet): with four slots free or fewer, a small amber x marks each stack worth 10 silver or less in all that
   Flow would sell or auction anyway, and an X in an amber box the cheapest of them. Point at one for what it's worth. Nothing is thrown away by itself.
 - **Withdraw is your bank, as a grid** (26.53.76, not checked in game yet): Flow Banker's Withdraw shows what's in your bank the way Deposit shows your bags. Green comes out, grey stays,
@@ -380,7 +382,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
 - **The auto-attack badge** beside the target button shows the game's own Attack picture for
   your form, edged in your weapon's quality colour, and glows inside while you're swinging.
   Click it to turn auto attack off: it stays off until your next attack.
-- **Flow Meters** also count damage taken, interrupts and deaths (right-click the meters). **Flow
+- **Flow Meters** also count damage taken, interrupts, dispels (curses, poisons, diseases and magic taken off, and with which spells) and deaths (right-click the meters). **Flow
   Deaths** shows who died and, for each, the game's own record of the death as a table (what hit
   them, who, how much, the health left) and a health graph; hovering one lights up the other
   (`/flow deaths`).
@@ -1436,7 +1438,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
     they come back with the Meters tick (Flow menu, Flow windows: unticked exactly when hidden) or
     `/flow meters on`.
   - **Meters**: any of threat on your target (pets too), damage per second, total damage, healing per
-    second, total healing, damage taken, interrupts and deaths; one or several.
+    second, total healing, damage taken, interrupts, dispels and deaths; one or several.
   - **Rows of meters**: 1 (side by side) up to one above the other; 4 meters in 2 rows are a square.
   - **People in each meter**: 2, 5 or 10 (the group's row on top).
   - When they show (in combat, in a group, always), and this fight or all fights since a reset.

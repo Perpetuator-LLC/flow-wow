@@ -3,7 +3,7 @@ The CurseForge project description for Flow (unfettered), project 1790624. Every
 line of dashes is pasted into the site by the maintainer: authors.curseforge.com, the project,
 Description, editor set to Markdown (docs/PUBLISHING.md). Keep it short enough to read on the
 page: a new feature goes at the top of "New lately" and an old line drops off its end;
-docs/FEATURES.md is the full index and README.md tells each at length. Last matched to 26.53.82.
+docs/FEATURES.md is the full index and README.md tells each at length. Last matched to 26.53.83.
 -->
 
 ----------------------------------------------------------------------------------------------
@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **Who takes care of the curses and poisons?** Tick Dispels in Flow Meters' right-click menu: how many each person took off, and with which spells (not checked in game yet).
 - **What to drop when your bags are nearly full:** with four slots free or fewer, a small amber x marks each stack worth 10 silver or less that Flow would sell anyway, and an X in an amber box the cheapest. Point at one for its worth. Flow throws nothing away by itself (not checked in game yet).
 - **Withdraw is your bank, as a grid:** in Flow Banker, green comes out and grey stays; click a thing to switch it, and the button says how many stacks it takes. What you take out isn't put back by the next Deposit. What you chose to sell or keep has a page of its own, behind the Flow Seller's Overrides button (not checked in game yet).
 - **What posting costs, before you post:** point at a Post button in Flow Auctions for the total, what reaches you after the cut, and the deposit with how much of it comes back. Neutral auction houses have fees of their own, and what you have up there is shown from home (not checked in game yet).
@@ -170,7 +171,7 @@ The full list, with where to click: [every feature](https://github.com/Perpetuat
 - Post anything you pick at Flow's price, and see what makes you the most gold an hour.
 
 **In a group**
-- Flow Meters (threat, damage, healing, deaths, a whole run) and Flow Deaths (how each death
+- Flow Meters (threat, damage, healing, interrupts, dispels, deaths, a whole run) and Flow Deaths (how each death
   went). A threat bar under each enemy's health bar. A party route, group buffs on your key, quests
   shared.
 

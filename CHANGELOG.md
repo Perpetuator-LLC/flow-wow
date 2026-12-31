@@ -1,5 +1,13 @@
 # Changelog
 
+## 26.53.83
+
+Not checked in game yet:
+
+- **Flow Meters can count dispels:** who takes care of the curses, poisons, diseases and magic. Right-click the meters and tick Dispels; it stands beside Interrupts and Deaths, and your meters stay as they are until you do.
+- Point at the meters while it's up and they say with which spells ("Remove Curse 9"), after the fight: during one the game hides it. It's the game's own count, one number a person: it doesn't say how many were curses and how many poisons, and good effects taken off enemies (a shaman's Purge) may be in it too.
+- A dungeon run counts them too: in the Run view, in each member's line, and someone who only took curses off counts as having taken part in the fight. Runs saved before this version say "not counted in this run".
+
 ## 26.53.82
 
 Not checked in game yet:

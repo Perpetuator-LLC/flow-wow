@@ -273,3 +273,126 @@ ns:Register("test", "click: Flow Meters' Fight / All / Run switch, and the run's
     c.span, c.always, c.off = was.span, was.always, was.off
     pcall(M.Update)
 end)
+
+-- 26.53.83: "a section for decurses and poison cleanses and whatever else ... just to see if the people in the raid
+-- are actually taking care of the decurses, depoisons".
+-- A game's meter of our own (stood in for ns.meters.Game): two people's dispels, spell by spell. hidden: as in a fight.
+local function dispelGame(hidden)
+    local cast = { A = { { spellID = 1152, totalAmount = 5 }, { spellID = 4987, totalAmount = 2 } }, B = { { spellID = 2782, totalAmount = 9 } } }
+    return { GetCombatSessionFromType = function(_, kind)
+                if kind ~= 6 then return { combatSources = {}, totalAmount = 0 } end
+                return { totalAmount = 16, combatSources = {
+                    { name = "Paladin", sourceGUID = "A", totalAmount = not hidden and 7 or nil, classFilename = "PALADIN", isLocalPlayer = false },
+                    { name = "Druid", sourceGUID = "B", totalAmount = not hidden and 9 or nil, classFilename = "DRUID", isLocalPlayer = true } } }
+            end,
+            GetCombatSessionSourceFromType = function(_, _, guid) return { combatSpells = cast[guid] } end },
+        { DamageDone = 0, Interrupts = 5, Dispels = 6 }
+end
+local function standIn(fn, hidden, kinds)
+    local M, With = ns.meters, ns.tests.With
+    local game, all = dispelGame(hidden)
+    With(M, "Game", function() return game, kinds or all end, function()
+        With(M, "SessionType", function() return 1 end, function()
+            With(ns.api, "SpellInfo", function(id) return ({ [1152] = "Purify", [4987] = "Cleanse", [2782] = "Remove Curse" })[id] end, fn)
+        end)
+    end)
+end
+
+ns:Register("test", "meters: dispels are counted a person, with what, and a client without them says so", function(t)
+    local M = ns.meters
+    local mode = M.MODES.dispels
+    t:eq(mode.kind, "Dispels", "the game's own count of them")
+    t:eq(mode.empty, "no dispels yet", "nobody yet: said so")
+    t:eq(table.concat(M.MetersOf(nil, nil), ","), "threat,dps", "nobody's meters change by themselves")
+    t:eq(table.concat(M.MetersOf({ "deaths", "dispels", "interrupts" }), ","), "interrupts,dispels,deaths", "ticked: beside Interrupts and Deaths")
+    standIn(function()
+        t:ok(M.Counts("dispels"), "this client counts them")
+        local list, _, readable = M.ReadDamage(mode, "fight")
+        t:ok(list and #list == 2 and readable, "two people")
+        if not (list and list[2]) then return end
+        local rows = M.DamageRows(M.Sort(list), 3, 16, nil)
+        t:ok(rows[1].group and rows[1].value == 16 and rows[2].name == "Druid" and rows[2].value == 9 and rows[3].name == "Paladin", "the group, then who did the most")
+        t:eq(M.SpellsText(M.ReadSpells(mode, list[1], "fight")), "Purify 5, Cleanse 2", "with what, the most first")
+        t:eq(M.SpellsText({ { name = "Purify", n = 5 }, { name = "Cleanse", n = 2 }, { name = "Purge", n = 1 } }, 1), "Purify 5, and 3 more", "a long list is cut")
+        ns.tests.With(ns.db.meters, "span", nil, function()
+            t:eq(table.concat(M.DispelLines(), "; "), "Druid: Remove Curse 9; Paladin: Purify 5, Cleanse 2", "the tooltip's lines")
+        end)
+        ns.tests.With(ns.db.meters, "span", "run", function() t:eq(#M.DispelLines(), 0, "a run: its own lines have the numbers") end)
+    end)
+    standIn(function()
+        local list, _, readable = M.ReadDamage(mode, "fight")
+        t:ok(list and #list == 2 and not readable, "hidden in a fight: the people, no numbers")
+        ns.tests.With(ns.db.meters, "span", nil, function()
+            local lines = M.DispelLines()
+            t:ok(#lines == 1 and lines[1]:find("after the fight", 1, true), "and the tooltip says when")
+        end)
+    end, true)
+    standIn(function()
+        t:ok(not M.Counts("dispels"), "a client that doesn't count them")
+        local list, _, _, why = M.ReadDamage(mode, "fight")
+        t:ok(list == nil and type(why) == "string", "no list, but a reason: " .. tostring(why))
+        t:eq(#M.DispelLines(), 0, "and nothing in the tooltip")
+    end, false, { DamageDone = 0 })
+end)
+
+ns:Register("test", "meter runs: dispels add up over a run, and a run saved before them still reads", function(t)
+    local R = ns.meterRuns
+    local run = R.Enter({}, 36, 1, "Deadmines", 1000)
+    run.p = true   -- (as R.Check does on a client that counts them)
+    local roster = { Priest = { class = "PRIEST" }, Tank = { class = "WARRIOR" } }
+    for n = 1, 2 do
+        local f = R.NewFight(n * 100)
+        R.Sample(f, { Tank = { d = 50, h = 0, t = 0, i = 0, x = 0 } }, n * 100 + 1, true)
+        R.Sample(f, { Tank = { d = 90, h = 0, t = 0, i = 0, x = 0 }, Priest = { p = 2 } }, n * 100 + 9, false)
+        t:eq(R.Close(run, f, roster, n * 100 + 10, n), "added", "fight " .. n)
+    end
+    local priest = run.members.Priest
+    t:eq(priest.p, 4, "two in each of two fights")
+    t:eq(priest.fights, 2, "someone who only took curses off took part")
+    local rows = R.Rows(run, "dispels")
+    t:ok(#rows == 1 and rows[1].name == "Priest" and R.GroupValue(run, "dispels") == 4, "the run's list, and the group's")
+    t:eq(R.DispelText(run, priest), ", 4 dispels", "after their other counts")
+    t:eq(R.DispelText(run, run.members.Tank), ", 0 dispels", "none is said too")
+    t:ok(R.MemberLine("Priest", priest):find("dispels 4", 1, true) ~= nil, "in the diagnostics")
+    -- Saved before: no p anywhere.
+    local old = { id = 1, name = "Old", fights = 1, secs = 10, log = {}, members = { Tank = { d = 5, h = 0, t = 0, i = 1, x = 0, fights = 1, present = 1, active = 5, time = 10 } } }
+    t:eq(#R.Rows(old, "dispels"), 0, "an old run: no rows")
+    t:eq(R.GroupValue(old, "dispels"), 0, "and no error")
+    t:eq(R.DispelText(old, old.members.Tank), "", "it doesn't claim there were none")
+    t:ok(pcall(R.MemberLine, "Tank", old.members.Tank), "its line is made")
+    -- During a fight they aren't asked for: only once it's over.
+    local asked = {}
+    ns.tests.With(ns.meters, "ReadDamage", function(mode) asked[mode.kind] = (asked[mode.kind] or 0) + 1; return {} end, function()
+        R.Read(true)
+        t:ok(asked.Interrupts == 1 and asked.Dispels == nil, "in a fight: no more reading than before")
+        R.Read()
+        t:eq(asked.Dispels, 1, "after it: once")
+    end)
+end)
+
+ns:Register("test", "click: the meters' menu has Dispels, findable by curses and poisons, and a click puts it up", function(t)
+    local M, c = ns.meters, ns.db.meters
+    local function item() for _, it in ipairs(M.ContextItems()) do if it.meter == "dispels" then return it end end end
+    ns.tests.With(c, "meters", { "threat", "dps" }, function() ns.tests.With(c, "always", true, function() ns.tests.With(c, "off", nil, function() ns.tests.With(c, "span", nil, function()
+        local it = item()
+        t:ok(it ~= nil and not it.checked, "in the menu, unticked")
+        if not it then return end
+        t:ok(it.text:find("curses, poisons, diseases, magic", 1, true) ~= nil and type(it.tip) == "string", "it names what a dispel is")
+        t:runs("a click on it", it.func)
+        it.refresh(it)
+        t:ok(M.Has("dispels") and it.checked, "ticked")
+        standIn(function()
+            t:runs("the meters draw", M.Update)
+            local f, l = M._Frame(), nil
+            for _, x in ipairs(f and f.lists or {}) do if x.key == "dispels" and x:IsShown() then l = x end end
+            t:ok(l ~= nil and l.rows[2] ~= nil and l.rows[2].said == "Druid", "its own list, who did the most first")
+            if f then
+                t:runs("pointing at the meters", f:GetScript("OnEnter"), f)
+                t:runs("and away", f:GetScript("OnLeave"), f)
+            end
+        end)
+        t:runs("a second click", it.func)
+        t:ok(not M.Has("dispels") and table.concat(M.Meters(), ",") == "threat,dps", "off again, the others as they were")
+    end) end) end) end)
+    pcall(M.Update)
+end)

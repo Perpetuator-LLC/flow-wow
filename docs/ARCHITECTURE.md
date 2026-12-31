@@ -1269,6 +1269,10 @@ Flow's own record (0.35.937, `Modules/MeterRuns.lua`, `ns.meterRuns`, saved per 
   5 s) against those fights' combat time. Under `R.LOW` (60%) of the fights a member is marked red.
   Where the numbers were hidden during a fight and readable only after, the whole fight counts as
   active (`run.coarse`).
+- **Dispels** (26.53.83, member field `p`) are read only once a fight is over (`R.AFTER`), so they count as taking part
+  (`R.Took`) but add no seconds active. `run.p` marks a run that counted them from its start: without it "none" isn't claimed
+  (`R.DispelText`). The spells behind a person's number (`M.ReadSpells`) are asked for only by the meters' tooltip and the
+  diagnostics, never saved. Self-tests stand in for the game's meter at `M.Game`.
 - **In the window**: inside an instance, or while a run is shown, a Fight / All / Run switch stands
   above the meters (`M.StripShown`); Run fills every count's meter from the run (`R.Rows`,
   `R.GroupValue`; DPS and HPS become the total over the run's combat time) and, with `cfg().takingPart` (right-click, Taking part, off at first: 0.35.993), puts "(fights/present)" after each name (`M.WithPart`; the heading's tooltip, `l.headHit`, says what it is)

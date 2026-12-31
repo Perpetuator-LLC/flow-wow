@@ -27,7 +27,11 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.82; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.83; unchecked)
+- [ ] (26.53.83) In a group with someone who can cure, right-click Flow Meters and tick Dispels. **See:** one more meter, "no dispels yet"; after a fight where a poison or curse was taken off, who did it and how many. Point at the meters. **See:** under Dispels
+  each person with their spells. Are they the spells cast (Purify) or what was taken off (Poisonous Stab)? The diagnostics' "meters" section has the same with spell numbers. **(unchecked)**
+- [ ] (26.53.83) In a group with a shaman or a priest, take a good effect off an enemy (Purge, Dispel Magic). **See:** whether the count goes up; the tooltip only says it may. **(unchecked)**
+- [ ] (26.53.83) In a dungeon, Run above the meters, with Dispels ticked. **See:** the run's dispels, and "3 dispels" in each member's line of the tooltip; an older run picked in the right-click menu says "not counted in this run". **(unchecked)**
 - [ ] (26.53.82) Fill your bags to 4 free slots, out of a fight. **See:** within a few seconds a small amber x beside the coin or the auctioneer's mark on cheap stacks, one of them a big X in an amber box; both marks can be read. With something marked with the red X in your bags there's
   no box, and the red X stands alone. **(unchecked)**
 - [ ] (26.53.82) Point at the boxed one, then at another. **See:** "Worth 7s in all: drop this first if you need the room", and "it can go if you need the room". Nothing you keep, no quest item and no stack worth more than 10 silver has one; your food and drink don't. **(unchecked)**

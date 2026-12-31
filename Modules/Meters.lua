@@ -166,9 +166,13 @@ M.MODES = {
     -- interrupts, and deaths". The game counts all three itself.
     taken      = { title = "Taken",      menu = "Damage taken",  kind = "DamageTaken", field = "totalAmount", empty = "no damage taken yet" },
     interrupts = { title = "Interrupts", menu = "Interrupts",    kind = "Interrupts",  field = "totalAmount", empty = "no interrupts yet" },
+    -- (26.53.83) "a section for decurses and poison cleanses and whatever else ... just to see if the people in the raid are
+    -- actually taking care of" them. One number a person: the game doesn't say which kind each was. spells: hovering says with what.
+    dispels    = { title = "Dispels",    menu = "Dispels |cff999999(curses, poisons, diseases, magic)|r", kind = "Dispels", field = "totalAmount", empty = "no dispels yet", spells = true,
+                   tip = "How many curses, poisons, diseases and magic effects each person took off, all in one number: the game doesn't tell the kinds apart. Good effects taken off enemies (a shaman's Purge) may be in it too." },
     deaths     = { title = "Deaths",     menu = "Deaths (left-click the meter: the play-by-play)", kind = "Deaths", field = "totalAmount", empty = "nobody has died" },
 }
-M.MODE_ORDER = { "dps", "damage", "hps", "healing", "taken", "interrupts", "deaths" }
+M.MODE_ORDER = { "dps", "damage", "hps", "healing", "taken", "interrupts", "dispels", "deaths" }
 -- Pure: the mode a saved choice stands for (anything else: DPS).
 function M.ModeKey(saved) return M.MODES[saved] and saved or "dps" end
 function M.Mode() return M.MODES[M.ModeKey(cfg().mode)] end
@@ -184,7 +188,7 @@ function M.Mode() return M.MODES[M.ModeKey(cfg().mode)] end
 -- of meters (1 up to how many you show: 4 in 2 rows is a square), and People in each meter. Each meter
 -- is a list as before; threat is one of them.
 M.THREAT = { title = "Threat", menu = "Threat on your target" }
-M.ALL = { "threat", "dps", "damage", "hps", "healing", "taken", "interrupts", "deaths" }
+M.ALL = { "threat", "dps", "damage", "hps", "healing", "taken", "interrupts", "dispels", "deaths" }
 function M.MeterDef(key) return key == "threat" and M.THREAT or M.MODES[key] end
 -- Pure: the meters shown, in M.ALL's order. saved: your ticks (a list of keys; nil: never chosen);
 -- mode: the older "second list counts" choice.
@@ -264,21 +268,29 @@ function M.RowsText(r, n)
     return string.format("%d rows, %d across", r, M.Across(n, r))
 end
 
+-- The game's meter and its list of kinds (a self-test stands in for this one, never for the game's own).
+function M.Game() return C_DamageMeter, Enum and Enum.DamageMeterType end
+-- Does the game count this meter's kind here?
+function M.Counts(key)
+    local _, kinds = M.Game()
+    return (kinds and M.MODES[key] and kinds[M.MODES[key].kind] ~= nil) and true or false
+end
+
 -- The second list's figures (mode: one of M.MODES, default DPS):
 -- { { name, raw (may be hidden), value (number or nil), class, me } }, in
 -- the game's order; total (may be hidden); readable?
 function M.ReadDamage(mode, span)
     mode = mode or M.MODES.dps
     span = span or M.SpanKey(cfg().span)
-    local DM = C_DamageMeter
-    if not (DM and DM.GetCombatSessionFromType and Enum and Enum.DamageMeterSessionType and Enum.DamageMeterType) then
+    local DM, kinds = M.Game()
+    if not (DM and DM.GetCombatSessionFromType and kinds and M.SessionType("fight") ~= nil) then
         return nil, nil, false, "this client has no damage meter"
     end
     if DM.IsDamageMeterAvailable then
         local okA, avail = pcall(DM.IsDamageMeterAvailable)
         if okA and A.Safe(avail) == false then return nil, nil, false, "the game's damage meter is switched off" end
     end
-    local kind = Enum.DamageMeterType[mode.kind]
+    local kind = kinds[mode.kind]
     if kind == nil then return nil, nil, false, "the game's meter doesn't count that here" end
     local sessionType = M.SessionType(span)
     if sessionType == nil then return nil, nil, false, "the game keeps no count over all fights here" end
@@ -293,9 +305,59 @@ function M.ReadDamage(mode, span)
         list[#list + 1] = { name = src.name, raw = amount, value = value, bar = amount,
                             class = A.Safe(src.classFilename), me = A.Safe(src.isLocalPlayer) == true,
                             -- (A death carries the game's recap of it: Flow Deaths reads it.)
-                            recap = A.Safe(src.deathRecapID) }
+                            recap = A.Safe(src.deathRecapID),
+                            guid = mode.spells and A.Safe(src.sourceGUID) or nil }
     end
     return list, session.totalAmount, readable
+end
+
+-- (26.53.83) One person's count spell by spell, as the game's own meter lists it when you click a person: { { id, name, n } },
+-- most first; nil when it can't be read (in a fight the game hides it). e: their entry in M.ReadDamage's list.
+function M.ReadSpells(mode, e, span)
+    local DM, kinds = M.Game()
+    if not (DM and DM.GetCombatSessionSourceFromType and kinds and e and e.guid) then return nil end
+    local kind, sessionType = kinds[mode.kind], M.SessionType(span or M.SpanKey(cfg().span))
+    if kind == nil or sessionType == nil then return nil end
+    local ok, spells = pcall(function() return DM.GetCombatSessionSourceFromType(sessionType, kind, e.guid).combatSpells end)
+    if not ok or type(spells) ~= "table" then return nil end
+    local out, at = {}, {}
+    for _, s in ipairs(spells) do
+        local id, n = A.Safe(s.spellID), A.Safe(s.totalAmount)
+        if type(id) ~= "number" or type(n) ~= "number" then return nil end
+        local name = A.Safe((A.SpellInfo(id))) or ("spell " .. id)
+        -- (Ranks of one spell are one line.)
+        if not at[name] then at[name] = { id = id, name = name, n = 0 }; out[#out + 1] = at[name] end
+        at[name].n = at[name].n + n
+    end
+    table.sort(out, function(a, b)
+        if a.n ~= b.n then return a.n > b.n end
+        return a.name < b.name
+    end)
+    return out
+end
+-- Pure: "Purify 5, Cleanse 2", the first `max` of them, then "and 3 more" (3: how many times, not how many spells).
+function M.SpellsText(spells, max)
+    local parts, rest = {}, 0
+    for i, s in ipairs(spells or {}) do
+        if i <= (max or 4) then parts[i] = string.format("%s %d", s.name, s.n) else rest = rest + s.n end
+    end
+    return table.concat(parts, ", ") .. (rest > 0 and string.format(", and %d more", rest) or "")
+end
+-- The dispels, for the meters' tooltip: what is counted, then who did it with what (as many people as the meter shows).
+function M.DispelLines()
+    local mode, out = M.MODES.dispels, {}
+    local span = M.SpanKey(cfg().span)
+    if span == "run" then return out end   -- (a run keeps each person's number, not the spells: RunTip says it)
+    local list, _, readable = M.ReadDamage(mode, span)
+    if not list or #list == 0 then return out end
+    if not readable then return { "Who used what: after the fight, the game hides it now." } end
+    list = M.Sort(list)
+    for i = 1, math.min(#list, M.PlayerRows()) do
+        local e = list[i]
+        local said = M.SpellsText(M.ReadSpells(mode, e, span))
+        if A.Safe(e.name) and (e.value or 0) > 0 then out[#out + 1] = string.format("%s: %s", e.name, said ~= "" and said or tostring(e.value)) end
+    end
+    return out
 end
 
 -- Pure: the pet of each unit ("player" -> "pet", "party2" -> "partypet2",
@@ -653,8 +715,15 @@ local function build()
         GameTooltip:AddLine("Flow Meters", 1, 0.82, 0)
         GameTooltip:AddLine("Threat on your target (100% is where it turns on you) and damage or healing in this fight (per second or in all: right-click), from the game's own counts. In a dungeon or raid, Run above them: the whole run and who took part.", 1, 1, 1, true)
         GameTooltip:AddLine(M.note or "DPS: the group, then the top player (a full bar) and the rest against them. Threat: who it's on first; 100% is where it turns on you.", 0.7, 0.7, 0.7, true)
-        GameTooltip:AddLine("Ctrl + drag: move. Right-click: which meters (threat, damage, healing, damage taken, interrupts, deaths), rows of meters, people in each, decimals, when they show.", 0.6, 0.6, 0.6, true)
+        GameTooltip:AddLine("Ctrl + drag: move. Right-click: which meters (threat, damage, healing, damage taken, interrupts, dispels such as decurses, deaths), rows of meters, people in each, decimals, when they show.", 0.6, 0.6, 0.6, true)
         pcall(M.RunTip)
+        if M.Has("dispels") then
+            GameTooltip:AddLine(" ")
+            GameTooltip:AddLine("Dispels", 1, 0.82, 0)
+            GameTooltip:AddLine(M.MODES.dispels.tip, 0.7, 0.7, 0.7, true)
+            local okS, lines = pcall(M.DispelLines)
+            for _, l in ipairs(okS and lines or {}) do GameTooltip:AddLine(l, 0.9, 0.9, 0.9, true) end
+        end
         if M.Has("deaths") then GameTooltip:AddLine("Click: Flow Deaths, the play-by-play of each death.", 1, 0.82, 0, true) end
         GameTooltip:Show()
     end)
@@ -676,7 +745,7 @@ function M.RunTip()
     if not run then return end
     for _, e in ipairs(R.PartRows(run)) do
         local m = run.members[e.name]
-        GameTooltip:AddLine(string.format("%s: %s; %s damage, %s healing, %d interrupt%s", e.name, R.PartText(m), M.Short(m.d), M.Short(m.h), m.i, m.i == 1 and "" or "s"),
+        GameTooltip:AddLine(string.format("%s: %s; %s damage, %s healing, %d interrupt%s%s", e.name, R.PartText(m), M.Short(m.d), M.Short(m.h), m.i, m.i == 1 and "" or "s", R.DispelText(run, m)),
             e.low and 1 or 0.9, e.low and 0.35 or 0.9, e.low and 0.3 or 0.9, true)
     end
     GameTooltip:AddLine("A fight is your own time in combat in the instance. Active: the seconds their damage, healing or interrupts grew.", 0.6, 0.6, 0.6, true)
@@ -786,7 +855,7 @@ function M.Update()
             local sum = run and R.GroupValue(run, key) or nil
             local shown = M.DamageRows(damage, rows + 1, sum, nil)
             if partOn then shown = M.WithPart(shown, run) end
-            fill(l, shown, rows + 1, not run and "no run yet: enter a dungeon" or mode.empty)
+            fill(l, shown, rows + 1, not run and "no run yet: enter a dungeon" or (key == "dispels" and not run.p and "not counted in this run") or mode.empty)
             l.total:SetText("")
             l.headTip = partOn and M.PART_TIP or nil
             if partOn and not frame.part then frame.part = l end
@@ -896,6 +965,19 @@ function M.Lines()
         out[#out + 1] = "  threat: failed: " .. tostring(tl)
     end
     if M.lastError then out[#out + 1] = "  last error: " .. tostring(M.lastError) end
+    -- (26.53.83) The dispels over all fights, spell by spell with its number: is it the spell cast or the effect taken off,
+    -- and is a Purge in it? The game's documentation doesn't say; this line and the combat log file do.
+    local okP, pl = pcall(M.ReadDamage, M.MODES.dispels, "all")
+    out[#out + 1] = "  dispels over all fights: " .. (not okP and "failed" or not pl and "not counted here" or #pl .. " people")
+    for i, e in ipairs(okP and pl or {}) do
+        if i <= 5 then
+            local okS, spells = pcall(M.ReadSpells, M.MODES.dispels, e, "all")
+            local parts = {}
+            for n, s in ipairs(okS and spells or {}) do if n <= 8 then parts[n] = string.format("%s (%d) x%d", s.name, s.id, s.n) end end
+            out[#out + 1] = string.format("    %s%s %s: %s", e.me and "*" or "", tostring(A.Safe(e.name) or "(name hidden)"), tostring(e.value or "(hidden)"),
+                #parts > 0 and table.concat(parts, ", ") or "no spells told")
+        end
+    end
     out[#out + 1] = "  counting: " .. M.SpanKey(cfg().span)
     if ns.meterRuns then for _, l in ipairs(ns.meterRuns.Lines()) do out[#out + 1] = "  " .. l end end
     return out
@@ -951,7 +1033,7 @@ function M.ContextItems()
     items[#items + 1] = { title = true, text = "Meters |cff999999(tick the ones you want)|r" }
     for _, key in ipairs(M.ALL) do
         local def = M.MeterDef(key)
-        items[#items + 1] = { text = def.menu, stay = true, meter = key,
+        items[#items + 1] = { text = def.menu, stay = true, meter = key, tip = def.tip,
             checked = M.Has(key), refresh = function(it) it.checked = M.Has(key) end,
             func = function()
                 if not M.SetMeter(key, not M.Has(key)) and M.Has(key) then ns:Print("Flow Meters: one meter at least.") end

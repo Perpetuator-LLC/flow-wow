@@ -21,7 +21,7 @@
 -- did anything in isn't counted; one whose numbers the game hid from add-ons the whole time is counted
 -- apart (run.hidden) and nobody is judged by it.
 --
--- Taking part: a member took part in a fight when the game counted damage, healing or an interrupt
+-- Taking part: a member took part in a fight when the game counted damage, healing, an interrupt or a dispel
 -- for them in it. "14/17": 14 of the 17 fights fought while they were in the group. Time active: the
 -- seconds in which their damage, healing or interrupts grew, each gap credited up to R.ACTIVE_GAP
 -- (5 s), against the combat time of those fights. Where the numbers were hidden during a fight and
@@ -112,6 +112,8 @@ end
 function R.Acts(m)
     return (m.d or 0) + (m.h or 0) + (m.i or 0)
 end
+-- Did they take part? Dispels count too (26.53.83: p, read once a fight is over, so they add no seconds of being active).
+function R.Took(m) return R.Acts(m) + (m.p or 0) > 0 end
 
 -- Is this read still the fight before? (Right at a pull the game's count can still show the last
 -- fight for a moment: taking it would put that fight's totals into the new one.)
@@ -139,9 +141,9 @@ function R.Sample(fight, read, now, live)
             fight.members[name] = m
         end
         local before = R.Acts(m)
-        for _, f in ipairs({ "d", "h", "t", "i", "x" }) do
+        for _, f in ipairs({ "d", "h", "t", "i", "x", "p" }) do
             local v = tonumber(e[f])
-            if v and v > m[f] then m[f] = v end
+            if v and v > (m[f] or 0) then m[f] = v end
         end
         m.class = e.class or m.class
         m.me = e.me or m.me
@@ -177,7 +179,7 @@ function R.Close(run, fight, roster, stop, at)
     local any, acted = false, 0
     for _, m in pairs(fight.members) do
         any = true
-        if R.Acts(m) > 0 then acted = acted + 1 end
+        if R.Took(m) then acted = acted + 1 end
     end
     if not any and fight.hidden then
         run.hidden = (run.hidden or 0) + 1
@@ -205,8 +207,9 @@ function R.Close(run, fight, roster, stop, at)
             local m = fight.members[name]
             if m then
                 mr.d, mr.h, mr.t, mr.i, mr.x = mr.d + m.d, mr.h + m.h, mr.t + m.t, mr.i + m.i, mr.x + m.x
+                if m.p then mr.p = (mr.p or 0) + m.p end   -- (none in a run saved before 26.53.83)
                 D, H, I = D + m.d, H + m.h, I + m.i
-                if R.Acts(m) > 0 then
+                if R.Took(m) then
                     mr.fights = mr.fights + 1
                     mr.active = mr.active + (coarse and secs or math.min(secs, m.active or 0))
                 end
@@ -239,7 +242,7 @@ function R.LogSums(run)
 end
 
 -- Which of a member's counts each meter shows.
-R.FIELD = { dps = "d", damage = "d", hps = "h", healing = "h", taken = "t", interrupts = "i", deaths = "x" }
+R.FIELD = { dps = "d", damage = "d", hps = "h", healing = "h", taken = "t", interrupts = "i", dispels = "p", deaths = "x" }
 R.RATE = { dps = true, hps = true }
 -- A meter's list for a run, the shape of M.ReadDamage's, best first. Totals; for DPS and HPS the
 -- total over the combat time of the fights fought while that member was in the group.
@@ -278,6 +281,11 @@ end
 function R.PartText(m)
     return string.format("%d of %d fight%s, active %s of %s", m.fights or 0, m.present or 0, (m.present or 0) == 1 and "" or "s",
         R.Clock(m.active), R.Clock(m.time))
+end
+-- ", 3 dispels" after a member's other counts; "" for a run saved before Flow kept them (none is not known to be none).
+function R.DispelText(run, m)
+    if not (run and run.p) and (m.p or 0) == 0 then return "" end
+    return string.format(", %d dispel%s", m.p or 0, m.p == 1 and "" or "s")
 end
 -- The "Taking part" list: who was in the fewest of the fights first, so they stand out.
 -- { name, value (share of fights), text "14/17  66%" (fights, share of combat time active), low, class, me }
@@ -318,16 +326,18 @@ end
 -------------------------------------------------------------------------------
 -- Reading the game
 -------------------------------------------------------------------------------
-R.READS = { d = "DamageDone", h = "HealingDone", t = "DamageTaken", i = "Interrupts", x = "Deaths" }
+R.READS = { d = "DamageDone", h = "HealingDone", t = "DamageTaken", i = "Interrupts", x = "Deaths", p = "Dispels" }
+R.AFTER = { p = true }   -- read only once a fight is over: nothing more to do while you fight
 
--- The game's count of this fight: { [name] = { d, h, t, i, x, class, me } }; nil when it shows
--- nothing readable (hidden numbers or names). Second value: something was hidden.
-function R.Read()
+-- The game's count of this fight: { [name] = { d, h, t, i, x, p, class, me } }; nil when it shows
+-- nothing readable (hidden numbers or names). Second value: something was hidden. live: a read during the fight.
+function R.Read(live)
     local M = ns.meters
     if not (M and M.ReadDamage) then return nil, false end
     local out, hidden, got = {}, false, false
     for f, kind in pairs(R.READS) do
-        local ok, list = pcall(M.ReadDamage, { kind = kind, field = "totalAmount" }, "fight")
+        local ok, list
+        if not (live and R.AFTER[f]) then ok, list = pcall(M.ReadDamage, { kind = kind, field = "totalAmount" }, "fight") end
         if ok and type(list) == "table" then
             got = true
             for _, e in ipairs(list) do
@@ -418,6 +428,7 @@ function R.Check(groupToo)
         local run, new = R.Enter(R.List(), id, diff, name, clock())
         if R.cur ~= run then
             R.cur = run
+            if new and ns.meters.Counts("dispels") then run.p = true end   -- (this run counts dispels from its first fight)
             ns:Log("meters", string.format("%s: %s", new and "a new run" or "the same run again", R.Title(run)))
         end
         return run
@@ -489,7 +500,7 @@ ns.perf.SetOnUpdate(driver, function(_, dt)
     acc = 0
     local fight = R.fight
     if not fight or fight.stop then return end
-    local ok, r = pcall(R.Read)
+    local ok, r = pcall(R.Read, true)
     if ok and not R.Stale(r, R.prev) then R.Sample(fight, r, now(), true) end
 end)
 
@@ -510,9 +521,9 @@ end)
 -- The diagnostics, /flow meters runs, the menu
 -------------------------------------------------------------------------------
 function R.MemberLine(name, m)
-    return string.format("%s%s (%s)%s: %s; damage %d, healing %d, interrupts %d, taken %d, deaths %d",
+    return string.format("%s%s (%s)%s: %s; damage %d, healing %d, interrupts %d, taken %d, deaths %d%s",
         m.me and "*" or "", name, tostring(m.class or "?"), m.out and " (not in the group at the time)" or "", R.PartText(m),
-        m.d or 0, m.h or 0, m.i or 0, m.t or 0, m.x or 0)
+        m.d or 0, m.h or 0, m.i or 0, m.t or 0, m.x or 0, m.p and string.format(", dispels %d", m.p) or "")
 end
 function R.Lines()
     local list = R.List()
