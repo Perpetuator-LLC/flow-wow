@@ -1372,10 +1372,10 @@ ns:Register("navGoal", "merchant", {
         if not worth then return nil end
         local points = {}
         for name, spot in pairs(ns.db.places or {}) do
-            if spot.kind == "vendor" then points[#points + 1] = { map = spot.map, x = spot.x, y = spot.y } end
+            if spot.kind == "vendor" then points[#points + 1] = { map = spot.map, x = spot.x, y = spot.y, npc = name } end
         end
         for _, inn in ns:Each("innkeeper") do
-            for _, pt in ipairs(ns.places:Points(inn.name)) do points[#points + 1] = pt end
+            for _, pt in ipairs(ns.places:Points(inn.name)) do pt.npc = inn.name; points[#points + 1] = pt end
         end
         if #points == 0 then return nil end
         -- Bags full (1 slot or none): loot is being lost, so it's a real step,

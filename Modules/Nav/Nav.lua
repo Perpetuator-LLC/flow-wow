@@ -1126,6 +1126,7 @@ function N:Collect(gathered, rest)
             pickedKeys = keys
         end
     end
+    pickedKeys = PK.WithDeps(pickedKeys, list)
     list = N.FilterKinds(list, function(kind)
         if customOn and FK.Replaces(kind) then return true end
         return N:Includes(kind)
@@ -1158,7 +1159,7 @@ function N:Collect(gathered, rest)
             local okP, errP = pcall(PK.Fill, whole)
             if not okP then ns:Log("nav", "put first: " .. tostring(errP)) end
         end
-        list = PK.Keep(list, whole, PK.Keys(whole))
+        list = PK.Keep(list, whole, PK.WithDeps(PK.Keys(whole), whole))
     end
     left("custom", list)
     -- (0.35.769) goal.before = key: this step comes before that one (the Grom'gol zeppelin before the
@@ -1459,7 +1460,7 @@ function N:Collect(gathered, rest)
     -- Route) took the main arrow, whatever way you chose to show them. The way you chose holds in every
     -- mode now; a step you picked yourself (its line, the dot, its ^) is the exception.
     -- (26.53.42) Only gathering, making and buying: training goes by the Trainers tick (N.ProfPlace).
-    local keepIt = N.PickedKeep()
+    local keepIt = N.PickedKeep(shown)
     local quest, prof = N.SplitProfessions(shown, N:ProfPointerOn(), keepIt)
     ns.trainStop.Mark(quest, keepIt)
     rest("your professions")
@@ -2632,11 +2633,15 @@ function N.PickedStepOf(g, first, lineKeys)
     return lineKeys ~= nil and lineKeys[g.key] == true
 end
 -- -> keep(g) for N.SplitProfessions, read once per plan.
-function N.PickedKeep()
+--   steps: the steps there are: what a picked one waits for stays with it (Picks.lua PK.WithDeps)
+function N.PickedKeep(steps)
     local F = ns.focus
     local keys = F and F.Active and F.Active() and not F.idle and F.LineKeys and F.LineKeys() or nil
     -- (26.52.101: every step you put first, not only the one that leads)
-    return function(g) return N.PickedStepOf(g, nil, keys) or (g ~= nil and ns.picks.At(g.key) ~= nil) end
+    local function picked(g) return N.PickedStepOf(g, nil, keys) or (g ~= nil and ns.picks.At(g.key) ~= nil) end
+    local with = ns.picks.WaitedFor(steps, picked)
+    if not with then return picked end
+    return function(g) return picked(g) or (g ~= nil and with[g.key] == true) end
 end
 
 -- Turn the faint profession arrow on or off, and redo the route.
@@ -2723,7 +2728,9 @@ end
 N.PLACE_LINES = 20
 function N.ProfPlaceLines(only)
     local out, more = {}, 0
-    local on, keep = N:ProfPointerOn(), N.PickedKeep()
+    local all = {}
+    for _, list in ipairs({ goals, N.profGoals or {} }) do for _, g in ipairs(list) do all[#all + 1] = g end end
+    local on, keep = N:ProfPointerOn(), N.PickedKeep(all)
     for i, list in ipairs({ goals, N.profGoals or {} }) do
         for _, g in ipairs(list) do
             if N.IsProfessionStop(g) or ns.trainStop.Is(g) then
@@ -5719,6 +5726,19 @@ function N.CustomStepItem(g, disabled)
     return N.CustomAddItem({ disabled = disabled, why = g and (g.text or g.title or g.key) or nil,
         add = function() return N.CustomStep(g) end })
 end
+-- The same as one line or link that goes with a step (the professions' drawer, the step card): the entry above, or for a
+-- step that's on your custom route already, taking it off (Focus.lua F.OffItem). Ctrl held: "Set as ..." either way.
+-- -> { text, tip, func, disabled }, read again at each show, click and press of Ctrl (ctrl: nil asks).
+function N.CustomLink(g, ctrl)
+    if ctrl == nil then ctrl = N.CtrlHeld() end
+    local off = not ctrl and ns.focus.OffItem(g) or nil
+    if off then return { text = off.text, tip = off.tip .. " " .. N.CTRL_SETS, func = off.func, off = true } end
+    local it = N.CustomStepItem(g, N.CantPick(g))
+    it.text = N.CustomAddLabel(ctrl)
+    return it
+end
+-- A step that waits for something can't go on the route, but its zeppelin or boat can (Crossings.lua).
+function N.CantPick(g) return g ~= nil and g.blockedBy ~= nil and not ns.crossings.CanLead(g) end
 -- Buttons whose words follow Ctrl (the step card's link, Flow Quest Line's button, Flow Improvements'
 -- tooltip): fn(ctrl) runs whenever Ctrl goes down or up. A failing one is left out.
 N.ctrlWatch = N.ctrlWatch or {}
@@ -8087,15 +8107,14 @@ local function buildCard()
         -- custom route": that's what it does, and it goes there next.)
         -- (26.51.18) "Add to my custom route", or with Ctrl held "Set as my custom route (clears it first)".
         first = uiLink(f, N.PICK_LABEL, function()
-            -- (Across the sea: its zeppelin or boat is the next step, Crossings.lua.)
-            local g = f.goal
-            N.CustomAdd(N.CtrlHeld(), function() return N.CustomStep(g) end, g and (g.text or g.title) or nil)
+            -- (Across the sea: its zeppelin or boat is the next step, Crossings.lua. On your custom route already: off it.)
+            N.CustomLink(f.goal).func()
             f:Hide()
         end),
     }
     -- Their words follow Ctrl while the card is open, and pointing at them names both clicks.
-    N.FollowCtrl(f.links.first, { words = function(ctrl) return N.CustomAddLabel(ctrl) end,
-        tip = function() return N.CustomAddTip() end })
+    N.FollowCtrl(f.links.first, { words = function(ctrl) return f.goal and N.CustomLink(f.goal, ctrl).text or N.CustomAddLabel(ctrl) end,
+        tip = function(ctrl) return f.goal and N.CustomLink(f.goal, ctrl).tip or N.CustomAddTip() end })
     N.FollowCtrl(f.links.quest, { words = N.QuestLinkLabel, tip = function() return N.QuestLinkTip(InCombatLockdown()) end,
         arm = function(self)
             local O, g = ns.mapOpen, f.goal
@@ -9245,7 +9264,10 @@ local function update()
             frame.arrow:Show()
             -- (0.35.807: at a flight step, what to do there: FlightStep.lua.)
             local flyTo = g.fly and g.fly.to and ns.transit and ns.transit.Text(g.fly, 0)
-            frame.sub:SetText((hop and hop.text) or flyTo or (choice.d < ARRIVED * 2 and "You're here" or "You're in the area"))
+            -- (26.53.91: "Talk to Nerrist", "Open the mailbox": StepSay.lua.)
+            local near = choice.d < ARRIVED * 2
+            local say = near and not (hop or flyTo or choice.fold) and ns.stepSay.At(g, choice.point, g.text or g.title) or nil
+            frame.sub:SetText((hop and hop.text) or flyTo or say or (near and "You're here" or "You're in the area"))
         end
     elseif how == "hop" then
         frame.sub:SetText(hop.text)

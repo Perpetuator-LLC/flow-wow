@@ -187,7 +187,7 @@ ns:Register("navGoal", "repair", {
         local near = nearest()
         if not near then return nil end
         return { {
-            key = "repair", weight = st.pct <= 0.001 and 0.7 or 1.2, points = { { map = near.map, x = near.x, y = near.y } },
+            key = "repair", weight = st.pct <= 0.001 and 0.7 or 1.2, points = { { map = near.map, x = near.x, y = near.y, npc = near.name } },
             -- (0.35.624) Broken, or nearly: the route's first step once you're within reach of it, not a trip
             -- across the map ("I don't want it to take me way out of the way ... But it is important to get that
             -- repair done ... as I get closer, it should become my next stop").

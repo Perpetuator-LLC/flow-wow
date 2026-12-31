@@ -490,8 +490,10 @@ local function hearthStep(now)
     if okC and city then details[#details + 1] = city end
     details[#details + 1] = "To set it: talk to the innkeeper and choose \"Make this inn your home\"."
     details[#details + 1] = "Leave without setting it and it isn't suggested again for now. \"" .. H.LABEL .. "\" in the route menu turns these off."
+    local points = ns.places:Points(inn.name)
+    for _, pt in ipairs(points) do pt.npc = inn.name end   -- (who stands there: StepSay.lua)
     return { {
-        key = "hearth:" .. e.key, weight = 1.1, points = ns.places:Points(inn.name),
+        key = "hearth:" .. e.key, weight = 1.1, points = points,
         title = "Set hearthstone",
         text = string.format("Set hearthstone: %s (%s)", inn.name, inn.town),
         because = "For the steps ahead of you, this inn saves more travelling than the one your hearthstone is set to.",

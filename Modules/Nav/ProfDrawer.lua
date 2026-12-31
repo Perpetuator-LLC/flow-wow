@@ -264,6 +264,7 @@ local function lightKind(line)
     local k = line.kind
     if line.step or line.rest then
         if line.step then light(PD.STEP) end
+        if line.custom then PD.TipOfCustom(line) return end
         ns.Tip(line, "ANCHOR_RIGHT")
         if line.step then PD.FillStep(GameTooltip, line.step, "Click: open your profession step.") else PD.FillRest(GameTooltip, line.rest) end
         GameTooltip:Show()
@@ -278,6 +279,20 @@ function PD.TipOfKind(line)
     ns.Tip(line, "ANCHOR_RIGHT")
     PD.FillKind(GameTooltip, line.kind, true)
     GameTooltip:Show()
+end
+-- (26.53.91) "It'd be really nice if ... you click on buy the recipe, and it has open the step, and then just under it is
+-- add to my custom route, and if I hold control, it says set as custom route": the drawer's second line for a step. Its
+-- words, its click and its tooltip are every such entry's (Nav.lua N.CustomLink).
+function PD.TipOfCustom(line)
+    local it = ns.nav.CustomLink(line.step.goal)
+    ns.Tip(line, "ANCHOR_RIGHT")
+    GameTooltip:AddLine(it.text, 1, 1, 1)
+    GameTooltip:AddLine(it.tip, 0.8, 0.8, 0.8, true)
+    GameTooltip:Show()
+end
+function PD.CustomWords(line, ctrl)
+    local it = ns.nav.CustomLink(line.step.goal, ctrl)
+    ns.ui.Say(line.text, string.format("|cff%s%s|r", it.disabled and ns.theme.muted.hex or "ffd200", it.text))
 end
 -- (26.53.61) Ctrl down or up over a kind or a tab: its tooltip again, with the rest or without.
 function PD.CtrlChanged()
@@ -383,6 +398,11 @@ function PD.ClickKind(line, button)
         local at = line.step or line.kind and PD.KindStop(line.kind)
         ns.nav.OpenProfMenu(at and { goal = at.goal, point = at.point, prof = line.kind and line.kind.prof, owner = line }
             or line.kind and { prof = line.kind.prof } or nil)
+        return
+    end
+    if line.custom then
+        local it = ns.nav.CustomLink(line.step.goal)
+        if not it.disabled then GameTooltip:Hide(); it.func(); PD.Again() end
         return
     end
     if line.step then ns.nav:OpenStop(line.step.goal) return end
@@ -547,7 +567,7 @@ end
 local function lineAt(d, i, top, text, right)
     local w = d.lines[i] or makeKind(d)
     d.lines[i] = w
-    w.kind, w.rest, w.step = nil, nil, nil
+    w.kind, w.rest, w.step, w.custom = nil, nil, nil, nil
     ns.ui.Across(w, -top, 0)
     ns.ui.Say(w.text, text); ns.ui.Say(w.leg, right or "")
     w:Show()
@@ -577,11 +597,14 @@ local function fillStep(d, T, list, room, keep)
     d.body:SetHeight(0)
     d.body:SetText(body)
     -- (Too little room: the words are cut with "...", and stand whole in the line's tooltip.)
-    local tall = math.min(d.body:GetStringHeight() or 0, math.max(PD.LEAST, room - 2 - (keep and PD.KEEP_ROWS or 0)) * H)
+    local tall = math.min(d.body:GetStringHeight() or 0, math.max(PD.LEAST, room - 3 - (keep and PD.KEEP_ROWS or 0)) * H)
     d.body:SetHeight(tall)
     d.body:Show()
     lineAt(d, 1, H + tall + 4, "|cffffd200Open this step|r").step = T
-    return 1, H * 2 + tall + 8
+    local w = lineAt(d, 2, H * 2 + tall + 4, "")
+    w.step, w.custom = T, true
+    PD.CustomWords(w)
+    return 2, H * 3 + tall + 8
 end
 -- The drawer's contents, for this much room (in lines). -> the height it takes from the steps (0: it lies over them).
 -- One pointed at lies over the one that's kept open, at least as tall, so no step moves meanwhile.
@@ -601,7 +624,7 @@ function PD.FillDrawer(list, room)
     local keep = key == pinned()
     local n, tall
     if T then n, tall = fillStep(d, T, list, room, keep) else n, tall = fillKinds(d, m, room, keep) end
-    for i = n + 1, #d.lines do local w = d.lines[i]; w.kind, w.rest, w.step = nil, nil, nil; w:Hide() end
+    for i = n + 1, #d.lines do local w = d.lines[i]; w.kind, w.rest, w.step, w.custom = nil, nil, nil, nil; w:Hide() end
     if keep then st.tall = tall
     elseif not PD.Has(pinned()) then st.tall = nil end
     d:SetHeight(math.max(tall, st.tall or 0))
@@ -618,6 +641,14 @@ function PD.HideAll()
     if row then row:Hide() end
     if drawer then drawer:Hide() end
 end
+
+-- Its words follow Ctrl while the drawer is open, wherever the mouse is.
+ns.nav.OnCtrl(function(ctrl)
+    local w = drawer and drawer:IsShown() and drawer.lines[2]
+    if not (w and w.custom and w:IsShown()) then return end
+    PD.CustomWords(w, ctrl)
+    if GameTooltip:IsOwned(w) then PD.TipOfCustom(w) end
+end)
 
 ns:OnLoad(function()
     ns.settings:AddCheck{ group = "route", topic = "travel.map", window = "map", label = "Your professions at the top of the Flow Router",

@@ -6,8 +6,8 @@
 -- That should work for whether I'm doing skinning, fishing, whatever." A profession step's right-click opened only how
 -- profession steps show, and the entries of any other step were written out in five places.
 --
---   SM.Items(g, o)     what any step's menu begins with: Open it, Point the arrow here, Add to my custom route (Ctrl:
---                      Set as ...), later, hide. The world map's marks and areas, the Flow Router's and Flow Tracker's
+--   SM.Items(g, o)     what any step's menu begins with: Open it, Add to my custom route (Ctrl: Set as ...), Point the
+--                      arrow here, later, hide. The world map's marks and areas, the Flow Router's and Flow Tracker's
 --                      rows and the arrow add their own after it.
 --   SM.AddProf(items)  a profession's step also has what to do with that profession, and under one entry the others and
 --                      how profession steps show.
@@ -33,10 +33,10 @@ function SM.Items(g, o)
     local items = {
         { title = true, text = g.text or g.title or "This step" },
         { text = "Open it", func = function() N:OpenStop(g, o.owner) end },
-        pointItem(g, o.point),
         -- (A step across the sea can't be walked to, but its zeppelin or boat can: Crossings.lua.)
         -- (26.51.18) "Add to my custom route"; Ctrl held: "Set as my custom route (clears it first)".
         N.CustomStepItem(g, o.blocked and not (ns.crossings and ns.crossings.CanLead(g)) or false),
+        pointItem(g, o.point),
         N.LaterItem(g),
         N.LaterLevelsItem(g),   -- (26.51.18)
         { text = "Hide this step", func = function() N:Hide(g.key) end },
@@ -49,7 +49,7 @@ end
 -- (0.35.786) Its quest line to your custom route, under the step's own entry (the Flow Router's and Flow Tracker's rows).
 function SM.AddLine(items, g)
     local line = ns.focus and ns.focus.AddLineItem and ns.focus.AddLineItem(g)
-    if line then table.insert(items, 5, line) end
+    if line then table.insert(items, 4, line) end
 end
 
 -- Pure: which profession a step is for, by its key ("train:Herbalism", "skill:Mining:190", "craft:Cooking:Roast"), or nil.

@@ -27,7 +27,12 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.90; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.91; unchecked)
+- [ ] (26.53.91) Flow Router open, click your profession step's tab. **See:** "Open this step", and right under it "Add to my custom route"; press and let go of Ctrl: "Set as my custom route (clears it first)" and back, at once. Ctrl+click it.
+  **See:** "Custom route cleared first.", the arrow leads to that step, and the line now reads "Take it off my custom route". Click that. **See:** your usual route again. **(unchecked)**
+- [ ] (26.53.91) The same with a step to make something whose materials are in your bank or at a vendor. **See:** the arrow goes to the bank, then the vendor, then the fire or forge; all of them stand on the route, not beside it. **(unchecked)**
+- [ ] (26.53.91) Go to a step to buy a recipe where several vendors stand together. **See:** the arrow's second line reads "Talk to" and the one who sells it, no longer than before and at the same height; with their window open "Buy it now". **(unchecked)**
+- [ ] (26.53.91) Stand at a trainer, a flight master to learn, a banker, an auctioneer, a quest's giver, a quest's poster, a mailbox and a cooking fire. **See:** "Talk to them" where the line above has the name, else "Talk to" and the name; "Click it", "Open the mailbox", "At the fire: cook it here". In the middle of a kill quest's area it's "You're here" or "You're in the area" as before. **(unchecked)**
 - [ ] (26.53.90) In Cat Form, out of a fight, standing still at a fire, with the materials for a Cooking recipe in your bags: open Cooking and click Make beside the window, once. **See:** the form goes and the cooking starts. If only the form goes, the line in the box says "You're out of Cat Form. Press Make 4." and the next click cooks. No "You are in shapeshift form", no "Flow has been blocked". Say which of the two it was. **(unchecked)**
 - [ ] (26.53.90) The same in Travel Form with Flow Batch's Make, two recipes ticked; and with the Flow key ("Leave Travel Form to make ...", then the craft). **See:** the recipe not made yet stays ticked. **(unchecked)**
 - [ ] (26.53.90) In Cat Form, make a bandage. **See:** it's made and you're still a cat. Away from any fire, click Make for a Cooking recipe: "This needs: ..." and you're still a cat. **(unchecked)**

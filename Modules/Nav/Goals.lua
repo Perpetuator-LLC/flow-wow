@@ -261,12 +261,14 @@ local function questGoals(db, q, goals, opts)
     for _, id in ipairs(fin.NPC or {}) do
         who = npcSpawns(db, turnSpawns, id) or who
     end
+    local thing
     for _, id in ipairs(fin.GameObject or {}) do
-        who = objectSpawns(db, turnSpawns, id) or who
+        local name = objectSpawns(db, turnSpawns, id)
+        if name then who, thing = name, true end
     end
     local turnIn = {
         key = prefix .. q.id .. ":done", weight = 0.8, points = pointsFrom(turnSpawns), level = quest.level,
-        npcs = who and { who } or nil,
+        npcs = who and { who } or nil, thing = thing,   -- (a poster or a book is clicked, not talked to: StepSay.lua)
         kind = isDaily(quest) and "daily" or "turnin",
         title = title, helping = opts.who,
         text = whose .. "Turn in: " .. (title or "quest"),
@@ -1985,7 +1987,7 @@ do
         local function pickupGoal(q, lean)
             local g = {
                 key = "pickup:" .. q.id, weight = 0.9, level = q.level, lean = lean,
-                npcs = q.starter.name and { q.starter.name } or nil,
+                npcs = q.starter.name and { q.starter.name } or nil, thing = q.starter.object or nil,
                 kind = isDaily(q.raw) and "daily" or "accept",
                 points = spawnPoints(q.starter.spawns),
                 title = q.name,

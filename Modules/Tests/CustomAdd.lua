@@ -343,3 +343,67 @@ ns:Register("test", "click: Ctrl+click on the Flow Router's ^ on a custom route 
         t:ok(count(keysOf()) == 2 and N.selection.first == "test:ca-a", "the step joined it, and it's first")
     end)
 end)
+
+-- (26.53.91) "You click on buy the recipe, and it has open the step, and then just under it is add to my custom route."
+ns:Register("test", "custom route: a step's one link adds it, sets it with Ctrl, or takes off one that's on it", function(t)
+    local N, F = ns.nav, ns.focus
+    local held = { ctrl = false }
+    local g = goal("test:ca-link", "Buy a recipe")
+    choices("xp", nil, nil, held, function()
+        t:eq(N.CustomLink(g).text, N.CUSTOM_ADD, "not on it: add")
+        t:eq(N.CustomLink(g, true).text, N.CUSTOM_SET, "Ctrl held: set")
+        N.CustomLink(g).func()
+        t:ok(F.State() == "first" and ns.picks.At(g.key) == 1, "the click puts it first, the rest stays")
+        local off = N.CustomLink(g)
+        t:eq(off.text, F.OFF, "on it: the link takes it off")
+        t:ok(off.tip:find("on your custom route", 1, true) ~= nil, "and says it's on it: " .. off.tip)
+        t:eq(N.CustomLink(g, true).text, N.CUSTOM_SET, "with Ctrl still: set")
+        off.func()
+        t:eq(ns.picks.At(g.key), nil, "off again")
+        held.ctrl = true
+        N.CustomLink(g).func()
+        t:ok(F.State() == "lines" and keysOf()[g.key] and count(keysOf()) == 1, "Ctrl+click: only this")
+        held.ctrl = false
+        t:eq(N.CustomLink(g).text, F.OFF, "and then it's on it")
+        N.CustomLink(g).func()
+        t:ok(count(keysOf()) == 0 and ns.picks.At(g.key) == nil, "a click takes the line off, and it isn't held first either")
+    end)
+    local stuck = goal("test:ca-wait", "x")
+    stuck.blockedBy = "needs Mining"
+    t:ok(N.CustomLink(stuck, false).disabled, "one that waits can't be added")
+end)
+
+-- "Make Goblin Deviled Clams": the clams are in the bank, the spices at a vendor.
+ns:Register("test", "custom route: a step you pick brings what it waits for, and that goes first", function(t)
+    local N, F, PK = ns.nav, ns.focus, ns.picks
+    local function step(key, deps, kind) return { key = key, text = key, deps = deps, kind = kind, provider = "professions", points = { { cont = 0, wx = 100, wy = 0 } } } end
+    local CRAFT = step("craft:Cooking:Test Clams", { "bank:test-clams", "buy:test-spices", "gone:test" }, "craft")
+    local BANK, BUY = step("bank:test-clams"), step("buy:test-spices", { "test:money" })
+    local MONEY, OTHER = step("test:money"), step("buy:test-other")
+    local list = { CRAFT, BANK, BUY, MONEY, OTHER }
+    local with1 = PK.WithDeps({ [CRAFT.key] = 1 }, list)
+    t:ok(with1[CRAFT.key] and with1[BANK.key] and with1[BUY.key] and with1[MONEY.key], "it, what it waits for, and what that waits for")
+    t:ok(not with1[OTHER.key] and with1["gone:test"] == nil, "nothing else, and not what's done")
+    local only = { [OTHER.key] = 1 }
+    t:ok(PK.WithDeps(only, list) == only and PK.WithDeps(nil, list) == nil, "nothing to wait for: as it was")
+    local soft = step("test:soft", { BANK.key })
+    soft.softDeps = { [BANK.key] = true }
+    t:eq(PK.WaitedFor({ soft, BANK }, function() return true end), nil, "one that only orders isn't brought")
+    local a, b = step("test:a", { "test:b" }), step("test:b", { "test:a" })
+    t:ok(PK.WaitedFor({ a, b }, function(g) return g == a end)["test:b"], "two that wait for each other end")
+    choices("custom", { { key = CRAFT.key, title = "Clams" } }, nil, { ctrl = false }, function()
+        with(F, "Errand", function() return false end, function()
+        with(F, "AnyHere", function() return true end, function()
+            local has = {}
+            for _, g in ipairs(F.Filter(list, true)) do has[g.key] = true end
+            t:ok(has[CRAFT.key] and has[BANK.key] and has[BUY.key] and not has[OTHER.key], "set as the custom route: the bank and the spices are on it")
+        end) end)
+        local keep = N.PickedKeep(list)
+        t:ok(keep(CRAFT) and keep(BANK) and keep(BUY) and not keep(OTHER), "and on the route itself, not beside it with the other profession steps")
+    end)
+    -- The planner's part: asked to go first, what it waits for leads.
+    local stops = {}
+    for _, g in ipairs(list) do stops[#stops + 1] = { key = g.key, goal = g } end
+    local via = ns.planner.ReadyDep(CRAFT.key, stops)
+    t:ok(via == BANK.key or via == MONEY.key, "the arrow leads to a thing to fetch first: " .. tostring(via))
+end)

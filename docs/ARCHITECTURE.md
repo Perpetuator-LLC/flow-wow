@@ -1106,6 +1106,11 @@ yet: [UI.md](UI.md). A new shared part goes in `Modules/UI/`; `tools/lint.ps1` c
   walking out (`TS.Leaving`, from where you came in). The step names one trainer: the nearest (`P:NearestFirst`) when it's built, the one the plan goes
   to after it (`TS.AfterPlan`, `point.npc`). `P:TrainersFor` leaves out the other side's (`P.OtherSide`), `SP.TeachTier` those seen without that tier
   (`ns.db.prof.tierLacks`, per character).
+- What the arrow's second line says at a step (`Modules/Nav/StepSay.lua`, `ns.stepSay`, 26.53.91): `SY.Say(goal, kind, first, who, talking)` is pure, and nil means "You're here" as before.
+  `SY.Role` says whom a step is done with, from its fields (`buys.from`, `fetch`, `bank`, `mailbox`), its key and its kind; a new kind of step with a person belongs there. Who stands at the spot is the point's `npc`
+  (set it when you make the points), else the one of `goal.npcs` within `SY.NEAR` yards of it. `goal.thing`: the quest's giver or taker is an object, clicked and not talked to.
+- A step's custom route entry (`Modules/Nav/Nav.lua`, 26.53.91): `N.CustomLink(goal, ctrl)` -> `{ text, tip, func, disabled }` is the one line for a step wherever it isn't a menu (the professions' drawer, the step card): add, set with Ctrl, or
+  take off (`F.OffItem`). In menus it's `N.CustomStepItem`. What a picked step waits for (`goal.deps`, not `softDeps`) comes with it through every cut and stays on the route itself: `ns.picks.WithDeps` / `WaitedFor`, pure.
 - A step's right-click menu (`Modules/Nav/StepMenu.lua`, `ns.stepMenu`, 26.53.42): `SM.Items(goal, o)` is the one list of a step's own entries, for the
   map's marks and areas, both windows' rows and the arrow; each adds its extras after it. `SM.AddProf` adds the profession's choices and folds the
   others; `N.OpenProfMenu({ goal, point, prof, owner })` opens both for what a profession's tab, line, arrow or mark shows.

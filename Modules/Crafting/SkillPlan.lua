@@ -1556,7 +1556,7 @@ function SP.BankerPoints()
         if #pts > 0 then return pts, names end
     end
     local b = ns.services and ns.services.Nearest and ns.services:Nearest("bank")
-    if b and b.map then return { { map = b.map, x = b.x, y = b.y } }, { b.name } end
+    if b and b.map then return { { map = b.map, x = b.x, y = b.y, npc = b.name } }, { b.name } end
     return {}, names
 end
 
@@ -1576,7 +1576,7 @@ function SP.AuctionPoints()
         if #pts > 0 then return pts, names end
     end
     local a = ns.services and ns.services.Nearest and ns.services:Nearest("auction")
-    if a and a.map then return { { map = a.map, x = a.x, y = a.y } }, { a.name } end
+    if a and a.map then return { { map = a.map, x = a.x, y = a.y, npc = a.name } }, { a.name } end
     return {}, names
 end
 -- Pure: what buying n at `price` each comes to (copper), or nil with no price.

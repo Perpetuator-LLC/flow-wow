@@ -796,6 +796,30 @@ function F.WithPick(out, list, key)
     return out
 end
 
+-- One entry that takes a step off your custom route, whichever kind it is, or nil: it isn't on it. (26.53.91: what the
+-- professions' drawer and the step card say in place of "Add to my custom route", Nav.lua N.CustomLink.)
+F.OFF = "Take it off my custom route"
+F.OFF_LINE = "Take its quest line off my custom route"
+function F.OffItem(goal)
+    if not (goal and goal.key) then return nil end
+    local at = F.State() == "first" and ns.picks.At(goal.key) or nil
+    if at then
+        local e = ns.picks.List()[at]
+        return { text = e.key and F.OFF or F.OFF_LINE, tip = "It's on your custom route. Click: back to its place on your route.",
+            func = function() ns.picks.Remove(at) end }
+    end
+    local i = F.Active() and F.LineOf(goal.key)
+    if not i then return nil end
+    local line = lines()[i]
+    if line.dungeon then return nil end   -- (a dungeon run goes as a run: its own menu)
+    return { text = line.quest and F.OFF_LINE or F.OFF, tip = "It's on your custom route. Click: off it.",
+        func = function()
+            F.RemoveLine(goal.key)
+            local first = ns.picks.At(goal.key)   -- (set with Ctrl it's put first too: that goes with it)
+            if first then ns.picks.Remove(first) end
+        end }
+end
+
 -- The menu entries for a step of your custom route (right-click it).
 function F.MenuItems(goal)
     local out = {}
@@ -922,9 +946,13 @@ function F.Filter(list, quiet)   -- (quiet: no chat line, for the self-tests)
     end
     local quests, keys = F.Sets()
     F.all = list   -- (every step, before the cut: Flow Improvements still links to them)
-    local out = F.FilterBy(list, quests, keys)
+    local first = ns.nav and ns.nav.selection and ns.nav.selection.first
+    -- (26.53.91) A step picked on its own brings what it waits for: the bank and the spices before the cooking (Picks.lua).
+    local picked = first and { [first] = true } or {}
+    for key in pairs(keys) do picked[key] = true end
+    local out = F.FilterBy(list, quests, ns.picks.WithDeps(picked, list))
     -- (26.51.8) A step you put first is on the route until it's done, in your lines or not.
-    out = F.WithPick(out, list, ns.nav and ns.nav.selection and ns.nav.selection.first)
+    out = F.WithPick(out, list, first)
     -- The next quest of a line, where the route wasn't offering it.
     F.AddNext(out, mine, quests)
     -- (With a dungeon run among your lines: the run's own steps, its pickups and entrance. Only the runs

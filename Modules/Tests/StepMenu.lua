@@ -30,7 +30,7 @@ local function near(fn)   -- (what the professions' line shows: this step)
         with(N, "profPlan", { { goal = HERB, point = HERB.points[1] } }, fn)
     end)
 end
-local FIRST = { "Open it", ns.stepMenu.POINT, "custom route", "Later: hide for 30", "Later: hide for 2 levels", "Hide this step" }
+local FIRST = { "Open it", "custom route", ns.stepMenu.POINT, "Later: hide for 30", "Later: hide for 2 levels", "Hide this step" }
 local function stepFirst(t, items, words, where)
     t:ok(items and items[1].title and items[1].text == words, where .. ": the step's name on top: " .. tostring(items and items[1] and items[1].text))
     for i, text in ipairs(FIRST) do
@@ -73,7 +73,7 @@ end)
 ns:Register("test", "step menu: Ctrl changes the custom route's words, on every kind of step", function(t)
     local N = ns.nav
     for _, g in ipairs({ HERB, TRAIN, { key = "629:done", text = "Turn in" } }) do
-        local it = ns.stepMenu.Items(g)[4]
+        local it = ns.stepMenu.Items(g)[3]
         with(N, "CtrlHeld", function() return false end, function() it.refresh(it) end)
         local plain = it.text
         with(N, "CtrlHeld", function() return true end, function() it.refresh(it) end)

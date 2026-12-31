@@ -2355,7 +2355,7 @@ ns:Register("navGoal", "banker", {
             if #near == 0 or not B.WorthBank(stacks, out, free) then return nil end
         end
         local points = {}
-        for _, b in ipairs(at) do points[#points + 1] = { map = b.map, x = b.x, y = b.y } end
+        for _, b in ipairs(at) do points[#points + 1] = { map = b.map, x = b.x, y = b.y, npc = b.name } end
         B.stepTurns = turns
         local okB, bags = pcall(function() return ns.bankBags.StepWords(ns.bankBags.Swaps()) end)
         bags = okB and bags or nil

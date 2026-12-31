@@ -1,5 +1,15 @@
 # Changelog
 
+## 26.53.91
+
+Not checked in game yet:
+
+- **"Add to my custom route" right under "Open this step".** Click your profession step's tab at the top of the Flow Router and its list has both lines. Hold Ctrl and it reads "Set as my custom route (clears it first)": one click, and the arrow leads there. When the step is on your custom route already, the line takes it off.
+- The same on the step card, and in every step's right-click menu the custom route now stands right under "Open it".
+- **A step you put on your custom route brings what it waits for.** Pick "Make Goblin Deviled Clams" and the things to take out of the bank and the spices to buy come first. They used to stay off the route, so the arrow could lead you to the fire with nothing to cook.
+- **At a step the arrow says what to do, and with whom,** where it said "You're here": "Talk to Nerrist", and at a shop what to buy when the line above doesn't say it. Of several who sell the same thing it names the one standing there. When the line above already names them, it says "Talk to them".
+- Without a name it's "Talk to the vendor here" (trainer, banker, auctioneer, innkeeper). At a mailbox, a fire, a forge or a quest's poster it says that: "Open the mailbox", "At the fire: cook it here", "Click it". With the vendor's or trainer's window open: "Buy it now", "Learn it now".
+
 ## 26.53.90
 
 Not checked in game yet:

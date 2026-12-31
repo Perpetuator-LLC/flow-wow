@@ -290,6 +290,42 @@ function PK.Keep(now, before, keys)
     end
     return now
 end
+-- (26.53.91) What a step you picked waits for comes with it. "Make Goblin Deviled Clams" set as your custom route left the
+-- step at the bank and the one that buys the spices beside the route or off it, and the arrow led to the fire with nothing to
+-- cook. (Not a dep that only orders: goal.softDeps.)
+-- Pure: the keys of what the steps picked(g) says yes to wait for, and what those wait for -> { [key] = true }, nil: nothing
+PK.DEEP = 6
+function PK.WaitedFor(steps, picked)
+    local byKey, out = nil, nil
+    local function need(g, depth)
+        for _, dep in ipairs(g.deps or NONE) do
+            local d = byKey[dep]
+            if d and not (g.softDeps and g.softDeps[dep]) and not (out and out[dep]) then
+                out = out or {}
+                out[dep] = true
+                if depth < PK.DEEP then need(d, depth + 1) end
+            end
+        end
+    end
+    for _, g in ipairs(steps or NONE) do
+        if g.deps and g.deps[1] and picked(g) then
+            if not byKey then
+                byKey = {}
+                for _, x in ipairs(steps) do byKey[x.key] = byKey[x.key] or x end
+            end
+            need(g, 1)
+        end
+    end
+    return out
+end
+-- Pure: keys ({ [key] = any }, nil: none) with what those steps wait for. The same table when there's nothing to add.
+function PK.WithDeps(keys, steps)
+    if not keys then return keys end
+    local more = PK.WaitedFor(steps, function(g) return keys[g.key] ~= nil end)
+    if not more then return keys end
+    for key, v in pairs(keys) do more[key] = v end
+    return more
+end
 local function find(list, key)
     for _, g in ipairs(list or NONE) do if g.key == key then return true end end
     return false

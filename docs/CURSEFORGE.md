@@ -3,7 +3,7 @@ The CurseForge project description for Flow (unfettered), project 1790624. Every
 line of dashes is pasted into the site by the maintainer: authors.curseforge.com, the project,
 Description, editor set to Markdown (docs/PUBLISHING.md). Keep it short enough to read on the
 page: a new feature goes at the top of "New lately" and an old line drops off its end;
-docs/FEATURES.md is the full index and README.md tells each at length. Last matched to 26.53.89.
+docs/FEATURES.md is the full index and README.md tells each at length. Last matched to 26.53.91.
 -->
 
 ----------------------------------------------------------------------------------------------
@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **What to do when you get there:** at a step the arrow says who to talk to ("Talk to Nerrist"), or "Open the mailbox", where it said "You're here". And your profession step goes on your custom route with one click in the Flow Router; what it needs from the bank or a vendor comes first (not checked in game yet).
 - **Which enemy can you hit?** A thin bar under each enemy's health bar shows how much threat the tank has on it, in blue; the longest is the safest. Yours is in front, and where the blue ends the enemy turns on you. Combo points are small dots that turn green when a finisher is ready (not checked in game yet).
 - **Better advice for a cat in a group:** Rake whenever its bleed is missing, Faerie Fire while your energy comes back, Cower if your target turns on you, and no more "turn bear" because your tank has several enemies. For every class, "several on you" in a group now means on you (not checked in game yet).
 - **Who takes care of the curses and poisons?** Tick Dispels in Flow Meters' right-click menu: how many each person took off, and with which spells (not checked in game yet).

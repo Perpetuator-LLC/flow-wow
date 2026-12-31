@@ -2151,7 +2151,7 @@ ns:Register("navGoal", "auctionhouse", {
         local points = {}
         for _, a in ipairs(okA and auctioneers or {}) do
             if not (B and B.TakesTurns and B.TakesTurns(a, okB and bankers or {})) then
-                points[#points + 1] = { map = a.map, x = a.x, y = a.y }
+                points[#points + 1] = { map = a.map, x = a.x, y = a.y, npc = a.name }
             end
         end
         if #points == 0 then return nil end
