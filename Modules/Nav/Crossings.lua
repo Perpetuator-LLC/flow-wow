@@ -352,8 +352,9 @@ function C.Holds(cross, goals, o)
     local steps, byKey, maybe, far, n = {}, {}, {}, {}, 0
     for _, key in ipairs(C.HereKeys(goals, o.awayOf)) do byKey[key] = true end
     for _, g in ipairs(goals or {}) do
-        -- (A travel step is part of the way to another; one that follows you is nowhere to come back to.)
-        if byKey[g.key] and not g.before and not g.anywhere then
+        -- (A travel step is part of the way to another; one that follows you is nowhere to come back to. What's taken out
+        -- of the bank for a hand-in goes with that hand-in: BankFetch.lua.)
+        if byKey[g.key] and not g.before and not g.anywhere and not g.toHand then
             local at, d
             for _, pt in ipairs(g.points) do
                 if pt.wx and pt.cont == me.cont then

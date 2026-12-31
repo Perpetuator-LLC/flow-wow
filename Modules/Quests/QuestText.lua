@@ -193,6 +193,7 @@ function QT.View(id, env)
     v.desc, v.obj, v.way, v.why = kept.desc, kept.obj, kept.way, r.why
     v.rewards = env.rewards(id)
     v.had, v.hadAll = ns.questHeld.Of(e)   -- (26.52.122)
+    v.back = ns.bankFetch.MenuItem(id)
     return v
 end
 function QT.Forget() kept = {} end   -- (opened anew: the text may be looked for every way again)
@@ -243,7 +244,9 @@ function QT.Blocks(v)
         return out
     end
     if v.complete then tied("|cff" .. th.good.hex .. "Ready to hand in.|r", v.handIn, true)
-    elseif v.hadAll then add("text", "|cff" .. th.good.hex .. ns.questHeld.Line(v.hadAll) .. "|r")
+    elseif v.hadAll then add("text", "|cff" .. th.good.hex .. ns.questHeld.Line(v.hadAll, v.id) .. "|r")
+        -- (26.53.137: you skipped taking it out; one click asks for it again, BankFetch.lua.)
+        if v.back then add("link", v.back.text, { click = v.back.func, tip = { v.back.text, v.back.tip } }) end
     elseif v.failed then add("text", "|cff" .. th.arrow.hex .. "Failed: drop it and take it again.|r") end
     local lines = {}
     for i, o in ipairs(v.objectives or {}) do

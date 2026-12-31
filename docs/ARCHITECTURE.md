@@ -758,6 +758,15 @@ after it, nil leaves it to the rules there. `FZ.Under` is what you're on your wa
 the route's objective drops, so they don't keep a zone open. All costs are `C.OnwardFn`'s. With no zone being finished (`FZ.now` nil: the setting off, or no
 quest of yours to do) the split by all ticked zones (`N.AreaSplit`) stands as before. "--- zones" has the zone, why, what keeps it open, what comes after
 and which quests were held or let on.
+`Modules/Nav/BankFetch.lua` (`ns.bankFetch`, 26.53.137) is the step that takes a quest's things out of the bank (`<quest>:bank`, made in `Goals.lua` with
+`goal.toHand`): its words (`BF.Text`), its place and what a skip of it means. It wraps `P.Plan` (last, after LookAhead): the plan is made without such steps
+(`BF.Take`; one you picked or that's asked for first is a step like any other), then each goes in before the first step that waits for it, at the last place and
+the nearest bank within `BF.MORE` yards of the cheapest (`BF.Place`, `BF.Put`). The bank you're already sent to is kept by the same margin, and says so in
+`P.keepWhy`. With nothing on the route that waits for it, it's off the route (`plan.left`, code "bank"). `BF.Due` says whether it's the bank you're at now or
+next: Flow Banker's Withdraw (`B.RouteFetch`, `QG.NeededHere`) goes by it, and `BF.StayWhy` is why a thing stays in. `BF.Stand(quest)` is "skip", "later" or
+"due". A skip is `nav.hidden["<quest>:bank"]`, nothing else: Withdraw, Tidy, `QuestHeld.Line`, `HandIns.Now` and Flow Quest Log's reason all read
+`BF.Skipped`, and `BF.MenuItem` clears it. "--- zones" lists them.
+
 `Modules/Nav/Leaving.lua` has both lines about leaving: training still to do here (your next step is in another zone), and, with a zone being finished,
 the quests you leave behind (`L.Depart`: a cast that takes you away, a flight of `L.LONG` yards, a crossing; once a departure; `L.Errand` when you'll be back).
 

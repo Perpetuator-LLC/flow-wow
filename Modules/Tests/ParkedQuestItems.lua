@@ -110,7 +110,7 @@ ns:Register("test", "route: a quest thing parked for a hand-in across the sea co
         t:ok(bank ~= nil, "in the Eastern Kingdoms: a step takes it out of the bank")
         if bank then
             t:eq(bank.fetch and bank.fetch[IID], 1, "one heart, as the objective needs")
-            t:ok(bank.text:find("take 1 " .. NAME .. " out of your bank", 1, true) ~= nil, "its words: " .. tostring(bank.text))
+            t:ok(bank.text:find("Take 1 " .. NAME .. " out of your bank", 1, true) ~= nil, "its words: " .. tostring(bank.text))
             t:ok(bank.points[1] == banker and bank.npcs and bank.npcs[1] == "Michael Garrett", "at a banker Flow knows")
         end
         if turnIn then

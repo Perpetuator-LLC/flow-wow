@@ -143,7 +143,8 @@ function T.Build(rows, held, ctx)
                 local bank = T.BankWords(mine)
                 e.text = tostring(r.title) .. ": hand in" .. to
                     .. (to == "" and " (Flow has no place for its hand-in: your quest log says who)" or "")
-                    .. (bank and ("; first take " .. bank .. " out of your bank") or "")
+                    .. (bank and (ctx.skipped and ctx.skipped(r.id) and ("; " .. bank .. " in your bank, and " .. ns.bankFetch.SKIPPED)
+                        or "; first take " .. bank .. " out of your bank") or "")
                     .. ((r.modeWhy and not r.onRoute) and ("; " .. r.modeWhy) or (r.aside and not r.onRoute) and ("; " .. (r.aside == ns.focus.PROFS and r.aside or ns.routeMode.Ask("asideBy", r.aside) or "your custom route") .. " leaves it out")
                         or (r.standWhy and not r.onRoute and ("; " .. r.standWhy)) or "")
             elseif kind == "drop" then
@@ -312,7 +313,7 @@ function T.Now(rest)
     local call = rest and ns.perf.Try or pcall
     local okR, rows = call(QR.Rows, rest)
     if rest then rest() end
-    local ctx = { objectives = T.Objectives, bagSlots = QG and QG.SlotsByQuest and QG.SlotsByQuest() or {} }
+    local ctx = { objectives = T.Objectives, skipped = ns.bankFetch.Skipped, bagSlots = QG and QG.SlotsByQuest and QG.SlotsByQuest() or {} }
     if F and F.SetAside then
         local okA, all, words = pcall(F.SetAside)
         if okA and all then

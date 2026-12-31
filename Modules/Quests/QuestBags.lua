@@ -565,7 +565,15 @@ function QG.NeededHere(itemId)
     -- (A finished quest you still carry its items for has what it needs.)
     local q = QG.QuestOf(itemId, now.quests)
     if q and q.complete and ns.api.Count and (ns.api.Count(itemId) or 0) > 0 then return nil end
+    -- (26.53.137) Its step takes it out on the way there, and not when you skipped that step. This list asked for it all the same.
+    if q and ns.bankFetch.StayWhy(q.id) then return nil end
     return title
+end
+-- (26.53.137) Why a quest's thing stays in the bank now, or nil.
+function QG.StayWhy(itemId)
+    local ok, now = pcall(QG.Now)
+    local q = ok and now and now.needs[itemId] and QG.QuestOf(itemId, now.quests)
+    return q and ns.bankFetch.StayWhy(q.id) or nil
 end
 
 ns:PerCharacter("banker.parked")

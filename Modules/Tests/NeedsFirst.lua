@@ -125,7 +125,7 @@ ns:Register("test", "needs first: in the bank or the mail, that's said", functio
     world(t, { bank = KEY }, function()
         local by = steps(db())
         t:eq(by[GET], nil, "in the bank: not to get again")
-        t:ok(by.bank ~= nil and by.bank.text:find("take 1 Brill's Key out of your bank", 1, true) ~= nil, "but to take out")
+        t:ok(by.bank ~= nil and by.bank.text:find("Take 1 Brill's Key out of your bank", 1, true) ~= nil, "but to take out")
         t:ok(waits(by["1"], "bank"), "before the papers")
         t:ok(says(by["1"], "You have Brill's Key, but it's in your bank: take it out first."), "said on their step")
     end)

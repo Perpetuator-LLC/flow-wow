@@ -1,5 +1,14 @@
 # Changelog
 
+## 26.53.137
+
+Not checked in game yet:
+
+- **What a finished quest needs from your bank comes out on the way to hand it in, not before.** Encrusted Tail Fins was done, all ten in the bank, and "take 10 out of your bank" came first in every town with a banker. Now that step stands right before you leave for the hand-in, at the last bank on the way, and a bank nearer to it wins when it's hardly a detour. Flow Banker's Withdraw leaves them in until then, and its tooltip says so.
+- **The step says why:** "Take 10 Encrusted Tail Fin out of your bank: the quest is finished, hand it in to Wizzle Brassbolts in Thousand Needles".
+- **Skip it, and nothing asks again:** not Withdraw, the tidy list or Flow Quest Log. The quest still reads "ready to hand in", with "you skipped taking it out of your bank". To bring the step back, click "Take its things out of the bank again" in its text in Flow Quest Log, or right-click the quest.
+- The same for any quest with its things in the bank, all of them or the last few.
+
 ## 26.53.136
 
 Not checked in game yet:

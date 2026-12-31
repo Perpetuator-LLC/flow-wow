@@ -99,7 +99,7 @@ function DT.QuestRow(q, name, over)
         tip[#tip + 1] = "Failed: abandon it in your quest log and take it again."
     elseif state == "done" then
         text = string.format("|T%s:12:12|t |cff66ff66%s: done%s|r", DT.READY, title, q.had and (", " .. ns.questHeld.WORDS[q.had]) or "")
-        tip[#tip + 1] = q.had and ns.questHeld.Line(q.had)
+        tip[#tip + 1] = q.had and ns.questHeld.Line(q.had, q.id)
             or "Done: hand it in (the route takes you there once you're out)."
     elseif state == "else" then
         text = string.format("|cff888888%s: the rest is in %s|r", title, ns.dungeonLeft.Rest(q))

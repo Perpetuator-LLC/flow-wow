@@ -139,7 +139,7 @@ function DQ.Next(e, kind, who, stepInfo, level, lines, away)
     who = who or {}
     local from = who.giver and (who.giver .. (who.zone and (", " .. who.zone) or "")) or (who.item and "an item that starts it") or "its giver"
     if kind == "done" then return { "You've handed it in." } end
-    if kind == "complete" then return { e.had and ns.questHeld.Line(e.had) or "Finished: hand it in." } end
+    if kind == "complete" then return { e.had and ns.questHeld.Line(e.had, e.id) or "Finished: hand it in." } end
     if kind == "on" then return { "In your quest log: its objectives are inside the dungeon." } end
     if kind == "get" then return { "Next: pick it up from " .. from .. "." } end
     if kind == "chain" then

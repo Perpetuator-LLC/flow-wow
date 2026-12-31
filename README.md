@@ -24,6 +24,10 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **A quest's things stay in the bank until you need them** (26.53.137, not checked in game yet): the step to take them out comes at the last bank on the way to the hand-in and says which quest and who takes it.
+  Skip it and neither Flow Banker, the tidy list nor Flow Quest Log asks again; click the quest in Flow Quest Log to bring it back.
+- **A vendor or the auction house, with the way counted** (26.53.129, not checked in game yet): Flow no longer sends you across a continent to save 2 silver on a recipe. Each thing your professions need is one step, where it costs least in all, and its tooltip says the other place and price.
+- **A vendor or the auction house, with the way counted** (26.53.129, not checked in game yet): Flow no longer sends you across a continent to save 2 silver on a recipe. Each thing your professions need is one step, where it costs least in all, and its tooltip says the other place and price.
 - **A quest's objectives are the route's steps** (26.53.134, not checked in game yet): click a quest in Flow Quest Log and it's all beside the list: each objective with the step it is ("step 3") or why
   it waits, a click on one shows it on the map, then its quest line and its text. Flow Quest Line no longer opens as a window more.
 - **A quest that can't go on says so** (26.53.130, not checked in game yet): with "Only this quest" on a quest that waits, one step stays on top of the arrow, the Flow Router and the Flow Tracker:
@@ -1066,7 +1070,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   under the Flow Tracker says what you're on and clears it with a click (`/flow focus`), and a line under
   the arrow ("Custom route: ...  (click: change)") takes out one line or clears it all.
 - **Tidy up** (0.35.950): `/flow tidy` (the ones to drop alone: Flow Quest Log's **Worth dropping** tick): the quests ready to hand in
-  (who takes each, where, and what to take out of your bank first), the ones Flow can't place (with what
+  (who takes each, where, and what to take out of your bank first, unless you skipped that step), the ones Flow can't place (with what
   your quest log says), the ones you could drop (why, and what dropping frees: the log slot, and the bag
   and bank slots its things hold) and every quest thing you hold in your bags and bank with the quest it
   waits for. Finished quests that wait for a crossing are named under it, and on the crossing's step.

@@ -152,6 +152,8 @@ end
 -- continent and yours (nil: not known).
 function H.Now(id, planned, cont, myCont)
     local N, C = ns.nav, ns.crossings
+    -- (26.53.137: its things are in the bank, and you skipped taking them out.)
+    if not (planned[id .. ":done"] or planned[id .. ":wp"]) and ns.bankFetch.Skipped(id) then return "you", ns.bankFetch.SKIPPED end
     local goals = N and N.Goals and N:Goals() or {}
     local done, wp = id .. ":done", id .. ":wp"
     local i = { off = H.off[done] or H.off[wp], onRoute = planned[done] or planned[wp], read = #goals > 0 or #(N and N.blockedGoals or {}) > 0 }

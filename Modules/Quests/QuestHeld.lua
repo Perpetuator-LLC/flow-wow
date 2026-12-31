@@ -53,8 +53,11 @@ function QH.Read(q, itemOf, bankOf, mailOf)
     return by, all and at or nil
 end
 
--- Pure: what to do with it, in words. at: QH.Read's second.
-function QH.Line(at) return "You have what it asks for, " .. QH.WORDS[at] .. ": take it out before you hand it in." end
+-- What to do with it, in words. at: QH.Read's second; quest: its number (26.53.137: one whose step you skipped isn't asked for)
+function QH.Line(at, quest)
+    if at ~= "mail" and ns.bankFetch.Skipped(quest) then return "You have what it asks for, " .. QH.WORDS[at] .. ": " .. ns.bankFetch.SKIPPED .. "." end
+    return "You have what it asks for, " .. QH.WORDS[at] .. ": take it out before you hand it in."
+end
 
 -------------------------------------------------------------------------------
 -- From the game and Flow's own record of your bank and mail

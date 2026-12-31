@@ -61,6 +61,7 @@ function WO.Words(off, i)
     if c == "detour" then return string.format("optional, and more than %d yd out of your way", math.floor((off.yards or 0) + 0.5)) end
     if c == "along" then return "optional and spread out: what's left of it after the steps around it is too far out of your way" end   -- (26.52.95)
     if c == "full" then return ns.logRoom.FULL end
+    if c == "bank" then return "nothing on the route needs those things yet: it comes at the last bank before the step that does" end   -- (BankFetch.lua)
     if c == "party" then return "your party's shared route leaves it out" end
     if c == "unplanned" then return "no route is planned at the moment" end
     if c == "new" then return "it came after the route was last planned" end

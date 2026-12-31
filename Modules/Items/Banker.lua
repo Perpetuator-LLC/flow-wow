@@ -452,7 +452,7 @@ end
 function B.RouteFetch()
     local N = ns.nav
     if not (N and N.Goals) then return {}, {} end
-    return B.FetchBy(N:Goals() or {})
+    return B.FetchBy(ns.bankFetch.Now(N:Goals() or {}))   -- (26.53.137: a quest's things when the route is about to go there)
 end
 -- What comes out first and may fill your bags: a step, a quest, your professions, and what you chose yourself.
 B.URGENT = { route = true, quest = true, prof = true, carry = true }
@@ -758,6 +758,12 @@ function B.TakeOut(fresh)
     -- (26.53.76) What would come out but is held back now, and why: Withdraw's grid says it on the thing.
     B.stayWhy = {}
     rows = B.HeldBack(rows, B.Unmoved(rows, B.moved, "out", contNow(), nil), "Flow just put it in", B.stayWhy)
+    -- (26.53.137) A quest's things that wait: for the way there, or for good, as you skipped that step (BankFetch.lua).
+    local coming = {}
+    for _, r in ipairs(rows) do coming[r.id] = true end
+    for id in pairs(ns.db.bank and ns.db.bank.items or {}) do
+        if not coming[id] and not B.stayWhy[id] then B.stayWhy[id] = ns.questBags.StayWhy(id) end
+    end
     -- (0.35.467: at a bank with no auction house near, what's for the auction
     -- house stays in. Away from a bank the whole list stands: the route picks
     -- a bank where it can be sold.)

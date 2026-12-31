@@ -741,21 +741,25 @@ local function questGoals(db, q, goals, opts)
             if okB then pts, names = p or {}, nm or {} end
         end
         local fetch, words = {}, {}
-        local askedFor = false   -- (something the quest asks for, not only what it needs first)
+        local asked = 0   -- (things the quest asks for, not what it needs first)
         for _, b in ipairs(inBank) do
-            askedFor = askedFor or not b.source
+            if not b.source then asked = asked + 1 end
             fetch[b.id] = b.n
             words[#words + 1] = string.format("%d %s", b.n, b.name)
             -- (A thing needed first isn't an objective: the hand-in doesn't count it.)
             if not b.source then table.insert(turnIn.deps, key) else sourceFromBank = true end
         end
         if not skip(key) then
+            -- (26.53.137) Why, and for whom: "I should leave the encrusted tail fins? why does flow keep thinking I should
+            -- take them out?" Where it stands in the route: BankFetch.lua (toHand).
+            local at = turnIn.points[1]
             goals[#goals + 1] = {
                 key = key, points = pts, npcs = #names > 0 and names or nil, title = title, level = quest.level, kind = "merchant",
-                fetch = fetch,
-                text = (title and (title .. ": ") or "") .. "take " .. ns.quests.AndList(words) .. " out of your bank",
-                details = { "Quest: " .. (title or "?"),
-                    not askedFor and "What this quest needs before the rest can be done is in your bank. Take it out first: the quest's other steps wait for this one."
+                fetch = fetch, toHand = true,
+                text = ns.bankFetch.Text({ things = ns.quests.AndList(words), title = title, first = sourceFromBank,
+                    finished = asked == ns.quests.Unfinished(q.objectives), who = who, place = at and ns.questBags.MapName(at.map) or nil }),
+                details = { "Quest: " .. (title or "?"), ns.bankFetch.WHEN,
+                    asked == 0 and "What this quest needs before the rest can be done is in your bank. Take it out first: the quest's other steps wait for this one."
                         or "You already have what this quest asks for: it's in your bank, where the quest log doesn't count it. Take it out and the quest is ready to hand in.",
                     "At the bank, Flow Banker's Withdraw takes it out." },
                 blockedBy = #pts == 0 and "What it asks for is in your bank, and Flow knows no banker to send you to yet (talk to one once)." or nil,

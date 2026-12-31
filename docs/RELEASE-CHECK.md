@@ -27,7 +27,9 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.136; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.137; unchecked)
+- [ ] (26.53.137) A quest finished but for things in your bank, its hand-in far away and other steps near you. **See:** "Take N X out of your bank: the quest is finished, hand it in to Y in Z" stands right before you leave for it, not first; at a bank before that, Flow Banker's Withdraw leaves them in and their tooltip says "it comes out when your route goes to where it's needed". When the step is next, Withdraw takes them out. **(unchecked)**
+- [ ] (26.53.137) Skip that step, then open a bank, `/flow tidy` and Flow Quest Log. **See:** none of them asks for the things; the quest reads "ready to hand in ... you skipped taking it out of your bank". "Take its things out of the bank again", in its text and on its right-click menu, brings the step back. **(unchecked)**
 - [ ] (26.53.136) A minute after the first `/reload`, point at Manual: Mageweave Bandage with Ctrl held. **See:** about 48.9s for your own side, 1.95g for the neutral house; the log has "price(s) read at the neutral house by the Crossroads ... moved". **(unchecked)**
 - [ ] (26.53.136) Open the auctioneer at the camp by the Crossroads. **See:** the line about a neutral house on the Summary and beside Post next; the log says "auction house: Neutral (the auctioneer's faction: not said". Then open your own city's. **See:** no such line, "Horde (the auctioneer's faction: Horde". **(unchecked)**
 - [ ] (26.53.135) With a recipe in your bags that your skill can't learn yet (Manual: Mageweave Bandage, First Aid under 210), `/reload` and open an auction house. **See:** no step to buy it, and it isn't on Flow Auctions' list; the Flow Crafting Plan says "you have the recipe". **(unchecked)**

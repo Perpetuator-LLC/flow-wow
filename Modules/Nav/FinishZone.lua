@@ -103,7 +103,7 @@ function FZ.Tally(list, known, held, o)
         for _, key in ipairs(not g.finished and g.deps or NONE) do
             if not (g.softDeps and g.softDeps[key]) then
                 local d = on[key]
-                if d and not d.before then
+                if d and not d.before and not d.toHand then   -- (its things wait in a bank on the way: BankFetch.lua)
                     if isQuest(key) and zone(d) ~= zone(g) or not can(d) then r = false break end
                 elseif not d and known and known[key] then r = false break end
             end
@@ -121,7 +121,7 @@ function FZ.Tally(list, known, held, o)
         local id, new = questOf(g.key)
         local z = id and ns.nav.ZONE_PROVIDERS[g.provider or ""] and not g.blockedBy and zone(g) or nil
         local pt = z and reach(g)
-        if pt and not g.optional and not (o.skip and o.skip[id]) then
+        if pt and not g.optional and not g.toHand and not (o.skip and o.skip[id]) then
             if can(g) then
                 local r = row(z)
                 if not new then

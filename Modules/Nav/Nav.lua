@@ -2408,6 +2408,7 @@ function N.ZoneLines()
     -- (26.51.21) The zones being worked now, as the Flow Tracker says it.
     if N.ZonesFirstOn() and N.zoneNote then out[#out + 1] = "  now: " .. N.zoneNote end
     for _, l in ipairs(ns.finishZone.Lines()) do out[#out + 1] = l end
+    for _, l in ipairs(ns.bankFetch.Lines()) do out[#out + 1] = l end
     for _, c in ipairs(choices) do
         out[#out + 1] = "  " .. (c.on and "[x] " or "[ ] ") .. N.ZoneChoiceText(c)
         if c.left then out[#out + 1] = "        " .. ns.zonesLeft.SplitText(c.left) end   -- (26.52.81: which quests those are)
