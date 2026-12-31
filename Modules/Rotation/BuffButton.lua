@@ -369,6 +369,7 @@ local liveBuff, liveAt = nil, 0   -- the rotation's buff suggestion, and when it
 function BB.Holds(at, now) return now - at < 2.5 * ns.calm.STILL end
 local function holds() return BB.Holds(liveAt, GetTime()) end
 local liveBuffs = {}               -- (0.35.956) your other buffs that are off, after that one
+local liveWait                    -- (26.53.102) nothing of yours is due, but one that's off waits: "Thorns waits: ..." (BB.BuffWait)
 local liveHeld, liveFight          -- (26.53.41) one that's off and waits a moment ("Thorns: you're hidden ..."); was it read in a fight?
 local liveRecover                 -- hurt after a fight: the bandage or food to use (same moment)
 local liveCure                    -- a poison, curse... on you that you can remove (the split, below)
@@ -428,6 +429,43 @@ function BB.HeldBuff(def, ctx)
     end
     return nil
 end
+-- (26.53.102) One answer to "is a buff of yours due, and if not, why?", for the button, the buff cycle and the watch alike.
+-- Button 4 said "nothing due" with Thorns off, the cycle named Well Fed, and the watch that the button wasn't on screen.
+-- Asked when none is due: the first you keep up that's off, and what it waits for (held: BB.HeldBuff's words), or nil.
+function BB.WaitWords(def, ctx, held)
+    if held then return (held:gsub(": ", " waits: ", 1)) end
+    for _, rule in ipairs((def.priorities and def.priorities[ctx.fightType]) or def.priority or {}) do
+        if rule.kind == "buff" and rule.missing and not BB.OnAction(rule) and E:Knows(rule.spell) and not ns.buffCycle.JustMine(rule.spell) then
+            local ok, off = pcall(rule.missing, ctx)
+            if ok and off then return rule.spell .. " waits: " .. ns.buffCycle.CANT end
+        end
+    end
+    return nil
+end
+BB.UNREAD = "Flow hasn't looked at your buffs for a few seconds"
+function BB.Unread(now) return not BB.Holds(liveAt, now or GetTime()) and BB.UNREAD or nil end
+-- -> why no buff of yours is due now though one is off, or nil (one is due, or all are on). Out of a fight, with Buffs on button 2 to 4.
+function BB.BuffWait(now)
+    local unread = BB.Unread(now)
+    if unread then return unread end
+    if liveBuff then return nil end
+    return liveWait
+end
+function BB.BuffDue(now) return BB.Holds(liveAt, now or GetTime()) and liveBuff or nil end
+-- What a button with nothing due says of itself: the one with Buffs names the buff that waits.
+function BB.NothingWords(b)
+    local J = ns.buttons
+    local wait = J and J.Where("buffs") == b and BB.BuffWait() or nil
+    return wait and ("nothing due: " .. wait) or "nothing due"
+end
+-- (26.53.102) A self-test that lets the rotation choose leaves its own buffs here, and yours were gone until the next look.
+ns:Register("testAside", "your buffs as last read", {
+    take = function() return { liveBuff, liveAt, liveBuffs, liveWait, liveHeld, liveFight, liveRecover, liveCure, liveRest, liveNext, liveNextAt } end,
+    back = function(t)
+        liveBuff, liveAt, liveBuffs, liveWait, liveHeld, liveFight = t[1], t[2], t[3], t[4], t[5], t[6]
+        liveRecover, liveCure, liveRest, liveNext, liveNextAt = t[7], t[8], t[9], t[10], t[11]
+    end,
+})
 -- Pure: why your buff items and Well Fed food aren't offered this moment, or nil. held: BB.HeldBuff's; inFight: your buffs
 -- were last read in a fight that's over (for a tick after it nothing was known to be off, and the fish had the key).
 function BB.ItemsWaitFor(held, inFight)
@@ -620,6 +658,11 @@ function E:Choose()
         local okW, waiting = true, nil
         if not ctx.inCombat then okW, waiting = pcall(BB.HeldBuff, def, ctx) end
         liveHeld = okW and waiting or nil
+        liveWait = nil
+        if buffs and not b and not ctx.inCombat then
+            local okN, words = pcall(BB.WaitWords, def, ctx, liveHeld)
+            liveWait = okN and words or nil
+        end
         -- Hurt: this button's part of healing up. Yours altogether (the split):
         -- the whole order, heal spell included, and a drink.
         local okR, rec
@@ -1279,7 +1322,7 @@ ns:On("PLAYER_REGEN_DISABLED", function()
     setKeyCommand(nil)
 end)
 
-local function fresh() return liveBuff and holds() and liveBuff or nil end
+local function fresh() return BB.BuffDue() end
 
 -- Pure: a buff item, unless it would be wasted now (BI.ItemStep's soon: no fight ahead, a city).
 function BB.NotSoon(s) return s and not s.soon and s or nil end
@@ -1293,10 +1336,11 @@ function BB.Uncast(first, more, just)
 end
 -- (0.35.567) What each of the jobs about you would do now, for button 3 or 4
 -- (ExtraButton.lua): { buffs, items, recover, cure, camp } (each a step or nil).
-function BB.JobSteps()
+-- at: the moment it's asked for (nil: now).
+function BB.JobSteps(at)
     local ctx = actionCtx()
-    local now = holds()
-    local buffs, more = BB.Uncast(fresh(), now and liveBuffs or nil, ns.buffCycle.JustMine)
+    local now = BB.Holds(liveAt, at or GetTime())
+    local buffs, more = BB.Uncast(BB.BuffDue(at), now and liveBuffs or nil, ns.buffCycle.JustMine)
     return {
         buffs = buffs,
         buffsMore = more,
@@ -1489,7 +1533,7 @@ local function tick()
             pressed = okP and pressed or false
             if btn:IsShown() and not (keptUp or pressed) then btn:Hide() end   -- (0.35.577: not while Ctrl shows it to move)
             BB.NoteUp((keptUp or pressed) and btn:IsShown() or false,
-                (keptUp and "edit mode shows every button") or (pressed and BS.PRESSED_WORDS) or gone or "nothing due")
+                (keptUp and "edit mode shows every button") or (pressed and BS.PRESSED_WORDS) or gone or BB.NothingWords(2))
             return
         end
     end

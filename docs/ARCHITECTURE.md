@@ -245,6 +245,8 @@ under "--- pull".
 for both. `Modules/Rotation/Reach.lua`, `ns.reach`: `R.Now()` = is the enemy you target in your weapon's reach: true, false, or nil when the game
 won't say (`A.InRange` counts that as yes); `R.stand` in a test. The swing line goes by it (`SW.Can`, `SW.Look`).
 What the spell choice worked out for buttons 2 to 4 holds for two and a half beats of `ns.calm` (`BB.Holds`): ask that, never "less than a second old".
+Why no buff of yours is due though one is off has one answer, `BB.BuffWait()` (26.53.102: what it waits for, or that nobody has looked): the button's words
+(`BB.NothingWords`), the buff cycle's line and `W.KeyWhy` all go by it or by the same rule.
 
 (26.53.88) **How often what follows you looks** (`Modules/Calm.lua`, `ns.calm`): the spell choice, the buttons' plan and pictures, the cooldown row, the fight ring, the presses' keys and `Cast.lua`'s look take their pace from `ns.calm.Gap(pace, still)`, handed to
 `ns.perf.SetOnUpdate` as `every`. Busy (`CA.BusyAt`: a fight, an enemy targeted, a cast of yours, the buttons being set up, or `CA.LINGER` s after an event in `CA.STIRS` / `CA.MINE`, a click on a window, or button 1 coming to show another step; `CA.AFTER` s after a

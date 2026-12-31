@@ -27,7 +27,8 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.101; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.102; unchecked)
+- [ ] (26.53.102) Out of a fight with nothing targeted, take Thorns off (or another buff of yours) and watch its button for a minute without pressing. **See:** it comes up and doesn't go once. With a druid or rogue, hide: **see** it go once and stay away; `/reload`, and "buttons up" says "nothing due: Thorns waits: you're hidden", "what's missing" the same. **(unchecked)**
 - [ ] (26.53.101) `/flow threat sample`: click None, My target and All enemies, and tick Casting. **See:** on the brighter samples "1.24K/2.01K" at the right end of the name's line and "82%" beside the threat bar; with All, a small grey percent on the others; while casting the seconds in that place. No number cut off, none over the words beside it. **(unchecked)**
 - [ ] (26.53.101) Slim nameplates on, fight alone and then in a dungeon. **See:** your target's health falls in steps you can read and matches the game's target frame, rounded down; the name doesn't move; another target has its number at once. In a dungeon the same, or no number at all. **(unchecked)**
 - [ ] (26.53.101) After that dungeon, `/reload` and the diagnostics, "--- nameplates". **See:** "hidden health written" above 0 and "refused 0", "shortened by: Flow's three digits". **(unchecked)**

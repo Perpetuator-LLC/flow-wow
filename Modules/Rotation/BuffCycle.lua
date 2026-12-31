@@ -31,6 +31,7 @@ BC.ANSWERS = 10    -- presses and the game's answers, kept too
 -------------------------------------------------------------------------------
 -- When a buff waits
 -------------------------------------------------------------------------------
+BC.CANT = "it can't be cast now (mana, a cooldown, your form)"
 BC.NEAR_WORDS = "an enemy is targeted and near: the pull comes first"
 -- (26.53.41) Does an enemy you target hold your buffs? Only when Buffs is button 1's job: its key is your opener's. On any
 -- other button the buff takes no press from the pull, and out in the world the next mob is nearly always targeted: "as
@@ -121,6 +122,7 @@ BC.STILL = {}
 ns:Register("testAside", "body", {
     of = function() return BC end,
     none = { "back" },
+    empty = { "log" },   -- (26.53.102: what a test's key offered isn't what yours did)
     keep = { "stand" },
     start = function() BC.stand = BC.STILL end,
 })
@@ -342,9 +344,11 @@ function BC.Note(log, text, clock, form)
     return true
 end
 -- Pure: why the key offers nothing: the first missing thing's own reason (BuffWatch.lua), else nothing is missing.
-function BC.NothingWhy(entries, title)
+-- (26.53.102) own: false: not your own buffs. The rotation's reading is newer than the list, which is looked at every three
+-- seconds: a buff that stood on its key at that look has no reason there, and Well Fed was named in its place.
+function BC.NothingWhy(entries, title, own)
     for _, e in ipairs(entries or {}) do
-        if e.why then return title(e) .. " is missing, but " .. e.why end
+        if e.why and (own ~= false or e.kind ~= "own") then return title(e) .. " is missing, but " .. e.why end
     end
     return nil
 end
@@ -360,7 +364,13 @@ function BC.Look()
         step = (BP.Plan(false)[b] or {}).key
         if step and step.standby then step = nil end
     end
-    local why = not step and W and BC.NothingWhy(W.entries, W.Title) or nil
+    local why
+    if not step and W then
+        local BB = ns.buffButton
+        local mine = b > 1 and BB.BuffDue() or nil
+        why = b > 1 and BB.BuffWait() or BC.NothingWhy(W.entries, W.Title, b == 1 or mine ~= nil)
+            or (mine and (tostring(mine.spell) .. " is due, but something else decides this key")) or nil
+    end
     BC.Note(BC.log, BC.OfferText(step, why), date("%H:%M:%S"), A.Form and A.Form() or nil)
 end
 function BC.Lines()

@@ -1044,7 +1044,7 @@ local function refresh()
             local want = X.Wanted(why ~= nil and not quiet, unlocked, previewing or kept ~= nil)
             -- (0.35.935: which press, or what else, keeps it up.)
             local words = (why and not quiet and why) or (unlocked and "the buttons are unlocked to move") or (previewing and "edit mode shows every button")
-                or kept or (quiet and BS.QuietWords(why)) or "nothing due"
+                or kept or (quiet and BS.QuietWords(why)) or ns.buffButton.NothingWords(b)
             if X.NoteUp(b, want, words, GetTime(), date("%H:%M:%S")) or want ~= btn:IsShown() then
                 ns:Log("buttons", string.format("button %d %s: %s", b, want and "shown" or "hidden", words))
             end

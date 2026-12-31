@@ -211,3 +211,118 @@ ns:Register("test", "buffs: the diagnostics say for each buff whether it's on, o
     local ok, lines = pcall(BB.BuffLines)
     t:ok(ok and type(lines) == "table" and #lines >= 2, "the section is written for whoever is playing: " .. tostring(ok and #lines or lines))
 end)
+
+-- (26.53.102) Button 4 came and went every one to six seconds while Thorns was off, for a druid standing in Cat Form.
+-- One buff of a made-up class, off all along; o: { held = words, ready = false, on = true }. fn(choose): choose() has the rotation look.
+local function thorns(o, fn)
+    local E, BB, J, A, BC = ns.rotation, ns.buffButton, ns.buttons, ns.api, ns.buffCycle
+    local rule = E.KeepRule{ spell = "Test Ward", held = function() return o.held end, missing = function() return not o.on end }
+    local def, none = { priority = { rule } }, function() return nil end
+    local ctx = { hp = 100, maxHp = 100, hpPct = 1, dtps = 0, selfTTD = math.huge, targetTTD = math.huge, latency = 0, inCombat = false,
+                  hostile = false, fightType = "normal", role = "dps", attackers = 0, engine = E }
+    local list = {
+        { E, "Definition", function() return def end }, { E, "Context", function() return ctx end }, { E, "Knows", function() return true end },
+        { E, "Ready", function() return o.ready ~= false end }, { E, "HealStep", none }, { E, "Dispel", none }, { E, "Recover", none },
+        { E, "DrinkStep", none }, { E, "TargetCasting", none }, { E, "EngageStep", none }, { E, "BuffForTarget", function(_, b) return b end },
+        { E, "lastCtx", ctx }, { A, "Buff", function() return false, 0 end }, { BC, "JustMine", function() return false end },
+        { BB, "On", function() return true end }, { BB, "OnAction", function() return false end }, { BB, "TakesMine", function() return false end },
+        { J, "Where", function(job) return job == "buffs" and 4 or 1 end },
+    }
+    local function nest(i)
+        local s = list[i]
+        if not s then return fn(function() return E:Choose() end) end
+        ns.tests.With(s[1], s[2], s[3], function() nest(i + 1) end)
+    end
+    nest(1)
+end
+
+ns:Register("test", "buffs on a key: looked at again and again, a buff that's off is due every time", function(t)
+    local BB = ns.buffButton
+    thorns({}, function(choose)
+        choose()
+        local now, gone = GetTime(), {}
+        -- (A look comes at once, just before the next reading, or a beat late.)
+        for _, age in ipairs({ 0, 0.5, 0.99, 1, 1.02, 1.5, 2.02 }) do
+            local b = BB.JobSteps(now + age).buffs
+            if not (b and b.spell == "Test Ward") or BB.BuffWait(now + age) then gone[#gone + 1] = age end
+        end
+        t:eq(table.concat(gone, ", "), "", "seconds after the reading at which it wasn't due")
+        t:eq(BB.BuffWait(now + 60), BB.UNREAD, "nobody has looked for a minute: that is said, not \"nothing due\"")
+    end)
+end)
+
+ns:Register("test", "buffs on a key: two looks a second apart, whichever comes first in a frame, give one answer", function(t)
+    local CA, BB = ns.calm, ns.buffButton
+    -- A minute of uneven frames; the reading and the button both look at the first frame after each beat (Calm.lua).
+    local function minute(buttonFirst, holds)
+        local now, read, looked, was, swings = 100, 99.99, 99.99, true, 0
+        for i = 1, 4000 do
+            now = now + 0.010 + (i * 7 % 11) * 0.001
+            local since = CA.SinceBeat(now)
+            local function reading() if now - read >= since then read = now end end
+            local function button()
+                if now - looked < since then return end
+                looked = now
+                local due = holds(read, now)
+                if due ~= was then swings, was = swings + 1, due end
+            end
+            if buttonFirst then button(); reading() else reading(); button() end
+        end
+        return swings
+    end
+    t:eq(minute(true, BB.Holds), 0, "the button looks first: it never comes and goes")
+    t:eq(minute(false, BB.Holds), 0, "nor when the reading is first")
+    t:ok(minute(true, function(at, now) return now - at < 1 end) > 5, "good for a second only, as it was: it blinks, so this test would see it")
+end)
+
+ns:Register("test", "buffs on a key: one that waits has one reason, on the button, in the cycle and in the watch", function(t)
+    local BB, W, BC, X = ns.buffButton, ns.buffWatch, ns.buffCycle, ns.extraButtons
+    local hidden = "you're hidden: casting it would show you"
+    local key = { b = 4, slot = "key", up = false }
+    for _, o in ipairs({ { held = hidden, says = hidden }, { ready = false, says = BC.CANT } }) do
+        thorns(o, function(choose)
+            choose()
+            local said = {}
+            for _, age in ipairs({ 0, 0.99, 1.02, 2.02 }) do
+                t:eq(BB.JobSteps(GetTime() + age).buffs, nil, "it waits")
+                said[BB.BuffWait(GetTime() + age) or "nothing"] = true
+            end
+            local wait = next(said)
+            t:eq(next(said, wait), nil, "the same reason at every look")
+            t:eq(wait, "Test Ward waits: " .. o.says, "which buff, and what for")
+            t:eq(BB.NothingWords(4), "nothing due: " .. wait, "the button with Buffs says it")
+            t:eq(BB.NothingWords(3), "nothing due", "the others have nothing to do with it")
+            t:eq(W.KeyWhy({ press = key, held = o.held, ready = o.ready }), o.says, "and so does the watch, not that the button is gone")
+        end)
+    end
+    thorns({ on = true }, function(choose)
+        choose()
+        t:eq(BB.BuffWait(), nil, "it's on: nothing waits")
+        t:eq(BB.NothingWords(4), "nothing due", "and the button has nothing to say")
+    end)
+    -- Well Fed isn't named in the place of a buff of yours that stood on its key at the watch's last look.
+    local food = { kind = "food", name = "Fish", why = "it waits for a fight" }
+    local own = { kind = "own", spell = "Test Ward", why = "you're hidden" }
+    t:eq(BC.NothingWhy({ own, food }, W.Title), "Test Ward is missing, but you're hidden", "yours first")
+    t:eq(BC.NothingWhy({ own, food }, W.Title, false), "Well Fed (Fish) is missing, but it waits for a fight", "yours answered by the newer reading: the rest")
+    X.NoteUp(98, false, "nothing due: a", 1, "")
+    t:ok(not X.NoteUp(98, false, "nothing due: a", 2, ""), "the same reason isn't written twice")
+    X.up[98] = nil
+end)
+
+ns:Register("test", "buffs on a key: a self-test that lets the rotation choose leaves your own reading as it was", function(t)
+    local BB, TA, W = ns.buffButton, ns.testAside, ns.buffWatch
+    local totals = W.totals
+    thorns({}, function(choose)
+        choose()
+        t:eq((BB.BuffDue() or {}).spell, "Test Ward", "yours: one is due")
+        TA.Take()
+        thorns({ on = true }, function(again) again() end)
+        W.totals.Thorns = { off = 4, key = 0, why = { ["made up"] = 4 } }
+        local during = BB.BuffDue()
+        TA.Back()
+        t:eq(during, nil, "the test's: none")
+        t:eq((BB.BuffDue() or {}).spell, "Test Ward", "after it: yours again")
+        t:ok(W.totals == totals and (totals.Thorns or {}).off ~= 4, "and its made-up seconds aren't in your sums")
+    end)
+end)

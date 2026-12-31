@@ -1,5 +1,13 @@
 # Changelog
 
+## 26.53.102
+
+Not checked in game yet:
+
+- **One reason for a buff that waits.** With Thorns off and you hidden, the button said "nothing due", the diagnostics named your food instead, and another line said the button wasn't on screen. Now all of them say the same: "Thorns waits: you're hidden: casting it would show you". The same when your mana is too low or the spell is on cooldown.
+- **The button for a missing buff doesn't blink.** It could come and go every few seconds while Thorns was off and nothing else was going on. 26.53.100 ended that; now two self-tests look again and again and fail if it ever comes back.
+- `/flow test` no longer clears what Flow last read of your buffs, or adds made-up seconds to how long they were off.
+
 ## 26.53.101
 
 Not checked in game yet:

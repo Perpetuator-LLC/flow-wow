@@ -107,10 +107,12 @@ function W.KeyWhy(o)
         -- (26.53.100) The button is hidden because the buff waits, not the other way round: a buff that isn't due still has its
         -- place on the key, and "that button isn't on screen" was said of one that waited until you stood still.
         if o.held then return o.held end
+        if o.unread then return o.unread end
+        if o.ready == false then return ns.buffCycle.CANT end
         return string.format("it's on button %d's key, and that button isn't on screen%s", p.b, o.quiet and " (you left it alone, so it went)" or "")
     end
     if o.held then return o.held end
-    if o.ready == false then return "it can't be cast now (mana, a cooldown, your form)" end
+    if o.ready == false then return ns.buffCycle.CANT end
     if o.off then return o.off end
     if o.one then return o.one end
     if o.waits then return o.waits end
@@ -287,6 +289,7 @@ function W.Reason(entries)
     one = wait or one and ("one buff item at a time: " .. one) or nil
     local home = J and J.Where("buffs") or 0
     local off = W.OffWhy()
+    local unread = home > 1 and ns.buffButton.Unread() or nil
     for _, e in ipairs(entries) do
         local step = { spell = e.spell, item = e.item, kind = "buff", unit = e.kind ~= "group" and "player" or nil }
         local p = BP and W.PressOf(e, rows, BP.SLOTS, BP.Id, up) or nil
@@ -299,7 +302,7 @@ function W.Reason(entries)
         local b = p and p.b or home
         local there = rows[b] and rows[b].key
         e.turn = not (p and p.slot == "key") and there ~= nil and W.TurnOf(byId[BP.Id(there)], passes[b] and passes[b].key, BP.BEFORE_BUFFS) or nil
-        e.why = W.KeyWhy({ press = p, held = e.held, ready = e.ready, one = e.item and one or nil, waits = okW and waits or nil, quiet = quiet, off = off,
+        e.why = W.KeyWhy({ press = p, unread = e.kind == "own" and unread or nil, held = e.held, ready = e.ready, one = e.item and one or nil, waits = okW and waits or nil, quiet = quiet, off = off,
                            onKey = onKey and tostring(onKey.spell or onKey.label or onKey.item or "a step") or nil, noJob = e.noJob })
     end
     return entries
@@ -314,12 +317,14 @@ function W.PausedWhy(o)
 end
 
 W.entries, W.state, W.log, W.auras = {}, {}, {}, {}   -- (auras: the list read again each second, its rows reused)
+-- (26.53.102: "4 s you're prowling" stood in a druid's sums, from a self-test's made-up look.)
+ns:Register("testAside", "missing buffs", { of = function() return W end, none = { "lookedAt", "paused", "stale" }, empty = { "entries", "state", "log", "totals", "people" } })
 W.totals = {}      -- (26.53.41: this session's sums, W.Count)
-local lookedAt     -- when it last looked, a pause in between forgets it
+W.lookedAt = nil   -- when it last looked, a pause in between forgets it
 -- Nothing read (a fight): what was off stays known, and the time until the next look counts for no reason.
 function W.Pause()
     for _, s in pairs(W.state) do s.at = nil end
-    lookedAt = nil
+    W.lookedAt = nil
 end
 function W.Look(rest)
     rest = rest or function() end
@@ -337,8 +342,8 @@ function W.Look(rest)
     W.entries = W.Reason(entries)
     W.Follow(W.state, W.log, W.entries, now, date("%H:%M:%S"))
     -- (A look late by more than a few seconds, a loading screen, counts for no more than that.)
-    local secs, world = lookedAt and math.min(now - lookedAt, 3 * W.EVERY) or 0, not E.Resting()
-    lookedAt = now
+    local secs, world = W.lookedAt and math.min(now - W.lookedAt, 3 * W.EVERY) or 0, not E.Resting()
+    W.lookedAt = now
     W.Count(W.totals, W.entries, secs, world)
     W.Missed(W.state, W.entries, secs, world, function(e)
         if ns.problems then ns.problems.Note("buffs", "a missing buff on no key", W.MissedWords(e)) end
@@ -354,7 +359,7 @@ W.MS = 1   -- (a piece a frame: the plan of the buttons is one of them)
 local job
 function W.Safely()
     -- (26.53.88: for the diagnostics alone, so in a dungeon only as often as a look still counts the time since the last)
-    if ns.Paused() and lookedAt and GetTime() - lookedAt < 2.5 * W.EVERY then return end
+    if ns.Paused() and W.lookedAt and GetTime() - W.lookedAt < 2.5 * W.EVERY then return end
     if not ns.planJob.On() then looked(pcall(W.Look)) return end
     if job then
         if not job.over then return end
