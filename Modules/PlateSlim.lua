@@ -1,6 +1,6 @@
 -------------------------------------------------------------------------------
 -- Flow - PlateSlim.lua
--- (26.53.98) How Flow's own nameplate is drawn: "really thin ... no borders ... 3 on the health, 2 on the threat, 1 on the
+-- (26.53.99) How Flow's own nameplate is drawn: "really thin ... no borders ... 3 on the health, 2 on the threat, 1 on the
 -- combo, and then if they start casting, I think it should be 2 pixels tall." One plate, top to bottom:
 --
 --   the name's line     the name, its level when that matters, and at the right the share of threat (when ticked)

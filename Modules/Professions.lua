@@ -151,6 +151,7 @@ local function build()
             if not PC then return end
             ns.Tip(self, "ANCHOR_RIGHT")
             GameTooltip:AddLine(self.prof, 1, 0.82, 0)
+            if not PC.GATHER[self.prof] then GameTooltip:AddLine(PC.AIM .. ": " .. ns.craftAim.Text(ns.craftAim.Get(self.prof)), 1, 0.82, 0) end
             GameTooltip:AddLine(PC.Effect(self.prof), 1, 1, 1, true)
             GameTooltip:AddLine("Click: change it.", 0.6, 0.6, 0.6)
             -- (26.53.11) "We're just not cooking. Like, what's going on there?": what waits for a recipe (BetterRecipe.lua).
@@ -184,11 +185,13 @@ local function build()
     end
     local yS = -16 - #GATHER_ORDER * P.ROW - 12
     heading("Secondary (any)", 4, yS)
+    small("aim", 4 + P.LABEL_W + 22, yS - 2)
     for i, name in ipairs(SECONDARY) do
         profCheck(name, 4, yS - 16 - (i - 1) * P.ROW)
         choice(name, 4, yS - 16 - (i - 1) * P.ROW)
     end
     heading("Crafting", XR, 0)
+    small("aim", XR + P.LABEL_W + 22, -2)
     for i, name in ipairs(CRAFTS) do
         profCheck(name, XR, -16 - (i - 1) * P.ROW)
         choice(name, XR, -16 - (i - 1) * P.ROW)

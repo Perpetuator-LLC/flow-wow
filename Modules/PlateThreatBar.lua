@@ -495,7 +495,7 @@ end
 -- badge then)
 function B.Update(plate, unit, o, target)
     local own = ns.plateOwn and ns.plateOwn.Of(plate)
-    if own then return B.OnOwn(own, plate, unit, o, target) end      -- (26.53.98: Flow's own nameplate has it as a line)
+    if own then return B.OnOwn(own, plate, unit, o, target) end      -- (26.53.99: Flow's own nameplate has it as a line)
     local f = plate.FlowThreatBar
     if not B.Read(work, unit, o) then B.Off(f) return false end
     if not f then

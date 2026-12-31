@@ -1,6 +1,6 @@
 -------------------------------------------------------------------------------
 -- Flow - PlateOwn.lua
--- (26.53.98) Flow's own nameplates on the real ones. Off until you tick "Use these nameplates" (/flow threat sample), the
+-- (26.53.99) Flow's own nameplates on the real ones. Off until you tick "Use these nameplates" (/flow threat sample), the
 -- row in Flow Settings, or type /flow plates on. How one looks: PlateSlim.lua.
 --
 -- THE GAME'S PLATE ISN'T TAKEN AWAY. Its visible parts are made see-through (SetAlpha 0: its health bar, cast bar, name,

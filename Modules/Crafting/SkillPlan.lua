@@ -688,7 +688,8 @@ end) end)
 SP.FAST_TARGET = 300
 function SP.Pace(prof, level)
     if ns.profFocus and ns.profFocus.Picked(prof) then return ns.profFocus.TARGET end   -- (professions mode: to 300)
-    if ns.profChoice and prof and ns.profChoice.IsFast(prof) then return SP.FAST_TARGET end
+    -- (26.53.98: "Push to the cap" with the buying tick on; with "Keep pace" it buys up to your level's skill, below.)
+    if ns.profChoice and prof and ns.profChoice.IsFast(prof) and ns.craftAim.Get(prof) == "cap" then return SP.FAST_TARGET end
     local g = prof and ns:Get("profGuide", prof)
     local marks = g and g.pace
     if not marks then return A.ProfessionTarget(level) end
@@ -765,7 +766,8 @@ function SP:Targets()
             local aim = ns.craftAim and ns.craftAim.Get(p.name)
             local _, cap = A.Skill(p.name)
             if g and g.kind == "craft" and rank and not out[p.name] and aim == "cap" and type(cap) == "number" and cap > rank then
-                out[p.name] = { target = cap, optional = true, aim = "cap" }
+                -- (26.53.98: bought for, it plans on past the cap, the next tier's training too, as "Level it fast" did.)
+                out[p.name] = { target = ns.profChoice.IsFast(p.name) and math.max(cap, want) or cap, optional = true, aim = "cap" }
             end
             if g and g.kind == "craft" and rank and not out[p.name] then
                 if rank + 10 < want then
@@ -1579,7 +1581,7 @@ end
 --   cost: what it would cost there (nil: no price seen); auctioneer: one known; fast: "Buy what's missing" is ticked for the profession
 function SP.NeedWhy(name, cost, auctioneer, fast)
     if cost and auctioneer and not fast then
-        return "Flow doesn't know where " .. name .. " comes from. To buy it at the auction house, tick \"Buy what's missing at the auction house\" for this profession (right-click one of its steps, or Flow Professions)"
+        return "Flow doesn't know where " .. name .. " comes from. To buy it at the auction house, aim to keep pace or for the cap and tick \"Buy what's missing at the auction house\" for this profession (right-click one of its steps, or Flow Professions)"
     end
     if cost then return "Flow doesn't know where " .. name .. " comes from, and knows no auctioneer yet: talk to one once" end
     return "Flow doesn't know where " .. name .. " comes from, and has seen no price for it at an auction house"

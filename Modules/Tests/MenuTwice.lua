@@ -9,7 +9,8 @@ local function twice(items, path, out)
     out = out or {}
     local seen, part = {}, ""
     for _, it in ipairs(items or {}) do
-        if it.title or it.caption then part = tostring(it.text)
+        if it.title or it.caption and not it.indent then part = tostring(it.text)
+        elseif it.caption then   -- (one under another: "Aim", of the profession named above it)
         elseif it.text and not it.sep then
             local key = part .. "\n" .. tostring(it.text)
             if it.func or it.sub then

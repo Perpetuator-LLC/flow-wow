@@ -273,7 +273,7 @@ local function stop()
     PC.shown = false
     PC.OnOwn(nil)
 end
--- (26.53.98) On a nameplate of Flow's own they're one of its lines (PlateSlim.lua), and this file's row is put away. own: that
+-- (26.53.99) On a nameplate of Flow's own they're one of its lines (PlateSlim.lua), and this file's row is put away. own: that
 -- plate, or nil: none has them now.
 local ownNow
 function PC.OnOwn(own, points, max, ready)

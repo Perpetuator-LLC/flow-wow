@@ -3,7 +3,7 @@
 Agreed 2026-12-30. The player, a tank or a cat in five-player dungeons: the plates stood too tall and lay over each other, and "I want to see how much
 threat the tank has on each mob, so I know which one I can hit."
 
-**Step 1 is built (26.53.87), and step 2 (26.53.98, off at first); of step 3 only the shared style (26.53.93). None is checked in game yet. The rest of
+**Step 1 is built (26.53.87), and step 2 (26.53.99, off at first); of step 3 only the shared style (26.53.93). None is checked in game yet. The rest of
 step 3 isn't approved: ask before building it.**
 
 ## Step 1: slim bars on the game's own plates (built)

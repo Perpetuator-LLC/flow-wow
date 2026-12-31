@@ -27,11 +27,15 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.98; unchecked)
-- [ ] (26.53.98) `/flow threat sample`: click each size, Dashes and Dots, tick Casting and Threat in numbers. **See:** all twelve samples change at once; the lines are even, none missing, at every size; the spell and its seconds fit the line; no words run into the next column. **(unchecked)**
-- [ ] (26.53.98) Tick "Use these nameplates" beside a few enemies, then walk about, change target, move the mouse over them. **See:** only Flow's lines: no second name or health bar behind them, not for a moment; clicking one still targets it; raid marks, quest marks and your debuffs still show. Untick it. **See:** the game's nameplates at once, as they were. **(unchecked)**
-- [ ] (26.53.98) Fight casters with them on, alone and in a dungeon. **See:** the spell's name in the name's line, seconds counting down, amber or grey, and the name back when it's over or interrupted. A boss, a player and a friend keep the game's nameplate. **(unchecked)**
-- [ ] (26.53.98) After a dungeon with them on, `/reload` and the diagnostics. **See:** "Blocked actions" empty; in "--- nameplates" no "why:", few parts "showed again" (many: the game puts one back in a way Flow doesn't know), and whether hidden shares and seconds could be written. **(unchecked)**
+## 00. Landed last (0.35.1041 to 26.53.99; unchecked)
+- [ ] (26.53.99) `/flow threat sample`: click each size, Dashes and Dots, tick Casting and Threat in numbers. **See:** all twelve samples change at once; the lines are even, none missing, at every size; the spell and its seconds fit the line; no words run into the next column. **(unchecked)**
+- [ ] (26.53.99) Tick "Use these nameplates" beside a few enemies, then walk about, change target, move the mouse over them. **See:** only Flow's lines: no second name or health bar behind them, not for a moment; clicking one still targets it; raid marks, quest marks and your debuffs still show. Untick it. **See:** the game's nameplates at once, as they were. **(unchecked)**
+- [ ] (26.53.99) Fight casters with them on, alone and in a dungeon. **See:** the spell's name in the name's line, seconds counting down, amber or grey, and the name back when it's over or interrupted. A boss, a player and a friend keep the game's nameplate. **(unchecked)**
+- [ ] (26.53.99) After a dungeon with them on, `/reload` and the diagnostics. **See:** "Blocked actions" empty; in "--- nameplates" no "why:", few parts "showed again" (many: the game puts one back in a way Flow doesn't know), and whether hidden shares and seconds could be written. **(unchecked)**
+- [ ] (26.53.98) Right-click Cooking's step or tab, or open "My other professions". **See:** under "Aim" the three from the box under Flow Cooking and "Not now: keep nothing for it", the one in use marked, and the buying tick greyed at "Use what I carry". Choose "Keep pace with my level". **See:** the buying tick can be ticked; the menu stays open. **(unchecked)**
+- [ ] (26.53.98) With Flow Cooking open, choose an aim in the box under it, then look at Cooking's button in `/flow professions`; choose another there. **See:** each says what the other was told, at once; the box looks as it did before this version. **(unchecked)**
+- [ ] (26.53.98) `/flow professions`. **See:** "aim" over the crafts and the secondary ones, the buttons' words fit ("Pace, buy"), and nothing says "as I go". A craft that was on "Level it fast" says "Cap, buy". **(unchecked)**
+- [ ] (26.53.98) First Aid on "Keep pace with my level" with the buying tick on, behind your level. **See:** what's to buy reaches your level's skill and no further; "Push to the cap": all the way. **(unchecked)**
 - [ ] (26.53.97) Tick "Finish the area you're in first" and walk to a step 1000 yards off, past quests to pick up. **See:** the arrow stays on that step all the way; once it's done, the quests around you come first. **(unchecked)**
 - [ ] (26.53.97) After an evening's play, `/reload` and the diagnostics. **See:** each change of first step has a line "keep-first rule: ..."; no way "from" and "to" the same place; "--- broken promises" has nothing of theme "other". **(unchecked)**
 - [ ] (26.53.96) Focus on Fishing (or tick it in Professions mode) and open its step's card. **See:** "Best to level", "Best catch" and "Also to level", each with how far and why; the arrow leads to the first (after the training step, if that's nearer). No Shiny Bauble step when the card says nothing should get away. **(unchecked)**
@@ -43,7 +47,7 @@ master. Parts 1 to 4 are the ones that must pass.
 - [ ] (26.53.95) Under "My other professions", Fishing: untick "Keep fish for Cooking". **See:** the Flow Seller offers raw fish; meat is still kept. Tick it again. **(unchecked)**
 - [ ] (26.53.95) There, click "Focus on Fishing". **See:** the route is fishing only and the entry is ticked; click it again. **See:** your usual route. **(unchecked)**
 - [ ] (26.53.95) In "How profession steps show" choose "A small arrow of their own", then "On the minimap only". **See:** Docked, Free and the name's rows appear, then go, the menu growing and shrinking with no gap or overlap. **(unchecked)**
-- [ ] (26.53.95) With a craft whose gathering profession you don't have: its button in Flow Professions. **See:** "Level it" and the line that its materials are bought; if it was on "as I go", the buying tick is there and off. **(unchecked)**
+- [ ] (26.53.95) With a craft whose gathering profession you don't have: its button in Flow Professions. **See:** the aims, and the line that keeping pace or reaching the cap buys its materials, before you choose; nothing was bought by itself. **(unchecked)**
 - [ ] (26.53.95) Left-click a row under "On your way", in the Flow Router and in the Flow Tracker, and the professions' line. **See:** a menu, "Add to my custom route" first ("Set as my custom route (clears it first)" with Ctrl held), no "Open it"; the right click has it. A numbered step still opens its card. **(unchecked)**
 - [ ] (26.53.94) Have a friend send you a piece of gear and a stack of something; leave an unsold auction in the mail too. Take all of it at once, wait two seconds, and point at each in your bags. **See:** "Sent by" and the name, "Came back from the auction house unsold, today", without Ctrl; the letter's other things right too. **(unchecked)**
 - [ ] (26.53.94) Take one letter's item and shut the mailbox at once. **See:** its line is there all the same. **(unchecked)**
@@ -1351,18 +1355,18 @@ master. Parts 1 to 4 are the ones that must pass.
 - [ ] A Well Fed food Flow sells (0.35.1031), hold Ctrl. **See:** the reason ends "its Well Fed buff (+N ...) doesn't keep it on its own".
 - [ ] Point at kept gear and hold Ctrl. **See:** "Flow Seller: keep", "Kept: ..." then "Also: ..." for each other reason.
 
-## 0u. Level it, with "Buy what's missing": the plan (0.35.1026; unchecked)
+## 0u. Push to the cap, with "Buy what's missing": the plan (0.35.1026; unchecked)
 
 - [ ] (0.35.1040) Alchemy with "Buy what's missing" ticked, with less gold than the plan's cost. **See:** the line says "you have ...: ... short". After `/reload`, `tools\read-diag.ps1` has "--- profession choices" with each profession's choice and "(chosen)" or "from the old ticks".
-- [ ] Flow Professions, Alchemy (or any craft you have): tick "Buy what's missing". **See:** the line under says "about ... at the auction house to reach ..."; pointing at its button with Ctrl held lists Learn / Buy / Make in order.
+- [ ] Flow Professions, Alchemy (or any craft you have): choose "Push to the cap" and tick "Buy what's missing". **See:** the line under says "about ... at the auction house to reach ..."; pointing at its button with Ctrl held lists Learn / Buy / Make in order.
 - [ ] `/flow profchoice alchemy plan`. **See:** the same steps in chat, numbered.
 - [ ] **See:** the route has "Buy N X at the auction house (about ...)" steps for the whole path, and Flow Auctions' Buy view lists them. Untick it: they're gone.
 
 ## 0t. One choice per profession (0.35.1025; unchecked)
 
-- [ ] `/flow professions`. **See:** a button beside every profession (Level it, Level, buy or Not now; Kept, Part kept or Sold for a gathering one); no "sell all" or "keep for" ticks. A character that had Alchemy unticked and Herbalism on sell all shows Not now and Sold, and Herbalism unticked (no steps).
-- [ ] Click Alchemy's button, untick "Level it". **See:** the line under says "Alchemy: not now: N materials will be sold, worth about ...", Herbalism's button says Sold and it keeps its steps; at a vendor the Flow Seller offers the herbs.
-- [ ] Tick "Level it" again. **See:** herbs marked kept again; no "Buy ... at the auction house" step for Alchemy on the route.
+- [ ] `/flow professions`. **See:** a button beside every profession (Carry, Pace, Cap or Not now for a craft; Kept, Part kept or Sold for a gathering one); no "sell all" or "keep for" ticks. A character that had Alchemy unticked and Herbalism on sell all shows Not now and Sold, and Herbalism unticked (no steps).
+- [ ] Click Alchemy's button, choose "Not now: keep nothing for it". **See:** the line under says "Alchemy: not now: N materials will be sold, worth about ...", Herbalism's button says Sold and it keeps its steps; at a vendor the Flow Seller offers the herbs.
+- [ ] Choose "Use what I carry". **See:** herbs marked kept again; no "Buy ... at the auction house" step for Alchemy on the route.
 - [ ] Right-click the arrow (profession steps on). **See:** "My other professions" with Alchemy's ticks, the same as in Flow Professions.
 
 ## 0t. Get my XP bonuses (0.35.1030, 0.35.1036; unchecked)

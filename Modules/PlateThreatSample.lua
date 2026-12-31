@@ -1,7 +1,7 @@
 -------------------------------------------------------------------------------
 -- Flow - PlateThreatSample.lua
 -- (26.52.88) Flow Threat Bars: each thing the threat bar can say, on sample nameplates, so it can be seen before
--- the next dungeon. (26.53.98) The samples are Flow's own slim nameplates, drawn by their own code (PlateSlim.lua) with
+-- the next dungeon. (26.53.99) The samples are Flow's own slim nameplates, drawn by their own code (PlateSlim.lua) with
 -- made-up numbers, and the window is where you try things: the style of the bars, the sizes, how combo points look, what a
 -- cast looks like, the threat in numbers. Each changes every sample at once, and the real ones when you use them.
 -- /flow threat sample; shown by Flow Edit Mode too.

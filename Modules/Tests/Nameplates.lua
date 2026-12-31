@@ -26,7 +26,7 @@ end
 local HID = { "a hidden value" }
 local function hidden(v) return rawequal(v, HID) end
 
-ns:Register("test", "nameplates: every line is whole pixels, and never less than one (26.53.98)", function(t)
+ns:Register("test", "nameplates: every line is whole pixels, and never less than one (26.53.99)", function(t)
     t:near(S.PerUnit(0.64, 2160), 1.8, 0.001, "a 2160 high screen at that scale: 1.8 pixels a unit")
     t:ok(S.PerUnit(nil, nil) == 1 and S.PerUnit(0, 0) == 1, "nothing known: one to one")
     for _, k in ipairs({ 0.3, 0.53, 0.71, 1, 1.35, 1.8, 2.4 }) do
@@ -45,7 +45,7 @@ ns:Register("test", "nameplates: every line is whole pixels, and never less than
     t:ok(5 * w + 4 * gap <= 124.001 and math.abs(w * 1.8 - math.floor(w * 1.8 + 0.5)) < 0.001, "five dashes fit the plate, in whole pixels")
 end)
 
-ns:Register("test", "nameplates: which line stands where, and a cast moves nothing under the name (26.53.98)", function(t)
+ns:Register("test", "nameplates: which line stands where, and a cast moves nothing under the name (26.53.99)", function(t)
     local size = S.SIZES[1]
     local L = S.Lay(size, 1, { threat = true, combo = true })
     t:ok(L.health == 3 and L.threatY == 4 and L.threat == 2 and L.comboY == 7 and L.combo == 1 and L.under == 8, "health 3, threat 2, points 1, one apart: 8 in all")
@@ -62,7 +62,7 @@ ns:Register("test", "nameplates: which line stands where, and a cast moves nothi
     t:eq(select(2, S.Words(false, false)), "", "not ticked: nothing")
 end)
 
-ns:Register("test", "nameplates: the level when it says something, the colour, and whose stays the game's (26.53.98)", function(t)
+ns:Register("test", "nameplates: the level when it says something, the colour, and whose stays the game's (26.53.99)", function(t)
     t:eq(S.Level(42, 42, "normal"), "", "your level: not said")
     t:eq(S.Level(38, 42, "normal"), "", "below you: not said")
     t:eq(S.Level(45, 42, "normal"), "45", "three above you")
@@ -77,7 +77,7 @@ ns:Register("test", "nameplates: the level when it says something, the colour, a
     t:ok(not whose({ class = "worldboss" }) and not whose({ class = "elite", level = -1 }), "special bosses: the game's")
 end)
 
-ns:Register("test", "nameplates: which share is written, and a hidden one is never compared (26.53.98)", function(t)
+ns:Register("test", "nameplates: which share is written, and a hidden one is never compared (26.53.99)", function(t)
     local B = ns.plateThreat.bar
     local function share(mode, vals, n)
         local r = { mode = mode, n = n or #vals, vals = vals, has = {} }
@@ -96,7 +96,7 @@ ns:Register("test", "nameplates: which share is written, and a hidden one is nev
     t:ok(share("loose", { 500 }) == nil and share("pull", {}) == nil and S.Share(nil, hidden) == nil, "an amount, or nothing: no share")
 end)
 
-ns:Register("test", "nameplates: nothing chosen is the slimmest, off; a choice is kept and an unknown one isn't followed (26.53.98)", function(t)
+ns:Register("test", "nameplates: nothing chosen is the slimmest, off; a choice is kept and an unknown one isn't followed (26.53.99)", function(t)
     kept(function(db)
         t:ok(not O.On() and S.Size().key == "321" and S.Look() == "dashes" and not S.Numbers(), "off, 3 2 1, dashes, no numbers")
         S.Choose("size", "642"); S.Choose("combo", "dots"); S.Choose("numbers", true)
@@ -108,7 +108,7 @@ ns:Register("test", "nameplates: nothing chosen is the slimmest, off; a choice i
     end)
 end)
 
-ns:Register("test", "nameplates: a cast takes the name's line and gives it back (26.53.98)", function(t)
+ns:Register("test", "nameplates: a cast takes the name's line and gives it back (26.53.99)", function(t)
     kept(function()
         local f = S.New(UIParent)
         S.Name(f, "Sample enemy", "45+")
@@ -149,7 +149,7 @@ local function madeUp()
     return plate, uf
 end
 
-ns:Register("test", "nameplates: the game's own goes see-through and comes back as it was (26.53.98)", function(t)
+ns:Register("test", "nameplates: the game's own goes see-through and comes back as it was (26.53.99)", function(t)
     kept(function(db)
         local plate, uf = madeUp()
         local facts = { attack = true, class = "normal", level = 20 }
@@ -186,7 +186,7 @@ ns:Register("test", "nameplates: the game's own goes see-through and comes back 
     end)
 end)
 
-ns:Register("test", "nameplates: threat and combo points go on Flow's own, and nowhere twice (26.53.98)", function(t)
+ns:Register("test", "nameplates: threat and combo points go on Flow's own, and nowhere twice (26.53.99)", function(t)
     kept(function(db)
         db.on = true
         local P, B = ns.plateThreat, ns.plateThreat.bar
@@ -212,7 +212,7 @@ ns:Register("test", "nameplates: threat and combo points go on Flow's own, and n
     end)
 end)
 
-ns:Register("test", "click: every choice on Flow Threat Bars, and the nameplates on and off (26.53.98)", function(t)
+ns:Register("test", "click: every choice on Flow Threat Bars, and the nameplates on and off (26.53.99)", function(t)
     local X = ns.plateThreat.sample
     local shown = X.Shown()
     kept(function(db)

@@ -16,7 +16,11 @@
 --   pace   Keep pace with my level: stop at your level's skill (what Flow did before)
 --   carry  Use what I carry (the default): past your level's skill, keep making from your bags while
 --          a recipe still gives points, up to your training cap; never buy more for it
---   cap    Push to the cap: aim for your training cap, gathering and buying planned for it
+--   cap    Push to the cap: aim for your training cap, gathering planned for it (and buying, with its tick on)
+-- (26.53.98) And one place short of an aim, "Not now: keep nothing for it" (CA.NOT). "I love this concept ... these should
+-- be showing up in that menu that we were looking at earlier": the aim is the one answer to "what do I want with Cooking",
+-- in this box, in every profession menu and in Flow Professions. What's saved is still two things, the aim here and
+-- ProfChoice.lua's choice (asgo, fast, notnow); CA.Of says which aim the two make, CA.Set writes both.
 -- Past the goal the box stays and says where you stand, what your bags still make and for how many
 -- points, what that costs a point, and what else wants those materials.
 -------------------------------------------------------------------------------
@@ -31,9 +35,11 @@ CA.AIMS = {
     { key = "carry", text = "Use what I carry",
       tip = "Past your level's skill, keep making from what's in your bags while a recipe still gives points, up to your training cap. Nothing is bought for it." },
     { key = "cap", text = "Push to the cap",
-      tip = "Aim for your training cap (Journeyman 150, Expert 225 ...): the route plans gathering and buying for it." },
+      tip = "Aim for your training cap (Journeyman 150, Expert 225 ...): the route plans gathering for it." },
 }
 CA.DEFAULT = "carry"
+CA.NOT = { key = "notnow", text = "Not now: keep nothing for it", state = "Not now",
+    tip = "Its materials are sold, and it has no steps on your route, until you choose another aim." }
 
 ns:OnLoad(function(db)
     db.crafting = db.crafting or {}
@@ -42,19 +48,40 @@ end)
 ns:PerCharacter("crafting.aim")
 
 local function aims() return ns.db and ns.db.crafting and ns.db.crafting.aim or {} end
-function CA.Get(prof)
-    local a = prof and aims()[prof]
-    for _, x in ipairs(CA.AIMS) do if x.key == a then return a end end
-    return CA.DEFAULT
+local function row(key)
+    if key == CA.NOT.key then return CA.NOT end
+    for _, x in ipairs(CA.AIMS) do if x.key == key then return x end end
 end
-function CA.Text(key)
-    for _, x in ipairs(CA.AIMS) do if x.key == key then return x.text end end
-    return key
+-- Pure: the aim two saved things make. choice: asgo, fast or notnow (ProfChoice.lua); saved: pace, carry, cap or nil.
+-- "Use what I carry" buys nothing, so a profession that's bought for can't be on it: that was "Level it fast", whose
+-- target was as high as it goes.
+function CA.Of(choice, saved)
+    if choice == "notnow" then return CA.NOT.key end
+    local a = row(saved) and saved ~= CA.NOT.key and saved or CA.DEFAULT
+    return choice == "fast" and a == "carry" and "cap" or a
 end
-function CA.Set(prof, key)
-    if not (prof and ns.db and ns.db.crafting) then return false end
+-- The aim in use (professions mode has its own while it's on, and leaves this alone).
+function CA.Get(prof) return CA.Of(ns.profChoice.Mine(prof), prof and aims()[prof]) end
+function CA.Text(key) local x = row(key); return x and x.text or key end
+function CA.State(key) local x = row(key); return x and (x.state or x.text) or key end   -- (shorter, for the box)
+-- Its tooltip, for this profession: with nothing to gather for it, a new aim past your bags buys.
+function CA.Tip(prof, key)
+    local tip = (row(key) or {}).tip
+    local words = (key == "pace" or key == "cap") and key ~= CA.Get(prof) and ns.profChoice.CantGather(prof)
+    if words then return tip .. string.format(" You don't gather %s, so its materials are bought at the auction house.", words) end
+    if key == "cap" then tip = tip .. string.format(" It buys only with \"%s\" ticked.", ns.profChoice.BUY) end
+    return tip
+end
+-- Only the aim itself (ProfChoice.lua keeps its choice in step).
+function CA.Store(prof, key)
+    if not (ns.db and ns.db.crafting) then return end
     ns.db.crafting.aim = ns.db.crafting.aim or {}
     ns.db.crafting.aim[prof] = key
+end
+function CA.Set(prof, key)
+    if not (prof and row(key) and ns.db and ns.db.crafting) then return false end
+    if key == CA.Get(prof) then return true end   -- (what it is already: a click on it changes nothing)
+    ns.profChoice.Aimed(prof, key)
     -- The plan follows (a cap to reach adds steps; back to pace drops them).
     if ns.nav then
         ns.nav.planDirty = true
@@ -69,7 +96,7 @@ function CA.MenuItems(prof, after)
     local now = CA.Get(prof)
     local items = { { title = true, text = (prof or "This profession") .. ": what to aim for" } }
     for _, x in ipairs(CA.AIMS) do
-        items[#items + 1] = { text = x.text, checked = (x.key == now), tipLines = { x.text, x.tip },
+        items[#items + 1] = { text = x.text, checked = (x.key == now), tipLines = { x.text, CA.Tip(prof, x.key) },
             func = function() CA.Set(prof, x.key); if after then pcall(after) end end }
     end
     return items

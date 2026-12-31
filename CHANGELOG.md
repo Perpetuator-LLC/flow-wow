@@ -1,6 +1,6 @@
 # Changelog
 
-## 26.53.98
+## 26.53.99
 
 Not checked in game yet:
 
@@ -10,6 +10,17 @@ Not checked in game yet:
 - **The threat in numbers**, off at first: the share at the right of the name, in the bar's colour. While you tank it's the closest other player's. Where the game hides the numbers of several players at once, none is written: Flow can't tell which is closest.
 - The lines are whole pixels of your screen, so a thin one doesn't flicker or vanish.
 - Your debuffs, raid marks and quest marks stay where the game has them. Players, friends and special bosses keep the game's nameplates. Switched off, the game's are back at once.
+
+## 26.53.98
+
+Not checked in game yet:
+
+- **One question for a craft, everywhere: what are you aiming at?** "Use what I carry", "Keep pace with my level" and "Push to the cap", which you knew from the box under Flow Cooking and Flow First Aid, now stand in every profession menu and on the buttons in Flow Professions, with "Not now: keep nothing for it" under them. They took the place of "Level it". Choose one anywhere and every place shows it; the box itself looks as it did.
+- **"Buy what's missing at the auction house" is a tick beside the aim.** With "Push to the cap" it buys the whole way up; with "Keep pace with my level" only up to the skill that fits your level (new). "Use what I carry" buys nothing, so the tick is greyed there.
+- If you don't have the profession that gathers for a craft, keeping pace or going for the cap buys its materials, and a line says so before you choose.
+- **Nothing changes by itself.** What was "Level it fast" is now "Push to the cap" with buying ticked, which is what it did; every other craft keeps the aim it had.
+- What you gather has no aim, only its keep ticks: you level it on your way, and "Focus on Fishing" makes it your whole route.
+- The buttons in Flow Professions say "Carry", "Pace", "Cap" or "Not now", with ", buy" when buying is ticked. `/flow profchoice cooking carry | pace | cap | off | buy | nobuy` does the same.
 
 ## 26.53.97
 

@@ -12,12 +12,14 @@ local function keep(fn)
         return o
     end
     local saved = { choice = copy(pr.choice), gold = copy(pr.gold), keepFor = copy(pr.keepFor), later = pr.later, sellFrom = pr.sellFrom, mustBuy = copy(pr.mustBuy) }
-    pr.sellFrom, pr.mustBuy = nil, nil
+    local crafting = ns.db.crafting
+    local aim, active = crafting.aim, crafting.active
+    pr.sellFrom, pr.mustBuy, crafting.aim, crafting.active = nil, nil, {}, {}
     local refresh, changed, sold = PC.Refresh, P.Changed, PC.sold
     PC.Refresh, P.Changed, PC.sold = function() end, function() end, {}
     local ok, err = pcall(fn)
     pr.choice, pr.gold, pr.keepFor, pr.later = saved.choice, saved.gold, saved.keepFor, saved.later
-    pr.sellFrom, pr.mustBuy = saved.sellFrom, saved.mustBuy
+    pr.sellFrom, pr.mustBuy, crafting.aim, crafting.active = saved.sellFrom, saved.mustBuy, aim, active
     PC.Refresh, P.Changed, PC.sold = refresh, changed, sold
     return ok, err
 end
@@ -54,7 +56,7 @@ ns:Register("test", "profchoice: each choice's effect", function(t)
     local PC, P = ns.profChoice, ns.professions
     local coin = function(c) return c .. "c" end
     t:eq(PC.EffectText("Alchemy", "notnow", 38, 40000, coin),
-        "Alchemy: not now: 38 materials will be sold, worth about 40000c. No steps for it until you tick it again.", "the line says what's sold")
+        "Alchemy: not now: 38 materials will be sold, worth about 40000c. No steps for it until you choose another aim.", "the line says what's sold")
     t:eq(PC.GatherText("Herbalism", { "Alchemy" }), "Herbalism: herbs kept for Alchemy; the rest is sold.", "what's gathered, kept")
     t:eq(PC.GatherText("Mining", {}, true), "Mining: ore not kept: Flow Seller sells it or lists it. No steps for it.", "sold, and no steps")
     t:ok(PC.EffectText("Alchemy", "fast", 0, 0, coin):find("auction house", 1, true) ~= nil, "fast: bought at the auction house")
@@ -100,10 +102,10 @@ ns:Register("test", "click: Flow Professions' choice on a profession's row, and 
         local level
         for _, it in ipairs(items) do
             if it.refresh then it.refresh(it) end
-            if it.tick == "level" then level = it end
+            if it.tick == "aim:notnow" then level = it end
+            if it.tick == "aim:carry" then t:ok(it.checked and it.radio, "Use what I carry, the aim in use") end
         end
-        t:ok(level and level.checked, "Level it, ticked")
-        t:ok(level and pcall(level.func), "unticking it")
+        t:ok(level and not level.checked and pcall(level.func), "choosing Not now")
         t:eq(PC.Of("Alchemy"), "notnow", "is saved")
         t:ok((f.status:GetText() or ""):find("Alchemy: not now", 1, true) ~= nil, "the line under says what it does")
         t:ok((b:GetText() or ""):find("Not now", 1, true) ~= nil, "its button says so")
@@ -153,26 +155,30 @@ ns:Register("test", "profchoice: Level it fast: the cheapest path, what to buy, 
     local ok, err = keep(function()
         ns.db.prof.choice = { Alchemy = "fast" }
         t:eq(ns.skillPlan.Pace("Alchemy", 20), ns.skillPlan.FAST_TARGET, "fast aims past your level's pace")
+        ns.db.crafting.aim.Alchemy = "pace"
+        t:eq(ns.skillPlan.Pace("Alchemy", 20), ns.api.ProfessionTarget(20), "bought for, to keep pace: your level's skill (26.53.98)")
         t:ok(type(ns.commands.profchoice) == "function", "/flow profchoice alchemy plan")
     end)
     t:ok(ok, "no errors" .. (ok and "" or (": " .. tostring(err))))
 end)
 
 -- 26.53.95: the choice as ticks.
--- A made-up character: has = the professions, choice = { [prof] = mode } (else "notnow"), sold, must, mode.
+-- A made-up character: has = the professions, choice = { [prof] = mode } (else "notnow"), aim (saved), sold, must, mode.
 local function who(has, choice, more)
     more = more or {}
     local mine = {}
     for _, p in ipairs(has) do mine[p] = true end
     return { has = function(p) return mine[p] == true end, of = function(p) return choice[p] or "notnow" end,
         sold = function(g, c) return more.sold == g .. ">" .. c end, must = function(p) return more.must == p end,
-        mode = function(p) return more.mode == p end }
+        aim = function(p) return ns.craftAim.Of(choice[p] or "notnow", more.aim) end, mode = function(p) return more.mode == p end }
 end
--- Its rows in a line: "[x] Level it | [ ] Buy ... | words", greyed ones in brackets.
+-- Its rows in a line: "Carry | [ ] Buy ... | words", greyed ones in brackets; of the aims only the one in use, by its button's word.
 local function rows(prof, q)
     local out = {}
     for _, r in ipairs(ns.profChoice.Ticks(prof, q)) do
-        if not r.gone then
+        if r.aim then
+            if r.on then out[#out + 1] = r.off and "(" .. ns.profChoice.WORD[r.aim] .. ")" or ns.profChoice.WORD[r.aim] end
+        elseif not r.gone then
             local s = (r.on == nil and "" or r.on and "[x] " or "[ ] ") .. r.text
             out[#out + 1] = r.off and "(" .. s .. ")" or s
         end
@@ -181,25 +187,79 @@ local function rows(prof, q)
 end
 local BUY = ns.profChoice.BUY
 
-ns:Register("test", "profchoice: a craft has two ticks, and every choice saved before reads the same on them", function(t)
+ns:Register("test", "profchoice: a craft has its aim and a buying tick, which never contradict", function(t)
     local both = { "Alchemy", "Herbalism" }
-    t:eq(rows("Alchemy", who(both, { Alchemy = "asgo" })), "[x] Level it | [ ] " .. BUY, "Level it as I go")
-    t:eq(rows("Alchemy", who(both, { Alchemy = "fast" })), "[x] Level it | [x] " .. BUY, "Level it fast")
-    t:eq(rows("Alchemy", who(both, { Alchemy = "notnow" })), "[ ] Level it | ([ ] " .. BUY .. ")", "Not now: nothing to buy for")
-    t:eq(rows("Cooking", who({ "Cooking" }, { Cooking = "asgo" })), "[x] Level it | [ ] " .. BUY, "meat is looted: gathering is always a choice")
+    t:eq(rows("Alchemy", who(both, { Alchemy = "asgo" })), "Carry | ([ ] " .. BUY .. ")", "as I go: use what I carry, which buys nothing")
+    t:eq(rows("Alchemy", who(both, { Alchemy = "asgo" }, { aim = "pace" })), "Pace | [ ] " .. BUY, "keep pace")
+    t:eq(rows("Alchemy", who(both, { Alchemy = "fast" }, { aim = "pace" })), "Pace | [x] " .. BUY, "keep pace, bought for")
+    t:eq(rows("Alchemy", who(both, { Alchemy = "asgo" }, { aim = "cap" })), "Cap | [ ] " .. BUY, "the cap, gathered for")
+    t:eq(rows("Alchemy", who(both, { Alchemy = "fast" })), "Cap | [x] " .. BUY, "Level it fast")
+    t:eq(rows("Alchemy", who(both, { Alchemy = "notnow" }, { aim = "cap" })), "Not now | ([ ] " .. BUY .. ")", "Not now: nothing to buy for")
+    t:eq(rows("Cooking", who({ "Cooking" }, { Cooking = "asgo" }, { aim = "cap" })), "Cap | [ ] " .. BUY, "meat is looted: gathering is always a choice")
+    local words = {}
+    for i, r in ipairs(ns.profChoice.Ticks("Alchemy", who(both, { Alchemy = "asgo" }))) do if i < 5 then words[i] = r.text end end
+    t:eq(table.concat(words, "|"), "Use what I carry|Keep pace with my level|Push to the cap|Not now: keep nothing for it", "in the goal box's own words")
     for _, p in ipairs({ "First Aid", "Tailoring", "Enchanting" }) do
         t:ok(ns.profChoice.Gathers(p, who({ p }, {})), p .. ": looted, or disenchanted")
     end
     -- Without its gathering profession. Nobody who had buying off has it on now, and everyone sees which it is.
     local alone = { "Alchemy" }
-    t:eq(rows("Alchemy", who(alone, { Alchemy = "asgo" })), "[x] Level it | [ ] " .. BUY .. " | You don't gather herbs: without buying, only what you loot is used.",
-        "as I go from before: the tick as it was, with the line beside it")
-    t:eq(rows("Alchemy", who(alone, { Alchemy = "fast" })), "[x] Level it | [x] " .. BUY .. " | You don't gather herbs, so its materials are bought.", "fast from before")
-    t:eq(rows("Alchemy", who(alone, { Alchemy = "notnow" })), "[ ] Level it | You don't gather herbs, so its materials are bought.", "not now: the line is read before the click")
-    t:eq(rows("Alchemy", who(alone, { Alchemy = "fast" }, { must = "Alchemy" })), "[x] Level it | You don't gather herbs, so its materials are bought.", "ticked here: no choice to make")
-    t:eq(rows("Blacksmithing", who({ "Blacksmithing" }, { Blacksmithing = "notnow" })), "[ ] Level it | You don't gather ore, so its materials are bought.", "ore")
+    local BEFORE = " | You don't gather herbs: to keep pace or reach the cap, they're bought."
+    t:eq(rows("Alchemy", who(alone, { Alchemy = "asgo" })), "Carry" .. BEFORE, "as I go from before: nothing bought, and what the other aims would do")
+    t:eq(rows("Alchemy", who(alone, { Alchemy = "notnow" })), "Not now" .. BEFORE, "not now: the line is read before the click")
+    t:eq(rows("Alchemy", who(alone, { Alchemy = "asgo" }, { aim = "cap" })), "Cap | [ ] " .. BUY .. " | You don't gather herbs: without buying, only what you loot is used.",
+        "the cap from before, not bought for: the tick as it was, with the line beside it")
+    t:eq(rows("Alchemy", who(alone, { Alchemy = "fast" })), "Cap | [x] " .. BUY .. " | You don't gather herbs, so its materials are bought.", "fast from before")
+    t:eq(rows("Alchemy", who(alone, { Alchemy = "fast" }, { must = "Alchemy" })), "Cap | You don't gather herbs, so its materials are bought.", "chosen here: no tick to have")
+    t:eq(rows("Blacksmithing", who({ "Blacksmithing" }, {})), "Not now | You don't gather ore: to keep pace or reach the cap, they're bought.", "ore")
     -- Professions mode is raising it: only the buying is a choice.
-    t:eq(rows("Alchemy", who(both, { Alchemy = "asgo" }, { mode = "Alchemy" })), "([x] Level it) | [ ] " .. BUY, "professions mode")
+    t:eq(rows("Alchemy", who(both, { Alchemy = "asgo" }, { mode = "Alchemy" })), "(Carry) | [ ] " .. BUY, "professions mode")
+end)
+
+-- What a choice and an aim did together before 26.53.98, and what they do now: nobody's route, buying or selling changes.
+-- Alchemy 100 of 150, 125 right for your level. goal: the target, up to the cap; plan: what the shopping list is made for.
+ns:Register("test", "profchoice: every old pair of a choice and an aim does what it did", function(t)
+    local PC, SP, P = ns.profChoice, ns.skillPlan, ns.professions
+    local with = ns.tests.With
+    local OLD = {
+        { "asgo", nil, "carry", goal = 125, plan = 125 }, { "asgo", "carry", "carry", goal = 125, plan = 125 },
+        { "asgo", "pace", "pace", goal = 125, plan = 125 }, { "asgo", "cap", "cap", goal = 150, plan = 125 },
+        -- "Level it fast" planned for 300 and bought for it, whatever the aim said.
+        { "fast", nil, "cap", goal = 150, plan = 300, buys = true }, { "fast", "carry", "cap", goal = 150, plan = 300, buys = true },
+        { "fast", "pace", "cap", goal = 150, plan = 300, buys = true }, { "fast", "cap", "cap", goal = 150, plan = 300, buys = true },
+        { "notnow", nil, "notnow", sold = true }, { "notnow", "pace", "notnow", sold = true }, { "notnow", "cap", "notnow", sold = true },
+    }
+    local ok, err
+    with(ns.api, "Skill", function(p) if p == "Alchemy" then return 100, 150 end end, function() with(ns.api, "ProfessionTarget", function() return 125 end, function()
+    with(ns.profFocus, "On", function() return false end, function() with(ns, "ProfessionPlan", function() return { { name = "Alchemy" } } end, function()
+    with(ns.nav, "Includes", function() return true end, function() with(ns.quests, "LogEntries", function() return {} end, function()
+        ok, err = keep(function()
+            for _, o in ipairs(OLD) do
+                local name = o[1] .. " + " .. tostring(o[2])
+                ns.db.prof.choice, ns.db.crafting.aim, ns.db.crafting.active = { Alchemy = o[1] }, { Alchemy = o[2] }, {}
+                PC.CarryAims(ns.db.prof.choice, ns.db.crafting.aim)   -- (once, at the first load of this version)
+                local target = SP:Targets().Alchemy
+                t:eq(ns.craftAim.Get("Alchemy"), o[3], name .. ": its aim now")
+                t:eq(target and math.min(target.target, 150), o.goal, name .. ": what the route levels it to")
+                if o.plan then t:eq(SP.Pace("Alchemy", 20), o.plan, name .. ": what's planned and bought for") end
+                t:eq(PC.IsFast("Alchemy"), o.buys or false, name .. ": bought for or not")
+                t:eq(P.ForGold("Alchemy"), o.sold or false, name .. ": its materials sold or not")
+            end
+            -- New: keep pace, and buy for it. Up to your level's skill, no further.
+            ns.db.prof.choice, ns.db.crafting.aim, ns.db.crafting.active = { Alchemy = "fast" }, { Alchemy = "pace" }, {}
+            t:ok(SP:Targets().Alchemy.target == 125 and SP.Pace("Alchemy", 20) == 125 and PC.IsFast("Alchemy"), "keep pace and buy: to 125")
+        end)
+    end) end) end) end) end) end)
+    t:ok(ok, "no errors" .. (ok and "" or (": " .. tostring(err))))
+end)
+
+ns:Register("test", "profchoice: /flow profchoice takes the aims, the buying, and its words of before", function(t)
+    local function word(a, bought) local aim, buy = ns.profChoice.Word(a, bought); return tostring(aim) .. " " .. tostring(buy) end
+    for a, want in pairs({ carry = "carry nil", pace = "pace nil", cap = "cap nil", off = "notnow nil", notnow = "notnow nil", ["not now"] = "notnow nil",
+        buy = "nil true", nobuy = "nil false", fast = "cap true", asgo = "nil false", level = "nil false", plan = "nil nil", [""] = "nil nil" }) do
+        t:eq(word(" " .. a, false), want, "'" .. a .. "'")
+    end
+    t:eq(word("asgo", true), "carry false", "as I go, after fast: nothing bought, and no more pushing to the cap")
 end)
 
 ns:Register("test", "profchoice: a gathering profession has a tick for each craft that uses it, and no levelling choice", function(t)
@@ -253,20 +313,30 @@ ns:Register("test", "click: each profession tick saves what it says, and only th
             t:eq(pr.sellFrom, nil, "and back: nothing left behind")
             -- A craft with its gatherer: gathered for; buying is its own tick.
             have.Alchemy = true
-            t:runs("level it", row("Alchemy", "level").func)
-            t:eq(PC.Of("Alchemy"), "asgo", "Level it never starts buying when you gather for it")
+            local CA = ns.craftAim
+            t:runs("keep pace", row("Alchemy", "aim:pace").func)
+            t:ok(PC.Of("Alchemy") == "asgo" and CA.Get("Alchemy") == "pace", "an aim never starts buying when you gather for it")
             t:runs("buy", row("Alchemy", "buy").func)
-            t:eq(PC.Of("Alchemy"), "fast", "the tick does")
+            t:ok(PC.Of("Alchemy") == "fast" and CA.Get("Alchemy") == "pace" and PC.Short("Alchemy") == "Pace, buy", "the tick does, for that aim")
+            t:runs("the cap", row("Alchemy", "aim:cap").func)
+            t:ok(PC.Of("Alchemy") == "fast" and CA.Get("Alchemy") == "cap", "to the cap: bought for still")
             t:runs("don't", row("Alchemy", "buy").func)
-            t:eq(PC.Of("Alchemy"), "asgo", "and stops it")
+            t:ok(PC.Of("Alchemy") == "asgo" and CA.Get("Alchemy") == "cap", "unticked: the aim stays")
+            t:runs("buy again", row("Alchemy", "buy").func)
+            t:runs("carry", row("Alchemy", "aim:carry").func)
+            t:ok(PC.Of("Alchemy") == "asgo" and CA.Get("Alchemy") == "carry" and row("Alchemy", "buy").disabled, "use what I carry: nothing bought, the tick greyed")
             -- Without it.
             have.Herbalism = nil
             t:eq(PC.Of("Alchemy"), "asgo", "Herbalism dropped: nothing bought by itself")
-            t:runs("off", row("Alchemy", "level").func)
-            t:runs("on", row("Alchemy", "level").func)
-            t:ok(PC.Of("Alchemy") == "fast" and row("Alchemy", "buy").gone and not row("Alchemy", "nogather").gone, "ticked with the line under it: bought")
-            t:runs("off again", row("Alchemy", "level").func)
-            t:ok(PC.Of("Alchemy") == "notnow" and not pr.mustBuy.Alchemy, "unticked: nothing bought or kept")
+            t:runs("the same aim", row("Alchemy", "aim:carry").func)
+            t:eq(PC.Of("Alchemy"), "asgo", "nor by a click on the aim it has")
+            t:ok(row("Alchemy", "aim:cap").tip:find("You don't gather herbs, so its materials are bought", 1, true), "the other aims' tooltips say it")
+            t:runs("the cap", row("Alchemy", "aim:cap").func)
+            t:ok(PC.Of("Alchemy") == "fast" and row("Alchemy", "buy").gone and not row("Alchemy", "nogather").gone, "chosen with the line under it: bought")
+            t:runs("pace", row("Alchemy", "aim:pace").func)
+            t:ok(PC.Of("Alchemy") == "fast" and row("Alchemy", "buy").gone, "and still, for another aim")
+            t:runs("not now", row("Alchemy", "aim:notnow").func)
+            t:ok(PC.Of("Alchemy") == "notnow" and not pr.mustBuy.Alchemy, "Not now: nothing bought or kept")
             -- In professions mode the tick is the mode's.
             local buying
             with(PF, "Picked", function(p) return p == "Cooking" end, function() with(PF, "SetBuy", function(on) buying = on end, function()
@@ -280,7 +350,15 @@ ns:Register("test", "click: each profession tick saves what it says, and only th
             t:ok(opened, "\"No steps for it\" opens Flow Professions")
             -- Its button's words.
             pr.choice.Alchemy = "asgo"
-            t:eq(PC.Short("Alchemy") .. "," .. PC.Short("Fishing") .. "," .. PC.Short("Skinning"), "Level it,Kept,Sold", "on the buttons")
+            t:eq(PC.Short("Alchemy") .. "," .. PC.Short("Cooking") .. "," .. PC.Short("Fishing") .. "," .. PC.Short("Skinning"), "Pace,Carry,Kept,Sold", "on the buttons")
+            -- One aim, wherever it's chosen: the goal box's menu, and back.
+            local function box(text) for _, it in ipairs(CA.MenuItems("Cooking")) do if it.text == text then return it end end end
+            t:runs("in the goal box", box("Push to the cap").func)
+            t:ok(row("Cooking", "aim:cap").checked and PC.Short("Cooking") == "Cap", "chosen there, said here")
+            t:runs("in the menu", row("Cooking", "aim:notnow").func)
+            t:ok(PC.Of("Cooking") == "notnow" and not box("Push to the cap").checked and CA.State(CA.Get("Cooking")) == "Not now", "and the other way round")
+            t:runs("in the goal box again", box("Keep pace with my level").func)
+            t:ok(PC.Of("Cooking") == "asgo" and #CA.MenuItems("Cooking") == 4, "an aim there brings it back; its menu has its three")
         end) end)
     end) end)
     t:ok(ok, "no errors" .. (ok and "" or (": " .. tostring(err))))
