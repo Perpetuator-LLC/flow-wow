@@ -224,7 +224,7 @@ function W.ForBar(c)
 end
 function W.Hover(c)
     W.ForBar(c)
-    c.ctrl = IsControlKeyDown and IsControlKeyDown() and true or false
+    c.ctrl = ns.hands.Ctrl()
     c.goal, c.rate = nil, nil
     if not c.worth then return end
     c.goal, c.level = ns.goldPlan.Goal(), ns.api.Safe(UnitLevel("player"))

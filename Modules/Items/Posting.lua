@@ -802,7 +802,7 @@ function P.CostLines(c, coin, full)
     return out
 end
 P.CTRL_HINT = "Ctrl: more"
-local function ctrlHeld() return IsControlKeyDown and IsControlKeyDown() and true or false end
+local function ctrlHeld() return ns.hands.Ctrl() end
 -- Onto the tooltip that's open: for a row, one of it or all (never the whole list: the game is asked for this one's deposit).
 function P.AddCost(row, one)
     if not row or row.noPrice or not row.each then return false end

@@ -593,7 +593,7 @@ local function build()
     -- (A new frame keeps the keys it takes already; the game refuses this call in a fight, when the window may be built.)
     if cap.SetPropagateKeyboardInput and not InCombatLockdown() then cap:SetPropagateKeyboardInput(false) end
     local function took(key)
-        key = key and L.KeyFrom(key, IsControlKeyDown(), IsShiftKeyDown(), IsAltKeyDown())
+        key = key and L.KeyFrom(key, ns.hands.Ctrl(), ns.hands.Shift(), ns.hands.Alt())
         if not key then return end
         cap:Hide()
         if key ~= "" then L.TakeKey(f, key) end   -- ("": Escape)

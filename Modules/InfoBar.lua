@@ -412,7 +412,7 @@ reg("bags", { name = "Free bag slots", short = "Free", icon = "Interface\\Icons\
     value = function(v) v = num(v); if v and v >= 0 then return tostring(v) end end,
     detail = function(v) v = num(v); if v and v >= 0 then return "Free bag slots: " .. v .. " (bags that take anything)" end end,
     -- (0.35.1003: "collapse all the bags and the keyring into one button, and integrate that with the bar")
-    click = function() return IB.OpenBags(IsShiftKeyDown and IsShiftKeyDown()) end,
+    click = function() return IB.OpenBags(ns.hands.Shift()) end,
     clickTip = "Click: open or close all your bags; Shift-click: the keyring. Right-click: bag slots, the game's bag bar and this item's options" })
 
 -- Every bag at once (the backpack's own toggle when the game has no all-bags one); `keys`: the keyring.
@@ -640,7 +640,7 @@ reg("coords", { name = "Coordinates", short = "Coords", icon = "Interface\\Icons
         local c = IB.Coords(tbl(v).x, tbl(v).y)
         if c then return "Coordinates: " .. c end
     end,
-    click = function() return IB.ShareCoords(IsShiftKeyDown and IsShiftKeyDown()) end,
+    click = function() return IB.ShareCoords(ns.hands.Shift()) end,
     clickTip = "Click: put them in the chat box; Shift-click: in Flow Copy, to copy. Right-click: this item's options" })
 -- Pure: the line a click shares. -> "Elwynn Forest (45.2, 63.1)" or nil
 function IB.CoordsLine(v)

@@ -432,7 +432,7 @@ function DT.Add(tt)
     if not unit or A.Safe(UnitIsPlayer(unit)) then return false end
     local name = A.Safe(UnitName(unit))
     if type(name) ~= "string" then return false end
-    local rows = DT.RowsFor(name, DT.NpcId(A.Safe(UnitGUID(unit))), IsControlKeyDown and IsControlKeyDown() or false)
+    local rows = DT.RowsFor(name, DT.NpcId(A.Safe(UnitGUID(unit))), ns.hands.Ctrl())
     if #rows == 0 then return false end
     for _, r in ipairs(rows) do
         if type(r) == "table" then tt:AddLine(r[1], r[2], r[3], r[4], true)

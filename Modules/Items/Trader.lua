@@ -1170,7 +1170,7 @@ local function build(parent)
         -- (Shift-click: the item's link into your chat line, as anywhere in the game.)
         r.hit:SetScript("OnClick", function()
             local link = r.deal and T.LinkOf(r.deal.id)
-            if link and IsModifiedClick and IsModifiedClick("CHATLINK") and ChatEdit_InsertLink then ChatEdit_InsertLink(link) end
+            if link and ns.hands.Modified("CHATLINK") and ChatEdit_InsertLink then ChatEdit_InsertLink(link) end
         end)
         r.btn:SetScript("OnClick", function() T:Click(r.deal) end)
         r.btn:SetScript("OnEnter", tip)

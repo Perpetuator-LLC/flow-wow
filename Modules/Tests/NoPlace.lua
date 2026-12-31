@@ -106,7 +106,8 @@ ns:Register("test", "map: a step, a group of rare things, a line with nothing to
                 t:ok(M.none == nil and M._OffStop() ~= nil, "a group's places on this map, you elsewhere: shown")
             end)
             -- Places, but none on this map: said with where they are, and the minimap keeps its own.
-            local far = { map = -5, cont = 1, wx = 1, wy = 1 }
+            -- (By its map only. It had a spot in the world too, the middle of Kalimdor: on 30 Dec the map open had that on it.)
+            local far = { map = -5, x = 0.5, y = 0.5 }
             M.Hover("test:far", { key = "test:far", text = "Tigers", points = { far } })
             has(t, M.none, "Tigers", "one on another map")
             has(t, M.none, "right-click the map to zoom out", "how to get to it")

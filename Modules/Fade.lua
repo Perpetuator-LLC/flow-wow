@@ -89,7 +89,8 @@ end
 -- One keeper. world: how it reaches the game, so a test can hand it frames of its own:
 --   get(name) -> frame; fight() -> bool; hook(frame, fn): fn(frame, alpha) after each SetAlpha;
 --   note(name, why): a frame that should be away has been showing; who() -> what called (words), if it can tell;
---   held(stays) -> the set of frames a help tip hangs from, or nil (stays: frames that stay in sight by themselves).
+--   held(stays, frames, deep) -> the set of frames a help tip hangs from, or nil (stays: frames that stay in sight by
+--   themselves; frames: those asked away; deep: time to look for new tips).
 function F.New(world)
     local K = { askers = {}, changed = {}, kept = {}, spared = {}, waiting = false }
     local askers, changed, kept = K.askers, K.changed, K.kept
@@ -262,7 +263,9 @@ function F.New(world)
                 local fr = F.Wanted(askers, n, "keep") and not F.Wanted(askers, n) and frameOf(n)
                 if fr then stays[fr] = true end
             end
-            held = world.held(stays)
+            local frames = {}
+            for n in pairs(names) do frames[#frames + 1] = changed[n] and changed[n].frame or frameOf(n) end
+            held = world.held(stays, frames, deep)
         end
         K.spared = {}
         for n in pairs(names) do
@@ -397,7 +400,8 @@ local real = F.New({
     fight = function() return InCombatLockdown() and true or false end,
     hook = function(frame, fn) hooksecurefunc(frame, "SetAlpha", fn) end,
     who = function() return debugstack and F.Caller(debugstack(2)) or nil end,
-    held = function(stays)
+    held = function(stays, frames, deep)
+        if deep then ns.helpTips.finder.Look(frames) end
         local tips = ns.helpTips.Now()
         return tips and #tips > 0 and ns.helpTips.Held(tips, stays) or nil
     end,

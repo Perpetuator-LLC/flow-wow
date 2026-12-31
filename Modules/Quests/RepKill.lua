@@ -594,7 +594,7 @@ function RK.AddTip(tt)
     if not npcId then return false end
     local goals = ns.nav and ns.nav.Goals and ns.nav:Goals() or {}
     local lines = RK.UnitLines(RK.StepsFor(goals, npcId), RK.Of(npcId), RK.Standing, RK.Label,
-        IsControlKeyDown and IsControlKeyDown() or false)
+        ns.hands.Ctrl())
     if not lines then return false end
     for i, l in ipairs(lines) do
         if i == 1 then tt:AddLine(l, 1, 0.82, 0.25, true) else tt:AddLine(l, 0.75, 0.75, 0.75, true) end

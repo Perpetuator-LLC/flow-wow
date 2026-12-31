@@ -212,7 +212,7 @@ local function build()
         -- (0.35.732) Shift or Ctrl + click: the item's link into your chat line, as anywhere in the game.
         b.flowAct = onClick
         b:SetScript("OnClick", function(self)
-            H.Click(self, IsShiftKeyDown and IsShiftKeyDown() or false, IsControlKeyDown and IsControlKeyDown() or false)
+            H.Click(self, ns.hands.Shift(), ns.hands.Ctrl())
         end)
         -- (26.52.68) Alt + click: the price chart of the item it names; nothing is posted or bought.
         ns.priceChart.AltClick(b, function(self)

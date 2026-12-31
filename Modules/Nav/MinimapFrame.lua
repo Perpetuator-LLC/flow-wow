@@ -711,7 +711,7 @@ function M:OpenMenu()
 end
 
 function M.MenuOn() return (ns.db and ns.db.nav and ns.db.nav.minimapMenu == true) or false end
-function M.ShiftHeld() return (IsShiftKeyDown and IsShiftKeyDown()) and true or false end
+function M.ShiftHeld() return ns.hands.Shift() end
 local catcher
 -- The clear frame over the map (made the first time it's wanted; the tests press it).
 function M.Catcher()

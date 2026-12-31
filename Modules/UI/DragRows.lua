@@ -95,7 +95,7 @@ end
 local function follow(list, dt)
     local d, g = list.flowDrag, ghostFrame()
     if not (d and d.from) then return end
-    if not list:IsVisible() or (IsMouseButtonDown and IsMouseButtonDown("RightButton")) then U.DragStop(list, true) return end
+    if not list:IsVisible() or ns.hands.Mouse("RightButton") then U.DragStop(list, true) return end
     local to, at, edge = U.DragLook(list)
     local x, y = d.mouse(list)
     local k = list:GetEffectiveScale() / g:GetEffectiveScale()

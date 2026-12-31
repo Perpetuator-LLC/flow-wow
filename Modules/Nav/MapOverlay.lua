@@ -333,7 +333,7 @@ function M.NewPin(c)
         p:RegisterForClicks("LeftButtonUp", "RightButtonUp")
         p:SetScript("OnClick", function(self, button)
             local g = self.stop.goal
-            if M.PinClickKind(button, IsShiftKeyDown and IsShiftKeyDown() or false) == "share" then
+            if M.PinClickKind(button, ns.hands.Shift()) == "share" then
                 M.Share(self)
                 return
             end

@@ -530,7 +530,7 @@ function L.Tip(owner)
     local mode = (btn and btn.sig and btn.sig:find("^pull:")) and "pull" or "target"
     local names, _, fromStep = L.Names()
     if fromStep then GameTooltip:AddLine("Your step names it: " .. tostring(names[1]), 1, 1, 1) end
-    for i, r in ipairs(L.TipRows(names, L.KeyNow(), mode, IsControlKeyDown and IsControlKeyDown() or false)) do
+    for i, r in ipairs(L.TipRows(names, L.KeyNow(), mode, ns.hands.Ctrl())) do
         if i == 1 then GameTooltip:AddLine(r, 1, 0.82, 0) else GameTooltip:AddLine(r, i == 2 and 1 or 0.75, i == 2 and 1 or 0.75, i == 2 and 1 or 0.75, true) end
     end
     local taken = L.KeyNote()

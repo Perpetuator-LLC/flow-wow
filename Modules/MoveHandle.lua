@@ -76,7 +76,7 @@ function ns.PullTip(docked)
 end
 -- The mouse, through ns so a test can stand in for it (a test must not swap the game's own functions).
 function ns.CursorAt() return GetCursorPosition() end
-function ns.MouseHeld(button) return IsMouseButtonDown(button) and true or false end
+function ns.MouseHeld(button) return ns.hands.Mouse(button) end
 -- Pure: the line Flow's button adds while the self button is off.
 ns.SPAWN_TIP = "Right-drag: pull out the self button (your buffs, heals and cures go on it)"
 -- Pure: is the point (x, y) inside the box with its bottom-left at (l, b), w wide and h high?

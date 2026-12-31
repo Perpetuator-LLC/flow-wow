@@ -851,7 +851,7 @@ local function line(f, i)
     r:SetScript("OnEnter", function(self) DB.Tip(self); ns.dungeonPoint.Enter(self, ns.dungeonPoint.OfBoss(self)) end)
     r:SetScript("OnLeave", function(self) GameTooltip:Hide(); ns.dungeonPoint.Leave(self) end)
     r:SetScript("OnClick", function(self, button)
-        if button ~= "RightButton" and not self.isNote and not (IsModifiedClick and IsModifiedClick("CHATLINK")) then
+        if button ~= "RightButton" and not self.isNote and not ns.hands.Modified("CHATLINK") then
             ns.dungeonPoint.Keep(ns.dungeonPoint.OfBoss(self))
         end
         -- (Right-click a boss or its note: copy, say, edit. Left-click a note: copy it.)
@@ -860,7 +860,7 @@ local function line(f, i)
             return
         end
         -- (Shift-click: the item's link in the chat box, the way the game's own lists do it.)
-        if self.item and self.item.link and IsModifiedClick and IsModifiedClick("CHATLINK") and ChatEdit_InsertLink then
+        if self.item and self.item.link and ns.hands.Modified("CHATLINK") and ChatEdit_InsertLink then
             ChatEdit_InsertLink(self.item.link)
         end
     end)

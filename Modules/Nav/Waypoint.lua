@@ -71,7 +71,7 @@ local function hookMap()
     local sc = WorldMapFrame and WorldMapFrame.ScrollContainer
     if not (sc and sc.GetNormalizedCursorPosition) then return end
     sc:HookScript("OnMouseUp", function(self, button)
-        if button ~= "LeftButton" or not IsAltKeyDown() then return end
+        if button ~= "LeftButton" or not ns.hands.Alt() then return end
         local x, y = self:GetNormalizedCursorPosition()
         local map = WorldMapFrame:GetMapID()
         if map and x and y and x >= 0 and x <= 1 and y >= 0 and y <= 1 then W:Set(map, x, y) end

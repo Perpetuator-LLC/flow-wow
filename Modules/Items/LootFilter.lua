@@ -157,7 +157,7 @@ end
 local busy = false
 local function loot()
     if busy or not L.Enabled() or ns.db.loot.auto == false then return end
-    if IsModifiedClick and IsModifiedClick("AUTOLOOTTOGGLE") then return end   -- by hand this time
+    if ns.hands.Modified("AUTOLOOTTOGGLE") then return end   -- by hand this time
     busy = true
     local source = sourceOf()
     local again = source ~= nil and L.seen[source] == true

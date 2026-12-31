@@ -5,7 +5,7 @@
 -- "Every where we have the 'add to my custom route' we should make say that by default and if the user holds
 -- ctrl then it switches to 'set as custom route' or something that communicates to users 'clear' then 'add'."
 -- Each place is clicked as the game would, once with Ctrl up and once held: Flow's own N.CtrlHeld is stood in
--- for, never the game's IsControlKeyDown.
+-- for, never the game's IsControlKeyDown (Hands.lua says nothing is held in a test, whatever you hold).
 
 local _, ns = ...
 

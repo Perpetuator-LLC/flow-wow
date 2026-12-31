@@ -1,5 +1,5 @@
 -- Self-tests for the game's help tips (26.53.79, HelpTips.lua) and what Flow leaves in sight for one (Fade.lua). The tips and
--- frames are plain tables made here: the game's own list is only read, once, to see that this client keeps it as Flow thinks.
+-- frames are plain tables made here: the game's own frames are only read, once, to see that its tips are made as Flow thinks.
 
 local _, ns = ...
 local HT = ns.helpTips
@@ -21,19 +21,22 @@ local function fake(parent, name)
     if parent then parent.kids[#parent.kids + 1] = f end
     return f
 end
--- The game's HelpTip as far as Flow reads it, with nothing up. show(parent, on) puts a tip up, hide(tip) takes it away.
+-- The game's tips as far as Flow reads them, with none up. show(parent, on) puts one up, hide(tip) takes it away; the frame
+-- is used again for the next, as the game does.
 local function game()
-    local g = { framePool = { activeObjects = {} } }
+    local g, spare = { finder = HT.Finder() }, nil
     function g.show(parent, on)
-        local tip = fake(parent)
-        tip.info, tip.relativeRegion = { text = "The Journey has been rebuilt!" }, on
-        g.framePool.activeObjects[tip] = true
+        local tip = spare or fake(nil)
+        spare = nil
+        tip.parent = parent
+        parent.kids[#parent.kids + 1] = tip
+        tip.AnchorAndRotate = function() end
+        tip.info, tip.relativeRegion = { text = "The Journey has been rebuilt!" }, on or parent
         return tip
     end
     function g.hide(tip)
-        g.framePool.activeObjects[tip] = nil
         for i, kid in ipairs(tip.parent.kids) do if kid == tip then table.remove(tip.parent.kids, i) break end end
-        tip.parent = nil
+        tip.parent, tip.info, tip.relativeRegion, spare = nil, nil, nil, tip
     end
     return g
 end
@@ -42,9 +45,14 @@ local function keeper(frames, g)
     local w = { inFight = false }
     w.get = function(name) return frames[name] end
     w.fight = function() return w.inFight end
-    w.held = function(stays) return HT.Held(HT.Read(g), stays) end
+    w.held = function(stays, frames, deep)
+        if deep then g.finder.Look(frames) end
+        return HT.Held(g.finder.Tips(), stays)
+    end
     return ns.fade.New(w), w
 end
+-- As many looks as it takes to come round to looking for new tips.
+local function round(K) for _ = 1, ns.fade.DEEP do K.Look() end end
 local BUTTON = "LibDBIcon10_Questie"
 
 ns:Register("test", "help tips: a hidden add-on button comes back while a tip hangs from it, and goes again after", function(t)
@@ -54,8 +62,8 @@ ns:Register("test", "help tips: a hidden add-on button comes back while a tip ha
     K.Set("addons", { BUTTON, "LibDBIcon10_Other" }, true)
     t:ok(b.alpha == 0 and not b.mouse, "no tip: hidden")
     local tip = g.show(b, b)   -- (Questie shows its hint as it finishes loading, well after Flow hid the button)
-    K.Look()
-    t:ok(b.alpha == 1 and b.mouse, "a tip on it: in sight and clickable at the next look")
+    round(K)
+    t:ok(b.alpha == 1 and b.mouse, "a tip on it: in sight and clickable within a few looks")
     t:eq(tip:GetEffectiveAlpha(), 1, "and so is the tip")
     t:eq(other.alpha, 0, "the other add-on's button stays hidden")
     t:eq(table.concat(K.Spared(), ","), BUTTON, "the diagnostics can name it")
@@ -64,7 +72,10 @@ ns:Register("test", "help tips: a hidden add-on button comes back while a tip ha
     t:eq(b.alpha, 1, "for as long as the tip is up")
     g.hide(tip)
     K.Look()
-    t:ok(b.alpha == 0 and not b.mouse and #K.Spared() == 0, "Got it: hidden again")
+    t:ok(b.alpha == 0 and not b.mouse and #K.Spared() == 0, "Got it: hidden again at the next look")
+    g.show(b, b)
+    K.Look()
+    t:eq(b.alpha, 1, "a tip seen once is known: the next one is seen at once")
     K.Set("addons", {}, false)
     t:ok(b.alpha == 1 and b.mouse, "and back as it was when the choice is turned off")
 end)
@@ -96,7 +107,7 @@ ns:Register("test", "help tips: the game's bag tip points at the bag button; a p
     local K = keeper({ MainMenuBarBackpackButton = bag, Minimap = map }, g)
     K.Set("bags", { "MainMenuBarBackpackButton", "Minimap" }, true)
     local tip = g.show(ui, bag)
-    K.Look()
+    round(K)
     t:ok(bag.alpha == 1 and map.alpha == 0, "what it points at comes back though the tip isn't its child; nothing else does")
     g.hide(tip)
     K.Look()
@@ -109,32 +120,64 @@ ns:Register("test", "help tips: the game's bag tip points at the bag button; a p
     t:ok(frame.alpha == 0 and combo:GetEffectiveAlpha() == 1, "a tip on a part Flow keeps in sight is seen as it is")
 end)
 
-ns:Register("test", "help tips: one off limits and a client that keeps them otherwise are no error", function(t)
+ns:Register("test", "help tips: found by looking through the frames asked for and beside what they're in; one off limits is left alone", function(t)
     local g = game()
-    local b = fake(nil, BUTTON)
-    g.show(b, b).IsForbidden = function() return true end
-    t:eq(#HT.Read(g), 0, "it doesn't count")
-    g.show(b, nil)
-    local tips = HT.Read(g, function() return false, "Questie" end)
-    t:ok(#tips == 1 and tips[1].on == b and tips[1].who == "Questie", "one that points at nothing hangs from its parent; whose it is")
-    t:ok(HT.Read(nil) == nil and HT.Read({}) == nil and HT.Read({ framePool = {} }) == nil, "can't be told: nil, not none")
-    t:ok(next(HT.Held(nil)) == nil, "and nothing is held")
+    local ui = fake(nil, "UIParent")
+    local bar, far = fake(ui, "PartyFrame"), fake(fake(ui, "Elsewhere"), "Part")
+    local deep = fake(fake(fake(bar), nil), "Buff")
+    local F = g.finder
+    t:eq(#F.Tips(), 0, "none found yet")
+    local tip = g.show(deep, deep)
+    F.Look({ bar }, true)
+    t:ok(#F.Tips() == 1 and F.Tips()[1].on == deep and F.Tips()[1].parent == deep, "one on a part of a part")
+    t:eq(F.last, "Buff", "and where it was, for the diagnostics")
+    g.hide(tip)
+    t:eq(#F.Tips(), 0, "put away: gone without another look")
+    F = HT.Finder(function() return false, "Questie" end)
+    tip = g.show(ui, bar)
+    F.Look({ bar }, true)
+    t:eq(#F.Tips(), 0, "only its parts asked for: one beside it isn't found")
+    F.Look({ bar })
+    t:ok(#F.Tips() == 1 and F.Tips()[1].on == bar and F.Tips()[1].who == "Questie", "one beside it that points at it; whose it is")
+    g.hide(tip)
+    g.show(far, far)
+    F = HT.Finder()
+    F.Look({ bar })
+    t:eq(#F.Tips(), 0, "one inside a frame that has nothing to do with it isn't looked for")
+    local no = fake(bar, "Shut")
+    no.IsForbidden = function() return true end
+    no.GetChildren = function() error("asked a frame that's off limits") end
+    no.AnchorAndRotate, no.relativeRegion = function() end, bar
+    t:runs("no error", F.Look, { bar, no })
+    t:eq(#F.Tips(), 0, "and it doesn't count")
+    t:ok(next(HT.Held(nil)) == nil, "can't be told: nothing is held")
 end)
 
-ns:Register("test", "taint: Flow reads the game's list of help tips and leaves no mark on it", function(t)
+ns:Register("test", "help tips: a client whose tips are another kind: it can't be told, and the diagnostics say what it has", function(t)
+    local mixin = { AnchorAndRotate = function() end }
+    t:ok(HT.Known({}, mixin), "as Flow knows them")
+    t:ok(not HT.Known(nil, mixin) and not HT.Known({}, nil) and not HT.Known({}, {}), "another kind")
+    t:eq(HT.Shape("HelpTip", { Show = function() end, framePool = {}, width = 3 }), "HelpTip: Show function, framePool table, width number", "names and types only")
+    t:ok(HT.Shape("HelpTip", nil) == "HelpTip: nil" and HT.Shape("HelpTip", {}) == "HelpTip: empty", "nothing there")
+end)
+
+ns:Register("test", "taint: Flow looks for the game's help tips and leaves no mark on them", function(t)
     if type(_G.HelpTip) ~= "table" or not issecurevariable then return end
-    local tips = HT.Now()
-    t:ok(type(tips) == "table", "this client keeps its tips where Flow looks")
-    if not tips then return end
+    t:ok(type(HT.Now()) == "table", "this client's tips are made as Flow thinks: " .. HT.Shape("HelpTipTemplateMixin", _G.HelpTipTemplateMixin))
+    local F = HT.Finder(issecurevariable)   -- (one of its own: what the diagnostics say of the real one stays yours)
+    F.Look({ _G.MinimapCluster or Minimap })
+    t:ok(F.looked > 0, "it went through the minimap's parts and what stands beside it: " .. F.looked)
     pcall(HT.Lines)
     local function clean(tbl, field, what)
+        if type(tbl) ~= "table" then return end
         local _, who = issecurevariable(tbl, field)
         t:ok(who ~= "Flow", what .. " isn't marked by Flow")
     end
     clean(_G, "HelpTip", "HelpTip")
-    clean(_G.HelpTip, "framePool", "its pool")
-    for _, field in ipairs({ "activeObjects", "activeObjectCount", "inactiveObjects" }) do clean(_G.HelpTip.framePool, field, field) end
-    for _, e in ipairs(tips) do clean(e.tip, "info", "a tip that's up") end
+    clean(_G, "HelpTipTemplateMixin", "their mixin")
+    clean(_G.HelpTip, "framePool", "the list")
+    clean(_G.HelpTipTemplateMixin, "AnchorAndRotate", "a function of theirs")
+    for _, e in ipairs(F.Tips()) do clean(e.tip, "info", "a tip that's up"); clean(e.tip, "relativeRegion", "what it points at") end
 end)
 
 -- A watch with everything passed in. -> watch, its world
@@ -212,15 +255,16 @@ ns:Register("test", "help tips: the diagnostics say what's up, on what, whether 
     local b = fake(fake(nil, "Minimap"), BUTTON)
     local tip = g.show(b, b)
     b.alpha = 0
-    local tips = HT.Read(g, function() return false, "Questie" end)
-    local l = table.concat(HT.LinesOf(tips, false, {}, nil), "\n")
+    local F = HT.Finder(function() return false, "Questie" end)
+    F.Look({ b })
+    local l = table.concat(HT.LinesOf(F.Tips(), false, {}, nil, F), "\n")
     t:ok(l:find("on LibDBIcon10_Questie, a child of LibDBIcon10_Questie, put up by Questie, drawn at 0.00: NOBODY CAN SEE IT", 1, true) ~= nil, l)
     t:ok(l:find("never put away", 1, true) ~= nil, "the hint")
     b.alpha = 1
     t:eq(HT.Drawn(tip), "drawn at 1.00", "seen")
     t:eq(HT.NameOf(tip), "a part of LibDBIcon10_Questie", "one without a name goes by what it's in")
-    l = table.concat(HT.LinesOf({}, true, { BUTTON }, 0), "\n")
-    t:ok(l:find("none up", 1, true) ~= nil and l:find("put away; left in sight for a tip: " .. BUTTON, 1, true) ~= nil, l)
+    l = table.concat(HT.LinesOf({}, true, { BUTTON }, 0, F), "\n")
+    t:ok(l:find("none up; 1 found so far, the last on " .. BUTTON, 1, true) ~= nil and l:find("put away; left in sight for a tip: " .. BUTTON, 1, true) ~= nil, l)
     t:ok(HT.LinesOf(nil, nil, {}, nil)[1]:find("can't tell", 1, true) ~= nil, "a client that keeps them otherwise")
     local all = table.concat(ns.problems.Lines(), "\n")
     t:ok(all:find("Questie's hint about its Journey", 1, true) ~= nil, "they stand under the problems")

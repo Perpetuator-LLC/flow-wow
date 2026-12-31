@@ -193,7 +193,7 @@ end
 function IT.Fill(tooltip, link, full)
     if not (tooltip and link) then return 0 end
     local id = tonumber(tostring(link):match("item:(%d+)"))
-    if full == nil then full = not IT.Short() or (IsControlKeyDown and IsControlKeyDown()) or false end
+    if full == nil then full = not IT.Short() or ns.hands.Ctrl() end
     -- (A Flow window that says all this itself about the thing under the mouse, Flow Banker's
     -- cells, asks for none of the quiet parts: ns.tipQuiet = that frame.)
     local owner = tooltip.GetOwner and tooltip:GetOwner()

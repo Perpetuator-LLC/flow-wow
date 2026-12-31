@@ -8514,7 +8514,8 @@ end)
 ns:Register("test", "move with Ctrl (as in Questie); hide Questie's tracker", function(t)
     -- 0.35.138: Shift moved things; it now shows what Shift + key casts.
     t:eq(ns.MOVE_KEY, "Ctrl", "Ctrl moves Flow's frames")
-    t:eq(ns.MoveKeyDown(), IsControlKeyDown() and true or false, "the move key is Ctrl")
+    ns.tests.With(ns.hands, "stand", { ctrl = true }, function() t:eq(ns.MoveKeyDown(), true, "the move key is Ctrl") end)
+    ns.tests.With(ns.hands, "stand", { shift = true, alt = true }, function() t:eq(ns.MoveKeyDown(), false, "and no other") end)
     local b = _G.FlowCastButton
     if b then t:eq(b:GetAttribute("ctrl-type1"), "macro", "Ctrl + click on the Flow button never casts (it moves it)")
     else t:ok(true, "(no Flow key yet)") end
@@ -19290,13 +19291,12 @@ ns:Register("test", "click: Flow Deaths opens from the meters; a line and its po
     local mode, meters = ns.db.meters.mode, ns.db.meters.meters
     ns.db.meters.mode, ns.db.meters.meters = "deaths", { "threat", "deaths" }
     local okC, what = pcall(M.Click, "LeftButton")
-    t:ok(okC and (what == "deaths" or IsControlKeyDown()), "a left-click on the meters while they count deaths opens Flow Deaths" .. (okC and "" or (": " .. tostring(what))))
+    t:ok(okC and what == "deaths", "a left-click on the meters while they count deaths opens Flow Deaths" .. (okC and "" or (": " .. tostring(what))))
     ns.db.meters.mode, ns.db.meters.meters = nil, { "threat", "dps" }
     t:eq(M.Click("LeftButton"), nil, "while they count damage a left-click does nothing")
     ns.db.meters.mode, ns.db.meters.meters = mode, meters
     local f = D._Frame()
-    -- (With Ctrl held the click moves the meters instead: the line above allows for it, and so must this.)
-    t:ok((f and f:IsShown()) or IsControlKeyDown(), "the window is up")
+    t:ok(f and f:IsShown(), "the window is up")
     if not f then return end
     -- A made-up death in the window: hovering works both ways.
     local keepRows, keepPts = D.rows, D.points
@@ -23120,7 +23120,7 @@ ns:Register("test", "rotation: several on you: advice that isn't pressed steps a
     t:eq(E.GroupNoteText({ "group buffs (...)", "  held: you're in a form that can't cast them", "  1 other(s) in the group, 1 near enough" }),
         "held: you're in a form that can't cast them | 1 other(s) in the group, 1 near enough", "what Flow sees of your group, in one line")
     t:eq(E.GroupNoteText({ "only a heading" }), "", "nothing to say: nothing")
-    t:ok(pcall(E.GroupNote, E), "the note runs (it says nothing out of a group)")
+    t:runs("the note runs (it says nothing out of a group)", E.GroupNote, E)
 end)
 
 -- 0.35.445: the corpse arrow says about how long the run back is.

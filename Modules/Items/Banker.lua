@@ -1585,8 +1585,8 @@ end
 function B:CellClick(c, button, alt, shift)
     local cell = c and c.cell
     if not cell then return false end
-    if alt == nil then alt = IsAltKeyDown and IsAltKeyDown() or false end
-    if shift == nil then shift = IsShiftKeyDown and IsShiftKeyDown() or false end
+    if alt == nil then alt = ns.hands.Alt() end
+    if shift == nil then shift = ns.hands.Shift() end
     if cell.side == "bank" and (alt or shift) then return false end   -- (selling is said of what you carry: Deposit, Flow Seller)
     B.KeepOrder()   -- (the cells stay where they are: a second click switches the same one back)
     -- (26.52.76) Gear that isn't bound yet: to the auction house, and not worn (SellNotWear.lua).
@@ -1978,7 +1978,7 @@ function B:RowClick(rb, button)
         local row = rb.row or {}
         local D = ns.disposition
         local reset = button == "RightButton"
-        local want = B.NextSellChoice(row.kept, reset, row.destroy, row.mine, IsShiftKeyDown and IsShiftKeyDown() or false, row.notWorn, row.wear)
+        local want = B.NextSellChoice(row.kept, reset, row.destroy, row.mine, ns.hands.Shift(), row.notWorn, row.wear)
         -- (A thing no vendor buys can't be sold: back to Flow's own choice.)
         if want == "sell" and not row.listed and not ((row.sell or 0) > 0 or row.quality == 0) then want = nil end
         local changed = false

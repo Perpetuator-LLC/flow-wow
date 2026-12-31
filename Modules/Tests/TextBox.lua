@@ -56,7 +56,7 @@ ns:Register("test", "click: textbox: Tab, Shift+Tab, Enter and Escape in a form 
     t:ok(not (b.a:HasFocus() or b.b:HasFocus() or b.c:HasFocus() or b.d:HasFocus()), "none takes the keyboard by itself")
     t:ok(not b.a:IsAutoFocus(), "nor when it's shown")
     b.a:SetFocus()
-    t:ok(press(b.a, "OnTabPressed") and (IsShiftKeyDown() or b.b:HasFocus()), "the Tab key goes to the next box")
+    t:ok(press(b.a, "OnTabPressed") and b.b:HasFocus(), "the Tab key goes to the next box")
     b.a:SetFocus()
     b.a:SetText("12")
     log = {}

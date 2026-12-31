@@ -39,8 +39,8 @@ local function trail(text) if ns.autoTurnIn then ns.autoTurnIn._trail(text) end 
 
 -- The key that's down: "Ctrl", "Shift" or nil.
 function V.Key()
-    if IsControlKeyDown and IsControlKeyDown() then return "Ctrl" end
-    if IsShiftKeyDown and IsShiftKeyDown() then return "Shift" end
+    if ns.hands.Ctrl() then return "Ctrl" end
+    if ns.hands.Shift() then return "Shift" end
     return nil
 end
 -- Pure: the key that counts for a window coming up at `now`: down, or (a visit's first window) let go a moment before.

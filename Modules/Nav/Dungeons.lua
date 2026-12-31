@@ -3693,7 +3693,7 @@ function D:ClearItem()
         local n = #D:PreparedKeys()
         row.disabled = n == 0 or nil
         row.text = n > 1 and string.format("Clear all %d dungeon runs", n)
-            or n == 1 and ("Clear the dungeon run (" .. tostring((D.RunRec() or {}).name or "the one on your route") .. ")") or "Clear all"
+            or n == 1 and ("Clear the dungeon run (" .. tostring((D.RunRec() or {}).name or "the one on your route") .. ")") or "Clear the dungeon runs"
     end
     it.refresh(it)
     return it

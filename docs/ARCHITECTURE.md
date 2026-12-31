@@ -874,7 +874,7 @@ yet: [UI.md](UI.md). A new shared part goes in `Modules/UI/`; `tools/lint.ps1` c
   tests; `F.Say(name)` is a frame's diagnostics line (own alpha, drawn alpha, what put it back last), printed for every frame Flow Top Bar
   faded and for the unit frames. (26.52.24) Its calls go to the widget's own method (`native`), past a mixin's of the same name: the
   game's item buttons have a `SetAlpha` that dims only their picture. A problem is a frame that is up and drawn (`GetEffectiveAlpha`). Forever's own UI source, to check a frame's name, parent or what sets it: GitHub, Gethe/wow-ui-source, branch `forever` (read it, don't copy it). Flow Top Bar's strips: `IB.DrawProgress`, `IB.ProgressParts`, `IB.FadeGame`.
-  (26.53.79) What a help tip hangs from isn't faded, or is put back, till the tip is gone (looked at once a second, out of a fight): `world.held(stays)`, `K.Spared()`, for everyone who fades by `ns.fade`.
+  (26.53.79) What a help tip hangs from isn't faded, or is put back, till the tip is gone (known tips looked at once a second, new ones looked for every `F.DEEP` seconds, out of a fight): `world.held(stays, frames, deep)`, `K.Spared()`, for everyone who fades by `ns.fade`.
   (0.35.1014) The minimap with Flow Top Bar: `IB.MinimapMode` (game, at first: untouched; popup: faded by
   `IB.PopFadeGame` and moved under the location item by `IB.PopMove`, out of a fight, closed on `GLOBAL_MOUSE_DOWN`
   elsewhere unless pinned; game: untouched). Items may carry `click` (return "menu" for the options) and `clickTip`.
@@ -988,11 +988,12 @@ yet: [UI.md](UI.md). A new shared part goes in `Modules/UI/`; `tools/lint.ps1` c
   add-on's mark, and an error in the game's own button code reads it) and Questie's own notes with its debug mode on. `BT.Measure` finds out in whose name this client
   lays a mark, on a table of Flow's own. `BT.New(o)` makes a watch with a clock, buttons and an `issecurevariable` passed in: the tests use that. A new call of that kind: a row in `BT.CALLS`.
   What 29 Dec showed: all 46 blocks were in six changes of form in a fight (`SPELL_UPDATE_ICON`, every button's `Update()`), the mark laid some time in the 100 s before the first (none at the change of form before that).
-- **Help tips** (26.53.79, `Modules/HelpTips.lua`, `ns.helpTips`): the game's yellow "Got it" tips, only read. `HT.Read(HelpTip, issecurevariable)` lists those up from the game's own
-  pool (`{ tip, parent, on, who }`; nil when a client keeps them otherwise), `HT.Held(tips, stays)` every frame they hang from. A tip an add-on puts up (`HelpTip:Show`) has that add-on's mark
+- **Help tips** (26.53.79, `Modules/HelpTips.lua`, `ns.helpTips`): the game's yellow "Got it" tips, only read. (26.53.80) The game's list of them can't be read (`CreateFramePool` keeps
+  it behind a stand-in), so `HT.Finder(issecurevariable)` looks for them: `F.Look(frames)` goes through the parts of the frames Flow wants out of sight and of what those are in, for a frame with a tip's own fields; `F.Tips()` asks
+  those found so far how they are now (`{ tip, parent, on, who }`; nil when this client's tips are another kind: the diagnostics then give their fields, names and types only). `HT.Held(tips, stays)` is every frame they hang from. A tip an add-on puts up (`HelpTip:Show`) has that add-on's mark
   on it, and the game reads its whole list of tips while it updates the bars: `ActionBarController_UpdateAll` goes over every button, and `OverrideActionBarButtonMixin:EvaluateTutorials`
   calls `HelpTip:HideAll`. Its run is marked from there on, leaves the mark on `StanceBar` and `CURRENT_ACTION_BAR_STATE`, and in a fight its changes are refused, until a `/reload`: Questie
-  12.23.0's "The Journey has been rebuilt!" did that. Never call a function of `HelpTip`, hook it, or hide, move or write to a tip or what it's a child of with `Hide()`: hiding closes it, in Flow's name.
+  12.23.0's "The Journey has been rebuilt!" did that (confirmed on 30 December: the hint put away with `/questie journey` and a `/reload`, not one block came in an hour of dungeon fights). Never call a function of `HelpTip`, hook it, or hide, move or write to a tip or what it's a child of with `Hide()`: hiding closes it, in Flow's name.
   `HT.New(o)` is the watch that tells the player once (`ns.db.helpTips.told`, per character): a bar blocked (`HT.IsBar`), Questie blamed, a tip of its own up this session and `HT.HintSeen` false
   (`journeyHintsSeen.entry`, read with `rawget`: AceDB makes a section when an ordinary read finds none). `HT.Lines` stand under "action buttons".
 - **Which press a lower rank came from** (26.53.67, `Modules/Rotation/Ranks.lua`): `R.Blame` names a Flow press only if it was set to that spell (`R.Sets`: a name, a
@@ -2220,6 +2221,9 @@ both windows as the player left them after.
   looks at what's noted puts its own list in `ns.db.diag.problems`.
 - **A test starts standing still, however you are** (26.53.43, `Modules/Rotation/BuffCycle.lua`): `BC.State`, what the buffs' rule `BC.Held` goes by (form, moving, riding, hidden, eating, on a flight), gives `BC.stand` when it's set,
   and a `testAside` sets it to `BC.STILL`. A test of another state puts its own there; one that wants the game asked sets it to nil.
+- **A test starts with nothing held down, whatever you hold** (26.53.80, `Modules/Hands.lua`, `ns.hands`): the one place that asks the game for Ctrl, Shift, Alt (`H.Ctrl`, `H.Shift`, `H.Alt`), a mouse button (`H.Mouse("LeftButton")`) and its own
+  "is this click a ..." (`H.Modified("CHATLINK")`). A `testAside` sets `H.stand` to `H.NOTHING`; a test that wants something held puts it there (`{ ctrl = true, LeftButton = true, CHATLINK = true }`). `tools/lint.ps1` refuses the game's own calls
+  elsewhere, except for now in `Modules/Rotation/` and `Modules/Nav/DungeonTracker.lua`, not moved over yet.
 - **A test starts outside, wherever you are** (26.53.27, `Modules/Inside.lua`, `ns.inside`): the one place that asks the game whether you're in a dungeon. `I.Where()` gives inside or not and the kind (`party`, `raid`, `pvp`, ..., `none`),
   `I.Info()` its name, difficulty and number. Each caller keeps its own meaning (a dungeon only, a raid too, anything inside). `I.stand` is a test's own place (`{ kind, name, difficulty, id, map }`), put aside by a `testAside`; light mode's one-second
   answer isn't carried between the two. `tools/lint.ps1` refuses `IsInInstance` and `GetInstanceInfo` in any other file.

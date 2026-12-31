@@ -731,7 +731,7 @@ function M.Click(button)
         if ns.menu and ns.menu.Open then ns.menu:Open(M.ContextItems()) end
         return "menu"
     end
-    if M.Has("deaths") and ns.deaths and not IsControlKeyDown() then
+    if M.Has("deaths") and ns.deaths and not ns.hands.Ctrl() then
         ns.deaths:Show()
         return "deaths"
     end

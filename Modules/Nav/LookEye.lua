@@ -891,7 +891,7 @@ end
 local function click(rowSpecs)
     return function(button, mb)
         if mb == "RightButton" then L.Menu(E.QuestItems(rowSpecs)) return end
-        E.Click(rowSpecs, IsControlKeyDown() and true or false)
+        E.Click(rowSpecs, ns.hands.Ctrl())
         local enter = button:GetScript("OnEnter")
         if enter and button:IsVisible() and button:IsMouseOver() then enter(button) end
     end
@@ -958,7 +958,7 @@ function E.LayoutAll(b, list)
         end,
         click = function(button, mb)
             if mb == "RightButton" then L.Menu() return end
-            if IsControlKeyDown() then E.Click(list, true) else E.ClickAll(list) end
+            if ns.hands.Ctrl() then E.Click(list, true) else E.ClickAll(list) end
             local enter = button:GetScript("OnEnter")
             if enter and button:IsVisible() and button:IsMouseOver() then enter(button) end
         end })
@@ -996,7 +996,7 @@ function E.MenuItems(goal, members)
     if #s > 1 then s = { s[1] } end   -- (an area's one row: its first step's mobs, not a dozen names)
     local out = { { text = "Watch for " .. L.Few(s[1].names, 3) .. " (Flow Look)", checked = E.IsOn(s[1]),
         tip = "Flow Look: its key targets it, until this step is done, with a sound when a named one shows. Ctrl: only this one.",
-        func = function() E.Click(s, IsControlKeyDown() and true or false) end } }
+        func = function() E.Click(s, ns.hands.Ctrl()) end } }
     for _, it in ipairs(quests) do out[#out + 1] = it end
     return out
 end

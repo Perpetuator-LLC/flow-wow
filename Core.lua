@@ -570,7 +570,7 @@ end
 -- it was Shift, which now shows what Shift + your key casts). Every move
 -- asks this one function, so it's one place to change.
 ns.MOVE_KEY = "Ctrl"
-function ns.MoveKeyDown() return IsControlKeyDown() and true or false end
+function ns.MoveKeyDown() return ns.hands.Ctrl() end
 
 -- (26.53.77) What's under the mouse can be a frame the game lets no add-on ask anything ("Attempt to access forbidden object
 -- from code tainted by an AddOn", three times in Flow's own click watch, Windows.lua): the first thing to ask any frame Flow

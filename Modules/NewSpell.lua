@@ -74,9 +74,9 @@ end
 -- Full key name with modifiers held: "SHIFT-F".
 local function withMods(key)
     local s = ""
-    if IsAltKeyDown() then s = s .. "ALT-" end
-    if IsControlKeyDown() then s = s .. "CTRL-" end
-    if IsShiftKeyDown() then s = s .. "SHIFT-" end
+    if ns.hands.Alt() then s = s .. "ALT-" end
+    if ns.hands.Ctrl() then s = s .. "CTRL-" end
+    if ns.hands.Shift() then s = s .. "SHIFT-" end
     return s .. key
 end
 

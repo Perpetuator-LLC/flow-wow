@@ -1,5 +1,13 @@
 # Changelog
 
+## 26.53.80
+
+Not checked in game yet:
+
+- **A button with another add-on's hint on it now really stays in sight.** The last version meant to do this but couldn't find the hint: the game keeps its list of hints closed to add-ons. Flow now looks for the hint itself, so Questie's "The Journey has been rebuilt!" comes into sight within about five seconds, out of a fight.
+- **The Flow menu's "Clear all" is only for your route now.** The one for dungeons is called "Clear the dungeon runs": with no run ticked there were two lines with the same name.
+- Self-tests no longer go by what you hold down: with Ctrl, Shift, Alt or a mouse button held during `/flow test`, some failed for no fault of Flow's. One about the map also failed depending on which map you had opened last.
+
 ## 26.53.79
 
 Not checked in game yet:

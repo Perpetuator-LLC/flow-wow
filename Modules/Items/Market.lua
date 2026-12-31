@@ -385,7 +385,7 @@ local function build(parent)
         end)
         r:SetScript("OnLeave", function() GameTooltip:Hide() end)
         -- (Shift or Ctrl + click: the item's link into your chat line, as anywhere in the game.)
-        r:SetScript("OnClick", function(self) M.RowClick(self.row, IsShiftKeyDown and IsShiftKeyDown() or false, IsControlKeyDown and IsControlKeyDown() or false) end)
+        r:SetScript("OnClick", function(self) M.RowClick(self.row, ns.hands.Shift(), ns.hands.Ctrl()) end)
         ns.priceChart.AltClick(r, function(self) return self.row and self.row.id end)   -- (26.52.68)
         r:Hide()
         f.rows[i] = r

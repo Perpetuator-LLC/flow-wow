@@ -11,10 +11,17 @@
 --     Questie's mark, it leaves it on the bars, and in a fight the game refuses its own changes to them.
 --   * Flow Top Bar had the minimap button see-through, so the tip on it was too: up for good, and never seen.
 --
+-- Confirmed on 30 Dec: the player opened Questie's Journey, which puts the hint away, and reloaded; in an hour of dungeon
+-- fights after it, with changes of form, not one block came. That was the cause, and /questie journey is the cure.
+--
 -- So Fade.lua leaves in sight what a tip hangs from (HT.Held), whoever's tip it is, and this file says once how to be rid of
--- Questie's. Only reading: a tip, its list and Questie's things are never written to, and none of their functions is called
--- (a tip closed or hidden from here would leave Flow's own mark on the game's list instead). Questie's saved choices are
--- read with rawget: its database makes a part of itself when an ordinary read finds none.
+-- Questie's. Only reading: a tip, its list and Questie's things are never written to, and none of the game's own functions
+-- for them is called (a tip closed or hidden from here would leave Flow's own mark on the game's list instead). Questie's
+-- saved choices are read with rawget: its database makes a part of itself when an ordinary read finds none.
+--
+-- (26.53.80) The list itself can't be read: the game keeps such lists closed to add-ons (Pools.lua: CreateFramePool gives a
+-- stand-in, the list behind it), so 26.53.79 found no tip, ever. A tip is found by looking for it (HT.Finder): among the
+-- parts of the frames Flow wants out of sight, and beside whatever those are in, for a frame with a tip's own fields.
 -------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -23,9 +30,13 @@ ns.helpTips = HT
 
 HT.EVERY = 2       -- seconds between looks for a tip of Questie's
 HT.LEVELS = 20     -- how far up from a tip its frames are followed
+HT.DEEP = 12       -- how deep the parts of a frame are looked through
 HT.SEEN = 0.01     -- drawn fainter than this, nobody sees it
 HT.TELL = "Your action bars were blocked in a fight, most likely by Questie's hint about its new Journey. To put it right: "
     .. "out of a fight type /questie journey, close that window, then /reload."
+-- What Questie's hint can hang from: its minimap button, and its buttons on the world map.
+HT.QUESTIES = { "LibDBIcon10_Questie" }
+for i = 1, 6 do HT.QUESTIES[i + 1] = "Krowi_WorldMapButtons" .. i end
 -- The game's bars, as a blocked action names them ("StanceButton1:SetShown()").
 HT.BARS = { "^StanceB", "^ActionButton%d", "^ActionBar", "^MultiBar", "^MultiCastA", "^MainActionBar", "^OverrideActionBar",
     "^PetActionB", "^PossessB", "^PossessActionB", "^ExtraActionB", "^Gamepad%a*ActionBar" }
@@ -34,29 +45,94 @@ HT.BARS = { "^StanceB", "^ActionButton%d", "^ActionBar", "^MultiBar", "^MultiCas
 -- Reading the tips
 -------------------------------------------------------------------------------
 
-local function one(tip, ask)
-    if type(tip) ~= "table" or (tip.IsForbidden and tip:IsForbidden()) then return nil end
-    -- (One that's closing counts until the game takes it off its list: it's a child of what it hung from until then.)
-    local parent, who = tip:GetParent(), nil
-    if ask then who = select(2, ask(tip, "info")) end
-    return { tip = tip, parent = parent, on = tip.relativeRegion or parent, who = who }
-end
--- The tips that are up: { { tip, parent, on = what it points at, who = the add-on that put it up, nil: the game } }.
--- nil: this client keeps them some other way, so it can't be told. root: the game's HelpTip; ask: issecurevariable.
 local NONE = {}
-function HT.Read(root, ask)
-    local pool = type(root) == "table" and root.framePool
-    local active = type(pool) == "table" and pool.activeObjects
-    if type(active) ~= "table" then return nil end
-    if next(active) == nil then return NONE end
-    local out = {}
-    for tip in pairs(active) do
-        local ok, e = pcall(one, tip, ask)
-        if ok and e then out[#out + 1] = e end
+-- Is this frame one of the game's tips, up or closing? (HelpTipTemplateMixin's own: what it points at is taken off it as it goes.)
+local function isTip(fr) return type(fr.AnchorAndRotate) == "function" and type(fr.relativeRegion) == "table" end
+local function pack(fr) return { fr:GetChildren() } end
+local function partsOf(fr)
+    local ok, kids = pcall(pack, fr)
+    return ok and kids or NONE
+end
+local function one(tip, ask)
+    if not isTip(tip) then return nil end
+    -- (One that's closing counts until the game takes it back: it's a child of what it hung from until then.)
+    local who
+    if ask then who = select(2, ask(tip, "info")) end
+    return { tip = tip, parent = tip:GetParent(), on = tip.relativeRegion, who = who }
+end
+-- Finds tips and keeps an eye on them. The game has few and uses them again, so one seen once is only asked how it is now;
+-- F.Look, which goes through frames for new ones, is for now and then. ask: issecurevariable.
+function HT.Finder(ask)
+    local F = { looked = 0, found = 0, last = nil }   -- (frames the last look went through; tips found so far, the last one's place)
+    local known = setmetatable({}, { __mode = "k" })
+    local done
+    local function through(fr, level)
+        for _, kid in ipairs(partsOf(fr)) do
+            if not done[kid] and ns.MayRead(kid) then
+                done[kid] = true
+                F.looked = F.looked + 1
+                if isTip(kid) then
+                    if not known[kid] then F.found, F.last = F.found + 1, HT.NameOf(kid.relativeRegion) end
+                    known[kid] = true
+                elseif level > 1 then through(kid, level - 1) end
+            end
+        end
     end
+    -- frames: whose tips are asked for: all their parts, and the frames beside them and beside all they're in (a tip can point
+    -- at one frame and be a child of one it's in, as the game's bag tip). inside: only their parts.
+    function F.Look(frames, inside)
+        done, F.looked = {}, 0
+        for _, fr in ipairs(frames) do if ns.MayRead(fr) then through(fr, HT.DEEP) end end
+        if not inside then
+            local above = {}
+            for _, fr in ipairs(frames) do
+                for _ = 1, HT.LEVELS do
+                    fr = ns.ParentOf(fr)
+                    if not fr or above[fr] or not ns.MayRead(fr) then break end
+                    above[fr] = true
+                    through(fr, 1)
+                end
+            end
+        end
+        done = nil
+    end
+    -- The tips that are up: { { tip, parent, on = what it points at, who = the add-on that put it up, nil: the game } }.
+    function F.Tips()
+        if next(known) == nil then return NONE end
+        local out = {}
+        for tip in pairs(known) do
+            local ok, e = pcall(one, tip, ask)
+            if ok and e then out[#out + 1] = e end
+        end
+        return out
+    end
+    return F
+end
+HT.finder = HT.Finder(issecurevariable)
+
+-- Are this client's tips made the way Flow knows them by? root, mixin: the game's HelpTip and HelpTipTemplateMixin
+function HT.Known(root, mixin)
+    return type(root) == "table" and type(mixin) == "table" and type(mixin.AnchorAndRotate) == "function"
+end
+-- The tips that are up, of those found so far; nil: this client's are another kind, so it can't be told.
+function HT.Now()
+    if not HT.Known(_G.HelpTip, _G.HelpTipTemplateMixin) then return nil end
+    return HT.finder.Tips()
+end
+-- What a table of the game's has, by name and type, for a client whose tips are another kind: "framePool table, Show function".
+function HT.Shape(name, tbl)
+    if type(tbl) ~= "table" then return name .. ": " .. type(tbl) end
+    local list = {}
+    for k, v in pairs(tbl) do list[#list + 1] = tostring(k) .. " " .. type(v) end
+    table.sort(list)
+    return name .. ": " .. (#list > 0 and table.concat(list, ", ") or "empty")
+end
+-- The frames of these names that are there.
+function HT.Frames(names)
+    local out = {}
+    for _, n in ipairs(names) do if type(_G[n]) == "table" then out[#out + 1] = _G[n] end end
     return out
 end
-function HT.Now() return HT.Read(_G.HelpTip, issecurevariable) end
 
 -- Every frame a tip hangs from, as a set: what it's a child of and what it points at, and all those are in. stays: frames
 -- that stay in sight though what they're in is see-through (Fade.lua's `keep`): a tip there needs nothing above them.
@@ -116,7 +192,7 @@ function HT.New(o)
     local W = { blocked = false, readable = nil, seen = false }
     -- Has a tip of Questie's been up this session? (It goes when the map it's on closes; its mark stays.)
     function W.Look()
-        if W.seen then return end
+        if W.seen or o.hint() ~= false then return end   -- (put away, or no Questie: nothing to look for)
         local tips = o.tips()
         W.readable = tips ~= nil
         for _, e in ipairs(tips or NONE) do if HT.Questies(e) then W.seen = true end end
@@ -146,7 +222,11 @@ local function saved()
     return ns.db.helpTips
 end
 local W = HT.New({
-    tips = HT.Now, saved = saved, now = time,
+    tips = function()
+        HT.finder.Look(HT.Frames(HT.QUESTIES), true)
+        return HT.Now()
+    end,
+    saved = saved, now = time,
     hint = function() return HT.HintSeen(_G.Questie) end,
     fight = function() return InCombatLockdown() and true or false end,
     say = function(msg) ns:Print(msg) end,
@@ -168,11 +248,15 @@ function HT.Drawn(tip)
     if not up then return "not on the screen" end
     return string.format("drawn at %.2f%s", alpha, alpha <= HT.SEEN and ": NOBODY CAN SEE IT" or "")
 end
--- tips: HT.Read's; seen: HT.HintSeen's; spared: names Flow leaves in sight for a tip; told: when the player was told, or nil.
-function HT.LinesOf(tips, seen, spared, told)
+-- tips: HT.Now's; seen: HT.HintSeen's; spared: names Flow leaves in sight for a tip; told: when the player was told, or nil; finder:
+-- HT.Finder's.
+function HT.LinesOf(tips, seen, spared, told, finder)
     local out = {}
-    if not tips then out[1] = "  help tips: this client keeps them some other way, so Flow can't tell"
-    elseif #tips == 0 then out[1] = "  help tips: none up" end
+    if not tips then out[1] = "  help tips: this client's are another kind, so Flow can't tell"
+    elseif #tips == 0 then
+        out[1] = string.format("  help tips: none up; %d found so far%s (the last look went through %d frames)", finder.found,
+            finder.last and ", the last on " .. finder.last or "", finder.looked)
+    end
     for _, e in ipairs(tips or NONE) do
         out[#out + 1] = string.format("  help tip up: on %s, a child of %s, put up by %s, %s", HT.NameOf(e.on), HT.NameOf(e.parent),
             e.who or "the game", HT.Drawn(e.tip))
@@ -183,5 +267,11 @@ function HT.LinesOf(tips, seen, spared, told)
     return out
 end
 function HT.Lines()
-    return HT.LinesOf(HT.Now(), HT.HintSeen(_G.Questie), ns.fade and ns.fade.Spared() or {}, saved().told)
+    local tips = HT.Now()
+    local out = HT.LinesOf(tips, HT.HintSeen(_G.Questie), ns.fade and ns.fade.Spared() or {}, saved().told, HT.finder)
+    if not tips then
+        out[#out + 1] = "    " .. HT.Shape("HelpTip", _G.HelpTip)
+        out[#out + 1] = "    " .. HT.Shape("HelpTipTemplateMixin", _G.HelpTipTemplateMixin)
+    end
+    return out
 end

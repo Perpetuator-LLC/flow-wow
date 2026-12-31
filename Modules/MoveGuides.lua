@@ -315,7 +315,7 @@ local function build()
     ns.perf.SetOnUpdate(host, function(self)
         if self.held then
             -- (The button came up somewhere the release wasn't heard: let go.)
-            if IsMouseButtonDown and not self.held.cursor and not IsMouseButtonDown(self.held.button) then G.Release(self.held.target) return end
+            if not self.held.cursor and not ns.hands.Mouse(self.held.button) then G.Release(self.held.target) return end
             pcall(G.HoldTick)
             return
         end

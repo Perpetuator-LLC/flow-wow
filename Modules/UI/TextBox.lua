@@ -178,7 +178,7 @@ function U.TextBox(parent, opts)
     b:SetScript("OnEditFocusLost", lost)
     b:SetScript("OnEnterPressed", opts.onEnter or function(self) self:ClearFocus() end)
     b:SetScript("OnEscapePressed", escape)
-    b:SetScript("OnTabPressed", function(self) U.Tab(self, IsShiftKeyDown()) end)
+    b:SetScript("OnTabPressed", function(self) U.Tab(self, ns.hands.Shift()) end)
     if opts.onChange then
         b:SetScript("OnTextChanged", function(self, user) opts.onChange(self, self:GetText() or "", user) end)
     end
@@ -224,7 +224,7 @@ function U.TextArea(parent, opts)
     b:SetMaxLetters(opts.max or 0)
     if parent.SetScrollChild then intoScroll(b, parent) end
     b:SetScript("OnEscapePressed", opts.onEscape or function(self) self:ClearFocus() end)
-    b:SetScript("OnTabPressed", function(self) U.Tab(self, IsShiftKeyDown()) end)
+    b:SetScript("OnTabPressed", function(self) U.Tab(self, ns.hands.Shift()) end)
     b:SetScript("OnTextChanged", function(self, user)
         local ro = opts.readOnly
         if type(ro) == "function" then ro = ro(self) end

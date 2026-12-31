@@ -510,7 +510,7 @@ function PC.IsChartClick(item, alt, ctrl, shift, on)
 end
 -- The keys held at a click: Alt, Ctrl, Shift. (Of Flow's own, so a self-test can say what's held.)
 function PC.Held()
-    return IsAltKeyDown() and true or false, IsControlKeyDown() and true or false, IsShiftKeyDown() and true or false
+    return ns.hands.Alt(), ns.hands.Ctrl(), ns.hands.Shift()
 end
 
 -- Alt + click on an item in Flow's own windows (26.52.68). "I'd love to be able to alt-click on them and
@@ -558,7 +558,7 @@ PC.HINT_CLICK = "Alt + click: its price chart (Flow Prices)."
 function PC.ClickHint(owner) return PC.WorksOn(owner) and PC.HINT_CLICK or nil end
 if hooksecurefunc and type(HandleModifiedItemClick) == "function" then
     hooksecurefunc("HandleModifiedItemClick", function(link)
-        local ok, id = pcall(PC.IsChartClick, link, IsAltKeyDown(), IsControlKeyDown(), IsShiftKeyDown(), PC.ClickOn())
+        local ok, id = pcall(PC.IsChartClick, link, ns.hands.Alt(), ns.hands.Ctrl(), ns.hands.Shift(), PC.ClickOn())
         if ok and id then pcall(PC.Show, PC, id) end
     end)
 end
@@ -586,7 +586,7 @@ function PC.RowItem(data)
     return type(key) == "table" and tonumber(key.itemID) or nil
 end
 local function rowClicked(row)
-    if not (PC.ClickOn() and IsAltKeyDown() and not IsControlKeyDown() and not IsShiftKeyDown()) then return end
+    if not (PC.ClickOn() and ns.hands.Alt() and not ns.hands.Ctrl() and not ns.hands.Shift()) then return end
     local data = row.rowData or row.elementData or (row.GetElementData and select(2, pcall(row.GetElementData, row)))
     local id = PC.RowItem(data)
     if id then pcall(PC.Show, PC, id) end

@@ -5574,7 +5574,7 @@ end
 function N:ClearSelection() self:Select(nil) end
 
 function N.Unpin() pinnedKey = nil end
-function N.CtrlHeld() return (IsControlKeyDown and IsControlKeyDown()) and true or false end
+function N.CtrlHeld() return ns.hands.Ctrl() end
 -------------------------------------------------------------------------------
 -- "Add to my custom route" and the ^ in the Flow Router: one action, one way everywhere (26.52.101)
 --
@@ -5814,7 +5814,7 @@ end
 -- Shift and Ctrl for Flow stuff ... Ctrl on the steps, holding it can show
 -- more information, and Shift-clicking them can share them"), as on item
 -- tooltips (ItemTip.lua). Its own function so a test can stand in for it.
-function N.MoreHeld() return (IsControlKeyDown and IsControlKeyDown()) and true or false end
+function N.MoreHeld() return ns.hands.Ctrl() end
 N.MORE_HINT = "Hold Ctrl for details"
 N.QUEST_TEXT_SHORT = 260   -- the quest's words, cut here unless Ctrl is held
 -- Everything about a step: its card, and its tooltip with Ctrl held (N:FillTooltip, StepTip.lua).
@@ -8472,10 +8472,10 @@ local function buildArrow()
     drag:SetScript("OnLeave", function() GameTooltip:Hide() end)
     local held = false
     ns.perf.SetOnUpdate(drag, function()
-        if drag.group and (InCombatLockdown() or not (IsMouseButtonDown and IsMouseButtonDown("LeftButton"))) then groupDone() end
+        if drag.group and (InCombatLockdown() or not ns.hands.Mouse("LeftButton")) then groupDone() end
         local press = drag.press
         if press then
-            if InCombatLockdown() or not (IsMouseButtonDown and IsMouseButtonDown(press.button)) then
+            if InCombatLockdown() or not ns.hands.Mouse(press.button) then
                 drag.press = nil   -- (let go where it was: a click, which OnClick has had)
             else
                 local cx, cy = cursorIn(f)
@@ -8486,7 +8486,7 @@ local function buildArrow()
             end
         end
         if drag.moving then
-            if InCombatLockdown() or not (IsMouseButtonDown and IsMouseButtonDown(drag.button or "LeftButton")) then
+            if InCombatLockdown() or not ns.hands.Mouse(drag.button or "LeftButton") then
                 drag.Finish()
             elseif not drag.viaGuides then   -- (the alignment lines move it themselves)
                 local cx, cy = cursorIn(f)

@@ -63,6 +63,15 @@ foreach ($s in ($luaFiles | Where-Object { $_.FullName -notlike "*\Modules\Insid
 }
 if ($asks -eq 0) { "being in a dungeon is asked in one place" }
 
+# (26.53.80) What you hold down is asked in one place, Modules\Hands.lua (ns.hands): a self-test starts with nothing held there,
+# and three failed because the left button was down as they ran. Not yet moved over: the rotation's buttons and the dungeon tracker.
+$held = 0
+foreach ($s in ($luaFiles | Where-Object { $_.FullName -notlike "*\Modules\Hands.lua" -and $_.FullName -notlike "*\Modules\Rotation\*" -and $_.FullName -notlike "*\Modules\Nav\DungeonTracker.lua" } | Select-String -CaseSensitive -Pattern "^(?!\s*--)(?:(?!--).)*?(?<![\w`"'])(Is(Left|Right)?(Control|Shift|Alt)KeyDown|IsModifierKeyDown|IsMouseButtonDown|IsModifiedClick)(?![\w`"'])")) {
+    "{0}:{1}: asks the game what you hold down; use ns.hands.Ctrl, Shift, Alt, Mouse or Modified (Modules\Hands.lua): {2}" -f $s.Path.Substring($root.Length + 1), $s.LineNumber, $s.Line.Trim()
+    $held = 1
+}
+if ($held -eq 0) { "held keys and buttons are asked in one place" }
+
 # (26.53.48) Every key Flow binds goes through Modules\Rotation\Binds.lua (ns.binds): what a self-test changed is put back
 # from what's written down there. A key bound past it wouldn't be.
 $binds = 0
@@ -392,5 +401,5 @@ if (-not $tocV -or $tocV -ne $logV) {
     $version = 1
 } else { "Flow.toc and CHANGELOG.md agree on the version" }
 
-if ($noval -ne 0 -or $selnum -ne 0 -or $safeor -ne 0 -or $version -ne 0 -or $ui -ne 0 -or $toplevel -ne 0 -or $andor -ne 0 -or $lua -ne 0 -or $tex -ne 0 -or $taint -ne 0 -or $asks -ne 0 -or $binds -ne 0 -or $dupes -ne 0 -or $closes -ne 0 -or $cmds -ne 0 -or $tables -ne 0 -or $untimed -ne 0) { "LINT FAILED: fix the lines above before committing."; exit 1 }
+if ($noval -ne 0 -or $selnum -ne 0 -or $safeor -ne 0 -or $version -ne 0 -or $ui -ne 0 -or $toplevel -ne 0 -or $andor -ne 0 -or $lua -ne 0 -or $tex -ne 0 -or $taint -ne 0 -or $asks -ne 0 -or $held -ne 0 -or $binds -ne 0 -or $dupes -ne 0 -or $closes -ne 0 -or $cmds -ne 0 -or $tables -ne 0 -or $untimed -ne 0) { "LINT FAILED: fix the lines above before committing."; exit 1 }
 "lint OK"

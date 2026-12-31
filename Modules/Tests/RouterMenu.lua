@@ -96,7 +96,7 @@ ns:Register("test", "click: 'Only those I have quests for' unticks the dungeons 
         t:eq(D:ClearItem().text, "Clear all 2 dungeon runs", "two")
         keys = {}
         local clear = D:ClearItem()
-        t:ok(clear.disabled and clear.text == "Clear all", "none: greyed, still there")
+        t:ok(clear.disabled and clear.text == "Clear the dungeon runs", "none: greyed, still there, and not the words of the steps' own Clear all")
     end) end) end)
 end)
 

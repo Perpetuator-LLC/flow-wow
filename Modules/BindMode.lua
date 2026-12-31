@@ -45,9 +45,9 @@ end
 
 local function withModifiers(key)
     local s = ""
-    if IsAltKeyDown() then s = s .. "ALT-" end
-    if IsControlKeyDown() then s = s .. "CTRL-" end
-    if IsShiftKeyDown() then s = s .. "SHIFT-" end
+    if ns.hands.Alt() then s = s .. "ALT-" end
+    if ns.hands.Ctrl() then s = s .. "CTRL-" end
+    if ns.hands.Shift() then s = s .. "SHIFT-" end
     return s .. key
 end
 
@@ -194,7 +194,7 @@ local function onKey(_, key)
         return
     end
     if MODIFIERS[key] then return end
-    if key == "Z" and IsControlKeyDown() and not IsShiftKeyDown() and not IsAltKeyDown() then
+    if key == "Z" and ns.hands.Ctrl() and not ns.hands.Shift() and not ns.hands.Alt() then
         table.remove(staged)
         refresh()
         return

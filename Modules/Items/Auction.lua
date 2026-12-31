@@ -1680,7 +1680,7 @@ local function addLines(tt, id)
     if not price then return end
     local PC = ns.priceChart
     -- (0.35.772) The history only when it's loaded, or with Ctrl held (out of a fight): a tooltip never loads it otherwise.
-    local entry = AH.Entry(id, IsControlKeyDown and IsControlKeyDown() and not (InCombatLockdown and InCombatLockdown()))
+    local entry = AH.Entry(id, ns.hands.Ctrl() and not (InCombatLockdown and InCombatLockdown()))
     local points = PC and PC.Points and PC.Points(entry) or nil
     local vendor
     if ns.api and ns.api.ItemInfo then

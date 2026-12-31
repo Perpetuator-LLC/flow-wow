@@ -215,9 +215,9 @@ ns.perf.SetOnUpdate(driver, function(_, dt)
     acc = 0
     if not CH.On() then if card and card:IsShown() then card:Hide() end return end
     local held = {}
-    if IsShiftKeyDown() then held.SHIFT = true end
-    if IsControlKeyDown() then held.CTRL = true end
-    if IsAltKeyDown() then held.ALT = true end
+    if ns.hands.Shift() then held.SHIFT = true end
+    if ns.hands.Ctrl() then held.CTRL = true end
+    if ns.hands.Alt() then held.ALT = true end
     if not next(held) then if card and card:IsShown() then CH.Paint(nil) end return end
     if not unitUnderMouse() then if card and card:IsShown() then CH.Paint(nil) end return end
     if not bindings or GetTime() - readAt > 30 then

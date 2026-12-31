@@ -218,7 +218,7 @@ function ZL.FishList(zoneID, nameOf)
     return rows, f[1] < ZL.FEW
 end
 
-function ZL.FishOpen() return IsControlKeyDown and IsControlKeyDown() or false end   -- (Ctrl: Flow's key for more)
+function ZL.FishOpen() return ns.hands.Ctrl() end   -- (Ctrl: Flow's key for more)
 
 -------------------------------------------------------------------------------
 -- The card.

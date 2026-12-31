@@ -56,7 +56,7 @@ end
 
 local function onUnit(tt)
     if tt ~= GameTooltip then return end
-    pcall(UT.Fill, tt, IsControlKeyDown and IsControlKeyDown() or false)
+    pcall(UT.Fill, tt, ns.hands.Ctrl())
 end
 if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType then
     TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, onUnit)
