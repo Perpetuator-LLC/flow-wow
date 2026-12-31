@@ -27,7 +27,12 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.93; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.94; unchecked)
+- [ ] (26.53.94) Have a friend send you a piece of gear and a stack of something; leave an unsold auction in the mail too. Take all of it at once, wait two seconds, and point at each in your bags. **See:** "Sent by" and the name, "Came back from the auction house unsold, today", without Ctrl; the letter's other things right too. **(unchecked)**
+- [ ] (26.53.94) Take one letter's item and shut the mailbox at once. **See:** its line is there all the same. **(unchecked)**
+- [ ] (26.53.94) Loot a green that binds when equipped, some cloth and a herb. **See:** the green says whom you looted without Ctrl; the cloth and the herb only with Ctrl. The same after a dungeon, for what you looted in it. **(unchecked)**
+- [ ] (26.53.94) Hand in a quest with a reward, buy something from a vendor (also 32 of it at once), trade with a friend, make something. **See:** each says so (with Ctrl, unless it binds when equipped). Something you had before this version: no line. **(unchecked)**
+- [ ] (26.53.94) After that, `/reload`, then "--- how you got it" in the diagnostics. **See:** the kinds counted and no names; "said which copy they show" is well over 0 (0 means the game doesn't tell, and gear has no line). **(unchecked)**
 - [ ] (26.53.93) `/flow threat sample`, with Flow Unit Frames and Flow Meters on the screen: click Shaded, then Flat, at the top. **See:** the samples, your unit frames, the meters and Flow Top Bar's strips all change at the click, each in the colour it had; the threat bars in front still end where they did. **(unchecked)**
 - [ ] (26.53.93) The same choice in Flow Settings, On your screen, "Bar style", and in Flow Unit Frames' right-click menu; then `/reload`. **See:** the same one is lit in all three, and it's kept. **(unchecked)**
 - [ ] (26.53.92) With a step such as "Buy 32 Hot Spices", open a vendor who sells it. **See:** one button under the vendor's items, "Buy 32 Hot Spices" and the price, over nothing else (try a vendor with two pages too); pointing at the item says "Flow needs 32: buy 20, then 12". Click it once. **See:** 20 come, then 12, the price was right, the button goes, and no "blocked action" message. **(unchecked)**

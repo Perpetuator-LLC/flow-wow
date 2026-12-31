@@ -35,7 +35,7 @@ function LT.Key(m)
 end
 
 -- The auction house's letters in your open mailbox. -> { { kind = "seller" | "buyer" | "expired" | "cancelled", name, qty,
--- subject, bid, deposit, cut, money, who (its other half's name was there), ends (nil: the game doesn't say) } }.
+-- subject, bid, deposit, cut, money, who (its other half's name was there), ends (nil: the game doesn't say), i (its place in the mailbox) } }.
 -- One whose words or price aren't there yet is left for the next look.
 function LT.Read(now)
     local out = {}
@@ -50,7 +50,7 @@ function LT.Read(now)
         kind, item = okI and A.Safe(kind) or nil, okI and A.Safe(item) or nil
         local said = type(subject) == "string" and subject ~= ""
         if said and (kind == "seller" or kind == "buyer") then
-            local m = { kind = kind, name = item, qty = L.SubjectCount(subject), subject = subject, ends = ends, money = tonumber(A.Safe(money)),
+            local m = { i = i, kind = kind, name = item, qty = L.SubjectCount(subject), subject = subject, ends = ends, money = tonumber(A.Safe(money)),
                 bid = tonumber(A.Safe(bid)) or 0, deposit = tonumber(A.Safe(deposit)) or 0, cut = tonumber(A.Safe(cut)) or 0 }
             local who = A.Safe(player)
             m.who = type(who) == "string" and who ~= ""
@@ -58,7 +58,7 @@ function LT.Read(now)
         elseif said and okI then
             -- (0.35.524) No invoice: an auction that came back unsold, or that you cancelled.
             local back, name, qty = L.ReturnOf(subject, _G.AUCTION_EXPIRED_MAIL_SUBJECT, _G.AUCTION_REMOVED_MAIL_SUBJECT)
-            if back then out[#out + 1] = { kind = back, name = name, qty = qty, subject = subject, bid = 0, deposit = 0, cut = 0, ends = ends } end
+            if back then out[#out + 1] = { i = i, kind = back, name = name, qty = qty, subject = subject, bid = 0, deposit = 0, cut = 0, ends = ends } end
         end
     end
     return out

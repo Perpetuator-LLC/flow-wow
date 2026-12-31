@@ -257,6 +257,7 @@ local function zone()
 end
 
 local last = { kind = nil, at = 0, again = false, cast = nil }
+F.last = last   -- (HowGot.lua)
 local looted = {}        -- corpses whose loot window you've had this session (GUIDs)
 local lastActive, lastX, lastY
 local castAt, castOf, castOn = 0, nil, nil   -- when a gathering profession last finished a cast, which, and the loot window it was for

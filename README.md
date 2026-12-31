@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Who sent me this?** (26.53.94, not checked in game yet): an item's tooltip says who sent it, that it came back from the auction house unsold, whom you looted, or the quest, vendor or trade it's from, and how long ago.
+  By itself for what a person sent, what the auction house gave back and gear that binds when equipped; hold Ctrl for the rest.
 - **What to do at a step, and your custom route in one click** (26.53.91, not checked in game yet): at a step the arrow says "Talk to Nerrist" or "Open the mailbox" where it said "You're here". Your profession step's tab in the Flow Router
   has "Add to my custom route" right under "Open this step"; hold Ctrl to clear your route and set it. What the step waits for (the bank, the spices) comes with it, first.
 - **Buy 32 of something in one click** (26.53.92, not checked in game yet): at a vendor who sells what a step wants, a button in the vendor's window names the number and the price, and buys 20, then 12.
@@ -1342,6 +1344,10 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   in Flow Improvements.
 
 ### Gear and items
+- **How you got it** (26.53.94, not checked in game yet): on the tooltip of an item in your bags, your bank or worn: "Sent by Bagz, 2 days ago", "Came back from the auction house
+  unsold, today (sent by Bagz)", "Looted from Mosh'Ogg Brute, today", "Quest reward: Raptor Mastery", "Bought from Nerrist". By itself for what a person sent, what the auction
+  house gave back and gear that binds when equipped; hold Ctrl for everything else. Two of the same boots each have their own line; of things that stack it names the parts
+  ("12 looted, 20 sent by Bagz"). No line when Flow didn't see it come. The names stay with this character and are never shared.
 - **What gear changes for each spec** in every tooltip: your spec icons (Retribution, Holy, Protection), each with a green
   plus, a red minus or a yellow 0 (hold Ctrl for the item's whole score). On its icon a mark above each spec says the
   same (green arrow up better, red arrow down worse, grey dash about the same), compared with what the item would

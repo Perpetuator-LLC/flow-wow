@@ -526,6 +526,8 @@ function L.ScanInbox(early, letters, now)
     if not letters then
         if not (GetInboxNumItems and GetInboxHeaderInfo and GetInboxInvoiceInfo) then L.noMail = true return 0 end
         letters = LT.Read(now)
+        L.lastRead = {}   -- (26.53.94: by its place, for the reading of the whole mailbox that comes right after)
+        for _, m in ipairs(letters) do L.lastRead[m.i] = m end
     end
     local s = store()
     if not s.known then s.known, s.inbox = LT.FromOld(s.inbox, now), nil end
@@ -562,16 +564,22 @@ end
 -- from whom, days left), only read, never taken; /flow mail and the diagnostics say what was there.
 -------------------------------------------------------------------------------
 L.ATTACH = 16
+-- (26.53.94) A letter also says returned (yours, come back), reply (false: nobody to answer, not a person's), and for the
+-- auction house's house (LT.Read's kind) and bid (what you paid). Who wants each reading registers a `mailRead`.
 function L.ReadMailbox()
     if not (GetInboxNumItems and GetInboxHeaderInfo) then return nil end
     local okN, n = pcall(GetInboxNumItems)
     n = okN and tonumber(A.Safe(n)) or 0
     local letters = {}
     for i = 1, n do
-        local okH, _, _, sender, subject, money, cod, daysLeft, hasItem = pcall(GetInboxHeaderInfo, i)
+        local okH, _, _, sender, subject, money, cod, daysLeft, hasItem, _, returned, _, reply = pcall(GetInboxHeaderInfo, i)
         if okH then
+            local m = L.lastRead and L.lastRead[i]
             local letter = { sender = A.Safe(sender), subject = A.Safe(subject), money = tonumber(A.Safe(money)) or 0,
-                             cod = tonumber(A.Safe(cod)) or 0, days = tonumber(A.Safe(daysLeft)), items = {} }
+                             cod = tonumber(A.Safe(cod)) or 0, days = tonumber(A.Safe(daysLeft)), items = {},
+                             returned = A.Safe(returned) and true or nil }
+            if A.Safe(reply) == false then letter.reply = false end
+            if m and m.subject == letter.subject then letter.house, letter.bid = m.kind, m.kind == "buyer" and m.bid or nil end
             if hasItem and GetInboxItem then
                 for a = 1, (_G.ATTACHMENTS_MAX_RECEIVE or L.ATTACH) do
                     local okI, name, itemID, _, count = pcall(GetInboxItem, i, a)
@@ -587,6 +595,7 @@ function L.ReadMailbox()
     store().mailbox = { at = time(), letters = letters }
     -- (26.52.30) Your bags' counts of what's in it, at this moment: what you take after the last read is known by them.
     if ns.buyLog and ns.buyLog.Snap then pcall(ns.buyLog.Snap) end
+    for _, fn in ns:Each("mailRead") do pcall(fn, letters) end
     return letters
 end
 -- Pure: the mailbox in lines. box: { at, letters }; now: time(); coin(copper) -> text.

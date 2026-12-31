@@ -216,6 +216,8 @@ Two faults in how the ledger knew a letter it had counted. Both from the player'
 - **Five old posts had been closed or filled by them** (Heavy Hide 11 and 20 Dec, Heavy Leather x4 and x1 27 Dec, Liferoot x9 20 Dec): their letters never came. The
   four that were closed stay closed as "unknown" (`p.out`), which learned prices don't count; open, they'd take the next return of that item for theirs.
 - What it can still miss: a letter alike in everything that came within a minute of one already taken.
+- **Whose letter an item came out of** (26.53.94, `Modules/Items/HowGot.lua`) goes by Flow's readings of the mailbox, held against your bags; no reading was added. Before that nothing kept who sent what: the last reading is
+  overwritten by the next, so what was taken on the evening of 30 Dec can't be told any more (its last reading, 20:30, is empty). The ledger still names what the auction house sent back that evening: 2 Fish Oil and 8 Kingsblood.
 
 ## Prices Flow learns by itself (27 Dec 2026, 26.52.69)
 

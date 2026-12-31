@@ -1,5 +1,17 @@
 # Changelog
 
+## 26.53.94
+
+Not checked in game yet:
+
+- **An item's tooltip says how you got it.** "Sent by Bagz, 2 days ago", "Came back from the auction house unsold, today", "Looted from Mosh'Ogg Brute, today", "Quest reward: Raptor Mastery", "Bought from Nerrist", "Traded by Bagz", "You made it".
+- **By itself** for what a person sent you, what the auction house gave back, and gear that binds when equipped. For everything else, such as cloth, herbs and food, hold Ctrl.
+- Two of the same boots each have their own line. Something a friend sent that you put up for sale and got back unsold still says it was theirs.
+- For things that stack it names the parts: "12 looted, 20 sent by Bagz". Once you've used some, nobody can say which, so it only tells what came last.
+- **It never guesses.** What you had before this version has no line, and neither has anything Flow didn't see come.
+- The names stay with this character: they aren't shared, and the diagnostics only count.
+- Not wanted? Flow Settings, Loot and selling: "How you got an item, on item tooltips".
+
 ## 26.53.93
 
 Not checked in game yet:
