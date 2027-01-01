@@ -39,8 +39,8 @@ local _, ns = ...
 local ZQ = {}
 ns.zoneQuests = ZQ
 
-ZQ.CHUNK = 100       -- quests looked at per frame for the index (each: its giver, objectives, start item)
-ZQ.BATCH = 40        -- quests sorted per frame for the view
+ZQ.INDEX_PERF = "quest log: filing every quest by zone"   -- (a few ms a frame each, out of a fight: 26.53.145; they were
+ZQ.ROWS_PERF = "quest log: a zone's quests"                -- 100 and 40 quests a frame, whatever those took)
 ZQ.MIN_QUESTS = 3    -- a zone the Zone header lists needs this many quests
 ZQ.WORDS = { pick = "Pick up", open = "Can take", held = "Held", high = "Too high", low = "Low level",
     needs = "Needs quest", done = "Done", notyou = "Not for you", past = "Passed", over = "Not offered" }
@@ -372,18 +372,15 @@ function ZQ.BuildIndex(done)
     end
     ZQ.noData = nil
     ZQ.indexing = true
-    local by, i = {}, 1
+    local by = {}
     local function add(zone, ent)
         if not zone then return end
         local list = by[zone] or {}
         by[zone] = list
         list[#list + 1] = ent
     end
-    local function step()
-        if InCombatLockdown() then ns.perf.Later(1, step) return end
-        local last = math.min(#ids, i + ZQ.CHUNK - 1)
-        for k = i, last do
-            local id = ids[k]
+    local function file(breathe)
+        for _, id in ipairs(ids) do
             local okQ, q = pcall(src.get, id)
             if okQ and type(q) == "table" and type(q.level) == "number" and q.level > 0 then
                 -- (0.35.811) Where you do it and where you take it (ZQ.Places), not the filing alone.
@@ -393,15 +390,17 @@ function ZQ.BuildIndex(done)
                 local ent = { id = id, zone = zones[1] }
                 for _, z in ipairs(zones) do add(z, ent) end
             end
+            breathe()
         end
-        i = last + 1
-        if i <= #ids then ns.perf.Later(0, step) return end
+    end
+    ZQ.indexJob = ns.perf.Spread(ZQ.INDEX_PERF, file, function(ok, err)
+        if not ok then ns:Log("error", ZQ.INDEX_PERF .. ": " .. tostring(err)) end   -- (what was filed till then is what there is)
         ZQ.index, ZQ.indexing = by, false
         local calls = waitingIndex
         waitingIndex = {}
         for _, fn in ipairs(calls) do pcall(fn) end
-    end
-    ns.perf.Later(0, step)
+    end, ns.perf.OutOfFights(1))
+    ZQ.indexJob.hand = true   -- (you opened the view that waits for it)
     return false
 end
 -- The zones the Zone header lists: { zone } with enough quests, by name.
@@ -538,36 +537,32 @@ end
 function ZQ.Start(zones, done)
     job = job + 1
     local mine = job
+    if ZQ.rowsJob then ZQ.rowsJob.Stop() end   -- (the one before, if it isn't through)
     ZQ.working = true
     local function go()
         if mine ~= job then return end
         local src = ns.quests and ns.quests.Source and ns.quests:Source()
         if not src then ZQ.working = false return end
-        local list = ZQ.Pick(ZQ.index, zones)
-        local okC, c = pcall(ZQ.Context)
-        if not okC then
-            ZQ.working = false
-            ns:Log("quests", "zone quests failed: " .. tostring(c))
-            return
-        end
-        local rows, k = {}, 1
-        local function step()
-            if mine ~= job then return end
-            if InCombatLockdown() then ns.perf.Later(1, step) return end
-            local last = math.min(#list, k + ZQ.BATCH - 1)
-            for n = k, last do
-                local okR, r = pcall(ZQ.Row, list[n], c, src)
+        local rows = {}
+        ZQ.rowsJob = ns.perf.Spread(ZQ.ROWS_PERF, function(breathe)
+            local list, c = ZQ.Pick(ZQ.index, zones), ZQ.Context()
+            breathe()
+            for _, ent in ipairs(list) do
+                local okR, r = pcall(ZQ.Row, ent, c, src)
                 if okR and r then rows[#rows + 1] = r
                 elseif not okR then ns:Log("quests", "zone quests: " .. tostring(r)) end
+                breathe()
             end
-            k = last + 1
-            if k <= #list then ns.perf.Later(0, step) return end
             ZQ.Sort(rows)
+        end, function(ok, err)
+            if mine ~= job then return end
+            ZQ.working = false
+            if not ok then ns:Log("quests", "zone quests failed: " .. tostring(err)) return end
             ZQ.result = { rows = rows, counts = ZQ.Counts(rows), zones = zones, at = GetTime() }
-            ZQ.dirty, ZQ.working = false, false
+            ZQ.dirty = false
             if done then pcall(done) end
-        end
-        step()
+        end, ns.perf.OutOfFights(1))
+        ZQ.rowsJob.hand = true
     end
     ZQ.BuildIndex(go)
     if not (ZQ.index or ZQ.indexing) then ZQ.working = false end   -- (no quest data)

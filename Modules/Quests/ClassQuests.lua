@@ -11,7 +11,7 @@
 -- pointed nowhere. Flow can't know this game's quest for it by name, but the
 -- quest data can be asked a plain question: which quests are only for your
 -- class, and which of those haven't you done? Those are looked up once a
--- session (a few hundred quests a frame). When a spell of yours isn't at the
+-- session (a few ms a frame). When a spell of yours isn't at the
 -- trainer and has no quest Flow knows, Flow Improvements says so and names
 -- the class quests you haven't done, the lowest first, with a link to its
 -- step where the route has one. /flow classquests lists them (also in the
@@ -23,7 +23,7 @@ local _, ns = ...
 local CQ = {}
 ns.classQuests = CQ
 
-CQ.CHUNK = 250
+CQ.PERF = "class quests: looking through the quest data"
 CQ.FORM_IMPORTANCE = 85   -- above ordinary training (80) and other class quests (75)
 CQ.list, CQ.scanning, CQ.scanned = {}, false, false
 
@@ -68,7 +68,8 @@ local function classOnly(raw)
     return type(raw) == "table" and type(raw.requiredClasses) == "number" and raw.requiredClasses ~= 0
 end
 
--- Looks through every quest once, a few hundred a frame.
+-- Looks through every quest once, a few ms a frame, out of a fight. (26.53.145: it was 250 quests a frame whatever they took,
+-- and with none of them read yet that was over 50 ms.)
 function CQ.Scan()
     if CQ.scanning or CQ.scanned then return end
     local Q = ns.quests
@@ -77,29 +78,31 @@ function CQ.Scan()
     local ok, ids = pcall(src.allIds)
     if not ok or type(ids) ~= "table" then return end
     CQ.scanning = true
-    local i, found = 1, {}
-    local function step()
-        local last = math.min(#ids, i + CQ.CHUNK - 1)
-        for k = i, last do
-            local okQ, q = pcall(src.get, ids[k])
+    local function look(breathe)
+        local found = {}
+        for _, id in ipairs(ids) do
+            local okQ, q = pcall(src.get, id)
             if okQ and q and classOnly(q.raw) then
                 local okM, mine = pcall(function() return Q.ForMe == nil or Q.ForMe(q.raw) end)
                 if okM and mine then
                     local pre = {}
                     for _, field in ipairs({ "preQuestSingle", "preQuestGroup" }) do
-                        for _, id in ipairs(type(q.raw[field]) == "table" and q.raw[field] or {}) do pre[#pre + 1] = id end
+                        for _, before in ipairs(type(q.raw[field]) == "table" and q.raw[field] or {}) do pre[#pre + 1] = before end
                     end
                     found[#found + 1] = { id = q.id, name = q.name, level = q.level, minLevel = q.minLevel, pre = pre,
                                           starter = q.starter and q.starter.name or nil }
                 end
             end
+            breathe()
         end
-        i = last + 1
-        if i <= #ids then ns.perf.Later(0, step) return end
-        CQ.list, CQ.scanning, CQ.scanned = found, false, true
-        pcall(CQ.Wire)
+        return found
     end
-    ns.perf.Later(0, step)
+    CQ.job = ns.perf.Spread(CQ.PERF, look, function(okL, found)
+        -- (An error in it: none found, and not looked for again, or each look at Flow Improvements would start it over.)
+        if not okL then ns:Log("error", CQ.PERF .. ": " .. tostring(found)) end
+        CQ.list, CQ.scanning, CQ.scanned = okL and found or {}, false, true
+        pcall(CQ.Wire)
+    end, ns.perf.OutOfFights(2))
 end
 
 -- The list with what you've done and what's in your log, now.

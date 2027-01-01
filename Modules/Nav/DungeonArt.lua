@@ -36,7 +36,8 @@ DA.W, DA.H = 1002, 668   -- the part of the 1024 x 768 the game shows
 -- are missing in a row, and a floor counts only when all its twelve tiles load (DA.Floors).
 DA.FLOORS = 20           -- the highest floor tried (Karazhan has 17)
 DA.GAP = 3               -- floors missing in a row, after one was found: no more
-DA.PER_TICK = 2          -- dungeons tried per moment (about 40 files each), so a login never stutters
+DA.PERF = "dungeon pictures: looking for them"   -- a few ms a frame, a file at a time (26.53.145; it was two dungeons, some 80
+                         -- files, every 0.1 s by a timer nothing measured)
 DA.PRESENT = "Interface\\Icons\\INV_Misc_Book_09"
 DA.ABSENT = "Interface\\WorldMap\\FlowNoSuchMap\\FlowNoSuchMap1_1"
 
@@ -185,7 +186,8 @@ end
 
 -- One dungeon: the first name whose picture loads in full, and its floors.
 -- -> { name, base, floors = { n... }, tiles, form, partial } or { name, none = true, tried, partial }
-function DA.ProbeOne(name)
+-- rest (may be nil): called before each file.
+function DA.ProbeOne(name, rest)
     local rule = DA.Calibrate()
     if not rule then return nil end
     local tried, partial = 0, nil
@@ -193,10 +195,12 @@ function DA.ProbeOne(name)
         -- How many of a floor's tiles load (only the first is read when it isn't there).
         local function tilesOf(fl)
             tried = tried + 1
+            if rest then rest() end
             if not DA.Loaded(rule, read(DA.Path(base, fl, 1))) then return 0 end
             local n = 1
             for t = 2, DA.TILES do
                 tried = tried + 1
+                if rest then rest() end
                 if DA.Loaded(rule, read(DA.Path(base, fl, t))) then n = n + 1 end
             end
             return n
@@ -214,7 +218,7 @@ function DA.ProbeOne(name)
     return { name = name, none = true, tried = tried, partial = partial }
 end
 
--- Every dungeon Flow knows by name, a few at a time. done(n found, n tried) when finished.
+-- Every dungeon Flow knows by name, a few ms a frame, out of a fight. done(n found, n tried) when finished.
 function DA.ProbeAll(done)
     local DM = ns.dungeonMap
     local names = DM and DM.AllNames and DM.AllNames() or {}
@@ -223,18 +227,10 @@ function DA.ProbeAll(done)
         if done then done(0, 0) end
         return
     end
-    local i, found = 0, 0
-    local function step()
-        for _ = 1, DA.PER_TICK do
-            i = i + 1
-            local name = names[i]
-            if not name then
-                local s = store()
-                s.ver, s.rule, s.at = DA.Version(), DA.rule, time()
-                if done then done(found, #names) end
-                return
-            end
-            local ok, r = pcall(DA.ProbeOne, name)
+    DA.job = ns.perf.Spread(DA.PERF, function(breathe)
+        local found = 0
+        for _, name in ipairs(names) do
+            local ok, r = ns.perf.Try(DA.ProbeOne, name, breathe)
             if ok and r then
                 store().found = store().found or {}
                 store().found[name] = (not r.none) and r or nil
@@ -243,10 +239,15 @@ function DA.ProbeAll(done)
                 store().partial[name] = r.none and r.partial or nil
                 if not r.none then found = found + 1 end
             end
+            breathe()
         end
-        C_Timer.After(0.1, step)
-    end
-    step()
+        return found
+    end, function(ok, found)
+        if not ok then ns:Log("error", DA.PERF .. ": " .. tostring(found)) end
+        local s = store()
+        s.ver, s.rule, s.at = DA.Version(), DA.rule, time()
+        if done then done(ok and found or 0, #names) end
+    end, ns.perf.OutOfFights(2))
 end
 
 -- The picture found for a dungeon, as Flow Dungeon Map draws one (nil: none).

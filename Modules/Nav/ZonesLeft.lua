@@ -21,7 +21,7 @@ local _, ns = ...
 local L = {}
 ns.zonesLeft = L
 
-L.CHUNK = 40      -- quests asked a frame
+L.PERF = "zones: what's left in those you ticked"   -- (a few ms a frame: 26.53.145; it was 40 quests, whatever they took)
 L.FILED = 5       -- a quest this far above the zone's own top level, and above you, is only filed there
 L.OPENERS = 4     -- quests to do first that a tooltip names
 L.NAMES = 3       -- quests of a kind the diagnostics name
@@ -263,17 +263,12 @@ function L.Recount()
     local list = jobs()
     if #list == 0 then L.by = {} return end
     L.running, L.again = true, false
-    local X, o, ji, qi = ns.xpValue, nil, 1, 0
-    local function step()
-        if InCombatLockdown and InCombatLockdown() then ns.perf.Later(2, step) return end
-        local ok, err = pcall(function()
-            o = o or lookups(src)
-            for _ = 1, L.CHUNK do
-                qi = qi + 1
-                while list[ji] and qi > #list[ji].ids do ji, qi = ji + 1, 1 end
-                local job = list[ji]
-                if not job then return end
-                local id = job.ids[qi]
+    local X = ns.xpValue
+    local function count(breathe)
+        local o, by = lookups(src), {}
+        breathe()
+        for _, job in ipairs(list) do
+            for _, id in ipairs(job.ids) do
                 local q = src.get(id)
                 if q then
                     local e = { id = id, name = q.name, level = q.level or 0, raw = q.raw,
@@ -283,15 +278,16 @@ function L.Recount()
                     e.raw = nil
                     job.list[#job.list + 1] = e
                 end
+                breathe()
             end
-        end)
-        if ok and list[ji] then ns.perf.Later(0, step) return end
+            by[job.zone] = L.Sum(job.list, o.floor)
+        end
+        return by
+    end
+    L.job = ns.perf.Spread(L.PERF, count, function(ok, by)
         L.running = false
-        if not ok then ns:Log("route", "zones, what's left: " .. tostring(err)) return end
-        local by = {}
-        for _, job in ipairs(list) do by[job.zone] = L.Sum(job.list, o.floor) end
+        if not ok then ns:Log("route", "zones, what's left: " .. tostring(by)) return end
         L.by = by
         if L.again then L.Recount() end
-    end
-    ns.perf.Later(0, step)
+    end, ns.perf.OutOfFights(2))
 end

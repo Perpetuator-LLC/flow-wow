@@ -707,7 +707,7 @@ ahead" section prints the last decision.
   stand in the line by themselves. A driver that works off a list a little a frame: `TU.Worker(wants, step, h)`, its share from `TU.Share(ms, h.slack)`. `h.hand = true`: the player asked for it, before the rest. What waits longer than `TU.PATIENCE` frames gets a turn however
   full the frame is. A click's own answer isn't put in the line.
 - A job that needs what another works out stands still for it with `wait()`, the third argument of `P.Spread`'s function (Flow Improvements and the route's steps wait for the verdicts on the bags: `D.Warmed`, `D.Hurry` when somebody looks).
-- Work that waits out a fight: `P.Spread(name, fn, done, P.OutOfFights(secs))` (26.53.68). A number of things a frame (150 quests) isn't a share: what one costs differs a hundredfold. What is made of them at the end rests too: pass `breathe` on as `rest`, and
+- Work that waits out a fight: `P.Spread(name, fn, done, P.OutOfFights(secs))` (26.53.68). A number of things a frame (150 quests) isn't a share: what one costs differs a hundredfold (the last scans that counted go by time since 26.53.145: ClassQuests, ZoneQuests, ZonesLeft, Services, the dungeon index, DungeonLevels, SpellReagents, DungeonArt). What is made of them at the end rests too: pass `breathe` on as `rest`, and
   use `P.Try` for what may rest inside (`W.Scan`'s `finish`, `W.FinishEvery`, `SP.NodesHere`). A list the player can change while it's gone through (quests done, the log) is copied first.
 - `V.WhenReady` (Vendor.lua): a vendor's opening goes on once every bag slot has its verdict and the route's keep list is whole, `V.READY` seconds at most; a sale waits for that list before each item (`V.CanJudge`). `V.RefreshSoon` for what changes by itself, `V:Refresh` for a click.
 - The world map: `M:Redraw()` at once for a click; `M:Tick` and the first opening (`M.Make`) through the line; after `M.FILLS_NEW` new strips the areas left come in the next frame.
@@ -2144,7 +2144,7 @@ diagnostics (`QS.Lines`, "shared quests") and said once in one line (`QS.Left`, 
 Since 0.35.806 the window has two views (`QR.view`: "log", "zones") and a header a column (`QR.HEADS`; `QR.HeaderItems`
 builds each filter menu, `QR.filters[view][column]`, `QR.Passes`). The log's rows carry their zone (`QR.ZoneOf`: the
 dungeon, the quest data's zone as the route's zone map, or the first step's). `Modules/Quests/ZoneQuests.lua`
-(`ns.zoneQuests`) is the Zones view: once a session, out of a fight, a few hundred quests a frame, it files every quest
+(`ns.zoneQuests`) is the Zones view: once a session, out of a fight, a few ms a frame, it files every quest
 of the quest data under its zone map and its giver's (`ZQ.BuildIndex`, `ZQ.UiOf`); for the zones picked it sorts each
 quest in batches (`ZQ.Start`, `ZQ.Row` with `ZQ.Context`: the plan, `blockedGoals`, `hiddenGoals`, `Q:Missed`, the
 route's level floor and ceiling, Route includes, `N.ZoneOn`) and gives it a word and its reason (`ZQ.Word`; the

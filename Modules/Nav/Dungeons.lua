@@ -594,7 +594,9 @@ end
 
 -- Where Questie places things: the dungeon (key), false (outside or more
 -- than one place) or nil (nowhere). Cached; reads QuestieDB directly.
-local function placer(qdb)
+-- rest (26.53.145): called between the mobs that drop one thing (a few hundred, for some).
+-- top: { [area] = the dungeon it's part of }.
+local function placer(qdb, top, rest)
     local function q(fn, id, field)
         if not (fn and id) then return nil end
         local ok, v = pcall(fn, id, field)
@@ -604,7 +606,7 @@ local function placer(qdb)
         if type(spawns) ~= "table" then return nil end
         local t
         for zone in pairs(spawns) do
-            local z = areaTop[zone]
+            local z = top[zone]
             if not z or (t and t ~= z) then return false end
             t = z
         end
@@ -639,8 +641,8 @@ local function placer(qdb)
     function P.item(id)
         if itemTop[id] == nil then
             local t
-            for _, n in ipairs(q(qdb.QueryItemSingle, id, "npcDrops") or {}) do t = merge(t, P.npc(n)) end
-            for _, o in ipairs(q(qdb.QueryItemSingle, id, "objectDrops") or {}) do t = merge(t, P.object(o)) end
+            for _, n in ipairs(q(qdb.QueryItemSingle, id, "npcDrops") or {}) do t = merge(t, P.npc(n)); if rest then rest() end end
+            for _, o in ipairs(q(qdb.QueryItemSingle, id, "objectDrops") or {}) do t = merge(t, P.object(o)); if rest then rest() end end
             itemTop[id] = (t == nil) and "none" or t
         end
         local t = itemTop[id]
@@ -681,7 +683,57 @@ end
 -- Which quests belong to which dungeon: the quest's zone, else where all
 -- its objectives are (a quest filed under the giver's zone), else (26.52.43: nothing it
 -- asks for is placed) the game's own dungeon tag and the dungeon its words name. Built once, in
--- the background, a few hundred quests a frame.
+-- the background, a few ms a frame. (26.53.145: it was 300 questions to the quest data a frame, whatever they took.)
+-- o: { dungeons, top = { [area] = key }, qdb, raw(id) -> the quest (where qdb can't be asked a field at a time),
+-- file(id, key, zone) }; rest(): called after each quest and between the mobs that drop one thing.
+D.INDEX_PERF = "dungeons: which quests belong to which"
+function D.FileQuests(ids, o, rest)
+    local qdb = o.qdb
+    local query = qdb and qdb.QueryQuestSingle
+    local place = query and placer(qdb, o.top, rest)
+    local names = {}
+    for key, d in pairs(o.dungeons) do names[key] = d.name end
+    for _, id in ipairs(ids) do
+        local zone
+        if query then
+            local ok, z = pcall(query, id, "zoneOrSort")
+            zone = ok and z or nil
+        else
+            local raw = o.raw(id)
+            zone = raw and raw.zoneOrSort
+        end
+        local t = zone and zone > 0 and o.top[zone]
+        if not t and place then
+            local ok, obj = pcall(query, id, "objectives")
+            local placed
+            if ok then t, placed = place.quest(obj) end
+            zone = nil
+            if not t and not placed and qdb.IsDungeonQuest then
+                local okT, text = pcall(query, id, "objectivesText")
+                local named = okT and D.NamedIn(type(text) == "table" and table.concat(text, " ") or text, names)
+                if named then
+                    local okG, tagged = pcall(qdb.IsDungeonQuest, id)
+                    t = okG and tagged and named or nil
+                end
+            end
+        end
+        if t then
+            local d = o.dungeons[t]
+            d.ids[#d.ids + 1] = id
+            o.file(id, t, zone)
+            local lv
+            if query then
+                local ok, l = pcall(query, id, "questLevel")
+                lv = ok and l or nil
+            end
+            if lv and lv > 0 then
+                d.minQ = math.min(d.minQ or lv, lv)
+                d.maxQ = math.max(d.maxQ or lv, lv)
+            end
+        end
+        rest()
+    end
+end
 local indexState = "none"   -- none | building | ready | failed
 local dungeonOfId, wingOfZone = {}, {}
 local function buildIndex()
@@ -690,78 +742,22 @@ local function buildIndex()
     if not (src and src.available()) then return end
     if not buildDungeons() then indexState = "failed" return end
     indexState = "building"
-    local qdb = db()
-    local query = qdb and qdb.QueryQuestSingle
-    local co = coroutine.create(function()
-        local ids = src.allIds()
-        local per = query and 300 or 40
-        local place = query and placer(qdb)
-        local work = 0
-        local names = {}
-        for key, d in pairs(dungeons) do names[key] = d.name end
-        for _, id in ipairs(ids) do
-            local zone
-            if query then
-                local ok, z = pcall(query, id, "zoneOrSort")
-                zone = ok and z or nil
-            else
-                local raw = ns.quests:QuestieGet("GetQuest", id)
-                zone = raw and raw.zoneOrSort
-            end
-            local t = zone and zone > 0 and areaTop[zone]
-            work = work + 1
-            if not t and place then
-                local ok, obj = pcall(query, id, "objectives")
-                local placed
-                if ok then t, placed = place.quest(obj) end
-                zone = nil
-                work = work + 4
-                if not t and not placed and qdb.IsDungeonQuest then
-                    local okT, text = pcall(query, id, "objectivesText")
-                    local named = okT and D.NamedIn(type(text) == "table" and table.concat(text, " ") or text, names)
-                    if named then
-                        local okG, tagged = pcall(qdb.IsDungeonQuest, id)
-                        t = okG and tagged and named or nil
-                    end
-                    work = work + 2
-                end
-            end
-            if t then
-                local d = dungeons[t]
-                d.ids[#d.ids + 1] = id
-                dungeonOfId[id] = t
-                wingOfZone[id] = D.WING[zone]
-                local lv
-                if query then
-                    local ok, l = pcall(query, id, "questLevel")
-                    lv = ok and l or nil
-                end
-                if lv and lv > 0 then
-                    d.minQ = math.min(d.minQ or lv, lv)
-                    d.maxQ = math.max(d.maxQ or lv, lv)
-                end
-            end
-            if work >= per then work = 0; coroutine.yield() end
-        end
-    end)
-    local function step()
-        if InCombatLockdown() then ns.perf.Later(1, step) return end
-        local ok, err = coroutine.resume(co)
+    local o = {
+        dungeons = dungeons, top = areaTop, qdb = db(),
+        raw = function(id) return ns.quests:QuestieGet("GetQuest", id) end,
+        file = function(id, key, zone) dungeonOfId[id] = key; wingOfZone[id] = D.WING[zone] end,
+    }
+    ns.perf.Spread(D.INDEX_PERF, function(breathe) D.FileQuests(src.allIds(), o, breathe) end, function(ok, err)
         if not ok then
             indexState = "failed"
             ns:Log("quests", "dungeon index failed: " .. tostring(err))
             return
         end
-        if coroutine.status(co) == "dead" then
-            indexState = "ready"
-            D.dirty = true
-            -- A run you prepared before the index was ready: its steps now.
-            if ns.nav and ns.nav.RequestCollect then ns.nav.RequestCollect("dungeon list ready") end
-        else
-            ns.perf.Later(0, step)
-        end
-    end
-    step()
+        indexState = "ready"
+        D.dirty = true
+        -- A run you prepared before the index was ready: its steps now.
+        if ns.nav and ns.nav.RequestCollect then ns.nav.RequestCollect("dungeon list ready") end
+    end, ns.perf.OutOfFights(1))
 end
 
 -------------------------------------------------------------------------------

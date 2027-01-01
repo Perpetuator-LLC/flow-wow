@@ -52,7 +52,36 @@ end
 -- Trainer names Questie gives that title (after the background pass).
 function S:TrainerNames(key) return trainers[key] or {} end
 
--- One background pass over Questie's NPCs (a few hundred per frame, paused
+-- Everyone in the quest data once: who offers a service is kept. o: { get(id) -> npc, flags, found = { [kind] = { npc } },
+-- trainers = { [key] = { name } }, remember(npc, id), offer(id, npc), band (the tests') }; rest(): called after each (26.53.145: it stopped
+-- after 300 of them, whatever those took).
+function S.ReadNPCs(ids, o, rest)
+    local both = o.band or band
+    for id in pairs(ids) do
+        local npc = o.get(id)
+        local flags = npc and tonumber(npc.npcFlags)
+        if flags and npc.spawns and npc.name then
+            for kind, bitv in pairs(o.flags) do
+                if both(flags, bitv) ~= 0 then
+                    local list = o.found[kind]
+                    list[#list + 1] = { name = npc.name, spawns = npc.spawns, faction = npc.friendlyToFaction }
+                end
+            end
+        end
+        -- Trainers by their title ("Cooking Trainer", "Druid Trainer"):
+        -- WoW: Forever adds its own (Pyall Silentstride, Bloodhoof's cook).
+        local key = npc and npc.spawns and npc.name and S.TrainerKey(npc.subName)
+        if key then
+            o.trainers[key] = o.trainers[key] or {}
+            table.insert(o.trainers[key], npc.name)
+            o.remember(npc, id)
+        end
+        if npc and npc.spawns then o.offer(id, npc) end
+        rest()
+    end
+end
+S.PERF = "places: everyone in the quest data"
+-- One background pass over Questie's NPCs (a few ms a frame, never
 -- in combat), keeping the ones that offer a service.
 function S:Scan()
     if scan then return scan end
@@ -62,38 +91,18 @@ function S:Scan()
     FLAG = S.FlagsFrom(db.npcFlags)
     ns:Log("places", string.format("NPC roles from the quest data: flight master = %s, vendor = %s, repair = %s (%s)", tostring(FLAG.flight),
         tostring(FLAG.vendor), tostring(FLAG.repair), db.npcFlags and "its own list" or "the first game's numbers"))
-    local co = coroutine.create(function()
-        local n = 0
-        for id in pairs(db.NPCPointers) do
-            local npc = ns.quests:QuestieGet("GetNPC", id)
-            local flags = npc and tonumber(npc.npcFlags)
-            if flags and npc.spawns and npc.name then
-                for kind, bitv in pairs(FLAG) do
-                    if band(flags, bitv) ~= 0 then
-                        found[kind][#found[kind] + 1] = { name = npc.name, spawns = npc.spawns, faction = npc.friendlyToFaction }
-                    end
-                end
-            end
-            -- Trainers by their title ("Cooking Trainer", "Druid Trainer"):
-            -- WoW: Forever adds its own (Pyall Silentstride, Bloodhoof's cook).
-            local key = npc and npc.spawns and npc.name and S.TrainerKey(npc.subName)
-            if key then
-                trainers[key] = trainers[key] or {}
-                table.insert(trainers[key], npc.name)
-                ns.quests:RememberNPC(npc.name, id, npc.spawns, npc.friendlyToFaction)
-            end
-            if npc and npc.spawns and ns.zoneGather then ns.zoneGather.Offer(id, npc.name) end   -- (26.52.108: a beast you've skinned)
-            if npc and npc.spawns and ns.eliteAreas then ns.eliteAreas.Offer(id, npc) end   -- (26.52.127: who lives where, for steps among elites)
-            n = n + 1
-            if n % 300 == 0 then coroutine.yield() end
-        end
-    end)
-    local function step()
-        if InCombatLockdown() then ns.perf.Later(1, step) return end
-        local ok = coroutine.resume(co)
-        if ok and coroutine.status(co) ~= "dead" then ns.perf.Later(0, step) else scan = "done" end
-    end
-    step()
+    local o = {
+        get = function(id) return ns.quests:QuestieGet("GetNPC", id) end, flags = FLAG, found = found, trainers = trainers,
+        remember = function(npc, id) ns.quests:RememberNPC(npc.name, id, npc.spawns, npc.friendlyToFaction) end,
+        offer = function(id, npc)
+            if ns.zoneGather then ns.zoneGather.Offer(id, npc.name) end   -- (26.52.108: a beast you've skinned)
+            if ns.eliteAreas then ns.eliteAreas.Offer(id, npc) end   -- (26.52.127: who lives where, for steps among elites)
+        end,
+    }
+    S.job = ns.perf.Spread(S.PERF, function(breathe) S.ReadNPCs(db.NPCPointers, o, breathe) end, function(ok, err)
+        if not ok then ns:Log("error", S.PERF .. ": " .. tostring(err)) end
+        scan = "done"
+    end, ns.perf.OutOfFights(1))
     return scan
 end
 

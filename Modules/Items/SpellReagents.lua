@@ -32,7 +32,7 @@ local SR = {}
 ns.spellReagents = SR
 
 SR.BUY = 5            -- casts' worth to buy
-SR.SLICE = 6          -- tooltips read a frame
+SR.PERF = "spells: what they use up"   -- (a few ms of tooltips a frame: 26.53.145; it was six, whatever they took)
 SR.DETOUR = 250       -- yards a vendor may be out of your way
 
 -- Item numbers of the reagents Flow has names for (classic's). Only a hint for the price and who sells it: used
@@ -208,35 +208,32 @@ local function changed()
     if ns.disposition and ns.disposition.Invalidate then ns.disposition:Invalidate("spell reagents") end
     if ns.nav and ns.nav.RequestCollect then ns.nav.RequestCollect("what your spells take was read") end
 end
--- Reads what isn't read yet, a few a frame; says so to the bags and the route when it's through.
+-- These spells' tooltips, rest() after each. -> true: the game hadn't all of them ready
+function SR.ReadAll(spells, rest)
+    local again = false
+    for _, spell in ipairs(spells) do
+        local ok, had = pcall(SR.ReadOne, spell)
+        if not (ok and had) then again = true end
+        rest()
+    end
+    return again
+end
+-- Reads what isn't read yet, a few ms a frame, out of a fight; says so to the bags and the route when it's through.
 function SR.Scan()
     if queue then return end
     local spells, known = SR.Spells()
     if #spells == 0 then return end
-    queue = { spells = spells, known = known, at = 1, again = false }
-    local function step()
-        if not queue then return end
-        if InCombatLockdown() then ns.perf.Later(3, step) return end
-        for _ = 1, SR.SLICE do
-            local spell = queue.spells[queue.at]
-            if not spell then
-                -- (A spell you no longer know, a talent given back, takes nothing.)
-                for name in pairs(SR.read) do if not queue.known[name] then SR.read[name] = nil end end
-                readFor = queue.known
-                local again = queue.again
-                queue = nil
-                SR.tries = again and (SR.tries or 0) + 1 or 0
-                if again and SR.tries < 5 then C_Timer.After(10, SR.Scan) end
-                changed()
-                return
-            end
-            local ok, had = pcall(SR.ReadOne, spell)
-            if not (ok and had) then queue.again = true end
-            queue.at = queue.at + 1
-        end
-        ns.perf.Later(0, step)
-    end
-    ns.perf.Later(0, step)
+    queue = true
+    SR.job = ns.perf.Spread(SR.PERF, function(breathe) return SR.ReadAll(spells, breathe) end, function(ok, again)
+        queue = nil
+        if not ok then ns:Log("error", SR.PERF .. ": " .. tostring(again)) return end
+        -- (A spell you no longer know, a talent given back, takes nothing.)
+        for name in pairs(SR.read) do if not known[name] then SR.read[name] = nil end end
+        readFor = known
+        SR.tries = again and (SR.tries or 0) + 1 or 0
+        if again and SR.tries < 5 then C_Timer.After(10, SR.Scan) end
+        changed()
+    end, ns.perf.OutOfFights(3))
 end
 function SR.Ready() return readFor ~= nil end
 

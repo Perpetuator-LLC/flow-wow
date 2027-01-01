@@ -1,5 +1,13 @@
 # Changelog
 
+## 26.53.145
+
+Not checked in game yet:
+
+- **Fewer stutters after you log in.** Flow looks through the quest data for your class's quests, for everyone who sells, repairs or teaches, and for the quests of each dungeon. It did so some hundred at a time, whatever those took, and for the class quests that was over 50 ms of one frame. Now each goes by time, a few ms a frame, out of a fight. What it finds is the same.
+- **The same for** Flow Quest Log's Zones view, what's left to do in the zones you ticked, the levels of dungeons read from the game, what your spells use up, and the look for dungeon pictures after an update of Flow.
+- **For reports:** each of them has a name of its own in `/flow perf`.
+
 ## 26.53.144
 
 Not checked in game yet:

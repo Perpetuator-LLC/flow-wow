@@ -40,7 +40,7 @@ ns.dungeonLevels = DL
 
 DL.SCAN_ACTIVITIES = 2500   -- group finder activity numbers asked for
 DL.SCAN_LFG = 3000          -- dungeon list numbers asked for
-DL.PER_FRAME = 150
+DL.PERF = "dungeon levels: asking the game"   -- (a few ms a frame: 26.53.145; it was 150 numbers, whatever they took)
 DL.WAIT = 6                 -- seconds after login before the first read
 DL.MAX_LEVEL = 90
 -- Which of the game's two pairs is "the dungeon's levels" when a table has
@@ -345,7 +345,7 @@ function DL.Apply()
     return true
 end
 
--- Asks the game for every entry by number, a few a frame. Once a session.
+-- Asks the game for every entry by number, a few ms a frame. Once a session.
 function DL.Scan()
     if DL.scanning or DL.entries then return end
     local hasA = C_LFGList and C_LFGList.GetActivityInfoTable
@@ -357,14 +357,9 @@ function DL.Scan()
     end
     DL.scanning = true
     DL.state = "reading"
-    local list, i = {}, hasA and 0 or DL.SCAN_ACTIVITIES
-    local total = DL.SCAN_ACTIVITIES + (hasL and DL.SCAN_LFG or 0)
-    local counts = { finder = 0, list = 0 }
-    local function step()
-        if InCombatLockdown and InCombatLockdown() then ns.perf.Later(2, step) return end
-        local n = 0
-        while i < total and n < DL.PER_FRAME do
-            i, n = i + 1, n + 1
+    local list, counts = {}, { finder = 0, list = 0 }
+    local function ask(breathe)
+        for i = hasA and 1 or DL.SCAN_ACTIVITIES + 1, DL.SCAN_ACTIVITIES + (hasL and DL.SCAN_LFG or 0) do
             local ok, e
             if i <= DL.SCAN_ACTIVITIES then ok, e = pcall(DL.ReadActivity, i)
             else ok, e = pcall(DL.ReadListed, i - DL.SCAN_ACTIVITIES) end
@@ -372,14 +367,16 @@ function DL.Scan()
                 list[#list + 1] = e
                 counts[e.src] = counts[e.src] + 1
             end
+            breathe()
         end
-        if i < total then ns.perf.Later(0, step) return end
+    end
+    DL.job = ns.perf.Spread(DL.PERF, ask, function(ok, err)
+        if not ok then ns:Log("error", DL.PERF .. ": " .. tostring(err)) end
         DL.scanning = false
         DL.entries, DL.counts = list, counts
         DL.state = string.format("read: %d entries from the game, Flow's dungeons not in yet", #list)
         DL.Apply()
-    end
-    step()
+    end, ns.perf.OutOfFights(2))
 end
 
 -- The answer for a dungeon (wing: one wing's). guessLo, guessHi: Flow's own.
