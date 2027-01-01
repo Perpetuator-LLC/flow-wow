@@ -1,5 +1,13 @@
 # Changelog
 
+## 26.53.165
+
+Not checked in game yet:
+
+- **Your target's picture wears a small badge on its upper edge:** Flow's (o) when it's for the step you're on, or its raid mark, as on the game's own target frame. With a raid mark the (o) stays at the right of the bars. In the dragon of an elite the badge is at the corner towards the bars, clear of the dragon. An enemy there's nothing to say about looks as it did, and nothing else moves as you change target.
+- **The moving picture is round now,** the same size and in the same place as the still one, in the same coloured ring, or in the dragon for an elite or a rare one. No second sign beside it.
+- The ring round the picture is as thin as it was before 26.53.164, now with the level's colour.
+
 ## 26.53.164
 
 Not checked in game yet:

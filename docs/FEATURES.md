@@ -537,6 +537,7 @@ list to walk through.
 
 ## Fights, meters and nameplates
 
+- **26.53.165** A small badge on your target's picture: its raid mark, or Flow's (o) for the step you're on; the moving picture is round too, in the same ring or dragon (not checked in game yet). *`/flow frames`, Picture: Still or Moving*
 - **26.53.164** The thin ring round your target's picture has the colour of its level: how hard it is for you (not checked in game yet). *`/flow frames`, Picture: Still*
 - **26.53.161** Flow's nameplates say who it is at the left (level, dragon or star, raid mark, or your target's picture with the level in a round bubble) and what your quests want of it at the right (not checked in game yet). *`/flow frames`, Picture*
 - **26.53.161** A row that turns off Questie's own icon on nameplates, which lay over Flow's level (not checked in game yet). *Flow Setup, "Questie: its quest icon on nameplates"*

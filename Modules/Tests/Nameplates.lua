@@ -366,8 +366,16 @@ ns:Register("test", "nameplates: a picture has the level in a bubble on its corn
         t:ok(pic.x + high / 2 <= 0 and math.abs(pic.y - high / 2) < 0.01, high .. ": beside the bars, as high as the plate")
         t:ok(b and b > lv.size and lv.x > pic.x and lv.y < pic.y, high .. ": the level at its lower right corner, in a bubble")
         t:ok(lv.x + b / 2 <= 0.01 and lv.y - b / 2 >= -0.01 and b < 0.75 * high, high .. ": the bubble not on the bars nor under them, and most of the picture is seen")
-        t:ok(P.mark.x + P.mark.size / 2 <= pic.x - high / 2 - 5, high .. ": the raid mark clear of the dragon")
-        t:near(P.wide, -(P.mark.x - P.mark.size / 2), 0.01, high .. ": all of it counted")
+        t:ok(P.badge == "mark" and P.mark.x == pic.x and math.abs(P.mark.y - (pic.y + high / 2)) < 0.01, high .. ": the raid mark in the middle of its upper edge")
+        t:ok(P.now.x > P.todo.x, high .. ": and the (o) at the right, never both on it")
+        t:near(P.wide, -(pic.x - high / 2) + 5, 0.01, high .. ": all of it counted")
+        local O1, right = plan({ picture = high, todo = true, count = 20, now = true }, high), plan({ todo = true, count = 20, now = true }, high)
+        t:ok(O1.badge == "now" and O1.now.x == O1.picture.x and O1.now.size < 0.5 * high + 0.01, high .. ": no mark: the (o) there, and the face is seen")
+        t:ok(O1.todo.x == right.todo.x and O1.count.x == right.count.x and O1.far == right.far, high .. ": the rest at the right as without a picture")
+        local C = plan({ picture = high, over = 5, crowned = true, now = true }, high)
+        t:ok(C.now.x - C.now.size / 2 > C.picture.x - 1 and C.now.x + C.now.size / 2 < 0 and C.now.y > C.picture.y, high .. ": in a dragon at the corner towards the bars, not on them")
+        t:ok(C.now.y - C.now.size / 2 > C.level.y + C.bubble / 2 - 0.5, high .. ": clear of the bubble")
+        t:ok(not plan({ picture = high, todo = true }, high).badge and not right.badge, high .. ": nothing to say, or no picture: no badge")
         t:ok(P.room == bare.room and P.todo.x == plan({ todo = true }, high).todo.x, high .. ": the room kept and the right side are the same with it")
         local M = plan({ picture = high, sign = true }, high)
         t:ok(M.sign.x < M.picture.x and M.sign.y > M.picture.y and M.sign.y + M.sign.size / 2 <= high + 0.01, high .. ": a moving one's dragon on the upper left corner")
@@ -661,11 +669,13 @@ ns:Register("test", "nameplates: your target's picture, still, moving, or the st
             db.picture = "moving"
             S.Picture(f)
             t:ok(f.picture.shows == "moving" and drew[2] == "moving player" and not f.picture.still:IsShown(), "moving")
-            t:ok(not f.picture.ring:IsShown() and f.square.sign.pic:IsShown(), "which can't be cut round: no frame, its dragon over it")
-            t:ok(q.disc:IsShown() and q.top:GetFrameLevel() > f.picture.model:GetFrameLevel() and not f.picture.edge:IsShown(), "the same bubble, in front of it")
+            local p = f.picture
+            t:ok(p.ring:IsShown() and p.ground:IsShown() and not q.sign.pic:IsShown() and not p.edge:IsShown(), "in the same dragon, on a round ground, with no second sign")
+            t:ok(q.disc:IsShown() and q.top:GetFrameLevel() > p.front:GetFrameLevel() and p.front:GetFrameLevel() > p.model:GetFrameLevel(), "the same bubble in front of it, and the dragon between")
+            t:ok(p.model:GetWidth() * 2 ^ 0.5 <= p:GetWidth() + 0.01 and p.model:GetWidth() == p.model:GetHeight(), "its box inside the circle, corners too")
             may = nil
             S.Picture(f)
-            t:ok(f.picture.shows == "still" and f.picture.still:IsShown() and not f.picture.model:IsShown(), "the game won't: the still one")
+            t:ok(f.picture.shows == "still" and f.picture.still:IsShown() and not f.picture.model:IsShown() and not f.picture.ground:IsShown(), "the game won't: the still one")
             may = false
             S.Picture(f)
             t:eq(f.picture.shows, "still", "or says it can't: the same")
@@ -679,15 +689,15 @@ ns:Register("test", "nameplates: your target's picture, still, moving, or the st
 end)
 
 ns:Register("test", "nameplates: the ring round your target's picture has its level's colour, whatever changes (26.53.164)", function(t)
-    t:ok(Q.RingWide(10) == Q.RING_LEAST and Q.RingWide(24) > Q.RING_LEAST and Q.RingWide(60) == Q.RING_MOST, "a line on a small picture and on a large one")
-    kept(function(db)
-        db.picture = "still"
-        with(Q, { Portrait = function() end, Info = function() return 80, 80, "file", 0, 1, 0, 1 end }, function()
+    for _, kind in ipairs({ "still", "moving" }) do kept(function(db)
+        db.picture = kind
+        with(Q, { Portrait = function() end, Seen = function() return true end, Model = function() return true end, Info = function() return 80, 80, "file", 0, 1, 0, 1 end }, function()
             Q.Forget()
             local f = S.New(UIParent)
             local q = f.square
             f.unit = "player"
             local function is(tone, msg)
+                msg = kind .. ", " .. msg
                 local r, g, b = f.picture.edge:GetVertexColor()
                 local r2, g2, b2 = Q.Color(tone)
                 t:ok(f.picture.edge:IsShown() and math.abs(r - r2) + math.abs(g - g2) + math.abs(b - b2) < 0.02, msg .. ": " .. tone)
@@ -704,11 +714,53 @@ ns:Register("test", "nameplates: the ring round your target's picture has its le
             put(47, 40, "elite")
             t:ok(f.picture.ring:IsShown() and not f.picture.edge:IsShown(), "an elite: the dragon, and no ring in it")
             put(47, 40); is("red", "the next target is none")
-            t:near(f.picture.edge:GetWidth(), f.lay.side + 2 * Q.RingWide(f.lay.side), 0.05, "as thick as it should be")
+            t:eq(f.picture.shows, kind, "the picture that was asked for")
             S.Target(f, false); put(36, 40); S.Target(f, true)
             is("green", "another target on the same nameplate")
             S.all[f] = nil
             f:Hide()
+        end)
+        Q.Forget()
+    end) end
+end)
+
+ns:Register("test", "nameplates: a badge on your target's picture, its raid mark or the (o), and nothing else moves (26.53.165)", function(t)
+    kept(function(db)
+        db.picture, db.level, db.size, db.numbers, db.written, db.bigger = "still", "name", "321", "all", "both", true
+        with(Q, { Portrait = function() end, Seen = function() return true end, Model = function() return true end, Info = function() return 80, 79, "file", 0, 1, 0, 1 end, Hidden = hidden, Cell = function() end }, function()
+            Q.Forget()
+            for _, class in ipairs({ "normal", "elite" }) do
+                local f = S.New(UIParent)
+                local q = f.square
+                f.unit = "player"
+                S.Big(f, O.IsBig(42, class))
+                S.Edge(f, "far")
+                local function put(mark) S.Square(f, { level = 42, mine = 40, range = 8, class = class, mark = mark }) end
+                local function spot(r) local _, _, _, x, y = r:GetPoint(1); return string.format("%.2f %.2f", x, y) end
+                local function rest() return table.concat({ spot(q.todo), spot(q.count), spot(f.name), spot(f.far), f.lay.side, S.Past(f) }, "|") end
+                put(); S.Marks(f, { kind = "kill", label = "3/10" }, "route")
+                local was = rest()
+                t:ok(q.now.ring:IsShown() and not q.badge.ring, class .. ": not your target: the (o) at the right")
+                S.Target(f, true)
+                t:ok(q.badge.ring:IsShown() and not q.now.ring:IsShown(), class .. ", targeted: on its picture instead")
+                t:eq(rest(), was, class .. ": nothing else moved")
+                local still = spot(q.badge.ring) .. spot(f.picture) .. f.reach
+                db.picture = "moving"; S.Picture(f)
+                t:ok(f.picture.shows == "moving" and spot(q.badge.ring) .. spot(f.picture) .. f.reach == still and rest() == was, class .. ": Moving, all as with Still")
+                db.picture = "still"; S.Picture(f)
+                local face = f.reach
+                put(8)
+                t:ok(q.mark:IsShown() and q.now.ring:IsShown() and not q.badge.ring:IsShown() and rest() == was, class .. ", a raid mark comes: that on the picture, the (o) at the right again")
+                t:eq(f.reach, face, class .. ": and the left reaches no further")
+                put(HID)
+                t:ok(q.cell:IsShown() and not q.mark:IsShown() and not q.badge.ring:IsShown(), class .. ": one whose number is hidden too")
+                put(); S.Marks(f, { kind = "item", label = "2/6" }, nil)
+                t:ok(not q.badge.ring:IsShown() and not q.now.ring:IsShown() and not q.mark:IsShown(), class .. ": not for your step, no mark: no badge")
+                S.Marks(f, nil, "route"); S.Target(f, false)
+                t:ok(q.now.ring:IsShown() and not q.badge.ring:IsShown(), class .. ", not your target any more: at the right")
+                S.all[f] = nil
+                f:Hide()
+            end
         end)
         Q.Forget()
     end)
@@ -890,12 +942,13 @@ ns:Register("test", "nameplates: the window has a sample of each thing that can 
         t:ok(always.what == "split" and always.nums.health:GetText() == "98K" and always.nums.percent:GetText() == "49%" and f.plates[22].nums.health:GetText() == "3.9K (63%)", "Split and Both, each with a sample of its own")
         t:ok(S.Level() ~= "soft" and f.plates[18].square.look == "soft", "a soft circle before you choose it")
         t:ok(target.picture and target.picture.shows == "still", "and the picture with the dragon round it")
+        t:ok(not f.plates[13].square.badge.ring and f.plates[19].square.badge.ring:IsShown(), "an (o) on the picture of the one for your step only")
         for i, tone in pairs({ [13] = "green", [19] = "red" }) do
             local p = f.plates[i]
             t:ok(p.square.tone == tone and p.picture and p.picture.edge:IsShown(), "a ring in " .. tone)
             t:near((p.picture.edge:GetVertexColor()), (Q.Color(tone)), 0.01, "which is its colour")
         end
-        t:ok(target.square.disc:IsShown() and target.square.todo:IsShown() and target.square.now.ring:IsShown(), "its level on it, and what a quest wants of it at the other side")
+        t:ok(target.square.disc:IsShown() and target.square.todo:IsShown() and target.square.badge.ring:IsShown(), "its level and the (o) on it, and what a quest wants of it at the other side")
         for i, p in ipairs(f.plates) do
             local _, on, _, x = p.says:GetPoint(1)
             t:ok(on == p and x > S.Past(p), "its words past all that: sample " .. i)
