@@ -348,7 +348,7 @@ ns:Register("advisor", "gear", {
                 and ns.gear:BeatsWorn(c, role) then   -- (26.52.121: and than what you have on)
                 local SN = ns.sellNotWear
                 local choose = ns.disposition:IsBound(b.bag, b.slot) == false and function() SN.OpenMenu(id, link:match("%[(.-)%]")) end or nil
-                out[#out + 1] = { importance = 90,
+                out[#out + 1] = { importance = 90, arrow = role,
                     text = string.format("Equip %s from your bags (+%d %s score)", link,
                         c.diffs[role] + 0.5, ns.ROLE_LABEL[role]),
                     menu = choose, tips = choose and { SN.MENU_HINT } or nil,   -- (not bound yet: you may rather sell it)

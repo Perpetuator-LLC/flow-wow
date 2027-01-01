@@ -2329,7 +2329,7 @@ local function planProfession(prof, t, out, pause)
             end
             local unread = u.partial or next(u.reagents) == nil
             if #missing > 0 or unread then
-                lacking[#lacking + 1] = { recipe = u.recipe, link = u.link, tag = tag, missing = missing,
+                lacking[#lacking + 1] = { recipe = u.recipe, link = u.link, tag = tag, role = u.role, missing = missing,
                                           unread = unread or nil, reagents = u.reagents }
             else
                 local deps, depBlocked = before(takes)

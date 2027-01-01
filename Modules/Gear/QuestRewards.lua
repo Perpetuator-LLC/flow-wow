@@ -16,7 +16,9 @@
 --     to any one of my sets." Which specs count is K.CountRoles
 --     (Gear/KeepSets.lua): a healing girdle still isn't one for a player who
 --     keeps no healing set. Why it was picked is on the reward's tooltip and in
---     the chat line at the turn-in, with what's better for your other sets. Shown when you're offered the quest and when you turn it in.
+--     the chat line at the turn-in, with what's better for your other sets.
+--     For one of those sets the arrow has that spec's icon beside it
+--     (26.53.180, ns:UpgradeArrow in SpecBadge.lua). Shown when you're offered the quest and when you turn it in.
 
 local _, ns = ...
 local G = ns.gear
@@ -81,14 +83,17 @@ local function marksFor(button)
     m.coin:SetSize(14, 14)
     m.coin:SetPoint("TOPLEFT", anchor, "TOPLEFT", -2, 2)
     m.coin:Hide()
-    m.best = button:CreateTexture(nil, "OVERLAY", nil, 7)
-    m.best:SetSize(22, 22)
+    m.best = ns:UpgradeArrow(button, 22)
     m.best:SetPoint("TOPLEFT", anchor, "TOPLEFT", -4, 4)
-    if not (m.best.SetAtlas and pcall(m.best.SetAtlas, m.best, "bags-greenarrow")) then
-        m.best:SetColorTexture(0.2, 1, 0.2, 0.9); m.best:SetSize(10, 10)
-    end
-    m.best:Hide()
     button.flowMarks = m
+    return m
+end
+-- A choice's marks. p: R.Decide's answer; i: which choice
+function R.Paint(button, p, i)
+    local m, c = marksFor(button), p.choices[i]
+    if c and c.canUse then m.specs:Set(c.diffs) else m.specs:Hide() end
+    m.coin:SetShown(i == p.sell)
+    m.best:Set(i == p.pick and p.role or nil)
     return m
 end
 
@@ -240,14 +245,11 @@ local function update(why)
     local p, missing = look(n)
     R.now = p
     local marked = 0
-    for i, c in pairs(p.choices) do
+    for i in pairs(p.choices) do
         local b = rewardButton(i)
         if b then
-            local m = marksFor(b)
+            R.Paint(b, p, i)
             marked = marked + 1
-            if c.canUse then m.specs:Set(c.diffs) else m.specs:Hide() end
-            m.coin:SetShown(i == p.sell)
-            m.best:SetShown(i == p.pick)
         end
     end
     -- (for the diagnostics: which reward was marked, and whether its button was found)

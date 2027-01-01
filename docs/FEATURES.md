@@ -392,6 +392,7 @@ list to walk through.
 
 ## Gear and loot
 
+- **26.53.180** The green upgrade arrow says which spec it's for: plain for the one you play, that spec's small icon beside it for another whose set you keep (not checked in game yet). *A quest's rewards, a loot roll, the profession window's upgrades, Flow Improvements*
 - **26.53.179** Balance and Elemental are specs of their own: gear scored by spell power, intellect and mana, with their own icon, set and tick; nothing of it shows until you play or tick it (not checked in game yet). *"Keep set for" under your bags; Flow Settings, Easy keys, "Your role": Caster*
 - **26.53.40** A gear set clicked in a fight goes on as soon as the fight ends, its icon glowing with a small clock till then; so do a piece you chose to wear and a bag dropped on Flow Top Bar's bag slots (not checked in game yet). *Click a set's icon on your bags in a fight; click again to cancel*
 - **26.53.1** Build sets puts each spec's own set on before it saves it, saves nothing when a piece isn't there, and puts your own gear back; a set saved over can go back to how it was (not checked in game yet). *Build sets under your bags; right-click a set's icon, "Back to how it was before ..."*

@@ -13,6 +13,16 @@
 --   b:Set(diffs, states)                       -- { dps = n, heal = n, tank = n } (Flow score vs worn)
 --                                              -- states: { [role] = "up" / "wait" / "same" } instead of the score's own mark
 --   b:Hide()
+--
+-- And the one arrow (26.53.180), for where Flow says "that's an upgrade" once and not for each spec: the reward to take,
+-- a loot roll, a row in a list. Plain green is for the spec you play; for another whose set you keep, that spec's icon
+-- stands beside it. "One might be better for DPS, another better for tanking, and another for healing ... how should
+-- we handle that?" Which spec it's for is K.BestGain's answer (KeepSets.lua), never decided here.
+--   local a = ns:UpgradeArrow(parent, size)   -- size: the arrow's, in pixels (default 22)
+--   a:SetPoint("TOPLEFT", ...)
+--   a:Set(role)                                -- nil: hidden. -> true when it names a spec
+--   ns.UpgradeMark(role)                       -- the same in a line of text
+-- Where an item has the badge with an arrow over each spec (bags, bank, vendors, Flow Seller), that says it already.
 
 local _, ns = ...
 
@@ -44,6 +54,11 @@ end
 -- red = worse; a short grey dash = about the same. Clients without that
 -- arrow art fall back to a drawn chevron in the same colours.
 local UP, DOWN, SAME = { 0.3, 1, 0.3 }, { 1, 0.3, 0.3 }, { 0.7, 0.7, 0.7 }
+local ART = "bags-greenarrow"
+-- Puts the game's green arrow on a texture -> false when this client hasn't got it.
+local function greenArrow(tex)
+    return tex.SetAtlas and pcall(tex.SetAtlas, tex, ART) and (not tex.GetAtlas or tex:GetAtlas() ~= nil) or false
+end
 
 local function arrow(slot, size)
     local a = CreateFrame("Frame", nil, slot)
@@ -53,8 +68,7 @@ local function arrow(slot, size)
     if a.SetIgnoreParentAlpha then a:SetIgnoreParentAlpha(true) end
     a.tex = a:CreateTexture(nil, "OVERLAY")
     a.tex:SetPoint("CENTER")
-    a.atlas = a.tex.SetAtlas and pcall(a.tex.SetAtlas, a.tex, "bags-greenarrow")
-        and (not a.tex.GetAtlas or a.tex:GetAtlas() ~= nil) or false
+    a.atlas = greenArrow(a.tex)
     a.l1 = a:CreateLine(nil, "OVERLAY"); a.l1:SetThickness(2)
     a.l2 = a:CreateLine(nil, "OVERLAY"); a.l2:SetThickness(2)
     a.bar = a:CreateTexture(nil, "OVERLAY")
@@ -103,17 +117,26 @@ function ns.BadgeFit(size, n)
     if n <= 3 then return size, 2 end
     return math.floor((3 * size + 6 - (n - 1)) / n), 1
 end
-local function slotFor(f, role)
-    local s = CreateFrame("Frame", nil, f)
+-- A spec's small icon in a rim of its colour, and which spec it shows.
+local function specIcon(parent)
+    local s = CreateFrame("Frame", nil, parent)
     s.rim = s:CreateTexture(nil, "BACKGROUND")
     s.rim:SetAllPoints()
-    local r, g, b = R.Rgb(role)
-    s.rim:SetColorTexture(r, g, b, 1)
     s.icon = s:CreateTexture(nil, "ARTWORK")
     s.icon:SetPoint("TOPLEFT", 1, -1)
     s.icon:SetPoint("BOTTOMRIGHT", -1, 1)
+    return s
+end
+local function showSpec(s, role)
+    local r, g, b = R.Rgb(role)
+    s.rim:SetColorTexture(r, g, b, 1)
     local path = ns:RoleIconPath(role)
-    if path then s.icon:SetTexture(path); s.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) else s.icon:Hide() end
+    if path then s.icon:SetTexture(path); s.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+    s.icon:SetShown(path ~= nil)
+end
+local function slotFor(f, role)
+    local s = specIcon(f)
+    showSpec(s, role)
     s.arrow = arrow(s, f.size)
     s:Hide()
     f.slots[role] = s
@@ -168,4 +191,49 @@ function ns:SpecBadge(parent, size)
     for k, v in pairs(Badge) do f[k] = v end
     f:Hide()
     return f
+end
+
+-------------------------------------------------------------------------------
+-- The one arrow.
+-------------------------------------------------------------------------------
+
+-- Pure: the spec an arrow has to name: none for your own (main), and none for no upgrade.
+function ns.ArrowNames(role, main)
+    return role ~= main and role or nil
+end
+local Arrow = {}
+function Arrow:Set(role)
+    self.role = role
+    self.names = role and ns.ArrowNames(role, ns:LevelingRole()) or nil
+    if self.names and not self.spec then
+        self.spec = specIcon(self)
+        local px = math.floor(self.size * 0.6)
+        self.spec:SetSize(px, px)
+        self.spec:SetPoint("LEFT", self, "RIGHT", -3, 0)   -- (the arrow's picture has a little air round it)
+    end
+    if self.spec then
+        if self.names then showSpec(self.spec, self.names) end
+        self.spec:SetShown(self.names ~= nil)
+    end
+    self:SetShown(role ~= nil)
+    return self.names ~= nil
+end
+function ns:UpgradeArrow(parent, size)
+    local f = CreateFrame("Frame", nil, parent)
+    f.size = size or 22
+    f:SetSize(f.size, f.size)
+    f:SetFrameLevel(parent:GetFrameLevel() + 7)
+    f.tex = f:CreateTexture(nil, "OVERLAY")
+    f.tex:SetPoint("CENTER")
+    f.tex:SetSize(f.size, f.size)
+    if not greenArrow(f.tex) then f.tex:SetColorTexture(0.2, 1, 0.2, 0.9); f.tex:SetSize(10, 10) end
+    for k, v in pairs(Arrow) do f[k] = v end
+    f:Hide()
+    return f
+end
+-- The arrow in a line of text, a space after it; "" for no role. main: your spec (nil: the one you play now).
+function ns.UpgradeMark(role, main)
+    if not role then return "" end
+    local other = ns.ArrowNames(role, main or ns:LevelingRole())
+    return "|A:" .. ART .. ":13:13|a" .. (other and ns:RoleIcon(other, 12) or "") .. " "
 end

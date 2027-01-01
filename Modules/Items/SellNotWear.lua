@@ -467,7 +467,7 @@ ns:Register("advisor", "sellOrWear", { check = function()
     local out = {}
     for _, r in ipairs(SN.Rows()) do
         local open = function() SN.OpenMenu(r.id, r.name) end
-        out[#out + 1] = { importance = (r.held or r.gaveUp) and 90 or 10, text = SN.RowText(r), hideAs = (r.held and "ask " or "listed ") .. r.id,
+        out[#out + 1] = { importance = (r.held or r.gaveUp) and 90 or 10, arrow = r.held and (r.held.diff or 0) >= ns.UPGRADE_STEP and r.held.role or nil, text = SN.RowText(r), hideAs = (r.held and "ask " or "listed ") .. r.id,
             open = open, openLabel = "the choice: sell it or wear it", menu = open, tips = SN.RowTip(r, D.Cut()),
             improves = r.held and { r.held.label } or nil }
     end

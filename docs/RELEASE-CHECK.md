@@ -27,7 +27,9 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.179; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.180; unchecked)
+- [ ] (26.53.180) Playing Cat with "Keep set for" ticked for Bear, open a quest whose reward is better for Cat, then one whose only upgrade is for Bear. **See:** a plain green arrow on the first; on the second the arrow with Bear's small icon right beside it, blue-rimmed and easy to tell, hiding neither the small icons along the bottom nor a count. In your bags nothing is new. **(unchecked)**
+- [ ] (26.53.180) In a dungeon, a roll for something better only for Bear. **See:** the arrow with Bear's icon on the item's picture, not over the item's name, and "upgrade +4.0 for Feral (Bear): Need" over the window; one for Cat has the plain arrow and its figure as before. `/flow advice`: "Equip ... from your bags" begins with the arrow. **(unchecked)**
 - [ ] (26.53.179) A druid who plays Cat, `/reload`. **See:** nothing of Balance on any item, tooltip, quest reward or vendor; the bags keep and sell what they did. Only the row under your bags has a fourth tick, "Balance", not ticked, and the row still fits on the screen. In the diagnostics "--- gear why" has three scores a thing and takes no longer than before (19 ms on 31 Dec). **(unchecked)**
 - [ ] (26.53.179) Tick Balance there. **See:** Flow says it builds a set, and does; gear with spell power has a fourth small icon with a violet rim, and all four fit in a bag slot without hiding the count. A tooltip has your own spec first. Untick it: all of it is gone. **(unchecked)**
 - [ ] (26.53.179) A druid with six points or more in Balance and fewer elsewhere, or "Your role": Caster. **See:** `/flow spec` says Balance and that it's not checked; gear goes by spell power; fights are still judged by damage, and the buttons suggest what they did. A shaman with Elemental talents: the same. **(unchecked)**

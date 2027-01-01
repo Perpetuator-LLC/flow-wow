@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **The green arrow says which spec it's for:** plain for the spec you play; for another whose set you keep, that spec's small icon stands beside it. On quest rewards, loot rolls and what you can make (not checked in game yet).
 - **Balance and Elemental are specs of their own:** tick one under your bags, or put your talents there, and Flow scores gear for it, marks upgrades and builds its set. Until then you see nothing of it (not checked in game yet).
 - **Fishing keeps pace with your level:** choose its aim as for your crafts; fishing for it is on your way, never before your quests, and whether the fish are kept for Cooking is a tick of its own (not checked in game yet).
 - **Mobs that somebody has to call up first:** some quest mobs only come once you hand something in, as Mokk for Gorilla Fangs. Flow plans it in order: get the things, hand them in, kill it.

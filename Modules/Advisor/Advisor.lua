@@ -727,6 +727,9 @@ function Adv.ShowItemLink(hyper, tries)
     end)
 end
 
+-- An advice's words on its row: an upgrade (advice.arrow: the spec it's for) has the one arrow before them (Gear/SpecBadge.lua).
+function Adv.ItemText(item) return ns.UpgradeMark(item.arrow) .. tostring(item.text) end
+
 -- The rows on screen: your advice, then "Hidden (N)" and (opened) the hidden ones.
 --   -> { { kind = "item" | "sub" | "header" | "hidden", item } }, at most `max`
 -- opened (26.52.82): { [Adv.KeyOf(item)] = true }, the rows whose own list (item.sub) is open
@@ -945,7 +948,7 @@ function Adv:FillPanel()
             if row.kind == "header" then
                 label = string.format("|cffffd200%s Hidden (%d)|r", row.open and "-" or "+", row.count)
             else
-                label = row.item.text
+                label = row.kind == "item" and Adv.ItemText(row.item) or row.item.text
                 if row.item.goalKey and row.item.goalKey:find("^pickup:") then
                     pickup = pickup + 1
                     local c = ns.theme and ns.theme.changed

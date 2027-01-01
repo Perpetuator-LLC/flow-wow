@@ -24,6 +24,7 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **The green arrow says which spec it's for** (26.53.180, not checked in game yet): plain for the spec you play; for another whose set you keep, that spec's small icon stands beside it. On quest rewards, loot rolls, what you can make and Flow Improvements.
 - **Balance and Elemental are specs of their own** (26.53.179, not checked in game yet): a druid's and a shaman's second kind of damage has its own gear scores, icon, set and "Keep set for" tick. Until you play or tick it, nothing of it shows.
 - **Fishing has an aim too** (26.53.172, not checked in game yet): "Keep up with the water" where you quest, as before, "Keep pace with my level", "Push to the cap" or "Not now", beside the tick for its fish.
   Fishing for it is on your way, never before your quests. Right-click the Fishing tab, or the button beside Fishing in Flow Professions.
@@ -1495,7 +1496,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   yellow dot shows inside when one is up; grey while too far to tell, `/flow nodes seen <yd>`); the one the
   profession pointer aims at gets a ring of eight violet dots.
 - **Quest reward badges**: the same spec icons and arrows on quest rewards: the big green arrow
-  on the best upgrade for the spec you're levelling, else for another whose set you keep, or, when none is one, a gold
+  on the best upgrade for the spec you're levelling, else for another whose set you keep (that spec's icon beside the arrow, 26.53.180), or, when none is one, a gold
   coin on the one that sells for most (wearable or not). The reward's tooltip and the chat line say why, and for which spec.
 - **A number of something at a vendor** (26.53.92): the game takes one stack a purchase at most. With a step such as "Buy 32 Hot Spices",
   a button under the vendor's items buys the number you still need in one click, a stack at a time, each once the last is in your bags. Shift-click an

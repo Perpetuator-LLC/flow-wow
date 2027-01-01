@@ -126,7 +126,7 @@ function H.UpgradeLines(list)
     for _, u in ipairs(list or {}) do
         local what = u.unread and "open this window again so Flow can read all its materials"
             or ("needs " .. table.concat(u.missing or {}, ", "))
-        out[#out + 1] = string.format("%s (%s): %s", u.link or u.recipe, u.tag or "", what)
+        out[#out + 1] = string.format("%s%s (%s): %s", ns.UpgradeMark(u.role), u.link or u.recipe, u.tag or "", what)
     end
     return out
 end

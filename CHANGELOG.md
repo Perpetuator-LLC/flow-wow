@@ -1,5 +1,14 @@
 # Changelog
 
+## 26.53.180
+
+Not checked in game yet:
+
+- **The green arrow says which spec it's for.** One thing may be better for your Cat, another for your Bear. A plain green arrow is for the spec you play. When it's an upgrade only for another spec whose set you keep, that spec's small icon stands beside the arrow. What the arrow picks is as it was: your own spec first, and only if nothing is better for it, the other one that gains most.
+- It's the same arrow on a quest's rewards, a loot roll, the upgrades you can make in the profession window, and now in Flow Improvements too.
+- On a loot roll for another spec the icon takes the place of the figure on the picture. The line over the window still says both: "upgrade +4.0 for Feral (Bear): Need".
+- In your bags, your bank and at a vendor nothing changes: the small icons under an item already have an arrow each.
+
 ## 26.53.179
 
 Not checked in game yet:

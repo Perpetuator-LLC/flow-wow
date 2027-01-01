@@ -28,7 +28,7 @@ function R.On() return not (ns.db.gear and ns.db.gear.rollHints == false) end
 
 -- Pure: the verdict. cmp: ns.gear:Compare's ({ canUse, diffs = { [role] = n } })
 -- or nil (not gear, or not loaded). roles: the specs that count, yours first (K.CountRoles), or one role.
--- -> { roll = "need" | "greed", text, gain, who, r, g, b } or nil. who: " for Feral (Bear)" when it's another kept spec's.
+-- -> { roll = "need" | "greed", text, gain, role, who, r, g, b } or nil. role: the spec it's for; who: " for Feral (Bear)" when that isn't yours.
 function R.Verdict(cmp, roles)
     if not cmp then return nil end
     if not cmp.canUse then
@@ -37,7 +37,7 @@ function R.Verdict(cmp, roles)
     local role, gain = ns.keepSets.BestGain(cmp.diffs, roles)
     if role then
         local who = ns.keepSets.ForText(role, roles)
-        return { roll = "need", text = string.format("upgrade +%.1f%s: Need", gain, who), gain = gain, who = who, r = 0.3, g = 1, b = 0.3 }
+        return { roll = "need", text = string.format("upgrade +%.1f%s: Need", gain, who), gain = gain, role = role, who = who, r = 0.3, g = 1, b = 0.3 }
     end
     return { roll = "greed", text = "not an upgrade: Greed", r = 0.7, g = 0.7, b = 0.7 }
 end
@@ -95,7 +95,9 @@ end
 -- window itself, and the item's picture is a frame of its own, drawn over
 -- it: the arrow was under the item. Now they're on a frame of Flow's laid
 -- over the item's picture:
---   top left, the big green arrow for an upgrade (and how much better), or
+--   top left, the big green arrow for an upgrade (and how much better, or
+--   the icon of the spec it's for when that isn't the one you play: the line
+--   over the window has both), or
 --   what Flow would do with it: the gold coin (vendor), the auctioneer's mark
 --   (auction house), DE (disenchant);
 --   along the bottom, the spec marks (up, down or the same, per spec).
@@ -121,11 +123,8 @@ local function overlay(f)
     o:SetFrameLevel(host:GetFrameLevel() + 10)
     o:EnableMouse(false)
     o.which = which
-    o.arrow = o:CreateTexture(nil, "OVERLAY", nil, 2)
-    o.arrow:SetSize(R.ARROW, R.ARROW)
+    o.arrow = ns:UpgradeArrow(o, R.ARROW)
     o.arrow:SetPoint("TOPLEFT", -6, 6)
-    local ok = o.arrow.SetAtlas and pcall(o.arrow.SetAtlas, o.arrow, "bags-greenarrow")
-    if not ok then o.arrow:SetColorTexture(0.2, 1, 0.2, 0.9); o.arrow:SetSize(10, 10) end
     o.gain = o:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     o.gain:SetPoint("LEFT", o.arrow, "RIGHT", -2, 0)
     o.gain:SetTextColor(0.3, 1, 0.3)
@@ -150,8 +149,8 @@ end
 function R.Paint(f, v, fate, cmp)
     local o = overlay(f)
     local show, gain = R.ArrowFor(v)
-    o.arrow:SetShown(show)
-    o.gain:SetText(show and gain or "")
+    local named = o.arrow:Set(show and (v.role or ns:LevelingRole()) or nil)
+    o.gain:SetText(show and not named and gain or "")   -- (both would run out over the item's name)
     o.coin:SetShown(fate == "sell")
     o.ah:SetShown(fate == "ah" and o.ahOk)
     local letters = (fate == "de" and "DE") or (fate == "ah" and not o.ahOk and "AH") or ""
