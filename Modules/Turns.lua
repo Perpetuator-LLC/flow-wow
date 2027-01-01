@@ -139,7 +139,15 @@ driver:SetScript("OnUpdate", function(self)
 end)
 line.wake = function() if not driver:IsShown() then driver:Show() end end
 
-TU.Next, TU.Once, TU.Waits, TU.Share, TU.Full = line.Next, line.Once, line.Waits, line.Share, line.Full
+TU.Next, TU.Once, TU.Waits, TU.Share = line.Next, line.Once, line.Waits, line.Share
+-- (26.53.262) A self-test starts in a frame with room (TU.room). The frame it really runs in is full of the tests before it, so
+-- what it asked to come round by itself (P.SetOnUpdate with a time) was let by: the sample of Flow Buffs "didn't go by itself"
+-- in the game and did offline. One about a full frame stands in for TU.Full.
+function TU.Full(cost)
+    if TU.room then return false end
+    return line.Full(cost)
+end
+ns:Register("testAside", "turns", { of = function() return TU end, keep = { "room" }, start = function() TU.room = true end })
 function TU.After(secs, fn, h)
     if not secs or secs <= 0 then line.Next(fn, h) return end
     C_Timer.After(secs, function() TU.Due(fn, h) end)

@@ -1,5 +1,9 @@
 # Changelog
 
+## 26.53.262
+
+- A self-test no longer fails because the tests before it took long: the sample on the Buffs tab of Flow HUD always did come and go by itself, the test asked in a frame Flow lets by. Every self-test now starts in a frame with room. Nothing changes while you play.
+
 ## 26.53.261
 
 Not checked in game yet:

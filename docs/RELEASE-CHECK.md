@@ -27,7 +27,8 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.260; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.262; unchecked)
+- [ ] (26.53.262) `/flow test Buffs tab's sample`, then `/reload`. **See:** no failure in the diagnostics' "--- tests", and none again at later reloads.
 - [ ] (26.53.261) In a party, with Flow's unit frames: watch somebody cast, a healer best. **See:** a thin cast bar with the spell's name comes in at the foot of their frame, health and power shrink for it, nothing moves; your own frame has one only if it had. `/flow hud`, Unit frames, Party, "Cast bar": "Below it" hangs it under the frame, and the next frame of the party keeps clear of it. **(unchecked)**
 - [ ] (26.53.260) `/flow hud nameplates`, Words: Health in its bar. Then a fight with somebody who casts. **See:** the whole name over the bar, the numbers inside it, easy to read on the red; while it casts the spell in the name's place, its seconds at the end, and the name again after. Letters Small, Medium, Large: the bar grows with them. **(unchecked)**
 - [ ] (26.53.260) Look at names: a mob that attacks on sight, a neutral one, then hit the neutral one; a guard; a player of your side, one of the other side flagged and one not. **See:** red, yellow, then red; green; the players in the colours the game itself gives them, readable on snow and at night. `/reload`: "names' colours" under "--- nameplates" in the diagnostics says what the game gave for each kind. **(unchecked)**

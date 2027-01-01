@@ -333,6 +333,23 @@ ns:Register("test", "turns: the walked paths' joins and the ways along your trai
     t:ok(rests >= 40, "with a rest every few points: " .. rests)
 end)
 
+ns:Register("test", "turns: a self-test starts in a frame with room, however full the run has made it", function(t)
+    with(TU.line, "Full", function() return true end, function()
+        t:eq(TU.Full(5), false, "room, in a test")
+        local f, ran = CreateFrame("Frame"), 0
+        P.SetOnUpdate(f, function() ran = ran + 1 end, 1)
+        local go = f:GetScript("OnUpdate")
+        f:SetScript("OnUpdate", nil)
+        go(f, 2)
+        t:eq(ran, 1, "what comes round by itself does, the first time it's due")
+        with(TU, "room", nil, function()
+            t:eq(TU.Full(5), true, "while you play: as full as it is")
+            go(f, 2)
+            t:eq(ran, 1, "and it lets that one by")
+        end)
+    end)
+end)
+
 ns:Register("test", "turns: the walk or flight of a leg may be a second older in a full frame, never two", function(t)
     local T = ns.transit
     local p, pt, n, full = { cont = 9771, wx = 0, wy = 0 }, { cont = 9771, wx = 100, wy = 0 }, 0, true   -- (a full frame)
