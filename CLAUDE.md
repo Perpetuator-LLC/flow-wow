@@ -35,7 +35,7 @@ replaces something of the game's, or takes a key, comes with its way back: a `fa
 | `Modules/Gear/`, `Modules/Items/` | Gear scores per role, bag icons, selling, keep reasons. |
 | `Modules/Advisor/` | The advice list. |
 | `Modules/Quests/` | Quest data read from Questie at runtime, auto accept and turn-in, Flow Quest Log, escorts, repeatables, quest items. |
-| `Modules/Frames/` | Flow Unit Frames: what can be chosen, the full look, the areas of buffs and debuffs, the page (`Modules/UnitFrames.lua` makes the secure buttons). |
+| `Modules/Frames/` | Flow Unit Frames: what can be chosen, the full look, the areas of buffs and debuffs, the buffs you give, the raid's groups, the page (`Modules/UnitFrames.lua` makes the secure buttons). |
 | `Modules/Fight/` | What each fight records: the profiler, your casts beside the advice, kill speed. |
 | `Modules/*.lua` | The rest, one view or feature a file: Settings, Setup, Edit Mode, Windows, Theme, Meters, Deaths, Talents, Professions, Feedback, Share, Problems, Diag. |
 | `Learned/` | Data shared by players or generated, never hand-edited: `Places.lua`, `Facts.lua`, `Recipes.lua`, `CombatLog.lua`. |

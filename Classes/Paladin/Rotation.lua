@@ -433,12 +433,14 @@ end
 -- (Might doesn't help ranged attacks); Kings for anyone else once you have it.
 local function physical(u) return u.kind == "melee" or u.kind == "tank" end
 local function usesMana(u) return u.kind == "caster" or u.kind == "healer" or u.kind == "ranged" end
+-- (aura: a Greater Blessing is as good as the small one.)
+local KINGS = { "Blessing of Kings", "Greater Blessing of Kings" }
 local groupBuffs = {
-    { spell = "Blessing of Kings", group = "blessing", minutes = 5, rebuff = 30,
+    { spell = "Blessing of Kings", aura = KINGS, group = "blessing", minutes = 5, rebuff = 30,
       who = function(u) return u.kind == "tank" end },
-    { spell = "Blessing of Might", group = "blessing", minutes = 5, rebuff = 30, who = physical },
-    { spell = "Blessing of Wisdom", group = "blessing", minutes = 5, rebuff = 30, who = usesMana },
-    { spell = "Blessing of Kings", group = "blessing", minutes = 5, rebuff = 30, who = function() return true end },
+    { spell = "Blessing of Might", aura = { "Blessing of Might", "Greater Blessing of Might" }, group = "blessing", minutes = 5, rebuff = 30, who = physical },
+    { spell = "Blessing of Wisdom", aura = { "Blessing of Wisdom", "Greater Blessing of Wisdom" }, group = "blessing", minutes = 5, rebuff = 30, who = usesMana },
+    { spell = "Blessing of Kings", aura = KINGS, group = "blessing", minutes = 5, rebuff = 30, who = function() return true end },
 }
 
 -- /flow seal [name|auto]: choose the seal Flow suggests (this character only).

@@ -13,9 +13,11 @@
 --     Alt key's interrupt or stun;
 --   * (0.35.983) damage-over-time spells are in now, for the warlock, priest and hunter: each only
 --     while A.Debuff says yours is not on the target (see dot() below);
+--   * (stage b of Flow Unit Frames) the buffs for your group and what takes off a curse, poison, disease or magic are in now
+--     (groupBuffs, dispels): the spells' ranks were read from combat logs;
 --   * left out on purpose: (until 0.35.983 damage-over-time spells: no debuff read here, so
 --     they would be suggested again and again), pets, stealth and stances,
---     channelled spells, wands, and anything cast on another player.
+--     channelled spells and wands.
 --
 -- Safety: every rule names a spell, and the engine skips a spell you don't
 -- know, so the lists can run ahead of your level. Rules read only the engine's
@@ -139,8 +141,14 @@ end
 -- Used for where the spells sit even while the rotation itself is off (a key that casts your first
 -- fight spell beats an empty one); like everything here, a first guess, not checked in game.
 
+-- Who has any use for intellect: everybody with mana.
+local function mana(u) return u.class ~= "WARRIOR" and u.class ~= "ROGUE" end
+local function anybody() return true end
+
 register("MAGE", {
     heals = {},
+    groupBuffs = { { spell = "Arcane Intellect", aura = { "Arcane Intellect", "Arcane Brilliance" }, minutes = 30, rebuff = 60, who = mana } },
+    dispels = { { spell = "Remove Lesser Curse", types = { Curse = true } } },
     fightKeys = fightKeys({ "Fire Blast", "Frost Nova" }, { "Counterspell" }),
     fightOrder = { "Fire Blast", "Frostbolt", "Fireball", "Arcane Missiles", "Frost Nova", "Cone of Cold", "Arcane Explosion", "Counterspell", "Scorch" },
     priority = join(
@@ -163,6 +171,16 @@ register("MAGE", {
 
 register("PRIEST", {
     heals = { "Flash Heal", "Heal", "Greater Heal", "Lesser Heal" },
+    -- (Not Shadow Protection: that's for some fights, and would be missing on everybody all the time.)
+    groupBuffs = {
+        { spell = "Power Word: Fortitude", aura = { "Power Word: Fortitude", "Prayer of Fortitude" }, minutes = 30, rebuff = 60, who = anybody },
+        { spell = "Divine Spirit", aura = { "Divine Spirit", "Prayer of Spirit" }, minutes = 30, rebuff = 60, who = mana },
+    },
+    dispels = {
+        { spell = "Dispel Magic", types = { Magic = true } },
+        { spell = "Abolish Disease", types = { Disease = true } },
+        { spell = "Cure Disease", types = { Disease = true } },
+    },
     fightKeys = fightKeys({ "Mind Blast", "Smite" }, { "Psychic Scream" }),
     fightOrder = { "Shadow Word: Pain", "Mind Blast", "Smite", "Holy Fire", "Mind Flay", "Devouring Plague", "Psychic Scream" },
     priority = join(
@@ -177,6 +195,7 @@ register("PRIEST", {
 
 register("SHAMAN", {
     heals = { "Lesser Healing Wave", "Healing Wave" },
+    dispels = { { spell = "Cure Poison", types = { Poison = true } }, { spell = "Cure Disease", types = { Disease = true } } },
     fightKeys = fightKeys({ "Stormstrike", "Earth Shock" }, { "Earth Shock" }),
     fightOrder = { "Stormstrike", "Flame Shock", "Earth Shock", "Lightning Bolt", "Frost Shock", "Chain Lightning" },
     priority = join(

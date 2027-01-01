@@ -1,59 +1,45 @@
 -------------------------------------------------------------------------------
 -- Flow - Frames/Page.lua
--- (Flow Unit Frames, stage a) The page for the unit frames in the window Flow Unit Frames, beside the nameplates' (PlateThreatSample.lua).
+-- (Flow Unit Frames) The page for the unit frames in the window Flow Unit Frames, beside the nameplates' (PlateThreatSample.lua).
 -- Pick a frame at the top, see it below with made-up numbers, change it there: "We want some very basic, simple options that the
 -- people pick." The rest is under More. "All" is what every bar of Flow's has in common, the nameplates' too (UI/Style.lua).
 --
 -- It draws what Frames/Choices.lua and ns.style.CHOICES list: a choice more there is a row more here.
--- The samples are the real drawing (UF.Draw) and the real areas (Frames/Auras.lua), on a plain frame.
+-- The samples: Frames/Sample.lua.
 --
 --   ns.framePage.Open(kind)     the window, at that page
 -------------------------------------------------------------------------------
 
 local _, ns = ...
-local S, Q, C, AR = ns.plateSlim, ns.plateSquare, ns.frameChoices, ns.auraArea
+local S, Q, C, SM = ns.plateSlim, ns.plateSquare, ns.frameChoices, ns.frameSample
 local PG = {}
 ns.framePage = PG
 
 PG.W, PG.H = 680, 560
 PG.TAB_H = 20
-PG.BOX_Y, PG.BOX_H = 54, 190             -- the sample's box, under the tabs and the ticks
+PG.BOX_Y, PG.BOX_H, PG.BOX_LEAST = 54, 190, 90     -- the sample's box, under the tabs and the ticks; lower while there are many choices under it
+PG.FOOT = 40                             -- the line of buttons at the bottom
 PG.ROW, PG.LABEL = 20, 90                -- a line of choices, and its label's room
 PG.ALL = "all"
 PG.NOTE = "Not checked in game yet. To move and size them: Flow Edit Mode."
--- Made-up people. hp, mp: how much of how much; color and power: as UF.NameColor and UF.POWER_COLORS have them.
-PG.SAMPLES = {
-    player = { name = "You", you = true, hp = { 1902, 2010 }, mp = { 1450, 1900 }, power = 0, friend = true },
-    target = { name = "Ogre Warlord", level = 42, class = "elite", hp = { 1249, 2010 }, mp = { 30, 100 }, power = 1, reaction = 2 },
-    targettarget = { name = "Its target", hp = { 1880, 1880 }, mp = { 620, 1200 }, power = 0, reaction = 5, friend = true },
-    focus = { name = "Dark Caster", level = 41, hp = { 1500, 1920 }, mp = { 900, 1400 }, power = 0, reaction = 2 },
-    focustarget = { name = "Its target", hp = { 980, 2010 }, mp = { 620, 1200 }, power = 0, reaction = 5, friend = true },
-    pet = { name = "Your pet", level = 39, hp = { 890, 1420 }, mp = { 80, 100 }, power = 3, reaction = 5, friend = true },
-    party = { name = "Your priest", level = 41, mark = 1, hp = { 640, 1880 }, mp = { 900, 2400 }, power = 0, role = "PRIEST", friend = true },
-}
 PG.ICONS = { all = "Interface\\Icons\\INV_Misc_Gear_01", player = "Interface\\Icons\\Spell_Holy_PrayerOfHealing02", target = "Interface\\Icons\\Ability_Hunter_SniperShot",
     targettarget = "Interface\\Icons\\Ability_Hunter_MarkedForDeath", focus = "Interface\\Icons\\Ability_Hunter_EagleEye", focustarget = "Interface\\Icons\\Ability_TrackEverything",
-    pet = "Interface\\Icons\\Ability_Hunter_BeastCall", party = "Interface\\Icons\\INV_Misc_GroupLooking" }
-PG.LEVEL, PG.RANGE = 40, 8
+    pet = "Interface\\Icons\\Ability_Hunter_BeastCall", party = "Interface\\Icons\\INV_Misc_GroupLooking",
+    raid = "Interface\\Icons\\INV_Misc_GroupNeedMore" }
 PG.picked, PG.more, PG.casting = "player", false, false
 
 -------------------------------------------------------------------------------
 -- The samples
 -------------------------------------------------------------------------------
 local page
--- What one shows: made once for a kind, drawn again after every choice.
-local function sample(kind)
-    local h = page.samples[kind]
-    if h then return h end
-    local UF, row = ns.unitFrames, PG.SAMPLES[kind]
-    h = CreateFrame("Frame", nil, page.box)
-    h.unit, h.row = false, row
-    local p = UF.Draw(h, kind, 1, false)
-    h.draw = p
-    h.areas = { AR.New(h, true, true), AR.New(h, false, true) }
-    S.Name(p, row.name)
-    p.tell = function(q) UF.Numbers(q, nil, row.hp[1], row.hp[2]) end
-    page.samples[kind] = h
+-- Made once for a kind (i: the i-th of them), drawn again after every choice.
+local function sample(kind, i)
+    local key = i > 1 and kind .. i or kind
+    local h = page.samples[key]
+    if not h then
+        h = SM.New(page.box, kind, i)
+        page.samples[key] = h
+    end
     return h
 end
 local function castAgain(p)
@@ -62,22 +48,10 @@ local function castAgain(p)
         after = function(g) if PG.casting and PG.Shown() and g:GetParent():IsShown() then castAgain(g) end end })
 end
 local function fill(h)
-    local UF, p, row = ns.unitFrames, h.draw, h.row
-    UF.Dress(p, p.kind, UF.ScaleFor(nil, 1, p.kind), true)
-    UF.Hang(p)
-    local w, high = UF.Extent(p)
-    h:SetSize(w, high)
-    UF.DressAreas(h.areas, p, w, high)
-    AR.Sample(h.areas[1], 4); AR.Sample(h.areas[2], 4)
-    S.Square(p, { level = row.level or PG.LEVEL, mine = PG.LEVEL, range = PG.RANGE, class = row.class or "normal", mark = row.mark, friend = row.friend })
-    local role = ns.style.Colour() == "class" and (row.role or row.you and select(2, UnitClass("player"))) or nil
-    p.health:SetStatusBarColor(UF.NameColor(role ~= nil, role, row.reaction or 5))
-    p.health:SetMinMaxValues(0, row.hp[2]); p.health:SetValue(row.hp[1])
-    p.power:SetStatusBarColor(UF.PowerColor(row.power))
-    p.power:SetMinMaxValues(0, row.mp[2]); p.power:SetValue(row.mp[1])
+    local p = h.draw
+    SM.Put(h, ns.unitFrames.ScaleFor(nil, 1, p.kind), true)
     p.unit = "player"
     if p.picture or S.PictureOf(p) ~= "none" then S.Picture(p) end
-    S.PlaceWords(p); p.told = nil; p.tell(p)
     if PG.casting and C.Spec(p.kind).cast then
         if not S.Casting(p) then castAgain(p) end
     else S.CastOver(p) end
@@ -90,17 +64,26 @@ function PG.Rest()
         if h.draw.picture then Q.Picture(h.draw.picture, nil) end
     end
 end
--- Side by side in the box: one, or for "All" you and your target.
+-- Side by side in the box: for "All" you and your target, for a group as many of it as there is room for, else the one.
 function PG.Kinds() return PG.picked == PG.ALL and { "player", "target" } or { PG.picked } end
 local function samples()
-    local on = {}
-    for i, kind in ipairs(PG.Kinds()) do
-        local h = sample(kind)
-        on[h] = true
-        h:ClearAllPoints()
-        h:SetPoint("CENTER", page.box, "CENTER", PG.picked == PG.ALL and (i * 2 - 3) * 150 or 0, 0)
-        h:Show()
-        fill(h)
+    local on, row, across = {}, {}, 0
+    for _, kind in ipairs(PG.Kinds()) do
+        for i = 1, SM.Many(kind) do
+            local h = sample(kind, i)
+            fill(h)
+            local l, r = ns.auraArea.Room(h.areas)
+            local wide = h:GetWidth() + (SM.Many(kind) > 1 and l + r + 10 or 90)
+            if i > 1 and across + wide > PG.W - 24 then break end
+            row[#row + 1] = { h = h, from = across + (wide - h:GetWidth() + (SM.Many(kind) > 1 and l - r or 0)) / 2 }
+            across = across + wide
+            on[h] = true
+        end
+    end
+    for _, d in ipairs(row) do
+        d.h:ClearAllPoints()
+        d.h:SetPoint("LEFT", page.box, "LEFT", (PG.W - 24 - across) / 2 + d.from, 0)
+        d.h:Show()
     end
     for _, h in pairs(page.samples) do
         if not on[h] then h:Hide(); S.CastOver(h.draw) end
@@ -120,7 +103,7 @@ function PG.Rows()
     end
     local kind, ticks = PG.picked, nil
     for _, f in ipairs(C.FIELDS) do
-        if C.Used(kind, f) and (PG.more or not f.more) then
+        if C.Used(kind, f) and (PG.more or not C.Behind(kind, f)) then
             local function get() return C.Get(kind, f.key) end
             local function set(v) C.Set(kind, f.key, v) end
             if f.options == C.ON then
@@ -139,14 +122,24 @@ function PG.Ticks()
           get = UF.Enabled, set = UF.SetEnabled },
         { key = "hidegame", label = "Hide the game's own", tip = "While Flow's are used, the game's own go, each only where Flow's stands in for it. Unticked, or with Flow's off, they're back as they were.",
           get = UF.StockHidden, set = UF.SetStockHidden },
-        { key = "casting", label = "Casting", tip = "Shows the sample casting.", get = function() return PG.casting end, set = function(on) PG.casting = on end },
     }
+    local cast = C.Field("cast").only
+    if PG.picked == PG.ALL or cast[PG.picked] then
+        out[3] = { key = "casting", label = "Casting", tip = "Shows the sample casting.", get = function() return PG.casting end, set = function(on) PG.casting = on end }
+    end
     if PG.picked ~= PG.ALL then
         local kind = PG.picked
         table.insert(out, 1, { key = "show", label = "Show this frame", tip = "This one of Flow's frames. Unticked, the game's own stays.",
             get = function() return UF.Shows(kind) end, set = function(on) UF.SetShows(kind, on) end })
     end
     return out
+end
+
+function PG.Note()
+    if PG.picked ~= PG.ALL and C.Get(PG.picked, "buffs") ~= "off" and C.Get(PG.picked, "buffWhich") == "watch" and #ns.frameActs.Gives() == 0 then
+        return "You know no buff for others yet, so none stands there."
+    end
+    return PG.NOTE
 end
 
 -- A tick or a round one, used again for the next line.
@@ -189,9 +182,12 @@ function PG.Fill()
     if not page then return end
     page.radios.n, page.ticks.n = 0, 0
     ticked(PG.Ticks(), 11, PG.TAB_H + 8)
+    local rows = PG.Rows()
+    local high = math.max(PG.BOX_LEAST, math.min(PG.BOX_H, PG.H - PG.BOX_Y - 10 - #rows * PG.ROW - PG.FOOT))
+    page.box:SetHeight(high)
     samples()
-    local y, n = PG.BOX_Y + PG.BOX_H + 10, 0
-    for _, row in ipairs(PG.Rows()) do
+    local y, n = PG.BOX_Y + high + 10, 0
+    for _, row in ipairs(rows) do
         if row.ticks then ticked(row.ticks, 11, y)
         else
             n = n + 1
@@ -217,6 +213,7 @@ function PG.Fill()
     page.moreButton:SetShown(own); page.reset:SetShown(own)
     page.moreButton:SetText(PG.more and "Less" or "More")
     page.tabs:Choose(PG.picked)
+    page.note:SetText(PG.Note())
 end
 function PG.Pick(kind)
     if kind ~= PG.ALL and not C.Kind(kind) then return end

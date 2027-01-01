@@ -65,7 +65,9 @@ Each is a version of its own.
   health, cast, numbers, level and picture are one code.
 - `Modules/Frames/Auras.lua` (`ns.auraArea`): one area of buffs or debuffs, filled by the game; made-up ones for samples.
 - `Modules/Frames/Acts.lua` (`ns.frameActs`): what you can do for somebody, from the class's own `groupBuffs` and `dispels`.
-- `Modules/Frames/Raid.lua`: the groups of five.
+- `Modules/Frames/Signs.lua` (`ns.groupSigns`): the buffs you give, there, missing or not known. Flow's red sign lies under, and the game's own icon covers it while the buff is there.
+- `Modules/Frames/Raid.lua` (`ns.raidFrames`): the groups of five, in the game's own secure group headers, made a group a turn.
+- `Modules/Frames/Sample.lua` (`ns.frameSample`): made-up people, for the page and Flow Edit Mode.
 - `Modules/Frames/Page.lua`: the page with the samples and the choices.
 - `Modules/UnitFrames.lua` stays the one that makes the buttons, listens and hides the game's own.
 

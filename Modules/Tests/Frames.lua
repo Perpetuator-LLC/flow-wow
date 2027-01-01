@@ -38,7 +38,7 @@ ns:Register("test", "frames: a choice is yours, else the first one for that fram
         for _, f in ipairs(C.FIELDS) do
             t:ok(C.Has(f.options, C.First(k.key, f.key)), k.key .. " " .. f.key .. ": its first value is one that's offered")
         end
-        t:ok(PG.SAMPLES[k.key] and PG.ICONS[k.key], k.key .. ": a sample and an icon")
+        t:ok(ns.frameSample.Row(k.key) and PG.ICONS[k.key], k.key .. ": a sample and an icon")
     end
 end)
 
@@ -310,7 +310,7 @@ ns:Register("test", "click: every choice on the unit frames' page does what it s
     if not ok then error(err, 0) end
 end)
 
-ns:Register("test", "frames: the diagnostics say what the frames cost and what add-ons are told (26.53.154)", function(t)
+ns:Register("test", "frames: the diagnostics say what the frames cost and what add-ons are told", function(t)
     local told = AR.told
     AR.told = {}
     t:runs("asking", AR.Tell, false)

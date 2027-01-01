@@ -1,6 +1,6 @@
 -------------------------------------------------------------------------------
 -- Flow - Frames/Choices.lua
--- (Flow Unit Frames, stage a) Every choice there is for a unit frame, its first value for each kind of frame, and the ones you
+-- (Flow Unit Frames) Every choice there is for a unit frame, its first value for each kind of frame, and the ones you
 -- made. What all frames share (the bars' picture, letters, gap, colours) is ns.style's (UI/Style.lua), not here.
 --
 --   ns.frameChoices.KINDS             the frames: { key, label, tab, units, off (not on at first) }
@@ -11,7 +11,7 @@
 --   C.Reset(kind)
 --   C.OnChange(fn(kind))
 --
--- more: behind "More" on the page (few choices in sight). only = { kind = true }: this one is for those kinds only.
+-- more: behind "More" on the page (few choices in sight), but not for the kinds in front. only = { kind = true }: this one is for those kinds only.
 -- Saved for each character: ns.db.screen.unitFrameLook[kind][field].
 -------------------------------------------------------------------------------
 
@@ -27,11 +27,13 @@ C.KINDS = {
     { key = "focustarget", label = "Focus's target", tab = "Focus's target", units = { "focustarget" }, off = true },
     { key = "pet", label = "Your pet", tab = "Pet", units = { "pet" } },
     { key = "party", label = "Your party", tab = "Party", units = { "party1", "party2", "party3", "party4" } },
+    { key = "raid", label = "Your raid", tab = "Raid", units = {}, many = 40 },        -- (the game gives each button its unit: Frames/Raid.lua)
 }
 local byKey, ofUnit = {}, {}
 for _, k in ipairs(C.KINDS) do
     byKey[k.key] = k
     for _, u in ipairs(k.units) do ofUnit[u] = k.key end
+    for i = 1, k.many or 0 do ofUnit[k.key .. i] = k.key end
 end
 function C.Kind(key) return byKey[key] end
 -- "party3" -> "party"; one Flow has no frame for is its own.
@@ -52,15 +54,17 @@ C.WHERE = {
     { "bottom", "Below", "Under the frame, clear of its cast bar." },
     { "left", "Left", "Beside the frame, at its left." },
     { "right", "Right", "Beside the frame, at its right." },
+    { "on", "On it", "On the frame itself: debuffs at its right end, buffs at its lower left." },
 }
-C.SIZES = { { 16, "Small" }, { 22, "Medium" }, { 30, "Big" }, { 40, "Huge" } }
-C.COUNTS = numbers({ 4, 8, 12, 16 })
+C.SIZES = { { 12, "Tiny" }, { 16, "Small" }, { 22, "Medium" }, { 30, "Big" }, { 40, "Huge" } }
+C.COUNTS = numbers({ 1, 2, 4, 8, 12, 16 })
+local GROUP = { party = true, raid = true }      -- (what these are for: in sight there, under More for the rest)
 C.FIELDS = {
     { key = "look", label = "Look", options = {
         { "full", "Full", "High bars with the words in and over them, and a round picture." },
         { "slim", "Slim", "Thin lines, drawn as Flow's nameplates are." } } },
-    { key = "width", label = "Width", full = true, options = numbers({ 90, 120, 150, 180, 210, 240 }) },
-    { key = "high", label = "Height", full = true, tip = "How high its health is.", options = numbers({ 12, 16, 20, 26, 32 }) },
+    { key = "width", label = "Width", full = true, options = numbers({ 70, 90, 120, 150, 180, 210, 240 }) },
+    { key = "high", label = "Height", full = true, tip = "How high its health is.", options = numbers({ 12, 16, 20, 26, 32, 40 }) },
     { key = "picture", label = "Picture", full = true, options = {
         { "none", "None", "No picture." },
         { "still", "Still", "Round, in the game's own dragon frame for an elite, gold, or a rare one, silver." },
@@ -69,23 +73,26 @@ C.FIELDS = {
         { "above", "Over the bars", "The level and the name have a line of their own." },
         { "in", "In the bar", "In the health bar, and the numbers at its end." } } },
     { key = "debuffs", label = "Debuffs", options = C.WHERE },
+    { key = "debuffWhich", label = "Which", area = "debuffs", more = true, front = GROUP, options = {
+        { "all", "All" }, { "mine", "Mine", "Only the ones from you or your pet." },
+        { "remove", "I can remove", "Only the kinds your own spells take off: curses, poisons, diseases or magic." } } },
     { key = "debuffSize", label = "Their size", area = "debuffs", options = C.SIZES },
+    { key = "debuffCount", label = "At most", area = "debuffs", more = true, options = C.COUNTS },
     { key = "buffs", label = "Buffs", options = C.WHERE },
+    { key = "buffWhich", label = "Which", area = "buffs", more = true, front = GROUP, options = { { "all", "All" }, { "mine", "Mine", "Only the ones from you or your pet." },
+        { "watch", "The ones I give", "The buffs your class has for others, by the spells you know: each is there, or marked red while it's missing. Too far away to tell: a question mark." } } },
     { key = "buffSize", label = "Their size", area = "buffs", options = C.SIZES },
+    { key = "buffCount", label = "At most", area = "buffs", more = true, options = C.COUNTS },
 
+    { key = "groups", label = "Groups", only = { raid = true }, options = { { "across", "Side by side", "Each group of five under one another, the groups side by side." },
+        { "down", "In rows", "Each group of five side by side, the groups under one another." } } },
     { key = "numbers", label = "Health", more = true, options = {
         { "both", "1.24K/2.01K, 62%", "The amount and the share. A small frame has room for the share only." },
         { "percent", "62%" }, { "current", "1.24K" }, { "none", "None" } } },
     { key = "side", label = "Picture at", full = true, more = true, options = { { "left", "Left" }, { "right", "Right" } } },
     { key = "power", label = "Power", full = true, more = true, tip = "Mana, rage or energy.", options = C.ON },
     { key = "cast", label = "Cast bar", more = true, only = { player = true, target = true, focus = true }, options = C.ON },
-    { key = "range", label = "Fade far away", more = true, only = { party = true }, tip = "Fainter while your spells don't reach them.", options = C.ON },
-    { key = "debuffWhich", label = "Debuffs", area = "debuffs", more = true, options = {
-        { "all", "All" }, { "mine", "Mine", "Only the ones from you or your pet." },
-        { "remove", "I can remove", "Only the kinds your own spells take off: curses, poisons, diseases or magic." } } },
-    { key = "debuffCount", label = "At most", area = "debuffs", more = true, options = C.COUNTS },
-    { key = "buffWhich", label = "Buffs", area = "buffs", more = true, options = { { "all", "All" }, { "mine", "Mine", "Only the ones from you or your pet." } } },
-    { key = "buffCount", label = "At most", area = "buffs", more = true, options = C.COUNTS },
+    { key = "range", label = "Fade far away", more = true, only = { party = true, raid = true }, tip = "Fainter while your spells don't reach them.", options = C.ON },
 }
 local fields = {}
 for _, f in ipairs(C.FIELDS) do fields[f.key] = f end
@@ -93,7 +100,7 @@ function C.Field(key) return fields[key] end
 
 -- What each has until you choose: for all, and for one kind over that. (You: Flow Buffs has your buffs; what hurts you is big.)
 C.FIRST = {
-    all = { look = "full", width = 180, high = 20, picture = "none", words = "above", side = "left", numbers = "both", power = true, cast = true, range = true,
+    all = { look = "full", width = 180, high = 20, picture = "none", words = "above", side = "left", numbers = "both", power = true, cast = true, range = true, groups = "across",
         debuffs = "off", debuffSize = 22, debuffWhich = "all", debuffCount = 8, buffs = "off", buffSize = 22, buffWhich = "all", buffCount = 8 },
     player = { width = 210, high = 26, picture = "still", debuffs = "top", debuffSize = 30 },
     target = { width = 210, high = 26, picture = "still", side = "right", debuffs = "top", debuffSize = 30, buffs = "bottom", buffCount = 16 },
@@ -101,7 +108,10 @@ C.FIRST = {
     targettarget = { width = 120, high = 16, words = "in", numbers = "percent" },
     focustarget = { width = 120, high = 16, words = "in", numbers = "percent" },
     pet = { width = 120, high = 16, words = "in", numbers = "percent" },
-    party = { width = 150, debuffs = "right", debuffWhich = "remove", debuffSize = 30, debuffCount = 4 },
+    -- (Somebody in your group: only what you can do something about.)
+    party = { width = 150, debuffs = "right", debuffWhich = "remove", debuffSize = 30, debuffCount = 4, buffs = "bottom", buffWhich = "watch", buffSize = 16 },
+    raid = { width = 90, high = 32, words = "in", numbers = "none", power = false, debuffs = "on", debuffWhich = "remove", debuffSize = 22, debuffCount = 1,
+        buffs = "on", buffWhich = "watch", buffSize = 12 },
 }
 
 -------------------------------------------------------------------------------
@@ -147,8 +157,11 @@ function C.Used(kind, f)
     if f.full and C.Get(kind, "look") ~= "full" then return false end
     if f.key == "side" and C.Get(kind, "picture") == "none" then return false end
     if f.area and C.Get(kind, f.area) == "off" then return false end
+    if f.key == "buffCount" and C.Get(kind, "buffWhich") == "watch" then return false end        -- (as many as you have)
     return true
 end
+-- Is it under More for this kind?
+function C.Behind(kind, f) return (f.more and not (f.front and f.front[kind])) and true or false end
 local specs = {}
 function C.Spec(kind)
     local s = specs[kind]

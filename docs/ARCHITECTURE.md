@@ -991,7 +991,13 @@ yet: [UI.md](UI.md). A new shared part goes in `Modules/UI/`; `tools/lint.ps1` c
   - `Draw.lua` (`ns.frameDraw`, FD): the full look. It is a nameplate's drawing (`S.New`) with a layout of its own (`f.layout = { Place, Words, Signs }`), so health, casts, level, signs and picture are one code; `FD.Lay` (pure) says where all stands. `FD.Use(f, spec)` turns one full or slim.
     Slim is the nameplate's own layout in the shape `UF.SHAPE` gives its kind.
   - `Auras.lua` (`ns.auraArea`, AR): one area of icons. Auras are hidden from add-ons in a fight, so the game fills it: an `AuraContainer` (`AR.NewBox`), told a filter, a count and how an icon looks. Nothing may be anchored to it (its size is hidden), so an area's room is worked out by `AR.Plan` (pure). Refused: `AR.can = false`, `AR.stats.why`, and Flow draws what it's told itself (`AR.Update`).
-  - `Acts.lua` (`ns.frameActs`, AC): what your class can remove, from its rotation's `dispels` and the spells you know.
+  - `Acts.lua` (`ns.frameActs`, AC): what you can do for somebody, from the class's rotation (`groupBuffs`, `dispels`) and the spells you know: `AC.Kinds` what you can remove, `AC.Spots` the buffs to look for, one for each group of rules that exclude one another.
+    The game finds a buff by spell number: `AC.IDS` has the ranks by name; a number Flow didn't have is learned out of a fight (`ns.db.screen.buffNumbers`). A new group buff for a class: a row in its `groupBuffs`, and its ranks in `AC.IDS` (a self-test asks for them).
+  - `Signs.lua` (`ns.groupSigns`, GS; 26.53.175): the buffs you give, on party and raid (`buffWhich = "watch"`). `GS.Say` (pure) says what a sign shows. In a fight an add-on can't know whether a buff is there, so Flow's "missing" sign lies under and the game's own icon
+    (an `AuraContainer` slot for those spell numbers) covers it while the buff is there. Where nothing covers it and the game won't say, it's "unknown", never "missing".
+  - `Sample.lua` (`ns.frameSample`, SM; 26.53.175): made-up people, for the page and for Flow Edit Mode.
+  - `Raid.lua` (`ns.raidFrames`, RF; 26.53.175): eight of the game's `SecureGroupHeaderTemplate`, one a group, so that somebody who joins or changes group in a fight gets a frame without Flow touching a secure button. Their five buttons are made ahead
+    (`startingIndex`), a group a turn (`RF.Build`), when you're first in a raid. Flow hears who a button has from its "unit" attribute (`RF.Given`, `UF.Take`) and draws. The party's frames go by a state driver then (`UF.PARTY`).
   - `Page.lua` (`ns.framePage`, PG): the page in the window, drawn from `C.FIELDS` and `ns.style.CHOICES`.
   The secure button (`UF.Extent` is its size) is only what's clicked: the drawing hangs on it, never it on
   the drawing. `UF.Mark`: a raid mark the game hides is drawn only where the unit's nameplate shows one. Numbers the game hides are given to the bar as they are (`fillBar`) and never

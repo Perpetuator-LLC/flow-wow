@@ -543,6 +543,7 @@ list to walk through.
 
 ## Fights, meters and nameplates
 
+- **26.53.175** Party and raid frames with what you can act on: whether the buffs you give are there or missing, a big icon for what you can remove; raid frames in groups of five (not checked in game yet). *`/flow frames`, Unit frames, Party or Raid*
 - **26.53.174** Flow Unit Frames as full unit frames, for your focus and its target too: higher bars, a round picture, a cast bar, and two areas for buffs and debuffs on each (not checked in game yet). *`/flow frames`, Unit frames: pick one at the top*
 - **26.53.174** One style for nameplates and unit frames: letters, health by class or green, amounts as 1.24K/2.01K or 1.24K, the gap and the bars' look (not checked in game yet). *`/flow frames`, Unit frames, All*
 - **26.53.165** A small badge on your target's picture: its raid mark, or Flow's (o) for the step you're on; the moving picture is round too, in the same ring or dragon (not checked in game yet). *`/flow frames`, Picture: Still or Moving*

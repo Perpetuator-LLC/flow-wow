@@ -15,7 +15,8 @@
 --   AR.Dress(a, spec, w, h, over, under, after)      out of a fight: as chosen now. w, h: the frame's; over, under: what hangs over and
 --                                                    under it (a cast bar); after: an area at the same side that comes first
 --   AR.Again(a)                                      somebody else is that unit now
---   AR.Sample(a, n)                                  made-up ones
+--   AR.Whose(a)                                      the frame has another unit (a raid's), in a fight too
+--   AR.Sample(a, n, looks)                           made-up ones; looks: for the buffs you give (Frames/Signs.lua)
 -------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -25,6 +26,8 @@ ns.auraArea = AR
 AR.BASE = 24             -- an icon, in the container's units
 AR.GAP = 2               -- between two, and from the frame
 AR.BESIDE = 4            -- from the frame's side
+AR.ON = 2                -- and from its edge, for one that stands on it
+AR.LEVEL = 18            -- so far over the frame: clear of its bars and words
 AR.KINDS = { Magic = { 0.2, 0.6, 1 }, Curse = { 0.6, 0, 1 }, Disease = { 0.6, 0.4, 0 }, Poison = { 0, 0.6, 0 } }
 AR.OTHER = { 0.8, 0.1, 0.1 }
 AR.QUESTION = "Interface\\Icons\\INV_Misc_QuestionMark"
@@ -61,6 +64,7 @@ function AR.Plan(spec, w, h, over, under, after, out)
     local where = spec.where
     local beyond = after and after.where == where and after.deep + AR.GAP or 0
     out.where = where
+    local flow
     if where == "top" or where == "bottom" then
         local line = math.max(1, math.floor((w + AR.GAP) / step))
         out.line = math.min(line, spec.count)
@@ -68,6 +72,12 @@ function AR.Plan(spec, w, h, over, under, after, out)
         out.right, out.down, out.x = true, where == "bottom", 0
         if where == "top" then out.point, out.rel, out.y = "BOTTOMLEFT", "TOPLEFT", AR.GAP + (over or 0) + beyond
         else out.point, out.rel, out.y = "TOPLEFT", "BOTTOMLEFT", -(AR.GAP + (under or 0) + beyond) end
+    elseif where == "on" then
+        -- (On the frame itself: what hurts at its right end, in the middle; what's good at its lower left.)
+        out.line, out.deep, out.down = spec.count, 0, false
+        out.right = not spec.harm
+        if spec.harm then out.point, out.rel, out.x, out.y, flow = "RIGHT", "RIGHT", -AR.ON, 0, "TOPRIGHT"
+        else out.point, out.rel, out.x, out.y = "BOTTOMLEFT", "BOTTOMLEFT", AR.ON, AR.ON end
     else
         -- (Beside it: as many lines as the frame is high, one at least.)
         local lines = math.max(1, math.floor((h + AR.GAP) / step))
@@ -78,7 +88,17 @@ function AR.Plan(spec, w, h, over, under, after, out)
         if where == "right" then out.point, out.rel, out.x = "TOPLEFT", "TOPRIGHT", AR.BESIDE + beyond
         else out.point, out.rel, out.x = "TOPRIGHT", "TOPLEFT", -(AR.BESIDE + beyond) end
     end
+    out.flow = flow or out.point                    -- (the corner it fills from, which is no side's middle)
     return out
+end
+-- How far the areas reach out of the frame: left, right, up, down.
+function AR.Room(areas)
+    local out = { left = 0, right = 0, top = 0, bottom = 0 }
+    for _, a in ipairs(areas) do
+        local P = a.on and a.plan
+        if P and out[P.where] then out[P.where] = math.max(out[P.where], math.max(math.abs(P.x), math.abs(P.y) * ((P.where == "top" or P.where == "bottom") and 1 or 0)) + P.deep) end
+    end
+    return out.left, out.right, out.top, out.bottom
 end
 -- The ones to draw, at most `max`, yours first, then as the game has them. list: { { icon, mine, kind, ... } }; one with no icon is left out.
 -- removes: only these kinds (nil: any).
@@ -106,11 +126,14 @@ local function try(what, fn, ...)
     end
     return ok, err
 end
-local function ask(a, method, ...)
-    local fn = a.box[method]
+AR.Try = try
+-- (Frames/Signs.lua has a container of its own.)
+function AR.Do(box, method, ...)
+    local fn = box[method]
     if not fn then return try(method, error, "this client hasn't got it") end
-    return try(method, fn, a.box, ...)
+    return try(method, fn, box, ...)
 end
+local function ask(a, method, ...) return AR.Do(a.box, method, ...) end
 -- The parts of one icon, as Flow has them. (For the game's own too: it calls this as it makes each, and fills them in.)
 local function parts(b)
     b:SetSize(AR.BASE, AR.BASE)
@@ -139,6 +162,8 @@ AR.Parts = parts
 local function gameIcon(harm)
     return function(b)
         parts(b)
+        -- (Clicks go through it to the frame, which one may stand on; its tooltip stays.)
+        try("SetMouseClickEnabled", b.SetMouseClickEnabled, b, false)
         try("SetIcon", b.SetIcon, b, b.tex)
         try("SetApplicationCount", b.SetApplicationCount, b, b.count)
         if b.cd then try("SetDurationCooldown", b.SetDurationCooldown, b, b.cd) end
@@ -148,6 +173,7 @@ local function gameIcon(harm)
         end
     end
 end
+AR.GameIcon = gameIcon
 -- Can the game fill one here? Found out by the first one made.
 function AR.Fills() return AR.can ~= false end
 
@@ -189,21 +215,26 @@ function AR.AuraOf(ic)
     return { unit = ic.auraUnit, who = UnitGUID and safe(UnitGUID(ic.auraUnit)) or nil, name = a.name, harm = a.harm, inst = a.inst,
         spell = a.spell, at = a.expires > 0 and a.expires or math.huge, view = "Flow Unit Frames (" .. tostring(ic.auraUnit) .. ")" }
 end
+-- The i-th place of an area, for a region AR.BASE high.
+function AR.At(a, region, i)
+    local P, k = a.plan, a.spec.size / AR.BASE
+    local step = AR.BASE + AR.GAP / k
+    local col, row = (i - 1) % P.line, math.floor((i - 1) / P.line)
+    region:SetScale(k)
+    region:ClearAllPoints()
+    region:SetPoint(P.point, a.f, P.rel, P.x / k + (P.right and 1 or -1) * col * step, P.y / k + (P.down and -1 or 1) * row * step)
+end
 local function ownIcon(a, i)
     local ic = a.icons[i]
     if not ic then
         ic = CreateFrame("Frame", nil, a.f)
+        ic:SetFrameLevel(a.f:GetFrameLevel() + AR.LEVEL)
         ic.auraUnit = a.f.unit          -- (not .unit: a frame with that is a unit frame to click-casting and Flow's click card)
         parts(ic)
         if not a.made then ns.auraTip.Attach(ic, AR.AuraOf) end
         a.icons[i] = ic
     end
-    local P, k = a.plan, a.spec.size / AR.BASE
-    local step = AR.BASE + AR.GAP / k
-    local col, row = (i - 1) % P.line, math.floor((i - 1) / P.line)
-    ic:SetScale(k)
-    ic:ClearAllPoints()
-    ic:SetPoint(P.point, a.f, P.rel, P.x / k + (P.right and 1 or -1) * col * step, P.y / k + (P.down and -1 or 1) * row * step)
+    AR.At(a, ic, i)
     return ic
 end
 function AR.Draw(a, list)
@@ -211,6 +242,7 @@ function AR.Draw(a, list)
         local d = list[i]
         local ic = d and ownIcon(a, i) or a.icons[i]
         ic.aura = d
+        ic.auraUnit = a.f.unit
         ic:SetShown(d ~= nil)
         if d then
             ic.tex:SetTexture(d.icon)
@@ -226,6 +258,7 @@ function AR.Draw(a, list)
 end
 -- As the game says now. (Only where the game can't fill one itself.)
 function AR.Update(a, there)
+    if a.spots then return ns.groupSigns.Look(a) end
     if a.box or not a.on then return end
     AR.Draw(a, there and AR.Pick(AR.Read(a.f.unit, a.harm), a.spec.count, a.spec.which, a.removes) or {})
 end
@@ -240,6 +273,9 @@ end
 function AR.Spec(a, from)
     local s, d = a.spec, a.harm and "debuff" or "buff"
     s.where, s.size, s.count, s.which = from[d .. "s"], from[d .. "Size"], from[d .. "Count"], from[d .. "Which"] or "all"
+    s.harm = a.harm
+    -- (The buffs you give: as many as there are.)
+    if s.which == "watch" then s.count = math.max(1, #ns.frameActs.Gives()) end
     return s
 end
 local function fill(a, filter, others)
@@ -272,14 +308,15 @@ local function fill(a, filter, others)
     box:SetScale(k)
     box:ClearAllPoints()
     box:SetPoint(P.point, a.f, P.rel, P.x / k, P.y / k)
+    box:SetFrameLevel(a.f:GetFrameLevel() + AR.LEVEL)
     local way = AnchorUtil and AnchorUtil.FlowDirection
     if way then
-        ask(a, "SetFlowLayoutAnchorPoint", P.point)
+        ask(a, "SetFlowLayoutAnchorPoint", P.flow)
         ask(a, "SetFlowLayoutGrowthDirection", P.right and way.Right or way.Left, P.down and way.Down or way.Up)
     end
     ask(a, "SetFlowLayoutMaximumLineSize", P.line * (AR.BASE + AR.GAP / k))
     ask(a, "SetAuraGroupEnabled", "all", true)
-    ask(a, "SetUnit", a.f.unit)
+    if a.f.unit then ask(a, "SetUnit", a.f.unit) end
     box:Show()
 end
 function AR.Dress(a, from, w, h, over, under, after)
@@ -290,19 +327,31 @@ function AR.Dress(a, from, w, h, over, under, after)
     if a.on and spec.which == "remove" then removes, n = ns.frameActs.Removes() end
     a.removes = removes
     local filter, others
-    if a.on then filter, others = AR.Ask(a.harm, spec.which, removes, n) end
+    local watch = a.on and spec.which == "watch"
+    if watch and #ns.frameActs.Gives() == 0 then a.on = false end
+    if watch then ns.groupSigns.Dress(a) elseif a.spots then ns.groupSigns.Away(a) end
+    if a.on and not watch then filter, others = AR.Ask(a.harm, spec.which, removes, n) end
     if a.made then return end
     if filter and AR.Fills() then fill(a, filter, others) end
     if not filter then
         if a.box then ask(a, "SetAuraGroupEnabled", "all", false); a.box:Hide() end
-        a.on = false
+        a.on = watch and a.on or false
     end
-    if a.box or not a.on then AR.Draw(a, {}) end
+    if a.box or not a.on or watch then AR.Draw(a, {}) end
+end
+-- Another unit is that frame's now (a raid's): in a fight too.
+function AR.Whose(a)
+    if a.box and a.f.unit and a.on and not a.spots then ask(a, "SetUnit", a.f.unit); ask(a, "UpdateAllAuras") end
+    if a.spots then ns.groupSigns.Whose(a) end
 end
 -- Another one is that unit now: the game looks again.
-function AR.Again(a) if a.box and a.on then ask(a, "UpdateAllAuras") end end
+function AR.Again(a)
+    if a.box and a.on and not a.spots then ask(a, "UpdateAllAuras") end
+    if a.slots and a.spots then AR.Do(a.slots, "UpdateAllAuras") end
+end
 local NAMES = { "Curse", "Poison", "Magic" }
-function AR.Sample(a, n)
+function AR.Sample(a, n, looks)
+    if a.spots then return ns.groupSigns.Sample(a, looks) end
     local list = {}
     local icons = a.harm and AR.SAMPLES or AR.GOOD
     for i = 1, a.on and math.min(n, a.spec.count) or 0 do
@@ -360,7 +409,7 @@ ns:On("PLAYER_REGEN_ENABLED", function() askLater(false) end)
 -- The diagnostics ("--- unit frames").
 function AR.Lines()
     local st = AR.stats
-    return { string.format("buffs and debuffs filled by the game: %s, containers %d, calls refused %d%s",
+    return { ns.groupSigns.Line(), string.format("buffs and debuffs filled by the game: %s, containers %d, calls refused %d%s",
         AR.can == nil and "not tried yet" or AR.can and "yes" or "no", st.made, st.refused, st.why and " (the last: " .. st.why .. ")" or ""),
         "what add-ons are told in a fight: " .. (AR.told.fight or "not asked yet"),
         "and out of one: " .. (AR.told.peace or "not asked yet") }

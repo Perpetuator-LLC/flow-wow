@@ -1,5 +1,18 @@
 # Changelog
 
+## 26.53.175
+
+Not checked in game yet:
+
+- **Raid frames.** Flow Unit Frames has frames for your raid now: groups of five, side by side or in rows, small, with the name in the bar. They take the place of the game's raid frames once "Use these unit frames" is ticked (untick "Show this frame" on the Raid page to keep the game's). People who join, leave or change group in a fight get their frame at once. In a raid the party frames make room for them.
+- **Party and raid show what you can act on, and nothing else at first.** Small icons say whether the buffs you give are there: Mark of the Wild and Thorns for a druid, a blessing for a paladin, Fortitude and Divine Spirit for a priest, Arcane Intellect for a mage. One that's missing has a red edge. One the game won't tell (too far away) is grey with a question mark, never "missing". A stronger version, or one from somebody else, counts as there.
+- **A big icon for what you can remove:** for a druid poisons and curses, for each class its own, by the spells you know now. Nothing you can't do anything about.
+- **Your pick:** on the Party and Raid pages of `/flow frames`, Which: The ones I give, all, or only yours; and Off. Buffs and debuffs can stand on a frame too ("On it"), and there's a tiny size for them.
+- **Flow Edit Mode shows a made-up party and raid,** so you can place and size them while nobody is there.
+- The pages show several people side by side, one with everything, one missing a buff, one too far away, one dead.
+- Mage, priest and shaman (Flow's first guesses, off until you switch them on): the key may buff your group with Arcane Intellect, Fortitude and Divine Spirit, and take off what the class can.
+- **For reports:** "unit frames" in the diagnostics says which of your buffs are looked for, by which spell numbers, and how the raid frames stand.
+
 ## 26.53.174
 
 Not checked in game yet:

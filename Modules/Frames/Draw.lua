@@ -29,7 +29,7 @@ FD.SPEC = { look = "full", width = 180, high = 20, picture = "none", side = "lef
 function FD.Letters(high) return math.max(8, math.min(14, math.floor(high * 0.55 + 0.5))) end
 
 -- Pure. k: how many pixels one unit is; between: the gap's key. All from the frame's top left corner, down and right.
--- -> { x, w (the bars'), healthY, health, powerY, power (false: none), castY, cast, nameY (false: in the bar), high (all of it, without
+-- -> { x, w (the bars'), healthY, health, powerY, power (false: none), castY, cast, nameY (false: in the bar), text (the words' room in the bar), high (all of it, without
 --      the cast), room (the cast bar's, under it), side (the picture's size), pictureX }
 function FD.Lay(spec, k, between, out)
     out = out or {}
@@ -39,6 +39,8 @@ function FD.Lay(spec, k, between, out)
     local y = above and S.Px(FD.NAME, k) + one or 0
     out.nameY = above and 0 or false
     out.healthY, out.health = y, S.Px(spec.high, k)
+    -- (With your buffs standing on the bar, the words in it keep to its upper part.)
+    out.text = not above and spec.buffs == "on" and math.max(10, out.health - spec.buffSize - 2) or out.health
     y = y + out.health
     out.power = spec.power and S.Px(math.max(3, spec.high * FD.POWER), k) or false
     if out.power then out.powerY = y + gap; y = out.powerY + out.power end
@@ -107,7 +109,7 @@ end
 -- The signs and the level, wherever Q has put them: in the name's line.
 local function signs(f)
     local L, q = f.lay, f.square
-    local top, high = L.nameY or L.healthY, L.nameY and FD.NAME or L.health
+    local top, high = L.nameY or L.healthY, L.nameY and FD.NAME or L.text
     local mid = -(top + high / 2)
     local x = L.x + (L.nameY and 0 or FD.INSET)
     for _, region in ipairs({ q.level, q.skull }) do
@@ -137,7 +139,8 @@ end
 
 function OWN.Words(f)
     local spec, L, q = f.spec or FD.SPEC, f.lay, f.square
-    local above, size = L.nameY ~= false, FD.Letters(L.health)
+    local above, size = L.nameY ~= false, FD.Letters(L.text)
+    local up = (L.health - L.text) / 2
     local casting = f.has.casting or false
     local what, at = FD.Says(f.numbers and f.numbers(f) or spec.numbers, f.state, above, L.power)
     f.what, f.told = what, nil
@@ -152,10 +155,10 @@ function OWN.Words(f)
     -- The health's numbers.
     local low = at == "power" and L.power
     word(amount, low and math.max(7, math.min(size, math.floor(L.power + 0.5))) or size, at == "left" and "LEFT" or "RIGHT", low or L.health)
-    if at == "left" then amount:SetPoint("LEFT", f.health, "LEFT", FD.INSET, 0) else amount:SetPoint("RIGHT", low and f.power or f.health, "RIGHT", -FD.INSET, 0) end
+    if at == "left" then amount:SetPoint("LEFT", f.health, "LEFT", FD.INSET, up) else amount:SetPoint("RIGHT", low and f.power or f.health, "RIGHT", -FD.INSET, low and 0 or up) end
     amount:SetWidth(half)
     word(percent, size, "RIGHT", L.health)
-    percent:SetPoint("RIGHT", f.health, "RIGHT", -FD.INSET, 0)
+    percent:SetPoint("RIGHT", f.health, "RIGHT", -FD.INSET, up)
     percent:SetWidth(half)
     -- The cast's.
     local letters = FD.Letters(L.cast + 3)
@@ -179,8 +182,8 @@ function OWN.Words(f)
         local number = what == "" and 0 or (what == "health" and math.ceil(size * 2.6) or math.ceil(size * 2.5))
         room = half - lead - number - 2
     end
-    word(f.name, named, "LEFT", above and FD.NAME or L.health)
-    f.name:SetPoint("LEFT", f, "TOPLEFT", x, -((L.nameY or L.healthY) + (above and FD.NAME or L.health) / 2))
+    word(f.name, named, "LEFT", above and FD.NAME or L.text)
+    f.name:SetPoint("LEFT", f, "TOPLEFT", x, -((L.nameY or L.healthY) + (above and FD.NAME or L.text) / 2))
     f.name:SetWidth(math.max(16, room))
 end
 
