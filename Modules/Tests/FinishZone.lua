@@ -1,4 +1,4 @@
--- Self-tests: "Finish the selected zones first" does one zone at a time, and what you started before new quests
+-- Self-tests: "Finish each zone before leaving it" does one zone at a time, and what you started before new quests
 -- (Nav/FinishZone.lua), and the line as you leave quests behind (Nav/Leaving.lua).
 -- Zones are made-up map numbers, and a map is its own zone here. A test starts with the setting off and no zone being
 -- finished (the testAsides "finish zone" and "finish zone saved").
@@ -69,20 +69,21 @@ ns:Register("test", "finish zone: what can be done now, zone by zone", function(
     t:ok(not r[VALE] or r[VALE].n == 0, "nor an optional step, nor a quest the route leaves out")
 end)
 
-ns:Register("test", "finish zone: the one you're in, else the most to do less the way, and it stays until nothing is left", function(t)
+ns:Register("test", "finish zone: the one you're in, else the one done soonest, and it stays until nothing is left", function(t)
     local FZ = ns.finishZone
     local function r(zone, n, new) return { zone = zone, n = n, new = new or 0, ids = {}, spots = {} } end
-    local rows = { [VALE] = r(VALE, 7), [HILLS] = r(HILLS, 3), [DESERT] = r(DESERT, 0, 8), [COAST] = r(COAST, 2) }
-    local far = { [VALE] = 200, [HILLS] = 7000, [COAST] = 100 }
+    local rows = { [VALE] = r(VALE, 7), [HILLS] = r(HILLS, 3), [DESERT] = r(DESERT, 0, 8), [COAST] = r(COAST, 1) }
+    local far = { [VALE] = 200, [HILLS] = 7000, [COAST] = 3000 }
     local function choose(o)
-        local base = { ticked = function(z) return ALL[z] == true end, cost = function(row) return far[row.zone] end }
+        local base = { ticked = function(z) return ALL[z] == true end, city = function(z) return z == CITY end, cost = function(row) return far[row.zone] end }
         for k, v in pairs(o) do base[k] = v end
         local zone, why = FZ.Choose(rows, base)
         return zone, why
     end
-    t:eq(choose({ here = CITY }), VALE, "the most quests of yours")
+    t:eq(choose({ here = CITY }), COAST, "one quest 3,000 yards off is done sooner than seven right here")
+    far[COAST] = 6000
+    t:eq(choose({ here = CITY }), VALE, "but not any distance for it")
     far[VALE] = 9000
-    t:eq(choose({ here = CITY }), COAST, "unless the way there costs more than they're worth")
     t:eq(choose({ here = CITY, saved = VALE }), VALE, "the one being finished stays, whatever the way")
     t:eq(choose({ here = DESERT, saved = VALE }), VALE, "a zone with only new quests never takes over")
     t:eq(choose({ here = HILLS, saved = VALE }), VALE, "passing through another doesn't change it")
@@ -90,20 +91,52 @@ ns:Register("test", "finish zone: the one you're in, else the most to do less th
     t:eq(choose({ here = HILLS, saved = VALE, settled = true, errand = true }), VALE, "not on an errand")
     rows[VALE] = r(VALE, 0, 2)
     t:eq(choose({ here = VALE, saved = VALE }), VALE, "yours done: the new ones where you are are its too")
+    t:eq(choose({ here = VALE, saved = VALE, ticked = function() return false end }), COAST, "not in a zone you didn't tick")
     t:eq(choose({ here = CITY, saved = VALE }), COAST, "they don't call you back")
     rows[VALE] = r(VALE, 0); rows[VALE].hard = 2
     t:eq(choose({ here = VALE, saved = VALE }), COAST, "only hard ones left: the next zone")
     t:eq(choose({ here = CITY, heading = HILLS }), HILLS, "none yet: the one you're on your way to")
-    rows[HILLS], rows[COAST] = nil, nil
-    t:eq(choose({ here = CITY }), nil, "nothing of yours to do: none")
-    -- Then the zones you didn't tick, before new quests far from you.
+    -- What you started counts the same in a zone you didn't tick.
     local other = 990009
     rows[other], far[other] = r(other, 1), 500
-    local function others(z) return z == other end
-    t:eq(choose({ here = CITY, saved = VALE, other = others }), other, "one you didn't tick with a quest of yours comes next")
-    t:eq(choose({ here = DESERT, saved = VALE, other = others }), DESERT, "new quests in a ticked zone you're in come before it")
-    rows[COAST] = r(COAST, 1)
-    t:eq(choose({ here = CITY, saved = other, other = others }), COAST, "and a ticked one always does")
+    t:eq(choose({ here = CITY }), other, "one you didn't tick, nearer, comes first")
+    -- The next one the route has shown stays the next, unless another is done much sooner.
+    far[COAST] = 1000
+    t:eq(choose({ here = CITY, next = { COAST, other } }), COAST, "1,840 yards' worth against 1,340: the one it said")
+    far[COAST] = 6000
+    t:eq(choose({ here = CITY, next = { COAST, other } }), other, "6,840 against it: no")
+    t:eq(choose({ here = CITY, saved = COAST, next = { COAST, other } }), COAST, "and never before the one being finished is done")
+    rows[HILLS], rows[COAST], rows[other] = nil, nil, nil
+    t:eq(choose({ here = CITY }), nil, "nothing of yours to do: none")
+    t:eq(choose({ here = DESERT }), DESERT, "but the new ones where you are, in a zone you ticked")
+end)
+
+ns:Register("test", "finish zone: one setting where there were three, and what you had is kept", function(t)
+    local function one(nav) ns.finishZone.OneSetting(nav); return nav end
+    local nav = one({ areaFirst = true, zoneFirst = false })
+    t:ok(nav.zonesFirst == true and nav.areaFirst == nil and nav.zoneFirst == nil, "the area first: on")
+    nav = one({ zoneFirst = false })
+    t:ok(nav.zonesFirst == nil and nav.zoneFirst == false, "not held in the zone you're in: still not")
+    nav = one({ zoneFirst = true, zonesFirst = true })
+    t:ok(nav.zonesFirst == true and nav.zoneFirst == nil, "on stays on")
+    t:eq(next(one({})), nil, "nothing chosen: nothing set")
+end)
+
+ns:Register("test", "finish zone: a change of zone says from which, to which, what was left and why", function(t)
+    local FZ, N = ns.finishZone, ns.nav
+    local s = { zone = VALE }
+    local rows = { [VALE] = { n = 1, hard = 1, new = 2, ids = { [5] = true }, hardIds = { [7] = true } } }
+    with(N, "ZoneNameOf", function(z) return NAMES[z] end, function()
+        with(ns, "Log", function() end, function()
+            FZ.Changed(s, HILLS, "here", rows)
+            t:eq(s.changes[1].line, "finishing The Hills after The Vale (left there: 1 to do now, 1 too hard for now [5, 7], 2 new): " .. FZ.WHY.here, "the line")
+            FZ.Changed(s, COAST, "soonest", rows, true)
+            t:eq(s.changes[1].line, "finishing The Coast after The Hills (nothing of yours left there): you changed your zones; " .. FZ.WHY.soonest, "done there, and your own change")
+            for _ = 1, FZ.CHANGES + 2 do FZ.Changed(s, VALE, "here", rows) end
+        end)
+    end)
+    t:eq(#s.changes, FZ.CHANGES, "the last ones are kept")
+    t:ok(s.zone == VALE and s.why == "here", "and it's the zone now")
 end)
 
 ns:Register("test", "finish zone: what you started comes before new quests elsewhere, with its exceptions", function(t)
@@ -153,36 +186,6 @@ ns:Register("test", "finish zone: its steps first, what lies on the way isn't pa
     t:eq(split({ zone = COAST }), nil, "a zone over the sea holds nothing here: its crossing does the waiting")
 end)
 
-ns:Register("test", "finish zone: a crossing waits for what you started, never for new quests", function(t)
-    local C, FZ = ns.crossings, ns.finishZone
-    local goals = evening()
-    table.remove(goals, 8)   -- (6:done: what waits for a step over there is held before this)
-    goals[#goals + 1] = step("9:1", COAST, 1, 3300, 0)
-    goals[#goals + 1] = step("9:done", COAST, 1, 6000, 0, { deps = { "9:1" } })
-    goals[#goals + 1] = step("10:done", COAST, 1, 0, 4500, { finished = true })
-    goals[#goals + 1] = step("12:done", COAST, 1, 0, -5500, { finished = true })
-    local function zoneOf(g) return g.points[1].map end
-    local function awayOf(g) return g.points[1].cont ~= 1 and g.points[1].cont or nil end
-    local function hold(o)
-        local base = { zone = VALE, over = true, me = ME, way = straight, zoneOf = zoneOf, awayOf = awayOf, stays = function() return false end, yours = function() return false end }
-        for k, v in pairs(o or {}) do base[k] = v end
-        return C.Holds(goals[1], goals, { me = ME, awayOf = awayOf, picked = function() return true end, way = straight, ask = FZ.CrossAsk(goals[1], goals, base) })
-    end
-    local h = hold()
-    table.sort(h.keys)
-    t:eq(table.concat(h.keys, " "), "10:done 4:done", "the finished ones worth their way hold it")
-    t:ok(h.far["pickup:11"] and h.far["pickup:12"] and h.far["pickup:13"], "no new quest does, however near")
-    t:ok(h.far["9:1"] and h.far["9:done"], "a quest whose whole way costs more than coming back comes after")
-    t:ok(h.far["12:done"], "and so does a finished one too far")
-    h = hold({ stays = function(key) return key == "9:1" end })
-    t:ok(not h.far["9:1"], "one you're on your way to holds it")
-    h = hold({ zone = COAST, over = false })
-    t:ok(not h.far["9:1"] and not h.far["12:done"] and not h.far["pickup:13"] and h.far["pickup:11"], "the zone being finished on this side holds it whole")
-    h = hold({ zone = DESERT, over = false, yours = function(z) return z == COAST end })
-    t:ok(not h.far["9:1"], "and so does the next of your zones here")
-    t:ok(C.WhenWords("waits", { keys = {}, farList = { "pickup:11" }, why = "because" }, tostring, 1, "the East"):find("before pickup:11: because", 1, true), "the card says why")
-end)
-
 -- The whole of it, as the route is made: N:Collect's part, the crossing's and N:Options'.
 local TICKED = { [VALE] = true, [DESERT] = true, [HILLS] = true }
 local function live(o, fn)
@@ -196,26 +199,26 @@ local function live(o, fn)
         { N, "IsCity", function(z) return z == CITY end }, { N, "CityQuestLeadsTo", function(g) return o.leads and o.leads[g.key] or {} end },
         { ns.quests, "QuestieGet", function() return nil end }, { ns.quests, "handOver", {} }, { ns.flowPlan, "Wants", function() return false end },
         { ns.leanLog, "ForNext", function(id) return o.run == id end }, { ns.crossings, "OnwardFn", function() return function(a, b) return { yards = straight(a, b), how = "foot" } end end },
-        { ns.finishZone, "Own", function() return o.own end },
+        { ns.finishZone, "Own", function() return o.own end }, { ns.crossings, "List", function() return o.list or {} end }, { N, "RequestCollect", function() end },
     }, fn)
     nav.zonesOn = keepOn
     if not ok then error(err, 0) end
 end
 
-ns:Register("test", "finish zone: the evening with 27 quests: the hearthstone, not eight new quests first", function(t)
+ns:Register("test", "finish zone: the evening with 27 quests: your own first, not eight new ones, on both continents", function(t)
     local FZ = ns.finishZone
     live({}, function()
         local kept, waits = FZ.Hold(evening(), {}, held(), {})
-        t:eq(FZ.now and FZ.now.zone, VALE, "the Vale, where most of yours is")
+        t:eq(FZ.now and FZ.now.zone, VALE, "the Vale: a hearthstone away, three quests")
         t:eq(keysOf(waits), "pickup:11 pickup:12", "every new quest where nothing of yours is under way waits")
         t:eq(waits[1].blockedBy, "waits: The Vale first", "and says for what")
         t:eq(waits[1].leanHeld, "zone", "listed with the new quests for later")
         t:ok(#kept == #evening() - 2, "nothing else left the route")
         local area = FZ.Area(kept, ME, CITY, true)
         t:eq(area.here, nil, "over the sea it holds nothing here")
-        t:eq(area.note, "Finishing The Vale: 3 quests to go, 1 too hard for now, then The Hills", "the Flow Router's line")
+        t:eq(area.note, "Finishing The Vale: 3 quests to go, 1 too hard for now, then The Coast", "the Flow Router's line")
         local text = table.concat(FZ.Lines(), "\n")
-        t:ok(text:find("The Desert: 11, 12", 1, true) and text:find("most quests", 1, true), "the diagnostics say which were held, and why this zone")
+        t:ok(text:find("The Desert: 11, 12", 1, true) and text:find("done with soonest", 1, true), "the diagnostics say which were held, and why this zone")
         t:ok(FZ.TipLine(VALE):find("Being finished now", 1, true) and FZ.TipLine(HILLS):find("after The Vale", 1, true), "and the zones' tooltips")
         t:eq(FZ.Left(VALE), 3, "what you'd leave behind")
         -- All its steps left out by what the route is set to go for: it doesn't keep you.
@@ -227,7 +230,7 @@ ns:Register("test", "finish zone: the evening with 27 quests: the hearthstone, n
     live({}, function()
         local none = evening()
         table.remove(none, 1)
-        FZ.gone, FZ.sure, ns.db.nav.finishing = nil, nil, { zone = VALE, why = "most", at = 1 }
+        FZ.gone, FZ.sure, ns.db.nav.finishing = nil, nil, { zone = VALE, why = "soonest", at = 1 }
         FZ.Hold(none, {}, held(), {})
         t:eq(FZ.now.zone, VALE, "no crossing known yet: it stays")
         FZ.Hold(none, {}, held(), {})
@@ -239,8 +242,7 @@ ns:Register("test", "finish zone: the evening with 27 quests: the hearthstone, n
         local kept, waits = FZ.Hold(list, {}, held(), {})
         t:ok(kept == list and #waits == 0 and FZ.now == nil, "the setting off: nothing changes")
         t:eq(FZ.Area(list, ME, CITY, true), nil, "not the order")
-        t:eq(FZ.Ask(list[1], list, { me = ME }), nil, "not a crossing")
-        t:eq(#FZ.Lines(), 0, "and not a word")
+        t:ok(ns.wholeWay.order and ns.wholeWay.order.head == nil, "but the way over the sea is known all the same")
     end)
     live({ own = "your plan" }, function()
         local list = evening()

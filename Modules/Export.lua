@@ -131,7 +131,7 @@ function X.Lines()
             -- (26.52.101) A custom route's kind: "first" (you put `picks` at the top, the rest is there) or "lines" (only what
             -- you picked); base: the order the rest is planned by.
             { "custom", ns.focus.State() }, { "picks", ns.picks.Choice() }, { "base", ns.xpValue:Base() },
-            { "zonefirst", ns.db.nav.zoneFirst ~= false }, { "areafirst", ns.db.nav.areaFirst == true },
+            { "zonefirst", ns.db.nav.zoneFirst ~= false },
             { "zonesfirst", ns.db.nav.zonesFirst == true },
             { "zones", N.ZonesSel and N.ZonesSel() and N.ZoneNames and N.ZoneNames(N.ZonesSel()) or "not picked yet" },
             { "mode", ns.routeMode.Ask("title") },
@@ -215,6 +215,7 @@ function X.Lines()
         -- The route, in order.
         for i, s in ipairs(N.plan or {}) do
             local fields = { { "i", i }, { "key", s.goal.key }, { "leg", s.leg }, { "cum", s.cum } }
+            if s.tail then fields[#fields + 1] = { "tail", true } end   -- (26.53.154: behind the crossing, WholeWay.lua)
             if s.along then   -- (26.52.95: not led to until these are done; about how many are left of it then)
                 fields[#fields + 1] = { "along", s.along.rest }
                 fields[#fields + 1] = { "after", table.concat(s.along.after, ",") }

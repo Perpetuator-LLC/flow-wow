@@ -29,7 +29,7 @@ local function wordsOf(g) return tostring(g.text or g.title or g.key) end
 -------------------------------------------------------------------------------
 -- A flight or a ride to the next step: made again with every plan. (A crossing you can move: when to cross is up to you.)
 function PM.Fixed(block)
-    for _, s in ipairs(block.steps) do if not PL.Travels(s.goal) or s.goal.toCont ~= nil then return false end end
+    for _, s in ipairs(block.steps) do if not PL.Travels(s.goal) or s.goal.toCont ~= nil and not s.goal.whole then return false end end   -- (whole: one further on, WholeWay.lua)
     return true
 end
 -- What a step waits for, without what a crossing's rule put on it (Crossings.lua C.Order).
@@ -43,7 +43,7 @@ local function contOf(s) local pt = s.point or s.goal.points and s.goal.points[1
 -- Must step a come before step b? -> why, in words, or nil
 function PM.Must(a, b)
     local x, y = a.goal, b.goal
-    if x.toCont ~= nil and contOf(b) == x.toCont and contOf(a) ~= x.toCont then return wordsOf(y) .. " is across the sea: " .. wordsOf(x) .. " comes first." end
+    if x.toCont ~= nil and not x.whole and contOf(b) == x.toCont and contOf(a) ~= x.toCont then return wordsOf(y) .. " is across the sea: " .. wordsOf(x) .. " comes first." end
     if needs(y, x.key) then return wordsOf(x) .. " has to be done before " .. wordsOf(y) .. "." end
     return nil
 end
@@ -136,7 +136,7 @@ function PM.Refuses()
     if ns.nav.planShared and ns.party:Following() then return "Your party's route is shared: its order is the same for all of you." end
     return nil
 end
-local function skipped(s) return PL.Travels(s.goal) and s.goal.toCont == nil or s.along or ns.spread.IsAlong(s.goal.key) or false end
+local function skipped(s) return PL.Travels(s.goal) and (s.goal.toCont == nil or s.goal.whole) or s.along or ns.spread.IsAlong(s.goal.key) or false end
 -- blocks: the route's stops, or its steps one by one. -> where it landed (nil: nothing moved), why no further
 function PM.Move(blocks, from, to)
     local no = PM.Refuses()

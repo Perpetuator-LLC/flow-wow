@@ -1346,7 +1346,7 @@ function N:Collect(gathered, rest)
             else
                 N.zoneWork, N.zoneWorking = nil, nil
             end
-            -- "Finish the selected zones first" (0.35.311): the zones you
+            -- "Finish each zone before leaving it" (0.35.311): the zones you
             -- didn't tick stay on the route, after the ones you did (N:Options).
             if N.ZonesFirstOn() then
                 for _, z in ipairs(summary) do z.later, z.off = z.off, false end
@@ -1380,7 +1380,7 @@ function N:Collect(gathered, rest)
     do
         local okL, keptL, heldL = pcall(ns.leanLog.Hold, shown, picked)
         if okL then shown, leanHeld = keptL, heldL else ns:Log("nav", "lean log: " .. tostring(keptL)) end
-        -- One zone at a time, what you started before new quests ("Finish the selected zones first": FinishZone.lua).
+        -- One zone at a time, what you started before new quests ("Finish each zone before leaving it": FinishZone.lua).
         local okF, keptF, heldF = pcall(ns.finishZone.Hold, shown, present, blockedGoals, picked)
         if okF then
             shown = keptF
@@ -1400,7 +1400,16 @@ function N:Collect(gathered, rest)
     do
         local me = N:PlayerPos()
         if me and me.cont then
-            local okA, keptA, heldA = pcall(N.HoldForAway, shown, function(g) return N.AwayCont(g, me.cont) end, N.AwayWords)
+            -- (26.53.154: not when a crossing to that continent is on the route: then it's done over there, and the one that waits
+            -- for it comes after, in its place on the way: WholeWay.lua.)
+            local over = {}
+            for _, g in ipairs(shown) do if g.toCont ~= nil and tostring(g.key):find("^cross:") then over[g.toCont] = true end end
+            local function awayOf(g)
+                local cont = N.AwayCont(g, me.cont)
+                if cont ~= nil and over[cont] then return nil end
+                return cont
+            end
+            local okA, keptA, heldA = pcall(N.HoldForAway, shown, awayOf, N.AwayWords)
             if okA then
                 shown = keptA
                 for _, g in ipairs(heldA) do blockedGoals[#blockedGoals + 1] = g end
@@ -1515,7 +1524,7 @@ function N:Collect(gathered, rest)
     local before, profsBefore = goals, N.profGoals
     N.profGoals = prof
     goals = quest
-    -- (26.52.39) What a crossing to another continent waits for, judged on these steps (Crossings.lua C.Holds).
+    -- (26.52.39) What comes before a crossing to another continent and what after it, judged on these steps (WholeWay.lua).
     if ns.crossings and ns.crossings.Judge then
         local okX, errX = pcall(ns.crossings.Judge, goals)
         if not okX then ns:Log("nav", "crossings: " .. tostring(errX)) end
@@ -1552,6 +1561,7 @@ function N.PlanAgain(before, profsBefore, quiet)
         and not (ns.roundTrip.on or ns.roundTrip.rows) and not (ns.planJob and ns.planJob.Is("route")) then
         SS.Carry(was, before, goals)
         ns.planJob.Rekey(N.plan, goals)
+        ns.wholeWay.Rows(N.plan, goals)
         N.planVersion = N.planVersion + 1   -- (what's drawn from it is drawn again: a count may have changed)
         N.planKept = true
         return
@@ -2024,13 +2034,16 @@ function N.SetZoneOff(zone, off) N.SetZoneOn(zone, not off) end   -- (its older 
 -- the Flow menu's Zones are the selection either way:
 --   off (default): an unticked zone is left out of the route (0.35.293);
 --   on: an unticked zone stays on it, after the ticked ones are done.
+-- (26.53.154) "Finish each zone before leaving it" since then, and the only setting of its kind: "Finish a zone before leaving it"
+-- and "Finish the area you're in first" said nearly the same (FinishZone.lua carries over what they were).
 -- (26.52.85) N.ZonesFirstSet: your own setting, for its tick; N.ZonesFirstOn: how the route goes now (Focus finishes its own).
 function N.ZonesFirstSet() return ns.db.nav.zonesFirst == true end
 function N.ZonesFirstOn() return ns.routeMode.Ask("zonesFirst") == true or N.ZonesFirstSet() end
 function N.SetZonesFirst(on)
     ns.db.nav.zonesFirst = on and true or false
+    if on then ns.db.nav.zoneFirst = nil end
     N.ByHand()
-    if N.RequestCollect then N.RequestCollect("finish the selected zones first " .. (on and "on" or "off")) end
+    if N.RequestCollect then N.RequestCollect("finish each zone first " .. (on and "on" or "off")) end
 end
 -- The zones ticked: { [zone] = true }. Not picked yet: every zone with
 -- quest steps (the summary), as the route has them.
@@ -2426,6 +2439,7 @@ function N.ZoneLines()
     -- (26.51.21) The zones being worked now, as the Flow Tracker says it.
     if N.ZonesFirstOn() and N.zoneNote then out[#out + 1] = "  now: " .. N.zoneNote end
     for _, l in ipairs(ns.finishZone.Lines()) do out[#out + 1] = l end
+    for _, l in ipairs(ns.wholeWay.Lines()) do out[#out + 1] = l end
     for _, l in ipairs(ns.bankFetch.Lines()) do out[#out + 1] = l end
     for _, c in ipairs(choices) do
         out[#out + 1] = "  " .. (c.on and "[x] " or "[ ] ") .. N.ZoneChoiceText(c)
@@ -2451,7 +2465,7 @@ ns.commands.zones = function(arg)
     end
     if cmd == "first" then
         N.SetZonesFirst(not N.ZonesFirstSet())
-        ns:Print("finish the selected zones first: " .. (N.ZonesFirstSet() and "on (unticked zones come after them)" or "off (unticked zones are left out)"))
+        ns:Print("finish each zone before leaving it: " .. (N.ZonesFirstSet() and "on (what you started counts in any zone)" or "off (the zone you're in first; unticked zones are left out)"))
         return
     end
     if cmd == "off" or cmd == "on" then
@@ -2488,7 +2502,7 @@ function N.UntickSpent()
     zonesChanged(#spent .. " zones done for now unticked")
     return #spent
 end
--- Pure: the row's words and its tooltip. first: "Finish selected zones" is on (then what's in your log in an unticked
+-- Pure: the row's words and its tooltip. first: "Finish each zone" is on (then what's in your log in an unticked
 -- zone stays on the route; else it waits in your log, all but the finished ones: N.ZoneFilter).
 function N.UntickWords(spent, first)
     local names = {}
@@ -2496,7 +2510,7 @@ function N.UntickWords(spent, first)
     local n = #spent
     return n == 1 and "Untick the 1 zone with nothing for you now" or string.format("Untick the %d zones with nothing for you now", n), {
         "Nothing for you now", table.concat(names, ", ") .. ".",
-        "Nothing is lost: quests in your log stay there, and " .. (first and "they stay on your route, after your ticked zones."
+        "Nothing is lost: quests in your log stay there, and " .. (first and "they stay on your route."
             or "finished ones are still handed in on your route. One you haven't finished waits until its zone is ticked again."),
         "Leaving them ticked does no harm either: they don't pull your route, and count again when there's something for you." }
 end
@@ -2514,7 +2528,7 @@ function N.UntickItem()
 end
 -- The Flow menu's entries: a tick a zone (your zones, then the suggested,
 -- then the rest, each with its levels and a tooltip of what it holds), then
--- (under a line) the quick choices. ("Finish the selected zones first" is
+-- (under a line) the quick choices. ("Finish each zone before leaving it" is
 -- under Order.)
 function N.ZoneMenuItems()
     local items = {}
@@ -2527,7 +2541,7 @@ function N.ZoneMenuItems()
     for _, c in ipairs(choices) do
         items[#items + 1] = { text = N.ZoneChoiceText(c), stay = true, checked = N.ZoneOn(c.zone),
             tipLines = N.ZoneChoiceTip(c),
-            tip = first and "Ticked: the route finishes your zones one at a time, and what you started before new quests. Unticked: no new quests from it; your own quests there come after the ticked zones, and while you're in it, first (with its errands)."
+            tip = first and "Ticked: new quests from it are on your route, once what you started is done. Unticked: none are. The quests you started there count either way: the route finishes one zone at a time."
                 or "Ticked: you quest here, and its quests are on your route. Unticked: left out (quests in your log stay there).",
             func = function() N.SetZoneOn(c.zone, not N.ZoneOn(c.zone)) end,
             refresh = function(it) it.checked = N.ZoneOn(c.zone) end }
@@ -6144,8 +6158,8 @@ function N:Options(sel, rests)
             at = function(key) for _, s in ipairs(N.plan or {}) do if s.goal and s.goal.key == key then return s.point end end end })
         if okR then first, by = f, b else ns:Log("nav", "round trip: " .. tostring(f)) end
     end
-    -- (26.52.39) A crossing waits for the steps near you and in your picked zones, unless you picked it or set off
-    -- for it: put on the steps here, and one that waits isn't put first by the rules above (Crossings.lua).
+    -- (26.52.39) A crossing comes after the steps of the zones before it, unless you picked it or set off for it: put on the
+    -- steps here, and one that waits isn't put first by the rules above (Crossings.lua).
     local crossLater, crossHeld
     if ns.crossings and ns.crossings.ForPlan then
         local okX, f, b, l, h = pcall(ns.crossings.ForPlan, goals, sel, first, by, main)
@@ -6266,7 +6280,7 @@ function N:Options(sel, rests)
     local okT, cost
     if sel.rests and ns.transit then okT, cost = true, ns.transit.PlanCost(nil, sel.rests.breathe)   -- (26.53.55: a plan made over frames, PlanJob.lua)
     else okT, cost = pcall(function() return ns.transit and ns.transit.PlanCost() end) end
-    return { first = first, by = by, tour = tour, lead = lead, picks = picks and picks.keys or nil, here = here, away = away, air = (okT and cost) or N.PlanAir(), walk = ns.gates and ns.gates.PlanWalk() or nil,
+    return { first = first, by = by, tour = tour, lead = lead, picks = picks and picks.keys or nil, here = here, away = away, ranks = area and area.ranks or nil, air = (okT and cost) or N.PlanAir(), walk = ns.gates and ns.gates.PlanWalk() or nil,
              port = ns.travelSpells and ns.travelSpells.PlanPort() or nil,
              ride = ns.rides and ns.rides.PlanRide() or nil,
              -- (Trips you've made, and how long they took: Legs.lua.)
@@ -6498,6 +6512,12 @@ function N.NoteRoute(from, ok, made)
     if result and result[1] then pcall(N.NoteFirst, result, from) end
     -- (0.35.927) Did the step first at logout stay first? (LoginPromise.lua: the log, and a broken promise if not.)
     if result and result[1] and not shared and ns.loginPromise then pcall(ns.loginPromise.Weighed, result, from, time()) end
+    -- (26.53.154) And what comes after the crossing, over the sea and back (WholeWay.lua). Last: all of the above is about what
+    -- the planner was asked.
+    if result and not shared then
+        local okW, errW = pcall(ns.wholeWay.Rows, result, goals)
+        if not okW then ns:Log("nav", "the whole way: " .. tostring(errW)) end
+    end
 end
 
 -- (26.53.55) The route's plan as a job (PlanJob.lua). When the world changes under it (a gathering, a pick, anything that
@@ -7902,8 +7922,8 @@ local function showPanel()
     -- The whole trip, in the order Flow plans to do it.
     if N.plan and #N.plan > 1 then
         lines[#lines + 1] = " "
-        lines[#lines + 1] = string.format("|cffffd200Then|r |cff888888(%d steps, about %d yd)|r",
-            #N.plan - 1, N.plan[#N.plan].cum or 0)
+        lines[#lines + 1] = string.format("|cffffd200Then|r |cff888888(%d steps, about %d yd%s)|r",
+            #N.plan - 1, ns.wholeWay.HeadYards(N.plan) or 0, N.plan.tailAt and " to the crossing" or "")
         local labels = N:PlanLabels(N.plan)
         for i, s in ipairs(N.plan) do
             if i > 1 and not s.along then
@@ -10157,23 +10177,12 @@ if ns.settings and ns.settings.AddCheck then
     })
     ns.settings:AddCheck({
         group = "route", topic = "travel.route",
-        label = "Finish the selected zones first",
-        note = "(tick them in the Flow menu, Zones)",
-        tip = "On: the route finishes one of the zones ticked in the Flow menu (Zones) at a time: the one you're in, else the one with the most of your quests to do. "
-            .. "What you started comes before new quests in other zones, and before a boat, zeppelin or hearthstone away. Quests you have in zones you didn't tick come last. "
-            .. "Off (default): a zone you untick there is left out of the route.",
+        label = "Finish each zone before leaving it",
+        note = "(the zone you're in, then the next one)",
+        tip = "On: the route finishes one zone at a time: the one you're in, then the one you can be done with soonest (the way there plus two minutes for each quest of yours in it), on any continent. "
+            .. "What's too hard, or waits for a group, a dungeon or a step elsewhere, doesn't keep you. What you started comes before new quests in other zones, and your quests in zones you didn't tick count too. "
+            .. "Off (default): the zone you're in comes first and the rest is the shortest trip, with only the zones ticked in the Flow menu (Zones).",
         get = function() return N.ZonesFirstSet() end,
         set = function(on) N.SetZonesFirst(on) end,
-    })
-    ns.settings:AddCheck({
-        group = "route", topic = "travel.route",
-        label = "Finish the area you're in first",
-        note = "(steps within 300 yd)",
-        tip = "Off (default): the arrow follows the shortest whole trip. On: the route clears the steps "
-            .. "around you before it sends you the other way, unless going the other way first saves a lot "
-            .. "of walking. Quests to pick up nearby count as part of the area. The step you're already "
-            .. "walking to stays first.",
-        get = function() return ns.db.nav.areaFirst == true end,
-        set = function(on) ns.db.nav.areaFirst = on and true or false; N.ByHand() end,
     })
 end

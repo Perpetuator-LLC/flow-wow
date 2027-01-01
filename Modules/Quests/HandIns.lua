@@ -87,9 +87,9 @@ function H.Done(w)
 end
 H.off = {}
 
--- Pure: a crossing step's words without its count: "Zeppelin to Undercity".
+-- Pure: a crossing step's words without what it's for: "Zeppelin to Undercity".
 function H.CrossingName(text)
-    return (tostring(text or "the crossing"):gsub("%s*%b()%s*$", ""))
+    return (tostring(text or "the crossing"):gsub("%s*%b()%s*$", ""):gsub(", for [^,]*$", ""))
 end
 
 -- Pure: where a finished quest's hand-in stands. i = {

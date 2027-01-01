@@ -65,7 +65,7 @@ for _, p in ipairs({ "The Flow key", "Fishing on the self button", "After a figh
     "A first rotation for your class" }) do general(p, KEY) end
 local ROUTE = "how the route is planned: the arrow, Flow Tracker, the map and Flow Router all follow it"
 for _, p in ipairs({ "Lead me from group to group", "Do everything in an area", "Offer a quicker way", "Take a quicker way",
-    "Start an escort", "Learn how long my trips", "Finish the selected zones", "Finish the area", "Pick up quests done",
+    "Start an escort", "Learn how long my trips", "Finish each zone before leaving it", "Pick up quests done",
     "Plan a visit to each group", "Ring your next step's flight master", "Say when you're in a zone",
     "Hold hard and elite quests", "Accept everything my party", "Pick the only line" }) do general(p, ROUTE) end
 local ITEMS = "every item tooltip and every bag, not one window"

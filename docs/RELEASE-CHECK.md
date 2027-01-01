@@ -27,7 +27,14 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.153; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.154; unchecked)
+- [ ] (26.53.154) With quests on both continents and "Finish each zone before leaving it" on (Flow menu, Order), `/reload` and open the Flow Router, then `/flow plan`. **See:** every step you can do, on both sides of the sea, in one list: the zone you're in, then zone by zone, and a row for each trip over, "Zeppelin to Undercity" or "Hearthstone to ...", with the steps over there after it. No "47 steps wait". The hearthstone is there once at most. **(unchecked)**
+- [ ] (26.53.154) Do the steps of the zone you're in. **See:** the arrow stays in the zone until nothing of yours can be done there, whatever is ready over the sea; an errand or a step you put first goes through, and the route comes back. Then the next zone is the one the Flow Router had said. **(unchecked)**
+- [ ] (26.53.154) Cross by the route's zeppelin, boat or hearthstone. **See:** the route stays on that side and goes on with the zone the crossing was for; it doesn't send you straight back. "--- broken promises" has nothing new of theme "crossing" or "zone". **(unchecked)**
+- [ ] (26.53.154) Point at a hand-in in another zone than its quest was in. **See:** "It's handed in in ...: after the rest of ..., one trip with 2 others there." With a flight master there you haven't got: a step to learn it beside the hand-in. **(unchecked)**
+- [ ] (26.53.154) With a quest's things in your bank that are needed over the sea. **See:** the step to take them out stands after the crossing, at a bank on the way there, and before the steps that need them. **(unchecked)**
+- [ ] (26.53.154) Flow menu, Order, and Flow Settings, Finding your way. **See:** one row, "Finish each zone before leaving it", ticked if "Finish the selected zones first" or "Finish the area you're in first" was; neither of those any more. Untick it: the whole way is still listed, in the route's usual order. **(unchecked)**
+- [ ] (26.53.154) After a zone is done, `/reload` and the diagnostics. **See:** in "--- zones", "the whole way: ... > ... > ..." and a line with the time: "finishing B after A (nothing of yours left there): ...". "--- pauses" and "--- turns" no worse than before; in a dungeon nothing planned. `tools\route-check.ps1`: no quest "over the sea" without a step. **(unchecked)**
 - [ ] (26.53.153) `/reload`, `/flow frames`. **See:** no dark square anywhere. In the third column: a yellow 40, a gold dragon over 42, a silver star over 39, a silver dragon over 43, a skull, a raid mark left of a dragon, crossed swords with 3/10 and the (o), a quiet bag with 2/6, all of them together, one casting at low health with a thin light line on its bar, and a big one with its words in the bars. You can tell elite, rare and rare elite apart at a glance, in 4, 3, 2 too. **(unchecked)**
 - [ ] (26.53.153) Click each Level, Gap, Size, Picture and Numbers, then "Bigger for elites and bosses" and Casting. **See:** every sample changes at once, nothing cut off or over something else. Still: a round picture with the dragon round it, the head inside the ring, the dragon looking away from the bars. Moving: square, with the dragon beside it. **(unchecked)**
 - [ ] (26.53.153) Outdoors, with a quest to kill and one to loot. **See:** the sign and your count on each mob they want, the (o) only on those of the step you're on; the count goes up as you kill, and the sign goes when it's full. An enemy with a buff of its own shows it left of the signs, not under them. With "Use these nameplates" off: the (o) over the plate with the skull or diamond and the count beside it. **(unchecked)**
@@ -175,7 +182,7 @@ master. Parts 1 to 4 are the ones that must pass.
 - [ ] (26.53.98) With Flow Cooking open, choose an aim in the box under it, then look at Cooking's button in `/flow professions`; choose another there. **See:** each says what the other was told, at once; the box looks as it did before this version. **(unchecked)**
 - [ ] (26.53.98) `/flow professions`. **See:** "aim" over the crafts and the secondary ones, the buttons' words fit ("Pace, buy"), and nothing says "as I go". A craft that was on "Level it fast" says "Cap, buy". **(unchecked)**
 - [ ] (26.53.98) First Aid on "Keep pace with my level" with the buying tick on, behind your level. **See:** what's to buy reaches your level's skill and no further; "Push to the cap": all the way. **(unchecked)**
-- [ ] (26.53.97) Tick "Finish the area you're in first" and walk to a step 1000 yards off, past quests to pick up. **See:** the arrow stays on that step all the way; once it's done, the quests around you come first. **(unchecked)**
+- [ ] (26.53.97) Tick "Finish each zone before leaving it" and walk to a step 1000 yards off, past quests to pick up. **See:** the arrow stays on that step all the way; once it's done, the quests around you come first. **(unchecked)**
 - [ ] (26.53.97) After an evening's play, `/reload` and the diagnostics. **See:** each change of first step has a line "keep-first rule: ..."; no way "from" and "to" the same place; "--- broken promises" has nothing of theme "other". **(unchecked)**
 - [ ] (26.53.96) Focus on Fishing (or tick it in Professions mode) and open its step's card. **See:** "Best to level", "Best catch" and "Also to level", each with how far and why; the arrow leads to the first (after the training step, if that's nearer). No Shiny Bauble step when the card says nothing should get away. **(unchecked)**
 - [ ] (26.53.96) The Fishing tab at the top of the Flow Router. **See:** the same places above the zone's fish. Click another one. **See:** its name turns green and the Fishing step goes there; click it again: back. Stop professions mode. **See:** they're gone. **(unchecked)**
@@ -986,7 +993,7 @@ master. Parts 1 to 4 are the ones that must pass.
 - [ ] (26.52.40) `/reload` and read the diagnostics. **See:** "--- hearthstone" lists up to three inns with their numbers and why
   there's a step or not; no new "perf" line naming the hearth step.
 - [ ] (26.52.39) In a city with steps nearby and others across the sea, `/reload` and look at Flow Router. **See:** the steps
-  near you and in your picked zones first, then the flight or walk to the boat, then the boat. Point at the crossing step:
+  of the zone you're in first, then the flight or walk to the boat, then the boat, when the next zone is over there (26.53.154). Point at the crossing step:
   its card says which steps it waits for, or why it goes first.
 - [ ] (26.52.39) Press ^ on the crossing step. **See:** it's first at once. Undo it: last again. Then set off for the boat
   with nothing near you left. **See:** it stays first all the way, also after a `/reload`.
@@ -1155,7 +1162,7 @@ master. Parts 1 to 4 are the ones that must pass.
   line about quests to drop either; with 10 or fewer, "Your quest log is nearly full (3 free). N unfinished quests you
   could drop: ..." with each one's reason (an elite one: "elite, until level 43"), none of them a finished one. Click
   the line: Flow Quest Log opens on the list.
-- [ ] (26.52.13) Finish a quest in a zone you then untick (with "finish the selected zones first" off), or a low-level
+- [ ] (26.52.13) Finish a quest in a zone you then untick (with "Finish each zone before leaving it" off), or a low-level
   one far away on this continent. **See:** its "Turn in" step stays on the route.
 - [ ] (26.52.12) With your hearthstone ready and set to an inn far off, stand near a flight master with your next step
   a flight away, where "hearthstone, then fly" is quickest (Splintertree Post, hearth Freewind Post, a turn-in at
@@ -1323,7 +1330,7 @@ master. Parts 1 to 4 are the ones that must pass.
   the druids' ride, never "the arrow: straight to the step". With the hearthstone on cooldown and no flight that
   saves enough, walk: **See:** the arrow points at the way into Stonetalon, not over the mountains; "--- broken
   promises" has no new record.
-- [ ] (26.51.21) With "Finish the selected zones first" on and a few zones picked, one of them with nothing at your
+- [ ] (26.51.21) With "Finish each zone before leaving it" on and a few zones picked, one of them with nothing at your
   level (a zone far above you, or a city), look at the Flow Tracker's zone line, then `/flow zones`. **See:** the line
   names only the zones you're working ("Finishing Desolace, Thousand Needles, The Barrens and 1 more first"), never
   "your 9 zones"; `/flow zones` shows the done one as "[x] Ashenvale ...: done for now, 12 above your level", still

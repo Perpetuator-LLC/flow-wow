@@ -78,7 +78,7 @@ function TP.Kept(prefix, me)
     if not w or w.key:sub(1, #prefix) ~= prefix then return nil end
     local target
     for _, e in ipairs(N.plan or {}) do
-        if e.goal and e.goal.key == w.forKey then target = e break end
+        if e.goal and e.goal.key == w.forKey and not e.tail then target = e break end
     end
     local hidden = ns.db.nav.hidden and ns.db.nav.hidden[w.key]
     local why = TP.Over(w, { choice = choiceNow(), hidden = hidden, me = me, onRoute = target ~= nil and target.point ~= nil })

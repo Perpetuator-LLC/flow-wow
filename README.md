@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **One route over both continents** (26.53.154, not checked in game yet): a zeppelin, boat or hearthstone is travel that costs time, and nothing more. The route finishes the zone you're in, then goes to the one you can be done
+  with soonest, on either side of the sea, and the Flow Router shows the whole way in order. One setting, "Finish each zone before leaving it", where there were three.
 - **Nameplates that say what you want of a mob** (26.53.153, not checked in game yet): at the left the level as a plain number, the game's own dragon for an elite or silver star for a rare one, its raid mark, and a small sign to kill, loot,
   talk to or use it, with your count and Flow's (o) when it's for the step you're on. A big size with the words in the bars, for all or for elites and bosses, and a thin line where Execute starts to work. `/flow frames` has every choice.
 - **Your quests by zone, or one plain list** (26.53.152, not checked in game yet): the tick By zone at the top of Flow Quest Log. On: each zone a block of its own shade, and a bracket round each continent. Off: one list
@@ -43,8 +45,8 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 - **A quest that can't go on says so** (26.53.130, not checked in game yet): with "Only this quest" on a quest that waits, one step stays on top of the arrow, the Flow Router and the Flow Tracker:
   "Needs 40 Mageweave Cloth, you have 9: gather them, or buy them at the auction house", at the nearest auctioneer. Your usual route comes back only when you press x back.
 - **A vendor or the auction house, with the way counted** (26.53.129, not checked in game yet): Flow no longer sends you across a continent to save 2 silver on a recipe. Each thing your professions need is one step, where it costs least in all, and its tooltip says the other place and price.
-- **"Finish the selected zones first" finishes them** (26.53.126, not checked in game yet): one zone at a time, and what you started before new quests elsewhere or a trip
-  over the sea. The Flow Router says how many quests are left there and what comes next, and a line in chat says how many you leave behind.
+- **A zone at a time** (26.53.126, not checked in game yet): with "Finish each zone before leaving it" on, one zone is finished at a time, and what you started before new quests
+  elsewhere. The Flow Router says how many quests are left there and what comes next, and a line in chat says how many you leave behind.
 - **Only this quest** (26.53.125, not checked in game yet): one click makes a quest your whole route, with what must be done first for it, and says where to go. Right-click it in Flow Quest Log
   or on any of its steps, or use the button on Flow Quest Line, Flow Plan's search or the game's own quest text. "x back" under the Flow Tracker brings your route back as it was.
 - **Flow Copy says when it's copied** (26.53.120, not checked in game yet): "Selected. Press Ctrl+C.", then "Copied: 42 lines", or that the keyboard has left the
@@ -273,9 +275,8 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 - **Hearthstone suggestions** (26.52.40, not checked in game yet): Flow works out which inn saves you the most travelling for
   the steps ahead of you, and says so on the boat's or zeppelin's step ("Set your hearthstone in Booty Bay when you get
   there") or with a step when you're there. One tick in the route menu turns it off.
-- **Your area before the boat** (26.52.39, not checked in game yet): a zeppelin, boat or cast to another continent waits for
-  the steps near you and in the zones you picked to finish first, and quests given close by for dungeons over there are
-  taken before you go. The crossing's details say why it's first or last.
+- **Dungeon quests before the boat** (26.52.39, not checked in game yet): quests given close by for dungeons over the sea are
+  taken before you go. (What else comes before a crossing is the order of the zones since 26.53.154.)
 - **Dungeon quests over several wings** (26.52.39, not checked in game yet) show under each wing, with what's there.
 - **Your quests by where you do them next** (26.52.37, not checked in game yet): Flow Quest Log puts each quest under the
   continent and zone of its next step, not where you took it, with a count on each heading ("Undercity: 3 (2 to hand in,
@@ -329,7 +330,7 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
   step (Buy, Buy 2, Pay), greyed with its reason when it can't. Flow keeps a log of what it did there
   (`/flow buylog`, the diagnostics), and a loop or a stale row goes on its problems list by itself.
 - **Picked zones that are done for now drop off the line of zones** (26.51.21, not checked in game yet): with
-  "Finish the selected zones first" on, the Flow Router names the zone being finished and what comes next ("Finishing Desolace: 4 quests to go, then
+  "Finish each zone before leaving it" on, the Flow Router names the zone being finished and what comes next ("Finishing Desolace: 4 quests to go, then
   Thousand Needles": one at a time since 26.53.126). A picked zone with nothing left at your level is marked "done for now" in
   the Zones list and keeps its tick; it comes back by itself when there's a quest there for your level again.
 - **Click-cast macros kept up to date** (26.51.20, not checked in game yet): Flow makes one character macro per heal,
@@ -779,7 +780,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   profession arrow (profession steps on a route of their own, behind the main arrow; as a faint needle, a
   small arrow beside the main one, or, 0.35.975 and not checked in game yet, a violet see-through echo of the
   main arrow: `/flow nav profarrow echo`), and
-  "Finish the area you're in first". Profession plans use what's in your bags and bank and smelt
+  "Finish each zone before leaving it". Profession plans use what's in your bags and bank and smelt
   ore into bars. A step that needs something first goes after the
   step that provides it ("after Bear Form"), or waits with the reason: training Demoralizing
   Roar and Maul comes after the class quest that teaches Bear Form. A quest that needs you to
@@ -1057,8 +1058,9 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   it's set to; its tooltip names the place.
 - **Quest journal**: Flow notes every quest you take and hand in and every level, with the time, the
   place and what the route had as its next step then. `/flow journal` shows it. It stays on your computer.
-- **Crossing to another continent**: while steps of yours wait across the sea, the route gets a step
-  at the zeppelin tower or dock that gets you there by the shortest trip (`/flow crossings`).
+- **Crossing to another continent**: steps across the sea are on the route in their place, and each trip over is a step
+  at the zeppelin tower or dock that gets you there by the shortest trip (`/flow crossings`). It comes when the next zone to do is
+  over there: nothing waits only because it's on the other continent (26.53.154, not checked in game yet).
 - **Flights on the route**: when flying gets you to your next step quicker, the walk to the flight master
   is a step of its own ("Fly from Freewind Post to Thunder Bluff"): a dot on the flight master, the arrow
   and the world map take you there, and the Flow Tracker and Flow Router list it. It leaves the route once

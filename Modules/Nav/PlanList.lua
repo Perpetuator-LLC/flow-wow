@@ -81,7 +81,7 @@ function PL.Words(stop)
     return table.concat(parts, ", ")
 end
 
--- The first step after stop i that has to wait for something in it: a dungeon for its quest, a crossing for all of this side.
+-- The first step after stop i that has to wait for something in it: a dungeon for its quest, a crossing for the zones before it.
 -- (A quest's own hand-in after its work says nothing new.)
 function PL.NeededFor(stops, i)
     local here, ids = {}, {}
@@ -115,7 +115,9 @@ function PL.Why(stops, i, o)
     if yours then words = yours == "own" and "In your own order." or "You put it first."
     else
         local g = PL.NeededFor(stops, i)
-        if g and PL.Travels(g) then
+        -- (A crossing comes after the zones before it: which zone is being finished says more.)
+        if g and PL.Travels(g) and o.finish and st.place == o.finish.place then words = o.finish.words
+        elseif g and PL.Travels(g) then
             words = "Before you leave" .. (o.sea and o.sea(g) and (" for " .. o.sea(g)) or "") .. "."
         elseif g then words = "Needed first for: " .. tostring(g.text or g.title or g.key) .. "."
         elseif o.finish and st.place == o.finish.place then words = o.finish.words

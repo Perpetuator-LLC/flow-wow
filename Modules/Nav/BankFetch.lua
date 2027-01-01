@@ -85,11 +85,13 @@ function BF.NeededAt(plan, key)
 end
 
 -- Pure: where it goes. plan: { { goal, point } } without it; me: where you stand; o = { far(a, b) -> yards, first (the step
--- asked to go first), picks ({ [key] = true }: your own), kept (it was the first step until now), rest }
+-- asked to go first), picks ({ [key] = true }: your own), kept (it was the first step until now), rest,
+-- lands(point) -> where a step there puts you down }
 -- -> the place in the plan it goes before, the bank, the yards it costs there; or nil
 function BF.Place(plan, goal, me, o)
     local need = BF.NeededAt(plan, goal.key)
     if not need then return nil end
+    local from = o.lands or from
     local low = 1
     for i = 1, need - 1 do
         local g = plan[i].goal

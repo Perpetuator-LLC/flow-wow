@@ -160,11 +160,11 @@ ns:Register("test", "crossings: a cast is weighed by the way on from where it la
     t:eq(on.how, "ride", "with the druids' flight, the way on from Moonglade is the ride")
     t:eq(on.yards, 3900, "at its cost")
     t:eq(C.ThenWords(on, T.OnwardWords), "the druids' flight to Thunder Bluff, then fly Thunder Bluff to Orgrimmar", "in words, with the flight on")
-    t:eq(C.CastText(casts[2], 1, "Kalimdor", C.ThenWords(on, T.OnwardWords)),
-        "Cast Teleport: Moonglade, then the druids' flight to Thunder Bluff, then fly Thunder Bluff to Orgrimmar (1 step waits in Kalimdor)", "the step says what it counts on")
+    t:eq(C.CastText(casts[2], "Durotar", C.ThenWords(on, T.OnwardWords)),
+        "Cast Teleport: Moonglade, then the druids' flight to Thunder Bluff, then fly Thunder Bluff to Orgrimmar, for Durotar", "the step says what it counts on")
     on.ride.onFrom, on.ride.onTo = nil, nil
-    t:eq(C.CastText(casts[2], 1, "Kalimdor", C.ThenWords(on, T.OnwardWords)),
-        "Cast Teleport: Moonglade, then the druids' flight to Thunder Bluff (1 step waits in Kalimdor)", "a step in Thunder Bluff: the ride alone")
+    t:eq(C.CastText(casts[2], "Durotar", C.ThenWords(on, T.OnwardWords)),
+        "Cast Teleport: Moonglade, then the druids' flight to Thunder Bluff, for Durotar", "a step in Thunder Bluff: the ride alone")
     -- Even so the hearthstone wins here: 2,300 yd on against 3,900.
     local function onward2(land, to) return C.Onward(land, to, nil, air, ride) end
     t:eq(C.BestCast(casts, 1, { step }, onward2).cast.kind, "hearth", "the hearthstone still wins: a flight from the inn beats the ride and a flight")
@@ -172,10 +172,10 @@ ns:Register("test", "crossings: a cast is weighed by the way on from where it la
     t:eq(C.BestCast({ casts[2] }, 1, { step }, onward2).yards, C.CAST_YARDS + 3900, "the teleport alone: the cast and its ride")
     -- The words of the other ways on.
     t:eq(C.ThenWords(best.on, T.OnwardWords), "fly Freewind Post to Orgrimmar", "a flight on")
-    t:eq(C.CastText(casts[1], 1, "Kalimdor", C.ThenWords(best.on, T.OnwardWords)), "Hearthstone to Freewind Post, then fly Freewind Post to Orgrimmar (1 step waits in Kalimdor)", "the hearthstone's step")
+    t:eq(C.CastText(casts[1], "Durotar", C.ThenWords(best.on, T.OnwardWords)), "Hearthstone to Freewind Post, then fly Freewind Post to Orgrimmar, for Durotar", "the hearthstone's step")
     t:eq(C.ThenWords({ how = "foot", yards = 6230 }), "6200 yd on foot", "a long walk on is said")
     t:eq(C.ThenWords({ how = "foot", yards = 200 }), nil, "a short one isn't")
-    t:eq(C.CastText(casts[1], 2, "Kalimdor"), "Hearthstone to Freewind Post (2 steps wait in Kalimdor)", "no way on given: as before")
+    t:eq(C.CastText(casts[1]), "Hearthstone to Freewind Post", "no way on given, no zone known")
     t:eq(T.OnwardWords("@spell:Teleport: Moonglade", ORG), nil, "a way that starts with a cast has no flight words")
     t:eq(T.OnwardWords(FW, FW), nil, "nor one flight master alone")
     -- Leg by leg, each flight with why it counts.

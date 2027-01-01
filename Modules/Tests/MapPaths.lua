@@ -1946,21 +1946,6 @@ ns:Register("test", "prices: the diagnostics say where the history is", function
     t:ok(line:find("the latest for", 1, true) ~= nil and line:find("history", 1, true) ~= nil, line)
 end)
 
-ns:Register("test", "crossings: the zeppelin home comes first only when your hearthstone brings you back to this continent", function(t)
-    local C = ns.crossings
-    t:ok(C.HearthBackPure(true, 0, 0), "ready, set on this continent: the way back is a cast")
-    t:ok(not C.HearthBackPure(true, 1, 0), "ready but set in Kalimdor, you in the Eastern Kingdoms: no way back (Tirisfal, Freewind Post)")
-    t:ok(not C.HearthBackPure(false, 0, 0), "not ready: no way back")
-    t:ok(not C.HearthBackPure(true, nil, 0), "its inn not known: not counted on")
-    t:eq(C.Weight(100, false), C.W_NEAR, "close, no way back: not first by weight")
-    t:eq(C.Weight(100, true), C.W_NOW, "close, a way back: first")
-    t:eq(type(C.HearthBack(0)), "boolean", "your own hearthstone is read")
-    -- What's left here (what a crossing waits for of it: Tests/CrossingHolds.lua).
-    local keys = C.HereKeys({ { key = "1:done", points = { {} } }, { key = "cross:1", points = { {} } }, { key = "2:done", points = { {} }, optional = true } },
-        function() return nil end)
-    t:eq(table.concat(keys, ","), "1:done", "the steps here, not the crossing itself or an optional one")
-end)
-
 ns:Register("test", "zones: in a zone you didn't tick, your own quests' steps and errands are done while you're there; new quests aren't", function(t)
     local N = ns.nav
     local zoneOf = function(map) return map end

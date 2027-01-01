@@ -5,7 +5,7 @@
 -- A druid of 40 in the Undercity had 20 spells to train. Flow's own verdict (TrainTrip.lua) was "a trip, 1 min out of
 -- your way": Teleport: Moonglade there, the hearthstone back. The route never said so. The trainer stands on the other
 -- continent, so the planner left the step off as "across the sea", and the only step that could lead there was the
--- crossing to Kalimdor: a move to the other continent, which waits for everything on this side (Crossings.lua C.Holds).
+-- crossing to Kalimdor: a move to the other continent, which comes when its turn comes (WholeWay.lua).
 --
 -- A step whose source says it's worth a round trip carries goal.roundTrip:
 --     { by, backBy = "hearth" | a travel spell's name | nil (a zeppelin or boat),   -- what the verdict counted on

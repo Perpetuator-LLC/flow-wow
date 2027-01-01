@@ -80,22 +80,32 @@ function FP.TooFar(fm, here, reach)
     local d = math.sqrt((fm.wx - here.wx) ^ 2 + (fm.wy - here.wy) ^ 2)
     return d > (reach or FP.REACH) and math.floor(d + 0.5) or nil
 end
-function FP.Goals(list, talked, known, here)
+-- stops: where you hand a quest in on this trip ({ cont, wx, wy }): a flight master within FP.HERE of one is learned in the same stop,
+-- however far off it is now (26.53.154: "a quest that leads out of a zone").
+function FP.AtStop(fm, stops)
+    for _, s in ipairs(stops or {}) do
+        if fm.wx and s.wx and s.cont == fm.cont and (fm.wx - s.wx) ^ 2 + (fm.wy - s.wy) ^ 2 <= FP.HERE ^ 2 then return true end
+    end
+    return false
+end
+function FP.Goals(list, talked, known, here, stops)
     local out, seen = {}, {}
     FP.tooFar = {}   -- ("Bagruk 5210 yd": the diagnostics' flight line)
     for _, fm in ipairs(list or {}) do
         if fm.name and not seen[fm.name] and not FP.Learned(fm, talked, known) then
             seen[fm.name] = true
-            local far = FP.TooFar(fm, here)
+            local stop = FP.AtStop(fm, stops)
+            local far = not stop and FP.TooFar(fm, here)
             if far then FP.tooFar[#FP.tooFar + 1] = string.format("%s %d yd", fm.name, far) end
-            local close = not far and FP.IsHere(fm, here)
+            local close = stop or not far and FP.IsHere(fm, here)
             if not far then
                 out[#out + 1] = {
                     key = "flightpath:" .. fm.name, kind = "flight", optional = (not close) or nil, weight = close and 0.8 or 1,
                     urgentYards = FP.URGENT,   -- (0.35.624: within reach, it's your next step: "it's not suggesting I get the flight path first")
                     npcs = { fm.name }, points = { { map = fm.map, x = fm.x, y = fm.y } },
                     title = "Flight path", text = "Learn the flight path: " .. fm.name,
-                    because = "You don't have this flight path yet, and it's near you.",
+                    because = stop and not FP.IsHere(fm, here) and "You don't have this flight path yet, and you hand a quest in beside it."
+                        or "You don't have this flight path yet, and it's near you.",
                     details = { "You don't have this flight path yet. Talk to " .. fm.name .. " once: it's free, and later trips through here are shorter for it.",
                                 "Only on the route while it's close to the way you're going anyway." },
                 }
@@ -118,6 +128,15 @@ function FP.NotRides(list, isRide)
     return out
 end
 
+-- Where the finished quests on your route are handed in.
+function FP.Stops()
+    local out = {}
+    for _, g in ipairs(ns.nav and ns.nav:Goals() or {}) do
+        if g.finished and g.key:find(":done$") then for _, pt in ipairs(g.points or {}) do if pt.wx then out[#out + 1] = pt end end end
+    end
+    return out
+end
+
 local cache = { at = 0, goals = nil }
 ns:Register("navGoal", "flightpath", {
     collect = function()
@@ -130,7 +149,7 @@ ns:Register("navGoal", "flightpath", {
         -- (Without the druids' own flyers in Moonglade: FP.NotRides.)
         list = FP.NotRides(list, function(name) return ns:Get("ride", name) ~= nil end)
         cache.list = list   -- (FP.Lines)
-        cache.at, cache.goals = now, FP.Goals(list, ns.db.flightTalked, ns.db.flights, ns.nav and ns.nav:PlayerPos() or nil)
+        cache.at, cache.goals = now, FP.Goals(list, ns.db.flightTalked, ns.db.flights, ns.nav and ns.nav:PlayerPos() or nil, FP.Stops())
         return cache.goals
     end,
 })

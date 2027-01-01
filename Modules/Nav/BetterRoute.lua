@@ -112,11 +112,8 @@ function BR.Burn(state, left)
     return nil
 end
 
--- Pure: the yards a plan covers (its last step's running total).
-function BR.Length(plan)
-    local last = plan and plan[#plan]
-    return last and tonumber(last.cum) or nil
-end
+-- Pure: the yards a plan covers, up to its crossing: what comes after that is in both alike (WholeWay.lua).
+function BR.Length(plan) return ns.wholeWay.HeadYards(plan) end
 
 -- Pure: the saving a new offer needs after one that saved `best` was answered.
 function BR.Better(best)

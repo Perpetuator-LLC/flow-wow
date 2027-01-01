@@ -1174,11 +1174,10 @@ function Menu:RouteItemsRaw()
     -- (26.52.85) Focus: one tick, and Flow picks what's worth doing (FocusMode.lua). At the top: it's the shortest answer.
     for i, it in ipairs(safe(ns.focusMode and ns.focusMode.Rows)) do table.insert(order, i, it) end
     order[#order + 1] =
-        -- (0.35.311: was "Finish the area you're in first", which stays in
-        -- Flow Settings. The zones to finish are ticked under Zones below.)
-        { text = "Finish selected zones", checked = nav.ZonesFirstSet(),
-          tip = "On: the route finishes one of the zones ticked under Zones (below) at a time, and the quests you started before new ones elsewhere; quests in your log in other zones come after them. Off: an unticked zone is left out of the route. Either way Flow never offers a quest to pick up in a zone you haven't ticked. "
-            .. "A ticked zone with nothing at your level doesn't hold you or pull you there: it's done for now, and counts again when it has a quest you can do.",
+        -- (26.53.154: one setting, the same words as in Flow Settings. Which zones' new quests are on the route is ticked under Zones.)
+        { text = "Finish each zone before leaving it", checked = nav.ZonesFirstSet(),
+          tip = "On: one zone at a time: the one you're in, then the one you can be done with soonest, on any continent. What you started comes before new quests elsewhere, in a ticked zone or not; what's too hard for now doesn't keep you. "
+            .. "Off: the zone you're in comes first, then the shortest trip, and an unticked zone is left out. Either way Flow never offers a quest to pick up in a zone you haven't ticked.",
           func = function() nav.SetZonesFirst(not nav.ZonesFirstSet()) end }
     -- (26.52.49) What you want to do, as a few stops (PlanView.lua).
     for _, it in ipairs(safe(ns.planView and ns.planView.MenuItems)) do order[#order + 1] = it end

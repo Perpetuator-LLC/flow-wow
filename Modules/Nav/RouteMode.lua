@@ -26,7 +26,7 @@
 --     yourRuns = true,              -- the dungeon runs are yours: "Why it's here" says so
 --     zonesFirst = true,            -- its zones are finished first, other zones' quests aren't cut (N.ZonesFirstOn)
 --     area = fn(steps, me, near) -> { here, away, words, note },   -- what holds you where you are (N:Options)
---     stays = fn(step) -> bool,     -- a crossing never leaves this one behind (Crossings.lua C.Holds)
+--     stays = fn(step) -> bool,     -- a crossing never leaves this one behind (WholeWay.lua)
 --     keeps = fn(step) -> bool,     -- a quest to pick up that stays although its zone isn't one of the mode's
 --     parked = fn(quest) -> why it's off your route, true when nothing needs it (Flow Quest Log),
 --     customAdded = fn(),           -- you added to your custom route: the mode lets it lead

@@ -116,12 +116,12 @@ end)
 ns:Register("test", "writs: a delivery nothing can be done for holds no crossing", function(t)
     local a, b = sealed()
     local _, list = pass(t, { items = { a, b, writ(YETI) }, price = { [ITEM[YETI]] = 220000 } })
-    local C = ns.crossings
+    local WW, here = ns.wholeWay, 987651
     local function holds(steps)
+        local leg = WW.Assign(steps, { { cont = here, zones = {} }, { cont = 987650, zones = {} } }, { me = { cont = here, wx = 0, wy = 0 },
+            contOf = function() return nil end, zoneOf = function() return nil end, stays = function() return false end })
         local out = {}
-        local h = C.Holds({ key = "cross:0", waits = 3, points = { { cont = 987651, wx = 10, wy = 0 } } }, steps,
-            { me = { cont = 987651, wx = 0, wy = 0 }, awayOf = function() return nil end, picked = function() return false end, way = function() return 10 end })
-        for _, k in ipairs(h.keys) do out[k] = true end
+        for k, i in pairs(leg) do out[k] = i == 1 end
         return out
     end
     local before, after = holds(goals()), holds((route(list)))

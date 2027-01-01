@@ -1701,7 +1701,11 @@ local function awayStops()
     local p = ns.nav:PlayerPos()
     if not (p and ns.dungeons and ns.dungeons.AwayGoals) then return {} end
     local ok, away = pcall(ns.dungeons.AwayGoals, ns.dungeons, ns.nav:Goals(), p.cont)
-    return ok and away or {}
+    -- (26.53.154: not the ones the route has behind its crossing: WholeWay.lua.)
+    local on, out = {}, {}
+    for _, s in ipairs(ns.nav.plan or {}) do on[s.goal.key] = true end
+    for _, a in ipairs(ok and away or {}) do if not on[a.goal.key] then out[#out + 1] = a end end
+    return out
 end
 M._awayStops = awayStops   -- (tests)
 
@@ -3038,9 +3042,9 @@ local function updateList(rest)
     -- (26.53.5) Things that drop rarely from everything around: one step for all of them, after the route's (RareDrops.lua).
     local rare = ns.rareDrops.OnWay()
     local wayList = ns.onYourWay.List(plan, ns.rareDrops.OnWay(true))   -- (26.53.37: the groups found here; one elsewhere stays after the steps)
-    local title = string.format("%s: %d steps, about %d yd%s%s",
+    local title = string.format("%s: %d steps, about %d yd%s%s%s",
         following and "Party route" or modeTitle or (profsOnly and ("|cff" .. ns.theme.profPointer.hex .. "Professions mode (no quests)|r")) or (ns.xpValue:IsCustom() and ns.theme:ModeText("custom", "Custom route")) or "Your route",
-        (fold and #fold.rows or #plan) + #rare, plan[#plan] and plan[#plan].cum or 0,
+        (fold and #fold.rows or #plan) + #rare, ns.wholeWay.HeadYards(plan) or 0, plan.tailAt and " to the crossing" or "",
         nBlocked > 0 and string.format("  |cffff7070(%d blocked, listed below)|r", nBlocked) or "",
         (ns.nav.zoneNote and ("  |cff888888" .. ns.nav.zoneNote .. "|r") or "")
             .. ((modeTitle or profsOnly) and ns.focus.State() == "first" and ("  " .. ns.theme:ModeText("custom", "(changed by you)")) or "") .. (modeTitle and "  |cff888888(click: change)|r" or ""))

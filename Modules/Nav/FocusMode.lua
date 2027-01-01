@@ -374,7 +374,7 @@ function FM.Area(goals, me, near)
     if here and not FM.Zones()[area] then r.note = "Finishing " .. tostring(N.ZoneNameOf(area)) .. " first" end
     return r
 end
--- Is a step part of the area being finished? A crossing never leaves one of those behind (Crossings.lua C.Holds).
+-- Is a step part of the area being finished? A crossing never leaves one of those behind (WholeWay.lua).
 function FM.Stays(g)
     local area = FM.AreaZone()
     if not (area and questOf(g.key)) or g.optional then return false end

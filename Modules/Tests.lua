@@ -9086,7 +9086,7 @@ ns:Register("test", "settings: options are grouped by when you use them; WoW's o
     t:eq(S.Home({ label = "Show Questie's tracker" }), "tracker", "Questie's tracker: on Flow Tracker (0.35.1019)")
     t:eq(S.Home({ label = "Show WoW's quest tracker" }), "tracker", "WoW's quest tracker: on Flow Tracker")
     t:ok(inGroup("Flow buttons on WoW's windows", "screen"), "Flow's buttons on WoW's windows: On your screen")
-    t:ok(inGroup("Finish the area you're in first", "route"), "the area-first tick: Finding your way")
+    t:ok(inGroup("Finish each zone before leaving it", "route"), "finishing a zone: Finding your way")
     t:eq(S.Home({ label = "Self button beside Flow's icon" }), "buttons", "the self button: on Flow Buttons")
     t:eq(S.Home({ label = "Flow Look watches for the mob your step names" }), "look", "Flow Look's step tick: on Flow Look")
     with(S, "extraChecks", { { label = "x", group = "nowhere" }, { label = "y" } }, function()
@@ -9156,7 +9156,7 @@ ns:Register("test", "settings: filed by subject, the other way to read the page"
     end
     t:ok(not trailAdded, "the clean trail: a built-in row of The map and minimap, not added a second time")
     t:ok(not inPlace("Show Questie's tracker", "general.windows"), "Questie's tracker: on its window")
-    t:ok(inPlace("Finish the area you're in first", "travel.route"), "the area-first tick: The way there")
+    t:ok(inPlace("Finish each zone before leaving it", "travel.route"), "finishing a zone: The way there")
     t:ok(inPlace("Restart WoW's sound when your speakers change", "advanced"), "the sound restart: Advanced and Diagnostics")
     t:eq(S.Home({ label = "Make money at the auction house (experimental)" }), "auctions", "the auction helper: on Flow Auctions")
     with(S, "extraChecks", { { label = "x", group = "nowhere" }, { label = "y" } }, function()
@@ -19661,8 +19661,8 @@ ns:Register("test", "crossings: the zeppelin or boat that makes the trip shortes
     t:eq(C.Best(list, me, { { cont = 1, wx = 0, wy = 0 } }), nil, "steps on your own continent need no crossing")
     t:eq(C.Best({}, me, silverpine), nil, "no crossing you can use: none")
 
-    t:eq(C.Text("zeppelin", "Undercity", 3, "the Eastern Kingdoms"), "Zeppelin to Undercity (3 steps wait in the Eastern Kingdoms)", "the step's words")
-    t:eq(C.Text("boat", "Booty Bay", 1, "the Eastern Kingdoms"), "Boat to Booty Bay (1 step waits in the Eastern Kingdoms)", "one step: 'waits'")
+    t:eq(C.Text("zeppelin", "Undercity", "Silverpine Forest"), "Zeppelin to Undercity, for Silverpine Forest", "the step's words")
+    t:eq(C.Text("boat", "Booty Bay"), "Boat to Booty Bay", "no zone known: the ride alone")
     local q = C.QuestsOf({ { key = "5725:done" }, { key = "pickup:30" }, { key = "bank" } })
     t:ok(q[5725] and q[30] and not q.bank, "it carries the quests it's for")
 
@@ -19672,6 +19672,7 @@ ns:Register("test", "crossings: the zeppelin or boat that makes the trip shortes
     t:eq(key, "org-uc", "a continent change by the Undercity zeppelin's tower is that crossing")
     t:ok(ends["org-uc"].a.wx == 1040 and ends["org-uc"].b.wx == 5010, "where you stood is the boarding place; where you appear, the landing")
     t:eq(C.Learn({}, list, { cont = 1, wx = 9000, wy = 9000 }, { cont = 0, wx = 0, wy = 0 }), nil, "far from any boarding place (a hearthstone, a portal): nothing learned")
+    t:eq(C.Learn({}, list, { cont = 1, wx = 1000, wy = 0 }, { cont = 0, wx = 7900, wy = 5000 }), nil, "a spell cast beside the tower lands far from any landing: nothing learned")
     t:eq(C.Learn({}, list, { cont = 1, wx = 1000, wy = 0 }, { cont = 1, wx = 2000, wy = 0 }), nil, "the same continent: no crossing")
 
     -- On a custom route, the crossing a line needs stays.
@@ -19798,13 +19799,8 @@ end)
 -- the crossing comes first when you're beside it with a hearthstone ready.
 -------------------------------------------------------------------------------
 
-ns:Register("test", "crossings: beside the tower with a hearthstone ready, the crossing comes first", function(t)
+ns:Register("test", "crossings: the step for a continent, and whether your hearthstone is ready", function(t)
     local C = ns.crossings
-    t:eq(C.Weight(300, true), C.W_NOW, "close to the boarding place, hearthstone ready: first")
-    t:eq(C.Weight(300, false), C.W_NEAR, "close, no hearthstone for the way back: with the rest, by its distance")
-    t:eq(C.Weight(5000, true), C.WEIGHT, "far from it: after what's left here, as before")
-    t:eq(C.Weight(nil, true), C.WEIGHT, "distance unknown: after what's left here")
-    t:ok(C.W_NOW < 1 and C.W_NEAR >= 1 and C.WEIGHT > C.W_NEAR, "first means worth a detour; later means not")
     t:eq(type(C.HearthReady()), "boolean", "whether your hearthstone is ready is read")
 
     local steps = { { key = "cross:0", toCont = 0, text = "Zeppelin to Undercity" }, { key = "cross:530", toCont = 530 } }
@@ -20238,8 +20234,8 @@ ns:Register("test", "crossings: your hearthstone or a travel spell stands in for
     t:ok(not C.CastWins(4000, 3400), "a longer one doesn't")
     t:ok(C.CastWins(420, nil), "no ride at all: the cast")
     t:ok(not C.CastWins(nil, 3400), "no cast: the ride")
-    t:eq(C.CastText({ kind = "hearth", name = "The Crossroads" }, 95, "Kalimdor"), "Hearthstone to The Crossroads (95 steps wait in Kalimdor)", "the hearthstone step's words")
-    t:eq(C.CastText({ kind = "spell", spell = "Teleport: Moonglade" }, 1, "Kalimdor"), "Cast Teleport: Moonglade (1 step waits in Kalimdor)", "the teleport's")
+    t:eq(C.CastText({ kind = "hearth", name = "The Crossroads" }, "Ashenvale"), "Hearthstone to The Crossroads, for Ashenvale", "the hearthstone step's words")
+    t:eq(C.CastText({ kind = "spell", spell = "Teleport: Moonglade" }, "Felwood"), "Cast Teleport: Moonglade, for Felwood", "the teleport's")
     -- It comes after the steps that have a place here.
     local keys = C.HereKeys({
         { key = "fp:1", points = { {} } }, { key = "30:1", points = { {} }, away = 1 }, { key = "cross:1", points = { {} } },
@@ -24700,7 +24696,6 @@ ns:Register("test", "route: a hand-in across the sea stays planned while its thi
     }
     local best = C.Best(list, { cont = 1, wx = 0, wy = 300 }, { { cont = 0, wx = 1100, wy = 0 } })
     t:eq(best and best.key, "org-uc", "the hand-in in the Undercity: the zeppelin to Undercity")
-    t:eq(C.Weight(300, true), C.W_NOW, "in Orgrimmar with a hearthstone ready: it comes first")
 end)
 
 -------------------------------------------------------------------------------

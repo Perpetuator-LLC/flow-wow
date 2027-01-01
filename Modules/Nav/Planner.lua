@@ -59,7 +59,7 @@ end
 --           `here` step is done
 --   near  = { [key] = true } the area around you (set by P:Plan): the rest
 --           waits until these are done
---   areaFirst = true/false: the area rule on or off (nil: Flow's setting, off unless ticked)
+--   areaFirst = true/false: the area rule on or off (nil: off)
 --   air   = function(a, b) -> yards: the trip from spot a to spot b by
 --           flight (the walks to and from the flight masters plus the
 --           flight, as the yards you'd run in that time), nil if none.
@@ -238,6 +238,13 @@ end
 -- Finish the zone first: an away step may not come while a here step is left.
 local function waits(key, hereLeft)
     return hereLeft and OPT.away and OPT.away[key] and not (OPT.tour and OPT.tour[key]) and key ~= OPT.first and key ~= OPT.after
+end
+
+-- (26.53.154) The zones after this one, in their order (FZ.Ranks): a step waits while one of an earlier zone is left. What you put
+-- first, and a step in none of them, never does.
+local function rankOf(key)
+    if not OPT.ranks or (OPT.here and OPT.here[key]) or key == OPT.first or key == OPT.after or (OPT.tour and OPT.tour[key]) then return nil end
+    return OPT.ranks[key]
 end
 
 -- (0.35.852: the step a travel step asked first leads to is forced too: it comes straight after it.)
@@ -825,6 +832,13 @@ local function valid(order)
         end
         if lastHere > firstAway then return false end
     end
+    if OPT.ranks then
+        local at = 0
+        for _, s in ipairs(order) do
+            local r = rankOf(s.key)
+            if r then if r < at then return false end at = r end
+        end
+    end
     -- The area around you before the rest.
     if OPT.near then
         local lastNear, firstFar = 0, math.huge
@@ -853,6 +867,10 @@ local function greedy(p, stops)
             if OPT.here and OPT.here[s.key] then hereLeft = true end
             if OPT.near and OPT.near[s.key] then nearLeft = true end
         end
+        local zone   -- (OPT.ranks: the earliest zone with a step left)
+        if OPT.ranks then
+            for _, s in ipairs(remaining) do local r = rankOf(s.key); if r and (not zone or r < zone) then zone = r end end
+        end
         local turn   -- (OPT.lead: whose turn it is among what you put first)
         if OPT.lead then
             for _, s in ipairs(remaining) do
@@ -871,6 +889,7 @@ local function greedy(p, stops)
             if not firstLeft and afterLeft and #order > 0 and s.key ~= OPT.after then ready = false end
             if tourLeft and not (OPT.tour[s.key] or s.key == OPT.first or s.key == OPT.after) then ready = false end
             if waits(s.key, hereLeft) then ready = false end   -- this zone first
+            if zone and (rankOf(s.key) or 0) > zone then ready = false end   -- then the next
             if waitsArea(s, nearLeft) then ready = false end   -- this area first
             if ready then
                 local _, bd = nearest(from, s)
@@ -1761,11 +1780,9 @@ local function makePlan(p, goals, opts)
     part(PARTS.area)
     -- Finish this area: if the best trip leaves the area before it's done,
     -- plan one that doesn't, and keep that unless it costs a lot more.
-    local areaFirst = OPT.areaFirst
-    -- Off unless you tick it: the arrow follows the shortest whole trip, not
-    -- whatever is closest (on by default, it sent you to the near steps first).
-    if areaFirst == nil then areaFirst = (ns.db and ns.db.nav and ns.db.nav.areaFirst == true) or false end
-    if areaFirst then
+    -- Off unless asked for: the arrow follows the shortest whole trip, not whatever is closest (on by default, it sent you to the
+    -- near steps first). (26.53.154: its setting is gone; finishing the zone is FinishZone.lua's.)
+    if OPT.areaFirst then
         OPT.near = areaSet(stops)
         if OPT.near and not valid(order) then
             local inArea = build(p, stops)

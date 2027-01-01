@@ -749,16 +749,29 @@ never with why, `L.WHY`), `L.Sum` a zone into `L.by[zone]`, `L.Words` the row, `
 under each ticked zone. A quest over `L.FILED` levels above its zone's top is only filed there. `N.UntickItem` is the row that unticks the
 zones `N.ZoneWork` calls done.
 
-`Modules/Nav/FinishZone.lua` (`ns.finishZone`, 26.53.126) is "Finish the selected zones first" (`N.ZonesFirstSet`), while nothing in `FZ.Own` chooses the
-route (a custom route that only waits, `ns.focus.idle`, doesn't). `FZ.Hold` in `N:Collect`, after LeanLog's: `FZ.Tally` (pure) counts each zone's quests in the
-log with a step that can be done now, `FZ.Choose` picks the one zone being finished (kept per character, `nav.finishing`; the score is quests less way /
-`FZ.QUEST_YARDS`; ticked zones, then the others), and `FZ.HoldNew` takes off the quests to pick up in zones where nothing of yours is under way, as held
-steps with `leanHeld = "zone"` (every exception is in `may` and `FZ.RULES`). `FZ.Area` answers `N:Options` like a route mode's `area` (`FZ.Split`: here, away,
-and what costs little on the way, `FZ.HAND_IN` / `FZ.ON_WAY`). `FZ.Ask` gives `C.Holds` its `ask(goal, spot, yards)`: true holds the crossing, false comes
-after it, nil leaves it to the rules there. `FZ.Under` is what you're on your way to: it stays through all of these. `FZ.After` remembers quests whose steps
-the route's objective drops, so they don't keep a zone open. All costs are `C.OnwardFn`'s. With no zone being finished (`FZ.now` nil: the setting off, or no
-quest of yours to do) the split by all ticked zones (`N.AreaSplit`) stands as before. "--- zones" has the zone, why, what keeps it open, what comes after
-and which quests were held or let on.
+`Modules/Nav/FinishZone.lua` (`ns.finishZone`, 26.53.126) is "Finish each zone before leaving it" (`N.ZonesFirstSet`), while nothing in `FZ.Own` chooses the
+route (a custom route that only waits, `ns.focus.idle`, doesn't). It took the place of three settings in 26.53.154 (`FZ.OneSetting` carries over what they were).
+`FZ.Hold` in `N:Collect`, after LeanLog's: `FZ.Tally` (pure) counts each zone's quests in the log with a step that can be done now (a quest whose last step is in
+another zone counts there), `FZ.Choose` picks the one zone being finished (kept per character, `nav.finishing`): the one you're in, else the one being finished
+already, else the one you can be done with soonest, `FZ.Score`: the way there plus `FZ.QUEST_YARDS` (two minutes) for each quest, ticked or not. Only
+`FZ.STAYS` times as quick takes the place of the one said to come next. `FZ.HoldNew` takes off the quests to pick up in zones where nothing of yours is under
+way, as held steps with `leanHeld = "zone"` (every exception is in `may` and `FZ.RULES`). `FZ.Area` answers `N:Options` like a route mode's `area` (`FZ.Split`:
+here, away, and what costs little on the way, `FZ.HAND_IN` / `FZ.ON_WAY`; `FZ.Ranks`: the zones after it in order, the planner's `OPT.ranks`). `FZ.Under` is
+what you're on your way to: it stays through all of these. `FZ.After` remembers quests whose steps the route's objective drops, so they don't keep a zone open.
+All costs are `C.OnwardFn`'s. With no zone being finished (`FZ.now` nil: the setting off, or no quest of yours to do) the split by all ticked zones
+(`N.AreaSplit`) stands as before. "--- zones" has the zone, why, what keeps it open, what comes after, which quests were held or let on, and the last
+`FZ.CHANGES` changes of zone with what was left behind (`FZ.Changed`).
+
+`Modules/Nav/WholeWay.lua` (`ns.wholeWay`, 26.53.154) is the route past the next crossing. No rule anywhere asks which continent a step is on: a zeppelin, boat,
+hearthstone or flight is a cost (`WW.RIDE`, with the usual wait), and the zone is the only thing finished before leaving. `WW.Order` (from `FZ.Hold`, whatever the
+setting) keeps the order of the zones: `WW.Arrange` makes it with `FZ.Score` and keeps it from one gathering to the next (`nav.finishing.order`), so it doesn't
+turn while you walk. `WW.Legs` cuts it into stays on a continent, `WW.Assign` puts each step in one: its zone's, or for a step outside those zones the leg it
+costs least in. `WW.Judge` (from `C.Judge`) gives the crossing its `hold`: `keys` (the first leg, before it) and `over` (on this side, but in a later leg). The
+planner plans the first leg and the crossing as ever; `WW.Rows` (last in `N.NoteRoute`, and when a kept plan gets new steps) puts the later legs behind it as rows with
+`tail = true`, each further crossing a row of its own (`WW.Row`, `goal.whole`), the hearthstone counted only if it's ready and once. So **`N.plan` may hold steps on other
+continents**: `plan.tailAt` is where they begin, `WW.HeadYards(plan)` the yards of the planner's part. What measures, compares or promises by distance goes by the
+head; what asks "is this step on the route, and where" goes by all of it. `WW.Fetch` puts a quest's bank step (`goal.toHand`) before what needs it over there, by
+`BF.Place`, at a bank on that side; with none known there it stays off, with its reason. "the whole way" in "--- zones" has the order.
 `Modules/Nav/BankFetch.lua` (`ns.bankFetch`, 26.53.137) is the step that takes a quest's things out of the bank (`<quest>:bank`, made in `Goals.lua` with
 `goal.toHand`): its words (`BF.Text`), its place and what a skip of it means. It wraps `P.Plan` (last, after LookAhead): the plan is made without such steps
 (`BF.Take`; one you picked or that's asked for first is a step like any other), then each goes in before the first step that waits for it, at the last place and
@@ -1799,14 +1812,10 @@ quest came is checked (`EP.Check`) and kept for the diagnostics (`EP.Lines`, und
 a zeppelin or boat between two continents. Its `navGoal` gives one step a continent where steps of yours wait
 (`C.Waiting`, `C.Best`: shortest from you to the boarding place plus from the landing to the nearest of them);
 `C.Learn` corrects both ends from a real trip (`ns.db.nav.crossingEnds`).
-**What comes before a crossing** (26.52.39, one rule for a ride and a cast): `C.Judge(goals)` at the end of `N:Collect` asks
-`C.Holds(cross, goals, o)` which steps it waits for: those within `C.HOLD_NEAR` yards of you or in a picked zone, whatever
-their level, and any other whose detour on the way to the boat costs no more than coming back. One that costs more is let go
-(planned after the crossing) when many steps wait over there (`C.MANY`, and `C.MANY_EACH` for each let go), or, outside your
-picked zones, when you stand by the boat with the way back ready or the crossing leads to a picked zone. Never when it lies within `C.HOLD_NEAR` of a
-step that holds, and there and back from that one costs no more than coming back (26.53.138): one place isn't split in two. `C.ForPlan` in
+**What comes before a crossing** (26.53.154; until then `C.Holds` held it for the steps on this side): `C.Judge(goals)` at the end of `N:Collect` asks
+`WholeWay.lua`: the steps of this stay by the order of the zones, never all those on this continent. `C.ForPlan` in
 `N:Options` turns that into `deps` for each plan and undoes it after (`C.Undo`), so a pick counts at once. It holds nothing for
-your own pick, or once you've set off (`C.SetOff`). With "Finish the selected zones first" on, `FinishZone.lua` answers for each quest step first (`o.ask`). A held crossing's flight waits too (`FS.First` isn't asked). The card's line
+your own pick, or once you've set off (`C.SetOff`). `C.Believed` drops a learned end more than `C.OFF` yards from where the crossing is. A held crossing's flight waits too (`FS.First` isn't asked). The card's line
 is `C.WhenWords`. Until then the planner's weight alone held it: that multiplies the way *into* a step, so it said "board from
 where the way is shortest", not "last", and a ready hearthstone took the rest away.
 A crossing whose two ends are on one continent (Grom'gol to Undercity, optional `sec`: the ride and the wait) is never a
@@ -2263,7 +2272,7 @@ Writs fulfilled"): right after the crate steps in N:Collect, `WR.Apply` finds it
 quest: `ns.db.writs.families`, account; one that collects an item is left alone) and judges each writ in your bags, bank and log by its own quest
 (`WR.Judge`, pure): done, too low, or for what it asks "held", "make", "buy" (these can be done), "short", "dear", "none". The objective itself is
 always off the route (`blockedBy`), since the game counts it when a writ's own quest is handed in: "first: read ..." beside a `writ:read:<item>` step
-(after `writ:bank:<item>`), or "no writ you can fulfil: ...". What's blocked is in no crossing's list (`C.Holds` sees only the route's steps).
+(after `writ:bank:<item>`), or "no writ you can fulfil: ...". What's blocked is in no crossing's list (`WW.Judge` sees only the route's steps).
 Cheap is `WR.CHEAP` and `ns.rareDrops.Fits(cost, quest)`. For one in the log, too dear blocks its steps and takes out its `qbuy:` (`WR.Block`), and one
 yours to make gets `writ:make:<quest>:<item>`. None of these steps has a `useItem`: the Flow key opens and reads no writ.
 Since 26.53.139 all of it is left to the player ("left to you: ...", `goal.canPick`) unless `WR.Asked()` has the quest (put first, a custom route, "Only

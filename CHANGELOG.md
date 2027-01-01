@@ -1,5 +1,18 @@
 # Changelog
 
+## 26.53.154
+
+Not checked in game yet:
+
+- **The sea no longer splits your route.** Steps on the other continent are on the route like any other, in their place in the order, each trip over with its own row: the zeppelin, the boat, the hearthstone. Until now they weren't on it at all, only named under "47 steps wait", and everything on your side came first. Now a crossing is travel that costs time, the wait and the ride counted, and nothing more. The Flow Router and Flow Plan show the whole way.
+- **A zone is finished before you leave it.** While something of yours can be done where you are, the route stays there. An errand (full bags, broken gear) or a step you pick still goes through, and the route brings you back. What's too hard for now, or waits for a level, a group or a dungeon, doesn't hold you.
+- **The next zone is the one you can be done with soonest:** the way there plus two minutes for each quest of yours left in it. So a zone with one or two left is cleared as you come by it, and no longer last. On a saved quest log of 41 steps in 11 zones, that's about a quarter less way than before and nearly four zones done in the first hour, where it was none.
+- **A quest that leads out of a zone doesn't keep that zone open.** Its hand-in comes after the rest of the zone, with the others for the same place in one trip, and the step says so. If Flow knows a flight master beside that hand-in that you haven't got, learning the flight path is part of the stop.
+- **The order stays put.** The zones after this one are kept in the order you were shown: one that's done drops out, a new one goes in where it costs the least way, and the next one only changes for one that's much sooner done. It's kept over a `/reload` too.
+- **One setting where there were three:** "Finish each zone before leaving it" (Flow menu, Order; Flow Settings, Finding your way). It takes the place of "Finish the selected zones first", "Finish a zone before leaving it" and "Finish the area you're in first", and is on if you had the first or the last of them on. Your zone ticks say whose new quests come on the route; quests you've started count in any zone.
+- **Fixed: a zeppelin tower or dock could be "learned" on the wrong side of the world,** after a teleport taken just after boarding. Flow no longer believes a place more than 500 yards from where the game has it, and drops such ones it had saved.
+- **For reports:** "--- zones" in the diagnostics has the whole order of zones, and a line each time the zone being finished changes: from, to, what of yours was left there, and why.
+
 ## 26.53.153
 
 Not checked in game yet:

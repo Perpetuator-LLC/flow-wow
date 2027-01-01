@@ -119,9 +119,9 @@ ns:Register("test", "why it's here: quests in your log, in your zones and out of
         local g = { key = MINE .. ":1", provider = "questie", testZone = "The Barrens" }
         t:eq(text(g), "It's in The Barrens, one of your zones. It's a quest in your log.", "in your zones")
         g.testZone = "Hillsbrad Foothills"
-        has(t, text(g), "Hillsbrad Foothills isn't one of your zones. It's a quest in your log: \"Finish the selected zones first\"", "the setting that keeps it")
+        has(t, text(g), "Hillsbrad Foothills isn't one of your zones. It's a quest in your log: with \"Finish each zone before leaving it\" on", "the setting that keeps it")
         with(ns.crossings, "last", { { key = "cross:1", toCont = 1, hold = { keys = { g.key } } } }, function()
-            has(t, text(g), "Flow finishes what's here before you cross to Kalimdor.", "a crossing waits for it")
+            has(t, text(g), "its turn comes before you cross to Kalimdor.", "a crossing comes after it")
         end)
         g.testZone = "Undercity"
         t:eq(text(g), "It's a quest in your log.", "a city: no zones to be outside of")
@@ -163,8 +163,8 @@ ns:Register("test", "why it's here: errands say what set them off; a way there n
         end)
         t:eq(#W.Of({ key = "flight:Nowhere", before = "gone" }), 0, "the step it was for is gone: no reason made up")
     end)
-    t:eq(ns.crossings.Because(1, 1), "1 step of your route waits in Kalimdor.", "a crossing: one step")
-    t:eq(ns.crossings.Because(3, 0), "3 steps of your route wait in the Eastern Kingdoms.", "three")
+    t:eq(ns.crossings.Because(nil, 1), "Your route goes on in Kalimdor.", "a crossing: no zone known")
+    t:eq(ns.crossings.Because("Arathi Highlands", 0), "Your route goes on in Arathi Highlands, the Eastern Kingdoms.", "and the zone it's for")
     local SP = ns.skillPlan
     t:eq(SP.Because({ target = 75 }, "Cooking", 40), "It's for your Cooking: 75 is right for your level (you have 40).", "a profession for your level")
     t:eq(SP.Because({ target = 125, quest = "Test Dish" }, "Cooking", 40), "Your quest Test Dish asks for Cooking 125.", "for a quest")

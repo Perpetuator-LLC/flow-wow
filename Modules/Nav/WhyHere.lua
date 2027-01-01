@@ -144,10 +144,10 @@ function W.Reasons(f)
         if f.finished then
             add("log", outside and "The quest is done: a finished one is handed in whatever zones you picked." or "The quest is done and ready to hand in.")
         elseif outside and f.cross then
-            add("log", string.format("It's a quest in your log: Flow finishes what's here before you cross to %s.", f.cross))
+            add("log", string.format("It's a quest in your log, and its turn comes before you cross to %s.", f.cross))
         elseif outside and f.zonesFirst then
-            add("log", "It's a quest in your log: \"Finish the selected zones first\" keeps those for after your zones.",
-                "untick \"Finish the selected zones first\" in Flow Router, Zones")
+            add("log", "It's a quest in your log: with \"Finish each zone before leaving it\" on, those count in any zone.",
+                "untick \"Finish each zone before leaving it\" in the Flow menu, Order")
         else
             add("log", "It's a quest in your log.")
         end

@@ -119,9 +119,10 @@ list to walk through.
 
 ## The route and the arrow
 
+- **26.53.154** One route over both continents: the zone you're in is finished, then the one you can be done with soonest, a zeppelin, boat or hearthstone counted as travel and nothing more; the whole way is listed in order (not checked in game yet). *Flow menu, Order: "Finish each zone before leaving it"; the Flow Router; `/flow zones`*
 - **26.53.151** After a login or a `/reload` the arrow comes as soon as your first step is known, with nothing playing over it; until then a line says what Flow waits for (not checked in game yet). *Just happens*
 - **26.53.137** A quest's things come out of the bank at the last bank on the way to where they're needed; the step says why and for whom, and once skipped nothing asks again (not checked in game yet). *Right-click the quest in Flow Quest Log: "Take its things out of the bank again"*
-- **26.53.126** "Finish the selected zones first" does one zone at a time, what you started before new quests, and says how many are left and what comes next; a line in chat when you leave quests behind (not checked in game yet). *Flow menu, Order: "Finish selected zones"; Zones to tick them; `/flow zones`*
+- **26.53.126** "Finish each zone before leaving it" (its name since 26.53.154) does one zone at a time, what you started before new quests, and says how many are left and what comes next; a line in chat when you leave quests behind (not checked in game yet). *Flow menu, Order; Zones to tick them; `/flow zones`*
 - **26.53.112** "Skip this step" in place of three "hide" entries, with a pull-out: Until cleared, For 30 minutes, For 2 levels (not checked in game yet). *Right-click a step (map, Flow Router, Flow Tracker, the arrow)*
 - **26.53.95** Under "On your way" a left click opens a menu with your custom route first, Ctrl to set it; "Open it" is on the right click (not checked in game yet). *Click a row under "On your way" in the Flow Router or the Flow Tracker*
 - **26.53.91** At a step the arrow says what to do and with whom: "Talk to Nerrist", "Open the mailbox", "At the fire: cook it here", in place of "You're here" (not checked in game yet). *Just happens, at the step.*
@@ -179,7 +180,7 @@ list to walk through.
 - **26.52.41** By a boat or zeppelin, the route plans from the other side only once it has left with you aboard (not checked in game yet). *Just happens*
 - **26.52.40** Hearthstone suggestions: the inn that saves you the most travelling over the steps ahead, on the crossing's details when it's across the sea and as a step when you're there; a tick of its own (not checked in game yet). *The route menu; Flow Settings, Finding your way; `/flow hearth on|off`*
 - **26.52.50** A city you've walked into is a walk by your own trails, not a flight; a flight step goes once walking is as quick (not checked in game yet). *Just happens*
-- **26.52.39** A zeppelin, boat or cast to another continent, and the flight to it, waits for the steps near you and in your picked zones; one far step doesn't hold up a boat many steps wait for; its details say why (not checked in game yet). *Just happens; the crossing step's card*
+- **26.52.39** The details of a zeppelin, boat or cast to another continent say why it comes when it does (by the order of the zones since 26.53.154) (not checked in game yet). *Just happens; the crossing step's card*
 - **26.52.39** Quests for dungeons across the sea that are given close by are steps before you cross; those further off are named on the crossing (not checked in game yet). *Just happens; the crossing step's card*
 - **26.51.28** A craft step whose materials lie in your bank gets "Bank: take out ..." before it (Flow Banker's Withdraw, "Not here: use another"), and says where they are; Well Fed food (Get my XP bonuses) is on the route only when the trip is worth the buff, about 315 yd a dish (not checked in game yet). *The route; Flow Router; `/flow diag` "--- craft bank"*
 - **26.51.21** A picked zone with nothing left at your level is "done for now": it leaves the Flow Router's "Finishing ... first" line (the zones you're working, by name, at most three) and is marked in the Zones list; its tick stays and it comes back by itself; all done: the next suggested zone (not checked in game). *Flow Router, Route, Zones; `/flow zones`*
@@ -233,7 +234,7 @@ list to walk through.
 - **0.35.157** What the route includes: current, new and low-level quests, trainers, profession steps, repair and selling, repeatables, the bank, flight paths, crossings, battlegrounds. *The route menu; `/flow nav include all|none|<kind> on|off`*
 - **0.35.133** A repair step, and a warning before your gear wears out. *Flow Setup: "Warn early when gear wears out"*
 - **0.35.126** Steps near you first. *`/flow nearfirst on|off`*
-- **0.35.75** Finish a zone before leaving it; the selected zones first (one at a time since 26.53.126); the area you're in first. *Flow Settings, Finding your way*
+- **0.35.75** Finish a zone before leaving it (one setting in place of three since 26.53.154). *Flow Settings, Finding your way*
 - **0.35.60** A custom route: pick the steps yourself, add a quest line or a dungeon run. *Right-click a step; `/flow focus`, `/flow focus clear`*
 - **0.35.50** The nearest repair, vendor, flight master, inn, bank, auction house or mailbox. *`/flow way repair|vendor|flight|inn|bank|auction|mail`*
 - **26.52.65** Saving for your mount: 100g with the first mount in it (your riding trainer's own price once you've opened its window), what's left, and the zone that paid you best this week (not checked in game). *Flow Improvements, from 5 levels before riding*
@@ -764,7 +765,7 @@ Found while indexing; nothing was changed. For the maintainer to decide.
 - **Two switches for the Flow Seller's auto-sell**: in Flow Settings (Loot and selling) and in
   Flow Setup ("Auto-sell junk at vendors", "Auto-sell everything Flow marks to sell"), the same
   saved values, with different suggested states (Settings: off as it comes; Setup suggests on).
-- **Steps near you first**: `/flow nearfirst`, "Finish the area you're in first", "Do everything
+- **Steps near you first**: `/flow nearfirst`, "Do everything
   in an area together" and "Lead me from group to group in a quest's area" each order nearby
   steps by a rule of their own.
 - **Accepting quests**: `/flow accept`, the two ticks on the quest giver's window and two rows

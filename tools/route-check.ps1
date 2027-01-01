@@ -100,6 +100,8 @@ if ($plan.Count -eq 0) { Write-Output "Flow has no route right now: nothing to c
 $cont = $you.cont
 $nodes = New-Object System.Collections.ArrayList
 foreach ($s in ($plan | Select-Object -First $Stops)) {
+    # (26.53.154) Behind the crossing: the whole way over the sea and back. Compared here: up to the crossing.
+    if ($s.tail) { continue }
     if ($s.cont -ne $cont -or $null -eq (Num $s.wx)) { continue }
     $g = $goals[$s.key]
     # (26.52.95) A step spread all over its area is done on the way to the steps with one place (Spread.lua): what's

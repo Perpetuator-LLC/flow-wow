@@ -19,13 +19,14 @@
 --       a = { name = "Orgrimmar", map = uiMapID, x = 50.8, y = 13.6 },
 --       b = { name = "Undercity", map = uiMapID, x = 60.7, y = 58.8 } })
 --
--- While steps of yours wait on another continent, the route gets one step a
--- continent: "Zeppelin to Undercity (3 steps wait in the Eastern Kingdoms)",
--- at the boarding place. Which crossing: the one that makes the trip
--- shortest, from where you stand to the boarding place plus from the landing
--- to the nearest of those steps. It's weighted to come after what's left to
--- do here; on a custom route whose line continues across the sea it's the
--- step the arrow leads to. Route includes has a tick for it.
+-- While steps of yours are on another continent, the route gets one step a
+-- continent: "Zeppelin to Undercity, for Silverpine Forest", at the boarding
+-- place. Which crossing: the one that makes the trip shortest, from where you
+-- stand to the boarding place plus from the landing to the nearest step of the
+-- zone it goes for. When it comes is the order of the zones (WholeWay.lua):
+-- being on the other side is no reason to wait, or to go. On a custom route
+-- whose line continues across the sea it's the step the arrow leads to. Route
+-- includes has a tick for it.
 --
 -- Where the platforms are: the spots below are Classic's, good to within a
 -- few dozen yards, and WoW: Forever may have moved some. So Flow corrects
@@ -38,8 +39,9 @@ local _, ns = ...
 local C = {}
 ns.crossings = C
 
-C.WEIGHT = 2.5       -- after the steps here (the planner: distance x weight)
 C.NEAR = 250         -- yards from a boarding place: a continent change here corrects it
+C.OFF = 500          -- yards a corrected place may lie from the one Flow knows; further, it isn't that tower or dock
+C.RIDE_BACK = 3400   -- yards of running that two rides are worth: the way back for a step left on this side
 C.NAMES = { [0] = "the Eastern Kingdoms", [1] = "Kalimdor" }
 
 -- (The classic map numbers: Durotar 1411, Tirisfal Glades 1420, Stranglethorn
@@ -223,29 +225,6 @@ function C.OnwardLine(on, flyWords, canFly)
     return string.format("%d yd on foot (no flight or ride from there that you can take is quicker)", math.floor(on.yards or 0))
 end
 
--- How early the crossing comes (the planner: distance x weight; under 1 is
--- "worth going out of your way for", over 1 "leave it for later").
--- 0.35.372: "I'm already in Orgrimmar ... once I get over there and turn
--- those in, I can just hearth back to the Crossroads. Why did the router not
--- optimize like that?" Because the crossing was always weighted to come
--- last (2.5), wherever you stood: the planner counted the walk to the tower
--- and nothing of the way back. Now:
---   you're near the boarding place and your hearthstone is ready: first
---   (the way back costs a cast);
---   near it without a hearthstone: with the rest, by its distance;
---   far from it: after what's left here, as before.
--- (0.35.773) "The way back costs a cast" only when your hearthstone is set on THIS continent. Off the
--- Grom'gol zeppelin in Tirisfal, with the Undercity, Silverpine and Tarren Mill still to do and the
--- hearthstone set to Freewind Post in Kalimdor, the zeppelin to Orgrimmar came first: the stone would
--- have left you in Kalimdor, and these steps a zeppelin away again. C.HearthBack.
-C.CLOSE = 800       -- yards to the boarding place that count as "you're there anyway"
-C.W_NOW, C.W_NEAR = 0.5, 1.1
-function C.Weight(yardsToBoard, hearthReady)
-    if not yardsToBoard or yardsToBoard > C.CLOSE then return C.WEIGHT end
-    return hearthReady and C.W_NOW or C.W_NEAR
-end
--- (26.52.39) The weight only prices the way there; what the crossing waits for is C.Holds, below.
-
 -------------------------------------------------------------------------------
 -- A cast in place of the crossing (0.35.379)
 --
@@ -286,13 +265,15 @@ function C.CastWins(castYards, rideYards)
     if not castYards then return false end
     return rideYards == nil or castYards < rideYards
 end
--- Pure: "Hearthstone to The Crossroads (95 steps wait in Kalimdor)".
+-- Pure: what a crossing is for, after its words: "Zeppelin to Undercity, for Silverpine Forest" (nil: no zone known).
+function C.For(text, zone) return zone and zone ~= "" and string.format("%s, for %s", text, tostring(zone)) or text end
+-- Pure: "Hearthstone to The Crossroads, for Ashenvale".
 --   thenWords (0.35.943): the way on from where it lands (C.ThenWords), so you see what Flow counts on:
---   "Cast Teleport: Moonglade, then the druids' flight to Thunder Bluff (1 step waits in Kalimdor)"
-function C.CastText(cast, n, continent, thenWords)
+--   "Cast Teleport: Moonglade, then the druids' flight to Thunder Bluff, for Mulgore"
+function C.CastText(cast, zone, thenWords)
     local how = cast.kind == "hearth" and ("Hearthstone to " .. tostring(cast.name or "your inn")) or ("Cast " .. tostring(cast.spell))
     if thenWords and thenWords ~= "" then how = how .. ", then " .. thenWords end
-    return string.format("%s (%d step%s wait%s in %s)", how, n, n == 1 and "" or "s", n == 1 and "s" or "", tostring(continent or "another continent"))
+    return C.For(how, zone)
 end
 -- Pure: the steps to do first, here: every step with a place on this continent.
 --   awayOf(goal) -> the continent it's on when that isn't yours, else nil
@@ -308,126 +289,15 @@ function C.HereKeys(goals, awayOf)
 end
 
 -------------------------------------------------------------------------------
--- What a crossing waits for (26.52.39)
+-- When a crossing comes
 --
--- "It doesn't seem like we're optimizing our flow or finishing our areas." In Thunder Bluff, with four steps
--- 700 yd away in Mulgore (a zone the player had picked to finish first), the route took the boat from Ratchet
--- first. The hearthstone was ready and set to this continent, and since 0.35.773 only a crossing WITHOUT that
--- way back waited for the steps here; with it there was nothing but C.WEIGHT. And a weight can't say "last":
--- it multiplies the way INTO the step, so it says "board from where the way there is shortest". The flight
--- master to Ratchet is in Thunder Bluff, so going now was cheap, and coming back up from Mulgore first cost
--- that way 2.5 times over. The hearthstone's cast was the only price of coming back for what was left.
---
--- Now a crossing (a ride or a cast) waits for the steps here, whatever your hearthstone does. A step on this
--- continent holds it when
---   it's near you (C.HOLD_NEAR), or in a zone you picked to finish first, whatever its level;
---   or, elsewhere, doing it on the way to the boarding place costs no more than coming back for it.
--- A step further than that is let go, and comes after the crossing, only when
---   many steps wait over there for each one like it (C.MANY, C.MANY_EACH);
---   or, outside your picked zones, you stand by the boarding place with the way back ready (0.35.372), or
---   the crossing is the way to a zone you picked;
---   and it isn't beside one that holds: you're there anyway, so one place isn't split in two (26.53.138).
--- A step that waits for one let go is let go with it. Not while the crossing is your own pick, nor once
+-- 0.35.369 to 26.53.149 it waited for steps because they were on this side: first by a weight, then for every step near you,
+-- in a zone you picked, or cheaper done now than come back for. With a log spread over both continents the route emptied one
+-- of them first, whatever that cost. Since 26.53.154 the order of the zones says what comes before it (WholeWay.lua: step.hold
+-- = { keys = the steps it comes after, far = { [key] = true } those here that come later, farList, over, why }), and that is
+-- put on the steps when a plan is made (N:Options), so a pick counts at once. Not while the crossing is your own pick, nor once
 -- you've set off for it (C.SetOff): the route keeps its promises. The flight to the boat waits with it.
---
--- Judged on the route's own steps once they're all gathered (Nav.lua N:Collect), and put on the steps when a
--- plan is made (N:Options), so a pick counts at once.
 -------------------------------------------------------------------------------
-C.HOLD_NEAR = 1000      -- yards from you, straight: a step here comes before leaving the continent
-C.MANY, C.MANY_EACH = 12, 5   -- steps waiting over there: this many, and this many for each far one here
-C.RIDE_BACK = 3400      -- yards of running that two rides are worth (the way back without your hearthstone)
-C.HOLD_PRICE = 24       -- steps whose way is priced, the furthest first; the rest hold
-
--- Pure: which steps hold a crossing. cross: its step (waits: how many wait over there; waitsPicked: some of them
--- in a picked zone; cast); goals: the route's; o = { me, awayOf(goal), picked(goal), way(a, b) -> yards, inn (your
--- hearthstone's spot when it brings you back here, or nil); ask(goal, spot, yards) -> true: it waits for this one, false:
--- this one comes after, nil: the rule above says (FinishZone.lua) }
--- -> { keys = the steps it waits for, far = { [key] = true } let go, farList = keys, n (steps far of themselves) }
--- Pure: the yards coming back for a step at `at` costs once you've crossed.
-function C.BackYards(cross, board, inn, at, way)
-    if inn and not (cross.cast and cross.cast.kind == "hearth") then return C.CAST_YARDS + way(inn, at) end
-    return C.RIDE_BACK + (board and way(board, at) or 0)
-end
-function C.Holds(cross, goals, o)
-    local me, board = o.me, not cross.cast and cross.points and cross.points[1] or nil
-    local steps, byKey, maybe, far, n = {}, {}, {}, {}, 0
-    local spots = {}   -- where each step here is done
-    for _, key in ipairs(C.HereKeys(goals, o.awayOf)) do byKey[key] = true end
-    for _, g in ipairs(goals or {}) do
-        -- (A travel step is part of the way to another; one that follows you is nowhere to come back to. What's taken out
-        -- of the bank for a hand-in goes with that hand-in: BankFetch.lua.)
-        if byKey[g.key] and not g.before and not g.anywhere and not g.toHand then
-            local at, d
-            for _, pt in ipairs(g.points) do
-                if pt.wx and pt.cont == me.cont then
-                    local yd = dist(me.wx, me.wy, pt.wx, pt.wy)
-                    if not d or yd < d then at, d = pt, yd end
-                end
-            end
-            if at then
-                steps[#steps + 1], spots[g.key] = g, at
-                local say
-                if o.ask then say = o.ask(g, at, d) end
-                if say == false then far[g.key] = true; n = n + 1
-                elseif say == nil and d > C.HOLD_NEAR and not (o.stays and o.stays(g)) then maybe[#maybe + 1] = { g = g, at = at, d = d, picked = o.picked(g) and true or false } end
-            end
-        end
-    end
-    local waiting = cross.waits or 0
-    local many = waiting >= C.MANY
-    local close = board ~= nil and o.inn ~= nil and dist(me.wx, me.wy, board.wx, board.wy) <= C.CLOSE
-    if many or close or cross.waitsPicked then
-        table.sort(maybe, function(a, b) if a.d ~= b.d then return a.d > b.d end return a.g.key < b.g.key end)
-        local toBoard = board and o.way(me, board) or 0
-        local distant = {}
-        for i = 1, math.min(#maybe, C.HOLD_PRICE) do
-            local m = maybe[i]
-            local detour = o.way(me, m.at) + (board and o.way(m.at, board) or 0) - toBoard
-            if detour > C.BackYards(cross, board, o.inn, m.at, o.way) then distant[#distant + 1] = m end
-        end
-        many = many and waiting >= C.MANY_EACH * #distant
-        local go = {}
-        for _, m in ipairs(distant) do
-            if many or (not m.picked and (close or cross.waitsPicked)) then far[m.g.key] = true; go[#go + 1] = m end
-        end
-        -- (26.53.138) Desolace had five quests to pick up before the hearthstone to Grom'gol and three after it, some 11 minutes of
-        -- way back: each was weighed as if you came from here for it alone. From a step you do first anyway, it's there and back.
-        local again = #go > 0
-        while again do
-            again = false
-            for i = #go, 1, -1 do
-                local m, best, by = go[i], C.HOLD_NEAR, nil
-                for _, s in ipairs(steps) do
-                    local d = not far[s.key] and spots[s.key] and dist(spots[s.key].wx, spots[s.key].wy, m.at.wx, m.at.wy)
-                    if d and d <= best then best, by = d, spots[s.key] end
-                end
-                if by and 2 * o.way(by, m.at) <= C.BackYards(cross, board, o.inn, m.at, o.way) then
-                    far[m.g.key] = nil
-                    table.remove(go, i)
-                    again = #go > 0
-                end
-            end
-        end
-        n = n + #go
-    end
-    local changed = n > 0
-    while changed do
-        changed = false
-        for _, g in ipairs(steps) do
-            if not far[g.key] then
-                for _, dep in ipairs(g.deps or {}) do
-                    if far[dep] then far[g.key] = true; changed = true break end
-                end
-            end
-        end
-    end
-    local out = { keys = {}, far = far, farList = {}, n = n }
-    for _, g in ipairs(steps) do
-        local list = far[g.key] and out.farList or out.keys
-        list[#list + 1] = g.key
-    end
-    return out
-end
 
 -- Pure: have you set off for the crossing `key`? first, by: the step N:Options puts first, and why; goals: the
 -- route's; lead: the last plan's first step's key; going: you're under way to it (Beside.lua B.GoingNow).
@@ -444,9 +314,9 @@ function C.SetOff(key, goals, first, by, lead, going)
     return going == true and to(lead)
 end
 
--- Pure: when the crossing comes, for its card. state: "picked" | "off" | "waits"; hold: C.Holds' answer (or nil);
--- textOf(key) -> a step's words; waiting: how many wait over there; continent: in words.
-function C.WhenWords(state, hold, textOf, waiting, continent)
+-- Pure: when the crossing comes, for its card. state: "picked" | "off" | "waits"; hold: WW.Judge's answer (or nil);
+-- textOf(key) -> a step's words.
+function C.WhenWords(state, hold, textOf)
     if state == "picked" then return "You picked it: it's your next step." end
     if state == "off" then return "You've set off for it, so it stays first." end
     local function named(keys)
@@ -458,16 +328,11 @@ function C.WhenWords(state, hold, textOf, waiting, continent)
     local keys, far = hold and hold.keys or {}, hold and hold.farList or {}
     local s
     if #keys > 0 then
-        s = string.format("It waits for %d step%s here first: %s. Its ^ in the Flow Router puts it first.", #keys, #keys == 1 and "" or "s", named(keys))
+        s = string.format("It comes after %d step%s: %s. Its ^ in the Flow Router puts it first.", #keys, #keys == 1 and "" or "s", named(keys))
     else
-        s = #far > 0 and "Nothing near you is left to do first." or "Nothing is left to do here first."
+        s = "Nothing is left to do before it."
     end
-    if #far > 0 and hold.why then
-        s = s .. string.format(" It comes before %s: %s.", named(far), hold.why)
-    elseif #far > 0 then
-        s = s .. string.format(" It comes before %s: going there first is further than coming back for %s, and %d step%s wait%s in %s.",
-            named(far), #far == 1 and "it" or "them", waiting or 0, waiting == 1 and "" or "s", waiting == 1 and "s" or "", tostring(continent or "another continent"))
-    end
+    if #far > 0 then s = s .. string.format(" It comes before %s: %s.", named(far), hold.why or "the route comes back for the rest") end
     return s
 end
 
@@ -497,7 +362,10 @@ function C.Order(goals, off, first)
     local later, held
     for _, x in ipairs(goals or {}) do
         local h = x.hold
-        if type(h) == "table" and x.toCont ~= nil and not off(x.key) then
+        -- (What waits for a step over there can't come before it, whatever you've set off for.)
+        if type(h) == "table" and x.toCont ~= nil and off(x.key) then
+            for _, g in ipairs(goals) do if h.over and h.over[g.key] and g.key ~= first then add(g, { x.key }) end end
+        elseif type(h) == "table" and x.toCont ~= nil then
             if #h.keys > 0 then
                 add(x, h.keys)
                 held = held or {}
@@ -517,48 +385,13 @@ function C.Order(goals, off, first)
     return later, held
 end
 
--- From N:Collect, on the route's steps: what each crossing waits for.
+-- From N:Collect, on the route's steps: what each crossing comes after.
 function C.Judge(goals)
     local N = ns.nav
     local me = N and N.PlayerPos and N:PlayerPos()
+    for _, x in ipairs(goals or {}) do if x.toCont ~= nil then x.hold = nil end end
     if not (me and me.wx and me.cont ~= nil) then return end
-    local on, inn, zones
-    for _, x in ipairs(goals or {}) do
-        if x.toCont ~= nil and type(x.key) == "string" and x.key:find("^cross:") then
-            if not on then
-                on = C.OnwardFn()
-                inn = C.InnHere(me.cont)
-                zones = N.ZonesFirstOn() and N.SelectedZones() or nil
-            end
-            local o = { me = me, inn = inn,
-                awayOf = function(g)
-                    local ok, away = pcall(N.AwayCont, g, me.cont)
-                    if not ok then return true end
-                    return away
-                end,
-                picked = function(g) return C.InZones(g, zones, me.cont) end,
-                stays = function(g) return ns.routeMode.Ask("stays", g) == true end,   -- (26.52.85: Focus's area is done first)
-                way = function(a, b)
-                    local ok, w = pcall(on, a, b)
-                    return ok and type(w) == "table" and tonumber(w.yards) or dist(a.wx, a.wy, b.wx, b.wy)
-                end }
-            local FZ = ns.finishZone   -- ("Finish the selected zones first": new quests don't hold it, started ones by their way)
-            o.ask = FZ.Ask(x, goals, o)
-            x.hold = C.Holds(x, goals, o)
-            x.hold.why = o.ask and FZ.WhyFar() or nil
-        end
-    end
-end
--- Pure but for the map: is a step in one of these zones ({ [zone] = true }), on this continent (nil: any)?
-function C.InZones(goal, zones, cont)
-    if not zones then return false end
-    for _, pt in ipairs(goal.points or {}) do
-        if (cont == nil or pt.cont == nil or pt.cont == cont) and pt.map then
-            local z = ns.nav.ZoneOf(pt.map)
-            if z and zones[z] then return true end
-        end
-    end
-    return false
+    ns.wholeWay.Judge(goals, me)
 end
 
 -- From N:Options, before a plan. sel: a preview's or your choice; first, by: the step put first, and why; main: the
@@ -589,22 +422,21 @@ function C.ForPlan(goals, sel, first, by, main)
                 if not texts then texts = {} for _, g in ipairs(goals) do texts[g.key] = g.text or g.title end end
                 local s = state(x.key)
                 C.offNow[x.key] = s ~= "waits" or nil
-                x.details[x.whenAt] = C.WhenWords(s, x.hold, function(k) return texts[k] end, x.waits, C.NAMES[x.toCont])
+                x.details[x.whenAt] = C.WhenWords(s, x.hold, function(k) return texts[k] end)
             end
         end
     end
     return first, by, later, held
 end
 
--- Why a crossing is on the route, for its card (WhyHere.lua). Pure.
-function C.Because(n, cont)
-    return string.format("%d step%s of your route %s in %s.", n, n == 1 and "" or "s", n == 1 and "waits" or "wait", C.NAMES[cont] or "another continent")
+-- Why a crossing is on the route, for its card (WhyHere.lua). Pure. zone: the one it goes for, or nil
+function C.Because(zone, cont)
+    return string.format("Your route goes on in %s.", zone and (tostring(zone) .. ", " .. (C.NAMES[cont] or "another continent")) or C.NAMES[cont] or "another continent")
 end
--- The step's words: "Zeppelin to Undercity (3 steps wait in the Eastern Kingdoms)".
-function C.Text(how, toName, n, continent)
-    local ride = how == "boat" and "Boat" or "Zeppelin"
-    return string.format("%s to %s (%d step%s wait%s in %s)", ride, tostring(toName), n, n == 1 and "" or "s", n == 1 and "s" or "", tostring(continent or "another continent"))
-end
+-- "Zeppelin to Undercity".
+function C.RideWords(how, toName) return string.format("%s to %s", how == "boat" and "Boat" or "Zeppelin", tostring(toName)) end
+-- The step's words: "Zeppelin to Undercity, for Silverpine Forest".
+function C.Text(how, toName, zone) return C.For(C.RideWords(how, toName), zone) end
 
 -- The quests whose steps wait over there: { [questID] = true } (a custom
 -- route keeps the crossing when one of its lines needs it: Focus.lua).
@@ -632,7 +464,8 @@ function C.Learn(ends, list, before, after, near)
                 -- (Two crossings can share a tower, Orgrimmar's: the one whose
                 -- landing is nearest to where you appeared is the one you took.)
                 local score = d + dist(other.wx, other.wy, after.wx, after.wy)
-                if d <= (near or C.NEAR) and (not bestD or score < bestD) then bestKey, bestSide, bestD = e.key, side, score end
+                -- (And where you appeared is that landing: a teleport cast beside the tower lands you somewhere else altogether.)
+                if d <= (near or C.NEAR) and dist(other.wx, other.wy, after.wx, after.wy) <= C.OFF and (not bestD or score < bestD) then bestKey, bestSide, bestD = e.key, side, score end
             end
         end
     end
@@ -667,6 +500,13 @@ local function world(spot)
     return nil
 end
 
+-- A corrected place, when it can be that tower or dock. (A save had Ratchet's dock and Orgrimmar's tower "corrected" to
+-- Moonglade, from before C.Learn looked at where you appear: the route priced every crossing by a walk from there.)
+function C.Believed(known, default)
+    if not known or not default then return known end
+    if known.cont ~= default.cont or not known.wx or dist(known.wx, known.wy, default.wx, default.wy) > C.OFF then return nil end
+    return known
+end
 function C.List()
     local out = {}
     local faction = UnitFactionGroup and UnitFactionGroup("player") or nil
@@ -675,11 +515,14 @@ function C.List()
         if C.Usable(cr, faction) then
             local l = learned[key] or {}
             -- (0.35.943: each end with its map, for the way on from it: C.Onward. A copy: l.a is saved data.)
-            local function at(known, def)
-                local w = known or world(def)
-                return w and { cont = w.cont, wx = w.wx, wy = w.wy, map = def.map } or nil
+            local function at(side)
+                local def = world(cr[side])
+                local known = C.Believed(l[side], def)
+                if l[side] and not known then l[side] = nil end   -- (not that place: forgotten)
+                local w = known or def
+                return w and { cont = w.cont, wx = w.wx, wy = w.wy, map = cr[side].map } or nil
             end
-            local a, b = at(l.a, cr.a), at(l.b, cr.b)
+            local a, b = at("a"), at("b")
             if a and b then out[#out + 1] = { key = key, cr = cr, a = a, b = b, learned = (l.a or l.b) and true or false } end
         end
     end
@@ -732,6 +575,17 @@ function C.Waiting(me)
         return ok and cont or nil
     end)
 end
+-- Pure: of the steps over there, the ones in the zone the crossing goes for: they decide which crossing (all of them when none is).
+function C.ForZone(e, zone, zoneOf)
+    if not zone then return e end
+    local goals, targets = {}, {}
+    for _, t in ipairs(e.targets) do if t.map and zoneOf(t.map) == zone then targets[#targets + 1] = t end end
+    if #targets == 0 then return e end
+    for _, g in ipairs(e.goals) do
+        for _, pt in ipairs(g.points or {}) do if pt.map and zoneOf(pt.map) == zone then goals[#goals + 1] = g break end end
+    end
+    return { goals = goals, targets = targets }, true
+end
 
 ns:Register("navGoal", "crossing", {
     collect = function()
@@ -754,12 +608,6 @@ ns:Register("navGoal", "crossing", {
             return can, FN.WHY and FN.WHY[why] or why
         end
         local weighed = {}
-        -- (26.52.39) Is any step over there in a zone you picked to finish first? (C.Holds)
-        local zones = N.ZonesFirstOn and N.ZonesFirstOn() and N.SelectedZones() or nil
-        local function picksWait(over, cont)
-            for _, g in ipairs(over) do if C.InZones(g, zones, cont) then return true end end
-            return false
-        end
         -- (26.52.39) Quests for dungeons over there that are given on this side, too far for steps of their own.
         local function seaLine(details, cont)
             local DG = ns.dungeons
@@ -769,6 +617,11 @@ ns:Register("navGoal", "crossing", {
             details[#details + 1] = DG and DG.SeaLine(list, DG.QuestInfo) or nil
         end
         for cont, e in pairs(C.Waiting(me)) do
+            -- (By the zone it goes for. The order of the zones is the last gathering's; when it changes the steps are asked for again: FZ.Hold.)
+            local aim = ns.wholeWay.Target(cont)
+            local near, hit = C.ForZone(e, aim, N.ZoneOf)
+            local zone = hit and N.ZoneNameOf(aim) or nil
+            e = { goals = near.goals, targets = near.targets, all = e.goals }
             local best = C.Best(list, me, e.targets, onward)
             local byCast, tried = C.BestCast(casts, cont, e.targets, onward)
             local won = (byCast and C.CastWins(byCast.yards, best and best.yards)) and byCast or nil
@@ -784,10 +637,10 @@ ns:Register("navGoal", "crossing", {
             end
             if byCast and C.CastWins(byCast.yards, best and best.yards) then
                 -- (0.35.379) Your hearthstone or a travel spell is the shorter way over.
-                local n, ca = #e.goals, byCast.cast
+                local n, ca = #e.all, byCast.cast
                 local key = "cross:" .. tostring(cont)
                 local picked = N.selection and N.selection.first == key
-                local details = ns.handIns.CrossingLines(e.goals, C.NAMES[cont])   -- (26.52.13: the finished quests over there by name)
+                local details = ns.handIns.CrossingLines(e.all, C.NAMES[cont])   -- (26.52.13: the finished quests over there by name)
                 details[#details + 1] = ca.kind == "hearth"
                     and string.format("Your hearthstone is ready and set to %s, about %d yd from the nearest of them.", tostring(ca.name), byCast.near)
                     or string.format("%s lands about %d yd from the nearest of them.", tostring(ca.spell), byCast.near)
@@ -803,19 +656,17 @@ ns:Register("navGoal", "crossing", {
                     land = ca.land,
                     cast = { kind = ca.kind, spell = ca.spell, text = ca.kind == "hearth" and ("Use your hearthstone (" .. tostring(ca.name) .. ")") or ("Cast " .. tostring(ca.spell)) },
                     points = { { cont = me.cont, wx = me.wx, wy = me.wy, map = me.map, x = me.x, y = me.y } },
-                    title = "Crossing", text = C.CastText(ca, n, C.NAMES[cont], C.ThenWords(byCast.on, flyWords)),
-                    whyFor = e.goals[1] and e.goals[1].key, because = C.Because(n, cont),
-                    details = details, whenAt = #details, forQuests = C.QuestsOf(e.goals),
-                    waits = n, waitsPicked = picksWait(e.goals, cont),
+                    title = "Crossing", text = C.CastText(ca, zone, C.ThenWords(byCast.on, flyWords)),
+                    whyFor = e.goals[1] and e.goals[1].key, because = C.Because(zone, cont),
+                    details = details, whenAt = #details, forQuests = C.QuestsOf(e.all),
+                    waits = n, forZone = hit and aim or nil,
                 }
             elseif best then
-                local n = #e.goals
-                local details = ns.handIns.CrossingLines(e.goals, C.NAMES[cont])   -- (26.52.13: the finished quests over there by name)
+                local n = #e.all
+                local details = ns.handIns.CrossingLines(e.all, C.NAMES[cont])   -- (26.52.13: the finished quests over there by name)
                 details[#details + 1] = string.format("Board at %s; it lands at %s. It comes by every few minutes.", tostring(best.from.place or best.from.name), tostring(best.to.place or best.to.name))
                 details[#details + 1] = string.format("From there to %s: %s.", tostring(best.target and best.target.text or "the nearest of them"),
                     C.OnwardLine(best.on, flyWords, canFly))
-                local toBoard = dist(me.wx, me.wy, best.board.wx, best.board.wy)
-                local weight = C.Weight(toBoard, C.HearthBack(me.cont))
                 local key = "cross:" .. tostring(cont)
                 local picked = N.selection and N.selection.first == key
                 details[#details + 1] = C.WhenWords(picked and "picked" or "waits")   -- (said again by each plan: C.ForPlan)
@@ -823,15 +674,15 @@ ns:Register("navGoal", "crossing", {
                 seaLine(details, cont)
                 details[#details + 1] = "The boarding place is corrected from where you actually board."
                 goals[#goals + 1] = {
-                    key = key, kind = "merchant", crossing = best.key, weight = weight, toCont = cont,
-                    whenAt = whenAt, waits = n, waitsPicked = picksWait(e.goals, cont),
+                    key = key, kind = "merchant", crossing = best.key, weight = 1, toCont = cont,
+                    whenAt = whenAt, waits = n, forZone = hit and aim or nil,
                     points = { { cont = best.board.cont, wx = best.board.wx, wy = best.board.wy, map = best.from.map,
                                  x = (C.Share(best.from.x, best.from.y)), y = select(2, C.Share(best.from.x, best.from.y)) } },
                     land = best.land,
-                    title = "Crossing", text = C.Text(best.cr.how, best.to.name, n, C.NAMES[cont]),
+                    title = "Crossing", text = C.Text(best.cr.how, best.to.name, zone),
                     landFor = C.NearestTo(e.goals, best.land),   -- (0.35.775: held first once you land there, C.Tick)
-                    whyFor = C.NearestTo(e.goals, best.land), because = C.Because(n, cont),
-                    details = details, forQuests = C.QuestsOf(e.goals),
+                    whyFor = C.NearestTo(e.goals, best.land), because = C.Because(zone, cont),
+                    details = details, forQuests = C.QuestsOf(e.all),
                 }
             end
         end
@@ -920,19 +771,25 @@ end
 -- another continent) and the travel spells you know that land on one.
 function C.Casts(me)
     local out = {}
-    local H, TS = ns.hearth, ns.travelSpells
+    local H = ns.hearth
     if H and H.BindPoint and C.HearthReady() and ns.api.Count(H.ITEM) > 0 then
         local ok, p, bind = pcall(H.BindPoint, H)
         local land = ok and p and world(p) or nil
         if land then land.map = p.map end   -- (0.35.943: for the way on from it, C.Onward)
         if land and land.cont ~= me.cont then out[#out + 1] = { kind = "hearth", name = bind, land = land } end
     end
-    if TS and TS.Mine then
-        local ok, mine = pcall(TS.Mine)
-        for _, s in ipairs(ok and mine or {}) do
-            local land = world({ map = s.map, x = 0.5, y = 0.5 })
-            if land then land.map = s.map end
-            if land and land.cont ~= me.cont then out[#out + 1] = { kind = "spell", spell = s.name, name = s.name, land = land } end
+    for _, s in ipairs(C.Spells()) do if s.land.cont ~= me.cont then out[#out + 1] = s end end
+    return out
+end
+-- The travel spells you know, with where each lands.
+function C.Spells()
+    local out, TS = {}, ns.travelSpells
+    local ok, mine = pcall(function() return TS and TS.Mine and TS.Mine() end)
+    for _, s in ipairs(ok and mine or {}) do
+        local land = world({ map = s.map, x = 0.5, y = 0.5 })
+        if land then
+            land.map = s.map
+            out[#out + 1] = { kind = "spell", spell = s.name, name = s.name, land = land }
         end
     end
     return out
@@ -951,23 +808,6 @@ function C.HearthReady()
     local ok, left = pcall(H.CooldownLeft, H)
     return ok and left ~= nil and left <= 60
 end
--- (0.35.773) Pure: does your hearthstone bring you back here? ready: C.HearthReady(); bindCont: the continent
--- its inn is on (nil: not known); here: yours.
-function C.HearthBackPure(ready, bindCont, here)
-    return ready == true and bindCont ~= nil and bindCont == here
-end
--- Your hearthstone's spot, when it brings you back here ({ cont, wx, wy, map }), or nil.
-function C.InnHere(here)
-    local H = ns.hearth
-    if not (H and H.BindPoint) then return nil end
-    local ok, p = pcall(H.BindPoint, H)
-    local w = ok and p and world(p) or nil
-    if not C.HearthBackPure(C.HearthReady(), w and w.cont, here) then return nil end
-    w.map = p.map
-    return w
-end
-function C.HearthBack(here) return C.InnHere(here) ~= nil end
-
 -- "Go here next" on a step across the sea (0.35.372: "they just don't even
 -- have points ... if we can make it so that those do, then I can hit go here
 -- next on them, and you can use the gateways to get me there"). The step
@@ -997,7 +837,7 @@ function C.Lead(goal)
     local cont = C.AwayOf(goal)
     local step = cont ~= nil and C.StepFor(cont, C.last) or nil
     if not step then return false end
-    if ns.focus and ns.focus.AddKey then ns.focus.AddKey(goal.key, goal.text or goal.title) end
+    if not goal.whole and ns.focus and ns.focus.AddKey then ns.focus.AddKey(goal.key, goal.text or goal.title) end
     ns.nav:Select(step.key)
     ns:Print(string.format("%s is across the sea: %s is your next step.", tostring(goal.text or goal.title or "That step"), tostring(step.text)))
     return true
@@ -1005,7 +845,7 @@ end
 
 ns:Register("routeKind", "crossings", { order = 66, default = true,
     label = "Crossing to another continent (zeppelins, boats)", short = "crossings",
-    tip = "While steps of yours wait on another continent, a step at the zeppelin tower or the dock that gets you there, after the steps near you and in the zones you picked. "
+    tip = "While steps of yours wait on another continent, a step at the zeppelin tower or the dock that gets you there, when the next zone to finish is over there. "
         .. "Off: those steps are only listed as locked, with how to cross.",
     match = function(g) return g.provider == "crossing" end })
 
@@ -1104,7 +944,7 @@ ns.commands.crossings = function(arg)
 end
 ns:Register("help", "crossings", { order = 38, title = "Crossing to another continent", lines = {
     "While steps of yours wait on another continent, your route gets a step at the zeppelin tower or dock that gets you there, by the crossing that makes the whole trip shortest.",
-    "It waits for the steps near you and in the zones you picked, even with your hearthstone ready for the way back. A step far off on this continent comes after it when going there first is further than coming back and many steps wait over there. The step's card says which, and \"Go here next\" on it goes now.",
+    "It comes when its turn comes: Flow finishes a zone, then goes to the one it can be done with soonest (the way there plus two minutes for each quest of yours), on whichever continent that is. The Flow Router lists the whole way in order, over the sea and back. \"Go here next\" on the crossing goes now.",
     "When your hearthstone (ready, and set over there) or a travel spell such as Teleport: Moonglade gets you nearer your steps than the zeppelin would, the step is that cast: the arrow shows its icon and your Flow key casts it.",
     "Nearer means by the way on from where it lands, as you can really travel it: on foot, by flights the game has shown you, or the druids' flight out of Moonglade. The step says which: \"Cast Teleport: Moonglade, then the druids' flight to Thunder Bluff\".",
     "The boarding places are Classic's and may be a little off: Flow corrects each from where you actually board. /flow crossings lists them. Route includes has a tick for the step.",

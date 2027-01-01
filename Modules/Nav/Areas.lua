@@ -325,6 +325,9 @@ function AR.FoldOf(plan)
     return fold
 end
 
+-- (Its rows were changed after it was made: WholeWay.lua.)
+function AR.Unfold(plan) foldCache[plan] = nil end
+
 -- The steps on the row this step is on in the plan (nil: a row of its own).
 function AR.MembersOf(plan, goal)
     if not (plan and goal) then return nil end

@@ -12,7 +12,7 @@ window where you see all of it and change it. (What it was, and why it was built
   after each other in one place are one **stop** (`PL.Stops`): "2. Desolace  hand in 2, pick up 3". A place the route comes back to
   is there twice. The stop you're on is marked, and its first step is the arrow's. A stop opens to its steps.
 - **Under each stop, one line: why it comes here** (`PL.Why`): you put it first; something later needs it; it has to be done
-  before you leave the continent; your picked zones go first; or it's next on the shortest way. Why a step is on the route at
+  before a crossing; its zone is being finished first; or it's next on the shortest way. Why a step is on the route at
   all is the step's own card, as everywhere (`WhyHere.lua`).
 - **Over the list, whose order it is**, in a few words: "Shortest path", "Your own order", "Custom route: only ...", "Focus: ...",
   "professions mode", "your party's shared route". And the way: "about 25 min of travel", by Flow's own costs, only when each leg is known.
@@ -76,6 +76,38 @@ outside the game with `FZ.Choose` picking each zone:
 Finishing zone by zone is what the player asked for, and it costs way: about a quarter more than going by places here. The replay went to
 Stranglethorn first although Kalimdor's quests were nearer, and back to Kalimdor last. It's a stand-in for the planner, on one log: no save made with that
 version existed yet. Measure again on one before changing anything.
+
+### Which zone next, and the sea as plain travel (26.53.154)
+
+Measured again on two saves, each from four places (where the save stood, Grom'gol, Orgrimmar, the Undercity) with the hearthstone ready or not,
+so 8 starts a case: 31 December with 41 steps in 11 zones, 12 December with 34 steps in 10 zones. Ways by `C.OnwardFn`'s costs in yards of running; a crossing costs
+1,700 yards, its wait in it. Time counts two minutes of work a quest. Each cell: yards / crossings / mean minutes until a zone is done / zones done in the first hour.
+
+| Which zone next | 31 December | 12 December |
+|---|---|---|
+| Most quests less the way, ticked zones first (until now) | 77,827 / 3.4 / 208 / 0.0 | 56,559 / 2.0 / 143 / 1.2 |
+| The same, ticked and unticked alike | 66,271 / 3.0 / 186 / 0.0 | 56,559 / 2.0 / 143 / 1.2 |
+| The nearest | 62,297 / 2.4 / 177 / 0.2 | 58,404 / 1.8 / 141 / 2.0 |
+| The nearest, ticked first | 72,811 / 3.4 / 197 / 0.1 | 58,404 / 1.8 / 141 / 2.0 |
+| One or two quests left first | 64,772 / 2.5 / 106 / 3.6 | 66,146 / 3.2 / 137 / 2.4 |
+| Shortest trip over all zones (every order tried) | 56,234 / 1.6 / 145 / 1.8 | 57,850 / 1.8 / 142 / 1.4 |
+| Soonest done, work by the steps' own ways | 70,596 / 4.0 / 102 / 4.1 | 61,243 / 2.9 / 127 / 3.0 |
+| **Soonest done, two minutes a quest (taken)** | **59,942 / 2.9 / 100 / 3.8** | **58,178 / 1.8 / 141 / 2.0** |
+| Zones done soonest on average (every order tried) | 65,122 / 3.8 / 98 / 3.8 | 57,854 / 2.6 / 125 / 3.1 |
+| Shortest found with no zones at all | 50,585 to 57,156, 1 to 3 crossings | 44,373 to 53,470, 1 to 2 crossings |
+
+- **The rule in one sentence: the zone you can be done with soonest, the way there plus two minutes for each quest of yours left in it.** It clears the zones with
+  one or two left as it comes by them, without a rule of their own, and is within 7% of the shortest trip over all zones.
+- **Your zone ticks don't put a started quest first any more**: that alone cost 11,000 yards on 31 December. They say whose new quests come on the route.
+- **On 12 December it's 3% longer than before** (58,178 for 56,559), and clears two zones in the first hour instead of one.
+- **Finishing zones at all still costs way**: 5% to 31% over the shortest found without them. That's the wish, as above.
+- From where the save of 31 December stood, hearthstone ready: 54,221 yards for 73,793 before. That route had 4 steps, with the rest waiting over the sea.
+- **Played through with the code itself** (each step done, the route made again, both saves, all 16 starts): nothing left over and no going back and forth, 60,770 yards and
+  2.6 crossings on average; what came next wasn't what the route had just said 1.4 times in a whole trip, mostly two hand-ins at one place changing turns.
+- **A third save, from 31 December in the evening** (43 steps, standing in Stranglethorn): played through the same way, 59,693 yards and 3 crossings. It was 80,764 until a quest's things
+  came out of a bank on the side that needs them (`WW.Fetch`): its bank step stood after the steps beside where they're used, a second trip to the Hinterlands.
+- **With the setting off** the same save takes 79,923 yards: the planner's own order goes back and forth between neighbouring zones. Worth a look of its own.
+- What it doesn't know: levels, new quests, how long a kill takes, and the real waits. Measure again on a save made with this version.
 
 ## The versions
 
@@ -167,7 +199,7 @@ As built (26.52.51):
 - **A dungeon with quests of yours left is never called done by Flow**: you may be on your way back in. Done is one click.
 - **Nothing left to do that can be done** for 45 seconds: Flow goes on and says why. Not while you're still on the way there
   over the sea.
-- **"Finish the selected zones first"** and the city rules read the plan's zones as if they were yours.
+- **"Finish the selected zones first"** ("Finish each zone before leaving it" since 26.53.154) and the city rules read the plan's zones as if they were yours.
 - **The errands** go by the custom route's own ticks, not a third set.
 
 As built (26.52.52):
