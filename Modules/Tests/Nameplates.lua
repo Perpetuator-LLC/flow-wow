@@ -386,12 +386,20 @@ ns:Register("test", "nameplates: each sign has a corner of its own, and only the
             local msg = high .. (named and ", the level in the name: " or ": ")
             local P = plan(all, high, named)
             t:eq(P.room, plan({}, high, named).room, msg .. "the same room kept, whatever there is")
-            -- Two by two: (o) upper right, mark upper left, the level lower right, the sign lower left.
-            t:ok(P.mark.x < P.now.x and P.mark.y == P.now.y and P.sign.y < P.mark.y, msg .. "the (o) at the upper right, the mark at the upper left, the sign under them")
-            if named then t:ok(not P.level and P.room == 0 and P.sign.x == P.now.x, msg .. "the sign in the level's place, which is free")
-            else t:ok(P.level.x == P.now.x and P.level.y < P.now.y and P.sign.x == P.mark.x, msg .. "the level at the lower right, the sign at the lower left") end
-            t:ok(P.mark.size == P.now.size and P.sign.size == P.now.size, msg .. "all one size")
-            t:ok(P.now.x + P.now.size / 2 <= 0.01 and P.mark.x + P.mark.size / 2 <= P.now.x - P.now.size / 2 and P.mark.y - P.mark.size / 2 >= P.sign.y + P.sign.size / 2 - 0.01, msg .. "none on another, none on the bars")
+            -- One column beside the bars, the level over the sign; outward of it the (o) above, the mark below (26.53.274).
+            t:ok(P.mark.y < P.now.y and P.mark.x < P.sign.x, msg .. "the (o) above, the mark below, outward of the sign")
+            if named then t:ok(not P.level and P.room == 0 and P.now.x > P.mark.x and P.now.y > P.sign.y, msg .. "the (o) over the sign, where the level would be")
+            else t:ok(P.level.y > P.sign.y and P.now.x < P.sign.x and P.level.x > P.now.x, msg .. "the level over the sign, the (o) outward of it") end
+            t:near(P.sign.x + P.sign.size / 2, 0, 0.01, msg .. "the sign right beside the bars")
+            local on = {}
+            for _, what in ipairs({ "sign", "mark", "now" }) do on[#on + 1] = { what, P[what].x, P[what].y, P[what].size } end
+            for i, one1 in ipairs(on) do
+                t:ok(one1[2] + one1[4] / 2 <= 0.01, msg .. one1[1] .. ": not on the bars")
+                for j = i + 1, #on do
+                    local two = on[j]
+                    t:ok(math.max(math.abs(one1[2] - two[2]), math.abs(one1[3] - two[3])) >= (one1[4] + two[4]) / 2 - 0.01, msg .. one1[1] .. " and " .. two[1] .. ": none on another")
+                end
+            end
             t:near(P.wide, -(P.mark.x - P.mark.size / 2), 0.01, msg .. "and nothing beyond that")
             -- Nothing moves because another comes or goes.
             for _, what in ipairs({ "sign", "mark", "now" }) do
@@ -407,6 +415,20 @@ ns:Register("test", "nameplates: each sign has a corner of its own, and only the
     end
     t:ok(plan({}).far == 0 and plan({ now = true }).far == 0, "an (o) alone: nothing at the right")
     t:eq(plan({ todo = true, line = 9 }).todo.y, 9, "a line of its own, where it's given one")
+    -- As the plates say it: the level on the name's line, up against the bars' start, however wide it is; the sign flush with the health bar's top.
+    for _, high in ipairs({ 25, 38 }) do
+        local tall = high - 11
+        local E = plan({ sign = true, mark = true, now = true, big = true, tall = tall, middle = high - 5, rest = high - 5, letters = 9, number = 7 }, high)
+        t:ok(E.level.y == high - 5 and E.level.size == 9, high .. ": the level on the name's line, in its letters")
+        t:near(E.level.x + 3.5, 0, 0.01, high .. ": right beside the name")
+        t:near(E.sign.y + E.sign.size / 2, tall, 0.01, high .. ": the sign begins where the bars do")
+        t:ok(E.sign.size >= Q.BOX_LEAST and E.sign.size <= math.max(Q.BOX_LEAST, math.min(Q.BOX_MOST, tall)), high .. ": and is as high as they allow")
+        t:ok(E.mark.size > E.now.size and E.mark.y + E.mark.size / 2 <= E.now.y - E.now.size / 2 + 0.01, high .. ": a larger mark under the (o), not on it")
+        local C2 = plan({ sign = true, mark = true, now = true, big = true, tall = tall, middle = high + 1, rest = high - 5, letters = 9, number = 7 }, high)
+        t:ok(C2.level.y == high + 1 and C2.sign.y == E.sign.y and C2.now.y == E.now.y and C2.mark.y == E.mark.y, high .. ": a cast moves the level up with the name, and nothing else")
+        local A2 = plan({ sign = true, mark = true, now = true, big = true, tall = tall, inBar = true }, high, true)
+        t:ok(A2.now.x + A2.now.size / 2 < A2.sign.x - A2.sign.size / 2 and A2.mark.x + A2.mark.size / 2 < A2.now.x - A2.now.size / 2, high .. ": the name in the bar: one beside the other")
+    end
     local flat = plan(all, 12, true)
     t:ok(flat.now.y == 6 and flat.sign.y == 6 and flat.mark.y == 6 and flat.sign.x < flat.now.x and flat.mark.x < flat.sign.x, "a name alone: in one row with it")
     local low, x = plan(all, 22, false, true), -1
@@ -1078,7 +1100,7 @@ ns:Register("test", "nameplates: what holds an enemy stands past the quest signs
             t:ok(p == "LEFT" and on == f.far and to == "RIGHT" and not f.low, "it hangs on the end of Flow's right side")
             local function ends() return select(4, f.left:GetPoint(1)), (select(4, f.far:GetPoint(1))) end
             local l1, r1 = ends()
-            S.Marks(f, { kind = "item", label = "1/5" }, "route")
+            S.Marks(f, { kind = "item", label = "1/5" }, nil)
             local l2, r2 = ends()
             t:ok(r2 > r1 and l2 == l1, "a quest sign comes: it goes outwards, and the left stays")
             S.Square(f, { level = 20, mine = 40, range = 8, class = "normal", mark = 8 })
@@ -1192,6 +1214,35 @@ ns:Register("test", "nameplates: the samples: threat fine, close and lost, your 
         t:ok(not S.Casting(target), "nobody else does")
     end)
     t:ok(not S.Casting(cast), "closed: nothing goes on running")
+end)
+
+ns:Register("test", "nameplates: without a picture the level stands on the name's line and its sign right under it, in every arrangement (26.53.274)", function(t)
+    kept(function(db)
+        db.level, db.numbers = "plain", "all"
+        for _, mode in ipairs(S.MODES) do
+            db.words = mode.key
+            local f = S.New(UIParent)
+            S.Name(f, "Sample enemy")
+            S.Square(f, { level = 42, mine = 40, range = 8, class = "elite", mark = 8 }); S.Marks(f, nil, "route")
+            local q, L = f.square, f.lay
+            local P = q.plan
+            if q.look ~= "name" then
+                -- (q hangs at the bars' foot.)
+                local half = S.Px((f.sized.line or S.NAME), f.k) / 2
+                t:near(P.level.y, L.foot - L.nameY + half, 0.01, mode.label .. ": the level in line with the name")
+                t:near(-(P.level.x) - ns.plateSquare.Wide("42", f.font) / 2, 0, 0.01, mode.label .. ": right beside it")
+                t:ok(P.level.y > P.sign.y and P.now.x < P.sign.x and P.mark.y < P.now.y, mode.label .. ": the sign under it, the (o) and the mark outward")
+                local sign, now = P.sign.y, P.now.y
+                S.Cast(f, { name = "Shadow Bolt", start = GetTime() * 1000, finish = GetTime() * 1000 + 9000 })
+                t:near(q.plan.level.y, f.lay.foot - f.lay.nameY + half, 0.01, mode.label .. ", casting: still in line with the name or the spell")
+                t:ok(q.plan.sign.y == sign and q.plan.now.y == now, mode.label .. ": and the signs where they were")
+                S.CastOver(f)
+            end
+            t:near(P.sign.y + P.sign.size / 2, L.foot, 1, mode.label .. ": the sign beside the bars, from their top")
+            S.all[f] = nil
+            f:Hide()
+        end
+    end)
 end)
 
 ns:Register("test", "nameplates: a raid mark stays as strong as ever on one that's faded, and it's larger than the other signs (26.53.268)", function(t)

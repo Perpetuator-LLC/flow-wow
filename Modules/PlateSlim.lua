@@ -711,6 +711,10 @@ function S.Place(f)
     -- (The signs at the right are in line with the name, over the share of threat; with words in the bars, where that's in its own, in line
     -- with the health bar.)
     local _, again = extra(f, "signs", Q.Set, q, L.side, S.Has(f, "level"), f.low, big and L.foot - L.health / 2 or nil)
+    -- (Where its level stands without a picture: on the name's line, which a cast moves up.)
+    local half = S.Px(size.line or S.NAME, k) / 2
+    local _, moved = extra(f, "signs", Q.Beside, q, L.foot, L.foot - L.nameY + half, not f.all and L.foot + L.edge + S.Px(S.GAP, k) + half, f.font)
+    again = again or moved
     if f.picture then extra(f, "picture", Q.PictureSize, f.picture, L.side, k) end
     if again or f.placedAt ~= L.foot then
         f.placedAt = L.foot

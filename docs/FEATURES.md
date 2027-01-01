@@ -577,6 +577,7 @@ list to walk through.
 
 ## Fights, meters and nameplates
 
+- **26.53.274** On a nameplate without a picture the level stands on the name's line with the elite's, the rare one's or a player's faction sign right under it (not checked in game yet). *By itself, with Flow's nameplates; Level: Plain number or Soft circle*
 - **26.53.269** A nameplate's cast bar: a thin line with the spell in the name's place, or a higher bar with the words in it (not checked in game yet). *`/flow hud nameplates`, Cast bar*
 - **26.53.268** A raid mark on a nameplate stays solid, targeted or not, and is larger than the other signs; the signs round a picture hang mostly outside it (not checked in game yet). *By itself, with Flow's nameplates*
 - **26.53.260** Nameplates with health's numbers in the health bar and the line over it for the level and name alone; cast, threat and combo points as thin lines. First choice for whoever never chose (not checked in game yet). *`/flow hud nameplates`, Words: Health in its bar*

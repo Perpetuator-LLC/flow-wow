@@ -1,5 +1,12 @@
 # Changelog
 
+## 26.53.274
+
+Not checked in game yet:
+
+- **Nameplates without a picture: the level is on the name's line, and one sign right under it, beside the bars:** the elite's dragon, the rare one's star, or a player's Horde or Alliance crest. The (o) stands outward of them, above, and the raid mark under it, each always in the same place. With a picture nothing changes.
+- **More of it in the samples:** an elite with the (o) and a raid mark, a rare one, and a player with both.
+
 ## 26.53.273
 
 Not checked in game yet:

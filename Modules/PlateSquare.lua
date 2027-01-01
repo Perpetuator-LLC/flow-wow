@@ -7,16 +7,19 @@
 -- EACH SIGN HAS A CORNER THAT'S ALWAYS ITS OWN (26.53.253: "we have these northeast, northwest, southeast, southwest locations, and that's where we
 -- should be placing all these, both on the nameplates and on the target"), so the eye learns it, and nothing moves because another comes:
 --
---       mark         (o)         round a picture, or as a block of two by two beside the bars where there's none
---          ( picture )
---       side         level       mirrored (Q.Spot) on a frame with its picture at the right: (o) and level are always next to the bars
+--       mark         (o)         round a picture; mirrored (Q.Spot) on a frame with its picture at the right: (o) and level are always next to
+--          ( picture )           the bars
+--       side         level
+--
+--       (o)    level  The name       without one: one narrow column beside the bars (26.53.274: "the number is on the same line as the name, and the faction
+--       mark   side   ======        symbol is just below"), and outward of it the (o) above, the raid mark below
 --
 --   the level      in the game's own difficulty colours; a skull where the game shows one. On a picture in a small round bubble
 --   (o)            the same (o) as on the map: it's for the step you're on now
 --   the mark       the raid mark
 --   the side       the crest of the Horde or the Alliance, on players
 -- A fifth and more stand between the corners, always in the same order: left, top, bottom, right (Q.MIDDLES). An elite's or a rare one's sign, where no
--- dragon is round the picture, is the first of them; without a picture it has the place of the crest, which no mob has. All are one size (Q.Box).
+-- dragon is round the picture, is the first of them; without a picture it has the place of the crest, which no mob has. All round a picture are one size (Q.Box).
 --
 -- At the right of the bars only what to do: its sign (Flow's own plain ones, SignKill and so on) and how many, brighter for your step.
 -- Only the level's room is always kept. The plate itself never moves, and what comes or goes on one side doesn't shift the other.
@@ -192,7 +195,8 @@ function Q.Spot(what, side, size, mirror, past, square, most)
     return mirror and -x or x, c[2] * far
 end
 -- Where each stands. has: { sign, mark, todo, count (how wide its words are), now, picture (how large one is; nil: none), over (how
--- far its dragon reaches past it), crowned (it's in a dragon), square (the picture is), small (its sign is a crest: a player's side), clear (how far past the bars somebody else's icon reaches at the left: Flow's own stand beyond it), at ({ x, y, mirror }: the picture stands there, a unit frame's), k (pixels in a unit: then picture and bubble stand on whole ones), line (the middle of the row at the right; nil: its top is the plate's) }; high: the plate, from
+-- far its dragon reaches past it), crowned (it's in a dragon), square (the picture is), small (its sign is a crest: a player's side), clear (how far past the bars somebody else's icon reaches at the left: Flow's own stand beyond it), at ({ x, y, mirror }: the picture stands there, a unit frame's), k (pixels in a unit: then picture and bubble stand on whole ones), line (the middle of the row at the right; nil: its top is the plate's), tall (how high the bars are), middle (the
+-- middle of the name's line over their foot), rest (the same while nobody casts), inBar (the name stands in the bar), letters, number (the level's letters, and how wide it is) }; high: the plate, from
 -- the top of the name to the foot of the last bar; named: the level stands in the name; low: one row under the plate.
 -- -> out: [what] = { x, y (the middle, from the foot of the bars at the plate's side: todo and count at its right side, the
 -- rest at its left; low: from the row's left end), size } or false; out.out: how far the signs stand over and under the picture; out.bubble: how large the level's is, or false; out.unit: one of
@@ -271,22 +275,31 @@ function Q.Plan(has, high, named, low, out)
         else picture(Q.Whole(-(past + side) - 0.49 / (k or 1e9), k) + side / 2, side / 2) end
         x = past + side + math.max(over, past)
     else
-        if not named then put(out, "level", -lw / 2, 0.45 * lh, lh) end
-        -- Two by two: what's next to the bars, and what's left of that. One row where there's the height of a name only.
         local size = lw
-        local near, next, up = -size / 2, -(1.5 * size + gap), 1.5 * size - 1
-        local flat = high < 1.6 * size
-        if flat then up = high / 2 end
-        if has.now then put(out, "now", near - (flat and out.room > 0 and lw + gap or 0), up, size) end
-        if has.sign then
-            local at = (named and not (flat and has.now)) and near or next
-            put(out, "sign", at, flat and up or size / 2 - 1, size)
-        end
-        if has.mark then
-            -- (A larger one grows outwards.)
-            local m = larger(size)
-            local more = (m - size) / 2
-            put(out, "mark", (flat and has.sign and out.sign.x - size - gap or next) - more, flat and up or up + more, m)
+        local m = larger(size)
+        if high < 1.6 * size then
+            -- One row where there's the height of a name only. (A larger mark grows outwards.)
+            local near, next, up = -size / 2, -(1.5 * size + gap), high / 2
+            if not named then put(out, "level", -lw / 2, up, lh) end
+            if has.now then put(out, "now", near - (named and 0 or lw + gap), up, size) end
+            if has.sign then put(out, "sign", named and not has.now and near or next, up, size) end
+            if has.mark then put(out, "mark", (has.sign and out.sign.x - size - gap or next) - (m - size) / 2, up, m) end
+        else
+            -- (26.53.274) One narrow column beside the bars: the level on the name's line, up against the bars' start, and right under it one sign, as high as the
+            -- bars allow: an elite's or a rare one's, or a player's side. Outward of it the (o) above and the raid mark below, whether there's a sign or not.
+            -- With the level in the name the (o) has that place over the sign.
+            local tall, line = has.tall or 0.6 * high, has.middle or 0.8 * high
+            local box = Q.Whole(math.max(Q.BOX_LEAST, math.min(Q.BOX_MOST, tall)), k)
+            local col = math.max(lw, box) + gap
+            if not named then put(out, "level", -(has.number or lw) / 2, line, has.letters or lh) end
+            if has.sign then put(out, "sign", -box / 2, Q.Whole(tall - box, k) + box / 2, box) end
+            -- (The mark reaches under the bars a little rather than into the (o).)
+            local up = math.max(has.rest or line, m - 2 + size / 2, named and tall + size / 2 or 0)
+            local nx, mx, my = -(named and 0 or col) - size / 2, -col - m / 2, math.max(m / 2 - 2, math.min(tall / 2, up - (size + m) / 2))
+            -- (The name in the bar: there's no line over it, so they stand side by side.)
+            if has.inBar then nx, up = -col - size / 2, tall - size / 2; mx, my = nx - size / 2 - gap - m / 2, tall / 2 end
+            if has.now then put(out, "now", nx, up, size) end
+            if has.mark then put(out, "mark", mx, my, m) end
         end
     end
     for _, what in ipairs({ "now", "sign", "mark" }) do
@@ -429,7 +442,7 @@ function Q.New(parent)
     q.todo, q.count = texture(q.right, "ARTWORK", 2), words(q.right)
     q.now = {}                                      -- (the (o))
     q.high, q.look, q.low, q.plan, q.has = Q.USUAL, "plain", false, {}, {}
-    q.room, q.wide, q.far, q.line = Q.LEVEL_W, Q.LEVEL_W, 0, false
+    q.room, q.wide, q.far, q.line, q.tall, q.middle, q.rest, q.letters = Q.LEVEL_W, Q.LEVEL_W, 0, false, false, false, false, false
     return q
 end
 -- (26.53.268) The raid mark as strong as ever while what it stands on is faded: "if I don't have them selected, so it's faded, the raid icon should stay solid". It's
@@ -566,7 +579,7 @@ function Q.Put(q, s)
     if s.edge then s.edge:SetVertexColor(Q.Color(tone)) end         -- (also when nothing else changed: the picture may be new)
     local todo, named = s.todo, q.look == "name"
     local sig = table.concat({ text, key or "-", tone, tostring(index), todo and todo.kind or "-", todo and todo.label or "-", todo and tostring(todo.icon) or "-",
-        s.now or "-", s.k or "-", q.high, q.look, q.low and "low" or "-", q.line or "-", s.picture or "-", s.picture and s.over or "-", s.framed and "framed" or "-", s.square and "square" or "-", s.big and "big" or "-", s.clear or "-", s.at and s.at.x or "-", s.at and s.at.y or "-" }, "|")
+        s.now or "-", s.k or "-", q.high, q.look, q.low and "low" or "-", q.line or "-", q.tall or "-", q.middle or "-", q.letters or "-", s.picture or "-", s.picture and s.over or "-", s.framed and "framed" or "-", s.square and "square" or "-", s.big and "big" or "-", s.clear or "-", s.at and s.at.x or "-", s.at and s.at.y or "-" }, "|")
     if not hidden and q.sig == sig then return true end
     q.sig = not hidden and sig or nil
     q.text, q.tone, q.class, q.key, q.index = text, tone, s.class, key, index
@@ -579,6 +592,9 @@ function Q.Put(q, s)
     has.count = label ~= "" and Q.Wide(label, letters) or 0
     has.picture, has.over, has.line, has.crowned, has.square, has.k = s.picture or nil, s.over, q.line or nil, s.framed and true or false, s.square or false, s.k
     has.big = s.big or nil
+    has.tall, has.middle, has.rest, has.letters = q.tall or nil, q.middle or nil, q.rest or nil, q.letters or nil
+    has.inBar = q.tall and not q.rest or nil
+    has.number = q.letters and text ~= "" and (text == "skull" and 11 or Q.Wide(text, q.letters)) or nil
     has.small, has.clear, has.at = key and Q.PICTURES[key].small or false, s.clear, s.at or nil
     Q.Plan(has, q.high, named, q.low, P)
     q.room, q.wide, q.far = P.room, P.wide, P.far
@@ -631,6 +647,12 @@ function Q.Set(q, high, look, low, line)
     low, line = low and true or false, line or false
     if q.high == high and q.look == look and q.low == low and q.line == line then return false end
     q.high, q.look, q.low, q.line, q.sig = high, look, low, line, nil
+    return true
+end
+-- What the column beside the bars goes by (Q.Plan has the words). rest: false, the name is in the bar. -> true: again
+function Q.Beside(q, tall, middle, rest, letters)
+    if q.tall == tall and q.middle == middle and q.rest == rest and q.letters == letters then return false end
+    q.tall, q.middle, q.rest, q.letters, q.sig = tall, middle, rest, letters, nil
     return true
 end
 
