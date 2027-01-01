@@ -24,6 +24,7 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Swim it or ride round?** (26.53.225, not checked in game yet): of two ways you've walked, the arrow takes the one that's quicker for you now. Water counts at the speed you swim, a druid's Aquatic Form too, the rest at your usual speed. Flow learns where the water is as you swim, and the arrow's line says "a swim: 260 yd" when it's a good part of the way.
 - **The numbers stand in the bars of Flow's nameplates** (26.53.223, not checked in game yet): health as `1.24K/2.01K (62%)`, the spell with its seconds, and the threat as "Threat 82%" or, while you tank, "Closest 82%". Everything in the bars, or thin bars with the words above as before, and three sizes of letters: `/flow hud nameplates`, Words.
 - **One window for everything on your screen, Flow HUD** (26.53.219, not checked in game yet): a tab each for your buttons, cooldowns, buffs, unit frames and nameplates, with a sample and every choice for each. `/flow hud` opens it, and so do Flow Edit Mode and a right-click on any of them. "Move them" lets you drag things while it's open.
 - **Only this quest is a custom route, and one menu for every quest** (26.53.214, not checked in game yet): right-click a quest or a step anywhere: Only this quest, Do this first, or Add to my custom route when you have one. "Only" turns everything custom route orange, and x back, under the Flow Tracker, brings back the route you had, an earlier custom route too.
@@ -820,8 +821,8 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   Roar and Maul comes after the class quest that teaches Bear Form. A quest that needs you to
   bring something (a bauble from a lake, half a pendant) gets a "get it first" step where it's
   found; when that's on another continent, the steps that need it wait and say where it is and
-  how to cross. Each trail stretch remembers the quickest you've covered it, so of two known
-  ways the arrow takes the faster; a nearly full trail network thins its straight runs, and a full one forgets its least-walked tracks so it keeps learning.
+  how to cross. Of two ways you've walked the arrow takes the one that's
+  quicker for you now, a swim counted at the speed you swim (26.53.225, not checked in game yet); a nearly full trail network thins its straight runs, and a full one forgets its least-walked tracks so it keeps learning.
 - **Ways between maps**: Flow learns where you cross from one map into another on foot or by
   lift (up Thunder Bluff, through a pass into the next zone). How far it is that way is counted along
   the trails you've walked, where they join it up, and a spot where the map only changes its name, with

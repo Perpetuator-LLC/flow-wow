@@ -27,7 +27,10 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.223; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.225; unchecked)
+- [ ] (26.53.225) Swim 50 yards or more along a way you've walked before, then pick a step back on the other side of the water. **See:** the arrow's line ends in "a swim: ... yd", about what you swam, less as you go. After a `/reload` the diagnostics' "--- paths" says "water ... of ... yd" for that continent and your swimming speed. **(unchecked)**
+- [ ] (26.53.225) On your mount, a step with a swim on the short way and a dry way round you've ridden whole. **See:** the arrow leads round when that's quicker; "--- paths" names both with their times. Mount, dismount, step into the water and out. **See:** it stays with the way you're on. Go the other way for 100 yards. **See:** it takes that. **(unchecked)**
+- [ ] (26.53.225) Ride over a bridge, and as a druid fly over a lake, where you once swam. **See:** in "--- paths" less water after the bridge, the same after the flight. **(unchecked)**
 - [ ] (26.53.223) `/reload`, look at a few enemies, then fight one that casts. **See:** if you never picked a size: the level and name above, `1.24K/2.01K (62%)` in the health bar, the spell and "1.8s" in a bar of its own, all white and easy to read on red, yellow and blue. If you had picked a thin size: the thin bars as before. **(unchecked)**
 - [ ] (26.53.223) `/flow hud nameplates`: click every choice of Words, Letters (or Lines) and Health as, with Casting ticked. **See:** every sample changes at once, no number cut off, nothing over something else; the same on the nameplates around you, and the letters sharp. In Large with a health of six digits the total may go, never the percent. **(unchecked)**
 - [ ] (26.53.223) In a group, not tanking, then tanking, outside and in a dungeon. **See:** "Threat 82%" on what you hit, going up to 100 as it's about to turn; "Closest 60%" while you tank. In a dungeon your own is there; while you tank with more than one other it may be missing. No error; "--- nameplates" has nothing refused, or says why. **(unchecked)**

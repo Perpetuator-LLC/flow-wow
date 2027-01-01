@@ -598,14 +598,15 @@ function P.Lines()
         if type(g) == "table" and g.x then
             local most = 0
             for i = 1, #g.x do most = math.max(most, (g.w and g.w[i]) or 1) end
-            out[#out + 1] = string.format("  continent %s: %d points, %d joins, most walked %dx, %d new since the last tidy%s", tostring(cont), #g.x,
+            out[#out + 1] = string.format("  continent %s: %d points, %d joins, most walked %dx, %d new since the last tidy%s%s", tostring(cont), #g.x,
                 #P.Joins(g), most, g.added or 0,
-                g.tidy and string.format("; last tidy %s, %d -> %d (within %d yd)", date("%d %b %H:%M", g.tidy.at or 0), g.tidy.before or 0, g.tidy.after or 0, g.tidy.radius or 0) or "")
+                g.tidy and string.format("; last tidy %s, %d -> %d (within %d yd)", date("%d %b %H:%M", g.tidy.at or 0), g.tidy.before or 0, g.tidy.after or 0, g.tidy.radius or 0) or "", ns.water.NetWords(cont, g))
         end
     end
     out[#out + 1] = "  on the world map: " .. (P.On() and "shown" or "hidden") .. (P.shown and string.format(" (%d lines last drawn)", P.shown.lines) or "")
     out[#out]   = out[#out] .. (P.CleanOn() and ", made clean" or ", as walked")
     for _, l in ipairs(ns.pathClean and ns.pathClean.Lines() or {}) do out[#out + 1] = l end
+    for _, l in ipairs(ns.water.Lines()) do out[#out + 1] = l end
     return out
 end
 ns.commands.paths = function(arg)

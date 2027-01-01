@@ -15,6 +15,7 @@
 --   * drops (Drops.lua): never up a cliff, unless you've walked up that very stretch; so there and back can differ.
 --   * "trail": both ends near a trail. "part": one end is off it, by up to TW.PART yards and half the straight line: that
 --     gap straight, the rest along the trail. Neither: the straight line, as before.
+--   * water you've swum (Water.lua, 26.53.225) counts as the dry ground you'd cover in the time the swim takes you.
 --   * a winding questing trail doesn't make a walk absurd: TW.Bound.
 --
 -- A way learned at a spot where the map only flips is no way between two zones: on the plateau above Razorfen Downs the
@@ -47,6 +48,7 @@ TW.MS = 2.5            -- milliseconds a frame
 TW.FIRST = 7           -- seconds after login
 TW.LOOK = 20           -- seconds between looks at whether it's to be worked out again
 TW.AGAIN_SECS, TW.AGAIN_POINTS = 600, 300
+TW.SWIM_OFF = 0.2      -- how far what a swim counts for may drift before it's worked out again (a mount, Aquatic Form)
 
 local floor, sqrt, min, max = math.floor, math.sqrt, math.min, math.max
 local function dist(ax, ay, bx, by)
@@ -67,9 +69,10 @@ local KEY = 65536
 local function cellKey(cx, cy, indoor) return (cx * 100003 + cy) * 2 + (indoor and 1 or 0) end
 
 -- Pure: walks and a trail network as one net. tracks: { "x,y:..." } (Walks.lua) or { { { x, y, indoor }, ... } };
---   net: { x, y, adj, indoor } or nil; allowed(ax, ay, bx, by, climbed): Drops.lua's, or nil
+--   net: { x, y, adj, indoor } or nil; allowed(ax, ay, bx, by, climbed): Drops.lua's, or nil; weigh(ax, ay, bx, by, yards) ->
+--   what they count as: Water.lua's, or nil
 -- -> { x, y, n, out = { [i] = { j, yards, ... } }, inn = the same the other way round, piece = { [i] = number } }
-function TW.Net(tracks, net, allowed, snap, pause)
+function TW.Net(tracks, net, allowed, snap, pause, weigh)
     snap, pause = snap or TW.SNAP, pause or nothing
     local X, Y, cells, n = {}, {}, {}, 0
     local function node(x, y, indoor)
@@ -137,6 +140,7 @@ function TW.Net(tracks, net, allowed, snap, pause)
             if k % 2 == 0 then pause() end
             if not allowed or allowed(X[i], Y[i], X[j], Y[j], walked[i * KEY + j]) then
                 local d = dist(X[i], Y[i], X[j], Y[j])
+                if weigh then d = weigh(X[i], Y[i], X[j], Y[j], d) end
                 o[#o + 1], o[#o + 2] = j, d
                 local r = inn[j]
                 r[#r + 1], r[#r + 2] = i, d
@@ -521,10 +525,11 @@ local function work(cont)
     local old = net and net.x and { x = net.x, y = net.y, adj = net.adj, indoor = net.indoor } or nil
     local allowed = ns.drops and ns.drops.EdgeTest and ns.drops.EdgeTest(cont) or nil
     TW.stage = "your trails made one network"
-    local network = TW.Net(tracks, old, allowed, nil, pause)
+    local water = ns.water.For(cont) and ns.water.Weight() or nil
+    local network = TW.Net(tracks, old, allowed, nil, pause, ns.water.Weigher(cont))
     TW.stage = "from each gate and flight master along them"
     local w = TW.Work(network, hubsOf(cont), pause)
-    w.at = GetTime()
+    w.at, w.water = GetTime(), water
     w.hubsOf, w.kept = madeOf(cont)
     -- The ways between the zones, made ready with it, so the first question after it doesn't pay for them.
     TW.stage = "the ways between the zones"
@@ -550,10 +555,13 @@ function TW.BuildNow(cont) done(cont, work(cont)) end
 function TW.Busy() return job ~= nil end
 
 -- Pure: is it to be worked out again? w: what there is (nil: nothing); hubs, kept: madeOf now.
-function TW.Stale(w, hubs, kept, now)
+-- water: what a yard of water counts for now (nil: none known).
+function TW.Stale(w, hubs, kept, now, water)
     if not w then return true end
     if w.hubsOf ~= hubs then return true end
-    return kept - (w.kept or 0) >= TW.AGAIN_POINTS and now - (w.at or 0) >= TW.AGAIN_SECS
+    if now - (w.at or 0) < TW.AGAIN_SECS then return false end
+    if water and math.abs(water / (w.water or 1) - 1) > TW.SWIM_OFF then return true end
+    return kept - (w.kept or 0) >= TW.AGAIN_POINTS
 end
 
 -- The continent to work on now, or nil: where you are first, then one that was asked about.
@@ -562,7 +570,7 @@ function TW.Due()
     local p = N and N.PlayerPos and N:PlayerPos()
     local here = p and p.cont
     if not (ns.db and ns.db.nav and ns.gates) then return nil end
-    if here ~= nil and TW.Stale(TW.built[here], madeOf(here), select(2, madeOf(here)), GetTime()) then return here end
+    if here ~= nil and TW.Stale(TW.built[here], madeOf(here), (select(2, madeOf(here))), GetTime(), ns.water.For(here) and ns.water.Weight()) then return here end
     for cont in pairs(TW.wanted or {}) do
         local walks, graphs = ns.db.nav.walks, ns.db.nav.graphs
         if not TW.built[cont] and ((walks and walks[cont]) or (graphs and graphs[cont])) then return cont end

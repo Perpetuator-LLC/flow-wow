@@ -1281,6 +1281,17 @@ yet: [UI.md](UI.md). A new shared part goes in `Modules/UI/`; `tools/lint.ps1` c
   dungeon) looks at ground walked since (`TL.New`, `TL.Spots`) after every `TL.AGAIN` points. `TL.gen` rises with each answer.
   MapPaths draws it: `TL.Paint` says which joins of the network to leave out and which lines to draw instead, in `ns.theme.walkedOver`
   (a picture "made clean" doesn't show it). The arrow doesn't go by it yet, nor do PathClean and TrailWalk.
+- Water, and what a way costs (`Modules/Nav/Water.lua`, `ns.water`, 26.53.225). The trail search counts in **yards of dry ground at your usual speed** (`N.EdgeCost`):
+  a dry stretch is its length, a swim its length times `WA.Weight()` = the speed of your long walks (`N.TripSpeed`) over your swimming speed
+  (`WA.Speed`, learned a character in `nav.swimSpeed` from swims of `WA.LONG` yards or more, the game's usual until then). Both are averages, so mounting or stepping
+  into the water changes nothing. **A stretch's time** only makes it dearer, where it took longer than its length on foot (up to `N.COST_MAX`), never cheaper: in a real save
+  (1 January 2027, 10,400 timed stretches) those walked nine times or more read 12 yards a second and up for 84 of 100 yards, where nobody rode. Points move as trails are joined
+  and the shortest of many rough times wins. What's kept now is the yards you ran between two points over `N.RUN`, standing left out (`N.RanOn`). Old times can't tell water either: a swim in Aquatic Form is 7.1, a run 7.0.
+  **Where the water is** is kept by place, squares of `WA.CELL` yards in `ns.db.nav.graphs[cont].water`, only the wet ones, so thinning, joining, cleaning and renumbering trails can't
+  lose it and the raw walks have it too. `WA.Track` (from the arrow's look) marks a square you swim through and clears one you cross with ground under you; nothing in the air or dead.
+  **Who goes by it:** `astar` (the arrow, `N.PathYards` -> what it counts for, and the plain yards), `TW.Net` (walks between zones, to gates and flight masters; worked out again when the weight drifts by `TW.SWIM_OFF`). Two spots in one zone are still
+  the straight line there. **Steady:** `N.KeepWay` / `N.KeptWay`: ground within `WA.BAND` yards of the way you're on counts for `N.WAY_KEEP` of its length when it's looked for anew, until you're `N.WAY_LEFT` yards off it.
+  `N.SwimAhead()` is the swim still to come, said on the arrow's line from `WA.TELL` yards. The diagnostics' "--- paths" says how much of each network is water, both speeds, and for the step you're on the best way and the next best with their times and swims (`WA.Ways`).
 - Drops (`Modules/Nav/Drops.lua`, 0.35.728; a "fall" faster than anything falls is a teleport and no drop, `D.Real`, 26.53.25): ground you can go down but not back up. The game gives
   no height, so a fall gives a cliff away: `IsFalling` is looked at every `D.TICK` seconds, and a fall
   of `D.SECS` or more (not on a flight, not starting in water) is kept as

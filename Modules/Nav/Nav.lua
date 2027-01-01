@@ -236,6 +236,7 @@ local function nearestNode(cont, x, y, radius)
     end
     return best, bestD
 end
+N.NearestPoint = nearestNode   -- (Water.lua's diagnostics, tests)
 
 -- (0.35.630) A full network learned nothing, without a word: until 0.35.550 Kalimdor filled up in
 -- Mulgore and the Barrens, and Stonetalon was never kept. Now it's said (the log, Flow's problems
@@ -298,17 +299,19 @@ end
 -- "You're capturing where I go and the time, so you could connect the points
 -- and collapse them, right?" Flow kept the points and their joins, no time,
 -- and never tidied. Now:
---   * each join remembers the quickest you've covered it (seconds). The trail
---     search goes by that, so of two known ways it takes the one you got
---     through faster (a road over a swim, the lift over the long way round),
---     not just the shorter line. A stretch you stood or fought on is not
---     timed (too slow to be travel), nor one too fast to be on foot or a mount.
+--   * each join remembers the quickest you've covered it, in seconds on foot.
+--     (26.53.225) That says one thing now: where it was longer than the join's
+--     length at a run, the ground there is slow (steep, winding) and the search
+--     counts it dearer. It never makes a stretch cheaper, and a road walked
+--     before you had a mount is as good as one ridden. What is kept from then on
+--     is the yards you ran between the two points over N.RUN, whatever carried
+--     you and however long you stood. Water has its own price: Water.lua.
 --   * when a continent's network is nearly full, points in the middle of a
 --     straight run are taken out and their neighbours joined, so the same
 --     ground takes fewer points and there's room to learn new places.
 N.RUN = 7                 -- yards a second on foot: an untimed stretch counts as this
 N.SLOWEST, N.FASTEST = 2, 40   -- yards a second: outside this a time isn't travel
-N.COST_MIN, N.COST_MAX = 0.5, 4   -- a timed stretch counts as this share of its length, at least and at most
+N.COST_MAX = 4            -- slow ground counts as this many times its length at most
 N.THIN_AT = 0.8           -- (no longer read: the tidy thins, 26.51.29) a continent this full was thinned at a look
 N.THIN_GAP, N.THIN_OFF = 45, 2.5   -- a join after thinning is at most this long; a point this near the line is "on" it
 
@@ -320,11 +323,14 @@ function N.EdgeSeconds(d, sec)
     if speed < N.SLOWEST or speed > N.FASTEST then return nil end
     return floor(sec * 10 + 0.5) / 10
 end
--- Pure: what a stretch costs the search, in yards at running speed: its
--- length when untimed; else the time it took, kept within sensible bounds.
-function N.EdgeCost(d, sec)
-    if not sec then return d end
-    return math.max(d * N.COST_MIN, math.min(d * N.COST_MAX, sec * N.RUN))
+-- Pure: what a stretch of d yards costs the search, in yards of dry ground at your usual speed: its length, more where
+-- it's slow ground (sec: the quickest it was covered, on foot), and a swim as what you'd ride or run in that time.
+-- wet: how much of it is water, 0 to 1 (nil: none); weight: a yard of water in yards of dry ground (Water.lua)
+function N.EdgeCost(d, sec, wet, weight)
+    local dry = d
+    if sec and sec * N.RUN > d then dry = math.min(d * N.COST_MAX, sec * N.RUN) end
+    if wet and wet > 0 then return dry * (1 - wet) + d * wet * weight end
+    return dry
 end
 local function edgeTime(g, a, b)
     if a > b then a, b = b, a end
@@ -586,19 +592,27 @@ function N.Converge(g, radius)
 end
 
 local lastNode, lastCont, lastIndoor
-local lastNodeAt   -- when you were at lastNode (for the stretch's time)
+-- (26.53.225) The yards you've run since lastNode (nil: not known, or some of it was a swim), and the last look's time and speed.
+local ran = { yd = nil, at = nil, speed = 0 }
+-- Pure: some more of it. speed: now; was: at the last look, secs ago
+function N.RanOn(yd, was, speed, secs)
+    if not yd or secs > 2 then return nil end
+    return yd + (was + speed) / 2 * secs
+end
 local function record(p)
+    local speed, at = ns.going.Speed() or 0, GetTime()
+    ran.yd = not ns.going.Swimming() and N.RanOn(ran.yd, ran.speed, speed, at - (ran.at or at)) or nil
+    ran.at, ran.speed = at, speed
     if ns.going.Air() then lastNode = nil return end
     -- (0.35.930) Its tracks are being joined (N.TidyJob): new points would be numbered for the old network.
-    if N.tidying ~= nil and N.tidying == p.cont then lastNode, lastNodeAt = nil, nil return end
-    local speed = ns.going.Speed() or 0
+    if N.tidying ~= nil and N.tidying == p.cont then lastNode, ran.yd = nil, nil return end
     if speed == 0 then return end
     if lastCont ~= p.cont then lastNode, lastCont = nil, p.cont end
     local g = graph(p.cont)
     if lastNode then
         local d = dist(p.wx, p.wy, g.x[lastNode], g.y[lastNode])
         if d < SPACING then return end
-        if d > MAX_EDGE then lastNode, lastNodeAt = nil, nil end
+        if d > MAX_EDGE then lastNode, ran.yd = nil, nil end
     end
     local n = nearestNode(p.cont, p.wx, p.wy, SNAP)
     if not n then
@@ -622,10 +636,10 @@ local function record(p)
     lastIndoor = indoor
     if n and lastNode and n ~= lastNode then
         link(g, lastNode, n)
-        local sec = lastNodeAt and N.EdgeSeconds(dist(g.x[lastNode], g.y[lastNode], g.x[n], g.y[n]), GetTime() - lastNodeAt)
+        local sec = ran.yd and N.EdgeSeconds(dist(g.x[lastNode], g.y[lastNode], g.x[n], g.y[n]), ran.yd / N.RUN)
         if sec then setEdgeTime(g, lastNode, n, sec) end
     end
-    if n and n ~= lastNode then lastNodeAt = GetTime() end
+    if n and n ~= lastNode then ran.yd = 0 end
     lastNode = n or lastNode
 end
 
@@ -877,16 +891,20 @@ end
 -- rest (26.53.143): called every N.SEARCH_REST points, for a search spread over frames (never inside a pcall). When the
 -- network was replaced while it stood still, or a drop learned, its points are old: nil, nil, and false for "not known".
 N.SEARCH_REST = 50
-local function astar(cont, s, t, rest)
+-- lean (26.53.225): { cells = { [Water.lua's square] = true }, by = share }: what ground there counts as (the way you're on, a little less).
+-- -> also what the way costs: yards of dry ground at your usual speed
+local function astar(cont, s, t, rest, lean)
     local g = graph(cont)
     local ver, drops = N.graphVersion[cont] or 0, ns.drops and ns.drops.gen
     if N.NoPathKnown(N.noPath, g, ver, drops, s, t) then return nil, nil, 0 end
     local tx, ty = g.x[t], g.y[t]
     local open, gScore, came, closed, joins = {}, { [s] = 0 }, {}, {}, N.joins
-    -- (Costs are in yards at running speed: a stretch's length, or the time it
-    -- took you. The guess to the end is the straight line at the best a timed
-    -- stretch can count, so the search stays exact.)
-    heapPush(open, s, dist(g.x[s], g.y[s], tx, ty) * N.COST_MIN)
+    -- (Costs are in yards of dry ground at your usual speed: N.EdgeCost. The guess to the end is the straight line at the
+    -- least a yard can count, so the search stays exact. Until 26.53.225 that was half, for the quick times: twice the points.)
+    local WA = ns.water
+    local water = WA.For(cont)
+    local least = (water and math.min(1, water.weight) or 1) * (lean and math.min(1, lean.by) or 1)
+    heapPush(open, s, dist(g.x[s], g.y[s], tx, ty) * least)
     -- (0.35.728) A join up a cliff you once fell down (or down one that would hurt) isn't taken
     -- (Drops.lua). Nil when the continent has no drop: nothing more to check.
     local allowed = ns.drops and ns.drops.EdgeTest and ns.drops.EdgeTest(cont)
@@ -906,18 +924,24 @@ local function astar(cont, s, t, rest)
                 n = came[n]
                 table.insert(path, 1, n)
             end
-            return path, length, steps
+            return path, length, steps, gScore[t]
         end
         if not closed[cur] then
             closed[cur] = true
+            local cx, cy = g.x[cur], g.y[cur]
+            local wet = water and WA.Near(water, cx, cy)
+            local here = lean and lean.cells[WA.Square(cx, cy)]
             for _, nb in ipairs(g.adj[cur] or {}) do
-                local ng = gScore[cur] + N.EdgeCost(dist(g.x[cur], g.y[cur], g.x[nb], g.y[nb]), edgeTime(g, cur, nb))
+                local d = dist(cx, cy, g.x[nb], g.y[nb])
+                local cost = N.EdgeCost(d, edgeTime(g, cur, nb), wet and WA.Share(water.cells, cx, cy, g.x[nb], g.y[nb], d), water and water.weight)
+                if here and lean.cells[WA.Square(g.x[nb], g.y[nb])] then cost = cost * lean.by end
+                local ng = gScore[cur] + cost
                 -- (26.52.47: whether a drop forbids the join is asked only of one that would help.)
                 if (not gScore[nb] or ng < gScore[nb])
                     and (not allowed or closed[nb] or allowed(g.x[cur], g.y[cur], g.x[nb], g.y[nb])) then
                     gScore[nb] = ng
                     came[nb] = cur
-                    heapPush(open, nb, ng + dist(g.x[nb], g.y[nb], tx, ty) * N.COST_MIN)
+                    heapPush(open, nb, ng + dist(g.x[nb], g.y[nb], tx, ty) * least)
                 end
             end
         end
@@ -926,7 +950,40 @@ local function astar(cont, s, t, rest)
     if N.joins == joins then N.noPath = { g = g, ver = ver, drops = drops, seen = closed } end
     return nil, nil, steps
 end
-N._astar = astar   -- (tests)
+N._astar = astar   -- (Water.lua's diagnostics, tests)
+-- What a way costs, by its points: yards of dry ground at your usual speed.
+function N.WayCost(cont, nodes)
+    local g, WA, sum = graph(cont), ns.water, 0
+    local water = WA.For(cont)
+    for i = 2, #nodes do
+        local a, b = nodes[i - 1], nodes[i]
+        local d = dist(g.x[a], g.y[a], g.x[b], g.y[b])
+        sum = sum + N.EdgeCost(d, edgeTime(g, a, b), water and WA.Share(water.cells, g.x[a], g.y[a], g.x[b], g.y[b], d), water and water.weight)
+    end
+    return sum
+end
+
+-- (26.53.225) The way you're on, while it's looked for anew (you left it, its network was tidied): ground within WA.BAND yards
+-- of it counts for N.WAY_KEEP of its length, so the other way round must be clearly quicker. Once you're N.WAY_LEFT yards
+-- from it you've chosen otherwise. Kept by place: a tidy gives the points other numbers.
+N.WAY_KEEP, N.WAY_LEFT = 0.85, 100
+N.kept = nil   -- { key, cont, xs, ys }
+function N.KeepWay(key, cont, g, nodes)
+    local k = { key = key, cont = cont, xs = {}, ys = {} }
+    for i, n in ipairs(nodes) do k.xs[i], k.ys[i] = g.x[n], g.y[n] end
+    N.kept = k
+end
+function N.KeptWay(key, cont, x, y)
+    local k = N.kept
+    if not (k and k.key == key and k.cont == cont) then return nil end
+    for i = 1, #k.xs do
+        if dist(x, y, k.xs[i], k.ys[i]) <= N.WAY_LEFT then
+            k.lean = k.lean or { cells = ns.water.Band(k.xs, k.ys), by = N.WAY_KEEP }
+            return k.lean
+        end
+    end
+    return nil
+end
 
 -------------------------------------------------------------------------------
 -- Goals
@@ -947,7 +1004,7 @@ N.netWhy = {}   -- [continent] = what last changed its network (for the log and 
 function N.NetworkChanged(cont, why)
     if cont == nil then return end
     grids[cont] = nil
-    if lastCont == cont then lastNode, lastNodeAt = nil, nil end
+    if lastCont == cont then lastNode, ran.yd = nil, nil end
     N.graphVersion[cont] = (N.graphVersion[cont] or 0) + 1
     N.netWhy[cont] = why or "?"
     if route and route.cont == cont then
@@ -7164,11 +7221,11 @@ end
 -- turn. It begins at once, so a short one is done as before; a longer one goes on in the next frames (P.Spread), and until it's
 -- done the arrow keeps the trail it's on, or points as it would without one. -> { key, cont, gen, td, must, over, got = { nodes, length, points, td } }
 N.LOOK_ROW = "arrow: looking along your trails"
-function N.LookForTrail(key, cont, s, t, td, pt, must)
+function N.LookForTrail(key, cont, s, t, td, pt, must, lean)
     local L = { key = key, cont = cont, gen = N.graphVersion[cont] or 0 }
     local function find(rest)
-        if must then return { N.TrailToAny(cont, s, pt.wx, pt.wy, 80, rest) } end
-        local nodes, length, points = astar(cont, s, t, rest)
+        if must then return { N.TrailToAny(cont, s, pt.wx, pt.wy, 80, rest, lean) } end
+        local nodes, length, points = astar(cont, s, t, rest, lean)
         return { nodes, length, points, td }
     end
     L.must = must
@@ -7241,7 +7298,7 @@ local function steerTo(p, pt, direct, key, inside)
         local t, td = nearestNode(p.cont, pt.wx, pt.wy, 80)
         N.howWhy = (trailOff.key == key and now < trailOff.till) and "the trail led off at a wide angle"
             or (not s and "no trail near you") or (not t and "no trail near the step") or "no trail to it"
-        if s and t and s ~= t then L = N.LookForTrail(key, p.cont, s, t, td, pt, must) else route = nil end
+        if s and t and s ~= t then L = N.LookForTrail(key, p.cont, s, t, td, pt, must, N.KeptWay(key, p.cont, p.wx, p.wy)) else route = nil end
     end
     if L and not L.over then
         N.looking, N.wayLooking = L, true
@@ -7284,7 +7341,9 @@ local function steerTo(p, pt, direct, key, inside)
             end
             if take and leads then
                 route = { goalKey = key, cont = p.cont, nodes = nodes, idx = 1,
-                          length = trail, sure = sure, gen = N.graphVersion[p.cont] or 0, xs = graph(p.cont).x }
+                          length = trail, sure = sure, gen = N.graphVersion[p.cont] or 0, xs = graph(p.cont).x,
+                          swim = ns.water.Ahead(p.cont, graph(p.cont), nodes) }
+                N.KeepWay(key, p.cont, graph(p.cont), nodes)
             elseif take then
                 trailOff.key, trailOff.till = key, now + N.TRAIL_OFF_SECS
                 N.howWhy = "the trail led off at a wide angle"
@@ -7357,7 +7416,7 @@ function N._LookNow() lastRouteAt = 0 end   -- (tests: not within a second of yo
 -- (26.52.50) The trail to a spot by whichever of the points near it can be reached: the bank in Thunder Bluff has a
 -- few points beside it that no trail joins, and with only the nearest asked it was "no trail to it".
 -- -> nodes, length, points looked at, yards from the trail's end to the spot
-function N.TrailToAny(cont, s, x, y, radius, rest)
+function N.TrailToAny(cont, s, x, y, radius, rest, lean)
     local g, near, looked = graph(cont), {}, 0
     for i = 1, #g.x do
         local d = dist(x, y, g.x[i], g.y[i])
@@ -7365,7 +7424,7 @@ function N.TrailToAny(cont, s, x, y, radius, rest)
     end
     table.sort(near, function(a, b) return a[2] < b[2] end)
     for i = 1, math.min(#near, N.TRAIL_ENDS) do
-        local nodes, length, points = astar(cont, s, near[i][1], rest)
+        local nodes, length, points = astar(cont, s, near[i][1], rest, lean)
         if points == false then return nil, nil, false, nil end   -- (the network changed while it stood still)
         looked = looked + (points or 0)
         if nodes then return nodes, length, looked, near[i][2] end
@@ -7373,6 +7432,8 @@ function N.TrailToAny(cont, s, x, y, radius, rest)
     return nil, nil, looked, nil
 end
 N.TRAIL_ENDS = 12
+-- The yards of swimming still to come on the trail the arrow follows (nil: none known).
+function N.SwimAhead() return route and route.swim and route.swim[route.idx] or nil end
 
 -- (0.35.785) Pure: the walk to a step, in yards, for weighing a flight against it: by the gates when
 -- the step is in another region and Flow knows the way (via: Gates.Via's answer), else the straight
@@ -7582,9 +7643,10 @@ end
 -- (tests) The same for a made-up step, with nothing kept of it: your own trail and holds are as they were after.
 function N._steer(p, choice)
     local r, w, h, g, L = route, wayOf, insideHeld, gatePast, N.looking
-    route, wayOf, insideHeld, gatePast, N.looking = nil, { at = -math.huge }, {}, nil, nil
+    local kept = N.kept
+    route, wayOf, insideHeld, gatePast, N.looking, N.kept = nil, { at = -math.huge }, {}, nil, nil, nil
     local ok, err = pcall(steer, p, choice)
-    route, wayOf, insideHeld, gatePast, N.looking = r, w, h, g, L
+    route, wayOf, insideHeld, gatePast, N.looking, N.kept = r, w, h, g, L, kept
     if not ok then error(err, 0) end
 end
 
@@ -7630,7 +7692,8 @@ function N.TrailLeg(a, b, wait, rest)
 end
 
 -- (0.35.610) How far b is from a along the paths you've walked, in yards (nil: your paths don't join
--- them). "It's suggesting that I go into Stonetalon Mountains, and I don't even think there's a passage
+-- them), and how far it is by what it takes you: a swim counts as the dry ground you'd cover meanwhile (26.53.225). -> that,
+-- the plain yards. "It's suggesting that I go into Stonetalon Mountains, and I don't even think there's a passage
 -- through those mountains ... if it follows the path back, it would know that going back to Splintertree
 -- Post, there's a repair person there." For Nearest... (Services.lua).
 function N.PathYards(a, b)
@@ -7638,10 +7701,11 @@ function N.PathYards(a, b)
     local s, sd = nearestNode(a.cont, a.wx, a.wy, 60)
     local t, td = nearestNode(a.cont, b.wx, b.wy, 80)
     if not (s and t) then return nil end
-    if s == t then return (sd or 0) + (td or 0) end
-    local nodes, length = astar(a.cont, s, t)
+    if s == t then return (sd or 0) + (td or 0), (sd or 0) + (td or 0) end
+    local nodes, length, _, cost = astar(a.cont, s, t)
     if not nodes then return nil end
-    return length + (sd or 0) + (td or 0)
+    local off = (sd or 0) + (td or 0)
+    return cost + off, length + off
 end
 
 -- (0.35.649) Pure: is a dotted way from a to b along these points one to draw? It must end near b and be
@@ -9360,6 +9424,7 @@ local function update()
     if not p then frame:Hide() return end
     if cfg.learn then
         record(p)
+        ns.water.Track(p, GetTime())   -- (26.53.225: where the water is)
         mark("learning trails")
         -- (0.35.630) The walk itself, as walked, apart from the network (Walks.lua).
         if ns.walks then
@@ -9532,7 +9597,7 @@ local function update()
         frame.sub:SetText(string.format("%d yd%s%s%s", choice.d,
             N.TravelText(p, choice.point, (how == "path" or how == "gate") and length or choice.d),
             (not facing and b) and (" " .. compass(b)) or "",
-            how == "path" and string.format(" (trail, %d yd walk)", length)
+            how == "path" and string.format(" (trail, %d yd walk%s)", length, ns.water.Words(N.SwimAhead()))
                 or (how == "entrance" and " (it's inside: entrance first)")
                 or (how == "gate" and N.GateText(N.via, length)) or "")
             .. (N.port and (": cast " .. N.port) or "")

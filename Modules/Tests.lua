@@ -15831,10 +15831,9 @@ ns:Register("test", "trails: each stretch keeps the quickest time you covered it
     t:eq(N.EdgeSeconds(nil, 2), nil, "no length: nothing")
     t:eq(N.EdgeCost(15, nil), 15, "never timed: its length")
     t:near(N.EdgeCost(15, 15 / N.RUN), 15, 0.01, "covered at running speed: its length")
-    t:ok(N.EdgeCost(15, 5) > 15, "a slow stretch (a swim, a climb) counts as longer")
-    t:ok(N.EdgeCost(15, 1) < 15, "a quick one (mounted, a road) counts as shorter")
+    t:ok(N.EdgeCost(15, 5) > 15, "slow ground (a climb) counts as longer")
+    t:eq(N.EdgeCost(15, 1), 15, "a quick time says nothing of the ground: its length (26.53.225)")
     t:eq(N.EdgeCost(15, 100), 15 * N.COST_MAX, "but never more than a few times its length")
-    t:eq(N.EdgeCost(15, 0.01), 15 * N.COST_MIN, "nor less than half of it")
     local g = {}
     N._setEdgeTime(g, 5, 2, 3.0)
     t:eq(N._edgeTime(g, 2, 5), 3.0, "a stretch's time is the same both ways")

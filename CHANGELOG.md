@@ -1,5 +1,15 @@
 # Changelog
 
+## 26.53.225
+
+Not checked in game yet:
+
+- **Of two ways you've walked, the arrow takes the one that's quicker for you now.** Round a mountain on your mount, or down and through the water: Flow went by how quick you once were on each, and those times were too rough to tell. Now dry ground counts at your usual speed and water at the speed you swim, learned from your own swims, a druid's Aquatic Form with them. On foot a short swim can still be the quicker way; on a mount the road round often is.
+- **Flow remembers where you swim.** Ways you walked before this version count as dry until you swim them again once: their times can't tell a swim from a walk. Ride over a bridge where you once swam, and that counts as dry from then on.
+- **The arrow says it when you'll swim a good part of the way**: "(trail, 1,260 yd walk, a swim: 260 yd)". Nothing for a ford.
+- **It doesn't swing back and forth.** Your usual speeds decide, not whether you're on your mount or in the water this moment, and the way you're on stays unless the other is clearly quicker.
+- The same goes for the nearest vendor or trainer, for walk or fly, and for the order of your route between zones. A road you last walked on foot no longer looks slow once you ride.
+
 ## 26.53.224
 
 Not checked in game yet:

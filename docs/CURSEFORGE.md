@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **Swim it or ride round?** Of two ways you've walked, the arrow takes the one that's quicker for you now, on foot, on your mount or as a druid in the water, and tells you when a good part of it is a swim (not checked in game yet).
 - **Numbers in the nameplates' bars:** health as "1.24K/2.01K (62%)", the spell with its seconds, and "Threat 82%" or, while you tank, "Closest 82%". Or everything in the bars, or thin bars with the words above; three sizes of letters. `/flow hud nameplates` (not checked in game yet).
 - **Flow HUD:** one window with a tab each for your buttons, cooldowns, buffs, unit frames and nameplates, a sample of each and every choice. `/flow hud`.
 - **Right-click what you see to change it:** the arrow's, the tracker's, the map's and every window's options are on the thing itself. Flow's page in the game's options keeps what's global, and its search opens the rest for you (not checked in game yet).
