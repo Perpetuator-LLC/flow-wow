@@ -1020,7 +1020,7 @@ yet: [UI.md](UI.md). A new shared part goes in `Modules/UI/`; `tools/lint.ps1` c
   keyboard the catcher's `EnableKeyboard` is off, so the box gets every key, in a fight too; the box is asked for as Flow's boxes are entered and once a
   frame while something waits. A box that's left is only seen the next frame, so the Escape that left it isn't the catcher's as well.
 - `ns.ui.Check(parent, opts)` (`Modules/UI/Check.lua`, 26.52.57): a tick, or with `radio` one of a few choices, with its words;
-  `c:Put(words, width, on, tip, enabled)`. Flow Buttons and every page of Flow HUD use it (`ns.ui.ChoiceLines`, `Modules/UI/ChoiceLines.lua`: lines of choices and rows of ticks).
+  `c:Put(words, width, on, tip, enabled)`. Flow Buttons and every page of Flow HUD use it (`ns.ui.ChoiceLines`, `Modules/UI/ChoiceLines.lua`: lines of choices and rows of ticks, in cards with a heading each where a page has many: `lines:Cards`, 26.53.239).
 - `ns.ui.Bar(parent, { name, area })` (`Modules/UI/Bar.lua`, `ns.bars`, 26.53.93): every bar of Flow's, in the one style the player picked
   (`ns.db.bars.style`; flat until then). The styles are the registry `barStyle` (`{ label, texture, tip }`: `flat`, `shaded`).
   `ns.bars.Set(key)` gives every bar made so far the other picture at once: the fill's region and colour stay, so what's anchored to it does too.

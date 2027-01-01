@@ -265,6 +265,16 @@ local y = lines:Draw({
 lines:End()
 ```
 
+Many lines go in **cards** (26.53.239), a small heading over each, in two columns:
+
+```lua
+local CARDS = { { key = "size", title = "Size and place", col = 1 }, { key = "bars", title = "Bars", col = 2 } }   -- a row says card = "size"
+lines:Cards(rows, CARDS, 40)            -- -> where the next thing goes; lines:CardsHigh(rows, CARDS): how high, beforehand
+```
+
+A card without a row isn't there, and each keeps its column, so nothing jumps to the other side when a choice brings more lines. `said = true` on
+a row: the heading says its label already. The unit frames' and the nameplates' page are made so; any other page of Flow HUD can be.
+
 Every page of Flow HUD but the buttons' own rows is made of them (26.53.219). What doesn't fit on a line goes on the next. A click test
 finds one with `lines:Find("look", "shaded")`. A right-click menu's rows are turned into them by `ns.editPanes.PaneRows(rows, name)`.
 

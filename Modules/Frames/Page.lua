@@ -100,30 +100,36 @@ end
 -- The choices
 -------------------------------------------------------------------------------
 -- The lines for what's picked now: { label, options = { { value, words, tip } }, get, set, tip } or { label (or none), ticks = { { label, tip, get, set } } }.
--- (Pure but for the saved choices: the tests read it.)
+-- (Pure but for the saved choices: the tests read it.) card: which of PG.Cards() it's in.
+PG.ALL_CARDS = { { key = "bars", title = "Bars", col = 1 }, { key = "words", title = "Name and numbers", col = 1 },
+    { key = "frames", title = "Which ones", col = 2 }, { key = "game", title = "Hide WoW's", col = 2 } }
+function PG.Cards() return PG.picked == PG.ALL and PG.ALL_CARDS or C.CARDS end
 function PG.Rows()
     local out = {}
     if PG.picked == PG.ALL then
-        for _, d in ipairs(ns.style.CHOICES) do out[#out + 1] = { key = d.key, label = d.label, options = d.options(), get = d.get, set = d.set } end
+        for _, d in ipairs(ns.style.CHOICES) do
+            out[#out + 1] = { key = d.key, label = d.label, options = d.options(), get = d.get, set = d.set, card = d.key == "font" and "words" or "bars" }
+        end
         local UF, which = ns.unitFrames, {}
-        out[#out + 1] = { key = "text", label = "Health as", ticks = ns.barParts.NumberTicks(UF.TextMode, UF.SetText) }
+        out[#out + 1] = { key = "text", label = "Health as", ticks = ns.barParts.NumberTicks(UF.TextMode, UF.SetText), card = "words" }
         for i, k in ipairs(C.KINDS) do which[i] = PG.ShowTick(k.key, k.label) end
-        out[#out + 1] = { label = "Frames", ticks = which }
-        for _, row in ipairs(PG.GameRows()) do out[#out + 1] = row end
-        out[#out + 1] = { ticks = { { key = "lock", label = "Lock them where they are", tip = "No handles in Flow Edit Mode: nothing of Flow Unit Frames moves. Also /flow frames lock and unlock.",
+        out[#out + 1] = { label = "Frames", ticks = which, card = "frames", said = true }
+        for _, row in ipairs(PG.GameRows()) do row.card, row.said = "game", true; out[#out + 1] = row end
+        out[#out + 1] = { card = "frames", ticks = { { key = "lock", label = "Lock them where they are", tip = "No handles in Flow Edit Mode: nothing of Flow Unit Frames moves. Also /flow frames lock and unlock.",
             get = UF.Locked, set = UF.SetLocked } } }
         return out
     end
-    local kind, ticks = PG.picked, nil
+    local kind, ticks = PG.picked, {}              -- ticks: a card's line of them
     for _, f in ipairs(C.FIELDS) do
         if C.Used(kind, f) and (PG.more or not C.Behind(kind, f)) then
             local function get() return C.Get(kind, f.key) end
             local function set(v) C.Set(kind, f.key, v) end
-            if f.options == C.NUMBERS then out[#out + 1] = { key = f.key, label = f.label, ticks = ns.barParts.NumberTicks(get, set) }
+            local card = C.CardOf(f)
+            if f.options == C.NUMBERS then out[#out + 1] = { key = f.key, label = f.label, ticks = ns.barParts.NumberTicks(get, set), card = card }
             elseif f.options == C.ON then
-                if not ticks then ticks = {}; out[#out + 1] = { ticks = ticks } end
-                ticks[#ticks + 1] = { key = f.key, label = f.label, tip = f.tip, get = get, set = set }
-            else out[#out + 1] = { key = f.key, label = f.label, tip = f.tip, options = f.options, get = get, set = set, under = f.area ~= nil } end
+                if not ticks[card] then ticks[card] = {}; out[#out + 1] = { ticks = ticks[card], card = card } end
+                table.insert(ticks[card], { key = f.key, label = f.label, tip = f.tip, get = get, set = set })
+            else out[#out + 1] = { key = f.key, label = f.label, tip = f.tip, options = f.options, get = get, set = set, under = f.area ~= nil, card = card } end
         end
     end
     return out
@@ -178,10 +184,10 @@ function PG.Fill()
     lines:Begin()
     PG.Tabs()
     lines:Draw({ { ticks = PG.Ticks() } }, PG.TAB_H + 8)
-    local high = math.max(PG.BOX_LEAST, math.min(PG.BOX_H, PG.H - PG.BOX_Y - 10 - lines:Lines(rows) * PG.ROW - PG.FOOT))
+    local high = math.max(PG.BOX_LEAST, math.min(PG.BOX_H, PG.H - PG.BOX_Y - 10 - lines:CardsHigh(rows, PG.Cards()) - PG.FOOT))
     page.box:SetHeight(high)
     samples()
-    lines:Draw(rows, PG.BOX_Y + high + 10)
+    lines:Cards(rows, PG.Cards(), PG.BOX_Y + high + 10)
     lines:End()
     local own = PG.picked ~= PG.ALL
     page.moreButton:SetShown(own); page.reset:SetShown(own); page.copy:SetShown(own)

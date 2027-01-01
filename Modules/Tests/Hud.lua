@@ -228,3 +228,67 @@ ns:Register("test", "ui: lines of choices: what doesn't fit goes on the next lin
     t:ok(L:Find("one", "a") == nil and not L.radios[1]:IsShown() and not L.labels[1]:IsShown(), "a line that's gone is away")
     page:Hide()
 end)
+
+ns:Register("test", "ui: cards of choices: each row in its own, two columns, a card with nothing in it isn't there (26.53.239)", function(t)
+    local page = CreateFrame("Frame", nil, UIParent)
+    page:SetSize(600, 400); page:SetPoint("CENTER")
+    local K, v, on = ns.ui.CARD, "a", false
+    local L, foot
+    local function row(key, card) return { key = key, label = key, card = card, options = { { "a", "A" }, { "b", "B" } }, get = function() return v end, set = function(x) v = x end } end
+    local rows = { row("one", "left"), row("two", "right"), { label = "Said", said = true, card = "right", ticks = { { key = "tick", label = "Tick", get = function() return on end, set = function(x) on = x end } } } }
+    local CARDS = { { key = "left", title = "Left", col = 1 }, { key = "empty", title = "Empty", col = 1 }, { key = "right", title = "Right", col = 2 }, { key = "more", title = "More", col = 2 } }
+    local function draw() L:Begin(); foot = L:Cards(rows, CARDS, 10); L:End() end
+    L = ns.ui.ChoiceLines(page, { width = 600, again = draw })
+    draw()
+    t:ok(L.grounds.n == 2 and L.heads.n == 2 and L.heads[1]:GetText() == "Left" and L.heads[2]:GetText() == "Right", "two cards with something in them")
+    local a, b = L.grounds[1], L.grounds[2]
+    t:near(a:GetHeight(), K.top + K.head + L.row + K.foot, 0.01, "one line high, and its heading")
+    t:near(b:GetHeight() - a:GetHeight(), L.row, 0.01, "the other a line more")
+    t:near(a:GetWidth(), b:GetWidth(), 0.01, "equally wide")
+    t:near(b:GetLeft() - a:GetRight(), K.gap, 0.01, "side by side")
+    t:near(foot, 10 + b:GetHeight(), 0.01, "where the next thing goes: under the higher one")
+    t:near(L:CardsHigh(rows, CARDS), foot - 10, 0.01, "as it says beforehand")
+    for _, d in ipairs({ { L:Find("one", "b"), a, "one" }, { L:Find("two", "b"), b, "two" }, { L:Find("tick"), b, "the tick" } }) do
+        local c, g = d[1], d[2]
+        t:ok(c:GetLeft() >= g:GetLeft() and c:GetRight() <= g:GetRight() and c:GetTop() <= g:GetTop() + 2 and c:GetBottom() >= g:GetBottom() - 2, d[3] .. " stands in its card")
+    end
+    t:eq(L.labels.n, 2, "a label the heading says already isn't said twice")
+    press(t, L:Find("one", "b"), "B")
+    press(t, L:Find("tick"), "the tick")
+    t:ok(v == "b" and on and L:Find("one", "b"):GetChecked() and L:Find("tick"):GetChecked(), "a click works as on any line")
+    rows[4] = row("three", "more")
+    draw()
+    t:ok(L.grounds.n == 3 and L.grounds[3]:GetLeft() == b:GetLeft() and math.abs(b:GetBottom() - L.grounds[3]:GetTop() - K.gap) < 0.01, "one more: under the others of its column, and nobody changes sides")
+    rows = { rows[1] }
+    draw()
+    t:ok(a:IsShown() and not b:IsShown() and not L.grounds[3]:IsShown() and not L.heads[2]:IsShown(), "a card that's gone is away, its heading too")
+    page:Hide()
+end)
+
+ns:Register("test", "ui: every choice of the unit frames' and the nameplates' page stands in one of its cards, and all of it fits (26.53.239)", function(t)
+    local PG, X, back = ns.framePage, ns.plateThreat.sample, ns.tests.HudWas()
+    local picked, more = PG.picked, PG.more
+    local function all(rows, cards, what, from)
+        local there = {}
+        for _, c in ipairs(cards) do there[c.key] = true end
+        for i = from, #rows do t:ok(there[rows[i].card], what .. ": " .. tostring(rows[i].key or rows[i].label or i) .. " has a card") end
+    end
+    local ok, err = pcall(function()
+        PG.Open("player")
+        PG.more = true
+        for _, k in ipairs({ PG.ALL, "player", "target", "targettarget", "pet", "party", "partypet", "raid", "boss" }) do
+            PG.Pick(k)
+            local rows, L = PG.Rows(), PG.page.lines
+            all(rows, PG.Cards(), k, 1)
+            local low = PG.BOX_Y + PG.page.box:GetHeight() + 10 + L:CardsHigh(rows, PG.Cards())
+            t:ok(low <= PG.H - PG.FOOT + 10.01, k .. ": clear of the buttons under it: " .. low)
+            t:ok(PG.page.box:GetHeight() >= PG.BOX_LEAST, k .. ": room for the sample")
+        end
+        ns.editPanes.Show("plates")
+        all(X.Rows(), X.CARDS, "nameplates", 2)
+    end)
+    PG.picked, PG.more = picked, more
+    ns.editPanes.Close()
+    back()
+    if not ok then error(err, 0) end
+end)

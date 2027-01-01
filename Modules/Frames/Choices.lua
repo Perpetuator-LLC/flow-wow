@@ -70,6 +70,11 @@ function C.Renamed(numbers)
     if numbers == "both" then return ns.style.LeftOnly() and "amount" or "full" end
     return numbers == "current" and "amount" or numbers
 end
+-- The cards of the page (ns.ui.ChoiceLines' Cards), and which of them each choice is in.
+C.CARDS = { { key = "size", title = "Size and place", col = 1 }, { key = "picture", title = "Picture", col = 1 }, { key = "words", title = "Name and numbers", col = 1 },
+    { key = "auras", title = "Buffs and debuffs", col = 2 }, { key = "bars", title = "Bars and casting", col = 2 } }
+local CARD = { look = "size", width = "size", high = "size", groups = "size", picture = "picture", side = "picture", words = "words", numbers = "words", level = "words" }
+function C.CardOf(f) return f.card or CARD[f.key] or (f.area or f.key == "buffs" or f.key == "debuffs") and "auras" or "bars" end
 C.FIELDS = {
     { key = "look", label = "Look", options = {
         { "full", "Full", "High bars with the words in and over them, and a picture beside them." },

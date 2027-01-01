@@ -57,10 +57,12 @@ local function listed(list, tip)
     for i, d in ipairs(list) do out[i] = { d.key, d.label, d.tip or tip } end
     return out
 end
-local function slim(key, label, list, get, tip)
-    return { key = key, label = label, options = listed(list, tip), get = get, set = function(k) S.Choose(key, k) end }
+local function slim(key, label, list, get, tip, card)
+    return { key = key, label = label, options = listed(list, tip), get = get, set = function(k) S.Choose(key, k) end, card = card or "bars" }
 end
 local AP = ns.plateApart
+X.CARDS = { { key = "bars", title = "Bars", col = 1 }, { key = "picture", title = "Picture", col = 1 }, { key = "words", title = "Name and numbers", col = 2 },
+    { key = "threat", title = "Threat and combo points", col = 2 } }
 -- whole: also what does nothing as it is now (the room is measured with it).
 function X.Rows(whole)
     local styles, whose, threat = {}, {}, {}
@@ -77,19 +79,20 @@ function X.Rows(whole)
             { key = "casting", label = "Casting", tip = "Shows every sample casting. Amber can be interrupted, grey can't.",
               get = function() return SM.casting end, set = SM.SetCasting },
         } },
-        { key = "whose", label = "On whom", options = whose, get = function() return O.Everyone() and "all" or "enemies" end, set = O.SetWhose },
-        { key = "style", label = ns.bars.CHOICE, options = styles, get = function() return ns.bars.Style() end, set = ns.bars.Set },
-        slim("words", "Words", S.MODES, S.Mode),
+        { key = "whose", label = "On whom", card = "bars", options = whose, get = function() return O.Everyone() and "all" or "enemies" end, set = O.SetWhose },
+        { key = "style", label = ns.bars.CHOICE, card = "bars", options = styles, get = function() return ns.bars.Style() end, set = ns.bars.Set },
+        slim("words", "Words", S.MODES, S.Mode, nil, "words"),
         mode == "above" and slim("size", "Lines", S.SIZES, function() return S.Thin().key end, "How high health, threat and combo points are, in that order. Always whole pixels of your screen, never less than one.")
-            or slim("letters", "Letters", S.LETTERS, function() return S.Letters().key end, "How large the words are. The bars are as high as they need."),
-        slim("level", "Level", S.LEVELS, S.Level),
+            or slim("letters", "Letters", S.LETTERS, function() return S.Letters().key end, "How large the words are. The bars are as high as they need.", "words"),
+        slim("level", "Level", S.LEVELS, S.Level, nil, "words"),
         slim("gap", "Gap", S.GAPS, S.Gap),
         slim("line", "Line round bars", ns.barParts.LINES, S.Line),
-        slim("combo", "Combo points", S.LOOKS, S.Look),
-        slim("numbers", "Numbers", S.NUMBERS, S.Numbers),
-        { key = "written", label = "Health as", ticks = ns.barParts.NumberTicks(S.Written, function(k) S.Choose("written", k) end) },
-        slim("picture", "Picture", S.PICTURES, S.PictureKind),
-        { label = "Threat", ticks = threat },
+
+        slim("numbers", "Numbers", S.NUMBERS, S.Numbers, nil, "words"),
+        { key = "written", label = "Health as", card = "words", ticks = ns.barParts.NumberTicks(S.Written, function(k) S.Choose("written", k) end) },
+        slim("picture", "Picture", S.PICTURES, S.PictureKind, nil, "picture"),
+        { label = "Threat", ticks = threat, card = "threat", said = true },
+        slim("combo", "Combo points", S.LOOKS, S.Look, nil, "threat"),
     }
     -- (Everything in the bars: the level stands before the name there.)
     if mode == "all" and not whole then
@@ -139,7 +142,9 @@ function X.Fill()
     if not f then return end
     local lines = f.lines
     lines:Begin()
-    lines:Draw(X.Rows(), X.ROWS_Y)
+    local rows = X.Rows()
+    lines:Draw({ rows[1] }, X.ROWS_Y)
+    lines:Cards(rows, X.CARDS, X.ROWS_Y + X.LINE_H + 4)
     lines:End()
     for i, p in ipairs(f.plates) do
         local row = X.ROWS[i]
@@ -204,7 +209,7 @@ function X.Build(parent)
     local f = CreateFrame("Frame", nil, parent)
     X.page = f
     f.lines = ns.ui.ChoiceLines(f, { width = X.W, row = X.LINE_H, again = X.Fill })
-    X.top = X.ROWS_Y + f.lines:Lines(X.Rows(true)) * X.LINE_H + 8
+    X.top = X.ROWS_Y + X.LINE_H + 4 + f.lines:CardsHigh(X.Rows(true), X.CARDS) + 8
     f.plates = {}
     for i = 1, #X.ROWS do
         f.plates[i] = plate(f, i)

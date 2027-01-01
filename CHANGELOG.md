@@ -1,5 +1,11 @@
 # Changelog
 
+## 26.53.239
+
+From playing 26.53.211 to 26.53.218. Not checked in game yet:
+
+- **The pages for your unit frames and for the nameplates are in cards**, each with a small heading: Size and place, Picture, Name and numbers, Buffs and debuffs, Bars and casting. Everything that was there is still there, in two columns, and nothing jumps to the other side when a choice brings more with it. The buttons' page is as it was.
+
 ## 26.53.238
 
 For nameplates that lay over each other in a pull. Not checked in game yet:
