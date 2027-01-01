@@ -159,6 +159,7 @@ end
 -- plan: without it; points: where it can be got; need: the place of the step that needs it; me; o = { far(a, b) -> yards, most = yards
 -- it may cost, first (a step asked to go first), picks = { [key] = true }, keys = { [key] = true } the steps that need it,
 -- kept (it was the first step until now), left = a place it isn't asked at again, late (a bank: the last one before it's needed) }
+-- need: the step it's needed by; one more than the plan has: by none of them (BuyWhere.lua)
 -- -> the place in the plan it goes before, the spot, the yards it costs, is there another town to get it in after that; or nil, nil, yards
 function SA.Place(plan, points, need, me, o)
     local low = 1
@@ -170,11 +171,11 @@ function SA.Place(plan, points, need, me, o)
     if low == 1 and need > 1 and not towards(plan[1].goal) and plan[1].goal.toCont == nil and apart(me, plan[1].point) <= 60 then low = 2 end
     local list = {}
     for at = low, need do
-        local a, b = at > 1 and plan[at - 1].point or me, plan[at].point
+        local a, b = at > 1 and plan[at - 1].point or me, plan[at] and plan[at].point
         local s = from(a)
         for _, pt in ipairs(points) do
-            if pt.cont == s.cont and pt.cont == b.cont and not (o.left and apart(o.left, pt) <= SA.GONE) then
-                list[#list + 1] = { at = at, pt = pt, a = a, b = b, guess = max(0, yards(s, pt) + yards(pt, b) - yards(s, b)) }
+            if pt.cont == s.cont and (not b or pt.cont == b.cont) and not (o.left and apart(o.left, pt) <= SA.GONE) then
+                list[#list + 1] = { at = at, pt = pt, a = a, b = b, guess = b and max(0, yards(s, pt) + yards(pt, b) - yards(s, b)) or yards(s, pt) }
             end
         end
     end
@@ -185,8 +186,8 @@ function SA.Place(plan, points, need, me, o)
     local straight, best = {}, nil
     for i = 1, min(#list, SA.TRY) do
         local c = list[i]
-        straight[c.at] = straight[c.at] or o.far(c.a, c.b)
-        c.cost = max(0, o.far(c.a, c.pt) + o.far(c.pt, c.b) - straight[c.at])
+        straight[c.at] = straight[c.at] or c.b and o.far(c.a, c.b) or 0
+        c.cost = max(0, o.far(c.a, c.pt) + (c.b and o.far(c.pt, c.b) or 0) - straight[c.at])
         if c.at == 1 and need > 1 and o.first and not (o.keys[o.first] or towards(plan[1].goal)) then c.cost = c.cost + SA.FIRST end
         if c.at == 1 and o.kept then c.cost = max(0, c.cost - SA.SAME) end
         best = min(best or huge, c.cost)
@@ -534,9 +535,8 @@ end
 local function houseOver(job, need)
     local near = placed({ need.points and need.points[1] })
     for _, g in ipairs(job.goals) do if g.toCont == need.cont and g.land and g.land.wx then near[#near + 1] = g.land end end
-    for _, p in ipairs((ns.skillPlan.AuctionPoints())) do
-        local w = not ns.auction.NeutralSpot(p) and world(p)
-        for _, n in ipairs(w and near or NONE) do if apart(w, n) <= 2500 then return true end end
+    for _, w in ipairs(ns.buyWhere.Houses()) do
+        for _, n in ipairs(near) do if apart(w, n) <= 2500 then return true end end
     end
     return false
 end

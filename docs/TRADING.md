@@ -988,6 +988,11 @@ is shopped for and a recipe sold as an item too (`CP.Shopping`'s `whole`), up to
 `PC.FastPlanOf` adds it up: each material at the cheaper of a vendor and the auction house, recipes at the
 trainer's price read from its list (`RS.Row`) or the recipe item's price; no price seen is counted, never guessed.
 
+## Where a profession's materials are bought (1 Jan 2027, 26.53.198)
+
+`Modules/Nav/BuyWhere.lua`: what to buy and whether from a vendor or the auction house stays `BuyWays.lua`'s choice; *where* is the route's. At most 3 minutes out of the way (`SA.SECS`), 10 for a
+profession professions mode raises (`SA.MUST_SECS`), flights counted. Passing none, it waits. The saving weighed by BuyWays still goes by the houses of the continent you're on.
+
 ## Buying ahead for the route (1 Jan 2027, 26.53.189)
 
 "Flow should have just told me stop and pick up these mats." In Thunder Bluff, beside its auction house, the route said to fly to Gadgetzan to a cook who asks for 12 Giant Eggs, 10 Zesty Clam Meat and 20 Alterac Swiss. All three

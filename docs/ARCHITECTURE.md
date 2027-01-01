@@ -1762,6 +1762,10 @@ crafts' stock (`SA.Bags(id)`, `SA.Bank(id)`: what's over). `SA.spokenGen` moves 
 **Errands** (26.53.194, `Modules/Nav/Errands.lua`, `ns.errands`): a goal with `errand = true` (the Banker's "put away") helps nothing the route is doing. `P.Plan` is wrapped once more: the route is planned without it, then `ER.Place` (pure) puts it
 in where it costs at most `goal.detour`: before the flight, ship or long walk out of a town, else between steps; never before a step in the town you're in or land in, never before a flight you were sent to without it; `goal.pressing` (bags full) may go first.
 
+**Where a profession's things are bought** (26.53.198, `Modules/Nav/BuyWhere.lua`, `ns.buyWhere`): at the end of `N:Collect`, when the route's steps are settled, `WH.Apply` takes the steps with `goal.buys.profs` and what waits for them (`WH.Taken`), follows the
+last plan without them (`WH.Route`, landings counted) and asks `SA.Place` where it passes an auction house of your side (`WH.Houses`, both continents) or one of the step's vendors. The step's copy has that one place, its zone in the words and `whereWords`; passing
+none, it goes to `N.blockedGoals` (`waitsPlace`) with what needs it. Left alone: nothing else to do (`WH.Busy`), your pick, on your way to it (`WH.Going`). `beside(g)`: a profession with its own pointer waits until the route is there. Diagnostics: "where the route buys" under "--- buy steps".
+
 A vendor or the auction house (26.53.129, `Modules/Nav/BuyWays.lua`, `ns.buyWays`): a step whose `goal.buys.profs` names the
 professions it's for may be bought either way. `BS.Apply` calls `BW.Apply` first: all the steps for one item become one (the first
 made keeps its key, or the one the player put first; `deps` on the others follow), at the way `BW.Choose` finds cheapest in all:
@@ -2809,6 +2813,9 @@ can't be opened by an add-on then (`Settings.OpenToCategory` runs the protected 
 - Per-fight-type rotation lists for boss/elite once there's data showing they should differ.
 
 ## From pull requests 62 to 77 (0.35.965 to 0.35.981)
+**Where a profession's things are bought** (26.53.198, `Modules/Nav/BuyWhere.lua`, `ns.buyWhere`): at the end of `N:Collect`, when the route's steps are settled, `WH.Apply` takes the steps with `goal.buys.profs` and what waits for them (`WH.Taken`), follows the last plan without them
+(`WH.Route`, landings counted) and asks `SA.Place` where it passes one of every auction house of your side (`WH.Houses`, both continents) or the step's vendors. The step's copy has that one place, its zone in the words and `whereWords`; passing none it goes to `N.blockedGoals`
+(`waitsPlace`), with what needs it. Left alone: nothing else to do (`WH.Busy`), your pick, on your way to it. `beside(g)`: a profession with its own pointer waits until the route is there. Diagnostics: "where the route buys" under "--- buy steps".
 
 - **One gossip decision**: `VT.Decide` (`Modules/Items/VendorTalk.lua`) is the only `GOSSIP_SHOW` picker:
   the shop line, then the only line (`ns.oneChoice`, `OC.Kind` from `VT.IsOther`, `OC.Risky` refuses

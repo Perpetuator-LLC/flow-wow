@@ -306,6 +306,8 @@ function BS.Goals()
             end
         end
     end
+    -- (26.53.198: one that waits for an auction house on the way: you may be standing in one.)
+    for _, g in ipairs(N and N.blockedGoals or {}) do if g.waitsPlace and not seen[g.key] then out[#out + 1] = g end end
     return out
 end
 
@@ -362,5 +364,6 @@ function BS.Lines()
     out[#out + 1] = string.format("  changed by what's in your mail at the last plan: %d", #BS.last)
     for _, g in ipairs(BS.last) do out[#out + 1] = string.format("    %s: %s%s", tostring(g.key), tostring(g.text), g.blockedBy and ("; locked: " .. g.blockedBy) or "") end
     for _, l in ipairs(ns.buyWays.Lines()) do out[#out + 1] = l end
+    for _, l in ipairs(ns.buyWhere.Lines()) do out[#out + 1] = l end
     return out
 end

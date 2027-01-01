@@ -1,5 +1,15 @@
 # Changelog
 
+## 26.53.198
+
+Not checked in game yet:
+
+- **Flow sends you to buy a profession's materials where your route goes, not across the world.** In Gadgetzan, just about to use the hearthstone to Grom'gol, the next thing was "Buy 15 Tender Wolf Meat at the auction house", in Thunder Bluff. Now the place is an auction house or vendor your route passes, lands in or hearths to, over the sea too, and the step names it: "at the auction house in Undercity". Its tooltip says after which step you're there.
+- **When your route passes none, the step waits.** It's listed with the held steps and says why: "it waits until your route passes an auction house (the nearest to it is in Undercity)". What you'd make of it waits too. It's a step like any other again once nothing else is left to do, when you put it first, or while you're on your way to it. In professions mode it may take you further out of the way.
+- With your professions on an arrow or pointer of their own, that pointer no longer goes to a far auction house before your route does, and the professions' tooltip says what waits and where.
+- Standing in an auction house anyway, Flow Auctions still lists what waits.
+- Also put right: for a quest across the sea, Flow now really looks whether there's an auction house over there before it has you buy on this side (26.53.189).
+
 ## 26.53.197
 
 Not checked in game yet:

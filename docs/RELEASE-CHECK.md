@@ -27,7 +27,9 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.197; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.198; unchecked)
+- [ ] (26.53.198) A profession on Buy what's missing that is short of something from the auction house, in a zone with none (Gadgetzan), other steps on the route. **See:** no step leads to a far auction house. The step is with the held ones, "it waits until your route passes an auction house", or stands where the route passes one and names it ("at the auction house in Undercity"). /flow nav why, "buy steps", lists each with its place. **(unchecked)**
+- [ ] (26.53.198) The same with professions on the minimap only. **See:** the pointer doesn't go to a far auction house; the professions' tooltip says what waits. Walk up to an auctioneer: Flow Auctions lists it. **(unchecked)**
 - [ ] (26.53.197) Log in, wait a minute, open the Flow Router's Zones list. **See:** zones with something for you say "3 upgrades" (or "1 recipe"); pointing at one names the best two with spec, slot and quest; with Ctrl held, while the mouse stays, all of them with "to take now" or "after 2 other quests". Look one up in the quest's own window: the reward is there, and Flow's arrow is on it. **(unchecked)**
 - [ ] (26.53.197) Then `/reload` and read "--- where next". **See:** most quests known from the game, few or none "not read", "the longest" frame under 2 ms, and no line saying the game answers about another quest. **(unchecked)**
 - [ ] (26.53.197) Put on other gear or untick a spec under your bags, open the Zones list, wait a few seconds and open it again. **See:** the counts follow. In a dungeon nothing is read. **(unchecked)**

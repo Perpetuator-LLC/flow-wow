@@ -47,7 +47,7 @@ local function game(o, fn)
         ns.profChoice, "IsFast", function() return o.fast ~= false end, ns.buyLog, "Held", function(id) return (o.held or {})[id] or {} end,
         ns.api, "Count", function(id) return ((o.held or {})[id] or {}).bags or 0 end,
         ns.trader, "DearOf", function() end, ns.rareDrops, "Spare", function() return o.spare or 100000 end, ns.rareDrops, "_pay", function() return o.pay end, ns.mounts, "Have", function() return 1000000 end,
-        ns.skillPlan, "BankerPoints", function() return { at(60, 0, { npc = "Test Banker" }) }, { "Test Banker" } end, ns.skillPlan, "AuctionPoints", function() return o.over or {} end,
+        ns.skillPlan, "BankerPoints", function() return { at(60, 0, { npc = "Test Banker" }) }, { "Test Banker" } end, ns.buyWhere, "Houses", function() return o.over or {} end,
         ns.auction, "NeutralSpot", function() return false end, ns.buySteps, "Mailboxes", function() return { at(120, 0) } end, ns.questBags, "MapName", function() return "Testland" end,
         ns.quests, "IsCompleted", function(_, id) return o.done == id end,
         ns.buyWays, "Ask", function()

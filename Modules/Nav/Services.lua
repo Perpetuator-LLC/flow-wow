@@ -218,19 +218,20 @@ function S.DataHas(name, kind)
     return false
 end
 
-function S:All(kind, max)
+-- everywhere: on the other continents too (26.53.198), those last
+function S:All(kind, max, everywhere)
     local nav = ns.nav
     local p = nav and nav:PlayerPos()
     if not p then return {} end
     local out, seen = {}, {}
     local function consider(name, map, x, y, learned)
         local cont, wx, wy = nav:ToWorld(map, x, y)
-        if cont ~= p.cont or not wx then return end
+        if not wx or cont ~= p.cont and not everywhere then return end
         local key = name .. ":" .. math.floor(wx / 20) .. ":" .. math.floor(wy / 20)
         if seen[key] then return end
         seen[key] = true
         out[#out + 1] = { name = name, map = map, x = x, y = y, cont = cont, wx = wx, wy = wy, learned = learned,
-                          yards = math.sqrt((wx - p.wx) ^ 2 + (wy - p.wy) ^ 2) }
+                          yards = math.sqrt((wx - p.wx) ^ 2 + (wy - p.wy) ^ 2) + (cont ~= p.cont and 1e6 or 0) }
     end
     for name, spot in pairs(ns.db.places or {}) do
         if spot.map and ns.places.HasRole(spot, kind) and usable(name, kind) then pcall(consider, name, spot.map, spot.x, spot.y, "you") end

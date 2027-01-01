@@ -270,7 +270,7 @@ function BW.Plan(list, ask)
             local function words(k, c) return BW.HouseWords(k, e.name, c or 0, ask.money) end
             new = copy(g, { kind = "buy", points = best.house.points, cost = cost, text = words(n, cost),
                 buys = { item = e.id, name = e.name, need = e.all, price = e.ah.each, from = "ah", bank = "counted", same = "craft", words = words,
-                         profs = e.profs, learn = e.learn } }, { "npcs", "blockedBy" })
+                         neutral = best.house.neutral, profs = e.profs, learn = e.learn } }, { "npcs", "blockedBy" })
         elseif e.way == "vendor" and (e.ah or #e.steps > 1 or g.buys.from ~= "vendor") then
             local v = e.vendor
             local cost = v.each and math.ceil(v.each * n) or nil
@@ -406,7 +406,7 @@ function BW.Ask(ids)
     for _, name in ipairs({ "own", "neutral" }) do
         local _, secs = BW.Detour(placed(spots[name]), bases, speed)
         if secs and (name == "own" or me and me.wx and AH.InNeutralTown(me)) then
-            ask.houses[#ask.houses + 1] = { points = spots[name], secs = secs, price = function(e)
+            ask.houses[#ask.houses + 1] = { points = spots[name], secs = secs, neutral = name == "neutral" or nil, price = function(e)
                 if e.profs and not PC.AnyFast(e.profs) then e.noHouse = "buying there is off for it" return nil end   -- (none: a quest's, ShopAhead.lua)
                 local each = AH:PriceAt(e.id, name == "neutral")
                 return type(each) == "number" and each > 0 and each or nil

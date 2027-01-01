@@ -358,11 +358,12 @@ end
 local function bagCount(id) return ns.api.Count and ns.api.Count(id) or 0 end
 
 -- The auctioneers on this continent, nearest first, without one whose place a banker takes now and then (Banker.lua).
-function CP.HousePoints()
+-- everywhere (26.53.198): on the other continents too.
+function CP.HousePoints(everywhere)
     local S, B = ns.services, ns.banker
     if not (S and S.All) then return {} end
-    local okA, auctioneers = pcall(S.All, S, "auction", 20)
-    local okB, bankers = pcall(S.All, S, "bank", 20)
+    local okA, auctioneers = pcall(S.All, S, "auction", everywhere and 60 or 20, everywhere)
+    local okB, bankers = pcall(S.All, S, "bank", everywhere and 60 or 20, everywhere)
     local points = {}
     for _, a in ipairs(okA and auctioneers or {}) do
         if not (B and B.TakesTurns and B.TakesTurns(a, okB and bankers or {})) then

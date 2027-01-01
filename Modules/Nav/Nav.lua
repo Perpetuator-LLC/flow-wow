@@ -1520,6 +1520,11 @@ function N:Collect(gathered, rest)
     -- (26.53.42) Only gathering, making and buying: training goes by the Trainers tick (N.ProfPlace).
     -- (26.53.107) The one bank visit is for the crafts that are left (CraftBank.lua), and with those beside the route it's
     -- in both: before them there, and in passing here.
+    -- (26.53.198) What's bought for a profession, where the route goes; passing no such place, it waits (BuyWhere.lua).
+    do
+        local beside, mine = N:ProfPointerOn(), N.PickedKeep(shown)
+        shown = ns.buyWhere.Apply(shown, blockedGoals, function(g) return beside and not mine(g) end)
+    end
     ns.craftBank.Settled(shown)
     local keepIt = N.PickedKeep(shown)
     local quest, prof = N.SplitProfessions(shown, N:ProfPointerOn(), keepIt)

@@ -89,6 +89,7 @@ function PT.Lines(T, o)
     if not T then
         add("Your professions, on the side", th.current)
         add("Nothing to go to right now: no profession step, and no herb or ore near you that still raises your skill.")
+        if o.waits then add(o.waits) end   -- (26.53.198: what's bought where the route passes: BuyWhere.lua)
         add("Right-click: menu.", th.muted)
         return out
     end
@@ -178,7 +179,7 @@ end
 function PT.About(T, stop, otherMap)
     local N = ns.nav
     local o = { mode = N.ProfShow(), zone = T and PT.Zone(T.point), otherMap = otherMap }
-    if not T then return o end
+    if not T then o.waits = ns.buyWhere.Waiting() return o end
     o.prof = T.spot and T.spot.prof or T.goal.prof
     o.rank = o.prof and ns.api.Skill(o.prof) or nil
     if o.rank == 0 then o.rank = nil end   -- (known, but the game doesn't say how far)
