@@ -1302,15 +1302,17 @@ end
 --   professions' row of tabs is (ProfDrawer.lua); drawer: how tall their open drawer is when it's kept open;
 --   way: "On your way" (26.53.37, OnYourWay.lua), nil: no such section, else { rows = steps done in passing listed in it, folded }:
 --   its heading stands over the professions, its rows under them; (26.53.167) all of it in one panel under the heading
+--   lead: the line that names what leads the route stands over the title (RouteMode.lua RM.Lead, 26.53.195)
 --   -> { wp, way, prof, tabs (nil: not there), drawer (where it opens), ways (its first row), foot (where its panel ends; nil:
 --        nothing under the heading), rows } as offsets from the Router's top
+M.LEAD_H = 16
 M.TITLE_TOP, M.TITLE_GAP = 84, 5   -- the title's own offset, and the room under one line of it
 M.WAY_HEAD = 18                    -- the heading of "On your way", a bar you click
 M.WAY_IN = 3                       -- inside its panel, over and under what's in it
 M.WAY_PAD = 7                      -- under the section, before the steps in order
-function M.HeadLayout(titleHeight, wp, prof, tabs, drawer, way)
+function M.HeadLayout(titleHeight, wp, prof, tabs, drawer, way, lead)
     local out = {}
-    local y = M.TITLE_TOP + M.TITLE_LINE + M.TITLE_GAP + M.TitleExtra(titleHeight, M.TITLE_LINE)
+    local y = M.TITLE_TOP + (lead and M.LEAD_H or 0) + M.TITLE_LINE + M.TITLE_GAP + M.TitleExtra(titleHeight, M.TITLE_LINE)
     if wp then out.wp = -y; y = y + M.ROW_H end
     if way then
         y = y + M.PROF_PAD
@@ -2592,22 +2594,36 @@ local function buildList(rest)
         rb.label:SetPoint("LEFT", rb, "RIGHT", 1, 0)
         rb.label:SetText(ns.theme:ModeText(sdef[1], sdef[2]))
         rb.mode = sdef[1]
-        rb:SetScript("OnClick", function() ns.xpValue:SetMode(sdef[1]); M:Redraw() end)
+        rb:SetScript("OnClick", function() ns.routeMode.Choose(sdef[1]); M:Redraw() end)
         rb:SetScript("OnEnter", function(self)
             ns.Tip(self, "ANCHOR_RIGHT")
             GameTooltip:AddLine(sdef[4], 1, 1, 1, true)
+            local lead = ns.routeMode.Lead()
+            if lead then GameTooltip:AddLine("Click: " .. lead.words .. " ends, and your route goes by this.", 1, 0.82, 0, true) end
             GameTooltip:Show()
         end)
         rb:SetScript("OnLeave", function() GameTooltip:Hide() end)
         f.sorts[#f.sorts + 1] = rb
     end
 
-    f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    f.title:SetPoint("TOPLEFT", 8, -M.TITLE_TOP)
-    f.title:SetPoint("TOPRIGHT", -8, -M.TITLE_TOP)
-    f.title:SetJustifyH("LEFT")
+    -- (26.53.195) What leads the route in place of the three, right under them: "Professions mode: Cooking". A click changes it.
+    f.lead = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    f.lead:SetPoint("TOPLEFT", 10, -M.TITLE_TOP + 2)
+    f.lead:SetPoint("TOPRIGHT", -8, -M.TITLE_TOP + 2)
+    f.lead:SetJustifyH("LEFT"); f.lead:SetWordWrap(false)
+    f.modeBtn = ns.routeMode.Cover(f, f.lead)
 
-    f.modeBtn = ns.routeMode.Cover(f, f.title)   -- (26.52.85: while Focus or Flow Plan decides the route, a click on its line changes it)
+    f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    f.title:SetJustifyH("LEFT")
+    function f:PlaceTitle(led)
+        if self.led == led then return end
+        self.led = led
+        local y = -M.TITLE_TOP - (led and M.LEAD_H or 0)
+        self.title:ClearAllPoints()
+        self.title:SetPoint("TOPLEFT", 8, y)
+        self.title:SetPoint("TOPRIGHT", -8, y)
+    end
+    f:PlaceTitle(false)
 
     -- Your own waypoint (Waypoint.lua), when you've set one: a green line
     -- above the route, not a step in it. The arrow follows it (orange) until
@@ -3050,16 +3066,25 @@ local function updateList(rest)
     list.routeDrop:SetShown(not hidden)
     list.planBtn:SetShown(not hidden)
     list.routeDrop:Update()
+    -- (Following a party's shared route: that's what leads, and the title says so.)
+    local following = (ns.party and ns.party:Following()) or (ns.partyHelp and ns.partyHelp:Joined())
+    local lead = not following and ns.routeMode.Lead() or nil
     for _, rb in ipairs(list.sorts) do
-        local on = ns.xpValue:Mode() == rb.mode
+        local on = not lead and ns.xpValue:Mode() == rb.mode
         rb:SetChecked(on)
         if rb.mode == "custom" then
             -- Greyed out on Most XP or Shortest: a Custom route starts by
             -- adding a step (Add to my custom route, or its ^), not here. (Its tooltip says how.)
+            -- (While something else leads: a click goes back to the one that waits, when there is one.)
+            on = on or lead ~= nil and ns.routeMode.CustomWaits()
             rb:SetEnabled(on)
             ns.ui.Say(rb.label, on and ns.theme:ModeText("custom", "Custom route") or "|cff777777Custom route|r")
         end
     end
+    ns.ui.Say(list.lead, lead and ns.routeMode.LeadText(lead) .. "  |cff888888(click: change)|r" or "")
+    list.lead:SetShown(lead ~= nil and not hidden)
+    list.modeBtn:SetShown(lead ~= nil and not hidden)
+    list:PlaceTitle(lead ~= nil)
     if hidden then
         -- Rolled up: only the bar remains, at the top of the area.
         for i = 1, MAX_ROWS do list.rows[i]:Hide() end
@@ -3073,22 +3098,19 @@ local function updateList(rest)
         return
     end
     rest()
-    local following = (ns.party and ns.party:Following()) or (ns.partyHelp and ns.partyHelp:Joined())
     local nBlocked = ns.nav.blockedGoals and #ns.nav.blockedGoals or 0
     local profsOnly = ns.profFocus and ns.profFocus.On()
-    local modeTitle = ns.routeMode.Ask("title")   -- (Flow Plan: "Stop 2 of 4: Undercity")
     -- (0.35.861) An area's kills are one row (Areas.lua): counted, listed and numbered as one.
     local fold = ns.areas and ns.areas.FoldOf and ns.areas.FoldOf(plan)
     -- (26.53.5) Things that drop rarely from everything around: one step for all of them, after the route's (RareDrops.lua).
     local rare = ns.rareDrops.OnWay()
     local wayList = ns.onYourWay.List(plan, ns.onYourWay.Groups())   -- (26.53.37: the groups found here; one elsewhere stays after the steps)
     local title = string.format("%s: %d steps, about %d yd%s%s%s",
-        following and "Party route" or modeTitle or (profsOnly and ("|cff" .. ns.theme.profPointer.hex .. "Professions mode (no quests)|r")) or (ns.xpValue:IsCustom() and ns.theme:ModeText("custom", "Custom route")) or "Your route",
+        following and "Party route" or not lead and (ns.xpValue:IsCustom() and ns.theme:ModeText("custom", "Custom route")) or "Your route",
         (fold and #fold.rows or #plan) + #rare, ns.wholeWay.HeadYards(plan) or 0, plan.tailAt and " to the crossing" or "",
         nBlocked > 0 and string.format("  |cffff7070(%d blocked, listed below)|r", nBlocked) or "",
         (ns.nav.zoneNote and ("  |cff888888" .. ns.nav.zoneNote .. "|r") or "")
-            .. ((modeTitle or profsOnly) and ns.focus.State() == "first" and ("  " .. ns.theme:ModeText("custom", "(changed by you)")) or "") .. (modeTitle and "  |cff888888(click: change)|r" or ""))
-    list.modeBtn:SetShown(modeTitle ~= nil)
+            .. (lead and ns.focus.State() == "first" and ("  " .. ns.theme:ModeText("custom", "(changed by you)")) or ""))
     if #plan == 0 and #rare == 0 then title = profsOnly and ns.profFocus.EmptyText() or ns.routeMode.Ask("empty") or "Nothing on this route right now. Try Route: Optimal (above)." end
     -- A dungeon run's steps on another continent (not on the route): where they are.
     local away = awayStops()
@@ -3116,7 +3138,7 @@ local function updateList(rest)
     local anyProf = profShown
     if folded then list.profRow:Hide(); profShown = false end
     local function layout(tabs, kept, n)
-        return M.HeadLayout(tall, wpShown, profShown, tabs, kept, (anyProf or tabs or #wayList > 0) and { rows = n, folded = folded } or nil)
+        return M.HeadLayout(tall, wpShown, profShown, tabs, kept, (anyProf or tabs or #wayList > 0) and { rows = n, folded = folded } or nil, lead ~= nil)
     end
     -- (26.52.125) Your professions, a tab each in one row, and the drawer under them (ProfDrawer.lua).
     local PD = ns.profDrawer

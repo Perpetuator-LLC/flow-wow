@@ -189,6 +189,13 @@ function PF.Words(list, max)
     return table.concat(bits, ", ") .. (#list > #bits and string.format(" + %d more", #list - #bits) or "")
 end
 function PF.BarText(max) return "Professions mode: " .. PF.Words(PF.Statuses(), max) end
+-- Its name with what it raises, where the order is named: "Professions mode: Cooking, Fishing + 1 more".
+function PF.Title()
+    local list, names = PF.List(), {}
+    for i = 1, math.min(2, #list) do names[i] = list[i].name end
+    if #names == 0 then return "Professions mode" end
+    return "Professions mode: " .. table.concat(names, ", ") .. (#list > #names and string.format(" + %d more", #list - #names) or "")
+end
 -- For an empty route (Flow Tracker, Flow Router): why there's nothing. nil when the mode is off.
 function PF.EmptyText()
     if not PF.On() then return nil end
@@ -350,13 +357,13 @@ local function changed(why)
     PF.UpdateArrowLine()
 end
 
-function PF.Stop()
+function PF.Stop(quiet)   -- (quiet == true: you chose an order, which says it itself: RouteMode.lua RM.Choose)
     local s = state()
     if not s.on then return end
     s.on, s.said = false, nil
     ns.fishPlan.Stop()   -- (the water you picked was for this)
     local F = ns.focus
-    ns:Print("Professions mode is off. Back to " .. ((F and F.Active and F.Active()) and "your custom route." or "your usual route."))
+    if quiet ~= true then ns:Print("Professions mode is off. Back to " .. ((F and F.Active and F.Active()) and "your custom route." or "your usual route.")) end
     changed("stopped")
 end
 
@@ -456,12 +463,21 @@ end
 -------------------------------------------------------------------------------
 -- Saying it's on: a bar under the Flow Tracker, a line under the arrow
 -------------------------------------------------------------------------------
+PF.TIP = "Your route is only this, no quests but those that teach it, until you stop it. Your usual route and your custom route wait as they were."
+-- The Flow Router's line: its tooltip.
+function PF.Tip()
+    local out = { PF.Title() }
+    for _, e in ipairs(PF.Statuses()) do out[#out + 1] = e.status.text end
+    out[#out + 1] = PF.TIP
+    out[#out + 1] = "Click: which professions, or stop it."
+    return out
+end
 local function tooltip(self)
     ns.Tip(self, "ANCHOR_BOTTOMLEFT")
     local c = ns.theme.profPointer
     GameTooltip:AddLine("Professions mode", c[1], c[2], c[3])
     for _, e in ipairs(PF.Statuses()) do GameTooltip:AddLine("- " .. e.status.text, 1, 1, 1, true) end
-    GameTooltip:AddLine("Your route is only this, no quests, until you stop it. Your usual route and your custom route wait as they were.", 0.8, 0.8, 0.8, true)
+    GameTooltip:AddLine(PF.TIP, 0.8, 0.8, 0.8, true)
     GameTooltip:AddLine("Click: stop it. Right-click: which professions.", 1, 0.82, 0, true)
     GameTooltip:Show()
 end

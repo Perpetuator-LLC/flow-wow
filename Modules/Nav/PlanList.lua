@@ -143,7 +143,7 @@ function PL.Order(w)
     if w.party then return "your party's shared route" end
     local own = w.state == "first" and "your own order, then " or ""
     if w.mode then return own .. w.mode end
-    if w.profs then return own .. "professions mode" end
+
     if w.state == "lines" then
         return w.idle and (tostring(w.order) .. ", while your custom route waits") or tostring(w.custom)
     end
@@ -273,10 +273,10 @@ function PL.PlaceOf(s)
     return "z:" .. tostring(zone), tostring(N.ZoneNameOf(zone))
 end
 function PL.OrderWords()
-    local N, F, PF = ns.nav, ns.focus, ns.profFocus
-    local mode = ns.routeMode.On()
+    local N, F = ns.nav, ns.focus
+    local lead = ns.routeMode.Lead()
     local state = F.State()
-    return PL.Order({ party = N.planShared and ns.party:Following(), mode = mode and (mode.title and mode.title() or tostring(mode.word)), profs = PF and PF.On(),
+    return PL.Order({ party = N.planShared and ns.party:Following(), mode = lead and lead.words,
         state = state, idle = F.idle, custom = state == "lines" and F.StateText() or nil, order = N.OrderName() })
 end
 local function whyNone()

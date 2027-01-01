@@ -627,7 +627,7 @@ local function pickBack(s)
     if s.pick and not ns.picks.Any() then ns.picks.Back(s.pick) end
     s.pick = nil
 end
-function FM.Stop()
+function FM.Stop(quiet)   -- (quiet == true: you chose an order, which says it itself)
     local s = S()
     if s.on ~= true then return end
     s.on, s.custom, s.zones, s.pin = nil, nil, {}, nil
@@ -635,7 +635,7 @@ function FM.Stop()
     pickBack(s)
     yours(s)
     note("turned off by you")
-    ns:Print("Focus is off: your own zones, dungeon runs and route are back.")
+    if quiet ~= true then ns:Print("Focus is off: your own zones, dungeon runs and route are back.") end
     FM.Changed("off")
 end
 function FM.Toggle() if S().on and not FM.Waits() then FM.Stop() elseif S().on and not FM.CanLead() then FM.Stop() else FM.Start() end end
@@ -845,6 +845,7 @@ ns:Register("routeMode", "focus", {
     aside = function() if type(FM.all) == "table" then return FM.all, FM.NAME end end,
     asideBy = function(words) if words == FM.NAME then return FM.NAME, "turn it off" end end,
     title = FM.Title, short = FM.Short, empty = FM.Empty, refuses = FM.Refuses, why = FM.Why, menu = FM.MenuItems, tip = FM.Tip,
+    stop = FM.Stop, row = true,
     idle = FM.Waits, choice = function() return "focus" .. tostring(S().n or 0) end,
 })
 

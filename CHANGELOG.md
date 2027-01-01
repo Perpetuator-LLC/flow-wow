@@ -1,5 +1,13 @@
 # Changelog
 
+## 26.53.195
+
+Not checked in game yet:
+
+- **The Flow Router says what leads your route.** With professions mode on, "Most XP" was still lit, as if nothing had changed. Now none of the three orders is lit, and a line under them says "Professions mode: Cooking" in the mode's own colour. Click the line to change the mode or stop it.
+- **A click on Shortest, Most XP or Custom route does what it says.** It ends the mode, and your route goes by what you clicked. Custom route is there to click when one of yours waits behind the mode.
+- The same for Focus and "Only this quest", and in the Flow menu under Order. Flow Plan calls the order by the same name.
+
 ## 26.53.194
 
 Not checked in game yet:

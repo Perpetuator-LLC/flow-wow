@@ -865,6 +865,10 @@ back, whatever ends it. **Read those four, never the saved fields.** `N:Collect`
 would; an answer that fails is logged and yours is used. While self-tests run no mode is on, unless a test asks for it.
 Professions mode is older and goes in front of any of them but `only`, for which it waits. The last one you asked for leads: ticking
 Focus stops professions mode and puts the custom route aside; starting one of those puts Focus aside until it ends.
+**`RM.Lead()` (26.53.195) is the one answer to "what leads the route in place of your own order?"**, professions mode included: its key, its
+name in words, its colour, how it ends. Whatever names or chooses the order asks it (the Flow Router's row, the menu's Order, Flow Plan), and
+choosing an order goes through `RM.Choose(order)`, which ends what leads first; `X:SetMode` alone doesn't. A new mode gives `title` and `stop`
+(a self-test asks for it), and `color` if it has one.
 
 ### Only this quest
 

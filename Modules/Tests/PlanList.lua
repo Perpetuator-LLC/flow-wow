@@ -97,7 +97,7 @@ ns:Register("test", "plan list: whose order it is: yours, a custom route, a mode
     t:eq(PL.Order({ order = "x", state = "lines", custom = "Custom route: only A" }), "Custom route: only A", "a custom route")
     t:ok(PL.Order({ order = "x", state = "lines", idle = true, custom = "c" }):find("while your custom route waits", 1, true) ~= nil, "one that waits")
     t:eq(PL.Order({ order = "x", mode = "Focus: Test Hills" }), "Focus: Test Hills", "Focus")
-    t:eq(PL.Order({ order = "x", profs = true }), "professions mode", "professions mode")
+    t:eq(PL.Order({ order = "x", mode = "Professions mode: Cooking", state = "first" }), "your own order, then Professions mode: Cooking", "professions mode, changed by you")
     t:eq(PL.Order({ order = "x", party = true, state = "first" }), "your party's shared route", "a shared route")
     t:ok(type(PL.OrderWords()) == "string", "and now")
 end)

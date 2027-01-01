@@ -27,7 +27,9 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.194; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.195; unchecked)
+- [ ] (26.53.195) Start professions mode on Cooking and open the Flow Router. **See:** Shortest, Most XP and Custom route are all unlit, "Professions mode: Cooking" stands under them in violet, and nothing under it overlaps. Click the line: its menu. Click Most XP: one chat line says the mode ended, Most XP is lit, the steps are your usual ones. **(unchecked)**
+- [ ] (26.53.195) The same with Focus on, with "Only this quest", and with a custom route waiting behind professions mode (click Custom route: its steps are back). Then the Flow menu, Order: the mode is the one ticked. **See:** the same names and the same clicks. **(unchecked)**
 - [ ] (26.53.194) With a quest to pick up on the route that asks for things you can buy (Clamlette Surprise), buy them yourself at the auction house and take them out of the mailbox. **See:** their tooltips say "for Clamlette Surprise, which you're about to take (Flow keeps 12)"; Flow Banker doesn't list them, no button offers the cheese to eat, Flow Batch doesn't count the eggs. **(unchecked)**
 - [ ] (26.53.194) Four or more stacks to put away, in a town with a bank, the route about to fly off. **See:** the bank step is before the flight from the start. Fly without it: where you land, the step you came for is first and the bank after it. **(unchecked)**
 - [ ] (26.53.194) Put one of those things in the bank. **See:** a step "Take 12 Giant Egg out of your bank: Clamlette Surprise" at the last bank before the cook. **(unchecked)**

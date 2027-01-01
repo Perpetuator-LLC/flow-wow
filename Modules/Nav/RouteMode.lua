@@ -35,6 +35,9 @@
 --     whole = true,                 -- it's the whole route: a trip there and back or a party member's quests don't cut it
 --     keys = fn(steps) -> { [key] = any },   -- steps that count as picked by you: no zone, tick or full log takes them off
 --     back = { words, func },       -- a click on the bar ends it at once; its menu is the right button
+--     stop = fn(quiet),             -- ends it; quiet: without its line in chat (RM.Choose: you chose an order; 26.53.195)
+--     color = fn() -> { hex = },    -- its own colour where its name stands (the Flow Router, the menu); gold without one
+--     row = true,                   -- it has a row of its own under Order in the Flow menu: no second one
 --     last = fn(shown, held) -> shown,   -- the last word on what's on the route (26.53.130): a step that says why there's none })
 --
 -- With a mode on, the route's other kinds of step (trainers, repairs, the bank...) go by the custom route's ticks
@@ -81,6 +84,52 @@ function RM.Ask(what, ...)
 end
 
 -------------------------------------------------------------------------------
+-- What leads the route in place of your own order (26.53.195)
+--
+-- Professions mode was on, and the Flow Router's row of orders had "Most XP" lit: it looked as if nothing had changed, and a
+-- click on another order changed nothing you could see. So while something else leads, none of the three is lit, its name stands
+-- there in its own colour, and choosing an order ends it and goes there.
+-------------------------------------------------------------------------------
+-- What leads: a route mode or professions mode -> { key, words ("Professions mode: Cooking"), hex, stop, menu(), tip(), row }, or nil.
+-- The one answer for every place that names the order (the Flow Router, the Flow menu, Flow Plan).
+function RM.Lead()
+    local def, key = RM.On()
+    if def then
+        local c = RM.Ask("color")
+        return { key = key, words = tostring(RM.Ask("title") or def.word or "?"), hex = c and c.hex or "ffd200", stop = def.stop, row = def.row,
+            menu = function() if def.menu then ns.menu:Open(def.menu()) end end, tip = def.tip }
+    end
+    local PF = ns.profFocus
+    if PF and PF.On() then
+        return { key = "professions", words = PF.Title(), hex = ns.theme.profPointer.hex, stop = PF.Stop, menu = PF.OpenMenu, tip = PF.Tip }
+    end
+    return nil
+end
+function RM.LeadText(lead) return "|cff" .. lead.hex .. lead.words .. "|r" end
+-- Is there a route of your own to go back to: lines of a custom route that wait, or something you put first?
+function RM.CustomWaits() return ns.picks.Any() or ns.focus.Custom() and #(ns.db.nav.focus or {}) > 0 end
+
+-- You chose an order (order: "distance", "xp", "custom" or another registered one): what leads ends, and the route goes by it.
+function RM.Choose(order)
+    local first
+    local function stopAll()
+        local last
+        for _ = 1, 5 do   -- (one may wait behind another: professions mode behind "Only this quest")
+            local lead = RM.Lead()
+            if not (lead and lead.stop) or lead.key == last then break end
+            first, last = first or lead.words, lead.key
+            lead.stop(true)
+        end
+    end
+    stopAll()
+    ns.xpValue:SetMode(order)
+    stopAll()   -- (Focus waits behind a custom route, and would lead as soon as that one gives way)
+    if first then
+        ns:Print(first .. " ended. " .. (ns.xpValue:IsCustom() and "You're back on your custom route." or "Your route goes by " .. ns.nav.OrderName() .. " now."))
+    end
+end
+
+-------------------------------------------------------------------------------
 -- What it says under the Flow Tracker and under the arrow
 -------------------------------------------------------------------------------
 -- The mode with something to say: the one on, else one that waits. -> def, its words, waiting
@@ -109,7 +158,7 @@ local function tipLines()
     return ok and lines or { "" }
 end
 
--- A click area over the line of words that names the mode (the Flow Router's title): its menu, and its tooltip.
+-- A click area over the line of words that names what leads (in the Flow Router): its menu, and its tooltip.
 function RM.Cover(parent, words)
     local b = CreateFrame("Button", nil, parent)
     b:SetPoint("TOPLEFT", words, "TOPLEFT", -2, 2)
@@ -117,8 +166,12 @@ function RM.Cover(parent, words)
     b.hl = b:CreateTexture(nil, "HIGHLIGHT")
     b.hl:SetAllPoints(); b.hl:SetColorTexture(1, 1, 1, 0.1)
     b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    b:SetScript("OnClick", openMenu)
-    ns.TipOnHover(b, tipLines)
+    b:SetScript("OnClick", function() local lead = RM.Lead(); if lead then lead.menu() end end)
+    ns.TipOnHover(b, function()
+        local lead = RM.Lead()
+        local ok, lines = pcall(lead and lead.tip or function() end)
+        return ok and lines or { lead and lead.words or "" }
+    end)
     b:Hide()
     return b
 end

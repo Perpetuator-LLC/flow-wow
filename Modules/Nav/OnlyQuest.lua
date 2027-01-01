@@ -448,7 +448,7 @@ ns:Register("routeMode", "only", {
     refuses = function() return "your route is only " .. tostring(S().title) .. " now" end,
     choice = function() return "only" .. tostring(S().id) end,
     customAdded = function() OQ.Stop("other", true) end,
-    menu = OQ.MenuItems, tip = OQ.Tip,
+    menu = OQ.MenuItems, tip = OQ.Tip, color = function() return ns.theme:ModeColor("custom") end, stop = function() return OQ.Stop("other") end,
     back = { words = "|cffff8080x back|r", func = function() return OQ.Stop("back") end },
 })
 

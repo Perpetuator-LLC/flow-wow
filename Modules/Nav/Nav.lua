@@ -9956,7 +9956,7 @@ ns.commands.nav = function(arg)
         -- Any registered route objective (XpValue.lua): /flow nav sort <key>.
         local key = arg:match("^sort%s+(%S+)")
         if key then
-            ns.xpValue:SetMode(key)
+            ns.routeMode.Choose(key)
             ns:Print("route optimises for: " .. (select(2, ns.xpValue:Objective()).label or key))
         else
             ns:Print("route orders (now: " .. (ns.xpValue:Objective()) .. "):")
@@ -9977,7 +9977,7 @@ ns.commands.nav = function(arg)
             ns:Print("steps shown: " .. N:StopsShownLabel() .. ". /flow nav steps area|1|3|5|10|all (any number works)")
         end
     elseif arg == "xp" or arg == "xp on" or arg == "xp off" or arg == "distance" then
-        ns.xpValue:Set(arg ~= "xp off" and arg ~= "distance")
+        ns.routeMode.Choose((arg == "xp off" or arg == "distance") and "distance" or "xp")
         ns:Print("route sorting: " .. (ns.xpValue:On() and "most XP first" or "shortest path"))
     elseif arg == "skipped" or arg == "hidden" or arg == "unskip" or arg == "unhide" then
         -- Clear every skip (a step's right-click menu), or list the steps. (hidden, unhide: the words until 26.53.112.)

@@ -1159,17 +1159,25 @@ function Menu:RouteItemsRaw()
               func = function() if ns.focus then ns.focus.ClearClick() else nav:ClearSelection() end end },
         })
     end
+    -- (26.53.195) While a mode leads (professions mode, Focus, only this quest), it's what's ticked, and an order ends it.
+    local RM = ns.routeMode
+    local lead = RM.Lead()
+    local ends = lead and (lead.words .. " ends, and your route goes by this.") or nil
     local order = {
-        { text = ns.theme:ModeText("distance", "Shortest path"), radio = true, checked = sort == "distance", func = function() ns.xpValue:SetMode("distance") end },
-        { text = ns.theme:ModeText("xp", "Most XP first"), radio = true, checked = sort == "xp", func = function() ns.xpValue:SetMode("xp") end },
+        { text = ns.theme:ModeText("distance", "Shortest path"), radio = true, checked = not lead and sort == "distance", tip = ends, func = function() RM.Choose("distance") end },
+        { text = ns.theme:ModeText("xp", "Most XP first"), radio = true, checked = not lead and sort == "xp", tip = ends, func = function() RM.Choose("xp") end },
         -- On while you've changed the route yourself (a ^, Add to my custom route);
         -- the two above put you back on an optimised route.
         -- (0.35.423: only shown while you're on one. Off it, the greyed row
         -- "Custom route (pick a step: its ^ or Go here next)" made the menu wide.)
     }
-    if sort == "custom" then
-        order[#order + 1] = { text = ns.theme:ModeText("custom", "Custom route"), radio = true, checked = true,
-            func = function() ns.xpValue:SetMode("custom") end }
+    if sort == "custom" or lead and RM.CustomWaits() then
+        order[#order + 1] = { text = ns.theme:ModeText("custom", "Custom route"), radio = true, checked = not lead, tip = ends,
+            func = function() RM.Choose("custom") end }
+    end
+    if lead and not lead.row then
+        table.insert(order, 1, { text = RM.LeadText(lead), radio = true, checked = true, func = lead.menu,
+            tip = "It leads your route now. Choose another order below to end it, or click here to change it." })
     end
     -- (26.52.85) Focus: one tick, and Flow picks what's worth doing (FocusMode.lua). At the top: it's the shortest answer.
     for i, it in ipairs(safe(ns.focusMode and ns.focusMode.Rows)) do table.insert(order, i, it) end
