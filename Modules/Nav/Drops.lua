@@ -258,8 +258,8 @@ function D.Tick()
     local falling = yes(IsFalling())
     local st = D.state
     if not falling and not st.at then return end   -- (the usual case: nothing more to ask)
-    local aloft = (UnitOnTaxi and yes(UnitOnTaxi("player"))) or (IsFlying and yes(IsFlying())) or false
-    local swim = IsSwimming and yes(IsSwimming()) or false
+    local aloft = ns.going.Air()
+    local swim = ns.going.Swimming() or false
     local N = ns.nav
     local pos = N and N.PlayerPos and N:PlayerPos() or nil
     local wasFalling = st.at ~= nil

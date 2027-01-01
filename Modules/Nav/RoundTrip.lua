@@ -363,7 +363,7 @@ function RT.Owns(key) return RT.on ~= nil and RT.on.key == key end
 -- Where you are for the town's steps: on a flight or a ship, where it lands (nil: not known, so the place stays as it was).
 function RT.At(me)
     local N, AP = ns.nav, ns.aloftPlan
-    local taxi = UnitOnTaxi and ns.rotation.Yes(UnitOnTaxi("player"), false) or false
+    local taxi = ns.going.Flight() or false
     local trip = taxi and (N.taxiTrip or {}) or AP.aboard
     if not trip then return me end
     local spot = AP.Landing(trip, ns.db.flights, N.fly and N.fly.to)

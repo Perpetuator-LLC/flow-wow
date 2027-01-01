@@ -74,7 +74,7 @@ function KS.Now(step, fight)
         if not lock then return nil end   -- (the key holds a spell: that's shown, Display.lua ns.KeyView)
     elseif step then return nil end
     local enemy = ns.fightOrder.Enemy()
-    if not KS.Wanted({ enemy = enemy, swinging = A.Swinging(), fight = fight, away = yes(UnitIsDeadOrGhost, "player") or yes(UnitOnTaxi, "player") }) then return nil end
+    if not KS.Wanted({ enemy = enemy, swinging = A.Swinging(), fight = fight, away = yes(UnitIsDeadOrGhost, "player") or ns.going.Flight() }) then return nil end
     local PV = ns.buttonPreview
     local opener = not fight and PV.TargetStep() or nil
     local form, bare = ns.formsNoList.Now()

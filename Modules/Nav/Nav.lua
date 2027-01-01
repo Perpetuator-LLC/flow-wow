@@ -588,10 +588,10 @@ end
 local lastNode, lastCont, lastIndoor
 local lastNodeAt   -- when you were at lastNode (for the stretch's time)
 local function record(p)
-    if (UnitOnTaxi and UnitOnTaxi("player")) or (IsFlying and IsFlying()) then lastNode = nil return end
+    if ns.going.Air() then lastNode = nil return end
     -- (0.35.930) Its tracks are being joined (N.TidyJob): new points would be numbered for the old network.
     if N.tidying ~= nil and N.tidying == p.cont then lastNode, lastNodeAt = nil, nil return end
-    local speed = A.Safe(GetUnitSpeed("player")) or 0
+    local speed = ns.going.Speed() or 0
     if speed == 0 then return end
     if lastCont ~= p.cont then lastNode, lastCont = nil, p.cont end
     local g = graph(p.cont)
@@ -4302,8 +4302,8 @@ end
 N.RUN_SPEED = 7
 -- (A flight path's speed isn't yours: it is never remembered as your speed.)
 function N.TravelSpeed()
-    local onTaxi = UnitOnTaxi and UnitOnTaxi("player")
-    local s = A.Safe(GetUnitSpeed("player")) or 0
+    local onTaxi = ns.going.Flight()
+    local s = ns.going.Speed() or 0
     if not onTaxi and type(s) == "number" and s > 0.5 then N.lastSpeed = s end
     return N.lastSpeed or N.RUN_SPEED
 end
@@ -5243,7 +5243,7 @@ function N.Landed(trip, elapsed)
 end
 ns:On("PLAYER_CONTROL_GAINED", function()
     local trip = N.taxiTrip
-    if trip and not (UnitOnTaxi and UnitOnTaxi("player")) then
+    if trip and not ns.going.Flight() then
         N.taxiTrip = nil
         if ns.db and ns.db.nav then ns.db.nav.taxiTrip = nil end
         N.Landed(trip, GetTime() - trip.start)
@@ -5253,7 +5253,7 @@ end)
 -- The arrow's words while you're on a flight (title, sub), or nil on the ground.
 function N.FlightNow(nextText)
     local trip = N.taxiTrip
-    if not (trip and UnitOnTaxi and UnitOnTaxi("player")) then return nil end
+    if not (trip and ns.going.Flight()) then return nil end
     local left = N.TaxiLeft()
     return N.FlightWords(trip.to, left, nextText)
 end
@@ -5261,7 +5261,7 @@ end
 -- On a flight: seconds until you land, and where.
 function N.TaxiLeft()
     local trip = N.taxiTrip
-    if not (trip and UnitOnTaxi and UnitOnTaxi("player")) then return nil end
+    if not (trip and ns.going.Flight()) then return nil end
     if not trip.to then return nil end
     local total = N.FlightSeconds(trip.from, trip.to)
     if not total then return nil, trip.to end
@@ -8914,7 +8914,7 @@ function N:ShowCorpse(p)
     frame.arrow:SetVertexColor(CORPSE_RED[1], CORPSE_RED[2], CORPSE_RED[3])
     frame.arrow:SetArrived(d < ARRIVED * 2)
     if b and facing then frame.arrow:SetRotation(-(b + facing)); frame.arrow:Show() end
-    frame.sub:SetText(N.CorpseText(d, A.Safe(GetUnitSpeed("player")), d < ARRIVED * 2))
+    frame.sub:SetText(N.CorpseText(d, ns.going.Speed(), d < ARRIVED * 2))
     if ns.minimapPin then
         pcall(ns.minimapPin.Update, ns.minimapPin, p, { cont = cont, wx = wx, wy = wy }, { text = "Your corpse" }, CORPSE_RED)
     end
@@ -9209,17 +9209,17 @@ local function update()
         mark("learning trails")
         -- (0.35.630) The walk itself, as walked, apart from the network (Walks.lua).
         if ns.walks then
-            pcall(ns.walks.Note, p, (A.Safe(GetUnitSpeed("player")) or 0) > 0,
-                ((UnitOnTaxi and UnitOnTaxi("player")) or (IsFlying and IsFlying())) and true or false, IsIndoors and IsIndoors() or false)
+            pcall(ns.walks.Note, p, (ns.going.Speed() or 0) > 0,
+                ns.going.Air(), IsIndoors and IsIndoors() or false)
         end
         mark("walks")
         -- (Gates.lua: where you cross from one map into another on foot.)
-        if ns.gates then ns.gates.Track(p, (UnitOnTaxi and UnitOnTaxi("player")) or (IsFlying and IsFlying()) or false) end
+        if ns.gates then ns.gates.Track(p, ns.going.Air()) end
         mark("gates")
     end
     -- On a flight, however it started (a flight map, or a word to someone who
     -- carries you): N.taxiTrip, for the arrow's words below.
-    local onTaxi = (UnitOnTaxi and UnitOnTaxi("player")) and true or false
+    local onTaxi = ns.going.Flight() or false
     N.NoteTaxi(onTaxi, GetTime(), function() return ns.rides and ns.rides.Here(p) or nil end, ns.db.nav)
     if N.TripBegins(N.taxiTrip, onTaxi) then   -- (0.35.631: a flight holds its step; 0.35.880: a flight map's too)
         N.taxiTrip.begun = true
@@ -9814,7 +9814,7 @@ ns:OnLoad(function(saved)
         if N.litePending and N.GatherNow() == "now" then collectSoon(true, "held back in a fight or lite mode") end
         -- A full look every N.ArrowEvery seconds, or at once when the route
         -- or your waypoint changed; in between, N.Aim turns the arrows.
-        local every = N.ArrowEvery((A.Safe(GetUnitSpeed("player")) or 0) > 0, fight, lite)
+        local every = N.ArrowEvery((ns.going.Speed() or 0) > 0, fight, lite)
         if not N.LookNow(N.poked, N.planDirty, dirtyLooked, acc, every) then
             if aimAcc >= 0.1 then aimAcc = 0; pcall(timedAim) end
             return

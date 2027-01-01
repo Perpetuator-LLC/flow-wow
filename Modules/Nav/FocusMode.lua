@@ -533,7 +533,7 @@ function FM.Leave(zone, words, why)
 end
 
 -- Where no zone is judged. (26.52.67: functions of their own, so the self-tests can say where you are.)
-function FM.OnTaxi() return UnitOnTaxi ~= nil and ns.rotation ~= nil and ns.rotation.Yes(UnitOnTaxi("player"), false) and true or false end
+function FM.OnTaxi() return ns.going.Flight() or false end
 function FM.Inside() return (ns.inside.Where()) end
 -- Is a zone done? (every 2 s)
 function FM.Tick()

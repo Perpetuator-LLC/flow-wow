@@ -72,6 +72,15 @@ foreach ($s in ($luaFiles | Where-Object { $_.FullName -notlike "*\Modules\Hands
 }
 if ($held -eq 0) { "held keys and buttons are asked in one place" }
 
+# (26.53.149) How you're getting about (a flight, flying, riding, swimming, how fast) is asked in one place, Modules\Going.lua
+# (ns.going): a self-test stands still on the ground there, and three failed for being run on a flight.
+$goes = 0
+foreach ($s in ($luaFiles | Where-Object { $_.FullName -notlike "*\Modules\Going.lua" } | Select-String -CaseSensitive -Pattern "^(?!\s*--)(?:(?!--).)*?(?<![\w`"'])((UnitOnTaxi|IsFlying|IsMounted|IsSwimming|IsSubmerged)(?![\w`"'])|GetUnitSpeed\s*[(,]\s*[`"']player)")) {
+    "{0}:{1}: asks the game how you're getting about; use ns.going.Flight, Flying, Air, Mounted, Swimming or Speed (Modules\Going.lua): {2}" -f $s.Path.Substring($root.Length + 1), $s.LineNumber, $s.Line.Trim()
+    $goes = 1
+}
+if ($goes -eq 0) { "how you're getting about is asked in one place" }
+
 # (26.53.114) A window that waits for a key goes through ns.ui.CatchKeys (Modules\UI\KeyCatch.lua): it lets go of the keyboard
 # while a text box has it. Flow Key Bindings took Ctrl+C from Flow Copy. (Cast.lua's own only listens and passes every key on.)
 $catches = 0
@@ -428,5 +437,5 @@ if (-not $tocV -or $tocV -ne $logV) {
     $version = 1
 } else { "Flow.toc and CHANGELOG.md agree on the version" }
 
-if ($itemNo -ne 0 -or $noval -ne 0 -or $selnum -ne 0 -or $safeor -ne 0 -or $version -ne 0 -or $ui -ne 0 -or $toplevel -ne 0 -or $andor -ne 0 -or $lua -ne 0 -or $tex -ne 0 -or $taint -ne 0 -or $asks -ne 0 -or $held -ne 0 -or $catches -ne 0 -or $binds -ne 0 -or $ownBars -ne 0 -or $dupes -ne 0 -or $closes -ne 0 -or $cmds -ne 0 -or $tables -ne 0 -or $untimed -ne 0) { "LINT FAILED: fix the lines above before committing."; exit 1 }
+if ($itemNo -ne 0 -or $noval -ne 0 -or $selnum -ne 0 -or $safeor -ne 0 -or $version -ne 0 -or $ui -ne 0 -or $toplevel -ne 0 -or $andor -ne 0 -or $lua -ne 0 -or $tex -ne 0 -or $taint -ne 0 -or $asks -ne 0 -or $held -ne 0 -or $goes -ne 0 -or $catches -ne 0 -or $binds -ne 0 -or $ownBars -ne 0 -or $dupes -ne 0 -or $closes -ne 0 -or $cmds -ne 0 -or $tables -ne 0 -or $untimed -ne 0) { "LINT FAILED: fix the lines above before committing."; exit 1 }
 "lint OK"

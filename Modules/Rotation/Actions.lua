@@ -653,7 +653,7 @@ local function canMake(prof)
     return X.CanMakeWith(ns.recipes and ns.recipes:Known(prof), count)
 end
 ns:Register("action", "craft:station", { order = 49, get = function(ctx)
-    if professionOpen() or (IsMounted and IsMounted()) then return nil end
+    if professionOpen() or ns.going.Mounted() then return nil end
     if not (knows("Cooking") or knows("Blacksmithing") or knows("Smelting")) then return nil end
     local near = X.StationsNear(ctx.p, ns.db.actions.stations, trainerSpots())
     near.fire = near.fire or X.FireNear()
@@ -908,7 +908,7 @@ ns:Register("action", "gather:track", { order = 75, get = function(ctx)
     local list, tex = A.Tracking(), A.TrackingTexture()
     local spell = X.TrackPick(knows, tracking, X.AnyTracked(list, tex), ctx.prof)
     if not spell then return nil end
-    if not X.TrackAllowed(ask(InCombatLockdown), ask(IsMounted), ask(UnitOnTaxi, "player"),
+    if not X.TrackAllowed(ask(InCombatLockdown), ns.going.Mounted(), ns.going.Flight(),
         X.EatingCached(GetTime(), function() return ask(ns.rotation.EatingNow) end)) then return nil end
     return { type = "spell", spell = spell, unit = "player", icon = spellIcon(spell), label = "Turn on " .. spell }
 end })
@@ -1074,7 +1074,7 @@ ns:Register("action", "quest:item", { order = 43, get = function(ctx)
     local quest = QI.QuestOf(g.key)
     local item = quest and QI.ItemFor(quest) or nil
     if not X.QuestItemNow(g.key, ctx.at or onIt, item, item and count(item) or 0, (enemyTargeted() and not onIt) and true or false,
-        (IsMounted and IsMounted()) and true or false, ns.db.actions.questItem) then return nil end
+        ns.going.Mounted() or false, ns.db.actions.questItem) then return nil end
     local name = (A.ItemInfo and A.ItemInfo(item)) or "your quest item"
     -- (questUse: used for a quest in your log, so an item that also starts it is still offered: StarterItems.lua)
     local s = { type = "item", item = "item:" .. item, icon = itemIcon(item), label = "Use " .. name, questUse = true }

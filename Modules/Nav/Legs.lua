@@ -269,8 +269,8 @@ function L.Tick()
     local leg = L.Look(state, {
         cont = p.cont, wx = p.wx, wy = p.wy, dt = math.min(3, now - (state.at or now - 1)),
         combat = UnitAffectingCombat and UnitAffectingCombat("player") and true or false,
-        taxi = UnitOnTaxi and UnitOnTaxi("player") and true or false,
-        mounted = IsMounted and IsMounted() and true or false,
+        taxi = ns.going.Flight() or false,
+        mounted = ns.going.Mounted() or false,
         dead = UnitIsDeadOrGhost and UnitIsDeadOrGhost("player") and true or false,
         target = (pt and pt.wx) and { cont = pt.cont, wx = pt.wx, wy = pt.wy } or nil,
     })

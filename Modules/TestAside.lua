@@ -44,7 +44,7 @@ ns.testAside = A
 ns:Register("testAside", "nav saved", {
     of = function() return ns.db and ns.db.nav end,
     none = { "roundTrip", "roundDone", "selectedKey", "picks", "trip", "arrivedHold", "mapListCollapsed", "wayFolded", "profPinned",
-        "dungeonOnly", "dungeonGo" },
+        "dungeonOnly", "dungeonGo", "taxiTrip" },
     empty = { "focus", "focusLog", "hidden", "dungeonIn", "dungeonRun" },   -- (dungeonIn: the dungeon you're in or just left)
     keep = { "sorter", "baseSorter" },
     -- (A custom route without its lines is your usual order, as at a load: Focus.lua.)
@@ -52,11 +52,14 @@ ns:Register("testAside", "nav saved", {
 })
 ns:Register("testAside", "nav", {
     of = function() return ns.nav end,
-    none = { "selection", "trip", "keepBack", "addFirst", "addingCustom" },
+    none = { "selection", "trip", "keepBack", "addFirst", "addingCustom", "taxiTrip", "lastSpeed" },
     keep = { "plan", "blockedGoals", "hiddenGoals", "profGoals", "alongGoals", "allSteps", "allGathered" },
 })
 -- (26.53.132) The quests you added by name in Flow Plan are kept on any route: a made-up one has none.
 ns:Register("testAside", "flow plan", { of = function() return ns.db and ns.db.plan end, none = { "quests" } })
+-- (26.53.149) The flight or the ship you're on: Going.lua says you stand on the ground, and a plan made with that would be the one
+-- kept for your landing. (taxiTrip and lastSpeed, above: the flight itself, and how fast you last moved.)
+ns:Register("testAside", "aloft", { of = function() return ns.aloftPlan end, none = { "state", "aboard" } })
 ns:Register("testAside", "round trip", { of = function() return ns.roundTrip end, none = { "on", "rows", "why" } })
 -- (last: with no crossing on the route a step of the other continent is picked like any other, whichever one you're on.)
 ns:Register("testAside", "crossings", { of = function() return ns.crossings end, none = { "last", "ride", "offNow" }, keep = { "weighed" } })

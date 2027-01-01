@@ -75,9 +75,9 @@ local function look()
     local secs = last and at - last or 0
     last = at
     if secs <= 0 or secs > 3 or not (ns.db and ns.db.nav) then return end   -- (a loading screen, a stall)
-    local taxi = yes(UnitOnTaxi, "player") or yes(IsFlying)
-    local y, s = N.TripLook(walk, { speed = A.Safe(GetUnitSpeed("player")), taxi = taxi, dead = yes(UnitIsDeadOrGhost, "player"),
-        fight = yes(InCombatLockdown), swim = yes(IsSwimming), indoor = yes(IsIndoors) }, secs, N.RUN_SPEED)
+    local taxi = ns.going.Air()
+    local y, s = N.TripLook(walk, { speed = ns.going.Speed(), taxi = taxi, dead = yes(UnitIsDeadOrGhost, "player"),
+        fight = yes(InCombatLockdown), swim = ns.going.Swimming(), indoor = yes(IsIndoors) }, secs, N.RUN_SPEED)
     if y then ns.db.nav.tripSpeed = N.TripAdd(ns.db.nav.tripSpeed, y, s) end
 end
 ns:OnLoad(function() ns.perf.Every(1, "travel speed: your long walks (1/s)", look, { outside = "last" }) end)

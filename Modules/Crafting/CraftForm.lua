@@ -158,11 +158,6 @@ function F.Usable(recipe)
     return A.Safe(v)
 end
 
-local function yes(fn, ...)
-    if not fn then return false end
-    local ok, v = pcall(fn, ...)
-    return ok and A.Safe(v) == true
-end
 -- How it stands for a recipe now. full: also what it needs you to stand at (asked at a click, not at every look).
 function F.State(recipe, prof, full)
     local form = F.Now()
@@ -174,8 +169,8 @@ function F.State(recipe, prof, full)
     if F.stand then
         s.mounted, s.air, s.moving = F.stand.mounted, F.stand.air, F.stand.moving
     else
-        s.mounted, s.air = yes(IsMounted), yes(IsFlying)
-        s.moving = ((GetUnitSpeed and A.Safe(GetUnitSpeed("player"))) or 0) > 0
+        s.mounted, s.air = ns.going.Mounted() == true, ns.going.Flying() == true
+        s.moving = (ns.going.Speed() or 0) > 0
     end
     if full then
         local ok, needs = pcall(F.Needs, recipe)

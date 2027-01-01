@@ -203,8 +203,6 @@ ns:Register("test", "route: the flight step is the travel planner's flight, held
     local tgt = FS.Target({ { goal = { key = "fly:A>B" } }, { goal = { key = "ride:x" } }, { goal = { key = "123:done" } } })
     t:eq(tgt and tgt.goal.key, "123:done", "the step the next leg is for: past the flight and zeppelin steps")
     -- The source, with the travel planner saying fly (Flow's own functions stood in for, never the game's).
-    -- (Not while you're on a flight: then there's no step, by design.)
-    if UnitOnTaxi and UnitOnTaxi("player") then return end
     local me = { cont = 1, wx = -5805.6, wy = -3406.7, map = 1441 }
     local point = { cont = 1, wx = -2000, wy = 100 }
     local way = { kind = "hearth", from = "Freewind Post, Thousand Needles", to = "Thunder Bluff, Mulgore", sec = 465, walkSec = 745,

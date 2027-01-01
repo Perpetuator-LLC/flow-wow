@@ -41,7 +41,7 @@ N.travelSkip = {}   -- [stop key] = true: you chose to walk to it (this session)
 N.FLIGHT_ICONS = { Horde = "Interface\\Icons\\Ability_Mount_Wyvern_01", Alliance = "Interface\\Icons\\Ability_Mount_Gryphon_01" }
 function N.FlightIcon(faction) return N.FLIGHT_ICONS[faction] or N.FLIGHT_ICONS.Horde end
 function N.OnFlight()
-    return UnitOnTaxi and ns.rotation.Yes(UnitOnTaxi("player"), false) and true or false
+    return ns.going.Flight() or false
 end
 
 -- Pure: what to show in the arrow's place. port: the travel spell that

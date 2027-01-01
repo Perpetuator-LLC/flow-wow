@@ -191,7 +191,7 @@ end
 local function situation(f, advice)
     local E = ns.rotation
     local s = { opening = casts == 0, hurt = E.hurt or 0, attackers = f.maxAttackers or 1 }
-    local speed = GetUnitSpeed and A.Safe(GetUnitSpeed("player"))
+    local speed = ns.going.Speed()
     s.moving = (speed or 0) > 0
     s.targetCasting = E.TargetCasting() ~= nil
     s.onYou = E.BeingHit()

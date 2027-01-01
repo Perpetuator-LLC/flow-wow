@@ -208,8 +208,7 @@ end
 
 -- On a flight, in a dungeon or in a fight: nothing to pick now.
 local function busy()
-    local Safe = ns.api and ns.api.Safe or function(v) return v end
-    if UnitOnTaxi and Safe(UnitOnTaxi("player")) then return true end
+    if ns.going.Flight() then return true end
     if ns.inside.Where() then return true end
     return InCombatLockdown() and true or false
 end

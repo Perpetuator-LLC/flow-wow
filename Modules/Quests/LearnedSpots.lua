@@ -146,7 +146,7 @@ function LS.BroughtPoints(questID)
     return { { map = p.map, x = p.x, y = p.y } }
 end
 function LS.Busy()
-    if UnitOnTaxi and UnitOnTaxi("player") then return true end
+    if ns.going.Flight() then return true end
     local cast = UnitCastingInfo and ns.api.Safe(UnitCastingInfo("player"))
     local chan = UnitChannelInfo and ns.api.Safe(UnitChannelInfo("player"))
     return cast ~= nil or chan ~= nil

@@ -109,7 +109,7 @@ local function read()
     state.moving = ask(BI and BI.Moving) or false
     state.mounted = ask(E.Mounted) or false
     state.stealthed = ask(BB and BB.Stealthed) or false
-    state.taxi = E.Yes(ask(UnitOnTaxi, "player"), false)
+    state.taxi = ns.going.Flight() or false
     state.busy = ask(E.EatingNow) or (UnitChannelInfo and ask(UnitChannelInfo, "player") ~= nil) or false
     return state
 end

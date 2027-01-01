@@ -320,15 +320,12 @@ function BI.MovingAt(speed, movedAt, now)
     return false, nil
 end
 -- How fast you go now, in yards a second (nil: the game doesn't say).
-function BI.Speed()
-    if not GetUnitSpeed then return nil end
-    local ok, v = pcall(GetUnitSpeed, "player")
-    return ok and tonumber(A.Safe(v)) or nil
-end
-local movedAt
+function BI.Speed() return ns.going.Speed() end
+BI.movedAt = nil   -- (26.53.149: a self-test hasn't just stopped either)
+ns:Register("testAside", "just moved", { of = function() return BI end, none = { "movedAt" } })
 function BI.Moving()
     local moving
-    moving, movedAt = BI.MovingAt(BI.Speed(), movedAt, GetTime())
+    moving, BI.movedAt = BI.MovingAt(BI.Speed(), BI.movedAt, GetTime())
     return moving
 end
 -- A step to offer now: nil for one that needs you still while you move (s.still).
@@ -1068,7 +1065,7 @@ ns:Register("action", "buff:camp", { order = 2.6, job = "rest", get = function(c
     -- told to sit next to a fire, the buff isn't worth it".
     if ns.db.rotation.campSit ~= true then return nil end
     if UnitIsDeadOrGhost("player") or UnitAffectingCombat("player") then return nil end
-    if (ctx and ctx.fishing) or (IsMounted and IsMounted()) then return nil end
+    if (ctx and ctx.fishing) or ns.going.Mounted() then return nil end
     if not A.Buff("player", CAMP_NEARBY) then return nil end
     local now = GetTime()
     local v = BI.CampVisit(visit, lastNear, now)

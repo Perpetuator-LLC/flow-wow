@@ -129,7 +129,7 @@ function L.Look()
     local N = ns.nav
     if (ns.inside.Where()) then return end
     local p = N:PlayerPos()
-    local onTaxi = UnitOnTaxi and UnitOnTaxi("player") and true or false
+    local onTaxi = ns.going.Flight() or false
     local ab = not onTaxi and ns.aloftPlan.aboard or nil
     local trip = onTaxi and N.taxiTrip or nil
     local id = trip and trip.start or ab and ab.at or nil

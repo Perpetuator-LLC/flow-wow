@@ -92,7 +92,6 @@ ns:Register("test", "route: a flight step goes once walking is as quick, without
     local cur = { forKey = "bank", from = FROM, to = TO, at = 100, sec = HEARTH_SEC }
     t:ok(FS.Held(cur, "bank", 110, nil, 516) ~= nil, "the walk is longer: held")
     t:eq(FS.Held(cur, "bank", 110, nil, 168), nil, "the walk is 2m 48s now: not held")
-    if UnitOnTaxi and UnitOnTaxi("player") then return end
     local me = { cont = 1, wx = HOME.wx, wy = HOME.wy, map = MUL }
     local plan = { { goal = { key = "fly:x", kind = "flight", before = "bank" } }, { goal = { key = "bank" }, point = { cont = 1, wx = BANK.wx, wy = BANK.wy, map = TB } } }
     local way = { kind = "fly", from = FROM, to = TO, sec = HEARTH_SEC, walkSec = 516, hops = { { kind = "fly", a = FROM, b = TO } } }

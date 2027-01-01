@@ -50,7 +50,6 @@ end
 
 ns:Register("test", "route: the way that starts where you stand leaves the hearthstone out (T.Now onFoot, T.CastFirst)", function(t)
     local T = ns.transit
-    if UnitOnTaxi and UnitOnTaxi("player") then t:ok(true, "skipped: on a flight, no way is worked out") return end
     withWays(function()
         local way = T.Now(ME, STEP)
         t:ok(way ~= nil and way.kind == "hearth", "the quickest way starts with your hearthstone")

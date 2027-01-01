@@ -491,7 +491,7 @@ function XB.BagState()
     return {
         own = A.Count(b.item) > 0, left = up and (left or 0) or 0, ready = ready or 0,
         fighting = UnitAffectingCombat("player") and true or false, dead = UnitIsDeadOrGhost("player") and true or false,
-        resting = IsResting and IsResting() and true or false, still = UnitOnTaxi and UnitOnTaxi("player") and true or false,
+        resting = IsResting and IsResting() and true or false, still = ns.going.Flight() or false,
     }
 end
 ns:Register("status", "sleepingBag", { order = 40, get = function()

@@ -1,5 +1,11 @@
 # Changelog
 
+## 26.53.149
+
+Not checked in game yet:
+
+- **For reports:** Flow's self-tests (`/flow test`) give the same result on a flight as on the ground. Three failed for anyone who ran them in the air, where Flow rightly looks for no way to a step and offers nothing on button 1, and five more left themselves out. The same goes for riding, swimming, flying yourself and running. Nothing else in Flow changes, and your flight and the route planned from its landing are untouched by a test.
+
 ## 26.53.148
 
 Not checked in game yet:

@@ -3339,7 +3339,7 @@ ns:Register("test", "craft station: the profession button by an anvil, forge or 
     -- you have everything for).
     local p = ns.nav:PlayerPos()
     local windowOpen = (TradeSkillFrame and TradeSkillFrame:IsShown()) or (ProfessionsFrame and ProfessionsFrame:IsShown())
-    if p and ns.api.SpellInfo("Blacksmithing") and not InCombatLockdown() and not (IsMounted and IsMounted()) and not windowOpen then
+    if p and ns.api.SpellInfo("Blacksmithing") and not InCombatLockdown() and not windowOpen then
         with(ns.db.actions, "stations", { { kind = "anvil", cont = p.cont, wx = p.wx, wy = p.wy } }, function()
         with(ns.recipes, "Known", function() return { Anything = { reagents = { [2770] = 0 } } } end, function()
             local s = ns:Get("action", "craft:station").get(X:Context())
@@ -3347,7 +3347,7 @@ ns:Register("test", "craft station: the profession button by an anvil, forge or 
         end)
         end)
     else
-        t:ok(true, "(no Blacksmithing, mounted or no position: the action check skipped)")
+        t:ok(true, "(no Blacksmithing or no position: the action check skipped)")
     end
 end)
 
@@ -3991,10 +3991,7 @@ ns:Register("test", "travel by air: flight times, quicker by air, landing, the n
         t:ok(air and math.abs(air.sec - (70 / 7 + 80)) < 0.01, "walk to A, fly, walk from B")
         t:eq(N.AirRoute(p, { cont = 0, wx = 300, wy = 0 }, 250, 7), nil, "a short walk: walk")
         t:eq(N.AirRoute(p, { cont = 1, wx = 300, wy = 0 }, 250, 7), nil, "another continent: no air route")
-        -- (On a flight when the tests run, the line is about your landing: 0.35.447, a reload in the air failed this.)
-        if not (UnitOnTaxi and UnitOnTaxi("player")) then
-            t:ok(N.TravelTextNow(p, pt, 2330):find("by air", 1, true), "the arrow says by air")
-        end
+        t:ok(N.TravelTextNow(p, pt, 2330):find("by air", 1, true), "the arrow says by air")
         ns.db.flights = {}
         t:ok(not N.TravelTextNow(p, pt, 2330):find("by air", 1, true), "no flight masters known: on foot")
         N.taxiTrip = nil

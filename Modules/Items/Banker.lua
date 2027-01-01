@@ -2357,7 +2357,7 @@ function B.LookSoon()
 end
 function B.BagLook(now)
     local fight = ns.InFight and ns.InFight()
-    local calm = not fight and (ns.api.Safe(GetUnitSpeed("player")) or 0) == 0
+    local calm = not fight and (ns.going.Speed() or 0) == 0
     local step = B.WorthBank(bagLook.stacks, #(bagLook.take or {}), bagLook.free)
     if not fight and B.BagLookDue(bagLook.dirty, calm, now - bagLook.at, nil, step) then B.LookSoon() end
     return bagLook.stacks, bagLook.free, bagLook.take

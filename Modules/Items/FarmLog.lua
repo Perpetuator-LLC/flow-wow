@@ -399,7 +399,7 @@ function F.Tick()
     if (x and (x ~= lastX or y ~= lastY)) or (UnitAffectingCombat and yes(UnitAffectingCombat("player"))) then lastActive = now end
     lastX, lastY = x, y
     local resting = IsResting and yes(IsResting()) or false
-    local taxi = UnitOnTaxi and yes(UnitOnTaxi("player")) or false
+    local taxi = ns.going.Flight() or false
     local dead = UnitIsDeadOrGhost and yes(UnitIsDeadOrGhost("player")) or false
     F.out = F.Counts(now, lastActive, resting, taxi, dead)
     if F.out then

@@ -642,7 +642,7 @@ end
 function E.RecoverBusy(ctx)
     return UnitIsDeadOrGhost("player") or eating() or ctx.casting or (UnitChannelInfo and UnitChannelInfo("player")) or false
 end
-function E.Mounted() return (IsMounted and IsMounted()) and true or false end
+function E.Mounted() return ns.going.Mounted() or false end
 -- (26.51.23) Dead or a ghost: Flow's own check, so a self-test can stand in for it (the rest test failed while
 -- the character lay dead, 26.51.21: the drink step rightly gives nothing then).
 function E.Dead() return UnitIsDeadOrGhost("player") and true or false end

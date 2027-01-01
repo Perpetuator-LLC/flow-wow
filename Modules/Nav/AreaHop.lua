@@ -223,7 +223,7 @@ function H.Tick()
     local cur = N.current
     local goal = cur and cur.goal
     if not (goal and goal.area) or cur.waypoint or cur.follow or (N.GatherSpots and N.GatherSpots(goal))
-        or (UnitOnTaxi and UnitOnTaxi("player")) or UnitIsDeadOrGhost("player") then
+        or ns.going.Flight() or UnitIsDeadOrGhost("player") then
         inId, inSince = nil, nil
         return
     end

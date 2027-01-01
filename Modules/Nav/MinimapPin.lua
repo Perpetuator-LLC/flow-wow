@@ -552,7 +552,7 @@ function P.NodeFollow(x, y, radius)
     if x * x + y * y > (radius - 8) ^ 2 then return nil end
     return x, y
 end
-function P.OnFlight() return UnitOnTaxi ~= nil and UnitOnTaxi("player") and true or false end
+function P.OnFlight() return ns.going.Flight() or false end
 local followSig
 function P.FollowNodes(p)
     if not (p and Minimap) then return 0 end

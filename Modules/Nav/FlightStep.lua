@@ -309,7 +309,7 @@ FS.LOOK = 5
 function FS.Recheck()
     local N, cur, TP = ns.nav, FS.current, ns.travelPromise
     TP.Look()   -- (a zeppelin's too)
-    if not (FS.last and cur and N and N.plan) or cur.gone or (UnitOnTaxi and UnitOnTaxi("player")) then return false end
+    if not (FS.last and cur and N and N.plan) or cur.gone or ns.going.Flight() then return false end
     local me = N:PlayerPos()
     local w, wentFor = TP.Kept("fly:", me)
     local target = wentFor or FS.Target(N.plan)
@@ -340,7 +340,7 @@ end
 function FS.Step(me)
     local N, T = ns.nav, ns.transit
     if not (N and T and T.Way and N.plan and me and me.wx) then return nil end
-    if UnitOnTaxi and UnitOnTaxi("player") then return nil end
+    if ns.going.Flight() then return nil end
     local w, wentFor = ns.travelPromise.Kept("fly:", me)
     local target = wentFor or FS.Target(N.plan)
     local pt = target and target.point

@@ -331,7 +331,7 @@ function W.Look(rest)
     if not ns.db then return end
     local now = GetTime()
     W.paused = W.PausedWhy({ combat = InCombatLockdown() or yes(UnitAffectingCombat, "player"),
-                             dead = yes(UnitIsDeadOrGhost, "player"), taxi = yes(UnitOnTaxi, "player") })
+                             dead = yes(UnitIsDeadOrGhost, "player"), taxi = ns.going.Flight() or false })
     if W.paused then W.Pause(); return end
     local okD, def = pcall(E.Definition, E)
     local okC, ctx = pcall(E.Context, E)

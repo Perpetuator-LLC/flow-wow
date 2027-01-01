@@ -27,7 +27,8 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.148; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.149; unchecked)
+- [ ] (26.53.149) Take a flight of two minutes or more and type `/flow test` in the air. **See:** 0 failed, as on the ground; the arrow still says where you land and when, and the route is the one from there. Once more riding. **(unchecked)**
 - [ ] (26.53.148) `/reload`, `/flow frames`. **See:** a window named Flow Unit Frames: the nameplates' choices at the left, the unit frames' at the right, and under the first two columns of plates five samples, You, Your target, Its target, Your pet, Your party, in the plates' own thin lines, each with its square. Click a size, Shaded, each Target's picture, each Health, and tick Casting. **See:** plates and frames change together; nothing cut off or over something else. `/flow threat sample` closes and opens the same window. **(unchecked)**
 - [ ] (26.53.148) Tick "Use these unit frames", target an enemy, a friend and yourself. **See:** the game's own frames go, Flow's come, with the level, elite or raid mark in the square and your health at the end of your name's line; a click on one targets it, a right-click opens its menu, and a click cast on it works. Your target's buffs stand above it and its debuffs below, not over its name while it casts. In Flow Edit Mode each can be dragged, and Ctrl + wheel sizes it. **(unchecked)**
 - [ ] (26.53.148) In a fight: cast something, choose another size in `/flow frames`, untick and tick "Use these unit frames". **See:** your spell and its seconds in your name's line; the drawing changes size at once; the frames go and come when the fight ends, and a line in chat says so. "Blocked actions" is empty. **(unchecked)**

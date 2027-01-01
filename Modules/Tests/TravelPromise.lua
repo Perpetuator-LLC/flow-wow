@@ -11,7 +11,6 @@ local TARGET = { cont = 1, wx = -1100, wy = 100, map = 1456 }
 
 ns:Register("test", "route: a flight you've gone for stays as you walk past its flight master (30 Dec, 00:43)", function(t)
     local FS, N, T, TP, RW = ns.flightStep, ns.nav, ns.transit, ns.travelPromise, ns.routeWatch
-    if UnitOnTaxi and UnitOnTaxi("player") then return end
     local me = { cont = 1, wx = 1676, wy = -4313 + 136, map = 1454 }   -- 136 yd from the flight master, by the auction house
     local bank = { goal = { key = "bank", text = "Bank: put 10 stack(s) away" }, point = { cont = 1, wx = 1630, wy = -4370, map = 1454 } }
     local plan = { { goal = { key = KEY, kind = "flight", before = "train:class", flightFor = "train:class" }, point = FLIGHTS[ORG] }, bank,

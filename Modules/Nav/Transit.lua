@@ -623,7 +623,7 @@ ns:Register("testAside", "flight choice", { of = function() return T end, empty 
 function T.Now(p, pt, walkYd, speed, onFoot, how)
     local N = ns.nav
     if not (N and p and pt and pt.wx) then return nil end
-    if UnitOnTaxi and UnitOnTaxi("player") then return nil end
+    if ns.going.Flight() then return nil end
     local places = T.Masters()
     local jumps = {}
     if not onFoot then

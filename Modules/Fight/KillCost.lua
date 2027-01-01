@@ -528,7 +528,7 @@ for _, ev in ipairs({ "MERCHANT_SHOW", "GOSSIP_SHOW", "QUEST_DETAIL", "QUEST_PRO
     ns:On(ev, function() left("left") end)
 end
 ns:On("PLAYER_UPDATE_RESTING", function() if window and yes(IsResting and IsResting()) then left("left") end end)
-ns:On("PLAYER_MOUNT_DISPLAY_CHANGED", function() if window and yes(IsMounted and IsMounted()) then left("left") end end)
+ns:On("PLAYER_MOUNT_DISPLAY_CHANGED", function() if window and ns.going.Mounted() then left("left") end end)
 ns:On("GROUP_ROSTER_UPDATE", function() if window and IsInGroup and yes(IsInGroup()) then left("group") end end)
 ns:On("PLAYER_LEAVING_WORLD", function() left("logout") end)
 ns:On("PLAYER_LOGOUT", function() left("logout") end)

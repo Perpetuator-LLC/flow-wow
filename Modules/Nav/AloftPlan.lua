@@ -180,7 +180,7 @@ function AP.Tick()
     local p = N and N.PlayerPos and N:PlayerPos()
     local now = GetTime()
     if not (p and p.wx) then return end
-    local onTaxi = UnitOnTaxi and ns.rotation and ns.rotation.Yes(UnitOnTaxi("player"), false)
+    local onTaxi = ns.going.Flight() or false
     local moving = IsPlayerMoving and ns.rotation and ns.rotation.Yes(IsPlayerMoving(), false)
     local falling = IsFalling and ns.rotation and ns.rotation.Yes(IsFalling(), false)
     -- (26.52.41) Nor were you moving or falling as the second began: running up and stopping, or landing from a
@@ -233,7 +233,7 @@ end
 -- onTaxi: tests pass it (nil: the game says); aboard: tests pass it (nil: AP.aboard).
 function AP.Before(p, hasPlan, onTaxi, aboard)
     local N = ns.nav
-    if onTaxi == nil then onTaxi = UnitOnTaxi and ns.rotation and ns.rotation.Yes(UnitOnTaxi("player"), false) or false end
+    if onTaxi == nil then onTaxi = ns.going.Flight() or false end
     if aboard == nil then aboard = AP.aboard end
     local trip, carried = N and N.taxiTrip, onTaxi
     if not onTaxi and aboard then trip, carried = aboard, true end
