@@ -215,7 +215,8 @@ function S.Lay(size, k, has, out, between, edge)
     local gap = BP.Gap(between, k, edge)
     out.health = S.Px(size.health, k)
     out.threat = has.power and S.Px(size.threat, k) or math.max(B.LEAST / k, S.Px(size.threat, k))
-    out.combo, out.cast = has.dots and PC.HEIGHT or S.Px(size.combo, k), S.Px(has.thin and size.threat or size.cast or has.power and S.CAST or S.BAR, k)
+    out.combo = has.dots and PC.HEIGHT or S.Px(size.combo, k)
+    out.cast = has.thin and out.threat or S.Px(size.cast or has.power and S.CAST or S.BAR, k)
     out.bars = BP.Stack(out, gap, "health", true, "threat", has.threat, "combo", has.combo and not has.dots)   -- (the dots aren't a bar)
     if has.dots then out.comboY = out.bars + edge + 2 * one end
     out.under = has.combo and out.comboY + out.combo or out.bars

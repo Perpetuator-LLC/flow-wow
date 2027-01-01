@@ -27,7 +27,8 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.276; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.277; unchecked)
+- [ ] (26.53.277) Words: Above, thin bars, the smallest Thin lines, Casting ticked. **See:** the cast's line is as high as the threat line. **(unchecked)**
 - [ ] (26.53.276) `/flow hud nameplates`. **See:** three samples under Tanking and three under Not tanking: gray bands with a thinner coloured line through the middle, each with two or three words; gray to be seen over and under the line at every size under Thin lines and every choice of Words. **(unchecked)**
 - [ ] (26.53.276) A dungeon as a cat, with a tank in the group. **See:** gray from end to end on each enemy the tank has; your line in it grows from the left, green, yellow as it gets near the end, red just before it turns on you; on you: a red line from end to end, the tank's gray behind it. Is a red line seen soon enough in a big pull? Say if not. **(unchecked)**
 - [ ] (26.53.276) The same as a bear. **See:** a green line from end to end and the closest player's gray behind it; yellow when somebody is close. Let one go: gray from end to end, your line red with the rest of it dark red; Growl: green again. **(unchecked)**

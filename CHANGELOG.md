@@ -1,5 +1,11 @@
 # Changelog
 
+## 26.53.277
+
+Not checked in game yet:
+
+- On nameplates with the thinnest lines, or on a screen with few pixels, a cast's line is as high as the threat line again. It was a pixel or two thinner since 26.53.276.
+
 ## 26.53.276
 
 Not checked in game yet:

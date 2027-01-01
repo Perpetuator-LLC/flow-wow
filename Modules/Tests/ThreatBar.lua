@@ -59,6 +59,7 @@ ns:Register("test", "threat bar: your line is about half as high as the band, in
         for _, d in ipairs(sizes) do
             local L = S.Lay(d, k, { threat = true, combo = true }, was)
             t:ok(L.threat * k > B.LEAST - 0.001, "the band is never under three pixels")
+            t:eq(S.Lay(d, k, { threat = true, thin = true, casting = true }).cast, L.threat, string.format("%d at %.2f: a thin cast is as high as the threat (26.53.277)", d.threat, k))
             B.Shape(f, L.threat, k)
             local top = select(5, f.mine:GetPoint(1))
             local foot = L.threat * k + top * k - f.mine:GetHeight() * k
@@ -67,6 +68,7 @@ ns:Register("test", "threat bar: your line is about half as high as the band, in
         end
     end
     t:near(S.Lay(S.SIZES[1], 1, { threat = true, power = true }).threat, S.SIZES[1].threat, 0.001, "a unit frame's second line is its power: as it was")
+    t:near(S.Lay(S.SIZES[1], 1, { threat = true, power = true, thin = true }).cast, S.SIZES[1].threat, 0.001, "and so is a thin cast there")
     B.Off(f)
 end)
 
