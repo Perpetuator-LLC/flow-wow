@@ -28,6 +28,7 @@ master. Parts 1 to 4 are the ones that must pass.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
 ## 00. Landed last (0.35.1041 to 26.53.263; unchecked)
+- [ ] (26.53.264) Target an enemy, a neutral animal, one of your town, and players of both sides, one of them flagged for PvP. **See:** the name over the bars of your target's frame in the colour WoW gives it (red, yellow, green, blue), lighter; its level in a small bubble at the picture's lower corner next to the bars, clear of the numbers. `/flow hud`, Unit frames, All, "Name's colour": Class and White change the frames and the nameplates at once. **(unchecked)**
 - [ ] (26.53.263) Stand near players of the other side; target one and point at another, then `/reload`. **See:** in the diagnostics, "--- nameplates", a line for each: the game gives it no nameplate, or Flow's and what it was taken for; and the players' nameplates counted by side.
 - [ ] (26.53.262) `/flow test Buffs tab's sample`, then `/reload`. **See:** no failure in the diagnostics' "--- tests", and none again at later reloads.
 - [ ] (26.53.261) In a party, with Flow's unit frames: watch somebody cast, a healer best. **See:** a thin cast bar with the spell's name comes in at the foot of their frame, health and power shrink for it, nothing moves; your own frame has one only if it had. `/flow hud`, Unit frames, Party, "Cast bar": "Below it" hangs it under the frame, and the next frame of the party keeps clear of it. **(unchecked)**

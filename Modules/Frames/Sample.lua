@@ -90,10 +90,18 @@ function SM.Fill(areas, row, unit)
     AR.Sample(areas[1], SM.full and math.huge or row.ill == false and 0 or SM.USUAL, row.signs, unit)
     AR.Sample(areas[2], SM.full and math.huge or SM.USUAL, row.signs, unit)
 end
+-- Whose side they're on, as NameTone.lua wants it told.
+local function whose(row)
+    local player = row.role ~= nil or row.you or false
+    local foe = (row.reaction or 5) < 4
+    if row.side then foe = row.side ~= ns.api.Safe((UnitFactionGroup("player"))) end
+    return { player = player, class = row.role or row.you and select(2, UnitClass("player")) or nil, feels = row.reaction or 5, attack = foe }
+end
 function SM.Show(p, areas, row)
     local UF = ns.unitFrames
     row = SM.Sided(p, row)
     S.Name(p, row.name)
+    S.Tint(p, not (p.layout and not p.lay.nameY) and ns.nameTone.Sample(whose(row)) or nil)
     S.Square(p, { level = row.level or SM.LEVEL, mine = SM.LEVEL, range = SM.RANGE, class = row.class or "normal", mark = row.mark, friend = row.friend })
     S.Marks(p, row.todo, row.now)
     local role = ns.style.Colour() == "class" and (row.role or row.you and select(2, UnitClass("player"))) or nil
@@ -110,7 +118,7 @@ function SM.Show(p, areas, row)
     UF.PowerText(p, nil, has.mp[1], has.mp[2])
 end
 -- With "Horde or Alliance" ticked the two on their own page are players (p.nth, Page.lua), one of each side beside each other.
-local SIDES = { { name = "Horde player", class = "Horde", role = "SHAMAN", level = 42, power = 0 }, { name = "Alliance player", class = "Alliance", role = "PALADIN", level = 41, power = 0 } }
+local SIDES = { { name = "Horde player", class = "Horde", side = "Horde", role = "SHAMAN", level = 42, power = 0 }, { name = "Alliance player", class = "Alliance", side = "Alliance", role = "PALADIN", level = 41, power = 0 } }
 function SM.Sided(p, row)
     return SIDES[p.nth] and setmetatable(SIDES[p.nth], { __index = row }) or row
 end

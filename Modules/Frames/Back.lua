@@ -144,7 +144,8 @@ end
 -------------------------------------------------------------------------------
 FB.EXTRAS = {
     line = { name = "The line round the unit frames' bars", off = function(f) f.draw.black:Hide() end },
-    picture = { name = "The pictures on the unit frames", off = function(f) if f.draw.picture then f.draw.picture:Hide() end end },
+    picture = { name = "The pictures on the unit frames", off = function(f) local p = f.draw.picture; if p then p.shows = nil; p:Hide() end end },
+    names = { name = "The colour of the names on the unit frames", off = function(f) ns.plateSlim.Tint(f.draw, nil) end },
     signs = { name = "The level, marks and crests on the unit frames", off = function(f) f.draw.square:Hide(); f.draw.taken = 0 end },
     power = { name = "Mana, rage and energy in numbers", off = function(f)
         for _, t in pairs(f.draw.pows or {}) do t:Hide() end

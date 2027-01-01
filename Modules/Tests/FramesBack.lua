@@ -34,6 +34,7 @@ local function world(fn)
         { RF, "Base", function() end }, { RF, "Apply", function(on) w.raid = on; return on end }, { RF, "Away", function() w.raid = false end },
         { RF, "MakeSample", function() w.more = (w.more or 0) - 1; return w.more >= 0 end }, { RF, "ToFight", function() w.raidOut = true end },
         -- (Numbers of the test's own: the game may hide yours, and a text it wrote from a hidden number can't be read back. 26.53.259)
+        { ns.nameTone, "Side", function(unit) return w.side and w.side(unit) or ns.nameTone.Soft(0, 1, 0) end },
         { UF, "Health", function() return 60, 100 end }, { UF, "Power", function() return 30, 100 end },
         { AR, "NewBox", function() error("none here") end },
         { ns.editPanes, "Follow", function() end },

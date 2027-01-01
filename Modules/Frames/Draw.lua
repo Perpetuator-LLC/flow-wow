@@ -119,6 +119,8 @@ function FD.Fitting(what, at, half, size, low)
 end
 
 local OWN = {}
+-- (26.53.264) The level stands in its bubble at the picture's lower corner next to the bars, as on a nameplate; without a picture before the name.
+local function levelLook(f) return f.picture and f.picture.shows and "plain" or "name" end
 FD.OWN = OWN
 -- What a frame can do without, each by itself (Back.lua, FB.EXTRAS). -> ok, and what fn says
 local function extra(what, fn, ...) return ns.frameBack.Extra(what, fn, ...) end
@@ -169,7 +171,7 @@ function OWN.Place(f, k)
     extra("line", ns.barParts.Behind, f.black, f, L.healthY, f.has.casting and L.inside == 0 and L.castY + L.cast or L.high - L.edge, S.Gap(), L.edge, L.x, L.w)
     if f.notchAt then ns.barParts.Notch(f.notch, f.health, f.notchAt, L.w, L.health, k) end
     if f.picture then extra("picture", Q.PictureSize, f.picture, L.side, k) end
-    extra("signs", Q.Set, f.square, FD.SIGNS, "name", false)
+    extra("signs", Q.Set, f.square, FD.SIGNS, levelLook(f), false)
     if f.put then OWN.Signs(f) else OWN.Words(f) end                 -- (and the signs with them: round the picture, where that stands now)
 end
 
@@ -179,9 +181,11 @@ local function signs(f)
     local top, high = L.nameY or L.healthY, L.nameY and FD.NAME or L.text
     local mid = -(top + high / 2)
     local x = L.x + (L.nameY and 0 or FD.INSET)
-    for _, region in ipairs({ q.level, q.skull }) do
-        region:ClearAllPoints()
-        region:SetPoint("LEFT", f, "TOPLEFT", x, mid)
+    if q.look == "name" then
+        for _, region in ipairs({ q.level, q.skull }) do
+            region:ClearAllPoints()
+            region:SetPoint("LEFT", f, "TOPLEFT", x, mid)
+        end
     end
     -- At the other end of the name's line; with the name in the bar, on the bar's upper edge, clear of the numbers.
     local from = L.nameY and L.x + L.w or L.x + L.w * 0.5 + 8
@@ -254,6 +258,7 @@ end
 local function level(f, size)
     local q = f.square
     local text = q.text or ""
+    if q.look ~= "name" then signs(f) return 0 end              -- (at its picture)
     if text ~= "" and text ~= "skull" then ns.style.Letters(q.level, size) end
     signs(f)
     return text == "" and 0 or (text == "skull" and 11 or Q.Wide(text, size)) + 3
@@ -322,11 +327,11 @@ local function putLevel(f)
     s.k = f.k
     s.picture, s.over, s.edge, s.square = shows and L.side, shows and p.over, shows and p.edge, shows and p.square
     if shows then
-        -- (Q counts up, the frame down. Its level stands in the name.)
+        -- (Q counts up, the frame down.)
         s.at = s.at or {}
         s.at.x, s.at.y, s.at.mirror = L.pictureX + L.side / 2, -(L.pictureY + L.side / 2), L.right
     else s.at = nil end
-    Q.Set(f.square, FD.SIGNS, "name", false)
+    Q.Set(f.square, FD.SIGNS, levelLook(f), false)
     -- (Without the level: nothing else about it changes, the sign of an elite stays.)
     local written = s.level
     if f.spec and f.spec.level == false then s.level = nil end

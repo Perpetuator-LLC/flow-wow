@@ -116,7 +116,10 @@ function PG.Rows()
         for _, d in ipairs(ns.style.CHOICES) do
             out[#out + 1] = { key = d.key, label = d.label, options = d.options(), get = d.get, set = d.set, card = d.key == "font" and "words" or d.key == "times" and "auras" or "bars" }
         end
-        local UF, which = ns.unitFrames, {}
+        local UF, NT, which, tones = ns.unitFrames, ns.nameTone, {}, {}
+        for i, d in ipairs(NT.CHOICES) do tones[i] = { d.key, d.label, d.tip } end
+        out[#out + 1] = { key = "names", label = "Name's colour", tip = "The nameplates' too. A name that stands in the health bar stays white.", options = tones, get = NT.Choice,
+            set = function(k) ns.style.Set("names", k) end, card = "words" }
         out[#out + 1] = { key = "text", label = "Health as", ticks = ns.barParts.NumberTicks(UF.TextMode, UF.SetText), card = "words" }
         out[#out + 1] = { key = "powerText", label = "Power as", ticks = ns.barParts.NumberTicks(UF.PowerMode, UF.SetPower), card = "words" }
         for i, k in ipairs(C.KINDS) do which[i] = PG.ShowTick(k.key, k.label) end

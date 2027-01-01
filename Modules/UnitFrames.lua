@@ -213,6 +213,7 @@ function UF.EventsFor(unit, auras, casts, picture, range)
     end
     for _, ev in ipairs(UF.HEALTH_EVENTS) do out[#out + 1] = { ev, unit, "health" } end
     for _, ev in ipairs(UF.WHO_EVENTS) do out[#out + 1] = { ev, unit, "who" } end
+    out[#out + 1] = { "UNIT_FLAGS", unit, "side" }                             -- (flagged for PvP, or in a fight with you)
     for _, ev in ipairs(UF.POWER_EVENTS) do out[#out + 1] = { ev, unit, "power" } end
     if auras then out[#out + 1] = { "UNIT_AURA", unit, "auras" } end
     if casts then for _, ev in ipairs(UF.CAST_EVENTS) do out[#out + 1] = { ev, unit, "cast" } end end
@@ -440,9 +441,20 @@ local function updateHealth(f)
     if f.was ~= state then f.was = state; FB.Extra("auras", AR.Update, f.areas[2], true) end      -- (nobody dead is missing a buff)
 end
 
+-- Whose side they're on, in the colour of the name (26.53.264; UI/NameTone.lua, one choice with the nameplates). A name in the health bar stays
+-- white: that bar has a colour of its own, and a name in another is hard to read on it.
+function UF.Side(f)
+    local unit, p = f.unit, f.draw
+    if not there(unit) or p.layout and not p.lay.nameY then S.Tint(p, nil) return end
+    local class
+    if ns.nameTone.Choice() == "class" and safe(UnitIsPlayer(unit)) == true then class = safe((select(2, UnitClass(unit)))) end
+    S.Tint(p, ns.nameTone.For(unit, class))
+end
+local function updateSide(f) FB.Extra("names", UF.Side, f) end
+
 local function updateWho(f)
     local unit, p = f.unit, f.draw
-    S.Tint(p, nil)
+    updateSide(f)
     if there(unit) then
         S.Name(p, (UnitName(unit)))
         p.health:SetStatusBarColor(colorFor(unit))
@@ -614,7 +626,7 @@ function UF.Ticks(on)
 end
 
 -- One part of a frame drawn again, by the event that came for its unit.
-local PARTS = { health = updateHealth, who = updateWho, power = updatePower, auras = updateAuras, cast = updateCast, picture = updatePicture, range = updateRange, all = updateAll }
+local PARTS = { health = updateHealth, who = updateWho, side = updateSide, power = updatePower, auras = updateAuras, cast = updateCast, picture = updatePicture, range = updateRange, all = updateAll }
 local function heard(l, ev, unit)
     local f = l.owner
     local part = l.parts[ev]
@@ -1226,6 +1238,11 @@ ns.questMarks.heard[#ns.questMarks.heard + 1] = function()
         if f and f:IsVisible() and not posing(f) then FB.Extra("signs", UF.Marks, f) end
     end
 end
+-- (You changed sides, or flagged yourself: everybody is something else to you. Each hears of itself by its own listener.)
+ns:On("UNIT_FACTION", function(unit)
+    if unit ~= "player" or not built or not UF.Enabled() then return end
+    for _, f in pairs(frames) do if f:IsVisible() and not posing(f) then run(f, updateSide) end end
+end)
 ns:On("PLAYER_LEVEL_UP", function()                                                        -- (every level has another colour)
     if not built then return end
     for _, f in pairs(frames) do f.guid = nil end

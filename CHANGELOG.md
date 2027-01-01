@@ -1,5 +1,12 @@
 # Changelog
 
+## 26.53.264
+
+Not checked in game yet:
+
+- **Names on Flow's unit frames say whose side somebody is on**, by the colours WoW gives names: red for an enemy, yellow for neutral, green for friendly, blue for a player who isn't flagged for PvP. "Name's colour" (Flow HUD, Unit frames, All) has Class and White too, and is one choice with the nameplates. A name that stands in the health bar stays white.
+- **The level stands in a small bubble at the picture's corner**, next to the bars, as on the nameplates, so the name has its whole line. Without a picture it stands before the name as it did.
+
 ## 26.53.263
 
 - **Nameplates, to find out why some players have none:** Flow's diagnostics now keep, for the last ten you target or point at, whether the game gives them a nameplate, what Flow made of it and which of the game's settings are on. They count players' nameplates by side too. Never a player's name. Nothing on the screen changes.

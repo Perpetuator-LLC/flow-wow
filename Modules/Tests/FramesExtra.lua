@@ -420,7 +420,7 @@ ns:Register("test", "frames extras: each one that breaks goes off alone, in a fi
     local S, FB, Q, BP, AR = ns.plateSlim, ns.frameBack, ns.plateSquare, ns.barParts, ns.auraArea
     local function boom() error("broken on purpose") end
     local ways = {
-        line = { BP, "Behind" }, picture = { Q, "PictureSize" }, signs = { Q, "Put" }, power = { FD.OWN, "Power" }, auras = { AR, "Update" }, cast = { S, "CastNow" },
+        line = { BP, "Behind" }, picture = { Q, "PictureSize" }, signs = { Q, "Put" }, power = { FD.OWN, "Power" }, auras = { AR, "Update" }, cast = { S, "CastNow" }, names = { ns.nameTone, "For" },
     }
     for what in pairs(FB.EXTRAS) do t:ok(ways[what] or what == "glide", what .. " is tried here") end
     for what, way in pairs(ways) do
@@ -434,8 +434,8 @@ ns:Register("test", "frames extras: each one that breaks goes off alone, in a fi
             if what == "picture" then p.picture = p.picture or Q.NewPicture(p); p.picture.shows = "still" end
             ns.fallBack.OnPurpose(function()
                 with(way[1], way[2], boom, function()
-                    if what == "auras" or what == "cast" then
-                        FB.Extra(what, way[1][way[2]], what == "cast" and p or f.areas[1])
+                    if what == "auras" or what == "cast" or what == "names" then
+                        FB.Extra(what, way[1][way[2]], what == "auras" and f.areas[1] or what == "cast" and p or "target")
                     else
                         S.Place(p)
                         S.Square(p, { level = 40, mine = 40, range = 8, class = "normal" })
@@ -544,6 +544,65 @@ ns:Register("test", "click: Cast bar on the party's page of Flow Unit Frames (26
         PG.Open("player")
         if not ok then error(err, 0) end
     end)
+    ns.editPanes.Close()
+    back()
+end)
+
+-- (26.53.264) "Horde or Alliance should show by the colour of the name, the game's own."
+ns:Register("test", "frames names: whose side somebody is on, in the name's colour, as chosen with the nameplates; white in the health bar (26.53.264)", function(t)
+    local NT, bars = ns.nameTone, ns.db.bars
+    ns.db.bars = {}
+    local ok, err = pcall(world, function(w)
+        local red, blue = NT.Soft(1, 0, 0), NT.Soft(0, 0, 1)
+        local is = red
+        w.side = function() return is end
+        UF.Apply()
+        local f = w.frames.player                                 -- (the one who is surely there)
+        local p = f.draw
+        t:eq(p.tint, red, "as the game's, at first")
+        is = blue
+        f:Show()
+        f.listen:GetScript("OnEvent")(f.listen, "UNIT_FLAGS", "player")
+        t:eq(p.tint, blue, "flagged or not any more: at once")
+        ns.style.Set("names", "white")
+        UF.Apply()
+        t:eq(p.tint, false, "White")
+        ns.style.Set("names", "class")
+        UF.Apply()
+        t:eq(p.tint, ns.plateSlim.ClassTone((select(2, UnitClass("player")))) or blue, "Class")
+        ns.style.Set("names", "game")
+        C.Set("player", "words", "in")
+        UF.Apply()
+        t:eq(p.tint, false, "in the health bar, which has a colour of its own: white")
+    end)
+    ns.db.bars = bars
+    C.Forget()
+    if not ok then error(err, 0) end
+end)
+
+ns:Register("test", "click: Name's colour on the page All of Flow Unit Frames colours the samples (26.53.264)", function(t)
+    local back, bars = ns.tests.HudWas(), ns.db.bars
+    local PG = ns.framePage
+    ns.db.bars = {}
+    world(function()
+        local ok, err = pcall(function()
+            PG.Open("all")
+            local row
+            for _, r in ipairs(PG.Rows()) do if r.key == "names" then row = r end end
+            t:ok(row ~= nil and #row.options == 3, "the choice is there, without More")
+            PG.Open("boss")
+            local p = PG.page.samples.boss.draw
+            t:eq(p.tint, ns.nameTone.Soft(1, 0, 0), "an enemy's sample: red")
+            PG.Open("all")
+            t:runs("White", row.set, "white")
+            t:eq(row.get(), "white", "chosen")
+            PG.Open("boss")
+            t:eq(PG.page.samples.boss.draw.tint, false, "and the sample's is white")
+        end)
+        PG.Open("player")
+        if not ok then error(err, 0) end
+    end)
+    ns.db.bars = bars
     ns.editPanes.Close()
     back()
 end)

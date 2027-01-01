@@ -114,7 +114,7 @@ ns:Register("test", "frames: the full look, drawn: its words, a cast, and slim a
     end)
 end)
 
-ns:Register("test", "frames: the ring round a picture has the level's colour, the level stands by the name and the mark on its corner (26.53.174)", function(t)
+ns:Register("test", "frames: the ring round a picture has the level's colour, the level and the mark stand at its corners (26.53.174)", function(t)
     local Q = ns.plateSquare
     quiet(function()
         drawn("target", function(p)
@@ -127,7 +127,18 @@ ns:Register("test", "frames: the ring round a picture has the level's colour, th
             local r, g, b = p.picture.edge:GetVertexColor()
             local x, y, z = Q.Color("red")
             t:ok(math.abs(r - x) + math.abs(g - y) + math.abs(b - z) < 0.05, "ten levels over yours: red")
-            t:ok(not p.square.disc:IsShown() and p.square.level:IsShown(), "the level by the name, in no bubble on the picture")
+            -- (26.53.264: by the name until then. Every sign has its corner, on nameplates and here alike.)
+            local q, plan = p.square, p.square.plan
+            t:ok(q.disc:IsShown() and q.level:IsShown() and select(2, q.level:GetPoint(1)) == q, "the level in its bubble on the picture")
+            t:ok(plan.level.y < plan.picture.y and (plan.level.x < plan.picture.x) == p.lay.right, "at the lower corner next to the bars")
+            t:near(select(4, p.name:GetPoint(1)), p.lay.x, 0.01, "and the name has the whole of its line")
+            C.Set("target", "level", false); ns.unitFrames.Dress(p, "target", 1); S.Square(p, { level = 50, mine = 40, range = 8, class = "normal", mark = 3 })
+            t:ok(not q.disc:IsShown() and q.text == "", "Level off: no bubble")
+            C.Set("target", "level", true); C.Set("target", "picture", "none"); ns.unitFrames.Dress(p, "target", 1); S.Picture(p)
+            S.Square(p, { level = 50, mine = 40, range = 8, class = "normal", mark = 3 })
+            t:ok(not q.disc:IsShown() and select(2, q.level:GetPoint(1)) == p and select(4, p.name:GetPoint(1)) > p.lay.x, "no picture: before the name")
+            C.Set("target", "picture", "still"); ns.unitFrames.Dress(p, "target", 1); S.Picture(p)
+            S.Square(p, { level = 50, mine = 40, range = 8, class = "normal", mark = 3 })
             t:ok(p.square.mark:IsShown() and p.square.plan.mark.y > p.square.plan.picture.y, "the raid mark at its picture's upper corner")
         end)
     end)
@@ -259,7 +270,7 @@ ns:Register("test", "frames: a moving picture is square, an elite's sign on its 
                 local _, on, _, x = q.sign.pic:GetPoint(1)
                 t:ok(q.sign.pic:IsShown() and on == q and x > q.plan.picture.x, msg .. ": an elite's small sign on the side away from the bars")
                 t:ok(q.sign.pic:GetWidth() < 0.5 * pic:GetWidth(), msg .. ": small")
-                t:ok(select(2, q.level:GetPoint(1)) == p and not q.disc:IsShown(), msg .. ": the level stays by the name")
+                t:ok(select(2, q.level:GetPoint(1)) == q and q.disc:IsShown(), msg .. ": the level at its corner of the picture")
                 t:eq(rest(), was, msg .. ": bars and picture stand where they did")
             end
             C.Set("target", "side", "left"); choose("moving")
