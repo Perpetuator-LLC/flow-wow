@@ -1,7 +1,9 @@
 -- Making several at once (Create All, or a count): a second bar under your
 -- cast bar shows the whole batch, "Making Charred Wolf Meat 3/10"; the cast
--- bar itself only shows the one in progress. It fills as each one finishes,
--- says "Stopped at 3/10" if you move or cancel, and fades a moment after.
+-- bar itself only shows the one in progress. It fills evenly from the start of
+-- the first to the end of the last (26.53.158: "instead of showing it in step
+-- functions, we could actually show the entire thing as a smooth progress
+-- meter"), says "Stopped at 3/10" if you move or cancel, and fades a moment after.
 --
 -- It can never stay up (0.35.235: "I got attacked in the middle of making my
 -- bandages and the total progress bar got stuck on, had to reload to make it
@@ -18,7 +20,9 @@ local _, ns = ...
 local CB = {}
 ns.craftBar = CB
 
-local batch          -- { name, total, done, icon, stopped, lastAt, castSecs, castStart }
+-- castSecs, castStart: how long one takes, and when the one being made began. pace: how long that one takes, nil when the game
+-- doesn't say. shown, movedAt: how far the bar is, in things made, and since when.
+local batch          -- { name, total, done, icon, stopped, lastAt, castSecs, castStart, pace, shown, movedAt }
 CB.IDLE = 2.5        -- seconds with nothing being made before the batch is taken as over
 -- As wide as its words (0.35.489: "the cast bar doesn't fit all of the text for
 -- batches": "Making Crispy Lizard Tail 5/26 (about 1 min 1 s)" ran out of both
@@ -28,10 +32,16 @@ CB.MIN_W, CB.PAD = 220, 16
 function CB.Width(textW)
     return math.max(CB.MIN_W, math.ceil((textW or 0) + CB.PAD))
 end
-function CB.SetText(f, text)
-    f.text:SetText(text)
-    local w = f.text.GetStringWidth and f.text:GetStringWidth() or 0
-    local want = CB.Width(w)
+-- (26.53.158) b: the batch they're about. The bar has room for its longest words from the first, so it stays as wide as it is
+-- while the seconds and the count change.
+function CB.SetText(f, text, b)
+    local function width(s)
+        f.text:SetText(s)
+        return CB.Width(f.text.GetStringWidth and f.text:GetStringWidth() or 0)
+    end
+    if f.of ~= b then f.of = b; f.least = b and width(CB.Longest(b)) or nil end
+    local want = math.max(width(text), f.least or 0)
+    if b then f.least = want end
     if f.wide ~= want then f.wide = want; f:SetWidth(want) end
 end
 local bar
@@ -82,6 +92,30 @@ function CB.Text(b, now)
     return string.format("Making %s %d/%d%s", b.name, b.done, b.total, left and (" (about " .. CB.Span(left) .. ")") or "")
 end
 
+-- Pure: its longest words (an 8 is the widest digit).
+function CB.Longest(b)
+    local all = tostring(b.total):gsub("%d", "8")
+    return string.format("Making %s %s/%s (about 88 min 88 s)", b.name, all, all)
+end
+
+-- Pure: how far the batch is at `now`, in things made: what's done, and how much of the one being made. Late, it waits at the
+-- whole number. One whose times can't be read counts when it's done.
+function CB.At(b, now)
+    local into = b.castStart and b.pace and math.max(0, math.min(1, (now - b.castStart) / b.pace)) or 0
+    return math.min(b.total, b.done + into)
+end
+-- How far the bar is then (kept in b): never back, and where it has to catch up (one was done early) at most CB.CATCH times as
+-- fast as things are made, so it never jumps. Stopped, it stays. Without times it goes a step at a time.
+CB.CATCH = 3
+function CB.Move(b, now)
+    local was, to = b.shown or 0, CB.At(b, now)
+    if not b.stopped and to > was then
+        b.shown = b.pace and math.min(to, was + math.max(0, now - (b.movedAt or now)) * CB.CATCH / b.pace) or to
+    end
+    b.movedAt = now
+    return b.shown or 0
+end
+
 -- Pure: is the batch over without a word from the game? Nothing is being
 -- cast, and nothing has been for `idle` seconds.
 function CB.Stalled(b, now, casting, idle)
@@ -90,12 +124,24 @@ function CB.Stalled(b, now, casting, idle)
     return (now - (b.lastAt or now)) > (idle or CB.IDLE)
 end
 
+-- For the frame that moves it (UI/CastLine.lua): how far, and whether that's the last of it.
+local function follow(now)
+    if not batch then return 0, true end
+    local at = CB.Move(batch, now)
+    return at, batch.stopped or at >= batch.total
+end
+local function away()
+    if not bar then return end
+    ns.castLine.Unfollow(bar)
+    bar:Hide()
+end
 local function show()
     if not batch then return end
     bar = bar or build()
     bar:SetMinMaxValues(0, batch.total)
-    bar:SetValue(batch.done)
-    CB.SetText(bar, CB.Text(batch, GetTime()))
+    bar:SetValue(CB.Move(batch, GetTime()))
+    if batch.stopped then ns.castLine.Unfollow(bar) else ns.castLine.Follow(bar, follow) end
+    CB.SetText(bar, CB.Text(batch, GetTime()), batch)
     bar.icon:SetTexture(batch.icon)
     bar:SetAlpha(1)
     bar:Show()
@@ -104,7 +150,7 @@ end
 local function finish()
     local b = batch
     ns.perf.Later(2.5, function()
-        if batch == b then batch = nil; if bar then bar:Hide() end end
+        if batch == b then batch = nil; away() end
     end)
 end
 
@@ -122,9 +168,20 @@ end
 -- A batch starts: only worth a bar for 2 or more.
 function CB.Start(name, total, icon)
     total = tonumber(total) or 1
-    if not name or total < 2 then batch = nil; if bar then bar:Hide() end return end
-    batch = { name = name, total = total, done = 0, icon = icon, lastAt = GetTime() }
+    if not name or total < 2 then batch = nil; away() return end
+    batch = { name = name, total = total, done = 0, icon = icon, lastAt = GetTime(), shown = 0, movedAt = GetTime() }
     show()
+end
+
+-- One begins. start, finish: in seconds, nil when the game doesn't say. (Another spell than the batch's isn't part of it.)
+function CB.Begin(name, start, finish)
+    if not batch then return end
+    if batch.done == 0 and not batch.cast then batch.cast = name end
+    batch.lastAt = GetTime()
+    if name and name ~= batch.name and name ~= batch.cast then return end
+    local read = start and finish and finish > start
+    batch.castStart, batch.pace = read and start or GetTime(), read and finish - start or nil
+    if read then batch.castSecs = batch.pace end
 end
 
 -- One cast finished (or was interrupted) with this spell name. (The spell
@@ -159,14 +216,14 @@ end
 local function spellName(id) return id and (ns.api.SpellInfo(ns.api.Safe(id) or 0)) end
 ns:On("UNIT_SPELLCAST_START", function(unit, _, id)
     if unit ~= "player" or not batch then return end
-    if batch.done == 0 and not batch.cast then batch.cast = spellName(id) end
-    batch.lastAt, batch.castStart = GetTime(), GetTime()
-    -- How long one takes, from the game's own cast times.
+    -- How long it takes, from the game's own cast times.
+    local from, till
     if UnitCastingInfo then
         local _, _, _, s, e = UnitCastingInfo("player")
         s, e = ns.api.Safe(s), ns.api.Safe(e)
-        if type(s) == "number" and type(e) == "number" and e > s then batch.castSecs = (e - s) / 1000 end
+        if type(s) == "number" and type(e) == "number" then from, till = s / 1000, e / 1000 end
     end
+    CB.Begin(spellName(id), from, till)
 end)
 ns:On("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, id)
     if unit == "player" and batch then CB.Step(spellName(id), true) end
@@ -188,5 +245,5 @@ ns.perf.SetOnUpdate(CreateFrame("Frame"), function()
     local casting = ns.api.Casting and ns.api.Casting() or nil
     if casting then batch.lastAt = GetTime() end
     if CB.Stalled(batch, GetTime(), casting ~= nil) then CB.Stop("nothing made for " .. CB.IDLE .. " s") return end
-    if bar and bar:IsShown() and not batch.stopped and batch.done < batch.total then CB.SetText(bar, CB.Text(batch, GetTime())) end
+    if bar and bar:IsShown() and not batch.stopped and batch.done < batch.total then CB.SetText(bar, CB.Text(batch, GetTime()), batch) end
 end, 0.25)

@@ -5887,6 +5887,78 @@ ns:Register("test", "crafting: a bar for the whole batch", function(t)
     t:eq(CB.Text({ name = "X", total = 2, done = 2 }), "Made 2 X", "done")
 end)
 
+ns:Register("test", "crafting: the batch bar fills evenly over the whole batch, never back and never ahead (26.53.158)", function(t)
+    local CB = ns.craftBar
+    -- Three of them, 3 s each, from 100.
+    local b = { name = "Linen Bandage", total = 3, done = 0, castStart = 100, pace = 3, shown = 0, movedAt = 100 }
+    local function near(want, now, msg) t:near(CB.Move(b, now), want, 0.001, msg) end
+    near(0, 100, "the first begins")
+    near(0.5, 101.5, "halfway through it: half a one")
+    local last, most = 0.5, 0
+    for i = 1, 90 do
+        local at = CB.Move(b, 101.5 + i / 60)
+        most, last = math.max(most, at - last), at
+    end
+    t:ok(most < 0.006, "a little in every frame")
+    near(1, 103.4, "late: it waits at 1")
+    b.done, b.castStart = 1, nil
+    near(1, 103.5, "done: no step back, none forward")
+    near(1, 103.8, "between two: still 1")
+    b.castStart = 104
+    near(1, 104, "the second begins")
+    near(1.5, 105.5, "halfway through it")
+    b.done, b.castStart = 2, nil
+    local at = CB.Move(b, 105.516)
+    t:ok(at > 1.5 and at < 1.55, "done early: on from where it was, no jump")
+    near(2, 106.5, "and there soon after")
+    b.castStart = 106.5
+    near(2.5, 108, "the third")
+    b.stopped = true
+    near(2.5, 109, "stopped: it stays where it was")
+    b.stopped, b.done, b.castStart = nil, 3, nil
+    near(3, 112, "all made: full")
+    near(3, 200, "and never over")
+    -- The game doesn't say how long one takes.
+    b = { name = "X", total = 3, done = 0, castStart = 100, shown = 0, movedAt = 100 }
+    near(0, 101.5, "no times: it waits")
+    b.done = 1
+    near(1, 103, "and goes a step at a time")
+end)
+
+ns:Register("test", "crafting: the batch bar moves in every frame while a batch is made, and keeps its width (26.53.158)", function(t)
+    local CB, C = ns.craftBar, ns.castLine
+    if CB.Current() then t:ok(true, "(a batch is running: its bar is left alone)") return end
+    local was = C.following
+    C.following = {}
+    local ok, err = pcall(with, ns, "Log", function() end, function()
+        local now = GetTime()
+        CB.Start("Flow Test Bandage", 21, nil)
+        local bar = CB.Bar()
+        CB.Begin("Flow Test Bandage", now, now + 3)
+        t:ok(C.following[bar] and C._every:IsShown(), "it runs")
+        C.Move(now + 1.5)
+        t:near(bar:GetValue(), 0.5, 0.01, "half of the first one")
+        local wide = bar:GetWidth()
+        CB.Begin("Another Spell", now, now + 1)
+        C.Move(now + 1.6)
+        t:ok(bar:GetValue() < 0.6, "another spell isn't part of it")
+        CB.Step("Flow Test Bandage", true)
+        t:near(bar:GetWidth(), wide, 0.5, "as wide as before with other words")
+        CB.Step("Flow Test Bandage", false)
+        local at = bar:GetValue()
+        C.Move(now + 9)
+        t:ok(bar:IsShown() and bar:GetValue() == at and at > 0 and not C.following[bar], "stopped: it stays where it was, and nothing runs")
+        CB.Start("Flow Test Bandage", 2, nil)
+        t:ok(bar:GetValue() == 0 and C.following[bar], "another batch: from the start again")
+        CB.Start("Flow Test Bandage", 1, nil)
+        t:ok(not bar:IsShown() and not C.following[bar], "gone: nothing runs")
+    end)
+    CB.Start(nil)
+    C.following = was
+    C.Wake()
+    if not ok then error(err, 0) end
+end)
+
 ns:Register("test", "sound: /flow audioreset restarts the game's sound, and by itself when speakers change", function(t)
     -- "if you can fix it then perhaps give me a command like '/flow audioreset'"
     local SND = ns.sound

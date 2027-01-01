@@ -1,5 +1,12 @@
 # Changelog
 
+## 26.53.158
+
+Not checked in game yet:
+
+- **The bar for a whole batch fills smoothly.** Making 21 of something, the bar under your cast bar went up a block at a time as each was done. Now it moves evenly from the start of the first to the end of the last. It never goes back: if one is late it waits, if one is done early it catches up gently, and stopped it stays where it was. If the game doesn't say how long one takes, it goes a block at a time as before.
+- **That bar keeps its width** while the count and the time left change.
+
 ## 26.53.157
 
 Not checked in game yet:

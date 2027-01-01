@@ -23,6 +23,7 @@ ns.castLine = C
 C.AMBER, C.GREY = { 1.00, 0.70, 0.15 }, { 0.62, 0.62, 0.64 }     -- a cast you can interrupt, one you can't
 C.CHECK = 0.1            -- seconds between two looks at the seconds left
 C.running = {}           -- [bar] = its cast
+C.following = {}         -- [bar] = at: what C.Follow moves
 C.refused = {}           -- [false or true (a channel)] = why the game's timer wouldn't
 function C.NewStats() return { own = 0, game = 0, eased = 0 } end
 C.stats = C.NewStats()
@@ -85,7 +86,7 @@ C._every, C._look = every, look          -- (tests)
 function C.Wake()
     local any, move = next(C.running) ~= nil, false
     for _, c in pairs(C.running) do if c.way ~= "game" then move = true break end end
-    look:SetShown(any); every:SetShown(move)
+    look:SetShown(any); every:SetShown(move or next(C.following) ~= nil)
 end
 
 -- Runs c on a bar, in the place of what ran there. c: as C.Read has it, and text (its seconds), over() -> is it over? (one whose
@@ -128,8 +129,22 @@ function C.Stop(bar)
 end
 function C.On(bar) return C.running[bar] ~= nil end
 
+-- (26.53.158) Something longer than one cast (a batch), moved the same way: at(now) -> the value for the bar, and whether that was
+-- the last of it. The bar's own lowest and highest stay, and it isn't shown or hidden here.
+function C.Follow(bar, at) C.following[bar] = at; C.Wake() end
+function C.Unfollow(bar)
+    if C.following[bar] then C.following[bar] = nil; C.Wake() end
+end
+
 -- Every frame: only the bars that are seen.
 function C.Move(now)
+    for bar, at in pairs(C.following) do
+        if bar:IsVisible() then
+            local value, last = at(now)
+            bar:SetValue(value)
+            if last then C.Unfollow(bar) end
+        end
+    end
     for bar, c in pairs(C.running) do
         if c.way ~= "game" and bar:IsVisible() then
             if c.way == "own" then bar:SetValue(C.At(c, now)) else C.Eased(bar, now * 1000) end
