@@ -1,18 +1,11 @@
 -------------------------------------------------------------------------------
 -- Flow - PlateThreatSample.lua
--- Flow Unit Frames: the one place for Flow's nameplates and its unit frames (26.53.148), with samples of both and every choice.
--- It was Flow Threat Bars (26.52.88). The samples of the nameplates are Flow's own slim ones, drawn by their own code (PlateSlim.lua) with
--- made-up numbers; each choice changes every sample at once, and the real ones when you use them. The unit frames' page: Frames/Page.lua.
+-- The nameplates' page: the tab Nameplates of Flow HUD (EditPanes.lua), with samples and every choice for them (it was the window Flow
+-- Threat Bars, 26.52.88, then half of Flow Unit Frames, 26.53.148). The samples are Flow's own slim nameplates, drawn by their own code
+-- (PlateSlim.lua) with made-up numbers; each choice changes every sample at once, and the real ones when you use them.
 --
--- (26.53.205) ONE page, wherever it's opened from: "it looks like we have almost 2 different menus. Those need to all be merged into one."
--- What you see (the two tabs and all under them) is one frame, X.body, made once. It stands in one of two hosts:
---   * the window of its own (/flow frames, /flow plates config, /flow threat config);
---   * the options of Flow Edit Mode's window, at Unit Frames (EditPanes.lua, `page`). While Flow Edit Mode is open it's always there.
--- And fewer samples: eight, which between them show what threat says (fine, close, lost; tanking and not), your target with its picture, an
--- elite, a cast and a friend. What only differs by a choice is seen by making the choice.
---
---   X.Show(on, tab)   tab: "plates" or "units" (nil: the one it had)
---   X.Host(parent)    the page stands in there from now on -> the page, its width, its height
+-- (26.53.205) Eight samples, which between them show what threat says (fine, close, lost; tanking and not), your target with its picture,
+-- an elite, a cast and a friend. What only differs by a choice is seen by making the choice.
 -------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -21,11 +14,7 @@ local B, S, O, Q, SM = P.bar, ns.plateSlim, ns.plateOwn, ns.plateSquare, ns.fram
 local X = {}
 P.sample = X
 
-X.TITLE = "Flow Unit Frames"
 X.W = ns.framePage.W
-X.TABS_H = 20                               -- the two pages' tabs
-X.PAGE_Y = X.TABS_H + 10                    -- and where a page starts under them
-X.H = X.PAGE_Y + 4 + ns.framePage.H         -- (both pages the same size: nothing jumps as you go from one to the other)
 X.COL, X.ROW = 412, 54                      -- a sample's room (a big one's too)
 X.ROOM = 50                                 -- at its left: the level, the signs, a picture
 X.LINES = 3                                 -- how many stand under each other before the last line
@@ -59,54 +48,56 @@ X.CAST_SECS = 3
 X.NOTE = "Blue: the tank's threat. In front of it: yours, or while you tank, the closest player's. Where the blue ends, the enemy turns."
 
 -------------------------------------------------------------------------------
--- What you can try: a line for each choice, then the ticks
+-- What you can choose (ns.ui.ChoiceLines' rows)
 -------------------------------------------------------------------------------
--- { key, label, options() = { { key, words, tip, width }, ... }, get(), set(key) }
 -- (The first and the gap are the unit frames' too: UI/Style.lua.)
 local function listed(list, tip)
-    return function()
-        local out = {}
-        for i, d in ipairs(list) do out[i] = { d.key, d.label, d.tip or tip, d.width } end
-        return out
-    end
+    local out = {}
+    for i, d in ipairs(list) do out[i] = { d.key, d.label, d.tip or tip } end
+    return out
 end
-X.CHOICES = {
-    { key = "style", label = ns.bars.CHOICE, get = function() return ns.bars.Style() end, set = function(k) ns.bars.Set(k) end,
-      options = function()
-          local out = {}
-          for k, def in ns:Each("barStyle") do out[#out + 1] = { k, def.label, def.tip .. " " .. ns.bars.TIP } end
-          return out
-      end },
-    { key = "level", label = "Level", get = function() return S.Level() end, set = function(k) S.Choose("level", k) end,
-      options = listed(S.LEVELS) },
-    { key = "gap", label = "Gap", get = function() return S.Gap() end, set = function(k) S.Choose("gap", k) end,
-      options = listed(S.GAPS) },
-    { key = "size", label = "Size", get = function() return S.Size().key end, set = function(k) S.Choose("size", k) end,
-      options = listed(S.SIZES, "How high health, threat and combo points are, in that order. Always whole pixels of your screen, never less than one.") },
-    { key = "combo", label = "Combo points", get = function() return S.Look() end, set = function(k) S.Choose("combo", k) end,
-      options = listed(S.LOOKS) },
-    { key = "numbers", label = "Numbers", get = function() return S.Numbers() end, set = function(k) S.Choose("numbers", k) end,
-      options = listed(S.NUMBERS) },
-    { key = "written", label = "Health as", get = function() return S.Written() end, set = function(k) S.Choose("written", k) end,
-      options = listed(S.WRITTEN) },
-    { key = "picture", label = "Picture", get = function() return S.PictureKind() end, set = function(k) S.Choose("picture", k) end,
-      options = listed(S.PICTURES) },
-}
--- (Casting: one tick for both pages, and for the frames on the screen in Flow Edit Mode: Frames/Sample.lua.)
+local function slim(key, label, list, get, tip)
+    return { key = key, label = label, options = listed(list, tip), get = get, set = function(k) S.Choose(key, k) end }
+end
+function X.Rows()
+    local styles, whose, threat = {}, {}, {}
+    for k, def in ns:Each("barStyle") do styles[#styles + 1] = { k, def.label, def.tip .. " " .. ns.bars.TIP } end
+    for i, d in ipairs(O.WHOSE) do whose[i] = { d.key, d.label, O.WhoseTip(d.key) } end
+    -- (What the threat and the points do on anybody's nameplate, the game's own too: their ticks, as they were added.)
+    for i, t in ipairs(X.TICKS) do threat[i] = { key = t.key, label = t.label, tip = t.tip, get = t.get, set = t.set, grey = t.grey and t.grey() } end
+    return {
+        { ticks = {
+            { key = "use", label = "Use these nameplates", tip = O.TIP, get = O.Chosen, set = O.Set },
+            -- (Casting: one tick for both pages, and for the frames on the screen in Flow Edit Mode: Frames/Sample.lua.)
+            { key = "casting", label = "Casting", tip = "Shows every sample casting. Amber can be interrupted, grey can't. The spell takes the name's place, with its seconds behind it.",
+              get = function() return SM.casting end, set = SM.SetCasting },
+            { key = "bigger", label = "Bigger for elites and bosses", tip = "Elites and bosses in the big size, with the words in their bars, whatever size the rest have.",
+              get = S.Bigger, set = S.SetBigger },
+        } },
+        { key = "whose", label = "On whom", options = whose, get = function() return O.Everyone() and "all" or "enemies" end, set = O.SetWhose },
+        { key = "style", label = ns.bars.CHOICE, options = styles, get = function() return ns.bars.Style() end, set = ns.bars.Set },
+        slim("level", "Level", S.LEVELS, S.Level),
+        slim("gap", "Gap", S.GAPS, S.Gap),
+        slim("size", "Size", S.SIZES, function() return S.Size().key end, "How high health, threat and combo points are, in that order. Always whole pixels of your screen, never less than one."),
+        slim("combo", "Combo points", S.LOOKS, S.Look),
+        slim("numbers", "Numbers", S.NUMBERS, S.Numbers),
+        slim("written", "Health as", S.WRITTEN, S.Written),
+        slim("picture", "Picture", S.PICTURES, S.PictureKind),
+        { label = "Threat", ticks = threat },
+    }
+end
+-- The ticks of the threat and the points: PlateThreat.lua and PlateCombo.lua say what they do.
 X.TICKS = {
-    { key = "casting", label = "Casting", width = 90, tip = "Shows every sample casting. Amber can be interrupted, grey can't. The spell takes the name's place, with its seconds behind it.",
-      get = function() return SM.casting end, set = function(on) SM.SetCasting(on) end },
-    { key = "use", label = "Use these nameplates", width = 170, tip = O.TIP, get = function() return O.Chosen() end, set = function(on) O.Set(on) end },
-    { key = "all", label = O.WHOSE[1].label, width = 86, radio = true, tip = function() return O.WhoseTip("all") end, get = O.Everyone, set = function() O.SetWhose("all") end },
-    { key = "enemies", label = O.WHOSE[2].label, width = 116, radio = true, tip = function() return O.WhoseTip("enemies") end, get = function() return not O.Everyone() end, set = function() O.SetWhose("enemies") end },
-    { key = "threat", label = "Threat line", width = 120, tip = "The thin line under the health: who has how much threat, in a group and in a fight. Off, the game's own nameplates have none of Flow's either.",
+    { key = "threat", label = "Threat line", tip = "The thin line under the health: who has how much threat, in a group and in a fight. Off, the game's own nameplates have none of Flow's either.",
       get = function() return P.On() end, set = function(on) P.Set(on) end },
-    { key = "bigger", label = "Bigger for elites and bosses", width = 210, tip = "Elites and bosses in the big size, with the words in their bars, whatever size the rest have.",
-      get = function() return S.Bigger() end, set = function(on) S.SetBigger(on) end },
+    { key = "alone", label = "On your own too", tip = P.ALONE_TIP, grey = function() return not P.On() end, get = function() return P.Always() end, set = function(on) P.SetAlways(on) end },
+    { key = "badge", label = "A badge instead", tip = P.BADGE_TIP, grey = function() return not P.On() end,
+      get = function() return P.Badge() end, set = function(on) P.SetBadge(on) end },
+    { key = "points", label = "Combo points", tip = ns.plateCombo.TIP, get = function() return ns.plateCombo.On() end, set = function(on) ns.plateCombo.Set(on) end },
 }
-X.CHOICE_H, X.CHOICE_X, X.CHOICE_W, X.TICK_H = 18, 100, 96, 24
-function X.TicksAt() return #X.CHOICES * X.CHOICE_H + 2 end
-function X.Top() return X.TicksAt() + X.TICK_H + 8 end                 -- where the samples' headings start
+X.ROWS_Y, X.LINE_H = 4, 18
+-- Where the samples' headings start: under the lines of choices.
+function X.Top() return X.top or X.ROWS_Y + 11 * X.LINE_H + 8 end
 
 -- Pure: a sample as B.Read would have found it.
 function X.Made(row)
@@ -124,17 +115,12 @@ local function castAgain(f)
 end
 
 function X.Fill()
-    local f = X.body
+    local f = X.page
     if not f then return end
-    if X.tab == "units" then ns.framePage.Fill() return end
-    for _, c in ipairs(f.choices) do
-        c:Put(c.option[2], c.option[4] or X.CHOICE_W, c.choice.get() == c.option[1], { c.option[2], c.option[3] })
-    end
-    for _, c in ipairs(f.ticks) do
-        local tip = c.tick.tip
-        if type(tip) == "function" then tip = tip() end
-        c:Put(c.tick.label, c.tick.width, c.tick.get(), { c.tick.label, tip })
-    end
+    local lines = f.lines
+    lines:Begin()
+    lines:Draw(X.Rows(), X.ROWS_Y)
+    lines:End()
     for i, p in ipairs(f.plates) do
         local row = X.ROWS[i]
         S.Fit(p)
@@ -192,150 +178,42 @@ local function plate(f, i)
     return p
 end
 
-local function choiceRows(f, sheet)
-    f.choices, f.ticks = {}, {}
-    for line, choice in ipairs(X.CHOICES) do
-        local y, x = -(line - 1) * X.CHOICE_H, X.CHOICE_X
-        local l = sheet:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-        l:SetPoint("TOPLEFT", 14, y - 3)
-        l:SetText(choice.label)
-        for _, o in ipairs(choice.options()) do
-            local c = ns.ui.Check(sheet, { radio = true, onClick = function(self) self.choice.set(self.option[1]); X.Fill() end })
-            c.choice, c.option = choice, o
-            c:SetPoint("TOPLEFT", x, y)
-            x = x + (o[4] or X.CHOICE_W)
-            f.choices[#f.choices + 1] = c
-        end
-    end
-    local x = 11
-    for _, tick in ipairs(X.TICKS) do
-        local c = ns.ui.Check(sheet, { radio = tick.radio, onClick = function(self) self.tick.set(not self.tick.get()); X.Fill() end })
-        c.tick = tick
-        c:SetPoint("TOPLEFT", x + (tick.radio and 3 or 0), -X.TicksAt() - (tick.radio and 3 or 0))         -- (a round one is smaller)
-        x = x + tick.width
-        f.ticks[#f.ticks + 1] = c
-    end
-end
-
-local function build(parent)
+function X.Build(parent)
     local f = CreateFrame("Frame", nil, parent)
-    f:SetSize(X.W, X.H)
-    f.tabs = ns.ui.Tabs(f, { height = X.TABS_H, tint = function() return ns.theme.muted end, onClick = function(tab) X.Turn(tab.key) end })
-    f.tabs:SetPoint("TOPLEFT", 12, 0)
-    f.tabs:SetSize(300, X.TABS_H)
-    f.tabs:Put({ { key = "plates", name = "Nameplates", icon = "Interface\\Icons\\Ability_Physical_Taunt" }, { key = "units", name = "Unit frames", icon = "Interface\\Icons\\INV_Misc_GroupLooking" } }, 300)
-    local sheet = CreateFrame("Frame", nil, f)
-    f.sheet, f.page = sheet, ns.framePage.Build(f)
-    for _, page in ipairs({ sheet, f.page }) do
-        page:SetPoint("TOPLEFT", 0, -X.PAGE_Y)
-        page:SetSize(ns.framePage.W, ns.framePage.H)
-    end
-    choiceRows(f, sheet)
+    X.page = f
+    f.lines = ns.ui.ChoiceLines(f, { width = X.W, row = X.LINE_H, again = X.Fill })
+    X.top = X.ROWS_Y + f.lines:Lines(X.Rows()) * X.LINE_H + 8
     f.plates = {}
     for i = 1, #X.ROWS do
-        f.plates[i] = plate(sheet, i)
+        f.plates[i] = plate(f, i)
         local x, _, y = X.At(i)
         if y then
-            local h = sheet:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+            local h = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
             h:SetPoint("TOPLEFT", x, -y)
             h:SetText(X.HEADS[i])
         end
     end
-    f.note = sheet:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    f.note = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     f.note:SetPoint("BOTTOMLEFT", 14, 14)
     f.note:SetWidth(X.W - 130)
     f.note:SetText(X.NOTE)
     f.note:SetJustifyH("LEFT")
-    -- (In the window of its own. In Flow Edit Mode that corner has Done.)
-    f.move = ns.theme.PanelButton(f, "Move them", 84, 20)
-    f.move:SetPoint("BOTTOMRIGHT", -12, 10)
-    f.move:SetScript("OnClick", function() ns.editPanes.Open("unitframes", X.tab) end)
-    ns.TipOnHover(f.move, { "Move them", "Opens Flow Edit Mode with this page in it: drag your frames where you want them, and click one for its choices." })
-    sheet:SetScript("OnHide", function()
+    f:SetScript("OnHide", function()
         for _, p in ipairs(f.plates) do                                  -- (nothing left pulsing or running)
             B.Off(p.bar); S.CastOver(p)
             if p.picture then Q.Picture(p.picture, nil) end
         end
     end)
-    f:SetScript("OnHide", function() SM.Rest() end)
     return f
 end
+function X.Shown() return ns.editPanes.Shown("plates") end
+ns:Register("editPane", "plates", { name = "Flow's nameplates", short = "Nameplates", order = 5, icon = "Interface\\Icons\\Ability_Physical_Taunt",
+    page = X.Build, fill = X.Fill, follow = true })
 
--------------------------------------------------------------------------------
--- Where it stands
--------------------------------------------------------------------------------
--- The window of its own. (Its name in the game is its first one: the game keeps nothing by it, the tests and a player's macro may.)
-local function window()
-    local f = CreateFrame("Frame", "FlowThreatBars", UIParent)
-    f:SetSize(X.W, ns.theme.TITLE_H + 4 + X.H)
-    f:SetPoint("CENTER", 0, 0)
-    f:EnableMouse(true)
-    f.bg = f:CreateTexture(nil, "BACKGROUND"); f.bg:SetAllPoints()
-    ns.theme:PaintGround(f.bg, 0.95)
-    f.head = ns.theme:TitleBar(f, X.TITLE, "Interface\\Icons\\Ability_Physical_Taunt")
-    local at = ns.db.plateThreat.samplePoint
-    if at then f:ClearAllPoints(); f:SetPoint(at[1], UIParent, at[2], at[3], at[4]) end
-    ns:MakeMovable(f, ns.PointIn(function() return ns.db.plateThreat end, "samplePoint"), true)
-    f:SetClampedToScreen(true)
-    tinsert(UISpecialFrames, "FlowThreatBars")
-    f.close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
-    f.close:SetPoint("TOPRIGHT", 2, 2)
-    f.close:SetScript("OnClick", function() f:Hide() end)
-    f:Hide()
-    return f
-end
--- The page stands in there from now on. -> the page, its width, its height
-function X.Host(parent, y)
-    local b = X.body
-    if not b then b = build(parent); X.body = b
-    elseif b:GetParent() ~= parent then
-        b:Hide()
-        b:SetParent(parent)
-    end
-    b:ClearAllPoints()
-    b:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, -(y or 0))
-    b.move:SetShown(parent == X.frame)
-    if X.frame and parent ~= X.frame then X.frame:Hide() end
-    b:Show()
-    return b, X.W, (y or 0) + X.H
-end
-function X.Shown() return X.body ~= nil and X.body:IsVisible() end
--- Which page: "plates" or "units".
-X.tab = "plates"
-function X.Turn(tab)
-    X.tab = tab == "units" and "units" or "plates"
-    local f = X.body
-    if not f then return end
-    f.sheet:SetShown(X.tab == "plates"); f.page:SetShown(X.tab == "units")
-    f.tabs:Choose(X.tab)
-    X.Fill()
-end
-local function editing() return ns.FlowEditing ~= nil and ns.FlowEditing() end
-function X.Show(on, tab)
-    if not on then
-        if X.frame then X.frame:Hide() end
-        if X.Shown() and editing() then ns.editPanes.Select("buttons") end
-        return
-    end
-    tab = tab or X.tab
-    if editing() then ns.editPanes.Select("unitframes", tab) return end
-    X.frame = X.frame or window()
-    X.Host(X.frame, ns.theme.TITLE_H + 4)
-    X.frame:Show()
-    X.Turn(tab)
-end
-function X.Toggle(tab) X.Show(not (X.Shown() and (not tab or X.tab == tab)), tab) end
--- (Changed elsewhere: what's lit here follows.)
-local function follow() if X.Shown() then X.Fill() end end
-ns.bars.OnChange(follow)
-S.OnChange(follow)
-SM.OnChange(follow)
-X.Follow = follow
-
--- Flow Edit Mode shows it with everything else, and it's gone when edit mode ends.
+-- "Flow Edit Mode: what shows" has it with everything else, and it's gone when that ends.
 ns:Register("editEntry", "threatbars", {
-    label = "Nameplates and unit frames (samples)", place = "On your screen", frame = "FlowThreatBars", sample = true,
-    tip = "Flow's nameplates and unit frames as samples: each thing they can say, and the sizes and looks to choose from. Also /flow frames and /flow threat config.",
+    label = "Nameplates and unit frames (samples)", place = "On your screen", frame = "FlowHUD", sample = true,
+    tip = "Flow HUD: samples of Flow's nameplates and unit frames, and the sizes and looks to choose from. Also /flow frames and /flow plates config.",
     get = function() return X.Shown() end,
-    set = function(on) X.Show(on) end,
+    set = function(on) if on then ns.editPanes.Show("plates") else ns.editPanes.Close() end end,
 })

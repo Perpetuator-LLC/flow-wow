@@ -1,13 +1,12 @@
 -------------------------------------------------------------------------------
 -- Flow - Frames/Page.lua
--- (Flow Unit Frames) The page for the unit frames, beside the nameplates' (PlateThreatSample.lua, which says where the two stand: in the
--- window Flow Unit Frames, or in Flow Edit Mode's).
+-- (Flow Unit Frames) The page for the unit frames: the tab Unit frames of Flow HUD (EditPanes.lua).
 -- Pick a frame at the top, see it below with made-up numbers, change it there: "We want some very basic, simple options that the
 -- people pick." The rest is under More. "All" is what every bar of Flow's has in common, the nameplates' too (UI/Style.lua), and what
 -- is one for all the frames: which ones stand, the game's own, lock them, back to their first places.
 --
 -- It draws what Frames/Choices.lua and ns.style.CHOICES list: a choice more there is a row more here.
--- The samples: Frames/Sample.lua.
+-- The samples: Frames/Sample.lua. The lines: ns.ui.ChoiceLines.
 --
 --   ns.framePage.Open(kind)     the page, at that kind ("all": what they share; nil: the one it had)
 -------------------------------------------------------------------------------
@@ -21,9 +20,9 @@ PG.W, PG.H = 850, 560                  -- (every tab with its name)
 PG.TAB_H = 20
 PG.BOX_Y, PG.BOX_H, PG.BOX_LEAST = 54, 190, 90     -- the sample's box, under the tabs and the ticks; lower while there are many choices under it
 PG.FOOT = 40                             -- the line of buttons at the bottom
-PG.ROW, PG.LABEL = 20, 90                -- a line of choices, and its label's room
+PG.ROW = 20                              -- a line of choices
 PG.ALL = "all"
-PG.CORNER = 104                          -- a button at the page's lower right corner: Move them, or Flow Edit Mode's Done
+PG.CORNER = 104                          -- kept clear at a page's lower right: Flow HUD's Done, or Move them
 PG.NOTE = "Not checked in game yet."
 PG.ICONS = { all = "Interface\\Icons\\INV_Misc_Gear_01", player = "Interface\\Icons\\Spell_Holy_PrayerOfHealing02", target = "Interface\\Icons\\Ability_Hunter_SniperShot",
     targettarget = "Interface\\Icons\\Ability_Hunter_MarkedForDeath", focus = "Interface\\Icons\\Ability_Hunter_EagleEye", focustarget = "Interface\\Icons\\Ability_TrackEverything",
@@ -160,64 +159,6 @@ function PG.Note()
     return PG.NOTE
 end
 
--- A tick or a round one, used again for the next line.
-local function part(radio)
-    local pool = radio and page.radios or page.ticks
-    pool.n = pool.n + 1
-    local c = pool[pool.n]
-    if not c then
-        c = ns.ui.Check(page, { radio = radio, onClick = function(self)
-            if radio then self.def.set(self.option[1]) else self.def.set(not self.def.get()) end
-            PG.Fill()
-        end })
-        pool[pool.n] = c
-    end
-    c:Show()
-    return c
-end
-local function words(i)
-    local l = page.labels[i]
-    if not l then
-        l = page:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-        l:SetJustifyH("LEFT")
-        page.labels[i] = l
-    end
-    l:Show()
-    return l
-end
-local function wide(s) return Q.Wide(s, 10) + 38 end
--- Pure: a row of ticks, each in its place: onto the next line where there's no room left. -> { { x, line } }, how many lines
-function PG.Flow(widths, from, room)
-    local out, x, line = {}, from, 1
-    for i, w in ipairs(widths) do
-        if x > from and x + w > room then x, line = from, line + 1 end
-        out[i] = { x, line }
-        x = x + w
-    end
-    return out, line
-end
-local function flow(row)
-    local widths = {}
-    for i, d in ipairs(row.ticks) do widths[i] = wide(d.label) end
-    return PG.Flow(widths, row.label and 11 + PG.LABEL or 11, PG.W - 8)
-end
-local function ticked(row, y)
-    local at, lines = flow(row)
-    for i, d in ipairs(row.ticks) do
-        local c = part(false)
-        c.def, c.option = d, nil
-        c:ClearAllPoints()
-        c:SetPoint("TOPLEFT", at[i][1], -(y + (at[i][2] - 1) * PG.ROW) + 2)
-        c:Put(d.label, wide(d.label), d.get(), { d.label, d.tip }, not d.grey)
-    end
-    return lines
-end
--- How many lines all of these take.
-function PG.Lines(rows)
-    local n = 0
-    for _, row in ipairs(rows) do n = n + (row.ticks and select(2, flow(row)) or 1) end
-    return n
-end
 function PG.Tabs()
     local list = { { key = PG.ALL, name = "All", icon = PG.ICONS.all } }
     for _, k in ipairs(C.KINDS) do list[#list + 1] = { key = k.key, name = k.tab, icon = PG.ICONS[k.key], dim = not ns.unitFrames.Shows(k.key) } end
@@ -225,47 +166,18 @@ function PG.Tabs()
 end
 function PG.Fill()
     if not page then return end
-    page.radios.n, page.ticks.n = 0, 0
+    local lines, rows = page.lines, PG.Rows()
+    lines:Begin()
     PG.Tabs()
-    ticked({ ticks = PG.Ticks() }, PG.TAB_H + 8)
-    local rows = PG.Rows()
-    local high = math.max(PG.BOX_LEAST, math.min(PG.BOX_H, PG.H - PG.BOX_Y - 10 - PG.Lines(rows) * PG.ROW - PG.FOOT))
+    lines:Draw({ { ticks = PG.Ticks() } }, PG.TAB_H + 8)
+    local high = math.max(PG.BOX_LEAST, math.min(PG.BOX_H, PG.H - PG.BOX_Y - 10 - lines:Lines(rows) * PG.ROW - PG.FOOT))
     page.box:SetHeight(high)
     samples()
-    local y, n = PG.BOX_Y + high + 10, 0
-    for _, row in ipairs(rows) do
-        local lines = 1
-        if row.label and row.ticks then
-            n = n + 1
-            local l = words(n)
-            l:ClearAllPoints()
-            l:SetPoint("TOPLEFT", 14, -y - 3)
-            l:SetText(row.label)
-        end
-        if row.ticks then lines = ticked(row, y)
-        else
-            n = n + 1
-            local l = words(n)
-            l:ClearAllPoints()
-            l:SetPoint("TOPLEFT", row.under and 24 or 14, -y - 3)
-            l:SetText(row.label)
-            local x = 14 + PG.LABEL
-            for _, o in ipairs(row.options) do
-                local c = part(true)
-                c.def, c.option = row, o
-                c:ClearAllPoints()
-                c:SetPoint("TOPLEFT", x, -y)
-                c:Put(o[2], wide(o[2]), row.get() == o[1], { o[2], o[3] or row.tip })
-                x = x + wide(o[2])
-            end
-        end
-        y = y + lines * PG.ROW
-    end
-    for i = n + 1, #page.labels do page.labels[i]:Hide() end
-    for _, pool in ipairs({ page.radios, page.ticks }) do for i = pool.n + 1, #pool do pool[i]:Hide() end end
+    lines:Draw(rows, PG.BOX_Y + high + 10)
+    lines:End()
     local own = PG.picked ~= PG.ALL
     page.moreButton:SetShown(own); page.reset:SetShown(own); page.copy:SetShown(own)
-    page.first:SetShown(not own); page.settings:SetShown(not own)
+    page.first:SetShown(not own)
     page.moreButton:SetText(PG.more and "Less" or "More")
     page.tabs:Choose(PG.picked)
     page.note:SetText(PG.Note())
@@ -296,7 +208,9 @@ end
 function PG.Build(parent)
     page = CreateFrame("Frame", nil, parent)
     PG.page = page
-    page.samples, page.radios, page.ticks, page.labels = {}, { n = 0 }, { n = 0 }, {}
+    page.samples = {}
+    page.lines = ns.ui.ChoiceLines(page, { width = PG.W, row = PG.ROW, again = function() PG.Fill() end })
+    page.radios, page.ticks = page.lines.radios, page.lines.ticks
     page.tabs = ns.ui.Tabs(page, { height = PG.TAB_H, tint = function() return ns.theme.muted end, onClick = function(tab) PG.Pick(tab.key) end,
         onEnter = function(tab) if page.tabs.level ~= "name" then ns.Tip(tab, "ANCHOR_BOTTOM"); GameTooltip:SetText(tab.item.name); GameTooltip:Show() end end,
         onLeave = function() GameTooltip:Hide() end })
@@ -325,10 +239,7 @@ function PG.Build(parent)
     page.first:SetPoint("BOTTOMLEFT", 12, 10)
     page.first:SetScript("OnClick", function() ns.menu:Open(PG.FirstRows()) end)
     ns.TipOnHover(page.first, { "First places", "Every frame back where it was at first, in its first size. It asks once more." })
-    page.settings = ns.theme.PanelButton(page, "Flow Settings", 100, 20)
-    page.settings:SetPoint("LEFT", page.first, "RIGHT", 6, 0)
-    page.settings:SetScript("OnClick", function() ns.settings:OpenFor("unitframes") end)
-    ns.TipOnHover(page.settings, { "Flow Settings", "At Flow Unit Frames." })
+
     page.note = page:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     page.note:SetPoint("BOTTOMRIGHT", -PG.CORNER, 14)
     page.note:SetText(PG.NOTE)
@@ -337,7 +248,12 @@ function PG.Build(parent)
 end
 function PG.Shown() return page ~= nil and page:IsVisible() end
 function PG.Open(kind)
-    if kind == PG.ALL or C.Kind(kind) then PG.picked = kind end
-    ns.plateThreat.sample.Show(true, "units")
+    ns.editPanes.Show("unitframes", kind)
 end
-ns.style.OnChange(function() if PG.Shown() then PG.Fill() end end)
+-- at: whose frame was clicked, or a kind, or "all".
+function PG.At(at)
+    local kind = at == PG.ALL and at or C.KindOf(at)
+    if kind == PG.ALL or C.Kind(kind) then PG.picked = kind end
+end
+ns:Register("editPane", "unitframes", { name = "Flow Unit Frames", short = "Unit frames", order = 4, icon = "Interface\\Icons\\INV_Misc_GroupLooking",
+    page = PG.Build, fill = PG.Fill, at = PG.At, follow = true })

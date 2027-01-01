@@ -584,6 +584,7 @@ local function shape(f, style, size, width)
 end
 
 B.Shape = shape
+function B.Scale() return ns.ClampScale(place().scale or 1) end
 
 -- One buff (r), or the edit mode row (r nil, which says `here`).
 local function paint(f, r, style, size, width, now, here)
@@ -602,7 +603,7 @@ local function paint(f, r, style, size, width, now, here)
         f.name:SetFontObject("GameFontHighlightSmall")
         f.right:SetFontObject("GameFontHighlightSmall")
         f.right:SetText(B.Time(left) or B.ON)
-        local full = peaks[r.key or r.name]
+        local full = r.full or peaks[r.key or r.name]   -- (full: a sample's own, RowPages.lua)
         full = (finite(full) and full > 0) and full or left
         local share = (full > 0) and math.max(0, math.min(1, left / full)) or 0
         local c = r.harm and { 0.85, 0.15, 0.15 } or ns.theme.user
@@ -756,6 +757,19 @@ function B.Refresh()
         follow(n - na, na, o, over > 0)
     end
     if nb + nd == 0 and not editing then show(false) return end
+    local lay, more = B.Stand(strip, buffs, debuffs, icons, o, now)
+    fit(lay.buffs)
+    B.dir = o.dir
+    B.FitBox(lay, o, more > 0)
+    if not docked then B.Place() end
+    show(true)
+end
+
+-- The rows put where they stand, on the strip or on a sample of it (RowPages.lua). host: a frame with faces, Face(i) -> the i-th row's
+-- frame, more (the line "+2 more") and, for the strip, Changed(face): another buff may stand in it now. With nothing to list: the row for
+-- Flow Edit Mode. -> B.Arrange's answer, how many didn't fit what you chose
+function B.Stand(host, buffs, debuffs, icons, o, now)
+    local nb, nd = (buffs and #buffs or 0) + (icons and #icons or 0), debuffs and #debuffs or 0
     local style, sz, width = o.style, o.size, o.width
     local shownB, moreB = B.Cap(nb)
     local shownD, moreD = 0, 0
@@ -765,19 +779,15 @@ function B.Refresh()
     local shownA = icons and math.max(0, shownB - #buffs) or 0
     shownB = shownB - shownA
     local lay = B.Arrange(empty and 1 or shownB, shownD, shownA, o)
-    fit(lay.buffs)
-    B.dir = o.dir
-    B.FitBox(lay, o, moreB + moreD > 0)
-    if not docked then B.Place() end
     local function put(i, r, at, point, look)
-        local f = face(i)
+        local f = host.Face(i)
         look = look or style
         shape(f, look, sz, width)
         paint(f, r, look, sz, width, now, B.HERE)
         f:ClearAllPoints()
-        f:SetPoint(point, strip, point, at[1], at[2])
+        f:SetPoint(point, host, point, at[1], at[2])
         f:Show()
-        ns.auraTip.Changed(f)   -- (you may be pointing at it, and another buff stands in it now)
+        if host.Changed then host.Changed(f) end   -- (you may be pointing at it, and another buff stands in it now)
     end
     local point = lay.buffs.point
     if empty then
@@ -790,22 +800,22 @@ function B.Refresh()
     n = n + shownD
     for i = 1, shownA do put(n + i, icons[i], lay.always.at[i], point, "plain") end
     n = n + shownA
-    for i = n + 1, #faces do
-        faces[i]:Hide()
-        ns.auraTip.Changed(faces[i])
+    for i = n + 1, #host.faces do
+        host.faces[i]:Hide()
+        if host.Changed then host.Changed(host.faces[i]) end
     end
     local more = moreB + moreD
     if more > 0 then
         local hs = (point:find("RIGHT", 1, true)) and -1 or 1
         local vs = (point:find("BOTTOM", 1, true)) and 1 or -1
-        strip.more:ClearAllPoints()
-        strip.more:SetPoint(point, strip, point, hs * 2, vs * (lay.used + 1))   -- (after all of it, the way it grows)
-        strip.more:SetText(B.MoreText(more))
-        strip.more:Show()
+        host.more:ClearAllPoints()
+        host.more:SetPoint(point, host, point, hs * 2, vs * (lay.used + 1))   -- (after all of it, the way it grows)
+        host.more:SetText(B.MoreText(more))
+        host.more:Show()
     else
-        strip.more:Hide()
+        host.more:Hide()
     end
-    show(true)
+    return lay, more
 end
 
 -- The frame and its timer, made the first time the strip is on.
@@ -822,6 +832,7 @@ function B.Start()
         strip:SetSize(strip.w, strip.h)
         strip:SetFrameStrata("LOW")
         strip.more = strip:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+        strip.faces, strip.Face, strip.Changed = faces, face, ns.auraTip.Changed
         strip.FlowBox, strip.FlowPad = CreateFrame("Frame", nil, strip), {}
         strip.FlowBox:SetAllPoints(strip)   -- (until the first rows)
         strip.FlowRefit = function() if B.Grow() ~= B.dir then B.Refresh() end end

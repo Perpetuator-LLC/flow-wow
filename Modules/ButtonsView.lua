@@ -17,12 +17,15 @@
 -- Which options a job has isn't listed here: a setting says it where it's added (AddCheck's part = "heal"), a job
 -- says its own rows (buttonJob's options). A row is drawn from what's true now each time the window is filled.
 --
--- (0.35.858) It is edit mode's window, "like WoW does", and the two are one switch (ns.buttonEdit): while it's
--- open every button shows (empty ones too) with its number, key and jobs and can be dragged (the mouse wheel over
--- one sizes it; MoveHandle.lua opts.edit), the small icons and the cooldown row show greyed. A click on a button
--- opens its tab. Closing it (Done, its X or Escape) ends edit mode and the empty buttons go. In a fight it opens
--- and saves; what the game locks waits for the end of it.
--- Opened from a button's right-click, Flow Settings, the Flow menu and /flow jobs.
+--   Key rules      what the keys cast, whichever button they press (26.53.219: KeyRules.lua)
+--
+-- (26.53.219) It's the page Buttons of Flow HUD (EditPanes.lua), which has a tab each for the rest of what Flow puts on your screen: "I don't
+-- want to change the new button setup. I like it. I just want to ... move it into the new window frame."
+-- (0.35.858) Flow Edit Mode, "like WoW does", is a switch here too (ns.buttonEdit): while it's on every button shows (empty ones too) with
+-- its number, key and jobs and can be dragged (the mouse wheel over one sizes it; MoveHandle.lua opts.edit), the small icons and the cooldown
+-- row show greyed. A click on a button opens its tab. Closing the window (Done, its X or Escape) ends it and the empty buttons go. In a fight
+-- it opens and saves; what the game locks waits for the end of it.
+-- Opened so from a button's right-click, Flow Settings, the Flow menu and /flow jobs.
 -------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -31,18 +34,19 @@ ns.buttonsView = V
 local BE = { active = false }
 ns.buttonEdit = BE
 
-V.WIDTH = 610
+V.WIDTH = 610        -- (the page is wider: what's for one button keeps to this)
 V.EDGE = 12          -- room kept inside the window's sides
 V.ROW = 22           -- a row of ticks
-V.TOP = -62          -- where a tab's contents start, under the title bar and the tabs
+V.TABS_Y = -2
+V.TOP = -31          -- where a tab's contents start, under the tabs
 V.FOOT = 60          -- the line that says what happened, and Done
-V.MIN_H = 430        -- (Flow Edit Mode's other panes lie over this window: room for theirs)
-V.MAX_H = 740        -- the most any tab may take: the screen is 768 high at UI scale 1, more at a smaller one (a self-test opens them all)
+V.MAX_H = 712        -- the most any tab may take: the screen is 768 high at UI scale 1, more at a smaller one (a self-test opens them all)
 V.CELL, V.MINI = 28, 20   -- a press's icon, on the button's tab and in the overview
 V.CELL_SLOTS = { "key", "shift", "ctrl", "alt", "more" }
 V.CELL_LABELS = { key = "Key", shift = "Shift", ctrl = "Ctrl", alt = "Alt", more = "Ctrl + Shift" }
 V.HINT = "Drag a button to move it; Ctrl + wheel sizes it. Click one for its tab. Changes are saved as you make them."
-V.tab = "all"        -- the tab shown: a button's number, or "all"
+V.STILL = "Changes are saved as you make them."     -- (not in Flow Edit Mode)
+V.tab = "all"        -- the tab shown: a button's number, "all", or "keys"
 V.optionsOf = nil    -- the job whose options are open
 local frame
 
@@ -133,8 +137,9 @@ end
 -------------------------------------------------------------------------------
 -- What the tabs show (worked out apart from drawing it, so a self-test can ask)
 -------------------------------------------------------------------------------
--- The tab that can be shown: a button you have, else all of them.
+-- The tab that can be shown: a button you have, the key rules, else all of them.
 function V.TabNow()
+    if V.tab == "keys" then return "keys" end
     local b = tonumber(V.tab)
     if b and b >= 1 and b <= J().Count() then return b end
     return "all"
@@ -320,30 +325,14 @@ local function newCell(f, size)
     return c
 end
 
-local function build()
-    local f = CreateFrame("Frame", "FlowButtons", UIParent)
-    f:SetSize(V.WIDTH, V.MIN_H)
-    f:SetPoint("CENTER", 0, 80)
-    f.bg = f:CreateTexture(nil, "BACKGROUND")
-    f.bg:SetAllPoints()
-    ns.theme:PaintGround(f.bg, 0.95)
-    f.head = ns.theme:TitleBar(f, "Flow Buttons", "Interface\\Icons\\INV_Misc_Gear_01")
-    f:EnableMouse(true)
-    ns.db.buttonsView = ns.db.buttonsView or {}
-    local p = ns.db.buttonsView.point
-    if p then f:ClearAllPoints(); f:SetPoint(p[1], UIParent, p[2], p[3], p[4]) end
-    ns:MakeMovable(f, ns.db.buttonsView, true)
-    tinsert(UISpecialFrames, "FlowButtons")
-    local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
-    close:SetPoint("TOPRIGHT", 2, 2)
-    close:SetScript("OnClick", function() f:Hide() end)   -- (our own: the game's handler can't close an add-on window in a fight)
-    f.closeButton = close
-
-    -- The tabs: a button each, and all of them. The one shown is lit and has a line under it.
+local function build(parent)
+    local f = CreateFrame("Frame", nil, parent)
+    frame = f
+    -- The tabs: a button each, all of them, and the keys' rules. The one shown is lit and has a line under it.
     f.tabs = {}
-    for i, key in ipairs({ 1, 2, 3, 4, "all" }) do
+    for i, key in ipairs({ 1, 2, 3, 4, "all", "keys" }) do
         local t = small(f, "", 112)
-        t:SetPoint("TOPLEFT", V.EDGE + (i - 1) * 117, -33)
+        t:SetPoint("TOPLEFT", V.EDGE + (i - 1) * 117, V.TABS_Y)
         t.line = t:CreateTexture(nil, "OVERLAY")
         t.line:SetPoint("TOPLEFT", t, "BOTTOMLEFT", 2, -1); t.line:SetPoint("TOPRIGHT", t, "BOTTOMRIGHT", -2, -1)
         t.line:SetHeight(2)
@@ -351,6 +340,7 @@ local function build()
         t:SetScript("OnClick", function() V.SetTab(key) end)
         tip(t, function()
             if key == "all" then return { "All buttons", "What every button does, how many, where they go and how they look." } end
+            if key == "keys" then return { "Key rules", "What your keys cast, whichever button they press: in and around fights, in a group, out in the world." } end
             return { J().Title(key), J().JobWords(key) }
         end)
         f.tabs[key] = t
@@ -385,10 +375,7 @@ local function build()
     f.status:SetPoint("BOTTOMLEFT", 12, 36)
     f.status:SetPoint("BOTTOMRIGHT", -12, 36)
     f.status:SetJustifyH("LEFT")
-    f.done = small(f, "Done", 80)
-    f.done:SetPoint("BOTTOMRIGHT", -12, 8)
-    f.done:SetScript("OnClick", function() BE.Leave() end)
-    tip(f.done, { "Done", "Edit mode ends: the empty buttons go, and everything stays where you put it." })
+    f.rules = ns.ui.ChoiceLines(f, { width = ns.framePage.W, label = 130, again = function() after() end })
     -- (0.35.563) A proposed key: saved only when you say so.
     f.save = small(f, "Save", 80)
     f.save:SetPoint("BOTTOMLEFT", 12, 8)
@@ -421,7 +408,7 @@ local function build()
     end)
     cap:Hide()
     f.cap = cap
-    f:SetScript("OnHide", function() cap:Hide(); BE.Off() end)   -- (0.35.858: closed any way, edit mode ends)
+    f:SetScript("OnHide", function() cap:Hide() end)
     -- (0.35.879) The presses' cells follow what the buttons cast (a change of form, a buff gone), once a second.
     local cellsAcc = 0
     ns.perf.SetOnUpdate(f, function(_, dt)
@@ -430,7 +417,6 @@ local function build()
         cellsAcc = 0
         pcall(V.FillCells)
     end)
-    f:Hide()
     return f
 end
 
@@ -584,18 +570,7 @@ local function drawAll(y)
     return y - 28
 end
 
--- Pure: where the window's top goes when its height changes: where it was, moved up only as far as it takes to
--- keep its foot on the screen.
-function V.TopFor(top, height, screenH) return math.min(screenH or top, math.max(top, height)) end
-local function setHeight(f, h)
-    if math.abs((f:GetHeight() or 0) - h) < 0.5 then return end
-    local left, top = f:GetLeft(), f:GetTop()
-    f:SetHeight(h)
-    if left and top then
-        f:ClearAllPoints()
-        f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, V.TopFor(top, h, UIParent:GetHeight()))
-    end
-end
+
 -- Puts what's true now into the window.
 function V:Fill()
     local f = frame
@@ -604,30 +579,35 @@ function V:Fill()
     local at, count = V.TabNow(), J().Count()
     V.tab = at
     for key, t in pairs(f.tabs) do
-        t:SetShown(key == "all" or key <= count)
-        t:SetText(key == "all" and "All buttons" or J().Title(key))
+        t:SetShown(type(key) ~= "number" or key <= count)
+        t:SetText(key == "all" and "All buttons" or key == "keys" and "Key rules" or J().Title(key))
         if key == at then t:LockHighlight() else t:UnlockHighlight() end
         t.line:SetShown(key == at)
     end
     f.tabs.all:ClearAllPoints()
-    f.tabs.all:SetPoint("TOPLEFT", V.EDGE + count * 117, -33)
+    f.tabs.all:SetPoint("TOPLEFT", V.EDGE + count * 117, V.TABS_Y)
+    f.tabs.keys:ClearAllPoints()
+    f.tabs.keys:SetPoint("TOPLEFT", V.EDGE + (count + 1) * 117, V.TABS_Y)
     startDrawing()
+    f.rules:Begin()
     f.optBg:Hide()
     for _, c in pairs(f.cells) do c:Hide() end
     for _, r in ipairs(f.minis) do for _, c in pairs(r) do c:Hide() end end
-    local list = V.allOn and at ~= "all"
+    local list = V.allOn and type(at) == "number"
     V.HideStrip(f, list)
     local y
     if list then y = V.DrawSits(f, V.TOP)
     elseif at == "all" then y = drawAll(V.TOP)
+    elseif at == "keys" then y = -f.rules:Draw(ns.keyRules.Rows(), -V.TOP)
     else y = drawButton(at, V.TOP) end
     endDrawing()
-    V.high = math.max(V.MIN_H, -y + V.FOOT)
-    if not ns.editPanes.Over() then setHeight(f, V.high) end
+    f.rules:End()
+    V.high = math.max(ns.framePage.H, -y + V.FOOT)
+    if ns.editPanes.Shown("buttons") then ns.editPanes.Fit() end
     V.FillCells()
     if C_Timer and C_Timer.After then C_Timer.After(0.1, function() pcall(V.MeasureFit) end) end
 end
--- Shows a tab: a button's number, or "all".
+-- Shows a tab: a button's number, "all", or "keys".
 function V.SetTab(at)
     if V.tab ~= at then V.optionsOf = nil end
     V.tab, V.allOn = at, false
@@ -801,8 +781,8 @@ function V.CellClick(b, slot, mb)
 end
 
 -------------------------------------------------------------------------------
--- (0.35.858) Edit mode: the one switch. On: this window open, every button shown and draggable. Off: the
--- window closed (Done, its X, Escape, a fight), the empty buttons gone.
+-- (0.35.858) Flow Edit Mode: the one switch. On: Flow HUD open, every button shown and draggable. Off: the
+-- window closed (Done, its X, Escape), the empty buttons gone.
 -------------------------------------------------------------------------------
 -- (26.51.47) "let's just allow all flow windows to be open in combat. Editing everything in combat." In a
 -- fight Flow Buttons opens and every change in it is saved; only showing and dragging the buttons themselves
@@ -823,13 +803,11 @@ end
 -- -> true when edit mode is on. fight: stands in for the game's lockdown (tests).
 function BE.Enter(fight)
     if fight == nil then fight = BE.InFight() end
-    frame = frame or build()
     if ns.editFrames then pcall(ns.editFrames.Ensure) end   -- (0.35.1018: the tracker, arrow and meters stand up too)
     BE.active = true
-    frame:Show()
-    if ns.editPanes then pcall(ns.editPanes.OnEnter) end   -- (0.35.1020: the switcher; Buttons first)
+    ns.editPanes.Page("buttons")
     say(V.HINT)
-    V:Fill()
+    ns.editPanes.OnEnter()                                  -- (Buttons first, or the tab you're on)
     if ns.afterCombat.Held("buttonEdit:show", BE.ShowButtons, fight) then
         BE.waited = (BE.waited or 0) + 1
         frame.status:SetText(BE.FIGHT_NOTE)
@@ -840,13 +818,15 @@ function BE.Enter(fight)
 end
 -- Close the window; edit mode ends with it (BE.Off, from its OnHide).
 function BE.Leave()
-    if frame and frame:IsShown() then frame:Hide() else BE.Off() end
+    ns.editPanes.Close()
+    BE.Off()
 end
 -- Edit mode's end, however the window closed. atFight: a fight is starting.
 function BE.Off(atFight)
     if not BE.active then return end
     BE.active = false
     V.tab, V.optionsOf, V.allOn, V.armedAt = "all", nil, false, nil
+    say(V.STILL)
     ns.afterCombat.Drop("buttonEdit:show")
     if ns.cast and ns.cast.EndMove then pcall(ns.cast.EndMove, ns.cast) end   -- (a drag of button 1 itself)
     if ns.FinishMoves then pcall(ns.FinishMoves, atFight and true or false, true) end   -- (a drag going: finished where it is)
@@ -903,7 +883,7 @@ function V.Default()
         say("Click it again to give every button Flow's own jobs.")
         V:Fill()
         -- (Its own words back when nobody does.)
-        if C_Timer and C_Timer.After then C_Timer.After(V.ARM_SECS + 0.1, function() if frame:IsShown() then V:Fill() end end) end
+        if C_Timer and C_Timer.After then C_Timer.After(V.ARM_SECS + 0.1, function() if frame:IsVisible() then V:Fill() end end) end
         return false
     end
     V.armedAt = nil
@@ -913,14 +893,21 @@ function V.Default()
     return true
 end
 
--- Flow Buttons: edit mode (0.35.858). at: the tab, a button's number or "all" (nil: all of them).
+-- Flow Buttons: Flow Edit Mode (0.35.858). at: the tab, a button's number, "all" or "keys" (nil: all of them).
 function V:Open(at)
     V.tab, V.optionsOf, V.allOn = at or "all", nil, false
-    if not BE.Enter() then return nil end
+    if not ns.editPanes.Open("buttons") then return nil end
     return frame
 end
-function V:Toggle() if frame and frame:IsShown() then BE.Leave() else V:Open() end end
-V._Frame = function() return frame end   -- (tests)
+function V:Toggle() if frame and frame:IsVisible() then BE.Leave() else V:Open() end end
+V._Frame = function() return frame end   -- (the page; tests)
+ns:Register("editPane", "buttons", { name = "Flow Buttons", short = "Buttons", order = 1, icon = "Interface\\Icons\\INV_Misc_Gear_01",
+    page = function(parent)
+        local f = build(parent)
+        say(V.STILL)
+        return f
+    end,
+    fill = function() V:Fill() end, high = function() return V.high or ns.framePage.H end, at = function(at) V.SetTab(at) end })
 
 -------------------------------------------------------------------------------
 -- The first time (0.35.557): how many, then a key for each
@@ -948,7 +935,7 @@ function V.ChoicesFit(max, choices)
 end
 local function buildGuide(f)
     local g = CreateFrame("Frame", nil, f)
-    g:SetPoint("TOPLEFT", 0, -26); g:SetPoint("BOTTOMRIGHT", 0, 0)
+    g:SetAllPoints(f)
     g:SetFrameLevel(f:GetFrameLevel() + 30)
     g:EnableMouse(true)
     g.bg = g:CreateTexture(nil, "BACKGROUND")
@@ -988,7 +975,6 @@ function V:Guide()
     if InCombatLockdown() then V.guideWaits = true return false end
     V.guideWaits = nil
     V:Open()
-    frame:SetSize(math.max(frame:GetWidth(), 420), math.max(frame:GetHeight(), 310))
     local g = frame.guide or buildGuide(frame)
     g:Show()
     V.guiding = nil

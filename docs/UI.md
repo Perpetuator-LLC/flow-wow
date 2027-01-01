@@ -35,6 +35,7 @@ protected. They have their own rules: "Blocked actions" and "WoW: Forever quirks
 | A setting, on the thing it changes | `ns.settings:AddCheck{ window = "...", under = "...", ... }` | `Modules/Settings.lua`, `SettingsHomes.lua` |
 | A button on one of the game's windows | `ns:Register("gameButton", ...)` | `Modules/GameButtons.lua` |
 | A tick, or one of a few choices, with its words | `ns.ui.Check(parent, opts)`; a setting: `ns.settings:AddCheck` | `Modules/UI/Check.lua` |
+| Lines of choices: a name and what to choose from beside it, or a row of ticks | `ns.ui.ChoiceLines(page, { width, label, again })`: see [below](#lines-of-choices) | `Modules/UI/ChoiceLines.lua` |
 | A bar (health, a cast, time left) | `ns.ui.Bar(parent, { name, area })`: a status bar in the style the player picked. A plain texture whose length Flow sets: `ns.bars.Fill(texture, r, g, b, a)`. Never give either a picture of its own | `Modules/UI/Bar.lua` |
 | Letters on a bar, in the font the player picked | `ns.style.Letters(text, size)`; colours by class or green: `ns.style.Colour()` | `Modules/UI/Style.lua` |
 | A row of tabs with icons, one line tall, that always fits | `ns.ui.Tabs(parent, opts)` | `Modules/UI/Tabs.lua` |
@@ -249,8 +250,24 @@ c:Put("Swing timer on every press", 260, on, { "Swing timer", "What it does." },
 
 `Put` says everything at once and can be called again on the same one: its words, the width of the row (box and words; longer words
 are cut with "..." and stand whole in the tooltip), ticked or not, its tooltip, and `false` when it can't be changed now (grey, box
-and words; let the tooltip say why). A click on the words is a click on the box. Flow Buttons and Flow Edit Mode's options are
-made of them; the ticks other windows still make by hand move here with the stage below.
+and words; let the tooltip say why). A click on the words is a click on the box. Flow HUD is made of
+them; the ticks other windows still make by hand move here with the stage below.
+
+## Lines of choices
+
+```lua
+local lines = ns.ui.ChoiceLines(page, { width = 850, label = 90, again = fill })   -- again: after a click, to draw the page anew
+lines:Begin()
+local y = lines:Draw({
+    { key = "look", label = "Look", options = { { "flat", "Flat", "its tooltip" }, { "shaded", "Shaded" } }, get = fn, set = fn },
+    { ticks = { { key = "on", label = "Show it", tip = "...", get = fn, set = fn } }, cols = 2 },                   -- cols: in columns
+    { head = "In a group" },
+}, 40)                                  -- from 40 under the page's top; -> where the next thing goes
+lines:End()
+```
+
+Every page of Flow HUD but the buttons' own rows is made of them (26.53.219). What doesn't fit on a line goes on the next. A click test
+finds one with `lines:Find("look", "shaded")`. A right-click menu's rows are turned into them by `ns.editPanes.PaneRows(rows, name)`.
 
 ## A row of tabs
 

@@ -83,19 +83,15 @@ ns:Register("test", "click: the bar style, in Flow Settings' rows and on Flow Un
         BS.Set("flat")
 
         local X = ns.plateThreat.sample
-        local was = X.Shown()
-        X.Show(true, "plates")
+        local back = ns.tests.HudWas()
+        ns.editPanes.Show("plates")
+        local lines = X.page.lines
         for _, want in ipairs({ "shaded", "flat" }) do
-            for _, c in ipairs(X.body.choices) do
-                if c.choice.key == "style" and c.option[1] == want then
-                    t:runs("a click on " .. want, c:GetScript("OnClick"), c)
-                end
-            end
-            t:eq(BS.Style(), want, "Flow Unit Frames: " .. want)
-            for _, c in ipairs(X.body.choices) do
-                if c.choice.key == "style" then t:eq(c:GetChecked() and true or false, c.option[1] == want, c.option[1] .. ": lit only when it's the one") end
-            end
+            local c = lines:Find("style", want)
+            t:runs("a click on " .. want, c:GetScript("OnClick"), c)
+            t:eq(BS.Style(), want, "on the nameplates' page: " .. want)
+            for _, k in ipairs({ "shaded", "flat" }) do t:eq(lines:Find("style", k):GetChecked() and true or false, k == want, k .. ": lit only when it's the one") end
         end
-        X.Show(was)
+        back()
     end)
 end)

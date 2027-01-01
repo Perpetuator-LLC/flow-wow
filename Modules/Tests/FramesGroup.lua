@@ -230,8 +230,8 @@ ns:Register("test", "frames: a raid's kind, its first choices, its events and th
 end)
 
 ns:Register("test", "click: the raid's page: a few of it side by side, its groups and its buffs", function(t)
-    local PG, X = ns.framePage, ns.plateThreat.sample
-    local was, tab, picked = X.Shown(), X.tab, PG.picked
+    local PG, back = ns.framePage, ns.tests.HudWas()
+    local picked = PG.picked
     local ok, err = pcall(with, UF, "Apply", function() end, function()
         with(AC, "Gives", function() return { { spell = "Thorns", names = { Thorns = true }, rules = {}, ids = {} } } end, function()
             PG.Open("raid")
@@ -256,9 +256,7 @@ ns:Register("test", "click: the raid's page: a few of it side by side, its group
         end)
     end)
     PG.picked = picked
-    X.Show(false)
-    X.tab = tab
-    if was then X.Show(true, tab) end
+    back()
     if not ok then error(err, 0) end
 end)
 
@@ -315,8 +313,8 @@ ns:Register("test", "frames: without its level a frame has more room for the nam
 end)
 
 ns:Register("test", "click: Copy from, on the unit frames' page", function(t)
-    local PG, X = ns.framePage, ns.plateThreat.sample
-    local was, tab, picked = X.Shown(), X.tab, PG.picked
+    local PG, back = ns.framePage, ns.tests.HudWas()
+    local picked = PG.picked
     local ok, err = pcall(with, UF, "Apply", function() end, function()
         PG.Open("focus")
         C.Set("target", "width", 240)
@@ -332,9 +330,7 @@ ns:Register("test", "click: Copy from, on the unit frames' page", function(t)
         t:ok(not PG.page.copy:IsShown(), "nothing to copy for all")
     end)
     PG.picked = picked
-    X.Show(false)
-    X.tab = tab
-    if was then X.Show(true, tab) end
+    back()
     if not ok then error(err, 0) end
 end)
 

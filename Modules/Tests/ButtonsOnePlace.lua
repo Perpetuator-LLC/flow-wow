@@ -353,10 +353,11 @@ ns:Register("test", "click: a press on a button's tab opens its spells; a button
 end)
 
 ns:Register("test", "buttons: every tab with any job's options open fits the smallest screen, and one button too", function(t)
-    local V = ns.buttonsView
-    t:eq(V.TopFor(900, 700, 1200), 900, "room below: the window's top stays where it was")
-    t:eq(V.TopFor(500, 700, 1200), 700, "too low for its new height: moved up just enough")
-    t:eq(V.TopFor(500, 1300, 1200), 1200, "never past the top of the screen")
+    local V, P = ns.buttonsView, ns.editPanes
+    t:eq(P.TopFor(900, 700, 1200), 900, "room below: the window's top stays where it was")
+    t:eq(P.TopFor(500, 700, 1200), 700, "too low for its new height: moved up just enough")
+    t:eq(P.TopFor(500, 1300, 1200), 1200, "never past the top of the screen")
+    t:ok(P.PAGE_Y + V.MAX_H <= 768, "the window with the highest page fits the lowest screen")
     for _, map in ipairs({ playersMap(), ns.buttons.DefaultMap(1, "dps") }) do
         inWindow(t, map, "all", function(f)
             t:ok(f:GetHeight() <= V.MAX_H, string.format("%d button(s), All buttons: %d high", map.count, f:GetHeight()))

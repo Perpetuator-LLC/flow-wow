@@ -524,6 +524,14 @@ local function paintFace(face, spell, now)
     return false
 end
 
+-- A face of its own and a made-up cooldown on it: the sample on the page Cooldowns of Flow HUD (RowPages.lua).
+CD.NewFace = buildFace
+function CD.PaintMade(face, icon, on, left)
+    look(face, on and "on" or "timer")
+    face.tex:SetTexture(icon)
+    face.timer:SetText(on and "on" or ns.CooldownText(1, left, 1))
+end
+
 local shownCount = 0
 
 -- (0.35.847) Has this spell a cooldown of its own (its base cooldown, or Flow has seen it cooling)?

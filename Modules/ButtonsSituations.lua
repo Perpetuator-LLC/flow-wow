@@ -368,7 +368,7 @@ local function wordsWidth(fs)
 end
 function V.MeasureFit()
     local f = frameOf()
-    if not (f and f:IsShown() and f.GetRight) then return nil end
+    if not (f and f:IsVisible() and f.GetRight) then return nil end
     local parts, cut = {}, nil
     for _, c in ipairs(V.Shown()) do
         if c.frame.GetRight then parts[c.name] = c.frame:GetRight() end
@@ -414,7 +414,7 @@ function V.DrawPick(f, y)
     local room = V.WIDTH - 2 * V.EDGE - V.PICK_CLEAR - (s.label:GetStringWidth() or 30) - V.PICK_GAP
     s.pick:SetWidth(V.PickWidth(wordsWidth(s.pick:GetFontString()), room))
     s.pick:ClearAllPoints()
-    s.pick:SetPoint("TOPRIGHT", f, "TOPRIGHT", -V.EDGE, y + 4)
+    s.pick:SetPoint("TOPRIGHT", f, "TOPLEFT", V.WIDTH - V.EDGE, y + 4)
     s.label:ClearAllPoints()
     s.label:SetPoint("RIGHT", s.pick, "LEFT", -V.PICK_GAP, 0)
     s.pick:Show(); s.label:Show()

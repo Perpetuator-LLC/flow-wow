@@ -43,12 +43,12 @@ tooltip Modules\Rotation\Cooldowns.lua 1
 tooltip Modules\UnitFrames.lua 1
 close Modules\Advisor\Advisor.lua 1
 close Modules\AskClaude.lua 1
-close Modules\ButtonsView.lua 1
 close Modules\ClickCasting.lua 1
 close Modules\CopyBox.lua 1
 close Modules\Crafting\Batch.lua 1
 close Modules\Crafting\CraftPlan.lua 1
 close Modules\Deaths.lua 1
+close Modules\EditPanes.lua 1
 close Modules\Feedback.lua 1
 close Modules\Items\AuctionHub.lua 1
 close Modules\Items\Banker.lua 1
@@ -61,7 +61,6 @@ close Modules\Nav\Nav.lua 2
 close Modules\Nav\PlanView.lua 1
 close Modules\Nav\QuestLine.lua 1
 close Modules\NewSpell.lua 1
-close Modules\PlateThreatSample.lua 1
 close Modules\Professions.lua 1
 close Modules\Quests\ForNowWindow.lua 1
 close Modules\Quests\QuestReview.lua 1

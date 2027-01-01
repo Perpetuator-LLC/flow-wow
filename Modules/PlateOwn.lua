@@ -722,7 +722,7 @@ if ns.settings and ns.settings.AddCheck then
         group = "screen", topic = "combat.plates",
         label = O.LABEL, editMode = true,
         note = "(off: the game's own)",
-        tip = O.TIP .. "\nSizes and looks to try: /flow frames.",
+        tip = O.TIP .. "\nSizes and looks to try: /flow hud nameplates.",
         get = function() return O.Chosen() end,
         set = function(on) O.Set(on) end,
     })
@@ -764,7 +764,7 @@ function O.Lines()
 end
 ns.commands.plates = function(arg)
     arg = (arg or ""):lower()
-    if arg == "config" or arg == "sample" then ns.plateThreat.sample.Toggle("plates") return end   -- (sample: its name until 26.53.163)
+    if arg == "config" or arg == "sample" then ns.editPanes.Toggle("plates") return end   -- (sample: its name until 26.53.163)
     local which = arg:match("^numbers%s+(%a+)$")
     if which then
         S.Choose("numbers", which == "target" and "mine" or which)

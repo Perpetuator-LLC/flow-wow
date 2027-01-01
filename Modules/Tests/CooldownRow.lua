@@ -193,35 +193,41 @@ ns:Register("test", "cooldowns: the menu, Flow Edit Mode's pane and Flow Setting
         t:eq(pane.rows()[1].text, "the one list", "Flow Edit Mode's pane")
         t:eq(section.build()[1].text, "the one list", "Flow Settings")
     end)
-    local runs = P.PaneRows(CD.MenuRows(), pane.name, pane.grow.choice)
-    t:eq(#runs, 3, "the pane: the tick, how it lines up and the size (Grow has its own row, moving and settings are the menu's)")
-    t:ok(runs[1].item and runs[1].item.text == "Show the cooldown row", "the tick first")
-    t:ok(runs[2].choice == CD.CHOICES.line and #runs[2].items == 2, "from the first or centered on one row")
-    t:ok(runs[3].choice == "Size" and #runs[3].items == #CD.SCALES, "the sizes on one row")
+    local runs = P.PaneRows(CD.MenuRows(), pane.name)
+    local of = {}
+    for _, r in ipairs(runs) do if r.options then of[r.label] = #r.options end end
+    t:ok(runs[1].ticks and runs[1].ticks[1].label == "Show the cooldown row", "the page: the tick first")
+    t:eq(of[CD.CHOICES.line], 2, "from the first or centered on one line")
+    t:eq(of.Size, #CD.SCALES, "the sizes on one line")
+    t:eq(#runs, 4, "and where it grows: moving it and the settings are the menu's")
     -- What a pane leaves out, and what it keeps.
     local r = P.PaneRows({ { title = true, text = "A" }, { sep = true }, { text = "tick" }, { text = "go", menuOnly = true },
-        { title = true, text = "Look" }, { choice = "Look", text = "1" }, { choice = "Look", text = "2" }, { title = true, text = "B" } }, "A", nil)
-    t:ok(#r == 3 and r[1].item.text == "tick" and r[2].choice == "Look" and #r[2].items == 2 and r[3].title == "B", "a heading that isn't its name stays")
+        { title = true, text = "Look" }, { choice = "Look", text = "1" }, { choice = "Look", text = "2", checked = true }, { title = true, text = "B" } }, "A")
+    t:ok(#r == 3 and r[1].ticks[1].label == "tick" and r[2].label == "Look" and #r[2].options == 2 and r[2].get() == 2 and r[3].head == "B", "a heading that isn't its name stays")
 end)
 
 ns:Register("test", "click: Flow Edit Mode's pane for Flow Cooldowns: a size's button sets it, the one in use lit", function(t)
     if InCombatLockdown() then t:ok(true, "(in a fight)") return end
-    local BE, P, V = ns.buttonEdit, ns.editPanes, ns.buttonsView
+    local BE, P = ns.buttonEdit, ns.editPanes
     keeping(function(CD)
         local was = BE.active
         if not was then BE.Enter() end
         P.Select("cooldowns")
-        local pick = V._Frame().pane.picks[2]   -- (the first is Line up)
-        t:ok(pick and pick.label:IsShown() and pick.label:GetText() == "Size", "its Size row")
+        local lines = P.pages.cooldowns.lines
+        local second = lines:Find("Size", 2)
+        t:ok(second and second:IsVisible(), "its sizes")
+        local lit
+        for i, v in ipairs(CD.SCALES) do if math.abs(v - CD.Scale()) < 0.01 then lit = i end end
+        if lit then t:ok(lines:Find("Size", lit):GetChecked(), "the one in use lit") end
         local asked
-        if pick and CD.handle and CD.handle.ScaleTo then
+        if second and CD.handle and CD.handle.ScaleTo then
             with(CD.handle, "ScaleTo", function(_, v) asked = v return true end, function()
-                pcall(pick.buttons[2]:GetScript("OnClick"), pick.buttons[2])
+                pcall(second:GetScript("OnClick"), second)
             end)
             t:eq(asked, CD.SCALES[2], "the second button is the second size")
         end
         P.Select("tracker")
-        t:ok(pick and not pick.label:IsShown() and not pick.buttons[1]:IsShown(), "another element's options: that row goes")
+        t:ok(second and not second:IsVisible(), "another element's options: that line goes")
         P.Select("buttons")
         if not was then BE.Leave() end
     end)

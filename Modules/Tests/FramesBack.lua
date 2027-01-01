@@ -33,7 +33,7 @@ local function world(fn)
         { UF, "FadeBack", function(names) for _, n in ipairs(names) do w.away[n] = nil; w.back[#w.back + 1] = n end end },
         { RF, "Base", function() end }, { RF, "Apply", function(on) w.raid = on; return on end }, { RF, "Away", function() w.raid = false end },
         { AR, "NewBox", function() error("none here") end },
-        { ns.plateThreat.sample, "Follow", function() end },
+        { ns.editPanes, "Follow", function() end },
         { FB, "Tell", function(words) w.said[#w.said + 1] = words end },
         { ns.fallBack, "Note", function(_, err) w.noted[#w.noted + 1] = tostring(err) end },
     }
@@ -55,6 +55,12 @@ local function world(fn)
     if not ok then error(err, 0) end
 end
 ns.tests.FrameWorld = world
+-- Flow HUD as it stands now: -> fn that puts it back (open or not, and its tab).
+function ns.tests.HudWas()
+    local P = ns.editPanes
+    local on, key = P.Shown(), P.selected
+    return function() if on then P.Show(key) else P.Close(); P.selected = key end end
+end
 -- What stands now, in words: for each kind, whose frame you see.
 local function whose(w, unit, stock)
     return (w.how[unit] ~= nil and w.how[unit] ~= "gone" and "Flow's" or "") .. (w.away[stock] and "" or "the game's")
@@ -201,7 +207,7 @@ ns:Register("test", "unitframes broken: what no frame hangs on costs none of the
     end
     still("the handles of edit mode", UF, "Handle")
     still("which buffs you give", ns.frameActs, "Mark")
-    still("the samples in the window", ns.plateThreat.sample, "Follow")
+    still("the samples in the window", ns.editPanes, "Follow")
     still("the look a few times a second", UF, "Ticks")
 end)
 

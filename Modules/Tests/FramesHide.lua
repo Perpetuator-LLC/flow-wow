@@ -268,7 +268,7 @@ end)
 
 ns:Register("test", "click: a tick for each thing of the game's on the page, grey with its reason where Flow has nothing for it (26.53.207)", function(t)
     hiding(function()
-        local was = { PG.picked, ns.plateThreat.sample.Shown(), ns.plateThreat.sample.tab }
+        local was, back = PG.picked, ns.tests.HudWas()
         local ok, err = pcall(function()
             PG.Open(PG.ALL)
             local seen = {}
@@ -284,8 +284,8 @@ ns:Register("test", "click: a tick for each thing of the game's on the page, gre
             rows.hidebuffs.func()
             t:ok(not HD.On("buffs"), "a click there")
         end)
-        PG.picked = was[1]
-        ns.plateThreat.sample.Show(was[2], was[3])
+        PG.picked = was
+        back()
         if not ok then error(err, 0) end
     end)
 end)
@@ -297,9 +297,13 @@ ns:Register("test", "click: \"Edit Flow's frames\" in the game's menus opens Flo
         local root = { CreateButton = function(_, text, fn) rows[#rows + 1] = { text, fn } end }
         with(GM, "Fight", function() return fight end, function() with(ns.editPanes, "Open", function(key, at) opened = { key, at } return true end, function()
             GM.Opened("TARGET", root, { unit = "target" })
-            t:ok(#rows == 1 and rows[1][1] == GM.TEXT, "one entry")
+            t:ok(#rows == 2 and rows[1][1] == GM.TEXT and rows[2][1] == GM.PLATES, "the frames, and on your target's the nameplates")
             rows[1][2]()
             t:ok(opened[1] == "unitframes" and opened[2] == "target", "a click: at your target")
+            local shown
+            with(ns.editPanes, "Show", function(key) shown = key end, table.remove(rows, 2)[2])
+            t:eq(shown, "plates", "the other: at the nameplates, without Flow Edit Mode")
+            t:ok(GM.OfTarget("PLAYER", "target") and not GM.OfTarget("PARTY", "party1"), "a player you target has it too, a party member's frame hasn't")
             GM.Opened("PARTY", root, { unit = "party3" })
             rows[2][2]()
             t:eq(opened[2], "party3", "at the one you clicked")
@@ -319,6 +323,8 @@ ns:Register("test", "click: \"Edit Flow's frames\" in the game's menus opens Flo
             ns.db.screen.unitFrames = false
             GM.Opened("SELF", root, { unit = "player" })
             t:eq(#rows, 4, "none while Flow's frames are off")
+            with(ns.plateOwn, "Chosen", function() return true end, function() GM.Opened("TARGET", root, { unit = "target" }) end)
+            t:ok(#rows == 5 and rows[5][1] == GM.PLATES, "the nameplates alone, when only they are Flow's")
         end) end)
     end)
 end)

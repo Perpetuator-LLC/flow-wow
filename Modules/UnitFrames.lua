@@ -9,7 +9,7 @@
 --   Frames/Choices.lua   what can be chosen for each kind of frame, and its first value
 --   Frames/Draw.lua      the full look; the slim one is a nameplate's drawing (PlateSlim.lua), which the full one uses too
 --   Frames/Auras.lua     the two areas, buffs and debuffs, which the game itself fills in a fight
---   Frames/Page.lua      the page Flow Unit Frames, in its own window and in Flow Edit Mode's
+--   Frames/Page.lua      the page Unit frames of Flow HUD
 --   Frames/Sample.lua    the made-up people: on the page, and in Flow Edit Mode on every frame where nobody is there
 --   Frames/Back.lua      an error in one of them: the game's own comes back. So nothing here draws, places or listens unguarded: timed()
 --                        and run() for one frame, guarded() for its part of UF.Apply, step() for what no frame hangs on
@@ -898,7 +898,7 @@ local function apply(noEdit)
     step(ns.ties.Apply)
     step(stock, on, stands)
     step(ns.frameHide.Buffs)
-    step(ns.plateThreat.sample.Follow)
+    step(ns.editPanes.Follow)
 end
 -- (An error in what they all share, outside any one's part: all of them are the game's again.)
 function UF.Apply(noEdit)
@@ -983,6 +983,7 @@ function UF.MenuRows(unit)
     add(function() return { kind = "home", text = "Its first place", func = function() UF.Home(unit) end } end)
     add(function() return { sep = true } end)
     add(function() return { kind = "samples", text = "Every choice for it", func = function() ns.framePage.Open(kind) end } end)
+    if kind == "target" then add(function() return { kind = "plates", text = "Nameplates...", func = function() ns.editPanes.Show("plates") end } end) end
     local rows = {}
     for _, fn in ipairs(parts) do
         local ok, row = pcall(fn)
@@ -1133,7 +1134,7 @@ ns.commands.frames = function(arg)
         return
     end
     if word == "" or word == "config" or word == "sample" then   -- (sample: its name until 26.53.163)
-        ns.plateThreat.sample.Toggle("units")
+        ns.editPanes.Toggle("unitframes")
         if word ~= "" then return end
     end
     if not say then

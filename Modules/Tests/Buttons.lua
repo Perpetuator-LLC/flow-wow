@@ -146,7 +146,7 @@ ns:Register("test", "click: Flow Buttons: a tab for each button, set-up mode, a 
     t:ok(asks and text:find("It's the self button's now: it moves", 1, true) ~= nil, "a key another button has: the proposal says it moves")
     t:ok(not select(2, V.Proposal("F9", "button 3", nil, nil)), "a free key: nothing to warn about")
     t:eq(V.ShortKey("BUTTON5"):find("5", 1, true) ~= nil, true, "a mouse button shown short")
-    f:Hide()
+    ns.editPanes.Close()
     pcall(PV.SetSetup, wasSetup)
 end)
 
@@ -186,8 +186,8 @@ ns:Register("test", "click: Edit buttons on a button's right-click enters edit m
     t:ok(edit and edit.text == "Flow Edit Mode" and not edit.disabled, "the right-click menu: Flow Edit Mode")
     local okE, errE = pcall(edit.func)
     t:ok(okE, "it runs: " .. tostring(errE))
-    local f = V._Frame()
-    t:ok(BE.active and f and f:IsShown(), "edit mode is on, and Flow Buttons shows")
+    local f, hud = V._Frame(), ns.editPanes.frame
+    t:ok(BE.active and f and f:IsVisible() and hud:IsShown(), "edit mode is on, and Flow HUD shows at Buttons")
     t:ok(PV.setup and PV.active, "every button shows, with its words")
     t:ok(ns.ButtonsEditing(), "and the buttons can be dragged (their handles move in edit mode)")
     local h = ns.cast and ns.cast.handle
@@ -198,25 +198,25 @@ ns:Register("test", "click: Edit buttons on a button's right-click enters edit m
     local labels = PV._Labels()
     if labels[1] then t:ok(labels[1]:IsShown(), "button 1's number, key and jobs under it") end
     if f then
-        t:ok(V.Find("How many") and V.Find("1") and V.Find("Where they go") and V.Find("How they look") and V.Find("Reset every button to Flow's") and f.done,
+        t:ok(V.Find("How many") and V.Find("1") and V.Find("Where they go") and V.Find("How they look") and V.Find("Reset every button to Flow's") and hud.corner:GetText() == "Done",
             "the window opens at All buttons: how many, where they go, how they look, Reset, Done")
-        t:eq(f.head and f.head.text and f.head.text:GetText(), "Flow Buttons", "its title bar says Flow Buttons")
+        t:eq(hud.head.text:GetText(), "Flow HUD", "its title bar says Flow HUD")
         t:eq(J.MenuItems(1)[#J.MenuItems(1)].text, "Leave Flow Edit Mode", "in edit mode the menu entry ends it")
         -- Done.
-        pcall(f.done:GetScript("OnClick"), f.done)
-        t:ok(not BE.active and not f:IsShown(), "Done: edit mode ends and the window closes")
+        pcall(hud.corner:GetScript("OnClick"), hud.corner)
+        t:ok(not BE.active and not hud:IsShown(), "Done: edit mode ends and the window closes")
         t:ok(not PV.setup and not ns.ButtonsEditing(), "the buttons go back to showing only what they have, and stay put")
         if h then h:Refresh(); t:ok(not h:IsShown(), "button 1's handle goes (Ctrl alone doesn't bring it up)") end
         -- Its X.
         BE.Enter()
-        pcall(f.closeButton:GetScript("OnClick"), f.closeButton)
-        t:ok(not BE.active and not f:IsShown(), "its X: edit mode ends")
+        pcall(hud.close:GetScript("OnClick"), hud.close)
+        t:ok(not BE.active and not hud:IsShown(), "its X: edit mode ends")
         -- Escape (the game hides a window listed in UISpecialFrames).
         BE.Enter()
         local listed = false
-        for _, n in ipairs(UISpecialFrames or {}) do if n == "FlowButtons" then listed = true end end
+        for _, n in ipairs(UISpecialFrames or {}) do if n == "FlowHUD" then listed = true end end
         t:ok(listed, "Escape closes it (it's one of the game's close-on-Escape windows)")
-        f:Hide()
+        hud:Hide()
         t:ok(not BE.active, "hidden any way: edit mode ends")
     end
     if was then BE.Enter() end
@@ -231,7 +231,7 @@ ns:Register("test", "click: Flow Buttons opens in a fight (26.51.47); its button
     with(BE, "ShowButtons", function() shown = shown + 1 return true end, function()
         t:ok(BE.Enter(true) and BE.active, "in a fight: edit mode opens")
         local f = V._Frame()
-        t:ok(f and f:IsShown(), "and Flow Buttons with it")
+        t:ok(f and f:IsVisible(), "and Flow HUD with it, at Buttons")
         t:eq(shown, 0, "the buttons themselves (secure) aren't shown in the fight")
         t:ok(AC.Waiting("buttonEdit:show"), "they wait for the fight's end")
         t:ok(f.status:GetText() == BE.FIGHT_NOTE, "the window says so in one line, not an error")
@@ -244,7 +244,7 @@ ns:Register("test", "click: Flow Buttons opens in a fight (26.51.47); its button
         t:ok(BE.OnFight(), "a fight starting (PLAYER_REGEN_DISABLED): it's told")
     end)
     local f = V._Frame()
-    t:ok(BE.active and f and f:IsShown(), "edit mode stays on and the window open (it closed before 26.51.47)")
+    t:ok(BE.active and f and f:IsVisible(), "edit mode stays on and the window open (it closed before 26.51.47)")
     t:ok(finished and finished[1] == true and finished[2] == true, "every button's drag finished first, as at a fight's start")
     t:ok(AC.Waiting("buttonEdit:show"), "the buttons come back up for editing when the fight ends")
     BE.Leave()
@@ -392,7 +392,7 @@ ns:Register("test", "click: the first-time guide asks how many, then a key for e
         t:ok(okL and f.guide:IsShown(), "opened again")
         pcall(f.guide.later:GetScript("OnClick"), f.guide.later)
         t:ok(not f.guide:IsShown(), "Not now: it goes")
-        f:Hide()
+        ns.editPanes.Close()
     end)
     -- Asked already: the target button appearing doesn't ask again.
     local R = ns.reveal
@@ -400,7 +400,7 @@ ns:Register("test", "click: the first-time guide asks how many, then a key for e
         with(ns.db, "reveal", {}, function()
             pcall(R.Show, R, "icon", true)
             local f = V._Frame()
-            t:ok(not (f and f.guide and f.guide:IsShown()), "asked before: no guide")
+            t:ok(not (f and f.guide and f.guide:IsVisible()), "asked before: no guide")
         end)
     end)
 end)

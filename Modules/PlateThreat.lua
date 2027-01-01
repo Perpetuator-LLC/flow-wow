@@ -642,7 +642,7 @@ end
 function P.Set(on)
     cfg().off = (not on) or nil
     if not on then stop() elseif not ticker and ns.InFight() then P.Start() end      -- (ticked in a fight: at once)
-    if P.sample then P.sample.Follow() end
+    if ns.editPanes then ns.editPanes.Follow() end
 end
 -- (0.35.799) "It doesn't show the threat thing unless we're in a party ... a way to toggle it on
 -- permanently in options." On your own too: every mob is yours (the badge reads 100% on red, the bar is your own blue);
@@ -662,6 +662,10 @@ function P.SetBadge(on)
     if ticker then P.UpdateAll() end
 end
 
+-- (Also on the page Nameplates of Flow HUD: PlateThreatSample.lua.)
+P.ALONE_TIP = "Alone, every mob you fight is yours and nobody can take it, so the bar only shows your own threat, in blue. With a pet out it shows anyway."
+P.BADGE_TIP = "The way it was before the bar: your own share as a number at the right of the nameplate, on a badge that turns yellow and red. "
+    .. "It says 100% for as long as a mob is on you, so it can't show how close the next player is while the game hides the numbers."
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
         group = "screen", topic = "combat.plates",
@@ -673,7 +677,7 @@ if ns.settings and ns.settings.AddCheck then
             .. "In front, tanking: whoever is closest to taking it from you.\n"
             .. "Green is fine, orange is close (75%), red-orange is about to turn (90%).\n"
             .. "Red behind, with a red edge: it's on someone it shouldn't be on. Flashing: that's you.\n"
-            .. "To see each one: /flow frames, or Flow Edit Mode. Enemy nameplates must be on (V).",
+            .. "To see each one: /flow hud nameplates. Enemy nameplates must be on (V).",
         get = function() return P.On() end,
         set = function(on) P.Set(on) end,
     })
@@ -681,8 +685,7 @@ if ns.settings and ns.settings.AddCheck then
         group = "screen", topic = "combat.plates",
         label = "Show threat on your own too",
         note = "(not only in a group)",
-        tip = "Alone, every mob you fight is yours and nobody can take it, so the bar only shows your own threat, in blue. With a pet out it shows anyway. "
-            .. "To see how the bar looks, /flow frames.",
+        tip = P.ALONE_TIP .. " To see how the bar looks: /flow hud nameplates.",
         get = function() return P.Always() end,
         set = function(on) P.SetAlways(on) end,
     })
@@ -690,8 +693,7 @@ if ns.settings and ns.settings.AddCheck then
         group = "screen", topic = "combat.plates",
         label = "A small threat badge instead of the bar",
         note = "(at the nameplate's side)",
-        tip = "The way it was before the bar: your own share as a number at the right of the nameplate, on a badge that turns yellow and red. "
-            .. "It says 100% for as long as a mob is on you, so it can't show how close the next player is while the game hides the numbers.",
+        tip = P.BADGE_TIP,
         get = function() return P.Badge() end,
         set = function(on) P.SetBadge(on) end,
     })
@@ -724,7 +726,7 @@ ns.commands.threat = function(arg)
     local solo = arg:match("^solo%s+(o[nf]f?)$")
     if solo == "on" or solo == "off" then P.SetAlways(solo == "on") end
     if arg == "badge" or arg == "bar" then P.SetBadge(arg == "badge") end
-    if arg == "config" or arg == "sample" then P.sample.Toggle("plates") return end   -- (sample: its name until 26.53.163)
+    if arg == "config" or arg == "sample" then ns.editPanes.Toggle("plates") return end   -- (sample: its name until 26.53.163)
     for i, l in ipairs(P.Lines()) do if i == 1 then ns:Print(l) else print(l) end end
     print("  /flow threat on|off   /flow threat config (see each bar, and choose)   /flow threat bar|badge   /flow threat solo on|off (on your own too: " .. (P.Always() and "on" or "off") .. ")")
 end

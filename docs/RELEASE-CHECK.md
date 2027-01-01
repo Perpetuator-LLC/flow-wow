@@ -27,7 +27,12 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.218; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.219; unchecked)
+- [ ] (26.53.219) Type `/flow hud`, go through the five tabs, then "Move them" at the foot. **See:** one window, the same size on every tab (Buttons may be higher), nothing outside it or on top of something else; Flow Edit Mode starts on the tab you're on, and "Done", the X and Escape each end both. **(unchecked)**
+- [ ] (26.53.219) In Flow Edit Mode click a button, the cooldown row, a buff, your target frame, the Flow Tracker, and drag each. **See:** its tab at once, the button's own tab for a button, a short page with its size for the tracker. Your buttons' set-up is as you know it. **(unchecked)**
+- [ ] (26.53.219) Tabs Cooldowns and Buffs: change Grow, Line up, Look, Icon size, Collapse. **See:** the sample changes at once, as the real one on your screen does. **(unchecked)**
+- [ ] (26.53.219) Buttons, Key rules: change "Heal yourself: hold" and a few ticks, `/reload`. **See:** kept, and the same in Flow Settings. **(unchecked)**
+- [ ] (26.53.219) Right-click the game's target frame (or Flow's) with an enemy and with a player targeted. **See:** "Flow's nameplates..." ("Nameplates..." on Flow's own in Flow Edit Mode) opens Flow HUD there; target, focus and the rest of that menu still work, no "blocked" message. **(unchecked)**
 - [ ] (26.53.218) In Flow Buttons set Cat Form, in a fight, to "Use Flow's choices", then `/flow test situations` and `/flow test a press's spell`. **See:** 0 failed, and the setting and your spells on every press are as they were. **(unchecked)**
 - [ ] (26.53.217) With a quest whose item is in your bank (A Quick Grocery Run), stand in the zone where it's handed in, no bank near, Focus on. **See:** the hand-in isn't the first step; Flow Quest Log says "its item is in your bank: <town> is the nearest", once. Go to a town with a bank. **See:** a step to take it out, then the hand-in after it. The same with Focus off. **(unchecked)**
 - [ ] (26.53.217) The same quest: right-click it, "Do this first". **See:** the route goes to a bank first, then to the hand-in, and doesn't turn round on the way. Undo it halfway. **See:** it still goes to the bank. **(unchecked)**

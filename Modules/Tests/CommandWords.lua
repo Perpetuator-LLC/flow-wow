@@ -167,7 +167,7 @@ end)
 
 ns:Register("test", "click: /flow plates, frames and threat config open the one window to choose in (26.53.163)", function(t)
     local n = 0   -- (the window really opening: "click: Flow Unit Frames shows every sample", ThreatBar.lua)
-    with(ns.plateThreat.sample, "Toggle", function() n = n + 1 end, function()
+    with(ns.editPanes, "Toggle", function() n = n + 1 end, function()
         for _, cmd in ipairs({ "plates", "frames", "threat" }) do
             for _, word in ipairs({ "config", "sample" }) do
                 local was = n

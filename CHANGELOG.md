@@ -1,5 +1,17 @@
 # Changelog
 
+## 26.53.219
+
+Not checked in game yet:
+
+- **One window for everything Flow puts on your screen: Flow HUD.** A tab each for Buttons, Cooldowns, Buffs, Unit frames and Nameplates, in the layout of the nameplates' window. Type `/flow hud`, or `/flow hud nameplates` for a tab. `/flow frames`, `/flow plates config`, `/flow threat config`, Flow Edit Mode and the right-click on any of them open the same window at their tab.
+- It opens without Flow Edit Mode to look and choose. "Move them" at its foot starts Flow Edit Mode on the tab you're on; then you drag things while it's open, a click on one shows its tab, and Done ends it.
+- **Your buttons' set-up is as it was**, row for row, in the new window. One more tab beside All buttons, **Key rules**, has what your keys cast: heal yourself with a key held, seal and blessing, potion on Alt, skinning, fishing and the rest, until now only on Flow's page in the game's Options.
+- **Cooldowns and Buffs have a sample**, drawn as the real one is, so each choice shows at once.
+- The nameplates' tab has the threat line, the badge, on your own too, and combo points as well.
+- **A short way to the nameplates:** "Flow's nameplates..." in the right-click menu of the game's target frame, "Nameplates..." in that of Flow's own.
+- The Flow Tracker, the arrow and Flow Meters have no tab: click one in Flow Edit Mode for its size, right-click it for its choices.
+
 ## 26.53.218
 
 Not checked in game yet:

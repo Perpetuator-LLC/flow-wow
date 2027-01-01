@@ -328,21 +328,18 @@ ns:Register("test", "nameplates: Everyone says when the game shows friends none 
 end)
 
 ns:Register("test", "click: Everyone or Enemies only changes the nameplates at once, and /flow plates the same (26.53.188)", function(t)
-    local X = ns.plateThreat.sample
-    local shown = X.Shown()
+    local X, back = ns.plateThreat.sample, ns.tests.HudWas()
     stage(function(is, a, ua, _, _, db)
         is.player = WHO.friend
         local units, had = O._units, O._units.player
         units.player = true
         local ok, err = pcall(function()
-            X.Show(true, "plates")
+            ns.editPanes.Show("plates")
             local function click(key)
-                for _, c in ipairs(X.body.ticks) do
-                    if c.tick.key == key then t:runs("a click on " .. key, c:GetScript("OnClick"), c) end
-                end
-                local lit = {}
-                for _, c in ipairs(X.body.ticks) do if c.tick.radio then lit[c.tick.key] = c:GetChecked() and true or false end end
-                t:ok(lit[key] and not lit[key == "all" and "enemies" or "all"], key .. ": that one is lit, the other isn't")
+                local lines = X.page.lines
+                local c = lines:Find("whose", key)
+                t:runs("a click on " .. key, c:GetScript("OnClick"), c)
+                t:ok(lines:Find("whose", key):GetChecked() and not lines:Find("whose", key == "all" and "enemies" or "all"):GetChecked(), key .. ": that one is lit, the other isn't")
             end
             O.Take("player")
             t:ok(O.Everyone() and O.Of(a), "nothing chosen: everyone")
@@ -358,11 +355,11 @@ ns:Register("test", "click: Everyone or Enemies only changes the nameplates at o
             ns.Print = say
             t:ok(few == "enemies" and db.whose == nil, "typed: the same choice")
             local has = {}
-            for i, row in ipairs(X.ROWS) do if row.who then has[row.who] = X.body.plates[i] end end
+            for i, row in ipairs(X.ROWS) do if row.who then has[row.who] = X.page.plates[i] end end
             t:ok(has.friend and has.friend.who == "friend" and has.friend.ally, "a sample of a friend")
         end)
         units.player = had
-        X.Show(shown)
+        back()
         if not ok then error(err, 0) end
     end)
 end)

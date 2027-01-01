@@ -60,14 +60,15 @@ ns:Register("test", "editmode: which way a row or list grows by default, and how
     t:ok(lay.point == "TOPRIGHT" and lay.at[2][1] < -220, "growing left: row 2 beside it on the left")
 end)
 
-ns:Register("test", "click: in Flow Edit Mode a click on an element shows its options; the switcher and Grow work", function(t)
+ns:Register("test", "click: in Flow Edit Mode a click on an element shows its tab; the tabs and Grow work", function(t)
     if InCombatLockdown() then t:ok(true, "(in a fight)") return end
     local BE, P, V, CD = ns.buttonEdit, ns.editPanes, ns.buttonsView, ns.cooldowns
     local was = BE.active
     if not was then BE.Enter() end
-    local f = V._Frame()
-    t:ok(f and f.switch and f.switch.cooldowns and f.switch.buffs and f.switch.unitframes, "the switcher is on the window's title bar")
-    t:eq(f.head.text:GetText(), "Flow Buttons", "it opens on Flow Buttons")
+    P.Select("buttons")
+    local f, tabs = P.frame, P.frame.tabs.tabs
+    t:ok(tabs.buttons and tabs.cooldowns and tabs.buffs and tabs.unitframes and tabs.plates, "a tab for each")
+    t:ok(V._Frame():IsVisible() and f.corner:GetText() == "Done", "on Buttons, with Done in the corner")
     -- A click on an element's handle (a stand-in handle for the cooldowns: a real one would move the row).
     local dummy = CreateFrame("Frame", nil, UIParent)
     dummy:SetSize(30, 30); dummy:SetPoint("CENTER")
@@ -75,16 +76,24 @@ ns:Register("test", "click: in Flow Edit Mode a click on an element shows its op
     pcall(h:GetScript("OnMouseDown"), h, "LeftButton")
     pcall(h:GetScript("OnMouseUp"), h, "LeftButton")
     t:eq(P.selected, "cooldowns", "clicked: the cooldowns are selected")
-    t:eq(f.head.text:GetText(), "Flow Cooldowns", "the window is Flow Cooldowns")
-    t:ok(f.pane:IsShown() and f.pane.grows[1]:IsShown(), "with its Grow row")
+    local page = P.pages.cooldowns
+    t:ok(page:IsVisible() and not V._Frame():IsVisible(), "their page, the buttons' away")
     local had = ns.db.cooldowns and ns.db.cooldowns.grow
-    pcall(f.pane.grows[1]:GetScript("OnClick"), f.pane.grows[1])
-    t:eq(CD.Grow(), "up", "Grow: Up turns the cooldowns to grow up")
+    for i, want in ipairs({ "up", "down" }) do
+        local c
+        for k = 1, page.lines.radios.n do
+            local r = page.lines.radios[k]
+            if r.option[2]:lower() == want then c = r end
+        end
+        t:ok(c ~= nil, "Grow has " .. want)
+        if c then t:runs("Grow: " .. want, c:GetScript("OnClick"), c) end
+        t:eq(CD.Grow(), want, "the row grows " .. want .. (i == 1 and "" or ", and back"))
+    end
     CD.SetGrow(had)
-    pcall(f.switch.buffs:GetScript("OnClick"), f.switch.buffs)
-    t:eq(f.head.text:GetText(), "Flow Buffs", "the switcher: Flow Buffs")
-    pcall(f.switch.buttons:GetScript("OnClick"), f.switch.buttons)
-    t:ok(not f.pane:IsShown() and f.head.text:GetText() == "Flow Buttons", "and back to Flow Buttons")
+    t:runs("the tab Buffs", tabs.buffs:GetScript("OnClick"), tabs.buffs, "LeftButton")
+    t:ok(P.Shown("buffs") and P.pages.buffs:IsVisible() and not page:IsVisible(), "the tab: the buffs' page")
+    t:runs("the tab Buttons", tabs.buttons:GetScript("OnClick"), tabs.buttons, "LeftButton")
+    t:ok(V._Frame():IsVisible() and not P.pages.buffs:IsVisible(), "and back to the buttons")
     ns.DropMoveHandle(h); dummy:Hide()
     if not was then BE.Leave() end
 end)
@@ -177,12 +186,13 @@ ns:Register("test", "click: selecting Flow Top Bar shows no size row (its height
     local BE, P, V = ns.buttonEdit, ns.editPanes, ns.buttonsView
     local was = BE.active
     if not was then BE.Enter() end
-    local f = V._Frame()
     t:ok(P.Select("topbar"), "selected")
-    t:eq(f.head.text:GetText(), "Flow Top Bar", "the window is named for it")
-    t:ok(f.pane:IsShown() and not f.pane.size:IsShown() and not f.pane.reset:IsShown(), "no size, no Reset size")
-    t:ok(P.Select("tracker") and f.pane.size:IsShown(), "the Flow Tracker: its size")
-    pcall(f.switch.buttons:GetScript("OnClick"), f.switch.buttons)
+    local o = P.pages[P.PLAIN]
+    t:eq(o.name:GetText(), "Flow Top Bar", "the page is named for it")
+    t:ok(o:IsVisible() and not V._Frame():IsVisible() and not o.size:IsShown() and not o.reset:IsShown(), "no size, no Reset size")
+    t:ok(P.Select("tracker") and o.size:IsShown() and o.reset:IsShown(), "the Flow Tracker: its size")
+    P.Select("buttons")
+    t:ok(not o:IsVisible(), "and away")
     if not was then BE.Leave() end
 end)
 

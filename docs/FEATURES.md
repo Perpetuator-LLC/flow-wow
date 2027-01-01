@@ -565,6 +565,7 @@ list to walk through.
 
 ## Fights, meters and nameplates
 
+- **26.53.219** Flow HUD: one window with a tab each for your buttons, cooldowns, buffs, unit frames and nameplates, every choice for them in it, with Flow Edit Mode or without; the rules for what your keys cast are in it (not checked in game yet). *`/flow hud`, `/flow frames`, `/flow plates config`, Flow Edit Mode, a right-click on a bar or frame*
 - **26.53.213** The ring round a picture, the line round a moving one and the level's bubble: two whole pixels of your screen, three round a large picture, smooth (not checked in game yet). *`/flow frames`, Picture*
 - **26.53.211** Unit frames, Flow Buffs and Flow Cooldowns lock together: put one against another, and it moves with it, with room for all it may show; the party, its pets, the bosses and the targets' targets from the start; new first places (not checked in game yet). *Flow Edit Mode: drag a frame against another; drag it away to free it; `/flow frames`, "First places"*
 - **26.53.207** A tick each to hide the game's unit frames, party and raid frames, buffs, debuffs and raid strip while Flow shows the same; debuffs got in a fight show in Flow Buffs; "Edit Flow's frames" in the menu of a right-click on a frame (not checked in game yet). *`/flow frames`, All, "Hide WoW's"; right-click Flow Buffs; right-click a unit frame*
@@ -759,7 +760,8 @@ Every Flow window, with the quickest way to open it.
 | Flow Dungeon Reminder | by itself before you leave a dungeon with something of yours left in it; `/flow dungeonleft` | 26.52.120 |
 | Flow Boss Drops | by itself in a boss fight, once ticked with Flow Dungeon Map's cog | 0.35.895 |
 | Flow Look | `/flow look` | 0.35.741 |
-| Flow Buttons | right-click a Flow button, Set up this button; `/flow jobs` | 0.35.554 |
+| Flow HUD | `/flow hud`, and a tab's name after it: buttons, cooldowns, buffs, frames, nameplates; the Flow menu, HUD; a right-click on any of them, "Move in Flow Edit Mode" | 26.53.219 |
+| Flow Buttons | a tab of Flow HUD: right-click a Flow button; `/flow jobs`; `/flow hud buttons` | 0.35.554 |
 | Flow Key Bindings | `/flow bind`; its tab on the spellbook | 0.18.0 |
 | Flow Spells | by itself when you learn a spell | 0.15.0 |
 | Flow Talents | `/flow talents`; its tab on the talent window | 0.35.158 |
@@ -781,7 +783,7 @@ Every Flow window, with the quickest way to open it.
 | Flow Setup | `/flow setup` | 0.18.0 |
 | Flow Edit Mode | `/flow edit` | 0.35.714 |
 | Flow Top Bar | on screen, once ticked in Flow Settings; `/flow infobar on` | 0.35.979 |
-| Flow Unit Frames | the window, a page for the nameplates and one for the frames: `/flow frames` (also `/flow threat config`, Flow Edit Mode); the frames themselves on screen once ticked there or in Flow Settings, or `/flow frames on` | 0.35.980 |
+| Flow Unit Frames | on screen; their choices are a tab of Flow HUD: `/flow frames`; the frames on screen once ticked there or in Flow Settings, or `/flow frames on` | 0.35.980 |
 | Flow Buffs | on screen under your player frame, once ticked in Flow Settings; `/flow buffs on`; right-click a buff for its options (26.52.2) | 0.35.974 |
 | Flow Cooldowns | on screen, on unless turned off in Flow Settings, Easy keys ("Cooldowns in a row" until 0.35.996); `/flow cooldowns` says what it watches; right-click an icon for its options (26.52.75) | 0.35.847 |
 | Flow Chat | `/si` | 0.35.82 |

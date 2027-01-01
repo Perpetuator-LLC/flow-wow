@@ -440,12 +440,14 @@ function PC.Set(on)
     refresh()
 end
 
+-- (Also on the page Nameplates of Flow HUD: PlateThreatSample.lua.)
+PC.TIP = "Small dots under your target's health bar, one for each combo point you can hold, filled as you gain them. They turn green when a finisher is ready: enough points for Flow's advice to spend them, and the energy to cast it now."
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
         group = "screen", topic = "combat.plates",
         label = "Combo points on your target's nameplate", editMode = true,
         note = "(rogue; druid in Cat Form)",
-        tip = "Small dots under your target's health bar, one for each combo point you can hold, filled as you gain them. They turn green when a finisher is ready: enough points for Flow's advice to spend them, and the energy to cast it now.",
+        tip = PC.TIP,
         get = function() return PC.On() end,
         set = function(on) PC.Set(on) end,
     })

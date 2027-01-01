@@ -417,24 +417,24 @@ ns:Register("test", "combo dots: green when a finisher of the rotation's could b
 end)
 
 ns:Register("test", "click: Flow Unit Frames shows every sample; its X, /flow threat config and Flow Edit Mode", function(t)
-    local X = ns.plateThreat.sample
-    local shown, off = X.Shown(), ns.db.plateThreat.off
-    X.Show(false)
+    local X, P = ns.plateThreat.sample, ns.editPanes
+    local back, off = ns.tests.HudWas(), ns.db.plateThreat.off
+    P.Close()
     ns.db.plateThreat.off = nil
     t:ok(pcall(ns.commands.threat, "config"), "/flow threat config runs")
-    t:ok(X.Shown() and #X.body.plates == #X.ROWS, "all samples show")
+    t:ok(X.Shown() and #X.page.plates == #X.ROWS, "all samples show")
     local dots = 0
-    for i, p in ipairs(X.body.plates) do
+    for i, p in ipairs(X.page.plates) do
         t:eq(p.bar:IsShown() and true or false, X.ROWS[i].mode ~= nil, "drawn: " .. tostring(p.says:GetText()))
         if p.dots and p.dots:IsShown() then dots = dots + 1 end
     end
     t:eq(dots, 1, "combo points on your target")
-    t:ok(pcall(X.frame.close:GetScript("OnClick"), X.frame.close) and not X.Shown(), "the X closes it")
+    t:ok(pcall(P.frame.close:GetScript("OnClick"), P.frame.close) and not X.Shown(), "the X closes it")
     local e = ns:Get("editEntry", "threatbars")
     t:ok(e and e.sample and pcall(e.set, true) and e.get() == true, "Flow Edit Mode shows it")
     t:ok(pcall(e.set, false) and e.get() == false, "and puts it away")
     ns.db.plateThreat.off = off
-    X.Show(shown)
+    back()
 end)
 
 ns:Register("test", "click: a small threat badge instead of the bar, by its settings row and /flow threat bar", function(t)

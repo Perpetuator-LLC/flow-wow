@@ -242,66 +242,61 @@ ns:Register("test", "nameplates: threat and combo points go on Flow's own, and n
     end)
 end)
 
-ns:Register("test", "click: every choice on Flow Unit Frames, and the nameplates on and off (26.53.99)", function(t)
-    local X = ns.plateThreat.sample
-    local shown = X.Shown()
+ns:Register("test", "click: every choice on the nameplates' page, and the nameplates on and off (26.53.99)", function(t)
+    local X, back = ns.plateThreat.sample, ns.tests.HudWas()
     kept(function(db)
-        X.Show(true, "plates")
-        local f = X.body
-        local function click(list, key, option)
-            for _, c in ipairs(list) do
-                local d = c.choice or c.tick
-                if d.key == key and (option == nil or c.option[1] == option) then
-                    t:runs("a click on " .. key .. " " .. tostring(option or ""), c:GetScript("OnClick"), c)
-                    return c
-                end
-            end
-            t:ok(false, "no such choice: " .. key .. " " .. tostring(option))
+        ns.editPanes.Show("plates")
+        local f = X.page
+        local function click(key, option)
+            local c = f.lines:Find(key, option)
+            t:ok(c ~= nil, "there: " .. key .. " " .. tostring(option or ""))
+            if c then t:runs("a click on " .. key .. " " .. tostring(option or ""), c:GetScript("OnClick"), c) end
+            return c
         end
         for _, d in ipairs(S.SIZES) do
-            local c = click(f.choices, "size", d.key)
+            local c = click("size", d.key)
             t:ok(S.Size() == d and c and c:GetChecked(), d.label .. ": chosen and lit")
             t:near(f.plates[1].health:GetHeight(), f.plates[1].lay.health, 0.05, "the samples are drawn in it")
         end
         for _, d in ipairs(S.LOOKS) do
-            click(f.choices, "combo", d.key)
+            click("combo", d.key)
             t:ok(S.Look() == d.key and f.plates[5].look == d.key and f.plates[5].dots:IsShown(), d.label .. ": on the samples")
         end
-        click(f.choices, "size", "432")
+        click("size", "432")
         local mine, other = f.plates[5], f.plates[7]
-        click(f.choices, "numbers", "mine")
+        click("numbers", "mine")
         t:ok(mine.nums.health:GetText() == "1.24K/2.01K" and mine.nums.health:IsShown() and mine.share:GetText() == "35%", "your target: its health and the threat")
         t:ok(not other.nums.percent:IsShown() and not other.nums.health:IsShown() and not other.share:IsShown(), "nothing on another")
-        click(f.choices, "numbers", "all")
+        click("numbers", "all")
         t:ok(other.nums.percent:GetText() == "5%" and other.nums.percent:IsShown() and mine.nums.health:IsShown(), "all: the others in percent")
-        click(f.ticks, "casting")
+        click("casting")
         t:ok(ns.frameSample.casting and S.Casting(f.plates[1]) and S.Casting(f.plates[7]), "every sample casts")
         t:ok(mine.right:IsShown() and mine.nums.health:IsShown() and mine.share:IsShown() and other.nums.percent:IsShown(), "the seconds, and the health where it was")
-        click(f.ticks, "casting")
+        click("casting")
         t:ok(mine.nums.health:IsShown() and mine.nums.health:GetText() == "1.24K/2.01K", "its health again")
-        click(f.choices, "numbers", "none")
+        click("numbers", "none")
         t:ok(not mine.nums.health:IsShown() and (mine.share:GetText() or "") == "", "none: none")
         local rows = ns:Get("settingsSection", "plateNumbers").build()
         t:ok(#rows == 3 and pcall(ns.commands.plates, "numbers all") and S.Numbers() == "all", "three in Flow Settings, and /flow plates numbers all")
         t:ok(not ns.frameSample.casting and not S.Casting(f.plates[1]) and f.plates[1].name:GetText() == "Sample enemy", "and stops")
-        click(f.ticks, "use")
+        click("use")
         t:ok(db.on == true and O.On(), "Use these nameplates: on")
-        click(f.ticks, "use")
+        click("use")
         t:ok(db.on == false and not O.On(), "and off again, kept as your choice")
-        click(f.ticks, "threat")
+        click("threat")
         t:ok(not ns.plateThreat.On() and not f.plates[1].bar:IsShown() and not f.plates[1].has.threat, "Threat line: off, on the samples too")
-        click(f.ticks, "threat")
+        click("threat")
         t:ok(ns.plateThreat.On() and f.plates[1].bar:IsShown(), "and on")
         local row
         for _, d in ipairs(ns.settings.extraChecks) do if d.label == O.LABEL then row = d end end
         t:ok(row and pcall(row.set, true) and row.get() == true and O.On(), "the row in Flow Settings")
         t:ok(pcall(ns.commands.plates, "off") and not O.On(), "/flow plates off")
         t:ok(pcall(ns.commands.plates, ""), "/flow plates says how it stands")
-        click(f.ticks, "casting")
-        X.Show(false)
+        click("casting")
+        ns.editPanes.Close()
         t:ok(not ns.frameSample.casting and not S.Casting(f.plates[1]), "closed: nothing goes on running")
     end)
-    X.Show(shown)
+    back()
 end)
 
 ns:Register("test", "nameplates: what stands at the left says how strong and what kind (26.53.153)", function(t)
@@ -940,23 +935,21 @@ end)
 
 -- The window open with your choices put aside, the game's pictures stood in for. fn(f, db, click): click(key, option) is a click on a choice.
 local function samples(t, fn)
-    local X = ns.plateThreat.sample
-    local shown = X.Shown()
+    local X, back = ns.plateThreat.sample, ns.tests.HudWas()
     kept(function(db)
         with(Q, { Portrait = function() end, Model = function() return true end, Seen = function() return true end, Info = function() return 32, 32 end }, function()
             Q.Forget()
-            X.Show(true, "plates")
-            fn(X.body, db, function(key, option)
-                for _, c in ipairs(X.body.choices) do
-                    if c.choice.key == key and c.option[1] == option then t:runs("a click on " .. key .. " " .. option, c:GetScript("OnClick"), c) return end
-                end
-                t:ok(false, "no such choice: " .. key .. " " .. option)
+            ns.editPanes.Show("plates")
+            fn(X.page, db, function(key, option)
+                local c = X.page.lines:Find(key, option)
+                t:ok(c ~= nil, "there: " .. key .. " " .. tostring(option or ""))
+                if c then t:runs("a click on " .. key .. " " .. tostring(option or ""), c:GetScript("OnClick"), c) end
             end)
-            X.Show(false)
+            ns.editPanes.Close()
         end)
     end)
     Q.Forget()
-    X.Show(shown)
+    back()
 end
 local function yours(f) for _, p in ipairs(f.plates) do if p.unit then return p end end end
 
@@ -1020,12 +1013,8 @@ ns:Register("test", "click: Picture, the big size and Bigger for elites and boss
         click("size", "big")
         t:ok(f.plates[1].words and f.plates[6].words, "Big: all of them")
         click("size", "432")
-        for _, c in ipairs(f.ticks) do
-            if c.tick.key == "bigger" then
-                t:runs("a click on the tick", c:GetScript("OnClick"), c)
-                t:ok(S.Bigger() and c:GetChecked() and f.plates[6].words and not f.plates[7].words, "the elite, not the one beside it")
-            end
-        end
+        click("bigger")
+        t:ok(S.Bigger() and f.lines:Find("bigger"):GetChecked() and f.plates[6].words and not f.plates[7].words, "the elite, not the one beside it")
     end)
 end)
 

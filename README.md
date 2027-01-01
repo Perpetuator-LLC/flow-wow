@@ -24,6 +24,7 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **One window for everything on your screen, Flow HUD** (26.53.219, not checked in game yet): a tab each for your buttons, cooldowns, buffs, unit frames and nameplates, with a sample and every choice for each. `/flow hud` opens it, and so do Flow Edit Mode and a right-click on any of them. "Move them" lets you drag things while it's open.
 - **Only this quest is a custom route, and one menu for every quest** (26.53.214, not checked in game yet): right-click a quest or a step anywhere: Only this quest, Do this first, or Add to my custom route when you have one. "Only" turns everything custom route orange, and x back, under the Flow Tracker, brings back the route you had, an earlier custom route too.
 - **Tell Focus which zones you want** (26.53.216, not checked in game yet): tick two, three or more and Flow takes you through them one at a time, the one you're in first, then the lowest. A finished one unticks itself. The top of the zones menu says who is choosing and which zone is on now.
 - **Lock your frames together** (26.53.211, not checked in game yet): in Flow Edit Mode put a unit frame, Flow Buffs or Flow Cooldowns against another and it locks there. Move one and all that hangs from it goes along, with room kept for every buff and debuff. The party, the bosses and the pets are locked from the start.
@@ -1785,6 +1786,9 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
 ### Quality of life
 - **One bar style** (26.53.93, not checked in game yet): flat or shaded, picked once, and every bar of Flow's follows at once. Flow Settings,
   On your screen, "Bar style"; also at the top of `/flow frames` and in the unit frames' right-click menu.
+- **Flow HUD** (26.53.219, not checked in game yet): the one window for your buttons, cooldowns, buffs, unit frames and nameplates, a tab each.
+  The buttons' set-up is as it was. Cooldowns and Buffs have a sample now, and the rules for what your keys cast are under Buttons, Key rules.
+  `/flow hud`, with a tab's name after it if you like; your target's right-click menu has the nameplates.
 - **Flow Unit Frames** (0.35.980; off until you switch them on: Flow Settings, On your screen, or `/flow frames on`): Flow's own
   frames for you, your target, your focus, their targets, your pet and your party. (26.53.174) Each has a full or a slim look, its width and height, a picture at the left or right, the name over the bars or in them, power, a cast bar, and two areas,
   debuffs and buffs: off, above, below, left or right, four sizes, how many, and all, yours or what your class can remove. (26.53.175) Your raid too, in groups of five, and on party and raid the buffs you give: there, missing (red) or not known (a question mark). (26.53.176) Bosses, and your party's pets if you tick them; Copy from makes one frame like another; the level on or off for each. `/flow frames`, the page Unit frames, has a sample of each and its choices; All is what they share with the nameplates. Move and size them in edit mode (right-click a Flow button, Edit buttons: drag,

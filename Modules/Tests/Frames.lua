@@ -326,8 +326,8 @@ ns:Register("test", "frames: letters, colours and amounts are one choice for eve
 end)
 
 ns:Register("test", "click: every choice on the unit frames' page does what it says", function(t)
-    local UF, X = ns.unitFrames, ns.plateThreat.sample
-    local was, tab, picked, more = X.Shown(), X.tab, PG.picked, PG.more
+    local UF, P, back = ns.unitFrames, ns.editPanes, ns.tests.HudWas()
+    local picked, more = PG.picked, PG.more
     local screen = ns.db.screen or {}
     ns.db.screen = screen
     local KEPT, saved = { "unitFrames", "unitFrameHideGame", "unitFrameShow", "unitFrameText", "unitFrameLocked", "unitFramePlaces" }, {}
@@ -336,7 +336,7 @@ ns:Register("test", "click: every choice on the unit frames' page does what it s
     Q.Portrait, Q.Model = function() end, function() return true end
     local ok, err = pcall(quiet, function()
         PG.Open("target")
-        t:ok(X.Shown() and X.tab == "units" and PG.Shown() and not X.body.sheet:IsShown(), "opened at the unit frames, the nameplates away")
+        t:ok(P.Shown("unitframes") and PG.Shown() and not ns.plateThreat.sample.Shown(), "opened at the unit frames, the nameplates away")
         local function click(pool, match, what)
             for i = 1, pool.n do
                 if match(pool[i]) then t:runs("a click on " .. what, pool[i]:GetScript("OnClick"), pool[i]) return end
@@ -393,17 +393,16 @@ ns:Register("test", "click: every choice on the unit frames' page does what it s
         t:ok(rows and #rows == 2 and screen.unitFramePlaces, "it asks first")
         if rows then rows[2].func() end
         t:eq(screen.unitFramePlaces, nil, "and then all are back")
-        t:runs("the tab Nameplates", X.body.tabs.tabs.plates:GetScript("OnClick"), X.body.tabs.tabs.plates, "LeftButton")
-        t:ok(X.tab == "plates" and X.body.sheet:IsShown() and not X.body.page:IsShown(), "the other page")
+        local tab = P.frame.tabs.tabs.plates
+        t:runs("the tab Nameplates", tab:GetScript("OnClick"), tab, "LeftButton")
+        t:ok(P.Shown("plates") and ns.plateThreat.sample.page:IsShown() and not PG.Shown(), "the other page")
         t:ok(not S.Casting(PG.page.samples.target.draw) and not S.Casting(PG.page.samples.player.draw), "nothing goes on running")
     end)
     Q.Portrait, Q.Model = own[1], own[2]
     for _, k in ipairs(KEPT) do screen[k] = saved[k] end
     C.Forget()
     PG.picked, PG.more = picked, more
-    X.Show(false)
-    X.tab = tab
-    if was then X.Show(true, tab) end
+    back()
     if not ok then error(err, 0) end
 end)
 

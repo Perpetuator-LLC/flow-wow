@@ -5,16 +5,15 @@
 local _, ns = ...
 local with, world = ns.tests.With, ns.tests.FrameWorld
 local UF, C, S, AR, SM, PG = ns.unitFrames, ns.frameChoices, ns.plateSlim, ns.auraArea, ns.frameSample, ns.framePage
-local X = ns.plateThreat.sample
+
 
 -- fn() with what the samples show, and the page, as they come; put back after.
 local function asItComes(fn)
-    local was = { SM.casting, SM.full, X.Shown(), X.tab, PG.picked, PG.more }
+    local was, back = { SM.casting, SM.full, PG.picked, PG.more }, ns.tests.HudWas()
     SM.casting, SM.full = false, true
     local ok, err = pcall(fn)
-    SM.casting, SM.full, PG.picked, PG.more = was[1], was[2], was[5], was[6]
-    X.Show(was[3], was[4])
-    X.tab = was[4]
+    SM.casting, SM.full, PG.picked, PG.more = was[1], was[2], was[3], was[4]
+    back()
     if not ok then error(err, 0) end
 end
 local function icons(a)
@@ -124,97 +123,26 @@ ns:Register("test", "frames in edit mode: a handle lets the frame be seen, and t
     t:ok(UF.Tag("raid", { draw = nil }) == "Your raid" and UF.Tag("party1", {}) == nil, "a raid's has one")
 end)
 
-ns:Register("test", "click: one page for nameplates and unit frames: in its own window, and in Flow Edit Mode's (26.53.205)", function(t)
+ns:Register("test", "click: a frame clicked in Flow Edit Mode shows its choices in Flow HUD (26.53.205)", function(t)
     if InCombatLockdown() then t:ok(true, "(in a fight)") return end
-    local BE, P, V = ns.buttonEdit, ns.editPanes, ns.buttonsView
+    local BE, P = ns.buttonEdit, ns.editPanes
     local was = BE.active
-    if was then BE.Leave() end
     asItComes(function() with(UF, "Apply", function() end, function()
-        X.Show(true, "plates")
-        local body = X.body
-        t:ok(X.frame:IsShown() and X.Shown() and body:GetParent() == X.frame and body.move:IsShown(), "its own window, with a button to where they're moved")
-        t:runs("Move them", body.move:GetScript("OnClick"), body.move)
-        local f = V._Frame()
-        t:ok(BE.active and P.selected == "unitframes" and X.body == body and body:GetParent() == f.pane and X.Shown() and not X.frame:IsShown(), "Flow Edit Mode: the same page in its window, the other one gone")
-        t:ok(X.tab == "plates" and not body.move:IsShown() and f.pane.done:IsShown(), "where it was, and Done in that corner")
-        -- A click on a frame's handle: that frame's choices.
+        if not was then BE.Enter() end
         local h = CreateFrame("Frame", nil, UIParent)
         h:SetPoint("CENTER"); h:SetSize(20, 20)
         local handle = ns:MoveHandle(h, { name = "test", save = {}, edit = true, pane = "unitframes", paneAt = "party2" })
         handle:GetScript("OnMouseDown")(handle, "LeftButton")
         handle:GetScript("OnMouseUp")(handle, "LeftButton")
         ns.DropMoveHandle(handle); h:Hide()
-        t:ok(X.tab == "units" and PG.picked == "party" and PG.Shown() and f.head.text:GetText() == "Flow Unit Frames", "a party member clicked: the party's choices")
-        local wide = f:GetWidth()
-        f.switch.cooldowns:GetScript("OnClick")(f.switch.cooldowns)
-        t:ok(not X.Shown() and f:GetWidth() < wide and f.pane.grows[1]:IsShown(), "Cooldowns: the page away, the window in its own size")
-        X.Show(true, "units")
-        t:ok(P.selected == "unitframes" and X.Shown() and not X.frame:IsShown(), "/flow frames in Flow Edit Mode: there, no second window")
-        X.Show(false)
-        t:ok(P.selected == "buttons" and not f.pane:IsShown(), "and closed: the buttons")
-        t:near(f:GetWidth(), V.WIDTH, 0.5, "as wide as they are")
-        BE.Leave()
-        X.Show(true, "units")
-        t:ok(X.frame:IsShown() and body:GetParent() == X.frame and X.Shown(), "after Flow Edit Mode: its own window again")
-    end) end)
-    if BE.active and not was then BE.Leave() elseif was and not BE.active then BE.Enter() end
-end)
-
-ns:Register("test", "click: nothing runs out of Flow Edit Mode's window, whatever is picked, and every pane fits the lowest screen (26.53.205)", function(t)
-    if InCombatLockdown() then t:ok(true, "(in a fight)") return end
-    local BE, P, V = ns.buttonEdit, ns.editPanes, ns.buttonsView
-    local was = BE.active
-    asItComes(function() with(UF, "Apply", function() end, function()
-        if not was then BE.Enter() end
-        local f = V._Frame()
-        -- (The page with the most on it: every kind, with More.)
-        PG.more = true
-        local longest, most = PG.ALL, 0
-        for _, k in ipairs(C.KINDS) do
-            for _, key in ipairs({ "debuffs", "buffs" }) do C.Set(k.key, key, "top") end
-            C.Set(k.key, "buffWhich", "all")
-            PG.picked = k.key
-            local n = PG.Lines(PG.Rows())
-            if n > most then longest, most = k.key, n end
-        end
-        t:ok(PG.BOX_Y + PG.BOX_LEAST + 10 + most * PG.ROW + PG.FOOT <= PG.H, most .. " lines and the sample fit the page: " .. longest)
-        for _, d in ipairs(P.List()) do
-            for _, at in ipairs(d.key == "unitframes" and { "plates", longest } or { false }) do
-                P.Select(d.key, at or nil)
-                local out = P.Outside(f)
-                t:ok(#out == 0, d.key .. ": " .. (out[1] and string.format("\"%s\" %d outside", out[1][1], out[1][2]) or "all inside"))
-                t:ok(f:GetHeight() <= V.MAX_H and f:GetWidth() <= 1024, string.format("%s: %d x %d fits a screen of 1024 x 768", d.key, f:GetWidth(), f:GetHeight()))
-            end
-        end
-        -- (And what runs out is seen.)
-        local far = f.pane:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-        far:SetPoint("TOPLEFT", f.pane, "BOTTOMLEFT", 10, -20)
-        far:SetText("too low")
-        t:ok((P.Outside(f)[1] or {})[1] == "too low", "one that runs out is named")
-        far:Hide()
-        P.Select("buttons")
-    end) end)
-    if not was and BE.active then BE.Leave() end
-end)
-
-ns:Register("test", "edit window: its right end and its top stay as it changes size, and a list longer than the screen gets another column", function(t)
-    if InCombatLockdown() then t:ok(true, "(in a fight)") return end
-    local P, BE, V = ns.editPanes, ns.buttonEdit, ns.buttonsView
-    local x, y = P.Spot(1000, 700, 600, 400, 1600, 900)
-    t:ok(x == 400 and y == 700, "room: both stay")
-    x, y = P.Spot(500, 300, 600, 400, 1600, 900)
-    t:ok(x == 0 and y == 400, "none: only as far as it takes to be on the screen")
-    local at, lines = PG.Flow({ 100, 100, 100 }, 10, 220)
-    t:ok(lines == 2 and at[2][1] == 110 and at[3][1] == 10 and at[3][2] == 2, "ticks go on in the next line")
-    local def, was = ns:Get("editPane", "cooldowns"), BE.active
-    local rows = {}
-    for i = 1, 60 do rows[i] = { text = "Row " .. i, func = function() end } end
-    asItComes(function() with(def, "rows", function() return rows end, function()
-        if not was then BE.Enter() end
+        t:ok(P.Shown("unitframes") and PG.picked == "party" and PG.Shown(), "a party member clicked: the party's choices")
+        local wide, high = P.frame:GetSize()
         P.Select("cooldowns")
-        local f = V._Frame()
-        t:ok(#P.Outside(f) == 0 and f:GetHeight() <= V.MAX_H and f:GetWidth() > V.WIDTH, "sixty rows: all of them in it")
-        P.Select("buttons")
+        t:ok(not PG.Shown(), "another tab: that page is away")
+        t:near(P.frame:GetWidth(), wide, 0.5, "the window as wide")
+        t:near(P.frame:GetHeight(), high, 0.5, "and as high: nothing jumps")
+        P.Select("unitframes")
+        t:eq(PG.picked, "party", "and back: where it was")
     end) end)
     if not was and BE.active then BE.Leave() end
 end)
