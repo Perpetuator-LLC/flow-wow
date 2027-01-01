@@ -135,6 +135,57 @@ function FB.Broke(kind, err, f)
     if not fight then step(UF.Later) end
 end
 
+-------------------------------------------------------------------------------
+-- THE EXTRAS (26.53.255). Only a frame's own drawing (its name, its health, its power, its place) is what the game's frame comes back for.
+-- Each of these can be done without: one error, and that one is off on every unit frame until a /reload, noted by its name and said once,
+-- and the frames stay. The same way as the nameplates' (PlateOwn.lua, O.EXTRAS); combo points and a druid's mana are in Extra.lua, as the
+-- game has something of its own for those.
+--   off(f)   takes away what there is of it, in a fight too: nothing in it may touch the button
+-------------------------------------------------------------------------------
+FB.EXTRAS = {
+    line = { name = "The line round the unit frames' bars", off = function(f) f.draw.black:Hide() end },
+    picture = { name = "The pictures on the unit frames", off = function(f) if f.draw.picture then f.draw.picture:Hide() end end },
+    signs = { name = "The level, marks and crests on the unit frames", off = function(f) f.draw.square:Hide(); f.draw.taken = 0 end },
+    power = { name = "Mana, rage and energy in numbers", off = function(f)
+        for _, t in pairs(f.draw.pows or {}) do t:Hide() end
+        f.draw.powered, f.draw.lacks = "", nil
+    end },
+    cast = { name = "The cast bars of the unit frames", off = function(f)
+        local p = f.draw
+        f.casts = false
+        ns.castLine.Stop(p.cast)
+        p.casts, p.has.casting = false, false
+        p.cast:Hide(); p.spell:Hide(); p.right:Hide()
+        ns.frameSqueeze.Settle(p)
+    end },
+    glide = { name = "The cast bar gliding into its frame" },          -- (it's there at once then)
+    auras = { name = "Buffs and debuffs on the unit frames", off = function(f)
+        for _, a in ipairs(f.areas or {}) do
+            a.on = false
+            if a.box then a.box:SetAlpha(0) end
+            for _, list in ipairs({ a.icons, a.signs or {} }) do for _, icon in ipairs(list) do icon:SetAlpha(0) end end
+        end
+    end },
+}
+for what, d in pairs(FB.EXTRAS) do
+    d.key = "unit frames, " .. what
+    ns:Register("fallBack", d.key, {
+        name = d.name,
+        words = d.name .. " had an error, so that's off until your next /reload. The frames stay.",
+        back = { { "what there is of it", function()
+            if d.off then ns.unitFrames.Every(function(f) ns.fallBack.Try(d.key, d.off, f) end) end
+        end, fight = true } },
+    })
+end
+function FB.Down(what) return ns.fallBack.IsDown(FB.EXTRAS[what].key) end
+-- -> did it run without an error, and what fn says. (One that isn't on the list is the frame's own.)
+function FB.Extra(what, fn, ...)
+    local d = FB.EXTRAS[what]
+    if not d then return true, fn(...) end
+    return ns.fallBack.Must(d.key, fn, ...)
+end
+function FB.ExtraFailed(what, err) return ns.fallBack.Fail(FB.EXTRAS[what].key, err) end
+
 -- Ticked again: another try. kind nil: all.
 function FB.Again(kind)
     for key in pairs(FB.off) do

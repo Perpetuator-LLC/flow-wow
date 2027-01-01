@@ -355,7 +355,7 @@ function UF.Dress(p, kind, scale, whole)
 end
 function UF.Draw(parent, kind, scale, whole)
     local function mode() return C.Get(kind, "numbers") end
-    local p = S.New(parent, 1, { power = true, bright = true, ending = function(f, big) return UF.Says(mode(), f.state, big) end })
+    local p = S.New(parent, 1, { power = true, bright = true, extra = FB.Extra, ending = function(f, big) return UF.Says(mode(), f.state, big) end })
     p.moved, p.state, p.unit, p.kind, p.numbers = UF.Hang, false, false, kind, mode
     p.lined = ns.style.Line
     UF.Dress(p, kind, scale or 1, whole)
@@ -434,7 +434,7 @@ local function updateHealth(f)
     local offline = safe(UnitIsConnected and UnitIsConnected(unit)) == false
     local state = UF.StateText(dead, ghost, offline)
     UF.Numbers(p, unit, cur, max, state)
-    if f.was ~= state then f.was = state; AR.Update(f.areas[2], true) end      -- (nobody dead is missing a buff)
+    if f.was ~= state then f.was = state; FB.Extra("auras", AR.Update, f.areas[2], true) end      -- (nobody dead is missing a buff)
 end
 
 local function updateWho(f)
@@ -448,7 +448,7 @@ local function updateWho(f)
         UF.Numbers(p, unit, nil, nil, "")
     end
     updateSquare(f)
-    ns.fallBack.Try("unit frames, signs", UF.Marks, f)
+    FB.Extra("signs", UF.Marks, f)
 end
 
 function UF.Power(unit) return UnitPower(unit), UnitPowerMax(unit) end
@@ -459,7 +459,7 @@ local function updatePower(f)
     local ptype = UnitPowerType and safe((UnitPowerType(unit))) or 0
     local cur, max = UF.Power(unit)
     fillBar(bar, cur, max)
-    UF.PowerText(f.draw, unit, cur, max)
+    FB.Extra("power", UF.PowerText, f.draw, unit, cur, max)
     bar:SetStatusBarColor(UF.PowerColor(ptype))
 end
 
@@ -473,17 +473,19 @@ end
 -- (Only where the game doesn't fill the areas itself.)
 local function updateAuras(f)
     local here = there(f.unit)
-    for _, a in ipairs(f.areas) do AR.Update(a, here) end
+    for _, a in ipairs(f.areas) do FB.Extra("auras", AR.Update, a, here) end
 end
-local function aurasAgain(f) for _, a in ipairs(f.areas) do AR.Again(a) end end
+local function aurasAgain(f) for _, a in ipairs(f.areas) do FB.Extra("auras", AR.Again, a) end end
 
-local function updateCast(f)
+local function casts(f)
     local here = there(f.unit)
     if f.casts and here then S.CastNow(f.draw, f.reading, f.unit) else S.CastOver(f.draw) end
     -- (Somebody else: as they are, without a glide from how the last one was.)
     local who = here and safe(UnitGUID(f.unit)) or false
     if f.castOf ~= who then f.castOf = who; ns.frameSqueeze.Settle(f.draw) end
 end
+
+local function updateCast(f) FB.Extra("cast", casts, f) end
 
 -- Whether somebody is in range may be hidden: then the game sets how faint the frame is from its own answer.
 -- (The drawing fades, never the secure button itself. With it goes whether the game can tell their buffs: too far off it can't.)
@@ -492,7 +494,7 @@ local function updateRange(f)
     if not f.grouped then return end
     local unit = f.unit
     local seen = ns.rotation.Yes(unit and UnitIsVisible(unit), true)
-    if f.seen ~= seen then f.seen = seen; AR.Update(f.areas[2], there(unit)) end
+    if f.seen ~= seen then f.seen = seen; FB.Extra("auras", AR.Update, f.areas[2], there(unit)) end
     local inRange, checked
     if C.Get(f.kind, "range") and UnitInRange and there(unit) then inRange, checked = UnitInRange(unit) end
     if Q.Hidden(inRange) then
@@ -665,7 +667,7 @@ function UF.Furnish(f, kind, unit)
     f.draw.tell = function() if there(f.unit) then run(f, updateHealth); run(f, updatePower) end end
     f.draw.slip = function(err) UF.Slip(f, err) end          -- (the shared drawing, drawing it again by itself)
     f.reading = S.NewCast(function() return f.unit end)
-    f.reading.slip = f.draw.slip
+    f.reading.slip = function(err) FB.ExtraFailed("cast", err) end
     f.areas = { AR.New(f, true), AR.New(f, false) }
 
     f:SetScript("OnEnter", function(self)
@@ -701,7 +703,7 @@ function UF.Take(f, unit, again)
     listen(f, on)
     if not (on and unit) then S.CastOver(f.draw) return end
     frames[f] = f
-    if other then for _, a in ipairs(f.areas) do AR.Whose(a) end end
+    if other then for _, a in ipairs(f.areas) do FB.Extra("auras", AR.Whose, a) end end
     f.guid = safe(UnitGUID(unit))
     if f:IsVisible() then draw(f) end
 end
@@ -750,7 +752,7 @@ function UF.Swing(f, d)
     if now == was then return false end
     if UF.Fight() then T.pending = true return false end
     f.swing = now
-    UF.DressAreas(f.areas, f.draw, f:GetWidth(), f:GetHeight(), now)
+    FB.Extra("auras", UF.DressAreas, f.areas, f.draw, f:GetWidth(), f:GetHeight(), now)
     draw(f)
     return true
 end
@@ -760,8 +762,8 @@ function UF.Fit(f, scale)
     UF.Hang(f.draw)
     local w, h = UF.Extent(f.draw)
     f:SetSize(w, h)
-    f.casts = C.Spec(f.kind).cast
-    UF.DressAreas(f.areas, f.draw, w, h, f.swing)
+    f.casts = not FB.Down("cast") and C.Spec(f.kind).cast
+    FB.Extra("auras", UF.DressAreas, f.areas, f.draw, w, h, f.swing)
     return w, h
 end
 -- (26.53.211) Once for each place kept from before: still where it was at first? Then you hadn't put it there, and it goes where that is now.
@@ -844,6 +846,7 @@ function UF.GiveBack(kind)
     return true
 end
 function UF.Of(unit) return frames[unit] end
+function UF.Every(fn) for _, f in pairs(frames) do fn(f) end end
 
 -- One frame's part of UF.Apply. An error in it gives that kind back to the game and the rest goes on: until 26.52.19 an error in any one
 -- frame ended UF.Apply before it reached the game's frames, which then stayed.
@@ -1180,7 +1183,7 @@ ns.questMarks.heard[#ns.questMarks.heard + 1] = function()
     if not built or not UF.Enabled() then return end
     for unit in pairs(UF.MARKED) do
         local f = frames[unit]
-        if f and f:IsVisible() and not posing(f) then ns.fallBack.Try("unit frames, signs", UF.Marks, f) end
+        if f and f:IsVisible() and not posing(f) then FB.Extra("signs", UF.Marks, f) end
     end
 end
 ns:On("PLAYER_LEVEL_UP", function()                                                        -- (every level has another colour)
@@ -1195,7 +1198,7 @@ local function spells()
 end
 ns:On("SPELLS_CHANGED", function() if built then ns.perf.Soon("unit frames: your spells", spells) end end)
 -- A fight: from its start to its end the game keeps people's buffs to itself. Where it covers the signs (Frames/Signs.lua) that changes nothing.
-local function buffs(f) AR.Update(f.areas[2], true) end
+local function buffs(f) FB.Extra("auras", AR.Update, f.areas[2], true) end
 local function signs(fight)
     ns.groupSigns.fight = fight
     if not built or UF.pending or not UF.Enabled() then return end

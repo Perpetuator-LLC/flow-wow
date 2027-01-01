@@ -120,11 +120,29 @@ end
 
 local OWN = {}
 FD.OWN = OWN
+-- What a frame can do without, each by itself (Back.lua, FB.EXTRAS). -> ok, and what fn says
+local function extra(what, fn, ...) return ns.frameBack.Extra(what, fn, ...) end
+-- (Two with something of the game's in their place: Extra.lua.)
+local function swapped(key, fn, ...) return ns.fallBack.Must(key, fn, ...) end
+local function comboLine(f, L)
+    if f.has.dots then f.dots:ClearAllPoints(); f.dots:SetPoint("TOP", f, "TOPLEFT", L.x + L.w / 2, -L.comboY)
+    else FD.Line(f, f.dots, L.x, L.comboY, L.w, L.combo) end
+end
+local function castLine(f, L, k, squeeze)
+    local seen = L.castHigh * k >= 0.9
+    FD.Line(f, f.cast, L.x, L.castY, L.w, seen and L.castHigh or L.cast)
+    f.cast:SetAlpha(seen and 1 or 0)
+    if not f.has.casting then                 -- (over, and its room not taken back yet: the empty bar)
+        f.cast:SetShown(squeeze > 0)
+        if squeeze > 0 then f.cast:SetMinMaxValues(0, 1); f.cast:SetValue(0) end
+    end
+end
 local function line(f, region, x, y, w, h)
     region:ClearAllPoints()
     region:SetPoint("TOPLEFT", f, "TOPLEFT", x, -y)
     region:SetSize(w, h)
 end
+FD.Line = line
 local function word(t, size, justify, high)
     ns.style.Letters(t, size)
     t:SetJustifyH(justify)
@@ -141,26 +159,17 @@ function OWN.Place(f, k)
     f.wide = L.w
     f:SetSize(L.width, L.high)
     line(f, f.health, L.x, L.healthY, L.w, L.health)
-    local seen = L.castHigh * k >= 0.9
-    line(f, f.cast, L.x, L.castY, L.w, seen and L.castHigh or L.cast)
-    f.cast:SetAlpha(seen and 1 or 0)
-    if not f.has.casting then                 -- (over, and its room not taken back yet: the empty bar)
-        f.cast:SetShown(squeeze > 0)
-        if squeeze > 0 then f.cast:SetMinMaxValues(0, 1); f.cast:SetValue(0) end
-    end
+    extra("cast", castLine, f, L, k, squeeze)
     if f.power then
         f.power:SetShown(L.power and true or false)
         if L.power then line(f, f.power, L.x, L.powerY, L.w, L.power) end
     end
-    if f.mana and f.has.mana then line(f, f.mana, L.x, L.manaY, L.w, L.mana) end
-    if f.dots and f.has.combo then
-        if f.has.dots then f.dots:ClearAllPoints(); f.dots:SetPoint("TOP", f, "TOPLEFT", L.x + L.w / 2, -L.comboY)
-        else line(f, f.dots, L.x, L.comboY, L.w, L.combo) end
-    end
-    ns.barParts.Behind(f.black, f, L.healthY, f.has.casting and L.inside == 0 and L.castY + L.cast or L.high - L.edge, S.Gap(), L.edge, L.x, L.w)
+    if f.mana and f.has.mana then swapped("druid mana", line, f, f.mana, L.x, L.manaY, L.w, L.mana) end
+    if f.dots and f.has.combo then swapped("combo points", comboLine, f, L) end
+    extra("line", ns.barParts.Behind, f.black, f, L.healthY, f.has.casting and L.inside == 0 and L.castY + L.cast or L.high - L.edge, S.Gap(), L.edge, L.x, L.w)
     if f.notchAt then ns.barParts.Notch(f.notch, f.health, f.notchAt, L.w, L.health, k) end
-    if f.picture then Q.PictureSize(f.picture, L.side, k) end
-    Q.Set(f.square, FD.SIGNS, "name", false)
+    if f.picture then extra("picture", Q.PictureSize, f.picture, L.side, k) end
+    extra("signs", Q.Set, f.square, FD.SIGNS, "name", false)
     if f.put then OWN.Signs(f) else OWN.Words(f) end                 -- (and the signs with them: round the picture, where that stands now)
 end
 
@@ -231,9 +240,28 @@ function OWN.Power(f)
     f.pows.percent:SetShown(what == "percent" or S.ENDS[what] ~= nil)
 end
 
+local function castWords(f, L, half)
+    local letters = FD.Letters(L.cast + 3)
+    local secs = S.Column("secsIn", letters)
+    word(f.spell, letters, "LEFT", L.cast)
+    f.spell:SetPoint("LEFT", f.cast, "LEFT", FD.INSET, 0)
+    f.spell:SetWidth(math.max(20, half - secs - 2))
+    word(f.right, letters, "RIGHT", L.cast)
+    f.right:SetPoint("RIGHT", f.cast, "RIGHT", -FD.INSET, 0)
+    f.right:SetWidth(secs)
+end
+-- -> how much of the name's line the level takes
+local function level(f, size)
+    local q = f.square
+    local text = q.text or ""
+    if text ~= "" and text ~= "skull" then ns.style.Letters(q.level, size) end
+    signs(f)
+    return text == "" and 0 or (text == "skull" and 11 or Q.Wide(text, size)) + 3
+end
 function OWN.Words(f)
-    local spec, L, q = f.spec or FD.SPEC, f.lay, f.square
-    OWN.Power(f)
+    local spec, L = f.spec or FD.SPEC, f.lay
+    extra("power", OWN.Power, f)
+    f.powered = f.powered or ""
     local above, size = L.nameY ~= false, FD.Letters(L.letters)
     local up = (L.health - L.text) / 2
     local casting = f.has.casting and (L.inside == 0 or f.has.squeeze == 1) or false         -- (its words when there's all of its room)
@@ -259,19 +287,12 @@ function OWN.Words(f)
     percent:SetPoint("RIGHT", f.health, "RIGHT", -FD.INSET, up)
     percent:SetWidth(half)
     -- The cast's.
-    local letters = FD.Letters(L.cast + 3)
-    local secs = S.Column("secsIn", letters)
-    word(f.spell, letters, "LEFT", L.cast)
-    f.spell:SetPoint("LEFT", f.cast, "LEFT", FD.INSET, 0)
-    f.spell:SetWidth(math.max(20, half - secs - 2))
-    word(f.right, letters, "RIGHT", L.cast)
-    f.right:SetPoint("RIGHT", f.cast, "RIGHT", -FD.INSET, 0)
-    f.right:SetWidth(secs)
+    extra("cast", castWords, f, L, half)
     -- The level, then the name in what's left of its line.
     local named = above and 11 or size
-    if (q.text or "") ~= "" and q.text ~= "skull" then ns.style.Letters(q.level, named) end
-    signs(f)
-    local lead = (q.text or "") == "" and 0 or (q.text == "skull" and 11 or Q.Wide(q.text, named)) + 3
+    local drawn, lead = extra("signs", level, f, named)
+    lead = drawn and lead or 0
+    f.taken = f.taken or 0
     local x = L.x + (above and 0 or FD.INSET) + lead
     local room
     if above then room = L.w - lead - f.taken
@@ -285,17 +306,16 @@ function OWN.Words(f)
     f.name:SetWidth(math.max(16, room))
 end
 
--- Its level, kind, raid mark and picture. -> false: a mark Flow can't draw
-function OWN.Signs(f)
-    local s, L, p = f.put, f.lay, f.picture
-    if p and p.shows then
-        Q.PictureSize(p, L.side, f.k)
-        p:ClearAllPoints()
-        p:SetPoint("TOPLEFT", f, "TOPLEFT", L.pictureX, -L.pictureY)
-    end
-    if not s then return true end
-    f.framed = p and p.shows and Q.Ring(p, s.class, L.right) or false
-    local shows = p and p.shows or nil
+local function placePicture(f, class)
+    local L, p = f.lay, f.picture
+    Q.PictureSize(p, L.side, f.k)
+    p:ClearAllPoints()
+    p:SetPoint("TOPLEFT", f, "TOPLEFT", L.pictureX, -L.pictureY)
+    return class ~= nil and Q.Ring(p, class, L.right)
+end
+local function putLevel(f)
+    local s, p = f.put, f.picture
+    local L, shows = f.lay, p and p.shows or nil
     s.framed, s.now = f.framed or nil, f.now
     -- (What to do with it: where the name has a line of its own, and there's the room.)
     s.todo = L.nameY and L.w >= FD.TODO and f.todo or nil
@@ -308,12 +328,22 @@ function OWN.Signs(f)
     else s.at = nil end
     Q.Set(f.square, FD.SIGNS, "name", false)
     -- (Without the level: nothing else about it changes, the sign of an elite stays.)
-    local level = s.level
+    local written = s.level
     if f.spec and f.spec.level == false then s.level = nil end
     local drew = Q.Put(f.square, s)
-    s.level = level
-    OWN.Words(f)
+    s.level = written
     return drew
+end
+-- Its level, kind, raid mark and picture. -> false: a mark Flow can't draw
+function OWN.Signs(f)
+    local s, p = f.put, f.picture
+    local ok, framed
+    if p and p.shows then ok, framed = extra("picture", placePicture, f, s and s.class) end
+    if not s then return true end
+    f.framed = ok and framed or false
+    local put, drew = extra("signs", putLevel, f)
+    OWN.Words(f)
+    return not put or drew
 end
 
 -- f: a drawing made by S.New with { power = true }. Out of a fight or in one.

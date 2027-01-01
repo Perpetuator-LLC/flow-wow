@@ -80,6 +80,7 @@ local function samples()
         for i = 1, math.max(SM.Many(kind), alone and (cast or C.Spec(kind).crest) and 2 or 1) do
             local h = sample(kind, i)
             h.draw.always = cast and i == 2 or nil
+            h.draw.nth = alone and C.Spec(kind).crest and i or nil
             fill(h)
             local l, r = ns.auraArea.Room(h.areas)
             local own, many = h:GetWidth() * h.k, SM.Many(kind) > 1

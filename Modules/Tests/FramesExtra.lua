@@ -370,12 +370,12 @@ ns:Register("test", "frames cast: what you chose before stays chosen, and icons 
     end)
 end)
 
-ns:Register("test", "frames crest: Horde or Alliance by a player's name, off at first, on what you target only (26.53.251)", function(t)
+ns:Register("test", "frames crest: Horde or Alliance by a player's name, on at first, on what you target only (26.53.251)", function(t)
     local Q = ns.plateSquare
     world(function(w)
         local side, player = "Horde", true
         for kind in pairs({ player = 1, party = 1, raid = 1, pet = 1, boss = 1, partypet = 1 }) do t:ok(not C.Used(kind, C.Field("crest")), kind .. ": not asked") end
-        for kind in pairs({ target = 1, targettarget = 1, focus = 1, focustarget = 1 }) do t:ok(C.Used(kind, C.Field("crest")) and C.Get(kind, "crest") == false, kind .. ": off at first") end
+        for kind in pairs({ target = 1, targettarget = 1, focus = 1, focustarget = 1 }) do t:ok(C.Used(kind, C.Field("crest")) and C.Get(kind, "crest") == true, kind .. ": on at first") end
         with(ns.plateOwn, "SideOf", function() return side end, function()
             with(ns.rotation, "Yes", function() return player end, function()
                 t:eq(UF.SideOf("target"), "Horde", "a player of the Horde")
@@ -404,15 +404,95 @@ ns:Register("test", "click: Horde or Alliance, on your target's page of Flow Uni
     world(function()
         PG.Open("target")
         local tick = PG.page.lines:Find("crest")
-        t:ok(tick ~= nil, "the tick is there, without More")
-        t:runs("a click on it", tick:GetScript("OnClick"), tick, "LeftButton")
+        t:ok(tick ~= nil and tick:GetChecked(), "the tick is there, without More, and on")
         local a, b = PG.page.samples.target, PG.page.samples.target2
         t:ok(C.Get("target", "crest") == true and a:IsShown() and b:IsShown(), "two samples")
         t:ok(a.draw.put.class == "Horde" and b.draw.put.class == "Alliance" and a.draw.square.has.sign, "one of each side")
-        tick = PG.page.lines:Find("crest")
-        tick:GetScript("OnClick")(tick, "LeftButton")
-        t:ok(a.draw.put.class == "elite", "off: the ogre again")
+        t:runs("a click on it", tick:GetScript("OnClick"), tick, "LeftButton")
+        t:ok(C.Get("target", "crest") == false and a.draw.put.class == "elite", "off: the ogre again")
     end)
     ns.editPanes.Close()
     back()
+end)
+
+-- (26.53.255) "An extra that fails must go off alone and leave your frame standing."
+ns:Register("test", "frames extras: each one that breaks goes off alone, in a fight too, and the frame stands (26.53.255)", function(t)
+    local S, FB, Q, BP, AR = ns.plateSlim, ns.frameBack, ns.plateSquare, ns.barParts, ns.auraArea
+    local function boom() error("broken on purpose") end
+    local ways = {
+        line = { BP, "Behind" }, picture = { Q, "PictureSize" }, signs = { Q, "Put" }, power = { FD.OWN, "Power" }, auras = { AR, "Update" }, cast = { S, "CastNow" },
+    }
+    for what in pairs(FB.EXTRAS) do t:ok(ways[what] or what == "glide", what .. " is tried here") end
+    for what, way in pairs(ways) do
+        world(function(w)
+            UF.Apply()
+            local f = w.frames.target
+            local p, d = f.draw, FB.EXTRAS[what]
+            w.fight = true
+            -- (Nobody is targeted here: each is called as the frame calls it.)
+            f.posed = nil
+            if what == "picture" then p.picture = p.picture or Q.NewPicture(p); p.picture.shows = "still" end
+            ns.fallBack.OnPurpose(function()
+                with(way[1], way[2], boom, function()
+                    if what == "auras" or what == "cast" then
+                        FB.Extra(what, way[1][way[2]], what == "cast" and p or f.areas[1])
+                    else
+                        S.Place(p)
+                        S.Square(p, { level = 40, mine = 40, range = 8, class = "normal" })
+                    end
+                end)
+            end)
+            t:ok(FB.Down(what), what .. ": it's off")
+            for other in pairs(FB.EXTRAS) do if other ~= what then t:ok(not FB.Down(other), what .. ": " .. other .. " goes on") end end
+            t:ok(FB.off.target == nil and not f.plain and w.away.TargetFrame and #w.back == 0, what .. ": the frame stands, and the game's isn't back")
+            t:runs(what .. ": drawn again without it", S.Place, p)
+            S.Name(p, "Somebody")
+            UF.Numbers(p, nil, 50, 100)
+            t:ok(p.name:GetText() == "Somebody" and p.health:IsShown() and (p.nums.health:GetText() or "") ~= "", what .. ": name and health")
+            t:ok(type(d.name) == "string" and ns.fallBack.told[d.key] ~= nil, what .. ": said by its name")
+            w.fight = false
+            t:runs(what .. ": and chosen again", UF.Apply)
+            t:ok(FB.off.target == nil and w.away.TargetFrame, what .. ": still standing after the fight")
+        end)
+        ns.fallBack.down, ns.fallBack.told, ns.fallBack.noted = {}, {}, {}
+    end
+end)
+
+ns:Register("test", "frames extras: a cast that breaks on its way is taken away, one that can't glide is there at once (26.53.255)", function(t)
+    local S, FB = ns.plateSlim, ns.frameBack
+    local going = SQ.going
+    SQ.going = {}
+    local ok, err = pcall(world, function(w)
+        UF.Apply()
+        local f = w.frames.target
+        local p = f.draw
+        f:Show()
+        local function cast() local now = GetTime() * 1000; S.Cast(p, { name = "Fireball", start = now, finish = now + 3000, locked = false }) end
+        cast()
+        t:ok(SQ.going[p], "on its way")
+        local place, n = S.Place, 0
+        ns.fallBack.OnPurpose(function()
+            with(S, "Place", function(...) n = n + 1; if n == 1 then error("broken on purpose") end return place(...) end, function() SQ.Run(0.05) end)
+        end)
+        t:ok(FB.Down("glide") and p.has.squeeze == 1 and p.cast:IsShown() and FB.off.target == nil, "the whole bar at once, and the frame stands")
+        S.CastOver(p)
+        t:ok(p.has.squeeze == 0 and not p.cast:IsShown(), "and gone at once")
+        cast()
+        ns.fallBack.OnPurpose(function() f.reading.slip("broken on purpose") end)
+        t:ok(FB.Down("cast") and not p.cast:IsShown() and not p.has.casting and p.has.squeeze == 0 and not f.casts, "an error while it runs: no cast bar")
+        t:ok(FB.off.target == nil and w.away.TargetFrame, "the frame stands")
+        UF.Apply()
+        t:ok(not f.casts, "and it stays off")
+    end)
+    SQ.going = going
+    if not ok then error(err, 0) end
+end)
+
+ns:Register("test", "frames extras: the frame's own drawing is still what brings the game's back (26.53.255)", function(t)
+    world(function(w)
+        UF.Apply()
+        local f = w.frames.player
+        with(UF, "Numbers", function() error("broken on purpose") end, function() f.listen:GetScript("OnEvent")(f.listen, "UNIT_HEALTH", "player") end)
+        t:ok(ns.frameBack.off.player ~= nil and not w.away.PlayerFrame and w.away.TargetFrame, "health: the game's frame of you, and only that")
+    end)
 end)

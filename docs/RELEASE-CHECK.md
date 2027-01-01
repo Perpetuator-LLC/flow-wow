@@ -28,6 +28,8 @@ master. Parts 1 to 4 are the ones that must pass.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
 ## 00. Landed last (0.35.1041 to 26.53.254; unchecked)
+- [ ] (26.53.255) Play a while with Flow's unit frames. **See:** no line in chat that something of the unit frames "had an error, so that's off". If there is one, the frames still stand, and the diagnostics' "fallen back to the game" names what went off. **(unchecked)**
+- [ ] (26.53.251) `/flow hud`, Unit frames, Target: "Horde or Alliance" is ticked (since 26.53.255). Target players of both sides, then one of the town and an animal. **See:** a small crest of their side at the end of the name's line, the name cut before it if it's long, the numbers where they were; nothing on the other two. **(unchecked)**
 - [ ] (26.53.254) Right-click Flow Top Bar and tick Quests. **See:** the count, the same as your quest log's ("32/40"), amber from 10 free slots down. Take a quest and hand one in: it follows at once. `/reload`: it comes up with the right number, never 0 first. Point at it, then hold Ctrl.
 - [ ] (26.53.254) Click it, and again. **See:** Flow Quest Log opens and closes. Shift-click, and again: WoW's own opens and closes. In a fight, Shift-click: a line in chat with your key. Then fight with the map open: no "blocked" message.
 - [ ] (26.53.254) Ctrl-click the bags item three times. **See:** bags, "Bank" and a number, both, and a click still opens the bags each time. At a bank, put something in: the bank's number follows; its tooltip says how old it is once you've left. On a character that hasn't been at a bank: "Bank ?".

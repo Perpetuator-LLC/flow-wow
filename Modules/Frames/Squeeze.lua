@@ -41,8 +41,12 @@ function SQ.Run(dt)
         if s ~= was then
             local ok, err = pcall(ns.plateSlim.Place, f)
             if not ok then
+                -- (No more gliding, for any: there at once. One that can't be drawn so either is broken itself.)
                 SQ.going[f] = nil
-                if f.slip then f.slip(err) else error(err, 0) end
+                f.has.squeeze = goal(f)
+                ns.frameBack.ExtraFailed("glide", err)
+                ok, err = pcall(ns.plateSlim.Place, f)
+                if not ok then if f.slip then f.slip(err) else error(err, 0) end end
             end
         end
     end
@@ -51,7 +55,7 @@ end
 function SQ.Now(f)
     local has = f.has
     if not inside(f) then has.squeeze, SQ.going[f] = nil, nil return 0 end
-    if has.squeeze == nil then has.squeeze = goal(f) end
+    if has.squeeze == nil or ns.frameBack.Down("glide") then has.squeeze = goal(f) end
     if has.squeeze ~= goal(f) and not SQ.going[f] then
         SQ.going[f] = 0
         if not driver then

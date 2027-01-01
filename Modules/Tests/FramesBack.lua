@@ -236,7 +236,7 @@ ns:Register("test", "unitframes broken: the raid's can't be made, shown or given
     end)
 end)
 
-ns:Register("test", "unitframes broken: an error in the drawing or the cast bar they share is that one frame's", function(t)
+ns:Register("test", "unitframes broken: an error in the drawing they share is that one frame's, one in a cast the cast bars'", function(t)
     world(function(w)
         UF.Apply()
         local place, mine = S.Place, w.frames.target.draw
@@ -247,8 +247,8 @@ ns:Register("test", "unitframes broken: an error in the drawing or the cast bar 
         f.reading.over = boom
         with(L, "running", { [bar] = f.reading }, function()
             f.reading.way, f.reading.finish, f.reading.start = "own", now * 1000 + 5000, now * 1000
-            t:runs("a look at the casts", L.Look, now)
-            t:ok(L.running[bar] == nil and FB.off.player ~= nil, "a cast that breaks ends, and is that frame's error")
+            ns.fallBack.OnPurpose(function() t:runs("a look at the casts", L.Look, now) end)
+            t:ok(L.running[bar] == nil and FB.Down("cast") and FB.off.player == nil, "a cast that breaks ends, and only the cast bars go")
         end)
     end)
 end)

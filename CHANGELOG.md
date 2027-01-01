@@ -1,5 +1,12 @@
 # Changelog
 
+## 26.53.255
+
+Not checked in game yet:
+
+- **An error in an extra of a unit frame costs you that extra, never the frame.** A cast bar, a picture, buffs and debuffs, the level and signs, the line round the bars, mana in numbers: each goes off alone until your next `/reload`, and the chat says which. Only an error in the frame itself (its name, health or place) brings WoW's own back.
+- **Horde or Alliance** on the unit frames is ticked at first now. Untick it in Flow HUD, Unit frames, Target.
+
 ## 26.53.254
 
 Two counts for Flow Top Bar. Not checked in game yet:
