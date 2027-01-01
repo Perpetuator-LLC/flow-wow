@@ -199,13 +199,99 @@ ns:Register("test", "ties: locked from the start: the party, its pets, the bosse
         t:near(f.party3:GetCenter(), UIParent:GetWidth() / 2 - 200, 0.5, "the third you had put somewhere: it stays there")
         t:near(f.party4:GetLeft(), f.party3:GetLeft(), 0.2, "with the fourth under it")
         UF.Reset()
-        t:ok(T.Of("party3") and math.abs(f.party3:GetLeft() - f.party1:GetLeft()) < 0.2, "First places: all in line again")
+        t:ok(T.Of("party3") and math.abs(f.party3:GetLeft() - f.party1:GetLeft()) < 0.2, "Default places: all in line again")
         local gap = f.target:GetTop()
         C.Set("party", "buffs", "bottom"); C.Set("party", "buffWhich", "all"); C.Set("party", "buffSize", 40)
         UF.Apply()
         t:ok(f.party1:GetBottom() - f.party2:GetTop() > 40, "bigger buffs for the party: room for them")
         t:near(f.target:GetTop(), gap, 0.1, "your target's stays")
     end, { focustarget = true, partypet = true })
+end)
+
+-- A frame's box and middle in the screen's own units.
+local function at(f)
+    local d = T.Box({ target = f, opts = { tie = { room = UF.Room } } })
+    return d
+end
+ns:Register("test", "ties: a new size leaves a frame where it is: a free one round its middle, a locked one as it hangs (26.53.227)", function(t)
+    frames(function(w)
+        local f = w.frames
+        ns.db.screen.unitFramePlaces = { target = { point = { "CENTER", "CENTER", 210, 60 } }, focus = { point = { "CENTER", "BOTTOMLEFT", 500, 300 }, scale = 0.8 } }
+        UF.Apply()
+        for _, unit in ipairs({ "target", "focus", "player", "party1", "boss1" }) do
+            local was = at(f[unit])
+            for _, size in ipairs({ 1.25, 0.7, 1.15 }) do     -- (any bigger and the first of the party would be off the screen, and is put back on it)
+                UF.SizeTo(unit, size)
+                local now = at(f[unit])
+                t:near(f[unit]:GetScale(), size, 0.001, unit .. ": the size")
+                t:ok(math.abs(now.x - was.x) < 0.3 and math.abs(now.y - was.y) < 0.3, string.format("%s at %.2f: its middle stays: %.1f, %.1f, now %.1f, %.1f", unit, size, was.x, was.y, now.x, now.y))
+            end
+            UF.SizeTo(unit, nil)
+            local now = at(f[unit])
+            t:ok(math.abs(now.x - was.x) < 0.3 and math.abs(now.y - was.y) < 0.3, unit .. ": its default size again, in the same place")
+        end
+        local one = at(f.party1)
+        for _, size in ipairs({ 1.4, 0.8 }) do
+            UF.SizeTo("party2", size)
+            local two, three = at(f.party2), at(f.party3)
+            t:near(two.t + two.rt, one.b - one.rb - G.TOUCH, 0.3, "the second of the party, bigger or smaller: right under the first")
+            t:near(two.l, one.l, 0.3, "its left edge level")
+            t:near(three.t + three.rt, two.b - two.rb - G.TOUCH, 0.3, "and the third right under it")
+        end
+        t:eq(ns.db.screen.ties, nil, "all of it still locked as it comes")
+        UF.SetShows("party", false)
+        UF.SetShows("party", true)
+        local own = ns.db.screen.unitFramePlaces
+        t:ok(not (own.party2 and own.party2.point), "and no place of its own written down for it")
+        local before = at(f.target)
+        t:runs("/flow frames scale", with, ns, "Print", function() end, function() ns.commands.frames("scale 1.2") end)
+        local now = at(f.target)
+        t:ok(f.target:GetScale() > 1.1 and math.abs(now.x - before.x) < 0.3 and math.abs(now.y - before.y) < 0.3, "one size for all of them: each where it was")
+    end, { focustarget = true, partypet = true })
+end)
+
+ns:Register("test", "ties: what's locked at a side follows a new width, height, size or more icons, at the left and at the right (26.53.227)", function(t)
+    for _, side in ipairs({ "right", "left" }) do
+        frames(function(w)
+            local f = w.frames
+            ns.db.screen.unitFramePlaces = { party1 = { point = { "CENTER", "CENTER", 0, 200 } } }
+            ns.db.screen.ties = { partypet1 = { to = "party1", side = side, at = "c" } }
+            local function beside(what)
+                local P, d = at(f.party1), at(f.partypet1)
+                local gap
+                if side == "right" then gap = (d.l - d.rl) - (P.r + P.rr) else gap = (P.l - P.rl) - (d.r + d.rr) end
+                t:near(gap, G.TOUCH, 0.3, side .. ", " .. what .. ": right beside it")
+                t:near(d.y, P.y, 0.3, side .. ", " .. what .. ": middles level")
+            end
+            UF.Apply()
+            beside("as they come")
+            C.Set("party", "width", 250); beside("wider")
+            C.Set("party", "width", 120); beside("narrower")
+            C.Set("party", "high", 40); beside("higher")
+            C.Set("party", "debuffs", side); C.Set("party", "debuffCount", 8); beside("more icons between them")
+            C.Set("partypet", "width", 150); beside("a wider pet")
+            UF.SizeTo("party1", 1.5); beside("a bigger one")
+            UF.SizeTo("partypet1", 0.7); beside("a smaller pet")
+        end, { partypet = true })
+    end
+end)
+
+ns:Register("test", "ties: the mouse wheel keeps what's locked locked, and a free piece round its middle (26.53.227)", function(t)
+    editing(function(piece)
+        local a, ha = piece("first", 200, 40, 500, 500)
+        local b, hb = piece("second", 200, 40, 500, 300)
+        ns.db.screen.ties = { second = { to = "first", side = "bottom", at = "l" } }
+        T.Apply()
+        hb:ScaleTo(1.5)
+        local A, B2 = T.Box(ha), T.Box(hb)
+        t:ok(math.abs(B2.t - (A.b - G.TOUCH)) < 0.2 and math.abs(B2.l - A.l) < 0.2, "the locked one, bigger: still right under it, left edges level")
+        t:ok(hb.saved.point == nil and T.Of("second") ~= nil, "and no place of its own")
+        ha:ScaleTo(0.75)
+        A, B2 = T.Box(ha), T.Box(hb)
+        t:ok(math.abs(A.x - 500) < 0.2 and math.abs(A.y - 500) < 0.2, "the free one, smaller: its middle stays")
+        t:ok(math.abs(B2.t - (A.b - G.TOUCH)) < 0.2 and math.abs(B2.l - A.l) < 0.2, "and the other goes along")
+        t:ok(a and b and ha.saved.point ~= nil, "its place is written down")
+    end)
 end)
 
 ns:Register("test", "ties: a click on a frame, before they could be locked, isn't a place you chose (26.53.211)", function(t)

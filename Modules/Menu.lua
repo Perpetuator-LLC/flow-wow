@@ -2,6 +2,7 @@
 --   ns.menu:Open(items)   at the cursor
 -- items: { text, func, checked = bool|nil, radio = bool, disabled = bool, right = fn (a right-click),
 --          title = bool, sep = true, stay = bool, tip = "...", refresh = fn,
+--          step = fn(1 or -1), says = fn -> words (a row with - and + at its right and a value between them, Menu.Step; 26.53.227),
 --          opens = true (it opens a menu of its own), tick = fn (with checked: a box of its own, Menu.Tick),
 --          section = true, entry = true, sub = { items } (an entry with a pull-out of its choices, among the first
 --          section's entries: "Skip this step", 26.53.112) }
@@ -181,6 +182,35 @@ local function boxOf(r)
     r.box = b
     return b
 end
+
+-- (26.53.227) A value you step up and down, in one row: "-  110%  +". One kind of row for every such entry.
+Menu.STEP_W = 92                                 -- what the three take at the row's right
+function Menu.Step(it, by)
+    if type(it) ~= "table" or type(it.step) ~= "function" or it.disabled then return false end
+    local ok, err = pcall(it.step, by)
+    if not ok then ns:Print("menu: " .. tostring(err)) end
+    if frame and frame:IsShown() then Menu:Redraw() end
+    return ok
+end
+local function stepsOf(r)
+    if r.steps then return r.steps end
+    local s = {}
+    local function button(words, by, x)
+        local b = ns.theme.PanelButton(r, words, 20, ROW_H - 2)
+        b:SetPoint("RIGHT", x, 0)
+        b:SetScript("OnClick", function() Menu.Step(r.item, by) end)
+        b:SetScript("OnEnter", function() local f = r:GetScript("OnEnter"); if f then f(r) end end)
+        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        return b
+    end
+    s.more, s.less = button("+", 1, -6), button("-", -1, -70)
+    s.says = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    s.says:SetPoint("LEFT", s.less, "RIGHT", 1, 0)
+    s.says:SetPoint("RIGHT", s.more, "LEFT", -1, 0)
+    r.steps = s
+    return s
+end
+Menu._StepsOf = function(i) return rows[i] and rows[i].steps end   -- (tests: a row's of the menu that's open)
 
 function Menu:Close() if frame then frame:Hide() end end
 function Menu.IsUp() return frame ~= nil and frame:IsShown() and true or false end
@@ -470,6 +500,13 @@ layout = function(f, list, items, at)
             r.text:SetPoint("LEFT", Menu.BOX_ROOM + ind, 0)
         end
         if r.box then r.box:SetShown(boxed) end
+        local steps = type(it.step) == "function" and not isLine
+        if steps then
+            local s = stepsOf(r)
+            s.says:SetText(it.says and it.says() or "")
+            r.text:SetPoint("RIGHT", -Menu.STEP_W - 4, 0)
+        end
+        if r.steps then for _, part in pairs(r.steps) do part:SetShown(steps) end end
         r.hl:SetShown(not (isLine or it.title or it.disabled or it.label))
         if not isLine then
             if it.section and not it.entry then   -- (entry: words like its neighbours', not a heading's)
@@ -484,7 +521,7 @@ layout = function(f, list, items, at)
             end
             r.mark:SetText(Menu.Mark(it))
             local okW, tw = pcall(r.text.GetUnboundedStringWidth or r.text.GetStringWidth, r.text)
-            local pad = Menu.Indent(it) + (boxed and Menu.BOX_ROOM - 24 or 0)
+            local pad = Menu.Indent(it) + (boxed and Menu.BOX_ROOM - 24 or 0) + (steps and Menu.STEP_W or 0)
             if okW and type(tw) == "number" and tw + pad > widest then widest = tw + pad end
         end
         r.item = it

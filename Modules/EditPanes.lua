@@ -176,6 +176,7 @@ local function build()
     f:SetScript("OnHide", function()               -- (after that first Hide: it's made as Flow Edit Mode starts)
         ns.buttonEdit.Off()                        -- (closed any way, Flow Edit Mode ends with it)
         ns.frameSample.Rest()
+        ns.framePage.Closed()
     end)
     return f
 end

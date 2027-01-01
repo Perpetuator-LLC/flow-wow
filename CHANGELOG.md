@@ -1,5 +1,14 @@
 # Changelog
 
+## 26.53.227
+
+From playing 26.53.211 to 26.53.218. Not checked in game yet:
+
+- **A new size no longer moves a unit frame.** A free one grows round its middle; one that's locked to another stays locked at the same side, in the same line, with the same gap, and gets bigger. So in its menu, with the mouse wheel and with `/flow frames scale`.
+- **What's locked at the side of a frame follows** a new width, height, size or more icons, at the left and at the right (self-tested for each).
+- **Reset to default** (it was "As it came") on a frame's page asks first and says what goes: its size, colours and everything else you chose for it; its place stays. **Undo** beside it brings all of it back until you close the window, after "Copy from" too.
+- **A frame's right-click menu in Flow Edit Mode in plain words:** one row for its size, with - and + and the percent between them; "Back to 100%", "Back to its default place", and "All options for this frame...". On the page, "Default places" for all of them.
+
 ## 26.53.226
 
 Not checked in game yet:

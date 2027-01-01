@@ -319,7 +319,7 @@ function ns:MoveHandle(target, opts)
         if ns.screenChange then ns.screenChange.AfterDrag(target) end
         local save = type(opts.save) == "function" and opts.save() or opts.save
         -- (26.53.211: one that hangs from another has no place of its own. What hangs from this one goes along.)
-        if not (opts.tie and ns.ties.Held(opts.tie.key)) then save.point = point end
+        if not opts.tie or ns.ties.Keeps(opts.tie.key, point) then save.point = point end
         save.scale = ns.ClampScale(target:GetScale())   -- the game keeps 1.1 as 1.1000000238
         if opts.onDone then opts.onDone() end
         if opts.tie then ns.ties.Apply() end

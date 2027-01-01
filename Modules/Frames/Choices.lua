@@ -8,7 +8,7 @@
 --   C.Get(kind, field) -> its value: yours, else the first one for that kind, else the first one for all
 --   C.Set(kind, field, value)         a value that is the first one is saved as none
 --   C.Spec(kind) -> all of them in one table, for whoever draws (made again after a change)
---   C.Reset(kind)
+--   C.Reset(kind)                     C.Take(kind) before it, and C.Give(kind, that) after it, bring all of it back
 --   C.Copy(from, kind)                as another one is
 --   C.OnChange(fn(kind))
 --
@@ -231,6 +231,17 @@ end
 function C.Reset(kind)
     local look = saved()
     if look then look[kind] = nil end
+    C.Changed(kind)
+end
+function C.Take(kind)
+    local look, out = saved(), {}
+    for key, v in pairs(look and look[kind] or {}) do out[key] = v end
+    return out
+end
+function C.Give(kind, own)
+    local now = {}
+    for key, v in pairs(own) do now[key] = v end
+    saved(true)[kind] = next(now) ~= nil and now or nil
     C.Changed(kind)
 end
 ns:PerCharacter("screen.unitFrameLook", { adopt = function(old) return old end })

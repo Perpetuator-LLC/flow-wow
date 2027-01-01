@@ -375,8 +375,23 @@ ns:Register("test", "click: every choice on the unit frames' page does what it s
         t:eq(C.Get("target", "power"), false, "Power: off")
         tick("casting")
         t:ok(S.Casting(PG.page.samples.target.draw), "the sample casts")
-        t:runs("As it came", PG.page.reset:GetScript("OnClick"), PG.page.reset)
-        t:ok(C.Get("target", "width") == C.FIRST.target.width and C.Get("target", "power") == true, "all of it as it came")
+        screen.unitFramePlaces = { target = { scale = 1.5 } }
+        t:ok(not PG.page.undo:IsShown(), "nothing to undo yet")
+        local asked
+        ns.tests.With(ns.menu, "Open", function(_, list) asked = list end, function() t:runs("Reset to default", PG.page.reset:GetScript("OnClick"), PG.page.reset) end)
+        t:ok(asked and asked[1].text == "Reset Target?" and asked[3].text:find("place stays", 1, true) and C.Get("target", "width") == 150, "it asks, and says what goes")
+        if asked then t:runs("yes", asked[4].func) end
+        t:ok(C.Get("target", "width") == C.FIRST.target.width and C.Get("target", "power") == true and UF.Sizes("target").target == false, "all of it is Flow's default, its size too")
+        t:ok(PG.page.undo:IsShown(), "and there's an Undo")
+        t:runs("Undo", PG.page.undo:GetScript("OnClick"), PG.page.undo)
+        t:ok(C.Get("target", "width") == 150 and C.Get("target", "power") == false and C.Get("target", "debuffs") == "left" and UF.Sizes("target").target == 1.5, "every bit of it is back")
+        t:ok(not PG.page.undo:IsShown(), "once")
+        local _, copy = nil, PG.CopyRows()[2]
+        t:runs("Copy from", copy.func)
+        t:ok(PG.page.undo:IsShown() and C.Get("target", "width") ~= 150, "a copy can be undone too")
+        PG.Closed(); PG.Fill()
+        t:ok(not PG.page.undo:IsShown(), "until the window is closed")
+        screen.unitFramePlaces = nil
         local tabs = PG.page.tabs.tabs
         t:ok(tabs.all and tabs.focus and tabs.party, "a tab for each, and one for all")
         t:runs("the tab You", tabs.player:GetScript("OnClick"), tabs.player, "LeftButton")
@@ -394,7 +409,7 @@ ns:Register("test", "click: every choice on the unit frames' page does what it s
         tick("lock")
         t:ok(UF.Locked(), "Lock them")
         local rows
-        ns.tests.With(ns.menu, "Open", function(_, list) rows = list end, function() t:runs("First places", PG.page.first:GetScript("OnClick"), PG.page.first) end)
+        ns.tests.With(ns.menu, "Open", function(_, list) rows = list end, function() t:runs("Default places", PG.page.first:GetScript("OnClick"), PG.page.first) end)
         screen.unitFramePlaces = { player = { scale = 1.3 } }
         t:ok(rows and #rows == 2 and screen.unitFramePlaces, "it asks first")
         if rows then rows[2].func() end

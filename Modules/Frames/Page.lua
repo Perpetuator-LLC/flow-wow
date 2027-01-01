@@ -3,7 +3,7 @@
 -- (Flow Unit Frames) The page for the unit frames: the tab Unit frames of Flow HUD (EditPanes.lua).
 -- Pick a frame at the top, see it below with made-up numbers, change it there: "We want some very basic, simple options that the
 -- people pick." The rest is under More. "All" is what every bar of Flow's has in common, the nameplates' too (UI/Style.lua), and what
--- is one for all the frames: which ones stand, the game's own, lock them, back to their first places.
+-- is one for all the frames: which ones stand, the game's own, lock them, back to their default places.
 --
 -- It draws what Frames/Choices.lua and ns.style.CHOICES list: a choice more there is a row more here.
 -- The samples: Frames/Sample.lua. The lines: ns.ui.ChoiceLines.
@@ -177,6 +177,7 @@ function PG.Fill()
     lines:End()
     local own = PG.picked ~= PG.ALL
     page.moreButton:SetShown(own); page.reset:SetShown(own); page.copy:SetShown(own)
+    page.undo:SetShown(own and PG.before[PG.picked] ~= nil)
     page.first:SetShown(not own)
     page.moreButton:SetText(PG.more and "Less" or "More")
     page.tabs:Choose(PG.picked)
@@ -187,13 +188,42 @@ function PG.CopyRows()
     local kind = PG.picked
     local rows = { { title = true, text = C.Kind(kind).label .. ": as" } }
     for _, k in ipairs(C.KINDS) do
-        if k.key ~= kind then rows[#rows + 1] = { kind = "copy", from = k.key, text = k.label, func = function() C.Copy(k.key, kind); PG.Fill() end } end
+        if k.key ~= kind then rows[#rows + 1] = { kind = "copy", from = k.key, text = k.label, func = function() PG.Remember(kind); C.Copy(k.key, kind); PG.Fill() end } end
     end
     return rows
 end
+-- (26.53.227) "As it came" took every choice of a frame away at one click. It says what goes and asks, and Undo brings all of it back until
+-- the window is closed; so it does after Copy from.
+PG.before = {}                           -- kind -> what it was, before the last of these
+function PG.Remember(kind) PG.before[kind] = { look = C.Take(kind), sizes = ns.unitFrames.Sizes(kind) } end
+function PG.Undo()
+    local kind = PG.picked
+    local was = PG.before[kind]
+    if not was then return false end
+    PG.before[kind] = nil
+    C.Give(kind, was.look)
+    ns.unitFrames.SetSizes(was.sizes)
+    PG.Fill()
+    return true
+end
+function PG.Closed() PG.before = {} end
+function PG.ResetRows()
+    local kind = PG.picked
+    return { { title = true, text = "Reset " .. C.Kind(kind).tab .. "?" },
+        { label = true, text = "Its size, colours and everything else you chose for it go back to Flow's default." },
+        { label = true, text = "Its place stays." },
+        { kind = "reset", text = "Yes, reset it", func = function()
+            PG.Remember(kind)
+            C.Reset(kind)
+            local none = {}
+            for unit in pairs(PG.before[kind].sizes) do none[unit] = false end
+            ns.unitFrames.SetSizes(none)
+            PG.Fill()
+        end } }
+end
 -- (All of them at once, and no way back: so it asks.)
 function PG.FirstRows()
-    return { { title = true, text = "All of them back to their first places and sizes?" },
+    return { { title = true, text = "All of them back to their default places and sizes?" },
         { kind = "reset", text = "Yes, all of them", func = function() ns.unitFrames.Reset(); PG.Fill() end } }
 end
 function PG.Pick(kind)
@@ -227,18 +257,22 @@ function PG.Build(parent)
     page.moreButton:SetPoint("BOTTOMLEFT", 12, 10)
     page.moreButton:SetScript("OnClick", function() PG.more = not PG.more; PG.Fill() end)
     ns.TipOnHover(page.moreButton, { "More", "The rest of what can be chosen for this frame." })
-    page.reset = ns.theme.PanelButton(page, "As it came", 90, 20)
+    page.reset = ns.theme.PanelButton(page, "Reset to default", 120, 20)
     page.reset:SetPoint("LEFT", page.moreButton, "RIGHT", 6, 0)
-    page.reset:SetScript("OnClick", function() C.Reset(PG.picked); PG.Fill() end)
-    ns.TipOnHover(page.reset, { "As it came", "This frame's choices back to Flow's own. Its place stays." })
+    page.reset:SetScript("OnClick", function() ns.menu:Open(PG.ResetRows()) end)
+    ns.TipOnHover(page.reset, { "Reset to default", "Everything you chose for this frame back to Flow's default. Its place stays. It asks first." })
     page.copy = ns.theme.PanelButton(page, "Copy from", 90, 20)
     page.copy:SetPoint("LEFT", page.reset, "RIGHT", 6, 0)
+    page.undo = ns.theme.PanelButton(page, "Undo", 60, 20)
+    page.undo:SetPoint("LEFT", page.copy, "RIGHT", 6, 0)
+    page.undo:SetScript("OnClick", function() PG.Undo() end)
+    ns.TipOnHover(page.undo, { "Undo", "This frame as it was before the reset or the copy. Until you close this window." })
     page.copy:SetScript("OnClick", function() ns.menu:Open(PG.CopyRows()) end)
     ns.TipOnHover(page.copy, { "Copy from", "This frame gets all the choices of another one. Its place and size stay." })
-    page.first = ns.theme.PanelButton(page, "First places", 90, 20)
+    page.first = ns.theme.PanelButton(page, "Default places", 110, 20)
     page.first:SetPoint("BOTTOMLEFT", 12, 10)
     page.first:SetScript("OnClick", function() ns.menu:Open(PG.FirstRows()) end)
-    ns.TipOnHover(page.first, { "First places", "Every frame back where it was at first, in its first size. It asks once more." })
+    ns.TipOnHover(page.first, { "Default places", "Every frame back to its default place and size. It asks first." })
 
     page.note = page:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     page.note:SetPoint("BOTTOMRIGHT", -PG.CORNER, 14)

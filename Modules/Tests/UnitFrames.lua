@@ -235,7 +235,7 @@ ns:Register("test", "click: /flow frames switches, sizes and resets Flow Unit Fr
         ns.commands.frames("scale 1.5")
         t:eq(UF.Scale(), 1.5, "scale 1.5")
         t:eq(UF.ScaleFor(screen.unitFramePlaces.player, UF.Scale()), 1.5, "one size for all: a frame's own is let go")
-        t:eq(own.point[3], 1, "its place stays")
+        t:near(own.point[3] * 1.5, 1 * 0.6, 0.001, "its place on the screen stays (26.53.227: said in units of its new size)")
         ns.commands.frames("reset")
         t:eq(screen.unitFramePlaces, nil, "reset: every place forgotten")
         local before = applied()
@@ -694,7 +694,7 @@ ns:Register("test", "click: a unit frame's own menu is short: show it, its size,
     local UF = ns.unitFrames
     quietly(function(screen, applied)
         local ok, rows = pcall(UF.MenuRows, "party2")
-        t:ok(ok and type(rows) == "table" and #rows == 8 and rows[1].text == "Party 2", "eight rows, and whose it is at the top")
+        t:ok(ok and type(rows) == "table" and #rows == 7 and rows[1].text == "Party 2", "seven rows, and whose it is at the top")
         rows = ok and rows or {}
         local function row(kind, key, val)
             for _, r in ipairs(rows) do if r.kind == kind and (not key or r[key] == val) then return r end end
@@ -707,12 +707,23 @@ ns:Register("test", "click: a unit frame's own menu is short: show it, its size,
         t:ok(applied() > before, "and the frames follow")
         t:ok(party and pcall(party.func) and UF.Shows("party1") and screen.unitFrameShow == nil, "on again, nothing left saved")
 
-        local big = row("bigger")
-        t:ok(big and pcall(big.func), "Bigger is no error")
+        local size = row("size")
+        t:eq(size and size.says(), "100%", "one row for its size")
+        t:ok(size and pcall(size.step, 1), "+ is no error")
         local own = screen.unitFramePlaces and screen.unitFramePlaces.party2
-        t:ok(own and own.scale and own.scale > UF.Scale(), "this frame alone is bigger")
+        t:ok(own and own.scale and own.scale > UF.Scale() and size.says() == "110%", "this frame alone is bigger")
+        t:ok(pcall(size.step, -1) and pcall(size.step, -1) and size.says() == "90%", "- twice: smaller")
         local same = row("samesize")
-        t:ok(same and pcall(same.func) and own.scale == nil, "the size of the others again")
+        t:ok(same and same.text == "Back to 100%" and pcall(same.func) and size.says() == "100%", "the size of the others again")
+        t:runs("the menu opens", UF.OpenMenu, "party2")
+        local b = ns.menu._StepsOf(3)
+        t:ok(b and b.less:IsShown() and b.more:IsShown() and b.says:GetText() == "100%", "its row: -, the percent, +")
+        if b then
+            t:runs("a click on +", b.more:GetScript("OnClick"), b.more)
+            t:ok(b.says:GetText() == "110%" and ns.menu.IsUp(), "one step, said at once, and the menu stays")
+            t:runs("a click on -", b.less:GetScript("OnClick"), b.less)
+        end
+        ns.menu:Close()
         local place = { "CENTER", "CENTER", 1, 2 }
         screen.unitFramePlaces = { player = { point = place }, party2 = { point = place, scale = 1.2 } }
         local home = row("home")

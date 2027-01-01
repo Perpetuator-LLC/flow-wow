@@ -713,6 +713,8 @@ function UF.Unmoved(unit, f, saved)
     return true
 end
 -- What you move and size: a frame, or what a raid's all stand on. -> its scale
+-- (26.53.227: an offset counts in the frame's own size. One in its default place keeps that place at any size; a place of yours is turned
+-- into the new size as it changes, UF.SizeTo.)
 function UF.PlaceOf(unit, f)
     local saved = savedFor(unit)
     local scale = UF.ScaleFor(saved, UF.Scale(), unit)
@@ -720,8 +722,9 @@ function UF.PlaceOf(unit, f)
     if saved then UF.Unmoved(unit, f, saved) end
     local p = UF.Place(unit, saved)
     if p then
+        local k = saved and saved.point and 1 or UF.ScaleFor(nil, 1, unit) / scale
         f:ClearAllPoints()
-        f:SetPoint(p[1], UIParent, p[2], p[3], p[4])
+        f:SetPoint(p[1], UIParent, p[2], p[3] * k, p[4] * k)
     end
     return scale
 end
@@ -976,9 +979,36 @@ function UF.SetLocked(on)
 end
 -- Pure: one frame's size after a step of `by` (its own, else the one for all), clamped. -> scale
 function UF.Stepped(saved, all, by, unit) return ns.ClampScale(UF.ScaleFor(saved, all, unit) + by) end
-function UF.Resize(unit, by)
-    local t = savedFor(unit, true)
-    if by == nil then t.scale = nil else t.scale = UF.Stepped(t, UF.Scale(), by, unit) end
+-- (26.53.227) One frame's size (nil: its default), where it stands: "we should just keep it in the current location, either center or off of
+-- whatever it's locked to". A free one grows round its middle; one that's locked hangs as it did (Ties.lua). quiet: no UF.Apply yet.
+function UF.SizeTo(unit, size, quiet)
+    local t, f = savedFor(unit, true), frames[unit]
+    local was = UF.ScaleFor(t, UF.Scale(), unit)
+    if not t.point and f and UF.DEFAULTS[unit] and UF.DEFAULTS[unit][1] ~= "CENTER" and not ns.ties.Of(unit) and not UF.Fight() then
+        t.point = ns.PinToScreen(f, "CENTER")          -- (in its default place by a corner: from now on by its middle)
+    end
+    t.scale = size and ns.ClampScale(size) or nil
+    UF.Turned(unit, was)
+    if next(t) == nil then db().unitFramePlaces[unit] = nil end
+    if not quiet then UF.Apply() end
+end
+-- Its place, kept in the units of the size it had (was), said in those of the one it has now.
+function UF.Turned(unit, was)
+    local t = savedFor(unit)
+    local k = was / UF.ScaleFor(t, UF.Scale(), unit)
+    if t and t.point then t.point = { t.point[1], t.point[2], t.point[3] * k, t.point[4] * k } end
+    ns.ties.Turned(unit, k)
+end
+function UF.SizeNow(unit) return UF.ScaleFor(savedFor(unit), UF.Scale(), unit) end
+function UF.Resize(unit, by) UF.SizeTo(unit, by and UF.Stepped(savedFor(unit), UF.Scale(), by, unit) or nil) end
+-- The sizes of all of a kind: unit -> its own (false: none), to bring back with UF.SetSizes(that). {}: all to their default.
+function UF.Sizes(kind)
+    local out, k = {}, C.Kind(kind)
+    for _, unit in ipairs(k.many and { kind } or k.units) do local t = savedFor(unit); out[unit] = t and t.scale or false end
+    return out
+end
+function UF.SetSizes(sizes)
+    for unit, size in pairs(sizes) do UF.SizeTo(unit, size or nil, true) end
     UF.Apply()
 end
 
@@ -1000,12 +1030,13 @@ function UF.MenuRows(unit)
             refresh = function(it) it.checked = UF.Shows(kind) end,
             func = function() UF.SetShows(kind, not UF.Shows(kind)) end }
     end)
-    add(function() return { kind = "bigger", text = "Bigger", stay = true, func = function() UF.Resize(unit, 0.1) end } end)
-    add(function() return { kind = "smaller", text = "Smaller", stay = true, func = function() UF.Resize(unit, -0.1) end } end)
-    add(function() return { kind = "samesize", text = "Its first size", func = function() UF.Resize(unit, nil) end } end)
-    add(function() return { kind = "home", text = "Its first place", func = function() UF.Home(unit) end } end)
+    add(function() return { kind = "size", text = "Size", label = true, step = function(way) UF.Resize(unit, way * ns.SCALE_STEP) end,
+        says = function() return math.floor(UF.SizeNow(unit) * 100 + 0.5) .. "%" end } end)
+    local first = math.floor(UF.ScaleFor(nil, UF.Scale(), unit) * 100 + 0.5)
+    add(function() return { kind = "samesize", text = "Back to " .. first .. "%", stay = true, func = function() UF.Resize(unit, nil) end } end)
+    add(function() return { kind = "home", text = "Back to its default place", func = function() UF.Home(unit) end } end)
     add(function() return { sep = true } end)
-    add(function() return { kind = "samples", text = "Every choice for it", func = function() ns.framePage.Open(kind) end } end)
+    add(function() return { kind = "samples", text = "All options for this frame...", func = function() ns.framePage.Open(kind) end } end)
     if kind == "target" then add(function() return { kind = "plates", text = "Nameplates...", func = function() ns.editPanes.Show("plates") end } end) end
     local rows = {}
     for _, fn in ipairs(parts) do
@@ -1122,15 +1153,19 @@ ns.commands.frames = function(arg)
         say = "Flow Unit Frames " .. word
         if word == "on" then UF.SayOn(false) end   -- (the fight is said below)
     elseif word == "reset" then
-        d.unitFramePlaces = nil
-        say = "Flow Unit Frames back in their first places"
+        UF.Reset()
+        say = "Flow Unit Frames back in their default places"
     elseif word == "scale" then
         local n = tonumber(rest)
         if n then
+            local was, all = {}, { "raid", unpack(UF.UNITS) }
+            for _, unit in ipairs(all) do was[unit] = UF.SizeNow(unit) end
             d.unitFrameScale = ns.ClampScale(n)
             -- One size for all again: a frame's own (the wheel in edit mode) is let go.
-            for _, t in pairs(type(d.unitFramePlaces) == "table" and d.unitFramePlaces or {}) do
-                if type(t) == "table" then t.scale = nil end
+            for _, unit in ipairs(all) do
+                local t = savedFor(unit)
+                if t then t.scale = nil end
+                UF.Turned(unit, was[unit])
             end
             say = "Flow Unit Frames at " .. UF.Scale() .. "x"
         end

@@ -378,6 +378,17 @@ function T.Dropped(h, s)
     end
     return all[key] or nil
 end
+-- It has another size: where it last hung, in its new units. k: the old size by the new one.
+function T.Turned(key, k)
+    local at = ns.db and ns.db.screen and type(ns.db.screen.tieSpots) == "table" and ns.db.screen.tieSpots[key]
+    if at then at[3], at[4] = at[3] * k, at[4] * k end
+end
+-- A piece was sized where it stands, or let go: has it a place of its own to keep (no: it's locked, and hangs where that puts it)?
+function T.Keeps(key, point)
+    if not T.Of(key) then return true end
+    if not T.Held(key) then keep(key, point) end        -- (what it hangs from is switched off: where it stands meanwhile)
+    return false
+end
 -- Back to its first tie, or to none when it has none.
 function T.Home(key)
     local all = saved()
