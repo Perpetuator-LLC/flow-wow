@@ -384,10 +384,12 @@ local function updateSquare(f)
     if unit == "target" then S.Notch(f.draw, s.friend == false and there(unit)) end
 end
 
+-- (The one place that reads it. Either may be hidden: handed on, never compared, and never read back from a bar.)
+function UF.Health(unit) return UnitHealth(unit), UnitHealthMax(unit) end
 local function updateHealth(f)
     local unit, p = f.unit, f.draw
     if not there(unit) then return end
-    local cur, max = UnitHealth(unit), UnitHealthMax(unit)
+    local cur, max = UF.Health(unit)
     fillBar(p.health, cur, max)
     local dead = safe(UnitIsDeadOrGhost and UnitIsDeadOrGhost(unit)) == true
     local ghost = safe(UnitIsGhost and UnitIsGhost(unit)) == true
@@ -551,8 +553,9 @@ local function tick(_, dt)
     end
     if not step(UF.LookAtEditing) then UF.Ticks(false) end          -- (an error there: once, not four times a second)
 end
+-- (26.53.224) A few ms a frame, one button after the other: all of them dressed and filled in one go was 78 ms as Flow Edit Mode opened.
 function UF.LookAtEditing()
-    if UF.EditingNow() ~= UF.editing and not UF.pending then UF.Apply() end
+    if UF.EditingNow() ~= UF.editing and not UF.pending and not UF.turning then UF.Turn() end
 end
 function UF.Ticks(on)
     if on and not UF.watch then UF.watch = CreateFrame("Frame") end
@@ -851,14 +854,19 @@ end
 function UF.Later() ns.perf.Soon("unit frames", UF.Apply) end
 -- For the self-tests: none made, and all of it put back by what this gives.
 function UF.Fresh()
+    if UF.turning then UF.Apply() end           -- (yours, half done: finished first)
     local was = { frames, movers, built, tried, asked, UF.pending, UF.editing }
     frames, movers, built, tried, asked = {}, {}, false, {}, false
-    return function() frames, movers, built, tried, asked, UF.pending, UF.editing = unpack(was, 1, 7) end, frames
+    return function()
+        if UF.turning then UF.turning.Stop(); UF.turning = nil end
+        frames, movers, built, tried, asked, UF.pending, UF.editing = unpack(was, 1, 7)
+    end, frames
 end
 
 -- Everything that follows the switches: made on first use, placed, shown or put away. Waits out a fight.
 -- noEdit: a fight is starting (the last moment a secure frame may change): no frame stands to be moved.
-local function apply(noEdit)
+-- breathe: called between two buttons (UF.Turn), never inside a pcall.
+local function apply(noEdit, breathe)
     if UF.Fight() then UF.pending = true; return end
     UF.pending = false
     if not ns.db then return end
@@ -878,20 +886,24 @@ local function apply(noEdit)
         end)
         -- (The raid first: once its frames are made, your party is among them while you're in one.)
         guarded("raid", function() stands.raid = ns.raidFrames.Apply(on and stand("raid"), editing) or nil end)
-        for _, unit in ipairs(UF.UNITS) do guarded(unit, function()
-            local show = on and stand(unit)   -- (a kind you switched off stands nowhere, edit mode too)
-            local f = frameOf(unit, show)
-            if not f then return end
-            if show then place(unit, f) end
-            show = show and stand(unit)       -- (the game may have asked for an icon as it was placed, and that broke)
-            listen(f, show)
-            if show then
-                watch(f, editing and "stands" or UF.OFGROUP[f.kind] and stands.raid and UF.PARTY:format(unit) or "unit")
-                stands[C.KindOf(unit)] = true
-                draw(f)
-            end
-            if not (show and stand(unit)) then watch(f, "gone") end
-        end) end
+        for _, unit in ipairs(UF.UNITS) do
+            if breathe then breathe() end
+            guarded(unit, function()
+                local show = on and stand(unit)   -- (a kind you switched off stands nowhere, edit mode too)
+                local f = frameOf(unit, show)
+                if not f then return end
+                if show then place(unit, f) end
+                show = show and stand(unit)       -- (the game may have asked for an icon as it was placed, and that broke)
+                listen(f, show)
+                if show then
+                    watch(f, editing and "stands" or UF.OFGROUP[f.kind] and stands.raid and UF.PARTY:format(unit) or "unit")
+                    stands[C.KindOf(unit)] = true
+                    draw(f)
+                end
+                if not (show and stand(unit)) then watch(f, "gone") end
+            end)
+        end
+        if breathe then breathe() end
         for kind in pairs(FB.off) do stands[kind] = nil end         -- (one of a kind broke after others of it stood)
         step(UF.Ticks, on)
         -- (The handles follow the frames: up in edit mode, away with it.)
@@ -904,8 +916,16 @@ local function apply(noEdit)
 end
 -- (An error in what they all share, outside any one's part: all of them are the game's again.)
 function UF.Apply(noEdit)
+    if UF.turning then UF.turning.Stop(); UF.turning = nil end     -- (this does all of it)
     local ok, err = ns.problems.Call(function() apply(noEdit) end)
     if not ok then FB.Broke(nil, err) end
+end
+-- The same over some frames, for edit mode coming or going. A fight that starts meanwhile does the rest at once (below).
+function UF.Turn()
+    UF.turning = ns.perf.Spread("unit frames: edit mode", function(breathe) apply(false, breathe) end, function(ok, err)
+        UF.turning = nil
+        if not ok then FB.Broke(nil, err) end
+    end)
 end
 C.OnChange(function() if built then UF.Apply() end end)
 -- (Other sizes chosen: the buttons follow, after the fight if there is one. The drawings have already.)
@@ -1084,7 +1104,7 @@ ns:Register("firstUp", "unit frames", { order = 90, run = function()
 end })
 -- A fight starts with every frame standing to be moved: back to the game's showing and hiding, while it
 -- still may (MoveHandle.lua finishes any drag at the same moment).
-ns:On("PLAYER_REGEN_DISABLED", function() if built and UF.editing then UF.Apply(true) end end)
+ns:On("PLAYER_REGEN_DISABLED", function() if built and (UF.editing or UF.turning) then UF.Apply(true) end end)
 
 -------------------------------------------------------------------------------
 -- /flow frames and Flow Settings

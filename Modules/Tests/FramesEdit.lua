@@ -51,11 +51,13 @@ end)
 ns:Register("test", "frames in edit mode: somebody who is there is drawn as they are, made-up debuffs after their own (26.53.205)", function(t)
     asItComes(function() world(function(w)
         local own = { { icon = 11, count = 0, duration = 0, expires = 0, kind = "Magic" } }
-        with(AR, "Read", function(_, harm) return harm and own or {} end, function()
+        -- (26.53.224: with a health of the test's. Your own may be hidden, and then nothing read back from the bar can be compared.)
+        with(AR, "Read", function(_, harm) return harm and own or {} end, function() with(UF, "Health", function() return 611, 777 end, function()
             C.Set("player", "debuffs", "top")
             UF.Apply()
             local f = w.frames.player
-            local named, hp = f.draw.name:GetText(), select(2, f.draw.health:GetMinMaxValues())
+            local named, hp = f.draw.name:GetText(), 777
+            t:eq(select(2, f.draw.health:GetMinMaxValues()), hp, "your health")
             w.edit = true
             UF.Apply()
             t:eq(f.draw.name:GetText(), "You", "which one it is")
@@ -66,7 +68,7 @@ ns:Register("test", "frames in edit mode: somebody who is there is drawn as they
             w.edit = false
             UF.Apply()
             t:ok(f.draw.name:GetText() == named and icons(f.areas[1]) == 1, "edit mode over: you, and what's really on you")
-        end)
+        end) end)
     end) end)
 end)
 
@@ -84,6 +86,27 @@ ns:Register("test", "frames in edit mode: Casting casts on every frame that has 
         w.edit = false
         UF.Apply()
         t:ok(not S.Casting(boss) and not SM.casting, "over with edit mode")
+    end) end)
+end)
+
+ns:Register("test", "frames in edit mode: it comes and goes a few frames at a time, and a fight in the middle does the rest at once (26.53.224)", function(t)
+    asItComes(function() world(function(w)
+        UF.Apply()
+        t:eq(w.how.player, "unit", "as the game shows it")
+        w.edit = true
+        UF.LookAtEditing()
+        local job = UF.turning
+        t:ok(job ~= nil and w.how.player == "unit", "asked for, and nothing done in this frame yet")
+        UF.LookAtEditing()
+        t:ok(UF.turning == job, "looked at again meanwhile: still the one job")
+        job.Rush()
+        t:ok(UF.turning == nil and UF.editing and w.how.player == "stands" and w.how.boss5 == "stands", "done: every one stands")
+        w.edit = false
+        UF.LookAtEditing()
+        job = UF.turning
+        t:ok(job ~= nil, "and it ends the same way")
+        UF.Apply(true)
+        t:ok(UF.turning == nil and job.over and w.how.player == "unit" and w.how.boss5 == "unit", "a fight starts: all of it now, and the job is over")
     end) end)
 end)
 

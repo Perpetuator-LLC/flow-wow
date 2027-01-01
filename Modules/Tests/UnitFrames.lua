@@ -16,6 +16,9 @@ local function withScreen(fn)
     local screen = ns.db.screen
     local saved = {}
     for _, k in ipairs(KEYS) do saved[k] = screen[k] end
+    -- (26.53.224: none of yours in it. With kinds of your own switched on, "nothing left saved" could never be true.)
+    for _, k in ipairs(KEYS) do screen[k] = nil end
+    ns.frameChoices.Forget()
     local ok, err = pcall(fn, screen)
     for _, k in ipairs(KEYS) do screen[k] = saved[k] end
     ns.db.screen = had

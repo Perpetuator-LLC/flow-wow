@@ -723,15 +723,7 @@ if ns.settings and ns.settings.AddCheck then
         get = function() return O.Chosen() end,
         set = function(on) O.Set(on) end,
     })
-    -- (26.53.101) Numbers: none, my target, all enemies: one row.
-    ns:Register("settingsSection", "plateNumbers", { group = "screen", topic = "combat.plates", title = "Numbers on Flow's nameplates", build = function()
-        local rows = {}
-        for _, d in ipairs(S.NUMBERS) do
-            rows[#rows + 1] = ns.menu.Radio("platenumbers", "Numbers", d.label, function() return S.Numbers() == d.key end,
-                function() S.Choose("numbers", d.key) end, d.tip)
-        end
-        return rows
-    end })
+
 end
 
 function O.Lines()

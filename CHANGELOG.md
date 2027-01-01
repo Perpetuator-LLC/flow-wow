@@ -1,5 +1,13 @@
 # Changelog
 
+## 26.53.224
+
+Not checked in game yet:
+
+- Flow Edit Mode opens and closes without a hitch: Flow's unit frames are dressed for it a few at a time, not all in one go (78 ms on 1 January). If a fight starts in the middle, the rest is done at once.
+- "Numbers on Flow's nameplates" is no longer on Flow's page in the game's Options: it's in `/flow hud nameplates`, Numbers.
+- Three self-tests of the unit frames no longer go by your own choices or by your own health, which the game may hide.
+
 ## 26.53.223
 
 Not checked in game yet:
