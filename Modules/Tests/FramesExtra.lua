@@ -623,7 +623,8 @@ ns:Register("test", "frames power: who has no power at all has no bar for it, an
         t:ok(not UF.Powerless(1, nil, nil, false) and not UF.Powerless(1, 0, 100, true), "a player's may be anything, and what can be read decides")
         t:ok(not UF.Powerless(0, nil, nil, true) and not UF.Powerless(3, nil, nil, true) and not UF.Powerless(nil, nil, nil, true), "a creature with mana, energy, or a kind the game hides: it may have some")
     end)
-    world(function(w)
+    -- (Nobody of a class with lines of its own: a druid in a form has their mana between health and the combo points.)
+    as("MAGE", function(w)
         local cur, max = 30, 100
         with(UF, "Power", function() return cur, max end, function()
             for _, kind in ipairs({ "player", "target", "focus", "party", "pet" }) do C.Set(kind, "power", true) end
@@ -647,7 +648,13 @@ ns:Register("test", "frames power: who has no power at all has no bar for it, an
             S.Place(p)
             t:near(p.lay.comboY, p.lay.healthY + p.lay.health + p.lay.gap, 0.01, "combo points right under health")
             t:near(p.lay.high, high, 0.01, "in the same frame")
-            p.has.combo = nil
+            -- A druid's mana in a form between the two.
+            p.has.mana = true
+            S.Place(p)
+            t:near(p.lay.manaY, p.lay.healthY + p.lay.health + p.lay.gap, 0.01, "their mana right under health")
+            t:near(p.lay.comboY, p.lay.manaY + p.lay.mana + p.lay.gap, 0.01, "and the combo points under that")
+            p.has.mana, p.has.combo = nil, nil
+            S.Place(p)
             local now = GetTime() * 1000
             S.Cast(p, { name = "Shadow Bolt", start = now, finish = now + 2000, locked = false })
             SQ.Settle(p)
@@ -674,13 +681,13 @@ ns:Register("test", "frames power: who has no power at all has no bar for it, an
 end)
 
 ns:Register("test", "frames power: a creature with rage has no bar, and the words of a power that's hidden go with the last of it (26.53.275)", function(t)
-    local NU = ns.numbers
-    world(function(w)
+    local NU, Safe = ns.numbers, ns.api.Safe
+    as("MAGE", function(w)
         local HID, HIDMAX = { "hidden" }, { "hidden most" }          -- (a table in a hidden number's place: comparing it is an error, as in the game)
         local cur, max, kind, creature = 30, 100, 0, false
         local share
         with(UF, "Power", function() return cur, max end, function() with(UF, "PowerKind", function() return kind, creature end, function()
-            with(ns.api, "Safe", function(v) if rawequal(v, HID) or rawequal(v, HIDMAX) then return nil end return v end, function()
+            with(ns.api, "Safe", function(v) if rawequal(v, HID) or rawequal(v, HIDMAX) then return nil end return Safe(v) end, function()       -- (what the game hides stays hidden: yours, while you're tested)
                 with(NU, "Hidden", function(v) return rawequal(v, HID) or rawequal(v, HIDMAX) end, function() with(NU, "WhileAny", function(text) text:SetAlpha(share) return true end, function()
                     C.Set("player", "powerText", "full")
                     UF.Apply()

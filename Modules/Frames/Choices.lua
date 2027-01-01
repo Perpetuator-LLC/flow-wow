@@ -13,7 +13,7 @@
 --   C.OnChange(fn(kind))
 --
 -- more: behind "More" on the page (few choices in sight), but not for the kinds in front. only = { kind = true }: this one is for those kinds only.
--- Saved for each character: ns.db.screen.unitFrameLook[kind][field].
+-- Saved for each character: ns.db.screen.unitFrameLook[kind][field], and .most (C.Most).
 -------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -88,8 +88,8 @@ C.FIELDS = {
     { key = "look", label = "Look", options = {
         { "full", "Full", "High bars with the words in and over them, and a picture beside them." },
         { "slim", "Slim", "Flat and low, drawn as Flow's nameplates are." } } },
-    { key = "width", label = "Width", full = true, options = numbers({ 70, 90, 120, 150, 180, 210, 240 }) },
-    { key = "high", label = "Height", full = true, tip = "How high its health is.", options = numbers({ 12, 16, 20, 26, 32, 40 }) },
+    { key = "width", label = "Width", full = true, tip = "How wide its bars are. A picture stands beside them and makes the frame wider.", least = 30, most = 400, options = numbers({ 70, 90, 120, 150, 180, 210, 240 }) },
+    { key = "high", label = "Height", full = true, tip = "How high its health is. A picture grows with it, away from the bars: they stay as wide, where they are.", options = numbers({ 12, 16, 20, 26, 32, 40 }) },
     { key = "picture", label = "Picture", full = true, options = {
         { "none", "None", "No picture." },
         { "still", "Still", "Round, in the game's own dragon frame for an elite, gold, or a rare one, silver." },
@@ -134,9 +134,9 @@ function C.Field(key) return fields[key] end
 C.FIRST = {
     all = { look = "full", width = 180, high = 20, picture = "none", words = "above", side = "left", numbers = "full", level = true, power = true, cast = "in", range = true, groups = "across", powerText = "none", combo = false, mana = true, crest = true,
         debuffs = "off", debuffSize = 22, debuffWhich = "all", debuffCount = 8, buffs = "off", buffSize = 22, buffWhich = "all", buffCount = 8 },
-    player = { width = 210, high = 26, powerText = "total", picture = "still", debuffs = "top", debuffSize = 30 },
-    target = { width = 210, high = 26, powerText = "percent", combo = true, picture = "still", side = "right", debuffs = "top", debuffSize = 30, buffs = "bottom", buffCount = 16 },
-    focus = { width = 180, picture = "still", side = "right", debuffs = "top" },
+    player = { width = 139, high = 26, powerText = "total", picture = "still", debuffs = "top", debuffSize = 30 },
+    target = { width = 139, high = 26, powerText = "percent", combo = true, picture = "still", side = "right", debuffs = "top", debuffSize = 30, buffs = "bottom", buffCount = 16 },
+    focus = { width = 122, picture = "still", side = "right", debuffs = "top" },
     targettarget = { width = 120, high = 16, words = "in", numbers = "percent" },
     focustarget = { width = 120, high = 16, words = "in", numbers = "percent" },
     pet = { width = 120, high = 16, words = "in", numbers = "percent" },
@@ -169,11 +169,31 @@ end
 function C.Options(kind, f)
     local slim = C.Get(kind, "look") ~= "full"
     if kind == "player" and f.key == "cast" then return slim and { C.CASTS_SLIM[1], C.OWN, C.CASTS_SLIM[2] } or C.CASTS_YOU end
+    if f.key == "width" then return C.Widths(kind) end
     return f.slim and slim and f.slim or f.options
 end
 function C.Has(options, value)
     for _, o in ipairs(options) do if o[1] == value then return true end end
     return false
+end
+-- (A width may be any: the ones offered are only the usual.)
+function C.Fits(f, value)
+    if f.least and type(value) == "number" then return value >= f.least and value <= f.most end
+    return C.Has(f.options, value)
+end
+-- The usual widths, and among them the default one and yours: each in place of a usual one that's nearly the same.
+C.ALIKE = 6
+function C.Widths(kind)
+    local own, first = C.Get(kind, "width"), C.First(kind, "width")
+    local out = { { own, tostring(math.floor(own + 0.5)) } }
+    local function add(n)
+        for _, o in ipairs(out) do if math.abs(o[1] - n) < C.ALIKE then return end end
+        out[#out + 1] = { n, tostring(n) }
+    end
+    add(first)
+    for _, o in ipairs(fields.width.options) do add(o[1]) end
+    table.sort(out, function(a, b) return a[1] < b[1] end)
+    return out
 end
 -- (26.53.207) Your own debuffs stand once: "I like using the buff bar ... I've got buffs, debuffs, cooldowns all grouped together in one
 -- area". While Flow Buffs lists them your own frame has none, until you choose otherwise. (elsewhere: a self-test says it, nil: asked.)
@@ -199,7 +219,7 @@ local function chosen(kind, key)
     local look = saved()
     local own = look and look[kind] and look[kind][key]
     if key == "numbers" then own = C.Renamed(own) end
-    if own ~= nil and C.Has(fields[key].options, own) then return own end
+    if own ~= nil and C.Fits(fields[key], own) then return own end
     return C.First(kind, key)
 end
 function C.Get(kind, key)
@@ -221,6 +241,13 @@ function C.Used(kind, f)
 end
 -- Is it under More for this kind?
 function C.Behind(kind, f) return (f.more and not (f.front and f.front[kind])) and true or false end
+-- No picture larger than this (26.53.280, Widths.lua: one on a low, narrow frame was less high than the frame, and stays so until you choose
+-- a height or a picture for it). nil: as high as the frame.
+function C.Most(kind)
+    local look = saved()
+    local n = look and look[kind] and look[kind].most
+    return type(n) == "number" and n > 0 and n or nil
+end
 local specs = {}
 function C.Spec(kind)
     local s = specs[kind]
@@ -231,6 +258,7 @@ function C.Spec(kind)
         end
         -- (None on the frame; after an error of Flow Cast Bar's, what you had chosen for the frame: 26.53.273.)
         if s.cast == "own" then s.cast = not ns.castBar.On() and chosen(kind, "cast") or false end
+        s.most = C.Most(kind)
         specs[kind] = s
     end
     return s
@@ -248,11 +276,12 @@ function C.Set(kind, key, value)
         if value == "own" then if not ns.castBar.Ticked() then ns.castBar.SetOn(true) end return true end
         if f and C.Has(f.options, value) and ns.castBar.Ticked() then ns.castBar.SetOn(false) end
     end
-    if not (f and byKey[kind] and C.Has(f.options, value)) then return false end
+    if not (f and byKey[kind] and C.Fits(f, value)) then return false end
     local look = saved(true)
     local own = look[kind] or {}
     look[kind] = own
     own[key] = nil
+    if key == "high" or key == "picture" then own.most = nil end
     if C.First(kind, key) ~= value then own[key] = value end
     if next(own) == nil then look[kind] = nil end
     C.Changed(kind)
@@ -268,9 +297,18 @@ function C.Copy(from, kind)
             if value ~= C.First(kind, f.key) then own[f.key] = value end
         end
     end
+    own.most = C.Most(from)
     saved(true)[kind] = next(own) ~= nil and own or nil
     C.Changed(kind)
     return true
+end
+-- (Widths.lua) A width from before, said as the bars' (nil: the default one), and its picture no larger than that.
+function C.Carry(kind, width, most)
+    local look = saved(true)
+    local own = look[kind] or {}
+    own.width, own.most = width, most
+    look[kind] = next(own) ~= nil and own or nil
+    wipe(specs)
 end
 function C.Reset(kind)
     local look = saved()

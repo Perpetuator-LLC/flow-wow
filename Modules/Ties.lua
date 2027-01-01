@@ -24,14 +24,16 @@
 --   whole = true         the room is the piece: others line up with its edges, not with the frame's (Flow Buffs' frame is one row)
 --   stands = fn()        is it there at all (switched on; not: is that unit there now)
 --   placed = fn()        have you put it somewhere yourself
+--   lean = fn(frame)     how much of it is a picture beside its bars (+: at the left, -: at the right; nil: it has no bars of that kind now)
 --   swing = fn(f, box)   what stands at a side of the frame itself goes to the other one when there's no room (T.Swings). -> did that change
 --   first = fn()         may it have its first tie now (nil: yes)
 --   group = "party"      several of a kind: for lining up they count as their outer edges and the nearest of them
 --   twin = key           one it may always line up with, however far (your frame and your target's)
 -- }
--- Saved per character: ns.db.screen.ties[key] = { to, side, at, off, gap or more, level }, or false (you dragged it free):
+-- Saved per character: ns.db.screen.ties[key] = { to, side, at, off, gap or more, level, lean }, or false (you dragged it free):
 --   off      how far from level                     gap    what you see between the two, when that's less than the usual
 --   more     how much further than the usual        level  this one's middle it stays level with, while T.Level says so
+--   lean     { that one's, this one's }: the pictures' part when it was locked (26.53.280). One that grows moves no bar of either.
 -- Nothing saved: its first tie
 -- (T.FIRST), unless you had put it somewhere. ns.db.screen.tieSpots[key]: where it last hung, for when what it hangs from is switched off.
 -------------------------------------------------------------------------------
@@ -111,6 +113,11 @@ function T.Distance(P, C, side)
     if seen < usual then return tenth(seen), nil end
     return nil, tenth(seen - usual)
 end
+-- (26.53.280) Lined up by their bars, two frames' edges (at: "l", "r") or middles are this far from level for their pictures. p, c: their leans.
+function T.Skew(at, p, c)
+    local left, right = math.max(p, 0) - math.max(c, 0), math.max(-c, 0) - math.max(-p, 0)
+    return at == "l" and left or at == "r" and right or (left + right) / 2
+end
 -- How far C goes to hang from P by this tie. L: the one it stays level with (its middle on that one's), never higher than right under P.
 function T.Hang(P, C, tie, L)
     local off, at, side = tie.off or 0, tie.at, tie.side
@@ -120,7 +127,9 @@ function T.Hang(P, C, tie, L)
     if side == "bottom" or side == "top" then
         if side == "bottom" then dy = P.b - far - C.t else dy = P.t + far - C.b end
         if L then dy = math.min(dy, (L.b + L.t - C.b - C.t) / 2) end
-        if at == "r" then dx = P.r - C.r elseif at == "c" then dx = (P.l + P.r - C.l - C.r) / 2 else dx = P.l - C.l end
+        if at == "r" then dx = P.r - C.r elseif at == "c" then dx = (P.l + P.r - C.l - C.r) / 2 else dx, at = P.l - C.l, "l" end
+        local was = tie.lean
+        if was and P.lean and C.lean then dx = dx + T.Skew(at, P.lean * P.s, C.lean * C.s) - T.Skew(at, was[1] * P.s, was[2] * C.s) end
         return dx + off, dy
     end
     if side == "right" then dx = P.r + far - C.l else dx = P.l - far - C.r end
@@ -258,6 +267,8 @@ function T.Box(h)
     if o.room then rl, rr, rt, rb = o.room(f) end
     local d = { l = l * s, r = r * s, b = b * s, t = t * s, rl = rl * s, rr = rr * s, rt = rt * s, rb = rb * s }
     d.x, d.y = (d.l + d.r) / 2, (d.b + d.t) / 2
+    d.s, d.lean = s, 0
+    if o.lean then d.lean = o.lean(f) end
     if o.whole then
         d.l, d.r, d.t, d.b = d.l - d.rl, d.r + d.rr, d.t + d.rt, d.b - d.rb
         d.rl, d.rr, d.rt, d.rb = 0, 0, 0, 0
@@ -349,6 +360,9 @@ local function hang(key, boxes, kids, live)
             if not live then refit(h) end
             local d = T.Box(h)
             if d then
+                -- (Locked before this was kept, or just now: as the two are.)
+                local own = not live and kid.tie ~= T.FIRST[kid.key] and not kid.tie.lean and P.lean and d.lean
+                if own and (h.opts.tie.lean or how(kid.tie.to).lean) then kid.tie.lean = { P.lean, own } end
                 local dx, dy
                 if side then dx, dy = swing(kid, P, d, boxes, kids) else dx, dy = T.Hang(P, d, kid.tie, level and boxes[level]) end
                 d.fromX, d.fromY, d.tied = d.x, d.y, true

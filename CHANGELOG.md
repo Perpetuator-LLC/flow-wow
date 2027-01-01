@@ -1,5 +1,15 @@
 # Changelog
 
+## 26.53.280
+
+Not checked in game yet:
+
+- **"Width" of a unit frame is its bars' width now, and stays that.** A higher frame had a larger picture, and the picture took its room from the health and power bars, so they got shorter as the frame got higher. Now the picture stands beside the bars, as large as the frame is high, and the whole frame gets wider by it.
+- **The bars stand still while you change "Height" or the picture.** The picture grows away from them: at the left to the left, at the right to the right. That holds for a frame you placed, one in its default place and one locked under or over another. One locked at the side where a picture grows makes room for it, and nothing grows off the screen.
+- **Your frames look as they did.** The widths you had are turned into the bars' once for each character, so yours may say 169 where it said 240. Your own width stands among the usual ones in Flow HUD, Unit frames, until you pick another.
+- Buffs and debuffs over or under a frame, the area you can click and the outline in Flow Edit Mode go by the whole frame, picture and all, as before. The cast bar is as wide as the bars.
+- A mob that has only rage shows health alone on its frame, now seen in the game on a Syndicate Prowler. Two self-tests about that failed for a druid in a form; the frames were right.
+
 ## 26.53.279
 
 Not checked in game yet:

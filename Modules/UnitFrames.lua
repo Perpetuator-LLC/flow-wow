@@ -497,6 +497,8 @@ function UF.Powerless(ptype, cur, max, creature)
     else none = creature and ptype == UF.RAGE or left == 0 and not UF.NeverHidden(ptype) end
     return none, most, left
 end
+-- (A self-test's own stay out of it: they're about you, and no creature.)
+ns:Register("testAside", "what the game told of power", { of = function() return UF end, empty = { "powers", "powerLast" } })
 -- The kind of power, whose it is and its class go with it. (A creature's name as an example; never a player's.)
 UF.POWER_WORDS = { [0] = "mana", [1] = "rage", [2] = "focus", [3] = "energy" }
 local function noted(unit, ptype, creature, none, most, left)
@@ -807,6 +809,9 @@ local function savedFor(unit, make)
     return type(t) == "table" and t or nil
 end
 
+-- (26.53.280) Before anything is placed, or chosen on the page.
+function UF.Carry() step(ns.frameWidths.Carry, savedFor) end
+
 -- Both areas of a frame, real or a sample's, as chosen. w, h: the frame's. swing: "left" or "right": what's chosen for there stands at the
 -- other side, outside of what belongs there.
 function UF.DressAreas(areas, p, w, h, swing)
@@ -878,7 +883,10 @@ function UF.PlaceOf(unit, f)
     end
     return scale
 end
-local function place(unit, f) UF.Fit(f, UF.PlaceOf(unit, f)) end
+local function place(unit, f)
+    UF.Fit(f, UF.PlaceOf(unit, f))
+    ns.frameWidths.Keep(f, savedFor(unit))         -- (a larger picture grows away from the bars)
+end
 
 -- Moved or sized by its handle: what's written in it goes by its size.
 function UF.Sized(unit)
@@ -964,7 +972,8 @@ function UF.Tie(unit)
     return { key = unit, group = #C.Kind(kind).units > 1 and kind or nil, twin = unit == "player" and "target" or unit == "target" and "player" or nil, name = (UF.Label(unit):gsub("^Your ", "your ")):gsub("^You$", "your frame"),
         room = UF.Room, swing = unit ~= "raid" and UF.Swing or nil,
         stands = function() if unit == "raid" then return UF.Enabled() and stand(unit) end return UF.Stands(unit) end,
-        placed = function() local s = savedFor(unit) return s ~= nil and s.point ~= nil end }
+        placed = function() local s = savedFor(unit) return s ~= nil and s.point ~= nil end,
+        lean = function(f) return f.draw and ns.frameWidths.Lean(f.draw) end }
 end
 -- Its handle in either edit mode: what a frame (or all of a raid's) is moved and sized by.
 function UF.Handle(unit, f)
@@ -1029,6 +1038,7 @@ local function apply(noEdit, breathe)
     if UF.Fight() then UF.pending = true; return end
     UF.pending = false
     if not ns.db then return end
+    UF.Carry()
     local on = UF.Enabled()
     if on and not built then
         built = true
@@ -1208,7 +1218,7 @@ end
 -- One frame back to where it began. Its size stays.
 function UF.Home(unit)
     local t = savedFor(unit)
-    if t then t.point = nil end
+    if t then t.point, t.first = nil, nil end
     ns.ties.Home(unit)
     UF.Apply()
 end
@@ -1495,6 +1505,7 @@ function UF.Lines()
     out[#out + 1] = string.format("  Flow's frames drawn %d times: %.1f ms in all, %.2f the longest", c.n, c.ms, c.most)
     out[#out + 1] = "  " .. FB.Line()
     out[#out + 1] = UF.PowersSaid()
+    out[#out + 1] = "  " .. ns.frameWidths.Line(frames)
     out[#out + 1] = "  raid frames: " .. ns.raidFrames.Say()
     for _, line in ipairs(AR.Lines()) do out[#out + 1] = "  " .. line end
     local none = {}

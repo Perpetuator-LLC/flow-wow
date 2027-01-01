@@ -323,7 +323,7 @@ ns:Register("test", "click: Copy from, on the unit frames' page", function(t)
         t:eq(rows and #rows, #C.KINDS, "a title, and every frame but this one")
         for _, r in ipairs(rows or {}) do if r.from == "target" then t:runs("as your target", r.func) end end
         t:eq(C.Get("focus", "width"), 240, "as wide as your target's")
-        t:near(PG.page.samples.focus:GetWidth(), 240, 0.01, "and the sample shows it")
+        t:near(PG.page.samples.focus.draw.lay.width - PG.page.samples.focus.draw.lay.taken, 240, 0.01, "and the sample shows it")
         PG.Pick("boss")
         t:ok(PG.page.samples.boss:IsShown() and PG.page.samples.boss2:IsShown(), "a few bosses")
         PG.Pick("all")

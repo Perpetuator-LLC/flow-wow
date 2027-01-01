@@ -36,7 +36,7 @@ ns:Register("test", "frames: a choice is yours, else the first one for that fram
     end)
     for _, k in ipairs(C.KINDS) do
         for _, f in ipairs(C.FIELDS) do
-            t:ok(C.Has(f.options, C.First(k.key, f.key)), k.key .. " " .. f.key .. ": its first value is one that's offered")
+            t:ok(C.Has(C.Options(k.key, f), C.First(k.key, f.key)), k.key .. " " .. f.key .. ": its first value is one that's offered")
         end
         t:ok(ns.frameSample.Row(k.key) and PG.ICONS[k.key], k.key .. ": a sample and an icon")
     end
@@ -56,12 +56,12 @@ ns:Register("test", "frames: where everything of the full look stands", function
     local L = FD.Lay({ width = 200, high = 20, picture = "still", side = "left", words = "above", power = true, cast = true }, 1, "clear")
     t:ok(L.nameY == 0 and L.healthY == 14 and L.health == 20 and L.powerY == 35 and L.power == 8 and L.high == 43, "name, health, a gap, power")
     t:ok(L.castY == 44 and L.room == 12 and L.cast == 11, "the cast bar hangs under it")
-    t:ok(L.side == 43 and L.pictureX == 0 and L.x == 47 and L.w == 153, "a picture as high as the frame, the bars beside it")
+    t:ok(L.side == 43 and L.pictureX == 0 and L.x == 47 and L.w == 200 and L.width == 247, "a picture as high as the frame, the bars beside it, as wide as chosen")
     L = FD.Lay({ width = 200, high = 20, picture = "still", side = "right", words = "in", power = false, cast = false }, 1, "none", L)
     t:ok(L.nameY == false and L.healthY == 0 and L.high == 20 and L.room == 0 and L.power == false, "the name in the bar, no power, no cast bar")
-    t:ok(L.right and L.x == 0 and L.w == 176 and L.pictureX == 180, "the picture at the right")
+    t:ok(L.right and L.x == 0 and L.w == 200 and L.pictureX == 204 and L.width == 224, "the picture at the right")
     L = FD.Lay({ width = 90, high = 32, picture = "still", side = "left", words = "above", power = true }, 1, "clear", L)
-    t:ok(L.side <= 36 and L.w >= 50, "a narrow one: the picture leaves the bars their room")
+    t:ok(L.side == L.high and L.w == 90, "a narrow one: its bars are as wide all the same")
     local a, b = FD.Says("full", false, true, true)
     t:ok(a == "ends" and b == "left", "the amount left, the percent right")
     a, b = FD.Says("full", false, false, true)
@@ -435,7 +435,9 @@ ns:Register("test", "click: every choice on the unit frames' page does what it s
         tick("show")
         t:ok(not UF.Shows("target"), "this frame: off")
         choose("width", 150)
-        t:near(PG.page.samples.target:GetWidth(), 150, 0.01, "Width: on the sample at once")
+        local L = PG.page.samples.target.draw.lay
+        t:near(L.width - L.taken, 150, 0.01, "Width: its bars', on the sample at once")
+        t:ok(L.taken > 40 and math.abs(PG.page.samples.target:GetWidth() - L.width) < 0.01, "and the picture beside them")
         choose("picture", "moving")
         local pic = PG.page.samples.target.draw.picture
         t:ok(pic and pic.shows == "moving" and pic.square and pic.ground:IsShown() and not pic.ring:IsShown(), "Picture, Moving: square on the sample")

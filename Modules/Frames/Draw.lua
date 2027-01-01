@@ -40,7 +40,7 @@ local NOTHING = {}
 -- 0 to 1, how much of it the bar has; Squeeze.lua). spec.high is health's height while somebody does.
 -- -> { x, w (the bars'), healthY, health, powerY, power (false: none), manaY, mana, comboY, combo, letters (how high the bar is that the words in
 --      health are made for: as low as it ever gets), lettersPower (the same for its power), castY, cast, nameY (false: in the bar), text (the words' room in the bar), high (all of it, without
---      the cast), room (the cast bar's, under it), side (the picture's size), pictureX }
+--      the cast), room (the cast bar's, under it), side (the picture's size), taken (that and what's between it and the bars), pictureX, width (all of it) }
 function FD.Lay(spec, k, between, out, edge, now)
     out, edge, now = out or {}, edge or 0, now or NOTHING
     local gap = ns.barParts.Gap(between, k, edge)
@@ -85,14 +85,14 @@ function FD.Lay(spec, k, between, out, edge, now)
     else out.castHigh = out.cast end
     y = y + edge
     out.high = y
-    out.gap, out.width, out.edge = gap, spec.width, edge
-    -- (A picture is as high as the frame, and never takes the half of a narrow one.)
-    out.side = math.floor(math.min(y, spec.width * 0.4) * k + 0.001) / k                  -- (whole pixels, as all of it: its ring is as wide on each side)
-    local has = spec.picture ~= "none"
-    local taken = has and out.side + FD.APART or 0
+    -- (26.53.280: the width is the bars', and stays that. A picture is as high as the frame and stands beside them: the frame is wider by it.
+    -- most: one that was smaller than that before stays so until you choose: Widths.lua.)
+    out.side = math.floor(math.min(y, spec.most or y) * k + 0.001) / k                  -- (whole pixels, as all of it: its ring is as wide on each side)
+    out.taken = spec.picture ~= "none" and out.side + FD.APART or 0
+    out.gap, out.width, out.edge = gap, spec.width + out.taken, edge
     out.right = spec.side == "right"
-    out.x, out.w = edge + (out.right and 0 or taken), spec.width - taken - 2 * edge
-    out.pictureX = out.right and spec.width - out.side or 0
+    out.x, out.w = edge + (out.right and 0 or out.taken), spec.width - 2 * edge
+    out.pictureX = out.right and out.width - out.side or 0
     out.pictureY = Q.Whole((y - out.side) / 2 + 0.001, k)           -- (half a pixel always goes the same way)
     return out
 end

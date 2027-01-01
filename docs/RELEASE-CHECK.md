@@ -27,7 +27,10 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.278; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.280; unchecked)
+- [ ] (26.53.280) Before the first `/reload` with this version take a picture of your unit frames, then `/reload`. **See:** every frame as large as it was and where it was, also those locked to another. In the diagnostics "widths, the bars' of the whole frame's" has each one's. **(unchecked)**
+- [ ] (26.53.280) `/flow hud`, Unit frames, You: click through Height, in Flow Edit Mode so the frame on your screen shows it. Then the same for your target. **See:** the bars stay as wide and where they are; your picture grows to the left, your target's to the right; what's locked under them stays, what's locked at the picture's side makes room. **(unchecked)**
+- [ ] (26.53.280) The same for your party with a picture, and for your target in a fight. **See:** each of the party still right under the one before, nothing off the screen; in the fight nothing changes until it ends, and no message about a blocked action. **(unchecked)**
 - [ ] (26.53.278) Prowling, a mob you look for in reach of your tag spell: hold Ctrl. **See:** "(mark only)" on Flow Top Bar and Flow Look's button at once, gone as you let go; with nothing held "(breaks stealth)". Press Ctrl + the key. **See:** it's your target with the mark, you're still in stealth, nothing cast. Press again, and let Ctrl go very quickly once. **See:** the same, the mark stays. **(unchecked)**
 - [ ] (26.53.278) The same with one out of reach, and with one whose nameplate isn't there yet. **See:** targeted and marked; if it only targets (another of its name had a mark), the next press marks. Then the key without Ctrl. **See:** it tags as before. **(unchecked)**
 - [ ] (26.53.278) In town, friendly nameplates off: click the eye beside a step to hand in, buy or train, and press Flow Look's key near them, then again. **See:** targeted, a star over their head, nothing cast, still there after the second press; no "(breaks stealth)" in stealth. Do the step. **See:** the eye goes off by itself. **(unchecked)**

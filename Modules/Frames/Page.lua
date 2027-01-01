@@ -84,7 +84,7 @@ local function samples()
             fill(h)
             local l, r = ns.auraArea.Room(h.areas)
             local own, many = h:GetWidth() * h.k, SM.Many(kind) > 1
-            local wide = own + (many and (l + r) * h.k + 10 or 90)
+            local wide = own + (many and (l + r) * h.k + 10 or 64)
             if i > 1 and across + wide > PG.W - 24 then break end
             row[#row + 1] = { h = h, from = across + (wide - own + (many and (l - r) * h.k or 0)) / 2 }
             across = across + wide
@@ -194,6 +194,7 @@ function PG.Tabs()
 end
 function PG.Fill()
     if not page then return end
+    ns.unitFrames.Carry()
     local lines, rows = page.lines, PG.Rows()
     lines:Begin()
     PG.Tabs()
