@@ -122,7 +122,7 @@ function LP.ChoiceWords(was, now)
         return now.profs and (was.profs and "you changed what professions mode raises" or "you turned professions mode on") or "you stopped professions mode"
     end
     if was.mode ~= now.mode then
-        return now.mode and (was.mode and "you changed what Focus does" or "you turned Focus on") or "Focus ended, or you turned it off"
+        return now.mode and (was.mode and "you changed what " .. ns.focusMode.NAME .. " does" or "you turned " .. ns.focusMode.NAME .. " on") or ns.focusMode.NAME .. " ended, or you turned it off"
     end
     if was.custom ~= now.custom then
         if (now.custom or "") == "" then return "you cleared your custom route" end

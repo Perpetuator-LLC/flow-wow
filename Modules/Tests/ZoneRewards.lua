@@ -265,7 +265,7 @@ ns:Register("test", "click: a zone's row in the Zones list says its upgrades; it
         ups = of({ quest(1), quest(2), quest(3) }, { [1] = { 3 }, [2] = { 4 }, [3] = { 2 } }) }
     local ticked
     with(N, "ZoneChoicesNow", function() return { { zone = 990002, name = "Zone", where = w } } end, function() with(ZR, "Look", function() return false end, function()
-        with(N, "SetZoneOn", function(z, on) ticked = z == 990002 and on end, function() with(N, "ZoneOn", function() return false end, function()
+        with(N, "SetZoneOn", function(z, on) ticked = z == 990002 and on end, function() with(N, "ZoneTicked", function() return false end, function()
             local row
             for _, it in ipairs(N.ZoneMenuItems()) do if it.zoneRow then row = it end end
             t:ok(row and row.text:find("3 upgrades", 1, true), "the row: " .. tostring(row and row.text))

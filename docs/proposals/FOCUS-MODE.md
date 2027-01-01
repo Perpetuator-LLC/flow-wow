@@ -14,8 +14,24 @@ something needs; over the travel (Flow's own costs) and 6 minutes a quest. Giver
 as they do for "suggested". The first zone needs five quests you can do now, while one has as many. A second zone is taken only
 when the first has fewer than six to do now, and only on the same continent.
 
+**The zone you're in first** (26.53.216). While it has something to do now, and five with what opens after another quest and the hand-ins, Flow leaves it only
+for a zone worth 1.5 times as much (`FK.Stays`, `FK.GAIN`). Arathi Highlands at 585 XP a minute, 4 quests now and 11 after them, had lost to
+Dustwallow Marsh at 684, twelve minutes away.
+
+**Or your own zones** (26.53.216). "Why can't I just tell it, I want to do Arathi Highlands, I want to do Stranglethorn Vale ... and it can just guide me
+through those." Tick them in the Flow menu, Zones: Flow works only through those, one at a time by the same rules (a second beside one with little, one of yours too).
+`FK.Order`: the zone you're in, while it has something for you; the one being worked; then the lowest level, which is the middle level of the quests you can do
+there now, and the most of them on a tie. None ticked: Flow picks.
+
+- A click adds or removes one. Flow chooses once, when you've stopped ticking and the menu is closed; the zone being worked goes on when it's still yours.
+- "Let Flow pick the zone" unticks them all and finishes the zone it's on. Unticking the one being worked by hand moves on.
+- A zone with nothing left for you, or only quests far below you, unticks itself: the Zones list's own "done for now" (`N.ZoneWork`, `N.SpentZones`), three
+  gatherings and ten seconds in a row. Chat says it once, its row says it, and it's offered again when there's a quest to take there or you've gained a level.
+- The ticks are Focus's own. The zones you ticked before aren't written while it's on, and count again when it's off.
+- The list's top line says who chooses and which zone is on now; that zone has its own sign, the ticks are yours.
+
 It stays there until nothing you can do is left (three gatherings and ten seconds in a row), or a minute with quests to take and no
-step for them. A level gained or a better zone never moves you. You can say "not this zone", stay in one, or choose from the list.
+step for them. A level gained or a better zone never moves you. You can say "not this zone", or tick your own.
 
 **Which quests.** `FK.Judge`, one rule a step:
 
@@ -53,7 +69,7 @@ the way. Errands that need each other are weighed as one. Urgent ones stay as th
 One leads at a time, the last you asked for. Ticking Focus stops professions mode, pauses Flow Plan and puts the custom route aside.
 Starting a plan or professions mode, or adding to your custom route, puts Focus aside; it goes on when that ends. The line under the
 Flow Tracker says which leads and what waits. Nothing of yours is written by Focus: zones, runs, ticks and custom route count
-again when it's off. (Ticking a zone by hand meanwhile changes yours, as always, and pins it in Focus.)
+again when it's off. (A zone ticked meanwhile is Focus's; until 26.53.216 it changed yours too, which would have left you with every zone you'd gone through.)
 
 Without Questie's quest data Focus says so and leaves the route alone.
 

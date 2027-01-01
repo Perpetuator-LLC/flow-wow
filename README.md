@@ -25,6 +25,7 @@ where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
 - **Only this quest is a custom route, and one menu for every quest** (26.53.214, not checked in game yet): right-click a quest or a step anywhere: Only this quest, Do this first, or Add to my custom route when you have one. "Only" turns everything custom route orange, and x back, under the Flow Tracker, brings back the route you had, an earlier custom route too.
+- **Tell Focus which zones you want** (26.53.216, not checked in game yet): tick two, three or more and Flow takes you through them one at a time, the one you're in first, then the lowest. A finished one unticks itself. The top of the zones menu says who is choosing and which zone is on now.
 - **Lock your frames together** (26.53.211, not checked in game yet): in Flow Edit Mode put a unit frame, Flow Buffs or Flow Cooldowns against another and it locks there. Move one and all that hangs from it goes along, with room kept for every buff and debuff. The party, the bosses and the pets are locked from the start.
 - **Right-click what you see to change it** (26.53.210, not checked in game yet): each option is on the thing it changes: the arrow, the Flow Tracker, the world map, Flow Top Bar, or a window's title bar or cog. Flow's page in the game's Options keeps what's global, and its search box finds the rest and opens it.
 - **The clock in the corner, the zone beside it** (26.53.208, not checked in game yet): on Flow Top Bar, whatever order you ticked its items in. Click the zone for the world map, again to close it.
@@ -838,10 +839,12 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   With your next step on another map, the world map's dotted line still leaves from you,
   through the gate, to the map's edge; "Show on map" for a step elsewhere says which zone it's in.
 - **Focus**: Flow picks what's worth doing. It weighs every zone at your level (XP, the way there, how close givers and mobs stand, what's
-  in your log there), works the best one until it's done and then the next, and says why each time. The route doesn't leave an
+  in your log there), works the best one until it's done and then the next, and says why each time. Or tick the zones you want in the
+  Flow menu's Zones (26.53.216): it takes you through those one at a time, the one you're in first, then the lowest level, and each unticks itself when
+  nothing is left there; "Let Flow pick the zone" unticks them all. The route doesn't leave an
   area while there's something to do in it. A quest far below you is skipped unless your class, a dungeon you ticked, an XP bonus, a
   profession or a quest at your level needs it; the step says which. Hand-ins and errands elsewhere are done when they're on the way.
-  Flow Quest Log says what's parked and why, and what nothing needs. Click its line for another zone, to stay in this one, or to turn it
+  Flow Quest Log says what's parked and why, and what nothing needs. Click its line for other zones or to turn it
   off; your own zones, runs and custom route are never changed. The Flow menu, Order; `/flow focusmode`.
 - **Flow Plan**: your route as a few stops, a place each, in the route's own order, with why each comes there and what isn't on it. Move a stop or a step, skip it, bring it back, undo:
   the route follows at once. On the left are the route's own ticks: which quests, Focus, the dungeons at your level and your zones, each saying how much there is for you; or type a part of
@@ -986,7 +989,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   levels, so you can pick the zone you're heading for (its quests come onto your route as you
   reach them; a picked zone stays in the list). A flight path to learn never waits behind your
   zones. Under a line: Quest in the zone you're in, Select all zones, Select no zones and Current
-  zone only. With "Finish selected zones" (Order) on, the route finishes one ticked zone at a time (the one you're in, else the
+  zone only. (With Focus on the ticks there are Focus's, and yours wait.) With "Finish selected zones" (Order) on, the route finishes one ticked zone at a time (the one you're in, else the
   one with the most of your quests to do for the way) and what you started before new quests elsewhere (26.53.126), and an unticked zone isn't left out:
   its quests come after your zones'. `/flow zones` (`all`, `none`, `here`, `on <zone>`,
   `off <zone>`, `first`). A ticked zone with nothing for you now says what's left ("done: 3 left, all far below you"; its tooltip names

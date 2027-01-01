@@ -98,7 +98,7 @@ function FP.SetKind(kind, on, name)
 end
 function FP.SetZone(zone, on, name)
     local N = ns.nav
-    local was = N.ZoneOn(zone) and true or false
+    local was = N.ZoneTicked(zone) and true or false
     if was == on then return end
     note(onOff(name, on), function() N.SetZoneOn(zone, was) end)
     N.SetZoneOn(zone, on)
@@ -183,7 +183,7 @@ function FP.ClearLines()
     ns.focus.ClearClick()
 end
 function FP.ToggleFocus()
-    note("Focus", function() ns.focusMode.Toggle() end)
+    note(ns.focusMode.NAME, function() ns.focusMode.Toggle() end)
     ns.focusMode.Toggle()
 end
 
@@ -438,7 +438,7 @@ function FP.Zones()
         if zone == nil or N.IsCity(zone) then return nil end
         local r = by[zone]
         if not r then
-            r = { zone = zone, name = N.ZoneNameOf(zone), n = 0, take = FP.ToTake(zone), on = N.ZoneOn(zone) and true or false }
+            r = { zone = zone, name = N.ZoneNameOf(zone), n = 0, take = FP.ToTake(zone), on = N.ZoneTicked(zone) and true or false }
             by[zone] = r
             out[#out + 1] = r
         end
@@ -447,6 +447,7 @@ function FP.Zones()
     for zone in pairs(started or NONE) do row(zone) end
     for _, z in ipairs(N.zoneSummary or NONE) do row(z.zone) end
     for zone in pairs(N.ZonesSel() or NONE) do row(zone) end
+    for zone in pairs(N.ZonesTicked() or NONE) do row(zone) end
     for zone, z in pairs(W and W.byUi or NONE) do if z.suggested then local r = row(zone) if r then r.suggested = true end end end
     for _, r in ipairs(out) do
         local z = started and started[r.zone]
@@ -467,7 +468,7 @@ end
 function FP.Leads()
     local F, D = ns.focus, ns.dungeons
     if ns.profFocus and ns.profFocus.On() then return "Professions mode is on: these ticks count again when you stop it." end
-    if ns.focusMode.Leads() then return "Focus is on: it picks the zones, and the new quests with them." end
+    if ns.focusMode.Leads() then return ns.focusMode.PickLine() .. ". New quests are taken there only." end
     if F.State() == "lines" then
         return F.idle and "Your custom route waits, so your usual route shows."
             or F.StateText() .. ". Quest kinds and zones wait. A dungeon or a quest you add joins it."

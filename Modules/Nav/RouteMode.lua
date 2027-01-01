@@ -10,7 +10,11 @@
 --     order = 10,                   -- the lowest that's on is the one asked
 --     on = fn() -> bool,            -- asked often: keep it cheap
 --     zones = fn() -> { [zone] = true },  runs = fn() -> a run record (D.WithRun's),
---     setZone = fn(zone, on),  setRun = fn(key, on),     -- you ticked one by hand: yours is changed already
+--     setRun = fn(key, on),         -- you ticked a run by hand: yours is changed already
+--     -- (26.53.216) A mode with zones of its own to tick: while it's on, every zone tick is one of these and yours aren't touched.
+--     picks = fn() -> { [zone] = any },  setZone = fn(zone, on),  setZones = fn({ [zone] = true }),
+--     doneZones = fn() -> { [zone] = true },  zoneLine = fn() -> who chooses the zone, in words,
+--     zoneMenu = fn() -> { top = entry, free = entry (in place of Select all and none), tip = a row's tooltip },
 --     filter = fn(steps) -> steps,  aside = fn() -> every step before the cut, words,
 --     asideBy = fn(words) -> who, how to undo it,         -- for Flow Quest Log, when the words are its own
 --     pick = fn(nav, step key or nil, toCustom) -> true: it took the pick (N:Select),

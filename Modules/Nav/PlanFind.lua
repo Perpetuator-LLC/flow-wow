@@ -69,7 +69,7 @@ function F.Zones()
     for _, r in ipairs(N.NotCities(W and W.every or {}, N.IsCity)) do
         if r.zone and not seen[r.zone] then
             seen[r.zone] = true
-            out[#out + 1] = { zone = r.zone, name = tostring(r.name), on = N.ZoneOn(r.zone), take = FP.ToTake(r.zone),
+            out[#out + 1] = { zone = r.zone, name = tostring(r.name), on = N.ZoneTicked(r.zone), take = FP.ToTake(r.zone),
                 words = r.min and r.max and string.format("levels %d to %d", r.min, r.max) or FP.ZoneWords(nil, FP.ToTake(r.zone)) }
         end
     end

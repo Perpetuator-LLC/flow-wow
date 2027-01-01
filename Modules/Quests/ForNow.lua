@@ -285,9 +285,10 @@ function FN.Now(rows, rest)
     local N, D, out = ns.nav, ns.dungeons, {}
     rows = rows or ns.questReview.Rows(rest)
     local level, by = UnitLevel("player"), nil
+    local function yours(zone) return N.ZoneOn(zone) or N.ZoneTicked(zone) end   -- (26.53.216: one Focus comes to later is yours too)
     for _, r in ipairs(rows) do
         local un = r.dungeon and D:Unpicked(r.id) or nil
-        local off = FN.ZonesOff(r.zones, N.ZoneOn)
+        local off = FN.ZonesOff(r.zones, yours)
         local w = FN.Why(r, { level = level, unpicked = un ~= nil and not un.reading, zonesOff = off })
         if w then
             by = by or ns.tidy.ByQuest(ns.tidy.HeldNow())

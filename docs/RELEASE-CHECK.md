@@ -27,8 +27,13 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.215; unchecked)
-- [ ] (26.53.215) With Focus on and a zone pinned in it, `/flow test a custom route`, then `/flow test that runs another`. **See:** 0 failed, and Focus is as it was, pinned zone too; what you had put first is still first. The same with "Only this quest" on. **(unchecked)**
+## 00. Landed last (0.35.1041 to 26.53.216; unchecked)
+- [ ] (26.53.216) Turn Focus on in a zone where you still have quests, open the Flow menu, Zones. **See:** "Flow is picking: <zone> now" on top, that zone first, gold with an arrow and not ticked, every row with its counts, "Let Flow pick the zone" lit and no "Select all zones". It's the zone you're in unless another is worth far more. **(unchecked)**
+- [ ] (26.53.216) There tick three zones, this one among them. **See:** all three stay ticked, the line says "Flow works through your 3 zones", the arrow doesn't move while the menu is open. Close it. **See:** the first step changes at most once, and the Focus line ends in "then 2 more zones". Do it again without the zone you're in. **See:** Flow starts at the one with the lowest quests. `/reload`. **See:** the same ticks. **(unchecked)**
+- [ ] (26.53.216) Tick a zone far below you as well, close the menu. **See:** within half a minute one line in chat says it's done for now and ticked no longer; its row says "done for now"; the arrow stays where it was. Finish a ticked zone. **See:** Flow names the next of yours and why; after the last, "No zone of yours is left, so Flow picks". **(unchecked)**
+- [ ] (26.53.216) Click "Let Flow pick the zone". **See:** nothing ticked, and you stay in the zone until it's done. Turn Focus off. **See:** the zones you had ticked before, no more and no fewer, and "Select all zones" and "Select no zones" back and working. **(unchecked)**
+- [ ] (26.53.216) Flow Plan with Focus on: tick and untick a zone there. **See:** the same ticks as in the Zones menu, and Undo takes one back. **(unchecked)**
+- [ ] (26.53.215) With Focus on and a zone ticked in it, `/flow test a custom route`, then `/flow test that runs another`. **See:** 0 failed, and Focus is as it was, ticked zone too; what you had put first is still first. The same with "Only this quest" on. **(unchecked)**
 - [ ] (26.53.214) On Most XP, right-click a quest's step in the Flow Router, "Only this quest". **See:** at once all orange: the Flow Tracker's title and bar ("Custom route: only ...   x back"), the arrow and its line, the map's path; "Custom route" is the order lit in the Flow Router and ticked in the Flow menu and Flow Plan; only that quest's steps. Press x back. **See:** Most XP, purple, the same step first as before. **(unchecked)**
 - [ ] (26.53.214) Right-click the same quest in the Flow Router, the Flow Tracker, on the map, on the arrow, in Flow Quest Log, Flow Quest Line and Flow Plan's search. **See:** the same entries in the same order: Open it, Only this quest, Do this first, Do its quest line first (if it has one), Show on the map, ... With a custom route on, the two in the middle read "Add ... to my custom route". A trainer's or a vendor's step: "Only go here". **(unchecked)**
 - [ ] (26.53.214) In that menu rest on Open it, then press and let go of Ctrl, then hold it and click. **See:** "Open in WoW's quest log" while it's held, the row lit and its tooltip right; the click opens the game's own quest log on that quest and closes the menu. "Show on the map" opens the map on the spot. In a fight each names your key instead. After a `/reload`, "Blocked actions" is empty. **(unchecked)**
@@ -915,7 +920,7 @@ master. Parts 1 to 4 are the ones that must pass.
   When it's done chat says so and names the next zone. Write down any step that took you away early.
 - [ ] (26.52.85) Open Flow Quest Log with Focus on. **See:** quests elsewhere read "parked: ..." with the reason, low ones nothing needs read "Could drop", a
   finished one never does. Open the card of a low quest that's on the route. **See:** "It's needed for ...".
-- [ ] (26.52.85) Click the Focus line. **See:** "Not <zone>: pick another", "Stay in ...", "Choose the zone yourself", "Turn Focus off"; each does what it says.
+- [ ] (26.52.85) Click the Focus line. **See:** "Not <zone>: pick another", "Choose the zones yourself", "Turn Focus off"; each does what it says.
 - [ ] (26.52.85) With Focus on add a step to your custom route. **See:** the custom route leads and the line says Focus waits. Clear it. **See:** Focus goes on.
   Turn Focus off. **See:** the zones you had ticked are ticked as before.
 - [ ] (26.52.85) After a while with it on, `/flow perf`. **See:** "Focus: weighing the zones" and "quest purposes" at a few ms a frame, no new hitch in "--- problems".

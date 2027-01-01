@@ -43,7 +43,7 @@ local function stand(o, fn)
         { ns, "Print", function(_, text) seen.said[#seen.said + 1] = tostring(text) end },
         { ns.perf, "Later", function(_, f) seen.later = f end },
         { N, "RequestCollect", function(why) seen.asked[#seen.asked + 1] = why end },
-        { N, "ZoneOn", function(z) return o.ticked[z] == true end },
+        { N, "ZoneOn", function(z) return o.ticked[z] == true end }, { N, "ZoneTicked", function(z) return o.later == z or o.ticked[z] == true end },
         { N, "Includes", function() return o.low == true end },
         { N, "ZoneNameOf", function(z) return NAMES[z] or "?" end },
         { ns.dungeons, "Unpicked", function(_, id) return id == GEM and not o.run and { name = "Test Halls", words = "not one of your runs" } or nil end },

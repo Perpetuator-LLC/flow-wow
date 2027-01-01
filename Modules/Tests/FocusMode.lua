@@ -30,7 +30,7 @@ ns:Register("test", "focus: two zones only when the first has little; skipped, e
     t:eq(names((FK.Pick({ mid, zone("B"), zone("Sea", { cont = 1, takeXP = 24000 }) }, { full = 2500 }))), "Mid B", "the next on the same continent beside it")
     t:eq(names((FK.Pick({ zone("A"), zone("B") }, { full = 2500 }))), "A", "one is enough")
     t:eq(names((FK.Pick({ zone("A"), zone("B") }, { full = 2500, skip = { A = "A" } }))), "B", "not that one")
-    t:eq(names((FK.Pick({ zone("A"), zone("B", { yards = 30000 }) }, { full = 2500, pin = "B" }))), "B", "pinned")
+    t:eq(names((FK.Pick({ zone("A"), zone("B", { yards = 30000 }) }, { full = 2500, picks = { B = "B" } }))), "B", "the one you ticked")
     local none = zone("None", { take = 0, after = 9, hand = 3, handXP = 99999 })
     t:eq(names((FK.Pick({ none, zone("B") }, { full = 2500 }))), "B", "nothing to do there now")
     t:eq(#FK.Pick({ none }, { full = 2500 }), 0, "none at all")
@@ -140,7 +140,7 @@ end)
 -- fn(state, said, nav) with a Focus of the test's own that may lead, and made-up choices of yours. Nothing is gathered
 -- or printed; everything is put back, also after an error.
 local KEPT = { "zonesOn", "dungeonRun", "selectedKey", "sorter", "baseSorter", "focus", "zonesFirst", "hidden" }
-local MODS = { "all", "how", "aside", "left", "kept", "of", "gen", "area", "split", "none", "wants", "choosing", "nothing", "noData", "ranked", "lookedAt", "loadedAt", "lookedLevel" }
+local MODS = { "all", "how", "aside", "left", "kept", "of", "gen", "area", "split", "none", "wants", "choosing", "nothing", "noData", "ranked", "lookedAt", "loadedAt", "lookedLevel", "waits", "batch", "ranOut", "asked", "full" }
 local function lead(fn)
     local N, nav = ns.nav, ns.db.nav
     local was, mods, said = {}, {}, {}
@@ -152,7 +152,7 @@ local function lead(fn)
     if ns.db.prof then ns.db.prof.focus = nil end
     nav.zonesOn, nav.sorter, nav.baseSorter, nav.focus, nav.selectedKey, nav.zonesFirst, nav.hidden = { [1413] = true }, "distance", "distance", {}, nil, false, {}
     N.selection, FM.testing, FM.noData, FM.wants, FM.choosing, FM.all = nil, true, nil, nil, nil, nil
-    FM.how, FM.aside, FM.left, FM.area, FM.split, FM.none = {}, {}, {}, nil, nil, {}
+    FM.how, FM.aside, FM.left, FM.waits, FM.area, FM.split, FM.none, FM.batch, FM.ranOut, FM.ranked = {}, {}, {}, {}, nil, nil, {}, nil, nil, nil
     local ok, err = pcall(function()
         with(N, "RequestCollect", function() end, function()
         with(ns.quests, "ZonesPicked", function() end, function()
@@ -188,21 +188,18 @@ ns:Register("test", "focus: its zones stand in for yours, and yours are never wr
     if not ns.db.focusMode.on then t:eq(FM.On(), false, "off unless you tick it") end
 end)
 
-ns:Register("test", "focus: skip, pin and turning it off", function(t)
+ns:Register("test", "focus: skip, one zone ticked, and turning it off", function(t)
     lead(function(s, said, nav)
         FM.Skip(1417)
         t:eq(s.skip[1417], "Arathi Highlands", "not again")
         t:ok(said.choose and said.choose[2] == 1417, "the next is looked for")
-        FM.Pin(1434, "Stranglethorn Vale")
-        t:eq(FM.Names(), "Stranglethorn Vale", "the one you said")
-        t:eq(s.pin, 1434, "until it's done")
-        FM.Pin(1417, "Arathi Highlands")
-        t:eq(s.skip[1417], nil, "picked by hand: no longer skipped")
+        FM.SetPick(1417, true, "Arathi Highlands")
+        t:eq(s.skip[1417], nil, "ticked by hand: no longer skipped")
         s.stuck = { [1417] = { level = FM.Level() }, [1434] = { level = FM.Level() - 1 } }
         t:eq(FM.Skips()[1417], "stuck", "nothing could be done there: not again at this level")
         t:eq(FM.Skips()[1434], nil, "a level later it may")
         FM.Leave(1417, "Arathi Highlands is done for now", "done")
-        t:eq(s.pin, nil, "the pin ends with the zone")
+        t:eq(s.pin, nil, "the tick ends with the zone")
         local n = s.n
         FM.Stop()
         t:eq(FM.On(), false, "off")
@@ -340,4 +337,196 @@ ns:Register("test", "focus: the row stands first under Order in the Flow menu, a
     local ok, lines = pcall(FM.Lines)
     t:ok(ok and type(lines) == "table" and #lines >= 1, tostring(lines))
     lead(function() local ok2, l = pcall(FM.Lines); t:ok(ok2 and #l > 2, tostring(l)) end)
+end)
+
+-------------------------------------------------------------------------------
+-- Several zones of yours, one at a time (26.53.216)
+-------------------------------------------------------------------------------
+ns:Register("test", "focus: your zones in order: where you are, the one being worked, then the lowest level, the most quests on a tie", function(t)
+    local list = { zone("Tanaris", { level = 44, take = 9 }), zone("Badlands", { level = 42, take = 8 }), zone("Vale", { level = 41, take = 4, log = 8 }),
+        zone("Arathi", { level = 41, take = 3, log = 1 }), zone("Empty", { take = 0 }), zone("HandIn", { take = 0, hand = 2 }) }
+    t:eq(names(FK.Order(list, {})), "Vale Arathi Badlands Tanaris HandIn Empty", "the lowest first, the biggest of two alike; nothing for you: last")
+    t:eq(names(FK.Order(list, { here = "Tanaris" })), "Tanaris Vale Arathi Badlands HandIn Empty", "the one you're in")
+    t:eq(names(FK.Order(list, { here = "Arathi", work = "Badlands" })), "Arathi Badlands Vale Tanaris HandIn Empty", "then the one being worked: finished before the next")
+    t:eq(names(FK.Order(list, { here = "Empty", work = "Empty" })), "Vale Arathi Badlands Tanaris HandIn Empty", "not one with nothing to do")
+    t:eq(list[1].name, "Tanaris", "the list it was given is as it was")
+    local picks = { Badlands = 1, Tanaris = 1, Empty = 1 }
+    t:eq(names((FK.Pick(list, { full = 2500, picks = picks }))), "Badlands", "only yours, one at a time")
+    t:eq(names((FK.Pick(list, { full = 2500, picks = { Arathi = 1, Tanaris = 1 } }))), "Arathi Tanaris", "a second only beside one with little, and one of yours")
+    t:eq(names((FK.Pick(list, { full = 2500, picks = { Arathi = 1 } }))), "Arathi", "never one you didn't tick")
+end)
+
+ns:Register("test", "focus: Flow sends you out of the zone you're in only for a clear gain", function(t)
+    -- (The player's numbers of 1 January: 585 XP a minute here, 684 twelve minutes away.)
+    local function arathi(o) local z = zone("Arathi", { take = 3, takeXP = 10000, log = 1, logXP = 2300, after = 11, afterXP = 28000, hand = 2, handXP = 6300, yards = 0, quests = 10 })
+        for k, v in pairs(o or {}) do z[k] = v end return z end
+    local marsh = zone("Marsh", { cont = 1, take = 8, takeXP = 32000, after = 8, afterXP = 23000, yards = 5000 })
+    t:eq(names((FK.Pick({ marsh, arathi() }, { full = 2500 }))), "Marsh", "from somewhere else: the better one")
+    t:eq(names((FK.Pick({ marsh, arathi() }, { full = 2500, here = "Arathi" }))), "Arathi", "you're there, and what opens after its quests counts")
+    t:eq(names((FK.Pick({ zone("Marsh", { cont = 1, takeXP = 90000 }), arathi() }, { full = 2500, here = "Arathi" }))), "Marsh", "a clear gain")
+    t:eq(names((FK.Pick({ marsh, arathi({ take = 1, log = 0, after = 1, hand = 0 }) }, { full = 2500, here = "Arathi" }))), "Marsh", "hardly anything left here")
+    t:eq(names((FK.Pick({ marsh, arathi({ take = 0, log = 0 }) }, { full = 2500, here = "Arathi" }))), "Marsh", "nothing to do here now")
+    t:eq(names((FK.Pick({ marsh, arathi() }, { full = 2500, here = "Arathi", skip = { Arathi = "Arathi" } }))), "Marsh", "one you said no to")
+end)
+
+local ARATHI, VALE, BADLANDS = 1417, 1434, 1418
+-- Nothing on the screen and nowhere in the world: where you are is said. fn()
+local function at(here, fn) with(FM, "Here", function() return here end, function() with(ns.menu, "IsUp", function() return false end, fn) end) end
+
+ns:Register("test", "focus: your ticks add and remove one zone each, your own zones aren't touched, and the route moves once", function(t)
+    lead(function(s, said, nav) at(ARATHI, function()
+        local N = ns.nav
+        t:ok(next(FM.Picks()) == nil and not N.ZoneTicked(ARATHI), "Flow picks: nothing is ticked, the zone it's on neither")
+        local n = s.n
+        N.SetZoneOn(VALE, true)
+        N.SetZoneOn(BADLANDS, true)
+        t:ok(N.ZoneTicked(VALE) and N.ZoneTicked(BADLANDS), "two ticked: the second leaves the first")
+        t:ok(s.n > n, "a choice of yours")
+        t:ok(nav.zonesOn[1413] and not nav.zonesOn[VALE], "the zones you ticked before are as they were")
+        t:eq(FM.Names(), "Arathi Highlands", "nothing moves while you tick")
+        local now = FM.batch.at
+        t:ok(FM.Settle(now + 0.5) and not said.choose, "just now: it waits")
+        with(ns.menu, "IsUp", function() return true end, function() t:ok(FM.Settle(now + 60) and not said.choose, "and while the menu is open") end)
+        t:ok(FM.Settle(now + 60) and said.choose, "then it chooses, once")
+        said.choose = nil
+        s.zones = { { zone = VALE, name = "Stranglethorn Vale", why = "made up", now = 9 } }
+        FM.Changed("a test")
+        t:eq(FM.Settle(now + 60), false, "and is done with it")
+        N.SetZoneOn(BADLANDS, false)
+        t:ok(N.ZoneTicked(VALE) and not N.ZoneTicked(BADLANDS), "unticked: only that one")
+        FM.batch = nil
+        N.SetZoneOn(BADLANDS, true); N.SetZoneOn(BADLANDS, false)
+        t:eq(FM.Settle(now + 60), false, "on and off again: nothing to choose")
+        t:eq(said.choose, nil, "nothing")
+        FM.LetFlow()
+        t:ok(next(FM.Picks()) == nil and s.pin == nil, "Flow picks again")
+        t:eq(FM.Settle(now + 60), false, "and finishes the zone it's on first")
+        FM.batch = nil
+        N.SetZoneOn(VALE, true); FM.batch = nil
+        N.SetZoneOn(VALE, false)
+        t:ok(FM.Settle(now + 60) and said.choose, "the zone it's on unticked by you: another")
+        -- A save of before, and a /reload right after a tick.
+        said.choose, s.pin = nil, BADLANDS
+        t:ok(FM.Picks()[BADLANDS] and next(FM.Picks(), BADLANDS) == nil, "one zone's number is a list of one")
+        t:ok(FM.Settle(now + 60) and said.choose, "the zone it's on isn't one of yours: it chooses")
+    end) end)
+end)
+
+ns:Register("test", "focus: choosing among your zones: the same one stays without a word, a new one is said with why", function(t)
+    lead(function(s, said) at(BADLANDS, function()
+        local function list() return { zone("Arathi Highlands", { zone = ARATHI, level = 41 }), zone("Stranglethorn Vale", { zone = VALE, level = 40 }), zone("Badlands", { zone = BADLANDS, take = 0 }) } end
+        s.pin = { [ARATHI] = "Arathi Highlands", [VALE] = "Stranglethorn Vale", [990009] = "Far Above You" }
+        FM.Take(list(), 2500, "your zones")
+        t:eq(FM.Names(), "Arathi Highlands", "the one it was on goes on, though another is lower")
+        t:eq(#said, 0, "nothing to say")
+        s.zones = {}
+        FM.Take(list(), 2500, "your zones")
+        t:eq(FM.Names(), "Stranglethorn Vale", "the lowest when none was being worked")
+        t:ok(#said == 1 and said[1]:find("Stranglethorn Vale", 1, true), "said once: " .. tostring(said[1]))
+        t:ok(FM.Title():find("then 2 more zones", 1, true), FM.Title())
+        t:ok(s.pin[990009], "one with nothing at your level doesn't stop it, and leaves by its own rule")
+    end) end)
+end)
+
+ns:Register("test", "focus: a zone with nothing left for you unticks itself, and comes back into the offer", function(t)
+    lead(function(s, said) at(ARATHI, function()
+        local W = ns.whereNext
+        with(W, "byUi", { [BADLANDS] = { take = 3, name = "Badlands" } }, function() with(FM, "TakesNew", function() return true end, function()
+            s.pin = { [ARATHI] = "Arathi Highlands", [VALE] = "Stranglethorn Vale", [BADLANDS] = "Badlands", [1446] = "Tanaris" }
+            FM.left, FM.waits = { [ARATHI] = 2 }, { [VALE] = 4 }
+            local left = {}
+            for _, z in ipairs(FM.Watched()) do left[z.name] = z.left end
+            t:eq(left["Arathi Highlands"], 2, "the one being worked: its steps")
+            t:eq(left["Stranglethorn Vale"], 1, "quests of yours wait there: it stays ticked")
+            t:eq(left["Badlands"], 1, "quests to take there: it stays ticked")
+            t:eq(left["Tanaris"], 0, "nothing there for you")
+            s.stuck = { [1446] = { level = FM.Level(), done = true } }
+            FM.Leave(1446, "Tanaris is done for now", "a zone done")
+            t:ok(not s.pin[1446] and s.pin[VALE] and s.pin[BADLANDS], "ticked no longer, the others are")
+            t:ok(#said == 1 and said[1]:find("Tanaris is done for now", 1, true), "one line: " .. tostring(said[1]))
+            t:ok(not said.choose and FM.Names() == "Arathi Highlands", "and the route stays where it is")
+            t:ok(FM.DoneZones()[1446], "its row says done for now")
+            W.byUi[1446] = { take = 1, name = "Tanaris" }
+            t:ok(not FM.DoneZones()[1446], "until something opens there")
+            FM.Leave(ARATHI, "Arathi Highlands is done for now", "a zone done")
+            t:ok(said.choose and said.choose[2] == ARATHI and not FM.ranOut, "the one being worked: on to the next of yours")
+            s.pin = { [ARATHI] = "Arathi Highlands" }
+            FM.Leave(ARATHI, "Arathi Highlands is done for now", "a zone done")
+            t:ok(s.pin == nil and FM.ranOut, "the last of them")
+            FM.Take({ zone("Badlands", { zone = BADLANDS }) }, 2500, "Arathi Highlands is done for now", ARATHI)
+            t:ok(said[#said]:find("so Flow picks: Badlands", 1, true), "Flow picks again, and says so: " .. tostring(said[#said]))
+        end) end)
+    end) end)
+end)
+
+ns:Register("test", "click: focus: the Zones menu says who picks, ticks your zones, marks the one of now, and has one row in place of Select all and none", function(t)
+    lead(function(s, _, nav) at(ARATHI, function()
+        local N, W = ns.nav, ns.whereNext
+        local where = { [ARATHI] = { name = "Arathi Highlands", quests = 5, take = 4, xp = 9000, min = 36, max = 40, class = 0, kinds = {} }, [VALE] = { name = "Stranglethorn Vale", quests = 9, take = 8, xp = 30000, min = 38, max = 43, class = 0, kinds = {} } }
+        with(W, "ByZone", function() return where end, function() with(W, "byUi", where, function() with(W, "EveryByZone", function() return {} end, function()
+        with(N, "zoneSummary", {}, function() with(ns.zoneRewards, "Look", function() return false end, function() with(N, "PlayerPos", function() return nil end, function()
+            local function menu()
+                local m = { rows = {} }
+                for _, it in ipairs(N.ZoneMenuItems()) do
+                    if it.whoPicks then m.top = it elseif it.letFlow then m.free = it elseif it.untick then m.untick = it
+                    elseif it.zoneRow then m.rows[#m.rows + 1] = it; m[it.text:match("Arathi") or it.text:match("Strangle") or "?"] = it
+                    elseif it.text and it.text:find("^Select") then m.select = (m.select or 0) + 1 end
+                end
+                return m
+            end
+            local m = menu()
+            t:eq(m.top and m.top.text, "Flow is picking: Arathi Highlands now", "the top line")
+            t:ok(m.free and m.free.checked and not m.select and not m.untick, "one row for Flow's own choice, lit; no Select all or none")
+            t:eq(ns.menu.SectionState(N.ZoneMenuItems()), "Flow picks", "the folded row says it too")
+            t:ok(m.rows[1] == m.Arathi and m.Arathi.text:find(N.NOW_SIGN, 1, true) == 1 and not m.Arathi.checked, "the zone of now: first, with its own sign, not a tick")
+            t:ok(m.Arathi.text:find("4 to pick up", 1, true), "its count stays: " .. m.Arathi.text)
+            t:ok(table.concat(m.Arathi.tipLines, "\n"):find("on this zone now", 1, true), "and its tooltip says it")
+            t:runs("a click on a zone", m.Strangle.func)
+            m.Strangle.refresh(m.Strangle); m.top.refresh(m.top); m.free.refresh(m.free)
+            t:ok(m.Strangle.checked and not m.free.checked, "ticked, and Flow's choice isn't lit")
+            t:ok(m.top.text:find("^Flow works in your zone: it starts"), "the top line: " .. m.top.text)
+            t:runs("a click on another", m.Arathi.func)
+            m.Arathi.refresh(m.Arathi); m.Strangle.refresh(m.Strangle); m.top.refresh(m.top)
+            t:ok(m.Arathi.checked and m.Strangle.checked, "both ticked")
+            t:eq(m.top.text, "Flow works through your 2 zones: Arathi Highlands now", "the top line")
+            t:runs("a second click", m.Strangle.func)
+            t:ok(s.pin[ARATHI] and not s.pin[VALE], "only that one is unticked")
+            t:runs("Let Flow pick the zone", m.free.func)
+            m.free.refresh(m.free)
+            t:ok(s.pin == nil and m.free.checked, "none ticked, and lit again")
+            t:ok(nav.zonesOn[1413] and not nav.zonesOn[VALE] and not nav.zonesOn[ARATHI], "the zones you ticked before: as they were")
+            -- Focus's own menu has the same list.
+            for _, it in ipairs(FM.ZoneItems()) do if it.zoneRow and it.text:find("Strangle") then t:runs("a click there", it.func) end end
+            t:ok(N.ZoneTicked(VALE) and menu().Strangle.checked, "ticked there, and seen in the Zones menu")
+            ns.commands.zones("none")
+            t:eq(s.pin, nil, "/flow zones none: Flow picks")
+            -- Off: as it always was.
+            s.on = nil
+            local pick = N.zonePick
+            m = menu()
+            t:ok(not m.top and not m.free and m.select == 2, "off: Select all and Select no zones, no line on top")
+            t:ok(pcall(m.Strangle.func) and nav.zonesOn[VALE] and nav.zonesOn[1413], "and a click ticks a zone of your own")
+            N.zonePick = pick
+        end) end) end) end) end) end)
+    end) end)
+end)
+
+ns:Register("test", "focus: the cut counts the quests that wait for their zone's turn", function(t)
+    lead(function(s)
+        local N, D = ns.nav, ns.dungeons
+        local function one(key, map, o)
+            local g = step(key, map, o)
+            g.points[1].cont, g.provider = 0, "questie"
+            return g
+        end
+        s.pin = { [ARATHI] = "Arathi Highlands", [BADLANDS] = "Badlands" }
+        with(ns.questPurpose, "For", function() return nil end, function() with(D, "Unpicked", function(_, id) return id == 24 or nil end, function()
+        with(ns.quests, "GoalIsBattleground", function() return false end, function() with(N, "PlayerPos", function() return { cont = 0, wx = 0, wy = 0, map = ARATHI } end, function()
+        with(N, "AwayCont", function() return nil end, function() with(N, "ZoneOf", function(map) return map end, function() with(FM, "Level", function() return 37 end, function()
+            FM.Filter({ one("20:1", ARATHI, { level = 36 }), one("21:1", BADLANDS, { level = 36 }), one("21:2", BADLANDS, { level = 36 }), one("22:done", BADLANDS, { level = 20, finished = true }),
+                one("23:1", BADLANDS, { level = 20 }), one("24:1", BADLANDS, { level = 36 }), one("25:1", BADLANDS, { level = 36, blockedBy = "needs a key" }) })
+        end) end) end) end) end) end) end)
+        t:eq(FM.waits[BADLANDS], 2, "one at your level, one to hand in; not one far below you, a dungeon's or one that's held")
+        t:ok(tostring(FM.Parked(21)):find("comes after Arathi Highlands", 1, true), tostring(FM.Parked(21)))
+    end)
 end)

@@ -1983,6 +1983,14 @@ function N.IsCity(zone) return zone ~= nil and ns:Get("walledMap", zone) ~= nil 
 -- (26.52.51) The zones that count as picked now: a route mode's (RouteMode.lua) while one is on, else
 -- yours. Every reader asks here; only what you pick by hand writes nav.zonesOn. nil: not picked yet.
 function N.ZonesSel() return ns.routeMode.Ask("zones") or ns.db.nav.zonesOn end
+-- (26.53.216) The zones you've ticked, for every list with a tick a zone: a route mode's own ticks while it has some (Focus works
+-- through them one at a time, so N.ZonesSel is only the one of now), else the ones that count. nil: not picked yet.
+function N.ZonesTicked() return ns.routeMode.Ask("picks") or N.ZonesSel() end
+function N.ZoneTicked(zone)
+    if N.IsCity(zone) then return true end
+    local sel = N.ZonesTicked()
+    return sel == nil or (sel[zone] and true or false)
+end
 -- Is this zone one of yours? (Not picked yet: every zone, as before. A city: always.)
 function N.ZoneOn(zone)
     if N.IsCity(zone) then return true end
@@ -2015,11 +2023,12 @@ local function zonesChanged(why)
 end
 function N.SetZoneOn(zone, on)
     if not zone then return end
-    -- (While a route mode is on, what you tick by hand is changed in both: yours, and the mode's.)
+    -- (A mode with zones of its own: those are what you see ticked, so only those change. Until 26.53.216 yours did too, and
+    -- were full of Focus's zones when it ended.)
     local mode = ns.routeMode.On()
+    if mode and mode.setZone then ns.routeMode.Ask("setZone", zone, on and true or false) return end
     if not ns.db.nav.zonesOn and not mode then ns.db.nav.zonesOn = N.SelectedZones() or {} end
     if ns.db.nav.zonesOn then ns.db.nav.zonesOn[zone] = on and true or nil end
-    if mode then ns.routeMode.Ask("setZone", zone, on and true or false) end
     N.zonePick = on and { zone = zone, at = GetTime() } or nil   -- (26.52.17: N.NotePicked)
     zonesChanged(on and "a zone picked" or "a zone left out")
 end
@@ -2206,12 +2215,14 @@ end
 -- its levels from there.
 -- work: N.ZoneWork's (26.51.21): a picked zone done for now is marked (c.done) and listed after the
 -- picked zones still being worked, before the suggested.
-function N.ZoneChoices(summary, where, selected, here, every, work)
+-- o (26.53.216, a route mode that works through your zones one at a time) = { now = { [zone] = true } the ones it's on, listed first,
+--   done = { [zone] = true } those that left by themselves, each listed while Flow knows it }
+function N.ZoneChoices(summary, where, selected, here, every, work, o)
     local byZone, out = {}, {}
     local function row(zone, name)
         local c = byZone[zone]
         if not c then
-            c = { zone = zone, name = name, on = selected == nil or selected[zone] == true, here = zone == here }
+            c = { zone = zone, name = name, on = selected == nil or (selected[zone] and true or false), here = zone == here, now = o and o.now[zone] or nil }
             byZone[zone] = c
             out[#out + 1] = c
         end
@@ -2223,18 +2234,21 @@ function N.ZoneChoices(summary, where, selected, here, every, work)
         c.where = w
         c.name = c.name or w.name
     end
-    for zone in pairs(selected or {}) do
+    local extra = {}
+    for _, set in ipairs({ selected or {}, o and o.now or {}, o and o.done or {} }) do for zone in pairs(set) do extra[zone] = true end end
+    for zone in pairs(extra) do
         local e = every and every[zone]
-        if byZone[zone] or e or (work and work[zone]) then   -- (26.52.81: a ticked zone is always listed, or it couldn't be unticked)
+        if byZone[zone] or e or (work and work[zone]) or (o and not o.done[zone]) then   -- (26.52.81: a ticked zone is always listed, or it couldn't be unticked)
             local c = row(zone, e and e.name or (N.ZoneNameOf and N.ZoneNameOf(zone)) or tostring(zone))
             c.every = e
         end
     end
     for _, c in ipairs(out) do
         local wk = c.on and work and work[c.zone]
-        c.done = (wk and wk.done) and true or nil
+        c.done = (o and o.done[c.zone] or (wk and wk.done)) and true or nil
+        c.unticks = o ~= nil or nil
     end
-    local function rank(c) return (c.on and (c.done and 2 or 1)) or ((c.where and c.where.suggested) and 3) or 4 end
+    local function rank(c) return (c.now and 0) or (c.on and (c.done and 2 or 1)) or ((c.where and c.where.suggested) and 3) or 4 end
     table.sort(out, function(a, b)
         local ra, rb = rank(a), rank(b)
         if ra ~= rb then return ra < rb end
@@ -2268,7 +2282,8 @@ function N.ZoneChoicesNow()
     local W = ns.whereNext
     local where = W and W.ByZone and W.ByZone() or {}
     local every = W and W.EveryByZone and W.EveryByZone() or {}
-    local list = N.NotCities(N.ZoneChoices(N.zoneSummary, where, N.ZonesSel(), here, every, N.zoneWork), N.IsCity)
+    local own = ns.routeMode.Ask("picks") and { now = N.ZonesSel() or {}, done = ns.routeMode.Ask("doneZones") or {} } or nil
+    local list = N.NotCities(N.ZoneChoices(N.zoneSummary, where, N.ZonesTicked(), here, every, N.zoneWork, own), N.IsCity)
     -- (0.35.744) Each row's own level range (the map's, MapZoneLevels.lua) and its continent.
     local ZL = ns.mapZoneLevels
     local mine = here and N.ContinentName(here)
@@ -2304,6 +2319,7 @@ end
 -- (they're the ones left at any level). Now: the zone's own range when Flow has it (c.range, as the
 -- map shows it), else the quests'; "12 left, none at your level now"; "here" and the continent (only
 -- when it isn't yours) at the end, short, so the row doesn't grow.
+N.NOW_SIGN = "|TInterface\\ChatFrame\\ChatFrameExpandArrow:12:12|t "   -- (before the zone a route mode is on now)
 function N.ZoneChoiceText(c)
     local w, r = c.where, c.route
     local e = (not (w or r)) and c.every or nil   -- (only its levels from every zone: nothing at yours)
@@ -2344,6 +2360,7 @@ function N.ZoneChoiceText(c)
     if w and not c.done then parts[#parts + 1] = ns.zoneRewards.RowWords(w.ups) end
     local text = tostring(c.name) .. ((lo and hi and lo <= hi) and (" " .. (lo == hi and tostring(lo) or (lo .. "-" .. hi))) or "")
     if #parts > 0 then text = text .. ": " .. table.concat(parts, ", ") end
+    if c.now then text = N.NOW_SIGN .. "|cffffd200" .. text .. " · now|r" end
     if c.here then text = text .. " · here" end
     if c.cont and c.myCont and c.cont ~= c.myCont then text = text .. " |cff999999· " .. c.cont .. "|r" end
     if w and w.suggested then text = text .. " |cffffd100- suggested|r" end
@@ -2356,9 +2373,12 @@ function N.ZoneChoiceTip(c)
     local lines = { tostring(c.name) .. (c.cont and (" (" .. c.cont .. ")") or "") }
     local w, r = c.where, c.route
     if c.range then lines[#lines + 1] = string.format("The zone: levels %d-%d", c.range[1], c.range[2]) end
+    if c.now then lines[#lines + 1] = "|cffffd200Flow is on this zone now.|r" end
     lines[#lines + 1] = c.zone and ns.finishZone.TipLine(c.zone) or nil
     if w and w.suggested then lines[#lines + 1] = "|cffffd100Suggested: " .. tostring(w.why) .. "|r" end
-    if c.done then
+    if c.done and c.unticks then
+        lines[#lines + 1] = "Done for now: nothing here you can do at your level, so it isn't ticked any more. Flow offers it again when something opens here."
+    elseif c.done then
         lines[#lines + 1] = "Done for now: nothing here you can do at your level, so it doesn't pull your route. It stays picked, and comes back by itself when there's a quest here for you."
     end
     -- (0.35.744) What "left" means: quests you haven't done there, at any level, none you can pick up now
@@ -2422,8 +2442,8 @@ function N.EveryZoneItems(rows, myCont, isOn, here)
             items[#items + 1] = { text = tostring(r.name) .. ":" .. levels .. (zone == here and " (you're here)" or ""), stay = true, every = zone,
                 checked = isOn(zone),
                 tip = string.format("%d quest%s you haven't done. Ticked: one of your zones.", r.quests or 0, (r.quests or 0) == 1 and "" or "s"),
-                func = function() N.SetZoneOn(zone, not N.ZoneOn(zone)) end,
-                refresh = function(it) it.checked = N.ZoneOn(zone) end }
+                func = function() N.SetZoneOn(zone, not N.ZoneTicked(zone)) end,
+                refresh = function(it) it.checked = N.ZoneTicked(zone) end }
         end
     end
     -- (0.35.814: "< Your zones" is the first row now, and every pop-out's: Menu.lua's back rows.)
@@ -2434,7 +2454,7 @@ local function everyMenu()
     local p = N:PlayerPos()
     local rows = W and W.every or {}
     if W and #rows == 0 then pcall(W.Scan, true, true) end
-    ns.menu:Open(N.EveryZoneItems(rows, p and p.cont, N.ZoneOn, p and N.ZoneOf(p.map)),
+    ns.menu:Open(N.EveryZoneItems(rows, p and p.cont, N.ZoneTicked, p and N.ZoneOf(p.map)),
         { home = { name = "Your zones", section = "Zones", build = function() return ns.menu:RouteItems() end } })
 end
 N._everyMenu = everyMenu   -- (tests)
@@ -2445,15 +2465,17 @@ function N.SelectZones(how)
         ns:Print(tostring(N.ZoneNameOf(here)) .. " is a city: cities aren't picked, so your zones stay as they are.")
         return false
     end
-    ns.db.nav.zonesOn = N.ZonesOnFor(how, choices, here)
-    local mode = ns.routeMode.On()
+    local mode, set = ns.routeMode.On(), N.ZonesOnFor(how, choices, here)
+    if mode and mode.setZones then ns.routeMode.Ask("setZones", set) return end
+    ns.db.nav.zonesOn = set
     if mode then ns:Print("Your own zones are changed. They count again when " .. tostring(mode.word) .. " ends" .. (mode.zones and ": until then its zones do." or ".")) end
     zonesChanged("zones: select " .. tostring(how))
 end
 function N.ZoneLines()
     local choices = N.ZoneChoicesNow()
     if #choices == 0 then return { "zones: none with quests for you yet" } end
-    local out = { string.format("your questing zones, [x] picked (%d quest steps left out of the route now%s):", N.zoneLeftOut or 0,
+    local who = ns.routeMode.Ask("zoneLine")
+    local out = { who and (who .. ". Zones, [x] yours:") or string.format("your questing zones, [x] picked (%d quest steps left out of the route now%s):", N.zoneLeftOut or 0,
         N.ZonesFirstOn() and "; finishing the picked zones first" or "") }
     -- (26.51.21) The zones being worked now, as the Flow Tracker says it.
     if N.ZonesFirstOn() and N.zoneNote then out[#out + 1] = "  now: " .. N.zoneNote end
@@ -2471,14 +2493,16 @@ ns.commands.zones = function(arg)
     arg = arg or ""
     local cmd, rest = arg:match("^(%S*)%s*(.-)$")
     cmd = (cmd or ""):lower()
+    -- (A route mode with zones of its own says what it does with them.)
+    local function say(words) ns:Print(ns.routeMode.Ask("zoneLine") or words) end
     if cmd == "all" then
         N.SelectZones("all")
-        ns:Print("every zone listed is picked")
+        say("every zone listed is picked")
         return
     end
     if cmd == "none" or cmd == "here" then
         if N.SelectZones(cmd) == false then return end
-        ns:Print(cmd == "none" and "no zone is picked: tick the ones you want (Flow Router, Route, Zones, or /flow zones on <zone>)"
+        say(cmd == "none" and "no zone is picked: tick the ones you want (Flow Router, Route, Zones, or /flow zones on <zone>)"
             or "only the zone you're in is picked")
         return
     end
@@ -2492,7 +2516,7 @@ ns.commands.zones = function(arg)
         local z = N.ZoneByName(N.ZoneChoicesNow(), rest) or N.ZoneByName(W and W.every, rest)   -- (any zone, at any level: 0.35.523)
         if not z then ns:Print("no zone with quests for you called \"" .. tostring(rest) .. "\" (/flow zones lists them)") return end
         N.SetZoneOn(z.zone, cmd == "on")
-        ns:Print(cmd == "off" and (z.name .. " is left out of your route: its quests stay in your log. /flow zones on " .. z.name .. " puts it back.")
+        say(cmd == "off" and (z.name .. " is left out of your route: its quests stay in your log. /flow zones on " .. z.name .. " puts it back.")
             or (z.name .. " is one of your zones: its quests are on your route"))
         return
     end
@@ -2513,10 +2537,8 @@ end
 function N.UntickSpent()
     local spent = N.SpentZones(N.ZonesSel(), N.zoneWork)
     if #spent == 0 then return 0 end
-    local mode = ns.routeMode.On()
     for _, z in ipairs(spent) do
         if ns.db.nav.zonesOn then ns.db.nav.zonesOn[z.zone] = nil end
-        if mode then ns.routeMode.Ask("setZone", z.zone, false) end   -- (as N.SetZoneOn: in both)
     end
     zonesChanged(#spent .. " zones done for now unticked")
     return #spent
@@ -2553,17 +2575,18 @@ function N.ZoneMenuItems()
     local items = {}
     local first = N.ZonesFirstOn()
     local choices, here = N.ZoneChoicesNow()
-    local spent = N.UntickItem()
-    if spent then items[1] = spent end
+    -- (26.53.216) A route mode with zones of its own: who chooses stands on top, and its zones untick themselves.
+    local own = ns.routeMode.Ask("zoneMenu")
+    items[1] = own and own.top or N.UntickItem()
     pcall(ns.zoneRewards.Look)   -- (26.53.197: you look at the zones: what their quests give is brought up to date)
     -- (0.35.789) No cities here: they aren't picked (N.IsCity). A grey line under the zones says what a
     -- city gives you instead, for anyone looking for the Undercity.
     for _, c in ipairs(choices) do
-        local it = { text = N.ZoneChoiceText(c), stay = true, checked = N.ZoneOn(c.zone), zoneRow = true,
-            tip = first and "Ticked: new quests from it are on your route, once what you started is done. Unticked: none are. The quests you started there count either way: the route finishes one zone at a time."
+        local it = { text = N.ZoneChoiceText(c), stay = true, checked = N.ZoneTicked(c.zone), zoneRow = true,
+            tip = own and own.tip or first and "Ticked: new quests from it are on your route, once what you started is done. Unticked: none are. The quests you started there count either way: the route finishes one zone at a time."
                 or "Ticked: you quest here, and its quests are on your route. Unticked: left out (quests in your log stay there).",
-            func = function() N.SetZoneOn(c.zone, not N.ZoneOn(c.zone)) end,
-            refresh = function(row) row.checked, row.text = N.ZoneOn(c.zone), N.ZoneChoiceText(c) end }
+            func = function() N.SetZoneOn(c.zone, not N.ZoneTicked(c.zone)) end,
+            refresh = function(row) row.checked, row.text = N.ZoneTicked(c.zone), N.ZoneChoiceText(c) end }
         -- (Its tooltip is made when it's asked for: with Ctrl held or not, and with what has been read by then.)
         items[#items + 1] = setmetatable(it, { __index = function(_, key)
             if key ~= "tipLines" then return nil end
@@ -2582,16 +2605,19 @@ function N.ZoneMenuItems()
         tipLines = { "Every zone, by continent", "Every zone with quests you haven't done, whatever their levels, under its continent. Pick one you're heading for, even above you." },
         func = function() C_Timer.After(0.05, everyMenu) end }
     items[#items + 1] = { rule = true }
-    if here and not N.ZoneOn(here) then
+    if here and not N.ZoneTicked(here) then
         items[#items + 1] = { text = "Quest in the zone you're in (" .. N.ZoneNameOf(here) .. ")", stay = true,
             func = function() N.SetZoneOn(here, true) end,
             tip = "Adds the zone you're in to your zones: its quests come onto your route." }
     end
     -- ("Select all zones", not "Select all": Route includes has a Select all
     -- of its own, and no entry may be in the Flow menu twice.)
-    items[#items + 1] = { text = "Select all zones", stay = true, func = function() N.SelectZones("all") end }
-    items[#items + 1] = { text = "Select no zones", stay = true, func = function() N.SelectZones("none") end,
-        tip = "Untick every zone, then tick the ones you want." }
+    if own then items[#items + 1] = own.free
+    else
+        items[#items + 1] = { text = "Select all zones", stay = true, func = function() N.SelectZones("all") end }
+        items[#items + 1] = { text = "Select no zones", stay = true, func = function() N.SelectZones("none") end,
+            tip = "Untick every zone, then tick the ones you want." }
+    end
     if not N.IsCity(here) then   -- (0.35.789: in a city it would leave you no zones)
         items[#items + 1] = { text = here and ("Current zone only (" .. N.ZoneNameOf(here) .. ")") or "Current zone only", stay = true,
             func = function() N.SelectZones("here") end }

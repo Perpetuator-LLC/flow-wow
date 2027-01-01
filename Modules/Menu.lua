@@ -183,6 +183,7 @@ local function boxOf(r)
 end
 
 function Menu:Close() if frame then frame:Hide() end end
+function Menu.IsUp() return frame ~= nil and frame:IsShown() and true or false end
 -- Pure: an entry's words without colour codes.
 function Menu.Plain(text)
     local s = tostring(text or ""):gsub("|c%x%x%x%x%x%x%x%x", "")

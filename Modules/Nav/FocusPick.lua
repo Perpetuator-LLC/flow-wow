@@ -9,6 +9,7 @@
 --   minutes  the way there (Flow's own travel costs), FK.QUEST_MIN a quest, FK.HAND_MIN a hand-in
 -- Givers close together, mobs close together and quests for a group count as they do for "suggested" (WhereNext.lua).
 -- It's asked only when there's no zone, when one is done, or when you say so: a better one never moves you.
+-- Which comes first of the zones you ticked yourself is FK.Order, and where you stand comes first in both (26.53.216).
 -------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -22,6 +23,7 @@ FK.AFTER = 0.5       -- a quest that waits for another counts as this much of on
 FK.NEED = 2          -- a quest something needs (your class, a run you ticked...) is worth this many
 FK.LEAST = 5         -- quests a zone needs that you can do now, while there's one with as many (as many as W.SUGGEST_MIN)
 FK.FEW = 6           -- a zone with fewer than this to do now gets a second one beside it
+FK.GAIN = 1.5        -- another zone must be worth this many times the one you're in before Flow sends you there
 FK.NO_WAY = 60000    -- yards a zone no way is known to counts as (PlanStops.lua's PS.NO_WAY)
 
 -------------------------------------------------------------------------------
@@ -56,8 +58,41 @@ end
 -- and its later quests were only a promise: a focus that's over in ten minutes is another trip.)
 FK.BARS = { { least = FK.LEAST }, { least = FK.LEAST, later = true }, { least = 1 } }
 
+-- Pure: is there anything in a zone for you now: a quest to take or do, or one to hand in?
+function FK.Pays(z) return (z.take or 0) + (z.log or 0) + (z.hand or 0) > 0 end
+-- Pure: the zones you ticked, in the order Flow takes you through them (26.53.216: "it just starts at the lowest levels, whatever the
+-- biggest group of the lowest level quests are, and takes me through them all").
+--   1. the one you're in;  2. the one being worked: it's finished before the next;
+--   3. the lowest level (z.level: the middle of its quests you can do now), the most quests to do now when two are level.
+-- One with nothing for you now comes after all of those. o = { here = zone, work = zone }; either may be nil
+function FK.Order(list, o)
+    local out = {}
+    for i, z in ipairs(list or {}) do out[i] = z end
+    local function rank(z)
+        if not FK.Pays(z) then return 4 end
+        return z.zone == o.here and 1 or z.zone == o.work and 2 or 3
+    end
+    local function now(z) return (z.take or 0) + (z.log or 0) end
+    table.sort(out, function(a, b)
+        local ra, rb = rank(a), rank(b)
+        if ra ~= rb then return ra < rb end
+        local la, lb = a.level or math.huge, b.level or math.huge
+        if la ~= lb then return la < lb end
+        if now(a) ~= now(b) then return now(a) > now(b) end
+        return tostring(a.name) < tostring(b.name)
+    end)
+    return out
+end
+-- Pure: does Flow keep you in the zone you're in rather than send you to `best`? While it has something to do now and a fair
+-- amount with what opens after it, only a clear gain is worth the trip. (Arathi Highlands at 585 XP a minute, 4 quests now and
+-- 11 after them, lost to Dustwallow Marsh at 684, twelve minutes away.)
+function FK.Stays(here, best, skip)
+    return here ~= nil and best ~= nil and FK.Can(here, 1, skip) and FK.Can(here, FK.LEAST, skip, true) and best.rate < here.rate * FK.GAIN
+end
+
 -- Pure: the zones in order, the best first (z.rate and z.of set on each), and the ones to work: one, or two when the
--- first has little to do and the second is on the same continent. o = { full, skip, pin }
+-- first has little to do and the second is on the same continent.
+-- o = { full, skip, here = the zone you're in, picks = { [zone] = any } yours (nil: Flow picks), work = the one being worked }
 -- -> { zone picked first, second or nil }, ranked
 function FK.Pick(list, o)
     local ranked = {}
@@ -69,14 +104,22 @@ function FK.Pick(list, o)
         if a.rate ~= b.rate then return a.rate > b.rate end
         return tostring(a.name) < tostring(b.name)
     end)
-    local out = {}
-    for _, z in ipairs(ranked) do if o.pin and z.zone == o.pin then out[1] = z end end
+    local out, from, skip = {}, ranked, o.skip
+    if o.picks then   -- (yours: only those, in their own order)
+        from, skip = {}, nil
+        for _, z in ipairs(ranked) do if o.picks[z.zone] then from[#from + 1] = z end end
+        from = FK.Order(from, o)
+        out[1] = from[1]
+    end
     for _, bar in ipairs(FK.BARS) do
-        for _, z in ipairs(ranked) do if not out[1] and FK.Can(z, bar.least, o.skip, bar.later) then out[1] = z end end
+        for _, z in ipairs(from) do if not out[1] and FK.Can(z, bar.least, skip, bar.later) then out[1] = z end end
+    end
+    if not o.picks then
+        for _, z in ipairs(ranked) do if z.zone == o.here and FK.Stays(z, out[1], skip) then out[1] = z break end end
     end
     if out[1] and out[1].of.now < FK.FEW then
-        for _, z in ipairs(ranked) do
-            if not out[2] and z ~= out[1] and z.cont ~= nil and z.cont == out[1].cont and FK.Can(z, FK.LEAST, o.skip, true) then out[2] = z end
+        for _, z in ipairs(from) do
+            if not out[2] and z ~= out[1] and z.cont ~= nil and z.cont == out[1].cont and FK.Can(z, FK.LEAST, skip, true) then out[2] = z end
         end
     end
     return out, ranked

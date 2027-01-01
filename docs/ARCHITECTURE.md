@@ -874,7 +874,9 @@ any, `RM.Lead()` and `RM.Said()` say nothing for it, so there is one bar and one
 `Modules/Nav/RouteMode.lua` (`ns.routeMode`, 26.52.51), registry kind `routeMode`: "Only this quest" and Focus (below). (Flow Plan was one until 26.53.132.) A mode never writes your zones
 (`nav.zonesOn`), dungeon runs (`nav.dungeonRun`), custom route (`nav.focus`) or order: readers ask `N.ZonesSel()`, `D.RunRec()`,
 `F.Active()` and `X:Mode()`, which give the mode's answer while one is on (`RM.On()`), and yours otherwise. (A step put first by a click goes first within the mode, which goes on: `F.State()` is `"first"` then too, 26.52.101.) So there is nothing to put
-back, whatever ends it. **Read those four, never the saved fields.** `N:Collect` cuts with the mode's `filter` where a custom route
+back, whatever ends it. **Read those four, never the saved fields.** A list with a tick a
+zone asks `N.ZonesTicked()` / `N.ZoneTicked(zone)` and ticks by `N.SetZoneOn`: a mode with zones of its own (`picks`, `setZone`, `setZones`, `zoneMenu`; 26.53.216) answers
+there, and `nav.zonesOn` isn't written meanwhile. `N.ZonesSel()` stays what the route goes by now. `N:Collect` cuts with the mode's `filter` where a custom route
 would; an answer that fails is logged and yours is used. While self-tests run no mode is on, unless a test asks for it.
 Professions mode is older and goes in front of any of them but `only`, for which it waits. The last one you asked for leads: ticking
 Focus stops professions mode and puts the custom route aside; starting one of those puts Focus aside until it ends.
@@ -912,7 +914,11 @@ quest just before (`Menu.ModifyMenu`, read only) and no quest was taken, handed 
   answer, `QP.Say(id, level)` is the words. What follows what is read once a session, `QP.SLICE_MS` a frame (`QP.ready`). **The one place that says
   whether a low quest is needed**: Focus, Flow Quest Log and WhyHere.lua ask it.
 - `Modules/Nav/FocusPick.lua` (`ns.focusPick`) is the arithmetic, all pure: `FK.Pick` the zones, `FK.Judge` a quest step, `FK.Split` the rule about
-  leaving (`FK.BREAKS` lists what may), `FK.Area` which zone you're in, `FK.Done` when a zone is done.
+  leaving (`FK.BREAKS` lists what may), `FK.Area` which zone you're in, `FK.Done` when a zone is done. `FK.Order` is the order of the zones the
+  player ticked, `FK.Stays` keeps them where they are unless another zone is a clear gain (`FK.GAIN`).
+- The player's ticks under Focus (26.53.216) are `ns.db.focusMode.pin`, read only through `FM.Picks()`. `FM.SetPick`, `FM.SetPicks` and `FM.LetFlow` change
+  them; `FM.Settle` chooses once, after the last click with the menu closed. `FM.Watched` is what `FM.Tick` asks "done?" of: the zones worked, and the
+  ticked ones that wait, by `N.ZoneWork` and `N.SpentZones` on the counts `FM.Filter` made (`FM.waits`).
 - `Modules/Nav/FocusMode.lua` (`ns.focusMode`, saved per character in `ns.db.focusMode`) is the route mode. `FM.Filter` cuts, on copies: a source's own
   step is never changed. `FM.Tick` (every 2 s) follows the area and asks whether a zone is done; `FM.Choose` weighs the zones under `N.Sliced`.
   `FM.Lines` is the diagnostics' "focus" section.

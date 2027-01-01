@@ -1,5 +1,17 @@
 # Changelog
 
+## 26.53.216
+
+Not checked in game yet:
+
+- **Tick several zones with Focus on, and Flow takes you through them one at a time.** In the Flow menu, Zones, a click adds or removes one zone and leaves the others; before, it unticked all but one. The zone you're in comes first, then the one it's on already, then the one with the lowest quests, the most of them when two are alike. None ticked: Flow picks, as it did.
+- **The zones menu says who is choosing.** With Focus on, its top line reads "Flow is picking: Arathi Highlands now" or "Flow works through your 3 zones: Arathi Highlands now". The zone it's on is gold, with an arrow before it; the ticks are yours. "Let Flow pick the zone" stands in place of "Select all zones" and "Select no zones". The counts on each row stay. With Focus off the menu is as it was.
+- **Your route moves once.** Tick as many zones as you like: Flow chooses when you close the menu, and doesn't move if the zone it's on is still one of yours, unless you ticked the one you're standing in.
+- **A zone with nothing left for you unticks itself**, or one whose quests are all far below you. Chat says it in a line, its row says "done for now", and it's offered again when something opens there. After the last of yours Flow picks again.
+- **Flow no longer sends you off for a small gain.** While the zone you're in has something to do and a fair amount after it, another has to be worth half as much again before Flow picks it.
+- **The zones you had ticked before Focus stay exactly as they are** and are back when you turn it off. Until now each tick with Focus on changed those too.
+- Click the Focus line: "Choose the zones yourself" opens that same list. "Stay in this zone" is gone: tick that one zone.
+
 ## 26.53.215
 
 - Flow's self-tests no longer touch Focus: your zones, your pinned one and what you had put first are put aside while they run, and back after. One of them failed only when Focus was on ("the same custom route"): your custom route was never lost, and the check covers "Only this quest" too now.
