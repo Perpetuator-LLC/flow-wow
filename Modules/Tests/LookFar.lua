@@ -355,6 +355,5 @@ ns:Register("test", "click: which mark goes on one that's too far, in Flow Look'
             t:ok(not tick.checked and d.farGroup == nil, "and off")
         end)
     end)
-    local sec = ns:Get("settingsSection", "look")
-    t:ok(sec and sec.home == "look" and S.HOMES.look, "with Flow Look's other settings")
+    t:ok(ns:Get("settingsSection", "look") == nil and S.HOMES.look, "in Flow Look's own menu, not on Flow's page")
 end)

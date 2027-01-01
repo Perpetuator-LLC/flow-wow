@@ -28,7 +28,7 @@ ns:Register("test", "settings: every setting has a window or a reason to be gene
     t:eq(S.Home({ label = "x", window = { "tracker", "arrow" } }), "tracker", "several windows: the first is its home")
     t:eq(S.Home({ label = "Self button beside Flow's icon", general = "it is" }), nil, "a reason given on the tick keeps it general")
     t:eq(S.General({ label = "Show Questie's tracker" }), nil, "a tick with a window isn't general")
-    t:ok(S.General({ label = "The Flow key skins a looted corpse" }) ~= nil, "a far-reaching tick says why it stays")
+    t:ok(S.General({ label = "Short item tooltips (hold Ctrl for everything)" }) ~= nil, "a far-reaching tick says why it stays")
 end)
 
 -- Runs fn with one of Flow's own functions stood in for, and puts it back whatever happens.
@@ -55,7 +55,7 @@ ns:Register("test", "settings: what isn't on Flow's page is in the menu of the t
     local lost, menus = {}, {}
     for _, def in ipairs(S.extraChecks) do
         local home = S.Home(def)
-        if home and S.HOMES[home] and not S.HOMES[home].onPage then
+        if home and S.HOMES[home] then
             if not menus[home] then
                 menus[home] = {}
                 for _, it in ipairs(S.HomeRows(home)) do
@@ -70,7 +70,7 @@ ns:Register("test", "settings: what isn't on Flow's page is in the menu of the t
     end
     t:eq(#lost, 0, "a setting with no row in its thing's menu: " .. table.concat(lost, "; "))
     for key, h in pairs(S.HOMES) do
-        t:ok(h.onPage or type(h.where) == "string", key .. ": says how you get to its menu (where)")
+        t:ok(type(h.where) == "string" or h.hud and ns:Get("editPane", h.hud) ~= nil, key .. ": says how you get to its menu (where), or its tab of Flow HUD")
     end
 end)
 
@@ -206,7 +206,7 @@ ns:Register("test", "click: the path's look on the world map: how strong it is a
     end)
 end)
 
-ns:Register("test", "click: a window's menu opens Flow Settings at its own settings", function(t)
+ns:Register("test", "click: a window's cog asks for that window's own settings", function(t)
     local S = ns.settings
     local def = { label = "Show Questie's tracker", get = function() return true end, set = function() end }
     local tick, open
@@ -216,20 +216,8 @@ ns:Register("test", "click: a window's menu opens Flow Settings at its own setti
     end
     t:ok(tick ~= nil, "a tick whose home is the window is in its menu, without naming the window itself")
     t:eq(open, nil, "its settings are all in its menu: no way to Flow's page (26.53.210)")
-    for key, h in pairs(S.HOMES) do
-        if h.onPage then
-            open = nil
-            for _, it in ipairs(S.WindowRows({}, key, "")) do if it.openFor == key then open = it end end
-            t:ok(open ~= nil and open.text:find(h.title, 1, true) ~= nil, key .. ", still on the page: the way there")
-            local asked
-            if open then with(S, "OpenFor", function(_, w) asked = w return true end, open.func) end
-            t:eq(asked, key, "click: Flow Settings opens at " .. h.title .. "'s part")
-        end
-    end
     t:ok(S.HomeOfTitle("Flow Banker") == "banker", "a view's title finds its home (its title bar gets the cog)")
     t:eq(S.HomeOfTitle("Flow Copy"), nil, "a view with no settings of its own: no cog")
-    local homes = S.HomesInUse()
-    t:ok(#homes >= 8, "several windows hold settings now (" .. #homes .. ")")
     -- The cog on a title bar, clicked as a click would.
     local f = CreateFrame("Frame")
     local bar = ns.theme:TitleBar(f, "Flow Banker")
@@ -240,63 +228,122 @@ ns:Register("test", "click: a window's menu opens Flow Settings at its own setti
         S.OpenFor = function(_, w) asked = w return true end
         local ok = pcall(bar.settingsCog:GetScript("OnClick"), bar.settingsCog)
         S.OpenFor = old
-        t:ok(ok and asked == "banker", "click: the cog opens Flow Settings at Flow Banker's part")
+        t:ok(ok and asked == "banker", "click: the cog asks for Flow Banker's settings")
     end
     f:Hide()
 end)
 
--- (26.51.6) A cog opens the game's Options at Flow's "On their windows" sub-page, scrolled to that window's
--- part and the part glowing: "Flow Router's cog opens the Flow Router settings", not the general page.
--- S.Open (Flow's own) is stood in for, so a test never opens the game's Options; the rest is the real code.
-ns:Register("test", "click: a title bar's cog opens Flow Settings at that window's part, scrolled and lit", function(t)
+-- (26.53.226) The buttons, cooldowns, buffs, unit frames and nameplates: a tab each of Flow HUD, and off Flow's page.
+local HUD = { "buttons", "cooldowns", "buffs", "unitframes", "plates" }
+ns:Register("test", "settings: what has a tab of Flow HUD isn't on Flow's page, but for what switches it on", function(t)
     local S = ns.settings
-    if InCombatLockdown() then t:ok(true, "(in a fight: Options don't open; runs again out of one)") return end
+    local hud, n = {}, 0
+    for _, key in ipairs(HUD) do
+        hud[key] = true
+        t:ok((S.HOMES[key] or {}).hud ~= nil, key .. ": its home is a tab")
+    end
+    for _, filing in ipairs({ "use", "subject" }) do
+        local has = {}
+        for _, r in ipairs(S._Build(filing).searchRows) do has[r.label] = true end
+        for _, def in ipairs(S.extraChecks) do
+            if hud[S.Home(def)] then
+                n = n + 1
+                t:eq(has[S.Plain(def.label)] or has[def.label] or false, S.Shows(def), def.label .. " (" .. filing .. "): on the page only under What Flow shows")
+            end
+        end
+        for _, d in ipairs(ns.keyRules.OWN) do t:ok(not has[d.label], d.label .. ": under Key rules, not on the page") end
+        t:ok(not has["Show Flow Buffs"] and not has["Show the cooldown row"], filing .. ": nor the rows of their menus")
+    end
+    t:ok(n > 80, n .. " looked at")
+    for _, label in ipairs({ "Cooldowns", "List my buffs and their time left", "Flow Unit Frames", "Flow's own slim nameplates" }) do
+        t:ok(S.SHOWS[label], label .. ": can be switched on where you look for what Flow shows")
+    end
+    S._Build()
+end)
+
+ns:Register("test", "settings: a tab's line and the tick it stands for are one setting", function(t)
+    local S = ns.settings
+    local by = {}
+    for _, def in ipairs(S.extraChecks) do by[def.label] = def end
+    for key, same in pairs(S.HUD_SAME) do
+        local rows = {}
+        for _, it in ipairs(S.HomeRows(key)) do if it.same then rows[it.same] = it end end
+        for line, label in pairs(same) do
+            if label then
+                t:ok(by[label] ~= nil and S.Home(by[label]) == key, label .. ": a tick, and its home is " .. key)
+                t:ok(rows[label] ~= nil, line .. ": a line of that tab (renamed? S.HUD_SAME names them by key)")
+                if by[label] and rows[label] then t:eq(rows[label].checked, by[label].get() and true or false, label .. ": both say the same") end
+            end
+        end
+    end
+    local on, pick = false, "a"
+    local rows = S.LineRows({ { head = "Words" }, { label = "Two", options = { { "a", "A" }, { "b", "B" } }, get = function() return pick end, set = function(v) pick = v end },
+        { label = "Hide", ticks = { { key = "x", label = "X", get = function() return on end, set = function(v) on = v end }, { key = "show", label = "Sample", get = function() return on end, set = function() end } } } },
+        { x = "The long words for X", show = false })
+    t:ok(#rows == 3 and rows[1].checked and not rows[2].checked and rows[1].choice == "Two", "a line of choices: a round mark each, the one in use lit")
+    t:ok(rows[3].text == "Hide: X" and rows[3].same == "The long words for X", "a tick with its line's name; what only changes the sample is left out")
+    rows[2].func(); rows[3].func()
+    t:ok(pick == "b" and on, "each does what the tab's does")
+end)
+
+ns:Register("test", "click: what the search finds in Flow HUD, and a cog, open it there", function(t)
+    local S, B, V = ns.settings, ns.buttons, ns.buttonsView
+    local key, at, job
+    local function ask(...)
+        local args = { ... }
+        key, at, job = nil, nil, nil
+        with(ns.editPanes, "Show", function(k, a) key, at = k, a return true end, function()
+            with(V, "SetOptions", function(j) job = j end, function() t:ok(S.OpenMenu(unpack(args)) == true, tostring(args[1]) .. " opens") end)
+        end)
+    end
+    for _, home in ipairs(HUD) do
+        ask(home)
+        t:eq(key, S.HOMES[home].hud, home .. ": at its tab")
+    end
+    with(ns.editPanes, "Show", function(k) key = k end, function() S:OpenFor("buffs") end)
+    t:eq(key, "buffs", "and so does what asks for its settings (a cog, its menu)")
+    ask("buttons", "Key rules", "Start auto attack at the pull")
+    t:eq(at, "keys", "a rule for the keys: the tab Key rules")
+    ask("buttons", "All buttons", "The same buttons on every character")
+    t:eq(at, "all", "what holds for all of them: All buttons")
+    with(B, "Count", function() return 3 end, function()
+        ask("buttons", "When a button shows", "Button 3 always shows")
+        t:eq(at, 3, "when button 3 shows: button 3")
+        ask("buttons", "When a button shows", "Button 4 always shows")
+        t:eq(at, 3, "one you don't have: the last you do")
+        local heal = ns:Get("buttonJob", "heal")
+        with(B, "Has", function(b, j) return b == 2 and j == "heal" end, function() ask("buttons", heal.name, "Tune heals from your own fights") end)
+        t:ok(at == 2 and job == "heal", "a job's: the button that has it, with its options open")
+        with(B, "Has", function() return false end, function() ask("buttons", heal.name, "Tune heals from your own fights") end)
+        t:ok(at == "all" and job == nil, "a job on no button: All buttons")
+    end)
+    -- Found from the page, with the words of where it is.
+    local function find(words, label)
+        for _, e in ipairs(S.ElsewhereFind(S.Elsewhere(), S.SearchWords(words), {})) do if e.label == label then return e end end
+    end
+    local e = find("auto attack", "Start auto attack at the pull")
+    t:eq(e and S.WhereText(e.home, e.section), "Flow HUD, Buttons: Key rules", "the search finds a rule for the keys and says where")
+    e = find("threat badge", "Threat: A badge instead")
+    t:eq(e and S.WhereText(e.home, e.section), "Flow HUD, Nameplates", "a tick of the nameplates, by its old words too")
+    t:ok(find("icon size", "Icon size") ~= nil and find("heal yourself", "Heal yourself: hold") ~= nil, "and the lines of choices")
+    -- The way in from the page itself.
+    local page = S._Build("use")
+    t:ok(page.hudButton ~= nil, "Flow HUD... stands with the keys")
+    with(ns.editPanes, "Show", function(k) key = k end, function() key = nil; page.hudButton:GetScript("OnClick")(page.hudButton) end)
+    t:eq(key, "buttons", "a click opens it at Buttons")
+    S._Build()
+end)
+
+ns:Register("test", "settings: a page scrolls to a part as soon as the game has laid it out", function(t)
+    local S = ns.settings
     t:eq(S.ScrollFor(-340), 330, "a part at y -340 comes to the top with a scroll of 330")
     t:eq(S.ScrollFor(5), 0, "a part at the very top needs no scroll")
     t:ok(not S.ScrolledTo(0, 330, 0), "a page not laid out yet (range 0) hasn't scrolled: try again")
     t:ok(S.ScrolledTo(330, 330, 900), "there")
     t:ok(S.ScrolledTo(200, 330, 200), "a part in the last screenful: the end of the page is as far as it goes")
-    ns.db.settings = ns.db.settings or {}
-    local keep = ns.db.settings.cogLast
-    local oldOpen = S.Open
-    for _, w in ipairs({ { "buttons", "Flow Buttons" }, { "unitframes", "Flow Unit Frames" } }) do   -- (the ones still on the page)
-        local key, title = w[1], w[2]
-        local f = CreateFrame("Frame")
-        local bar = ns.theme:TitleBar(f, title)
-        t:ok(bar.settingsCog ~= nil and bar.settingsHome == key, title .. "'s title bar has the cog, for its home " .. key)
-        if bar.settingsCog then
-            local asked
-            S.Open = function(_, section) asked = section S.lastOpen = { section = section, sub = true, how = "test", ok = true } return true end
-            local ok, err = pcall(bar.settingsCog:GetScript("OnClick"), bar.settingsCog)
-            S.Open = oldOpen
-            t:ok(ok, title .. ": the click runs (" .. tostring(err) .. ")")
-            t:eq(asked, S.COG_PAGE, title .. ": asks the game for the \"On their windows\" sub-page")
-            local rec = ns.db.settings.cogLast or {}
-            t:eq(rec.window, key, title .. ": the click is recorded for the diagnostics, by its home")
-            t:ok(rec.top ~= nil, title .. ": the page shown has its part (" .. tostring(rec.shown) .. ")")
-            local page = S.CogPage()
-            if page and rec.top then
-                t:eq(page.homeTop[key], rec.top, title .. ": the part asked for is its own, on the page shown")
-                t:ok(page.homeGlow and page.homeGlow:IsShown() and page.homeGlowKey == key, title .. ": its part glows")
-                local _, _, _, _, gy = page.homeGlow:GetPoint(1)
-                t:near(gy or 0, rec.top + 4, 0.01, title .. ": the glow lies over its part")   -- (the game keeps points as floats)
-                t:eq(rec.want, S.ScrollFor(rec.top), title .. ": the scroll asked for brings its part to the top")
-                local range = page.scroll:GetVerticalScrollRange() or 0
-                t:near(page.scroll:GetVerticalScroll() or 0, math.min(rec.want, range), 1,
-                    title .. ": scrolled to it as far as the page lets it now (range " .. range .. ")")
-                page.homeGlow:Hide()
-            end
-        end
-        f:Hide()
-    end
-    S.Open = oldOpen
-    ns.db.settings.cogLast = keep
-    t:eq(S.HomeOfTitle("Flow Copy"), nil, "a window with no settings of its own has no cog")
-    local lines = S.CogLines()
-    t:ok(#lines >= 2 and lines[1]:find("OpenToCategory", 1, true) ~= nil, "the diagnostics say what this client has and the last cog")
 end)
 
-ns:Register("test", "taint: a cog opens the game's Options without touching the game's own", function(t)
+ns:Register("test", "taint: Flow Settings opens the game's Options without touching the game's own", function(t)
     local function secure(tbl, name)
         if not issecurevariable then return true end
         if tbl then return tbl[name] == nil or (issecurevariable(tbl, name) and true or false) end

@@ -148,7 +148,7 @@ ns:Register("test", "click: right-click a cooldown face opens Flow Cooldowns' op
         pick(nil, "Show the cooldown row", function() return CD.On() == on end, "and back")
         local asked
         with(ns.settings, "OpenFor", function(_, w) asked = w return true end, function()
-            pick(nil, "Open Flow Settings for Flow Cooldowns", function() return asked == "cooldowns" end, "Flow Settings opens at Flow Cooldowns' part")
+            pick(nil, "Open in Flow HUD", function() return asked == "cooldowns" end, "Flow HUD opens at its tab")
         end)
         local entered, selected = false, nil
         with(ns, "buttonEdit", { active = false, Enter = function() entered = true end }, function()
@@ -185,13 +185,12 @@ ns:Register("test", "click: in Flow Edit Mode a right-click on the cooldowns' or
     end
 end)
 
-ns:Register("test", "cooldowns: the menu, Flow Edit Mode's pane and Flow Settings draw one list of rows", function(t)
+ns:Register("test", "cooldowns: the menu and its tab of Flow HUD draw one list of rows", function(t)
     local CD, P = ns.cooldowns, ns.editPanes
-    local pane, section = ns:Get("editPane", "cooldowns"), ns:Get("settingsSection", "cooldowns")
-    t:ok(section and section.home == "cooldowns" and ns.settings.HOMES.cooldowns ~= nil, "Flow Settings has a part for it")
+    local pane = ns:Get("editPane", "cooldowns")
+    t:eq(ns.settings.HOMES.cooldowns.hud, "cooldowns", "its settings are that tab")
     with(CD, "MenuRows", function() return { { text = "the one list" } } end, function()
-        t:eq(pane.rows()[1].text, "the one list", "Flow Edit Mode's pane")
-        t:eq(section.build()[1].text, "the one list", "Flow Settings")
+        t:eq(pane.rows()[1].text, "the one list", "the tab")
     end)
     local runs = P.PaneRows(CD.MenuRows(), pane.name)
     local of = {}

@@ -1,18 +1,16 @@
 -------------------------------------------------------------------------------
 -- Flow - Rotation/KeyRules.lua
 -- (26.53.219) The rules for what your keys cast, whichever button they press: the tab Key rules on Flow HUD's page Buttons
--- (ButtonsView.lua). They stood only on Flow's page in the game's Options.
+-- (ButtonsView.lua), and nowhere else (until 26.53.226 on Flow's page in the game's Options).
 --
--- Most are ticks added with ns.settings:AddCheck in the file that does the work, and come here by themselves: those whose reason to be
--- general says so (SettingsHomes.lua: "what your keys cast"), or that say window = "buttons", part = "keys". The rest, which Flow Settings
--- drew itself, are R.OWN below, each with the same saved choice.
+-- Most are ticks added with ns.settings:AddCheck in the file that does the work, and come here by themselves: those that say
+-- window = "buttons", part = "keys". The rest are R.OWN below.
 -------------------------------------------------------------------------------
 
 local _, ns = ...
 local R = {}
 ns.keyRules = R
 
-R.WHY = "what your keys cast"
 -- The headings: a tick goes by the group it was added to, and what's in none of these under the last.
 R.PARTS = { { key = "key", head = "In and around fights" }, { key = "group", head = "In a group" }, { key = "world", head = "Out in the world" } }
 function R.PartOf(def) return (def.group == "key" or def.group == "group") and def.group or "world" end
@@ -65,16 +63,7 @@ R.OWN = {
 }
 
 -- The ticks added elsewhere that are rules for the keys, in the order they were added.
-function R.Checks()
-    local S, out = ns.settings, {}
-    local own = {}
-    for _, d in ipairs(S.PartChecks("buttons", "keys")) do own[d] = true end
-    for _, d in ipairs(S.extraChecks) do
-        local why = S.General(d)
-        if own[d] or d.get and d.set and type(why) == "string" and why:sub(1, #R.WHY) == R.WHY then out[#out + 1] = d end
-    end
-    return out
-end
+function R.Checks() return ns.settings.PartChecks("buttons", "keys") end
 -- All of them as lines of choices (ns.ui.ChoiceLines).
 function R.Rows()
     local class = select(2, UnitClass("player"))

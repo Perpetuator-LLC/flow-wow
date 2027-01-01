@@ -9220,10 +9220,10 @@ ns:Register("test", "settings: options are grouped by when you use them; WoW's o
             end
             return false
         end
-        for _, label in ipairs({ "Flow buttons on WoW's windows", "Shift + easy key heals you", "Show the Flow Tracker", "Show the route on the world map" }) do
+        for _, label in ipairs({ "Flow buttons on WoW's windows", "Flow Unit Frames", "Show the Flow Tracker", "Show the route on the world map" }) do
             t:ok(has(label), "the page has \"" .. label .. "\"")
         end
-        for _, label in ipairs({ "Path moves along the route", "Show WoW's quest tracker", "Turn in finished quests for you" }) do
+        for _, label in ipairs({ "Path moves along the route", "Show WoW's quest tracker", "Turn in finished quests for you", "Shift + easy key heals you", "Button 2 always shows" }) do
             t:ok(not has(label), "on its own thing, not here (26.53.210): \"" .. label .. "\"")
         end
     end)
@@ -9264,7 +9264,7 @@ ns:Register("test", "settings: filed by subject, the other way to read the page"
     t:eq(S.PlaceOf({ group = "route", topic = "travel.map" }, "use"), "route", "and the group by use")
     settingsPage(t, "subject", function()
         local heads = table.concat(S:Headings(), " | ")
-        t:ok(heads:find("General and Appearance | Travel and Questing | Combat and Class | Buffs and Recovery | Gear and Loot | Bags, Vendors and Bank | Professions and Crafting | Party and Dungeons | Advanced and Diagnostics", 1, true) ~= nil,
+        t:ok(heads:find("General and Appearance | Combat and Class | Gear and Loot | Professions and Crafting | Party and Dungeons | Advanced and Diagnostics", 1, true) ~= nil,
             "headings by subject: " .. heads)
         local wow, last = heads:find("Suggested WoW settings", 1, true), heads:find("Advanced and Diagnostics", 1, true)
         t:ok(wow and last and wow > last, "WoW's own settings come last, under their own heading")
@@ -9274,10 +9274,10 @@ ns:Register("test", "settings: filed by subject, the other way to read the page"
             end
             return false
         end
-        for _, label in ipairs({ "Leave junk behind when looting", "Shift + easy key heals you", "Show the Flow Tracker", "Minimap frame" }) do
+        for _, label in ipairs({ "Leave junk behind when looting", "Show the Flow Tracker", "Minimap frame" }) do
             t:ok(has(label), "the page has \"" .. label .. "\"")
         end
-        for _, label in ipairs({ "Path moves along the route", "Show WoW's quest tracker", "Turn in finished quests for you" }) do
+        for _, label in ipairs({ "Path moves along the route", "Show WoW's quest tracker", "Turn in finished quests for you", "Shift + easy key heals you", "Button 2 always shows" }) do
             t:ok(not has(label), "on its own thing, not here (26.53.210): \"" .. label .. "\"")
         end
         -- The search works on this page too, with the topics' words.
@@ -9325,7 +9325,7 @@ end)
 
 ns:Register("test", "settings: sub-pages under Flow in Options > AddOns, one per topic and the suggested settings", function(t)
     local S = ns.settings
-    t:eq(#S.SUBPAGES, #S.TOPICS + 2, "one sub-page for each topic of the by-subject list, On their windows and the suggested settings")
+    t:eq(#S.SUBPAGES, #S.TOPICS + 1, "one sub-page for each topic of the by-subject list and the suggested settings")
     local seen = {}
     for _, def in ipairs(S.SUBPAGES) do
         t:ok(not seen[def.id], "sub-page " .. tostring(def.id) .. " listed once")
@@ -9347,16 +9347,14 @@ ns:Register("test", "settings: sub-pages under Flow in Options > AddOns, one per
             t:ok(f.search == nil, def.id .. ": no search box of its own (the main page searches them all)")
             t:eq(f.keyValue ~= nil, def.id == "general", def.id .. ": the keys stand on General and Appearance only")
             t:eq(f.suggestTop ~= nil, def.id == "suggest", def.id .. ": the suggested WoW settings stand on their own page only")
-            t:eq(next(f.homeTop or {}) ~= nil, def.id == "windows", def.id .. ": the ticks on their windows stand on On their windows only")
         end
     end
-    -- (0.35.1048) Pure: a topic whose ticks have all gone to their windows has nothing; On their windows always has.
+    -- (0.35.1048) Pure: a topic whose ticks have all gone to their windows has nothing.
     local auctions = { id = "auctions", topic = "auctions", keys = { auctions = true } }
     local homed = { label = "x", topic = "auctions", window = "auctions" }
     local stays = { label = "y", topic = "auctions", general = "far-reaching" }
     t:eq(S.SubpageHas(auctions, { homed }), false, "every tick of the topic on its window: not listed")
     t:eq(S.SubpageHas(auctions, { homed, stays }), true, "one that stays in Flow Settings: listed")
-    t:eq(S.SubpageHas({ id = "windows", windows = true, keys = {} }, {}), true, "On their windows: while something still waits there")
     main = S._Build()
     t:ok(main and main.keyValue ~= nil and main.search ~= nil, "the main page keeps the keys and the search")
     t:eq(_G.FlowSettings, main, "and the global name stays the main page's")

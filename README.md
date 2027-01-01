@@ -13,7 +13,7 @@ your route, judges your gear, sorts your bags, plans your professions and learns
 play. It started with the paladin and the druid, read from the game, and is built so other classes can
 be added without changing existing code. The other seven classes have first guesses (levelling spec and
 stat weights, trainer spells, and a rotation that stays off until you turn on "A first rotation for your
-class" in Flow Settings, Easy keys), each marked "not checked in game yet".
+class" in Flow HUD, Buttons, Key rules), each marked "not checked in game yet".
 
 Flow for WoW is a separate project from Flow Engine.
 
@@ -548,7 +548,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   it, and comes back at a fight, when you leave a city or inn, when something else is due, or when you press
   its key. A buff of yours that's off out in the world, and a quest's item where you use it, keep it up for as long as they're due (26.53.41,
   not checked in game yet). Every press of buttons 2 to 4 keeps the button 7 seconds from that press. Each of buttons 2 to 4 has one choice on its
-  tab in Flow Buttons and in Flow Settings, On your screen: hide with nothing to do (as it comes), stay while something is due, or
+  tab in Flow HUD, Buttons: hide with nothing to do (as it comes), stay while something is due, or
   always show
   (`Modules/Rotation/ButtonsStay.lua`). The diagnostics say after every fight whether food was offered, on
   which press, or why not ("rest after a fight", `Modules/Rotation/RestWhy.lua`).
@@ -595,7 +595,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   highest priority on the easiest press; button 1's key holds the first for the fight, for every class
   (from the class's own list where its first rotation is off). The one to press next is ringed in orange:
   a damage over time still on the target steps aside. Warlocks and hunters can have button 1's key send
-  the pet as the cast starts (a macro of the game's, off until ticked). All three in Flow Settings, Easy keys.
+  the pet as the cast starts (a macro of the game's, off until ticked). All three in Flow HUD, Buttons, with Fight.
 - **A third and fourth button**: where they sit: a row under the target button (the self button beside
   them), a column, beside the target button, two pairs, or free (dragged in edit mode). Like the first two, the key
   casts the first of its jobs' steps and Shift, Ctrl, Alt and Ctrl + Shift with it the next ones, shown
@@ -1583,7 +1583,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   enemy; heals, buffs and cures on a friendly player you target) and for **your group** (their
   buffs, cast straight on whoever is missing one). With your fishing pole on, the self button
   casts and reels in wherever you face water, and Flow's key puts your weapon back, whatever
-  you have targeted (Flow Settings, Easy keys, turns it round). With an enemy in sight, it
+  you have targeted (Flow HUD, Buttons, Key rules, turns it round). With an enemy in sight, it
   suggests your hiding spell before food or drink when eating doesn't undo it (Shadowmeld,
   Stealth); a druid's Prowl isn't, since eating takes you out of Cat Form. Flow learns from the
   game whether eating kept you hidden (`/flow hideeat`).
@@ -1626,7 +1626,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   Hammer of Wrath starts to work. Your debuffs stay as they are; the threat line has a tick of its own.
   Friends, other players, the people of a town and pets have the same look with only what fits them (26.53.188, not checked in game yet): health by class or green, heals on their way and shields, a red name for a player you can fight,
   a level and a name alone for the people of a town until they're hurt. "Enemies only" gives all of those the game's own back; whether friends have nameplates at all is the game's setting, which Flow leaves alone.
-  Try them in `/flow frames`; `/flow plates on|off|everyone|enemies`, or Flow Settings, On your screen.
+  Try them in `/flow frames`; `/flow plates on|off|everyone|enemies`, or Flow HUD, Nameplates.
 - **How many you have**: every item's tooltip says how many you have, split between your bags
   and your bank.
 - **Your buffs on a player's tooltip**: hover a friendly player and see, for each buff you give
@@ -1791,7 +1791,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
 - **Flow HUD** (26.53.219, not checked in game yet): the one window for your buttons, cooldowns, buffs, unit frames and nameplates, a tab each.
   The buttons' set-up is as it was. Cooldowns and Buffs have a sample now, and the rules for what your keys cast are under Buttons, Key rules.
   `/flow hud`, with a tab's name after it if you like; your target's right-click menu has the nameplates.
-- **Flow Unit Frames** (0.35.980; off until you switch them on: Flow Settings, On your screen, or `/flow frames on`): Flow's own
+- **Flow Unit Frames** (0.35.980; off until you switch them on: Flow HUD, Unit frames, or `/flow frames on`): Flow's own
   frames for you, your target, your focus, their targets, your pet and your party. (26.53.174) Each has a full or a slim look, its width and height, a picture at the left or right, the name over the bars or in them, power, a cast bar, and two areas,
   debuffs and buffs: off, above, below, left or right, four sizes, how many, and all, yours or what your class can remove. (26.53.175) Your raid too, in groups of five, and on party and raid the buffs you give: there, missing (red) or not known (a question mark). (26.53.176) Bosses, and your party's pets if you tick them; Copy from makes one frame like another; the level on or off for each. `/flow frames`, the page Unit frames, has a sample of each and its choices; All is what they share with the nameplates. Move and size them in edit mode (right-click a Flow button, Edit buttons: drag,
   mouse wheel). The game's own player and target frames go while they're on (0.35.993); untick "Hide the game's own player and target frames" (or `/flow frames game show`) to keep them, or
@@ -1819,7 +1819,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   grows, your debuffs (with your buffs or apart after them, and how many), sort by time left, and (26.52.107) "Collapse
   always-on buffs": forms, tracking and auras as plain icons at the bottom, under the timed ones. (26.52.111) "Icons across"
   (left, center, right) and "Icons up and down" (top, middle, bottom of their room) say where the icons stand. The same options stand in
-  Flow Settings, On their windows, Flow Buffs. Changes show at once, in a fight too. (26.52.18) Point at a buff for the
+  Flow HUD, Buffs. Changes show at once, in a fight too. (26.52.18) Point at a buff for the
   game's own tooltip: what it does, its type and the time left; so do the buffs and debuffs on Flow Unit Frames.
   (26.53.207) While it's on, the game's own buffs are hidden, and its debuffs while Flow Buffs or your own frame shows them (untick "Hide the game's own
   buffs" or "... debuffs" in its menu); a debuff you get in a fight is drawn by the game in Flow Buffs' look, since it tells add-ons nothing of it then.
@@ -1838,11 +1838,11 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   character you're on. Settings, learned trails and NPC places are shared by all of them.
 - **Every option is on the thing it changes** (26.53.210, not checked in game yet): right-click the arrow, the Flow Tracker's title,
   Flow Top Bar, the Flow button on the world map (the minimap's are in its menu), Flow's bar on a quest window, or any Flow window's title bar (its cog
-  opens the same). How the route is planned is in the Flow menu, "How it's planned".
-- **Options > AddOns > Flow**, and under it a sub-page for each subject, On their windows and Suggested WoW settings
+  opens the same). How the route is planned is in the Flow menu, "How it's planned". Your buttons and what your keys cast, cooldowns, buffs, unit frames and
+  nameplates are in Flow HUD (`/flow hud`, 26.53.226).
+- **Options > AddOns > Flow**, and under it a sub-page for each subject and for Suggested WoW settings
   (0.35.1046; `/flow settings gear` opens one): what's global, grouped by when you use it
-  (or, picked at the top of the page, filed by subject). "What Flow shows" has what's on your screen at all. The buttons, buffs, cooldowns
-  and unit frames still have theirs here too. The search box finds every option: one that's somewhere else says where, and a click opens it. Kept apart, Flow's suggested WoW
+  (or, picked at the top of the page, filed by subject). "What Flow shows" has what's on your screen at all. The search box finds every option: one that's somewhere else says where, and a click opens it. Kept apart, Flow's suggested WoW
   settings (auto loot, nameplates, target of target, camera zoom, the camera staying where you
   put it, the low-health warning, health and mana numbers on your and your target's frames,
   the Interact key reaching objects, timestamps...) with a "Use

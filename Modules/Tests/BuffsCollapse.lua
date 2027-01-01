@@ -180,13 +180,10 @@ ns:Register("test", "click: \"Collapse always-on buffs\" turns forms and trackin
         end)
         end)
     end)
-    -- The same tick in Flow Settings' part and in Flow Edit Mode's options.
+    -- The same tick on its tab of Flow HUD.
     local function has(list) for _, it in ipairs(list or {}) do if it.key == "collapse" then return it.func ~= nil and not it.menuOnly end end return false end
     local pane = ns:Get("editPane", "buffs")
-    t:ok(pane and has(pane.rows()), "it stands in Flow Edit Mode's Flow Buffs too")
-    for _, s in ipairs(ns.menu.SettingsSections()) do
-        if s.home == "buffs" then t:ok(has(s.build()), "and in Flow Settings, Flow Buffs") end
-    end
+    t:ok(pane and has(pane.rows()), "it stands on Flow HUD's tab Buffs too")
     S.buffStripLook, S.buffStripWeapon = wasLook, wasWeapon
     if wasPlace then
         for k in pairs(wasPlace) do wasPlace[k] = nil end

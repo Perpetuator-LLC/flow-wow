@@ -119,7 +119,7 @@ for key, value in ns:Each(kind) do ... end   -- all of a kind, in load order
 | `menuWindow` | any (`settings`, `buffs`, `infobar`, ...) | `{ label, tip, order, title, noCombat, open = fn, arm = fn(row) }` (a window) or `{ kind = "bar", get = fn, set = fn }` (a tick) or `{ items = fn }` (rows of its own, the meters) | (0.35.987) One row of the Flow menu's Windows section (`Modules/MenuWindows.lua`, `MW.Items()`): windows by `order`, a line, then bars by `order`. A bar's `get`/`set` are the same ones Flow Settings and its own right-click use (one saved state; on shows it at once). `noCombat`: greyed in a fight. `title`: its title bar's words; a view with a title bar must be registered or named in `MW.SKIP` (self-test "menu windows: every view with a title bar ..."). |
 | `barStyle` | any (`flat`, `shaded`) | `{ label, texture, tip }` | (26.53.93) A look every bar of Flow's can have, picked once (`Modules/UI/Bar.lua`, `ns.bars`; "UI helpers" below) |
 | `barFont` | any (`game`, `narrow`, `round`) | `{ label, order, file = fn() -> path, tip }` | (26.53.174) The letters on nameplates and unit frames, picked once (`Modules/UI/Style.lua`, `ns.style`: with the colours; `ns.style.Letters(text, size)` sets them) |
-| `settingsSection` | any (`buffs`, ...) | `{ group, topic, home, title, build = fn -> menu rows }` | (26.52.2) A window's right-click rows that also stand in Flow Settings (`Menu.SettingsSections`, drawn by `Settings.lua` `drawSection`): a tick row is a tick, an action a button, a run of radio rows with the same `choice` one row of buttons (`S.ChoiceRuns`), `menuOnly` rows only in the menu. With `home` (a key of `S.HOMES`) it stands in that window's part of "On their windows", so its "Open Flow Settings for ..." row (`S:OpenFor(home)`) lands on it. `Modules/BuffStrip.lua` registers `buffs` (Flow Buffs' options). One setting, shown in both places: the rows' `func` and `checked` are the only code. Build the rows with `ns.menu.SafeRows(parts, area)`: one that fails is left out. |
+| `settingsSection` | any (`bars`, ...) | `{ group, topic, title, build = fn -> menu rows }` | (26.52.2) Menu rows that also stand on Flow's page in the game's Options, for what touches many things (`Menu.SettingsSections`, drawn by `Settings.lua` `drawSection`): a tick row is a tick, an action a button, a run of radio rows with the same `choice` one row of buttons (`S.ChoiceRuns`), `menuOnly` rows only in the menu. One thing's own rows are in its own menu or on its tab of Flow HUD, never here (26.53.226, "Where a setting lives"). Build the rows with `ns.menu.SafeRows(parts, area)`: one that fails is left out. |
 | `devItem` | any (`tests`, `problems`, ...) | `{ label, tip, order, get = fn, set = fn }` (a tick) or `{ label, tip, order, open = fn }` (an opener) | (0.35.1013) One row of the Flow menu's Dev section, shown only in developer mode (`Modules/DevMode.lua`, `DM.Items()`), by `order`. Every developer-only view and switch registers one. |
 | `window` | `arrow`, `tracker`, `easybutton` | see `Modules/Nav/Nav.lua`, `RouteTracker.lua`, `Rotation/Engine.lua` | A piece of Flow that is always on screen: its "Show the Flow ..." tick in Flow Settings (On your screen), its line in Flow Edit Mode and "Show <window>" in Flow's menus |
 | `setupItem` | any (`autoLoot`, `zoom`, `stamps`, ...) | a row of Flow Setup: see `Modules/Setup.lua` | Flow Setup and "Suggested WoW settings" in Flow Settings: a game setting (or one of Flow's) with what Flow suggests and what it is now, or, with `choices` / `get` / `set` and no suggestion, times to pick from that Flow never picks itself (26.53.62). `quiet = true`: the page never opens by itself for that row (26.53.192). Other files add their own (`Items/Vendor.lua`, `Items/Repair.lua`, `Nav/CleanMap.lua`, `Professions.lua`) |
@@ -169,7 +169,7 @@ Flow Cooldowns (`ns.cooldowns`, `Modules/Rotation/Cooldowns.lua`, the one cooldo
 0.35.847) shows those "on".
 (0.35.935) A cast's mark for a fight's gap never outlives the spell's cooldown (`CD.ProbeAlive`); a face has a
 tooltip (`CD.Tip`) and takes the mouse's hover and the right button (`ns.RightOnly`, Core.lua, 26.52.75: the others pass through;
-set after a fight when one is on), which opens `CD.MenuRows`: the one list for the menu, its `editPane` and its `settingsSection`. The
+set after a fight when one is on), which opens `CD.MenuRows`: the one list for the menu and its `editPane`. The
 row's frame stays one face in size, its saved place the first face's; `CD.box` (`frame.FlowBox`) is laid over the faces that stand
 (`CD.FitBox`, `ns.BoxOver`), and the move handle and the alignment lines go by `ns.BoxOf(frame)`. Why each of buttons 2-4 is up is kept by
 `X.NoteUp` (ExtraButton.lua; `X.DueWhy` names the press) and printed in the diagnostics' "buttons up";
@@ -1459,15 +1459,15 @@ yet: [UI.md](UI.md). A new shared part goes in `Modules/UI/`; `tools/lint.ps1` c
   `synonyms` and `S.SYNONYMS` add other words for it); `window` ("arrow", "tracker", "buttons", "improvements", or a list) puts it in that
   window's right-click menu and not on the page ("Where a setting lives", below), `under` in the section of that name.
   No Flow menu opens in a fight (`ns.menu.CanOpen`), and nothing moves in one.
-  (0.35.1046, pull request 78) Under Flow in Options > AddOns the left tree lists a sub-page for each topic of `S.TOPICS`, one
-  for "On their windows" and one for the suggested WoW settings (`S.SUBPAGES`: `id`, `title`, `keys` the places it draws,
-  `keyBlock`, `windows`, `suggest`; only those with something on them, `S.SubpagesInUse`: a topic whose ticks all went to their
+  (0.35.1046, pull request 78) Under Flow in Options > AddOns the left tree lists a sub-page for each topic of `S.TOPICS`
+  and one for the suggested WoW settings (`S.SUBPAGES`: `id`, `title`, `keys` the places it draws,
+  `keyBlock`, `suggest`; only those with something on them, `S.SubpagesInUse`: a topic whose ticks all went to their
   windows is left out, and `S.ROW_TOPICS` names the topics the page's own rows are filed under), registered
   with `Settings.RegisterCanvasLayoutSubcategory` (the older `InterfaceOptions_AddCategory` with `parent = "Flow"`
   otherwise). Each is built the first time it's shown, out of a fight (`S.ShowSub`, `build(parent, "subject", only)`),
   from the same `addRow` builders, so a tick is the same row on the main page and its sub-page; the keys and the
   search belong to the main page and General and Appearance only. `S:Open(section)` takes a sub-page's id.
-  "On their windows" is drawn on its own sub-page only, and the developer-mode taps (`S.PageEnd`) on the main page only.
+  The developer-mode taps (`S.PageEnd`) are on the main page only.
   (0.35.714) `editMode = true` lists a tick in Flow Edit Mode (`Modules/EditMode.lua`, `/flow edit`): every
   Flow feature on at once, a box over each (`frame`: a global name or a function returning the frame;
   `editPlace`: the panel section), Show or Hide each, Done keeps it, Put back returns it. Only ticks
@@ -2860,7 +2860,7 @@ A tick added with `ns.settings:AddCheck{...}` has a **home**, what it's about (`
 general" fails on a tick with neither, and "settings: every row on Flow's page says why it's global" on a row of the page's own
 (`addRow(group, topic, why, draw)` in `build()`) with no reason.
 
-- **The homes**: `S.HOMES[key] = { title, order, where, rows, bar, whole, sections, onPage }`. `where` is how you get there in words
+- **The homes**: `S.HOMES[key] = { title, order, where, rows, bar, whole, sections, hud, open, parts }`. `where` is how you get there in words
   ("right-click its title"); `rows` its menu's own rows; the other fields are told above `S.Under` in Settings.lua. `route` is the one that
   isn't a thing on the screen: how the route is planned, in the Flow menu (`Menu.PlanItems`, "How it's planned").
 - **Its menu**: the home's `rows`, then its ticks, each in the section `under` names (`S.UNDER_OF`; none: the first). `S:WindowItems(key)`
@@ -2871,13 +2871,15 @@ general" fails on a tick with neither, and "settings: every row on Flow's page s
   it is ("Flow Tracker: right-click its title"); a click opens that menu. No list of its own: a tick or a row is found by being there (`find` adds words).
 - **What Flow shows**, the page's second group: is it on the screen at all? Those ticks are in their thing's menu too (`shows = true`, or
   `S.SHOWS`), since what's off can't be right-clicked.
-- (26.53.219) The rules for what your keys cast are in Flow HUD, Buttons, Key rules (`Modules/Rotation/KeyRules.lua`): a tick whose `general` begins "what your keys cast" comes there by itself, or says `window = "buttons", part = "keys"`; the page's own key rows have their twins in `R.OWN`.
-- **Not moved yet** (`onPage = true`): Flow Buttons, Flow Buffs, Flow Cooldowns and Flow Unit Frames stand on the page under "On their
-  windows" until their one window holds them; then take the field away and give the home a `where` and its `rows`.
+- **Flow HUD's tabs** (26.53.226, `hud = "<the tab's key>"`): the buttons, cooldowns, buffs, unit frames and nameplates. Their choices are drawn by the tab
+  (`editPane`), and a cog, their menu and the search open it (`S.OpenHud`; `open(section, text)` goes to one part: the tab Key rules, a job's options).
+  `rows` is what the search looks through: the menu's own rows, or the tab's lines as rows (`S.LineRows`). A line that stands for an added tick in
+  other words is named in `S.HUD_SAME`; self-test "settings: a tab's line and the tick it stands for are one setting".
+- **What your keys cast** is on Flow HUD, Buttons, Key rules (`Modules/Rotation/KeyRules.lua`): a tick says `window = "buttons", part = "keys"`; the ones with no tick are `R.OWN`.
 
 **In a fight** (26.52.78) Flow Settings opens in a window of Flow's own (`S.OpenOwn`, Modules/SettingsWindow.lua): the game's Options
-can't be opened by an add-on then (`Settings.OpenToCategory` runs the protected `OpenSettingsPanel`; blocked 27 Dec). `S:Open` and
-`S:OpenFor` choose by the fight, and `S.GameOpen`, the only caller of `OpenToCategory`, refuses in one. The window has pages of its own
+can't be opened by an add-on then (`Settings.OpenToCategory` runs the protected `OpenSettingsPanel`; blocked 27 Dec). `S:Open`
+chooses by the fight, and `S.GameOpen`, the only caller of `OpenToCategory`, refuses in one. The window has pages of its own
 (`S.UseBody`, `S.StandInOwn`), built by the same `build()`: the page on the game's canvas is never moved.
 
 ## Versions, problem reports and releases (26.51.1, 26.51.4)
@@ -3010,7 +3012,7 @@ can't be opened by an add-on then (`Settings.OpenToCategory` runs the protected 
   `L.CheckFar` says it once a mob (`L.ShowFar`, a plain frame on `ns.errorBand.Make`'s band). `L.MarkFor` (pure) picks the one the next press may mark: your kept target, or the only free one in
   sight; never one with a mark or whose mark is hidden (`L.MarkOf` false), and once each (`L.WasAsked`). `L.KeyBody` adds its `/tm` line (`opts.far`) only where there's room once names, spell and the rest are in, and
   returns whether it did; `L.NoteAsk` has the macro written again without it as that press ends, since a second `/tm` takes the mark off. `L.MarkResult` keeps what came of it in `ns.db.look.marks` and in the miss.
-  The setting is `ns.db.look.farMark` (nil: 2, 0: none), `farGroup`; its rows (`L.MarkRows`) are a `settingsSection` with a `face` each: the picture Flow Settings puts on a choice's button.
+  The setting is `ns.db.look.farMark` (nil: 2, 0: none), `farGroup`; its rows (`L.MarkRows`) are in Flow Look's menu, with a `face` each: the picture on a choice's button.
 - **Every mob of the steps here** (`E.LayoutAll`, LookEye.lua, 26.53.59): `RT.AreaGoals` gives the steps the tracker has for where you are, `E.AreaSpecs` their mobs, `E.ClickAll` switches them
   together. The title bar's right end is `RT.TitleParts` and `RT.LayoutTitle` (RouteTracker.lua): the group's button or the eye before the locked count, never both, and the title stops at it. `E.NearFirst` orders the macro's names by the way to each step's nearest spot, worked out again only after `E.WALKED` yards; the kind in sight still goes first (`L.KeyBody`).
 - **A step with many mobs** (26.53.63). `ns.killFirst.Of(goal)` (`Modules/Fight/KillFirst.lua`) is the one order of the mobs that drop a step's thing: `K.ListFor`'s, looked at once in `KF.SECS`, never in a fight, and

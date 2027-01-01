@@ -27,7 +27,10 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.225; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.226; unchecked)
+- [ ] (26.53.226) `/reload`, Options, AddOns, Flow. **See:** the keys, then "Flow HUD...", Your role, and short groups with no empty heading; no "On their windows" on the page or in the list at the left; each page listed there has something on it. Under What Flow shows, tick and untick Cooldowns, Flow's own slim nameplates and your buffs' list. **See:** each comes and goes at once. Filed by subject: the same. **(unchecked)**
+- [ ] (26.53.226) In that page's search type "auto attack", "threat badge", "icon size", "tune heals", and click what it finds. **See:** "Flow HUD, ..." beside each; Flow HUD opens over the game's Options (not behind them) at that tab: Key rules, Nameplates, Buffs, and for the last a button with Heal, its options open. The same in a fight, from `/flow settings`. **(unchecked)**
+- [ ] (26.53.226) Your choices from before the update (heal yourself key, a seal, key rules, buffs' size, nameplate ticks) in Flow HUD. **See:** all as you left them. Right-click a buff and the cooldown row, "Open in Flow HUD". **See:** their tabs. "Blocked actions" is empty after a `/reload`. **(unchecked)**
 - [ ] (26.53.225) Swim 50 yards or more along a way you've walked before, then pick a step back on the other side of the water. **See:** the arrow's line ends in "a swim: ... yd", about what you swam, less as you go. After a `/reload` the diagnostics' "--- paths" says "water ... of ... yd" for that continent and your swimming speed. **(unchecked)**
 - [ ] (26.53.225) On your mount, a step with a swim on the short way and a dry way round you've ridden whole. **See:** the arrow leads round when that's quicker; "--- paths" names both with their times. Mount, dismount, step into the water and out. **See:** it stays with the way you're on. Go the other way for 100 yards. **See:** it takes that. **(unchecked)**
 - [ ] (26.53.225) Ride over a bridge, and as a druid fly over a lake, where you once swam. **See:** in "--- paths" less water after the bridge, the same after the flight. **(unchecked)**
@@ -44,7 +47,7 @@ master. Parts 1 to 4 are the ones that must pass.
 - [ ] (26.53.219) Type `/flow hud`, go through the five tabs, then "Move them" at the foot. **See:** one window, the same size on every tab (Buttons may be higher), nothing outside it or on top of something else; Flow Edit Mode starts on the tab you're on, and "Done", the X and Escape each end both. **(unchecked)**
 - [ ] (26.53.219) In Flow Edit Mode click a button, the cooldown row, a buff, your target frame, the Flow Tracker, and drag each. **See:** its tab at once, the button's own tab for a button, a short page with its size for the tracker. Your buttons' set-up is as you know it. **(unchecked)**
 - [ ] (26.53.219) Tabs Cooldowns and Buffs: change Grow, Line up, Look, Icon size, Collapse. **See:** the sample changes at once, as the real one on your screen does. **(unchecked)**
-- [ ] (26.53.219) Buttons, Key rules: change "Heal yourself: hold" and a few ticks, `/reload`. **See:** kept, and the same in Flow Settings. **(unchecked)**
+- [ ] (26.53.219) Buttons, Key rules: change "Heal yourself: hold" and a few ticks, `/reload`. **See:** kept. **(unchecked)**
 - [ ] (26.53.219) Right-click the game's target frame (or Flow's) with an enemy and with a player targeted. **See:** "Flow's nameplates..." ("Nameplates..." on Flow's own in Flow Edit Mode) opens Flow HUD there; target, focus and the rest of that menu still work, no "blocked" message. **(unchecked)**
 - [ ] (26.53.218) In Flow Buttons set Cat Form, in a fight, to "Use Flow's choices", then `/flow test situations` and `/flow test a press's spell`. **See:** 0 failed, and the setting and your spells on every press are as they were. **(unchecked)**
 - [ ] (26.53.217) With a quest whose item is in your bank (A Quick Grocery Run), stand in the zone where it's handed in, no bank near, Focus on. **See:** the hand-in isn't the first step; Flow Quest Log says "its item is in your bank: <town> is the nearest", once. Go to a town with a bank. **See:** a step to take it out, then the hand-in after it. The same with Focus off. **(unchecked)**
@@ -973,9 +976,9 @@ master. Parts 1 to 4 are the ones that must pass.
 - [ ] (26.52.80) With Apothecary Gloves (or any "+N Herbalism / Mining / Skinning / Fishing" gear) in your bags and that profession learned: `/reload`,
   open your bags. **See:** the profession's picture in the slot's top-right corner, also when the piece is in a gear set. After another `/reload`,
   "kept gear's tooltips" in the diagnostics. **See:** a line for each kept piece, "whole", with its "Equip:" words.
-- [ ] (26.52.78) In a fight, click a Flow window's cog (Flow Tracker's), then `/flow settings`. **See:** Flow Settings in a window of its own, at
-  that window's part; its ticks work; Escape and its X close it. After the fight click the cog again. **See:** the game's Options, the window gone.
-  `/reload`: "Blocked actions" is empty, and "--- settings cog" ends "in a fight" for the one clicked in it.
+- [ ] (26.52.78) In a fight, `/flow settings`. **See:** Flow Settings in a window of its own;
+  its ticks work; Escape and its X close it. After the fight type it again. **See:** the game's Options, the window gone.
+  `/reload`: "Blocked actions" is empty.
 - [ ] (26.52.79) With a locked box in your bags (an Iron Lockbox): stand still out of a fight. **See:** the Flow key doesn't offer it; the ! button has one low
   row, "Iron Lockbox is locked: a rogue with lockpicking 70 opens it", with what it fetches; no "Open 1 x Iron Lockbox". Have a rogue pick it. **See:** "Open Iron Lockbox" on the key.
 - [ ] (26.52.79) As a druid whose Rebirth takes Stranglethorn Seed, with Maple Seed in your bags: `/flow reagents`. **See:** Rebirth's line names
@@ -1404,13 +1407,13 @@ master. Parts 1 to 4 are the ones that must pass.
 - [ ] (26.52.3) With Profession steps off and Trainers on, and a profession whose next tier you can learn (skill 50 of 75).
   **See:** "Train Journeyman ..." on your usual route, once you can pay for it.
 - [ ] (26.52.2) Tick Flow Buffs (`/flow buffs on`), then right-click one of your buffs. **See:** a menu named Flow Buffs:
-  Show Flow Buffs, Sort by time left, Move in Flow Edit Mode, Open Flow Settings for Flow Buffs, then How many buffs,
+  Show Flow Buffs, Sort by time left, Move in Flow Edit Mode, Open in Flow HUD, then How many buffs,
   Look, Icons per row, List width, Icon size, Grow, Debuffs, How many debuffs. Pick 4, then Icons, 6 per row, size 32,
   Grow Left, Debuffs Apart: each shows at once (four icons, filled right to left, "+N more" under them). Get a debuff
   (a mob's curse, a poison): it stands after the buffs with a red edge. Do the same in a fight: the menu opens and the
   changes show. Hover a buff: its tooltip (26.52.18's box) ends with "Right-click: Flow Buffs' options". Left-click on the world beside
-  the icons still works. "Open Flow Settings for Flow Buffs" opens On their windows at Flow Buffs, with the same choices
-  as rows of buttons; click one there and the bar changes. `/reload`: every choice is still as you left it.
+  the icons still works. "Open in Flow HUD" opens its tab Buffs, with the same choices
+  in lines; click one there and the bar changes. `/reload`: every choice is still as you left it.
 
 - [ ] (26.52.1) As a druid in Travel Form, out of a fight, open Flow Buttons. **See:** the View picker reads "Travel
   Form, out of a fight (now)" with every word inside the button, "View" clear of it with a gap, nothing past the
@@ -1425,8 +1428,7 @@ master. Parts 1 to 4 are the ones that must pass.
   combat"; no red "Flow has been blocked from an action" (the game's Options too: Flow Settings opens them). In Flow
   Buttons give a button a new key and change how many buttons: the window says "Key and button changes apply after
   this fight", and when the fight ends the key works and the buttons change. Tick a box in Flow Settings in the fight:
-  it stays ticked. `/reload`, then the diagnostics: "Blocked actions" is empty; "after this fight: 0 waiting"; the
-  "--- settings cog" line says "in a fight" if you opened Flow Settings from a cog in one.
+  it stays ticked. `/reload`, then the diagnostics: "Blocked actions" is empty; "after this fight: 0 waiting".
 - [ ] (26.51.47) Open Flow Buttons (or Flow Edit Mode), then pull a mob. **See:** the window stays open with "In a fight:
   changes here are saved now; your buttons show and move after it."; the buttons can't be dragged in the fight; when it
   ends they're up and draggable again.
@@ -1597,8 +1599,7 @@ master. Parts 1 to 4 are the ones that must pass.
   them at both ends (or one end twice), the step says "Next at the north end in about N min". `/reload`: the
   diagnostics' "escorts and givers" lists "walking group of npc ...", each end's arrivals and any "came back (a new
   spawn)".
-- [ ] (26.51.6, since 26.53.210) Click Flow Buttons' cog. **See:** Options opens at Flow > On their windows, scrolled so that its settings
-  are at the top, glowing orange for a few seconds. Every other window's cog opens its menu. A window with no settings of its own (Flow
+- [ ] (26.51.6, since 26.53.210) Click a Flow window's cog (Flow Banker's). **See:** its settings as a menu at the cursor. A window with no settings of its own (Flow
   Copy) has no cog.
 - [ ] (26.51.4) `/flow report`. **See:** its last line says to paste it into a new issue at
   https://github.com/Perpetuator-LLC/flow-wow/issues/new/choose, and chat names github.com/Perpetuator-LLC/flow-wow/issues.
@@ -1624,7 +1625,7 @@ master. Parts 1 to 4 are the ones that must pass.
 
 ## 0z. Settings sub-pages; Flow Look's key alone (0.35.1046 to 0.35.1048; unchecked)
 
-- [ ] Esc, Options, AddOns. **See:** Flow has sub-entries: the subjects (no Auctions and Prices), On their windows, Suggested WoW settings. Open each: the keys only on General and Appearance; the window settings only on On their windows; no error.
+- [ ] Esc, Options, AddOns. **See:** Flow has sub-entries: the subjects that have something left, Suggested WoW settings. Open each: the keys only on General and Appearance; no error.
 - [ ] `/flow settings travel`, then `/flow settings windows`. **See:** each opens its sub-page.
 - [ ] Tick only "Flow Look's key" on button 4 (with a key of its own), `/reload`. **See:** no small icons beside button 4; give its Alt a spell in Flow Buttons: that one icon shows, and Alt + its key casts it.
 
@@ -1702,7 +1703,6 @@ master. Parts 1 to 4 are the ones that must pass.
 
 - [ ] (0.35.1044) `/flow dev off`, `/reload`, wait a minute, `/reload`, `tools\read-diag.ps1`. **See:** "developer mode: off", "chat lines in the first 60 s after login, not typed for: 0" (each one named is a line to move behind developer mode); "gear set marks: ... GetItemIDs yes" with a count of game sets.
 
-- [ ] (0.35.1019) Right-click a Flow button. **See:** its menu ends with "All Flow Buttons settings in Flow Settings"; click it: Flow Settings opens at "On their windows", that window's part.
 
 - [ ] (0.35.1013) Flow Settings, scroll to the very bottom, tap "Tap 5 times for developer mode" five times. **See:** "4 more", "3 more", "2 more", "1 more", "Developer mode on"; the Flow menu has a Dev section (self-tests, problems, diagnostics...). Tap twice more: off, the Dev section gone.
 

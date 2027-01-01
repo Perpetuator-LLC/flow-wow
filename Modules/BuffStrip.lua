@@ -11,8 +11,8 @@
 -- (26.52.1) "It would be nice to RMB on the buff bar for its options, and I should be able to select how many
 -- buffs I want etc, maybe even adjust width?" Right-click a buff: how many, a list or icons, icons per row, the
 -- list's width, the icon size, which way it grows, debuffs (off, with your buffs, or apart after them, and how
--- many), sort by time left, Flow Settings at Flow Buffs' part, Flow Edit Mode. The same rows stand in Flow
--- Settings (registry kind settingsSection): one setting, shown in both places. Plain frames, so every change
+-- many), sort by time left, Flow HUD, Flow Edit Mode. Its tab of Flow HUD
+-- draws the same list (B.MenuRows). Plain frames, so every change
 -- shows at once, in a fight too.
 --
 -- (26.52.107) "Collapse always-on buffs" (off at first): "aquatic form, find herbs, poised, these kinds of things that are just on,
@@ -870,7 +870,7 @@ function B.Set(on)
 end
 
 -------------------------------------------------------------------------------
--- Its right-click menu (26.52.1), the same rows in Flow Settings at Flow Buffs' part
+-- Its right-click menu (26.52.1), the same rows on its tab of Flow HUD (RowPages.lua)
 -------------------------------------------------------------------------------
 -- One choice of a few (ns.menu.Radio).
 local function radio(choice, text, isOn, set, tip) return ns.menu.Radio("buffs", choice, text, isOn, set, tip) end
@@ -925,8 +925,8 @@ function B.Lines()
 end
 
 -- The rows: each built on its own (ns.menu.SafeRows), so one that fails is left out and the menu still opens.
--- The first part (open in the menu) is the sort and the ways to Flow Settings and Flow Edit Mode; each choice
--- after it pops out. A row with menuOnly isn't drawn in Flow Settings.
+-- The first part (open in the menu) is the sort and the ways to Flow HUD and Flow Edit Mode; each choice
+-- after it pops out. A row with menuOnly isn't on the tab.
 function B.MenuRows()
     local C = B.CHOICES
     local parts = {
@@ -957,8 +957,8 @@ function B.MenuRows()
         function() return ns.frameHide.BuffRow("debuffs") end,
         function() return ns.editPanes.MoveRow("buffs") end,
         function()
-            return { kind = "buffs", key = "settings", text = "Open Flow Settings for Flow Buffs", menuOnly = true,
-                tip = "Flow Settings, On their windows: Flow Buffs. The same options as this menu.",
+            return { kind = "buffs", key = "settings", text = "Open in Flow HUD", menuOnly = true,
+                tip = "The same choices on one page, with a sample of how they look.",
                 func = function() ns.settings:OpenFor("buffs") end }
         end,
         function() return { title = true, text = C.count } end,
@@ -990,10 +990,6 @@ end
 function B.OpenMenu()
     return ns.menu:Open(B.MenuRows(), { again = B.MenuRows })
 end
-
--- In Flow Settings: Flow Buffs' own part (On their windows), the same rows but those only for the menu.
-ns:Register("settingsSection", "buffs", { group = "screen", topic = "buffs", home = "buffs", title = B.NAME,
-    build = function() return B.MenuRows() end })
 
 ns:On("PLAYER_LOGIN", function()
     if B.Shown() then pcall(B.Start) end

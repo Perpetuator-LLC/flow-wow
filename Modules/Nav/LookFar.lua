@@ -342,8 +342,6 @@ function L.MarkRows()
     end
     return ns.menu.SafeRows(parts, "look")
 end
-ns:Register("settingsSection", "look", { group = "route", topic = "combat", home = "look", title = "Flow Look", build = L.MarkRows })
-
 -- Pure: a kept miss's words about its marks ("": none was asked for).
 function L.MissMarks(e)
     if (e.marks or 0) == 0 then return "; no mark asked for" end

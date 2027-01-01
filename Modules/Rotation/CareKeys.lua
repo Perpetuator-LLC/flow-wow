@@ -728,7 +728,7 @@ ns:Register("help", "carekeys", { order = 31, title = "The second key: heals and
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
         group = "key", topic = "buffs",
-        label = "Flow's key keeps its heal and potion too",
+        window = "buttons", part = "keys", label = "Flow's key keeps its heal and potion too",
         note = "(Shift and Alt + Flow's key)",
         tip = "With heals and potions on the self button's key, Shift + Flow's key and Alt + Flow's key become two more "
             .. "attacks (a druid's Entangling Roots and Nature's Grasp). Tick this to keep your heal on Shift and your "
@@ -740,7 +740,7 @@ end
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
         group = "key", topic = "buffs",
-        label = "Heals and potions on the self button's key",
+        window = "buttons", part = "keys", label = "Heals and potions on the self button's key",
         note = "(needs the self button and its key)",
         tip = "In a fight the self button's key casts your quickest heal on you; Shift + it your heal over time, "
             .. "Ctrl + it your other heal, Alt + it your healthstone or healing potion, Ctrl + Shift + it your best "

@@ -80,7 +80,7 @@ local frame
 -- The groups, by when you use them, in the order they're shown. "more" only
 -- shows when a file added a tick naming neither a group nor a subject.
 S.GROUPS = {
-    { key = "key",    title = "Easy keys",                  note = "your buttons' keys, and what they cast" },
+    { key = "key",    title = "Easy keys",                  note = "your buttons' keys, and your role" },
     { key = "show",   title = "What Flow shows",            note = "what's off can't be right-clicked: turn it on here" },
     { key = "group",  title = "In a group",                 note = "playing with other people" },
     { key = "route",  title = "Finding your way",           note = "the arrow, the route and the map" },
@@ -154,10 +154,8 @@ end
 -- draws, `keyBlock` the buttons and their keys at its top, `suggest` the
 -- suggested WoW settings table. General and Appearance holds the keys,
 -- under Windows and buttons.
--- (0.35.1048) Since 0.35.1019 a tick that belongs to one window stands under "On their windows" at the
--- end of the main page, not in its topic: that list is a sub-page of its own (`windows`), drawn on no
--- other. A topic whose ticks have all gone to their windows (Auctions and Prices: Flow Auctions) has
--- nothing left: it isn't listed (S.SubpagesInUse).
+-- A topic whose ticks are all on the things they're about (Auctions and Prices: Flow Auctions) has nothing
+-- left here: it isn't listed (S.SubpagesInUse).
 S.SUBPAGES = {}
 for _, t in ipairs(S.TOPICS) do
     local keys = { [t.key] = true }
@@ -166,15 +164,13 @@ for _, t in ipairs(S.TOPICS) do
     if withKeys then keys["general.windows"] = nil end   -- (drawn under the keys, build's `first`)
     S.SUBPAGES[#S.SUBPAGES + 1] = { id = t.key, title = t.title, keys = keys, keyBlock = withKeys, topic = t.key }
 end
-S.SUBPAGES[#S.SUBPAGES + 1] = { id = "windows", title = "On their windows", keys = {}, windows = true }
 S.SUBPAGES[#S.SUBPAGES + 1] = { id = "suggest", title = "Suggested WoW settings", keys = {}, suggest = true }
 -- The topics the page's own rows (build's addRow, not S:AddCheck) are filed under. The self-test
 -- "settings: sub-pages ..." fails when a built row names a topic missing here (the page's f.rowTopics).
-S.ROW_TOPICS = { general = true, combat = true, buffs = true, gear = true, professions = true, party = true }
+S.ROW_TOPICS = { general = true, combat = true, gear = true, party = true }
 -- Pure: does a sub-page have anything to show? extras: the ticks (S.extraChecks).
 function S.SubpageHas(def, extras)
     if def.suggest or def.keyBlock then return true end
-    if def.windows then return #S.HomesInUse(nil, true) > 0 end   -- (26.53.210: only what hasn't moved to its element yet)
     if S.ROW_TOPICS[def.topic or ""] then return true end
     for _, x in ipairs(extras or {}) do
         local p = S.PlaceOf(x, "subject")
@@ -306,10 +302,9 @@ end
 -- is also in that window's right-click menu, in a section of its own: S:WindowItems.
 -- (0.35.1019) "Ideally each window has its own settings, reachable from that window ... Flow Settings should
 -- keep only far-reaching things that don't belong on any one window." A tick's home is its window
--- (`window`, else S.HOME_OF by its words, Modules/SettingsHomes.lua); a tick with a home leaves its group in
--- Flow Settings and stands at the end under "On their windows", by window, still found by the search. A tick
--- that stays in its group says why (`general = "why"`, else S.GENERAL_OF). The settings self-test fails on a
--- tick with neither.
+-- (`window`, else S.HOME_OF by its words, Modules/SettingsHomes.lua): it stands there and not on Flow's page, whose
+-- search still finds it (26.53.210). A tick that stays on the page says why (`general = "why"`, else S.GENERAL_OF).
+-- The settings self-test fails on a tick with neither.
 S.HOMES = {}         -- [key] = { title, order }: the windows (SettingsHomes.lua)
 S.HOME_OF = {}       -- { { prefix, home } }: a tick's home by the start of its words
 S.GENERAL_OF = {}    -- { { prefix, why } }: why a tick stays in Flow Settings
@@ -372,31 +367,12 @@ function S.PartChecks(window, part)
     end
     return out
 end
--- The windows that have ticks, by their order. onPage: only those whose ticks still stand on Flow's page.
--- builtIn: { [key] = rows } of Flow Settings' own rows with a home (0.35.1041), which count too.
-function S.HomesInUse(builtIn, onPage)
-    local out = {}
-    for key, h in pairs(S.HOMES) do
-        if (not onPage or h.onPage) and (#S.HomeChecks(key) > 0 or #((builtIn or {})[key] or {}) > 0) then
-            out[#out + 1] = { key = key, title = h.title, order = h.order or 50 }
-        end
-    end
-    table.sort(out, function(a, b) if a.order ~= b.order then return a.order < b.order end return a.title < b.title end)
-    return out
-end
 -- A view's title ("Flow Banker"; `bar`, when its bar says something else) -> its home's key, when it has ticks.
 function S.HomeOfTitle(title)
     for key, h in pairs(S.HOMES) do
         if (h.bar or h.title) == title and #S.HomeChecks(key) > 0 then return key end
     end
     return nil
-end
--- The last of the everyday rows in the menu of one that's still on the page (onPage): Flow Settings at its part.
-function S.OpenRow(window)
-    local h = S.HOMES[window]
-    return { text = "All " .. (h and h.title or "its") .. " settings in Flow Settings", openFor = window,
-        tip = "Options > AddOns > Flow > On their windows, at this window's settings (they're also in this menu).",
-        func = function() S:OpenFor(window) end }
 end
 -------------------------------------------------------------------------------
 -- An element's own settings, as its menu (26.53.210). "These things are so detailed that they should just be on those
@@ -407,14 +383,17 @@ end
 --   bar     the words on its title bar, when they aren't its title (the cog: S.HomeOfTitle)
 --   whole   its rows are a menu that has its ticks in it already (the Flow menu); sections = { [title] = true }
 --           are the ones the search looks through
---   onPage  not moved yet: its ticks still stand on Flow's page, under "On their windows"
+--   hud     its choices are a tab of Flow HUD (EditPanes.lua): the tab's key. A cog and the search open that, not a menu,
+--           and rows are only what the search goes by (S.LineRows). open = fn(section, text): to one part of it;
+--           parts = fn(part): the section for a tick's `part`
 -- Its ticks follow the rows: one with `under` ("Markers") in the section of that name, the others in the first.
 -------------------------------------------------------------------------------
 
 -- The section of its element's menu a tick stands in; nil: the first, with the everyday ones.
 function S.Under(def)
     if type(def) ~= "table" then return nil end
-    return def.under or byPrefix(S.UNDER_OF, def.label)
+    local h = S.HOMES[S.Home(def)]
+    return def.under or byPrefix(S.UNDER_OF, def.label) or h and h.parts and def.part and h.parts(def.part) or nil
 end
 -- Pure: a flat list of rows as its sections: { { title = the title's row or nil, rows } }.
 function S.Sections(items)
@@ -471,7 +450,6 @@ function S.WindowRows(defs, window, title, extra)
             end
         end
     end
-    if h and h.onPage then table.insert(secs[1].rows, S.OpenRow(window)) end
     local items = {}
     for _, sec in ipairs(secs) do
         items[#items + 1] = sec.title
@@ -491,6 +469,26 @@ function S.HomeRows(window)
     end
     return S.WindowRows(S.extraChecks, window, h.title, own)
 end
+-- Pure: a tab's lines of choices (ns.ui.ChoiceLines) as menu rows, for the search. same: { [a tick's key] = the label of the
+-- added tick it stands for } (a key that is that label needs none; false: left out). Headings are left out.
+function S.LineRows(lines, same)
+    local out = {}
+    for _, row in ipairs(lines or {}) do
+        for _, d in ipairs(row.ticks or {}) do
+            local key = d.of and d.key .. "." .. d.of or d.key
+            local stands = same and same[key]
+            if stands ~= false then
+                out[#out + 1] = { text = (row.label and row.label .. ": " or "") .. d.label, tip = type(d.tip) == "string" and d.tip or nil,
+                    same = stands or key, checked = d.get() and true or false, func = function() d.set(not d.get()) end }
+            end
+        end
+        for _, o in ipairs(row.options or {}) do
+            out[#out + 1] = { choice = row.label, radio = true, text = o[2], tip = row.tip or o[3], checked = row.get() == o[1],
+                func = function() row.set(o[1]) end }
+        end
+    end
+    return out
+end
 -- The same as one section of a bigger menu: its sections are grey headings in it, a line between.
 function S.HomeSection(window, title)
     local out = { { title = true, text = title or (S.HOMES[window] or {}).title } }
@@ -503,8 +501,16 @@ function S.HomeSection(window, title)
     end
     return out
 end
+-- One whose choices are a tab of Flow HUD: opens it there, without Flow Edit Mode (unless that's on).
+function S.OpenHud(window, section, text)
+    local h = S.HOMES[window]
+    if not (h and h.hud and ns.editPanes) then return false end
+    if h.open then h.open(section, text) else ns.editPanes.Show(h.hud) end
+    return true
+end
 -- Opens that menu at the cursor. section: the folded one to pop out; text: the row to show in gold (the search's).
 function S.OpenMenu(window, section, text)
+    if (S.HOMES[window] or {}).hud then return S.OpenHud(window, section, text) end
     if not (S.HOMES[window] and ns.menu and ns.menu.Open) then return false end
     local function rows()
         local items = S.HomeRows(window)
@@ -515,9 +521,13 @@ function S.OpenMenu(window, section, text)
     end
     return ns.menu:Open(rows(), { section = section, again = rows }) ~= false
 end
--- "Flow Tracker: right-click its title".
+-- "Flow Tracker: right-click its title"; "Flow HUD, Buttons: Key rules".
 function S.WhereText(window, section)
     local h = S.HOMES[window] or {}
+    if h.hud then
+        local tab = ns:Get("editPane", h.hud)
+        return ns.editPanes.TITLE .. ", " .. (tab and tab.short or h.title) .. (section and h.open and ": " .. section or "")
+    end
     return (h.title or "?") .. ": " .. (h.where or "right-click it") .. (section and (", " .. section) or "")
 end
 
@@ -533,7 +543,7 @@ function S.ElsewhereIn(window)
             for _, it in ipairs(sec.rows) do
                 if it.caption then caption, run = it.text, nil
                 elseif it.rule then run = nil
-                elseif not it.func or it.disabled and not it.find then run = nil
+                elseif not it.func or it.disabled and not it.find or it.def and S.Home(it.def) ~= window then run = nil   -- (a tick with two windows: at its home)
                 elseif it.radio then
                     local name = it.choice or caption or (i > 1 or h.sections) and title or h.title
                     name = S.Plain(name):gsub("%s*%(" .. ns.onMap.NOW .. "%)%s*$", "")   -- (which map is open: not its name)
@@ -565,7 +575,7 @@ end
 -- All of them, in the elements' order.
 function S.Elsewhere()
     local keys, out = {}, {}
-    for key, h in pairs(S.HOMES) do if not h.onPage then keys[#keys + 1] = key end end
+    for key in pairs(S.HOMES) do keys[#keys + 1] = key end
     table.sort(keys, function(a, b) return (S.HOMES[a].order or 50) < (S.HOMES[b].order or 50) end)
     for _, key in ipairs(keys) do
         local ok, list = pcall(S.ElsewhereIn, key)
@@ -598,7 +608,7 @@ end
 
 -- The added ticks filed at one place, in the order they were added. key: a
 -- group's (filed by use) or a place's (by subject); filing: S.Filing()'s
--- when not given. (A tick with a home is drawn under its window instead, 0.35.1019.)
+-- when not given. (A tick with a home isn't on the page: 26.53.210.)
 function S.ExtrasFor(key, filing)
     filing = filing or S.Filing()
     local out = {}
@@ -1277,9 +1287,9 @@ local function build(parent, filing, only, into)   -- (into: the table a main pa
     -- by subject (pull request 48). Both stay: which reads better is a
     -- matter of taste.
     f.filingRow, y = choices(f, -58, "Settings filed",
-        "By when you use them (the usual): Easy keys, In a group, Finding your way, Quests, Loot and selling, New spells and professions, On your screen. "
-            .. "By subject: General and Appearance, Travel and Questing, Combat and Class, Buffs and Recovery, Gear and Loot, Bags, Vendors and Bank, "
-            .. "Professions and Crafting, Auctions and Prices, Party and Dungeons, Advanced and Diagnostics. The same settings either way; only the order changes.",
+        "By when you use them (the usual): Easy keys, What Flow shows, In a group, Loot and selling, On your screen. "
+            .. "By subject: General and Appearance, Combat and Class, Gear and Loot, "
+            .. "Professions and Crafting, Party and Dungeons, Advanced and Diagnostics. The same settings either way; only the order changes.",
         { { "By when you use them", "use", 150 }, { "By subject", "subject", 90 } },
         function() return S.Filing() end,
         function(v) S.SetFiling(v) end)
@@ -1308,16 +1318,16 @@ local function build(parent, filing, only, into)   -- (into: the table a main pa
     local function sectionsAt(key)
         local out = {}
         for _, sec in ipairs((ns.menu and ns.menu.SettingsSections and ns.menu.SettingsSections()) or {}) do
-            if S.PlaceOf(sec, filing) == key and not sec.home then out[#out + 1] = sec end   -- (a homed one: its window's part)
+            if S.PlaceOf(sec, filing) == key then out[#out + 1] = sec end
         end
         return out
     end
-    -- One section: a small heading (none in a window's part, which has its own), then its entries. (26.52.1) A run
+    -- One section: a small heading, then its entries. (26.52.1) A run
     -- of radio entries with the same `choice` is one row of buttons, the one in use lit (S.ChoiceRuns); an entry
     -- with menuOnly (open Flow Settings, hide the window) is only in the menu.
     local function drawSection(sec)
         local okB, list = pcall(sec.build)
-        local drawn = sec.home ~= nil
+        local drawn = false
         for _, run in ipairs(S.ChoiceRuns(okB and list or {})) do
             local it = run.item
             local kind = run.choice and "choice" or S.MenuRowKind(it)
@@ -1382,14 +1392,10 @@ local function build(parent, filing, only, into)   -- (into: the table a main pa
     local function addRow(group, topic, why, draw, after)
         rows[#rows + 1] = { group = group, topic = topic, why = why, draw = draw, after = after }
     end
-    -- (0.35.1041) The row just added lives on one window (S.HOMES): drawn there, not in its group.
-    local function homeRow(home)
-        rows[#rows].home = home
-    end
     local function rowsAt(key)
         local out = {}
         for _, r in ipairs(rows) do
-            if S.PlaceOf(r, filing) == key and not r.home then out[#out + 1] = r end
+            if S.PlaceOf(r, filing) == key then out[#out + 1] = r end
         end
         return out
     end
@@ -1582,16 +1588,16 @@ local function build(parent, filing, only, into)   -- (into: the table a main pa
     f.confirm:Hide(); f.unbind:Hide(); f.another:Hide()
     y = y - 126
 
-    -- (0.35.554) The Flow Buttons window: everything about them (26.52.57).
-    local buttonsView = button(f, "Flow Buttons...", 170)
-    buttonsView:SetPoint("TOPLEFT", 16, y)
-    buttonsView:SetScript("OnClick", function() if ns.buttonsView then ns.buttonsView:Open() end end)
-    f.buttonsView = buttonsView
-    local buttonsHelp = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    buttonsHelp:SetPoint("LEFT", buttonsView, "RIGHT", 10, 0)
-    buttonsHelp:SetWidth(WIDTH - 220)
-    buttonsHelp:SetJustifyH("LEFT")
-    buttonsHelp:SetText("Everything about them: what each button does and casts, its keys, how many, where they go and how they look.")
+    -- (0.35.554, 26.53.226) Flow HUD: everything about the buttons, and the rest of what Flow puts on your screen.
+    local hud = button(f, "Flow HUD...", 170)
+    hud:SetPoint("TOPLEFT", 16, y)
+    hud:SetScript("OnClick", function() ns.editPanes.Show("buttons") end)
+    f.hudButton = hud
+    local hudHelp = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    hudHelp:SetPoint("LEFT", hud, "RIGHT", 10, 0)
+    hudHelp:SetWidth(WIDTH - 220)
+    hudHelp:SetJustifyH("LEFT")
+    hudHelp:SetText("What your buttons do and cast, and your cooldowns, buffs, unit frames and nameplates.")
     y = y - 32
     -- Every other key: hover-to-bind mode (Modules/BindMode.lua), here so
     -- it's easy to find (also in the arrow's menu and /flow bind).
@@ -1630,41 +1636,11 @@ local function build(parent, filing, only, into)   -- (into: the table a main pa
     -- ticks other files added to it with S:AddCheck. Every row says where
     -- it stands both ways: addRow(group by use, place by subject, draw).
 
-    -- Easy keys: what it casts in and around fights.
-    -- Heals land on you when nobody friendly is targeted (the game's Auto
-    -- Self Cast, in the setup suggestions); this key forces it on you anyway.
-    local KEYS = "what your keys cast, whichever button they press"
-    addRow("key", "buffs", KEYS, function()
-        f.selfCastRow, y = choices(f, y, "Heal yourself: hold",
-            "Hold this while casting a heal to put it on yourself even with someone else targeted. With nobody friendly targeted, heals land on you with no key at all (Auto Self Cast, in Flow's suggestions below).",
-            { { "Alt", "ALT", 46 }, { "Ctrl", "CTRL", 46 }, { "Shift", "SHIFT", 50 }, { "None", "NONE", 50 } },
-            function() return GetModifiedClick and GetModifiedClick("SELFCAST") or "ALT" end,
-            function(v)
-                -- (26.51.47: a binding of the game's: in a fight it is set as the fight ends.)
-                ns.AfterCombat("settings:selfcast", function()
-                    if SetModifiedClick then SetModifiedClick("SELFCAST", v) end
-                    if SaveBindings and GetCurrentBindingSet then SaveBindings(GetCurrentBindingSet()) end
-                end)
-            end)
-        _, y = check(f, y, "Shift + easy key heals you", "(works in fights too)",
-            "The target button's key can't change what it casts during a fight (WoW's rule), so a heal Flow shows mid-fight can't be cast with it. Shift + your key always casts your fastest heal on you, fights included.",
-            function() return ns.db.cast.shiftHeal ~= false end,
-            function(on) ns.db.cast.shiftHeal = on end)
-        _, y = check(f, y, "Alt + easy key: healthstone or potion", "(works in fights too)",
-            "Alt + your easy key uses your healthstone, or your best healing potion when you carry no healthstone, even when it's on none of your bars. It's set before the fight and can't switch during one.",
-            function() return ns.db.cast.altItem ~= false end,
-            function(on) ns.db.cast.altItem = on; if ns.cast and ns.cast._setEmergency then ns.cast._setEmergency() end end)
-    end)
-    addRow("key", "professions", KEYS, function()
-        _, y = check(f, y, "Flow key does fishing and gathering steps", "(/flow action)",
-            "Out of combat at a fishing or gathering step, the key equips your pole, puts on a lure, casts and reels in; at veins and herbs it gathers. It's the key of the button with \"Out in the world\".",
-            function() return ns.db.actions.enabled ~= false end,
-            function(on) ns.db.actions.enabled = on end)
-    end)
+    -- (What your keys cast is on Flow HUD, Buttons, Key rules: Rotation/KeyRules.lua, 26.53.226.)
     -- Your role: what Flow plays you as (Roles.lua: one of your
     -- class's specs each). "Why don't we have a section or an option to
     -- set your spec?"
-    addRow("key", "combat", KEYS, function()
+    addRow("key", "combat", "your role: gear, spells, talents and the keys all go by it", function()
         local cd = ns:ClassData()
         if cd and cd.specs then
             local opts, specNames = { { "Auto", "auto", 46 } }, {}
@@ -1682,44 +1658,8 @@ local function build(parent, filing, only, into)   -- (into: the table a main pa
                 function(v) ns.db.spec.role = v ~= "auto" and v or nil; ns.roles.Forget() end)
         end
     end)
-    -- Paladins: the seal Flow suggests (two rows of buttons, one choice),
-    -- and the blessing Flow keeps on you.
-    local pal = select(2, UnitClass("player")) == "PALADIN" and ns:Get("rotation", "PALADIN")
-    if pal and pal.SetSeal then
-        addRow("key", "combat.spells", "your role: gear, spells, talents and the keys all go by it", function()
-            local tip = "Auto (the usual): by your role (\"Your role\" above). Tanking: Fury; DPS: Command once you have it; healing in a group: Wisdom; otherwise Righteousness. Pick a seal and Flow suggests that one instead (until you know it, its usual one). Or just cast the seal you want: in Auto, Flow suggests that one from then on while you play that role, until you cast another (with a seal picked here, a cast lasts the fight). Auto goes back to your role's and forgets the seals you cast. Also /flow seal. This character only."
-            local get = function() return ns.db.paladinSeal or "auto" end
-            local set = function(v) pal.SetSeal(v ~= "auto" and v or nil) end
-            f.sealRow, y = choices(f, y, "Paladin seal", tip,
-                { { "Auto", "auto", 46 }, { "Righteousness", "Seal of Righteousness", 96 },
-                  { "Command", "Seal of Command", 70 }, { "Wisdom", "Seal of Wisdom", 62 } }, get, set)
-            f.sealRow2, y = choices(f, y, "", tip,
-                { { "Light", "Seal of Light", 50 }, { "Justice", "Seal of Justice", 60 },
-                  { "Crusader", "Seal of the Crusader", 70 }, { "Fury", "Seal of Fury", 46 } }, get, set, "Paladin seal")
-        end)
-        addRow("key", "buffs", KEYS, function()
-            local btip = "The blessing Flow keeps on you. Auto (the usual): by your role (\"Your role\" above). Healing: Wisdom; tanking: Kings once you have it; otherwise Might. In Auto you can also just cast the blessing you want on yourself: Flow keeps that one for the role you're playing (Salvation, Light and Sanctuary too); Auto here forgets it. Pick one here and it stays, whatever you cast. Blessings on your group are separate. Also /flow blessing. This character only."
-            f.blessRow, y = choices(f, y, "Paladin blessing", btip,
-                { { "Auto", "auto", 46 }, { "Might", "Blessing of Might", 54 },
-                  { "Wisdom", "Blessing of Wisdom", 62 }, { "Kings", "Blessing of Kings", 50 } },
-                function() return ns.db.paladinBlessing or "auto" end,
-                function(v) pal.SetBlessing(v ~= "auto" and v or nil) end)
-        end)
-    end
-
     -- In a group: what Flow does for and with the people you play with.
-    addRow("group", "party", "your keys on friends, and the game's own invites: nothing of Flow's to right-click", function()
-        _, y = check(f, y, "Ctrl + easy key: on a friend you target", "(heals and buffs)",
-            "Your buffs and heals always go on you, even with a friend targeted. Ticked: with a friendly player targeted, Ctrl + your easy key casts the shown heal or buff on them. Otherwise (and with this off) Ctrl + key casts your second attack, or the next way to heal up between fights.",
-            function() return ns.db.cast.ctrlTarget ~= false end,
-            function(on) ns.db.cast.ctrlTarget = on; if ns.cast then ns.cast:ApplyKey() end end)
-        _, y = check(f, y, "Target button buffs your group", "(party and raid)",
-            "Out of combat, with nothing else to press, the target button casts your buffs on the people in your group who are missing them, the right one for each: a druid's Mark of the Wild for everyone and Thorns for tanks; a paladin's Might for melee, Wisdom for casters, healers and hunters, Kings for tanks.",
-            function() return ns.db.rotation.groupBuffs ~= false end,
-            function(on)
-                ns.db.rotation.groupBuffs = on
-                if ns.buttons then ns.buttons.Noted("groupBuffs", on) end   -- (0.35.551: the group job: Buttons.lua)
-            end)
+    addRow("group", "party", "the game's own invites: nothing of Flow's to right-click", function()
         _, y = check(f, y, "Accept group invites from friends", "(/flow invites)",
             "Invites from your friends list and Battle.net friends are accepted for you. Anyone else gets the usual popup.",
             function() return ns.db.invites.friends ~= false end,
@@ -1780,18 +1720,11 @@ local function build(parent, filing, only, into)   -- (into: the table a main pa
         end, true)
     end
 
-    -- (26.52.1) A menu section with a home (Flow Buffs' options) is one more built-in row of that window's part.
-    for _, sec in ipairs((ns.menu and ns.menu.SettingsSections and ns.menu.SettingsSections()) or {}) do
-        if sec.home and S.HOMES[sec.home] and S.HOMES[sec.home].onPage then   -- (26.53.210: one that isn't has them in its own menu)
-            addRow(sec.group, sec.topic, "on its window, until that holds them all", function() drawSection(sec) end)
-            homeRow(sec.home)
-        end
-    end
     -- (Tests) the topics the page's own rows are filed under: S.ROW_TOPICS must name each.
     f.rowTopics = {}
     for _, r in ipairs(rows) do
         local p = S.PlaceOf(r, "subject")
-        if p and not r.home then f.rowTopics[p:match("^[^.]+")] = true end   -- (a homed one stands on its window)
+        if p then f.rowTopics[p:match("^[^.]+")] = true end
     end
     -- The first place, under the keys: Easy keys' rows by use, Windows and
     -- buttons' by subject.
@@ -1835,37 +1768,6 @@ local function build(parent, filing, only, into)   -- (into: the table a main pa
                 y = heading(f, y, g.title, g.note)
                 drawPlace(g.key)
             end
-        end
-    end
-    -- (0.35.1019) The ticks that live on one window: last, by window, each also in that window's own menu.
-    -- Still on the page, so the search finds them; S:OpenFor(window) scrolls here (26.51.6: on the sub-page
-    -- "On their windows", drawn by this same code).
-    f.homeTop, f.homeEnd = {}, {}
-    -- (0.35.1041) The built-in rows with a home (homeRow) count too: a window with only those still has its part.
-    local builtIn = {}
-    for _, r in ipairs(rows) do if r.home then builtIn[r.home] = builtIn[r.home] or {}; table.insert(builtIn[r.home], r) end end
-    f.builtInHomes = builtIn
-    local homes = S.HomesInUse(builtIn, true)
-    if #homes > 0 and (not only or only.windows) then   -- (on a sub-page: only "On their windows"' own)
-        y = y - 10
-        buildingPlace = nil
-        f.groupTop.onwindow = y
-        y = heading(f, y, "On their windows", "each also in its window's right-click menu, or its title bar's cog")
-        for _, h in ipairs(homes) do
-            f.homeTop[h.key] = y
-            y = subheading(f, y, h.title)
-            -- (0.35.1050) A row here is still found by the words of the group and the subject it would
-            -- stand under: since 0.35.1041 "map" no longer found the Minimap frame, drawn here with none.
-            for _, r in ipairs(builtIn[h.key] or {}) do
-                buildingPlace, buildingAlso = S.PlaceOf(r, filing), S.PlaceOf(r, other)
-                r.draw()
-            end
-            for _, x in ipairs(S.HomeChecks(h.key)) do
-                buildingPlace, buildingAlso = S.PlaceOf(x, filing), S.PlaceOf(x, other)
-                _, y = check(f, y, x.label, x.note, x.tip, x.get, x.set)
-            end
-            buildingPlace, buildingAlso = nil, nil
-            f.homeEnd[h.key] = y   -- (26.51.6: where its part ends, for the glow its cog lights: S.Glow)
         end
     end
     y = y - 10
@@ -2358,7 +2260,7 @@ function S:Open(section, fight)
         opened = pcall(InterfaceOptionsFrame_OpenToCategory, canvas)
         pcall(InterfaceOptionsFrame_OpenToCategory, canvas)  -- (older clients need it twice)
     end
-    -- (26.51.6) What was asked of the game, for the diagnostics' "settings cog" lines (S.CogLines).
+    -- (26.51.6) What was asked of the game (the self-tests).
     S.lastOpen = { section = section, sub = target ~= nil, how = how, id = id, ok = opened and true or false }
     if not opened then return false end
     if target then S.ShowSub(section) elseif canvas then S.ShowPage(S.Filing()) end
@@ -2369,17 +2271,6 @@ function S:Open(section, fight)
     return true
 end
 
--- (26.51.6) Flow Settings at one window's settings, from that window's menu or its title bar's cog. "Can it
--- actually go to the specific setting we're clicking on? Flow Router's cog opens the Flow Router settings."
--- Until now it opened the main Flow page and asked for a scroll one frame later, before the game had laid the
--- page out (its scroll range still 0), so the page stayed at its top: the general settings.
--- Now: the game's Options at Flow's "On their windows" sub-page (S.COG_PAGE: only the windows' settings, by
--- window), through Settings.OpenToCategory with the sub-category's ID (S:Open; never ShowUIPanel), scrolled
--- to the window's part (S.ScrollPageTo, again each moment until the page is laid out), that part glowing
--- for a few seconds (S.Glow). Driven by the window's settings home (its S.HOMES key) alone, never by which
--- window it is. A client with no sub-pages opens the main page, which has the same part at its end.
--- What was asked and what showed is kept for the diagnostics ("--- settings cog", S.CogLines).
-S.COG_PAGE = "windows"
 -- Pure: the scroll that brings a part whose top is `top` (a page's y, 0 or below) to the top of the page.
 function S.ScrollFor(top)
     return math.max(0, -(tonumber(top) or 0) - 10)
@@ -2393,9 +2284,8 @@ function S.ScrolledTo(now, want, range)
 end
 S.SCROLL_TRIES = 10
 -- Scrolls `page` to the part at `top`: now, and again every tenth of a second until it's there (the game lays
--- a page out only once it's shown: until then its scroll range is 0 and a scroll is undone). rec: a record
--- for the diagnostics, given the scroll asked for and what it got.
-function S.ScrollPageTo(page, top, rec)
+-- a page out only once it's shown: until then its scroll range is 0 and a scroll is undone).
+function S.ScrollPageTo(page, top)
     local sc = page and page.scroll
     if not sc then return false end
     local want = S.ScrollFor(top)
@@ -2405,102 +2295,14 @@ function S.ScrollPageTo(page, top, rec)
         local range = sc:GetVerticalScrollRange() or 0
         sc:SetVerticalScroll(math.min(want, range))
         local now = sc:GetVerticalScroll() or 0
-        if rec then rec.want, rec.scrolled, rec.range, rec.tries = want, now, range, tries end
         if S.ScrolledTo(now, want, range) or tries >= S.SCROLL_TRIES then return end
         C_Timer.After(0.1, try)
     end
     try()
     return true
 end
-S.GLOW_SECS = 3
--- Lights a window's part of `page` (its heading and its ticks) in Flow's accent, fading after a few seconds,
--- so the eye lands on it. -> true when the page has that part.
-function S.Glow(page, window)
-    local top = page and page.homeTop and page.homeTop[window]
-    if not top then return false end
-    local bottom = (page.homeEnd and page.homeEnd[window]) or (top - 26)
-    local g = page.homeGlow
-    if not g then
-        g = page:CreateTexture(nil, "BACKGROUND")
-        local a = ns.theme and ns.theme.arrow or { 1, 0.6, 0 }
-        g:SetColorTexture(a[1], a[2], a[3], 0.16)
-        local ag = g:CreateAnimationGroup()
-        local fade = ag:CreateAnimation("Alpha")
-        fade:SetFromAlpha(1); fade:SetToAlpha(0)
-        fade:SetStartDelay(S.GLOW_SECS); fade:SetDuration(1.5)
-        ag:SetScript("OnFinished", function() g:Hide(); g:SetAlpha(1) end)
-        g.fade = ag
-        page.homeGlow = g
-    end
-    g:ClearAllPoints()
-    g:SetPoint("TOPLEFT", page, "TOPLEFT", 8, top + 4)
-    g:SetSize(WIDTH - 24, math.max(22, top - bottom))
-    g:SetAlpha(1)
-    g:Show()
-    page.homeGlowKey = window
-    g.fade:Stop(); g.fade:Play()
-    return true
-end
--- The page a window's settings open on: the "On their windows" sub-page where this client lists sub-pages,
--- else the main page. -> the page and its name.
-function S.CogPage()
-    if S.InOwn() then return S.ShowPage(S.Filing()), "Flow's own window" end   -- (26.52.78: in a fight)
-    if subCanvas[S.COG_PAGE] and subCategory[S.COG_PAGE] then
-        return S.ShowSub(S.COG_PAGE), "On their windows"
-    end
-    if canvas then return S.ShowPage(S.Filing()), "the main page" end
-    return nil, "none"
-end
--- (26.53.210) One that has its settings on itself opens its own menu, at the cursor (S.OpenMenu).
--- fight: stands in for the game's lockdown (the self-tests).
-function S:OpenFor(window, fight)
-    local h = S.HOMES[window]
-    if h and not h.onPage then return S.OpenMenu(window) end
-    local rec = { window = window, title = h and h.title or tostring(window), at = time() }
-    ns.db.settings = ns.db.settings or {}
-    ns.db.settings.cogLast = rec
-    if fight == nil then fight = InCombatLockdown() end
-    rec.fight = fight and true or nil   -- (26.51.47: opened in a fight too; said in the diagnostics)
-    S.lastOpen = nil
-    if not self:Open(S.COG_PAGE, fight and true or false) then
-        rec.shown = "nothing: this client has no add-on options page"
-        ns:Print("this client has no add-on options page")
-        return false
-    end
-    local lo = S.lastOpen or {}
-    rec.asked, rec.how, rec.sub, rec.ok = S.COG_PAGE, lo.how, lo.sub, lo.ok
-    rec.id = lo.id ~= nil and tostring(lo.id) or nil
-    local page, name = S.CogPage()
-    rec.shown = name
-    local top = page and page.homeTop and page.homeTop[window]
-    rec.top = top
-    if not top then rec.shown = name .. ", which has no part for it" return false end
-    rec.glow = S.Glow(page, window)
-    S.ScrollPageTo(page, top, rec)
-    return true
-end
--- (Diagnostics, "--- settings cog") the last cog or "All ... settings" row clicked: what it asked the game for
--- and what showed; and what this client has to open a sub-page with.
-function S.CogLines()
-    local out = {}
-    local function has(t, k) return (type(t) == "table" and t[k]) and "yes" or "no" end
-    out[#out + 1] = string.format("this client: Settings.OpenToCategory %s, RegisterCanvasLayoutSubcategory %s; sub-page %q registered %s",
-        has(Settings, "OpenToCategory"), has(Settings, "RegisterCanvasLayoutSubcategory"), S.COG_PAGE,
-        subCategory[S.COG_PAGE] and "yes" or "no")
-    local r = ns.db and ns.db.settings and ns.db.settings.cogLast
-    if type(r) ~= "table" then
-        out[#out + 1] = "no cog clicked yet"
-        return out
-    end
-    out[#out + 1] = string.format("last: %s (%s) at %s: asked %s (as a sub-page %s, by %s, id %s, opened %s); shown: %s",
-        tostring(r.title), tostring(r.window), r.at and date("%Y-%m-%d %H:%M", r.at) or "?", tostring(r.asked),
-        r.sub and "yes" or "no", tostring(r.how), tostring(r.id), r.ok and "yes" or "no", tostring(r.shown)) .. (r.fight and "; in a fight" or "")
-    if r.top then
-        out[#out + 1] = string.format("  its part at y %d: scroll wanted %d, got %d of range %d after %d tries; glow %s",
-            r.top, r.want or -1, r.scrolled or -1, r.range or -1, r.tries or 0, r.glow and "on" or "off")
-    end
-    return out
-end
+-- A cog, and a right-click on a title bar: that thing's own menu at the cursor, or its tab of Flow HUD (S.OpenMenu).
+function S:OpenFor(window) return S.OpenMenu(window) end
 
 -- (Tests) the page's rows: Flow options and suggested WoW settings.
 function S:Checks()
@@ -2521,6 +2323,7 @@ end
 
 ns:OnLoad(function(saved)
     saved.settings = saved.settings or {}
+    saved.settings.cogLast = nil   -- (a record of the page's old part "On their windows", until 26.53.226)
     pcall(register)
 end)
 

@@ -926,7 +926,7 @@ end)
 --       none = { key = "Wrath", ctrl = "Moonfire" },           -- no form
 --       ["Bear Form"] = { key = "Maul", ctrl = "Demoralizing Roar" } } end
 --
--- "The key follows your form in a fight" (Flow Settings, Easy keys)
+-- "The key follows your form in a fight" (Flow HUD, Key rules)
 -- turns it off. /flow key test says what each form is given.
 
 -- The presses a change of form may swap: the key, and each modifier by the
@@ -1217,7 +1217,7 @@ end
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
         group = "key", topic = "combat.rotation",
-        label = "The key follows your form in a fight",
+        window = "buttons", part = "keys", label = "The key follows your form in a fight",
         tip = "Change form in a fight (Bear Form after pulling as a caster) and your key and Ctrl + key cast that form's spells. Off: they keep what they had at the pull.",
         get = function() return C.FormKeyOn() end,
         set = function(on)

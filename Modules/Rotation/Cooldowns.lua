@@ -41,7 +41,7 @@
 -- is looked for at once. And it can be moved when nothing is cooling: in
 -- edit mode (0.35.858; it was Ctrl over a Flow button) it shows greyed, as
 -- the buttons do, to drag.
--- "Cooldowns" in Flow Settings (Easy keys) turns it off. On by
+-- "Cooldowns" in Flow Settings (What Flow shows) turns it off. On by
 -- default since 0.35.847 (Spells coming back was), unless you had turned
 -- either one off.
 --
@@ -790,7 +790,7 @@ function CD.SetOn(on)
 end
 
 -------------------------------------------------------------------------------
--- (26.52.75) Its right-click menu; the same rows in Flow Edit Mode's pane and in Flow Settings, at Flow Cooldowns
+-- (26.52.75) Its right-click menu; the same rows on its tab of Flow HUD (RowPages.lua)
 -------------------------------------------------------------------------------
 CD.NAME = "Flow Cooldowns"
 CD.CHOICES = { grow = "Grow", line = "Line up", size = "Size" }
@@ -808,8 +808,8 @@ function CD.MenuRows()
         end,
         function() return ns.editPanes.MoveRow("cooldowns") end,
         function()
-            return { kind = "cooldowns", key = "settings", text = "Open Flow Settings for Flow Cooldowns", menuOnly = true,
-                tip = "Flow Settings, On their windows: Flow Cooldowns. The same options as this menu.",
+            return { kind = "cooldowns", key = "settings", text = "Open in Flow HUD", menuOnly = true,
+                tip = "The same choices on one page, with a sample of how they look.",
                 func = function() ns.settings:OpenFor("cooldowns") end }
         end,
     }
@@ -833,8 +833,6 @@ end
 function CD.OpenMenu()
     return ns.menu:Open(CD.MenuRows(), { again = CD.MenuRows })
 end
-ns:Register("settingsSection", "cooldowns", { group = "key", topic = "combat", home = "cooldowns", title = CD.NAME,
-    build = function() return CD.MenuRows() end })
 -- The Flow menu, Windows (0.35.987: Modules/MenuWindows.lua).
 ns:Register("menuWindow", "cooldowns", { label = "Cooldowns", kind = "bar", order = 30,
     tip = "A row of faces for your spells on their own cooldown, soonest ready first. Untick: no row.",
@@ -873,7 +871,7 @@ function CD.BoxLine()
         math.floor(CD.Scale() * 100 + 0.5), n, said)
 end
 function CD.Lines()
-    local state = "off (Flow Settings, Easy keys)"
+    local state = "off (/flow hud cooldowns turns it on)"
     if CD.On() then state = "on" end
     local out = { "Flow Cooldowns: " .. state }
     out[#out + 1] = "  spells you know: " .. tostring(#known)
@@ -912,6 +910,6 @@ ns.commands.cooldowns = function()
 end
 ns:Register("help", "cooldowns", { order = 47.5, title = "Flow Cooldowns", lines = {
     "/flow cooldowns: whether the row is on, how many of your spells it watches, and which faces are up now.",
-    "On unless you turn it off in Flow Settings (Easy keys), or in Flow Buttons (/flow jobs), How they look. To move it: right-click a face or a Flow button, Flow Edit Mode.",
+    "On unless you turn it off: /flow hud cooldowns, or Flow Settings, What Flow shows. To move it: right-click a face or a Flow button, Flow Edit Mode.",
     "Right-click a face for its options: which way it grows, from the first icon or centered, its size, show or hide it.",
 } })

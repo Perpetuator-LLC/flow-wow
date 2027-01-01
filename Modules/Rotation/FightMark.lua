@@ -23,7 +23,7 @@
 -- Only pictures change: textures of Flow's own, and frames of Flow's own pinned
 -- over the buttons (as Sheen.lua's), made out of a fight. Nothing a secure
 -- button casts, shows or binds is touched, so it's the same in a fight.
--- Flow Settings, Easy keys; Flow Buttons, Fight's options.
+-- Flow HUD, Buttons, Fight's options.
 -------------------------------------------------------------------------------
 
 local _, ns = ...

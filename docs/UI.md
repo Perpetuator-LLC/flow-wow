@@ -169,8 +169,7 @@ first, the rest under named sections, which a menu opened with `ns.menu.Fold` sh
 `same = "<the tick's label>"`, and `find = { "words" }` helps the search. Flow's page in the game's Options is for globals only
 (docs/ARCHITECTURE.md, "Where a setting lives").
 
-A bar's right-click menu (Flow Buffs, Flow Cooldowns) is one list, `X.MenuRows()`, which its `editPane` and its `settingsSection`
-draw too. Its choices of a few are `ns.menu.Radio(kind, choice, text, isOn, set, tip)`, the way it grows
+A bar's right-click menu (Flow Buffs, Flow Cooldowns) is one list, `X.MenuRows()`, which its `editPane` (its tab of Flow HUD) draws too, and which the search of Flow's page looks through (`S.HOMES`, `hud`). Its choices of a few are `ns.menu.Radio(kind, choice, text, isOn, set, tip)`, the way it grows
 `ns.menu.GrowParts(kind, choice, get, set, auto)`, the way to Flow Edit Mode `ns.editPanes.MoveRow(key)`. Where things stand in room they don't fill is `ns.AlignShift(where, free)`, and after
 a change `ns.editPanes.Again(key)` repaints its open pane (26.52.111). An icon that opens a menu and
 lets every other click through to the world takes `ns.RightOnly(frame)`, after its scripts are set (26.52.75).

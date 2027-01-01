@@ -1,5 +1,16 @@
 # Changelog
 
+## 26.53.226
+
+Not checked in game yet:
+
+- **Flow's page in the game's Options is down to what is global.** Everything about your buttons, what your keys cast, cooldowns, buffs, unit frames and nameplates is now set in one place, Flow HUD (`/flow hud`), and left that page: 49 rows instead of 135. Every choice you made is as it was.
+- The key rules (heal yourself with a key held, auto attack at the pull, seal and blessing, skinning, fishing and the rest) are in Flow HUD, Buttons, Key rules.
+- **The search on that page still finds all of them**, says where each one is ("Flow HUD, Buttons: Key rules"), and a click opens Flow HUD there; for an option of Heal or Fight, at a button that has that job, with its options open.
+- "Flow HUD..." stands under your keys on that page, where "Flow Buttons..." was. What's off can still be switched on there, under What Flow shows: the cooldown row, Flow Buffs, Flow Unit Frames and Flow's nameplates are in that list too.
+- "On their windows" is gone from the page and from the list at its left: nothing is left in it.
+- Right-click a buff or the cooldown row: "Open in Flow HUD" shows the same choices on one page with a sample.
+
 ## 26.53.225
 
 Not checked in game yet:

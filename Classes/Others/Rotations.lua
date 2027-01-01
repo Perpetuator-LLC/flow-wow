@@ -123,7 +123,7 @@ local function register(class, def)
 end
 
 if ns.settings and ns.settings.AddCheck then
-    ns.settings:AddCheck{ group = "key", topic = "combat.rotation", label = ns.rotation.FIRST_GUESS_LABEL,
+    ns.settings:AddCheck{ group = "key", topic = "combat.rotation", window = "buttons", part = "keys", label = ns.rotation.FIRST_GUESS_LABEL,
         tip = "Hunter, Mage, Priest, Rogue, Shaman, Warlock and Warrior: what your key suggests, written from general "
             .. "knowledge of the class and never tried in the game. Off, your key suggests nothing for these classes, "
             .. "as before. Druid and Paladin aren't changed by this.",

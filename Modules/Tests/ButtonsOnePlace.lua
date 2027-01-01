@@ -180,7 +180,7 @@ end
 
 ns:Register("test", "settings: every setting of the buttons says which group of Flow Buttons it's in", function(t)
     local S, V, BS = ns.settings, ns.buttonsView, ns.buttonsStay
-    local groups = { set = true, looks = true, show = true }
+    local groups = { set = true, looks = true, show = true, keys = true }
     for _, j in ipairs(ns.buttons.Jobs()) do groups[j.key] = true end
     local shown = {}
     for g in pairs(groups) do for _, d in ipairs(S.PartChecks("buttons", g)) do shown[d] = (shown[d] or 0) + 1 end end
@@ -189,10 +189,10 @@ ns:Register("test", "settings: every setting of the buttons says which group of 
         if S.InWindow(d, "buttons") then
             n = n + 1
             local name = tostring(d.label)
-            t:ok(d.part ~= nil and groups[d.part], name .. ": part = a job, \"set\", \"looks\" or \"show\" (" .. tostring(d.part) .. ")")
+            t:ok(d.part ~= nil and groups[d.part], name .. ": part = a job, \"set\", \"looks\", \"show\" or \"keys\" (" .. tostring(d.part) .. ")")
             if d.own then t:ok(type(d.own) == "string" and shown[d] == nil, name .. ": drawn by the window itself (" .. tostring(d.own) .. ")")
             else t:eq(shown[d], 1, name .. ": drawn once") end
-            t:ok(#(d.short or d.label) <= 46, name .. ": short enough for its row (short = \"...\")")
+            t:ok(d.part == "keys" or #(d.short or d.label) <= 46, name .. ": short enough for its row (short = \"...\")")
             t:ok(S.PlaceOf(d, "subject") ~= nil or S.Home(d) ~= nil, name .. ": still found from Flow Settings")
         end
     end

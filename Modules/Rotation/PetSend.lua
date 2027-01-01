@@ -241,7 +241,7 @@ function PS.Advice(verdict, late, n, on)
         text = string.format("Your pet started after your first spell landed in %d of your last %d pulls. Flow can send it as you press button 1's key: tick \"%s\" (click here). "
             .. "Or set the pet to attack by itself on its own bar.", late, n, PS.LABEL),
         improves = { "DPS" },
-        open = function() PS.Set(true); ns:Print("On: button 1's key sends your pet as it casts. It hasn't been checked in game yet: untick it in Flow Settings (Easy keys) if the key stops casting.") end,
+        open = function() PS.Set(true); ns:Print("On: button 1's key sends your pet as it casts. It hasn't been checked in game yet: untick it in Flow HUD (/flow hud), Buttons, with Fight, if the key stops casting.") end,
         openLabel = "Turn it on" }
 end
 ns:Register("advisor", "petSend", {

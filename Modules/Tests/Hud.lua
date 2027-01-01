@@ -91,18 +91,13 @@ end)
 ns:Register("test", "hud: every option of the nameplates, unit frames, cooldowns, buffs and keys is in it, not only on Flow's page (26.53.219)", function(t)
     local S, K, V = ns.settings, ns.keyRules, ns.buttonsView
     local ours = { buttons = "buttons", cooldowns = "cooldowns", buffs = "buffs", unitframes = "unitframes" }
-    local keys = {}
-    for _, d in ipairs(K.Checks()) do keys[d] = true end
     local parts = { set = true, looks = true, show = true, keys = true }
     for _, j in ipairs(ns.buttons.Jobs()) do parts[j.key] = true end
     local n = 0
     for _, d in ipairs(S.extraChecks) do
-        local why, home = S.General(d), nil
+        local home
         for w in pairs(ours) do if S.InWindow(d, w) then home = w end end
-        if type(why) == "string" and why:sub(1, #K.WHY) == K.WHY then
-            n = n + 1
-            t:ok(keys[d], d.label .. ": under Key rules")
-        elseif home == "buttons" then
+        if home == "buttons" then
             n = n + 1
             t:ok(d.part and parts[d.part], d.label .. ": on a tab of the buttons")
         end

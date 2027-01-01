@@ -17,11 +17,58 @@ local _, ns = ...
 local S = ns.settings
 
 local COG = "right-click its title bar, or the cog on it"
--- Still on the page (onPage): the buttons, buffs, cooldowns and unit frames, until their own window holds them all.
-S.HOMES.buttons      = { title = "Flow Buttons", order = 10, onPage = true }
-S.HOMES.unitframes   = { title = "Flow Unit Frames", order = 55, onPage = true }
-S.HOMES.buffs        = { title = "Flow Buffs", order = 58, onPage = true }
-S.HOMES.cooldowns    = { title = "Flow Cooldowns", order = 59, onPage = true }
+-- The tabs of Flow HUD (26.53.226). `rows` are what the search finds there; the tabs draw their own (EditPanes.lua). A line
+-- that stands for an added tick in other words names it: [the line's key] = the tick's label (false: not a setting, left out).
+S.HUD_SAME = {
+    unitframes = { frames = "Flow Unit Frames", lock = "Lock Flow Unit Frames", ["hide.units"] = "Hide the game's own player and target frames",
+        ["hide.group"] = "Hide the game's own party and raid frames" },
+    plates = { casting = false, use = "Flow's own slim nameplates", threat = "Your threat on enemy nameplates", alone = "Show threat on your own too",
+        badge = "A small threat badge instead of the bar", points = "Combo points on your target's nameplate" },
+}
+-- The unit frames' lines for all of them at once, whichever frame the tab is on.
+local function framesAll()
+    local PG = ns.framePage
+    local was, out = PG.picked, {}
+    PG.picked = PG.ALL
+    local ok, err = pcall(function()
+        for _, d in ipairs(PG.Ticks()) do if d.key == "frames" then out[1] = { ticks = { d } } end end
+        for _, row in ipairs(PG.Rows()) do out[#out + 1] = row end
+    end)
+    PG.picked = was
+    if not ok then ns:Log("settings", "the unit frames' choices: " .. tostring(err)) end
+    return out
+end
+local KEY_RULES, ALL_BUTTONS, WHEN = "Key rules", "All buttons", "When a button shows"
+S.HOMES.buttons      = { title = "Flow Buttons", order = 10, hud = "buttons",
+    parts = function(part)
+        local job = ns:Get("buttonJob", part)
+        return part == "keys" and KEY_RULES or part == "show" and WHEN or job and job.name or ALL_BUTTONS
+    end,
+    rows = function()
+        local out = S.LineRows(ns.keyRules.Rows())
+        table.insert(out, 1, { title = true, text = KEY_RULES })
+        table.insert(out, 1, { title = true, text = S.HOMES.buttons.title })   -- (nothing stands outside a part)
+        return out
+    end,
+    -- A job's settings stand under that job, on the tab of a button that has it.
+    open = function(section, text)
+        local V, B = ns.buttonsView, ns.buttons
+        local at, job = section == KEY_RULES and "keys" or "all", nil
+        if section == WHEN then at = math.min(tonumber(tostring(text):match("%d")) or 2, B.Count()) end
+        for _, j in ipairs(B.Jobs()) do
+            for b = 1, j.def.name == section and not job and B.Count() or 0 do
+                if B.Has(b, j.key) then at, job = b, j.key break end
+            end
+        end
+        ns.editPanes.Show("buttons", at)
+        if job then V.SetOptions(job) end
+    end }
+S.HOMES.cooldowns    = { title = "Flow Cooldowns", order = 11, hud = "cooldowns", rows = function() return ns.cooldowns.MenuRows() end }
+S.HOMES.buffs        = { title = "Flow Buffs", order = 12, hud = "buffs", rows = function() return ns.buffStrip.MenuRows() end }
+S.HOMES.unitframes   = { title = "Flow Unit Frames", order = 13, hud = "unitframes",
+    rows = function() return S.LineRows(framesAll(), S.HUD_SAME.unitframes) end }
+S.HOMES.plates       = { title = "Flow's nameplates", order = 14, hud = "plates",
+    rows = function() return S.LineRows(ns.plateThreat.sample.Rows(), S.HUD_SAME.plates) end }
 
 S.HOMES.arrow        = { title = "The arrow", order = 20, where = "right-click it",
     rows = function() return ns.nav.ArrowRows() end }
@@ -67,7 +114,7 @@ home("buttons", nil, { "Self button", "Button 1's Shift", "Button ", "Dock the s
     "Keep my fight presses", "Fight spells in priority order", "Show the modifier's spell", "Show what a spell is waiting",
     "A glint round" })
 home("unitframes", nil, { "Flow Unit Frames", "Hide the game's own player and target", "Hide the game's own party and raid", "Lock Flow Unit Frames" })
-home("buffs", nil, { "List my buffs" })
+home("plates", nil, { "Flow's own slim nameplates", "Combo points on your target's", "Your threat on enemy", "Show threat on your own", "A small threat badge" })
 
 -- The arrow.
 home("arrow", nil, { "Arrow colour by distance" })
@@ -118,17 +165,12 @@ home("professions", nil, { "Profession reminders" })
 home("clickcasting", nil, { "Keep click-cast macros", "What your clicks cast" })
 
 -- What you can't right-click while it's off: on the page too, beside the arrow, the tracker and the button (registry "window").
-shows({ "Flow Top Bar", "Flow Improvements: the ! button and its list in chat", "Show the route on the world map", "Minimap frame",
+shows({ "Cooldowns", "List my buffs and their time left", "Flow Unit Frames", "Flow's own slim nameplates", "Flow Top Bar", "Flow Improvements: the ! button and its list in chat", "Show the route on the world map", "Minimap frame",
     "Dungeons button on the minimap", "Gear set icons on your bags", "Flow Seller under the vendor window" })
 
 -- What stays on the page, and why.
-general("what your keys cast: every button and the Flow key follow it", { "The Flow key", "Fishing on the self button", "After a fight:",
-    "Sit by a campfire", "Buff and heal a friendly", "Offer Find Herbs", "Start auto attack", "With several enemies", "In a form",
-    "The key follows your form", "Flow's key keeps", "Heals and potions on", "Hide before eating", "A first rotation for your class" })
 general("every tooltip of the game's, wherever it opens", { "Short item tooltips", "How many you have", "How you got an item",
     "Where an item comes from", "Recipes that use it", "Your buffs on a player's tooltip" })
 general("on the game's own windows or chat, where Flow has nothing to right-click", { "Roll hints", "A Copy button on the chat", "Clickable web addresses",
     "Keep what you typed", "Your whispers back", "Flow buttons on WoW's windows", "Search box on the macro", "A dark band behind the game's red" })
-general("nameplates: until Flow Unit Frames' page holds them", { "Flow's own slim nameplates", "Combo points on your target's", "Your threat on enemy",
-    "Show threat on your own", "A small threat badge" })
 general("every Flow window and the whole game", { "Flow's menus open in a fight", "Restart WoW's sound", "Ease off in raids" })

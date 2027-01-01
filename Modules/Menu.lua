@@ -1010,8 +1010,8 @@ end
 function Menu.SettingsSections()
     local out = {}
     -- (26.53.210: the arrow's look and the flight paths stood here; they're in the arrow's menu and the Flow menu, Route.)
-    -- (26.52.1) Any window's menu rows, registered: ns:Register("settingsSection", key, { group, topic, home, title,
-    -- build }). With `home` (a key of S.HOMES) they stand in that window's part of "On their windows", if it has one.
+    -- (26.52.1) Menu rows that stand on Flow's page too, for what touches many things: ns:Register("settingsSection", key,
+    -- { group, topic, title, build }). One thing's own rows are in its own menu, or on its tab of Flow HUD (S.HOMES).
     for _, sec in ns:Each("settingsSection") do
         if type(sec) == "table" and type(sec.build) == "function" then out[#out + 1] = sec end
     end

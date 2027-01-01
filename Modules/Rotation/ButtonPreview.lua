@@ -19,7 +19,7 @@
 -- buttons (Ctrl + their key casts as always). Let go and a button with
 -- nothing to do goes again after PV.LINGER seconds, its small icons with it
 -- (PV.PressesUp: button 1's too, 0.35.858). Moving them is edit mode's now.
--- Flow Settings, Easy keys turns it off.
+-- Flow HUD, Buttons turns it off.
 -------------------------------------------------------------------------------
 
 local _, ns = ...

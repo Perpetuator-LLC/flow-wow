@@ -56,61 +56,61 @@ list to walk through.
 - **0.35.991** Every button's presses for any situation, at once: pick it, change a press (castable spells first), Copy to another, Reset one or all, and a list of all situations. *Right-click a Flow button, Edit buttons: the Situation line under the keys*
 - **0.35.990** One rule for a press: your choice for the situation you're in (your form or hidden, in a fight or out), else Flow's default; the old "Always" and per-form choices are written into each situation. *Flow Buttons: click a press; `/flow buttons situations`; docs/BUTTONS.md*
 - **0.35.989** A button never shows a spell its key won't cast (a pull from Prowl emptied a key while its icon stayed). *Just happens*
-- **0.35.988** Fight presses by kind and kept where they are: opener then builder on Q, debuffs on Shift + Q and Ctrl + Q, finishers on E, Shift + E, Ctrl + E, rare ones on Alt and Ctrl + Shift; prowling changes only Q; the tooltip says each press's kind (not checked in game). *Flow Settings, Easy keys: "Keep my fight presses where they are"*; diagnostics "fight order", "by kind"
-- **0.35.983** Fight spells in priority order across your Fight buttons: Q, E, Shift + Q, Shift + E ...; button 1's key holds the first for the fight, for every class (not checked in game). *Flow Settings, Easy keys: "Fight spells in priority order across your Fight buttons"*
-- **0.35.983** The fight spell to press next is ringed in orange; a dot still ticking steps aside (not checked in game). *Flow Settings, Easy keys: "Ring the fight spell to press next"*
-- **0.35.983** Send your pet as you press button 1's key (warlock, hunter; off; not checked in game). *Flow Settings, Easy keys: "Send my pet as I press button 1's key"*; diagnostics "pet"
+- **0.35.988** Fight presses by kind and kept where they are: opener then builder on Q, debuffs on Shift + Q and Ctrl + Q, finishers on E, Shift + E, Ctrl + E, rare ones on Alt and Ctrl + Shift; prowling changes only Q; the tooltip says each press's kind (not checked in game). *Flow HUD, Buttons: "Keep my fight presses where they are"*; diagnostics "fight order", "by kind"
+- **0.35.983** Fight spells in priority order across your Fight buttons: Q, E, Shift + Q, Shift + E ...; button 1's key holds the first for the fight, for every class (not checked in game). *Flow HUD, Buttons: "Fight spells in priority order across your Fight buttons"*
+- **0.35.983** The fight spell to press next is ringed in orange; a dot still ticking steps aside (not checked in game). *Flow HUD, Buttons: "Ring the fight spell to press next"*
+- **0.35.983** Send your pet as you press button 1's key (warlock, hunter; off; not checked in game). *Flow HUD, Buttons: "Send my pet as I press button 1's key"*; diagnostics "pet"
 - **0.35.983** First-time set-up offers 1 to 4 buttons, shows them all once set, and says what button 1's key casts. *Opens with your first enemy on a new install; `/flow jobs`*
 - **0.35.978** Flow Look's key as a job of button 3 or 4: that button's key targets the mob your step names; its other spells stay on Shift, Ctrl and Alt (not checked in game). *Right-click button 3 or 4, Its jobs: "Flow Look's key"*
-- **0.35.977** A job on one button only, if you want it: ticking it on a second button moves it there (off until you tick it). *Flow Settings, Easy keys: "A job is on one button only"*
+- **0.35.977** A job on one button only, if you want it: ticking it on a second button moves it there (off until you tick it). *Flow HUD, Buttons: "A job is on one button only"*
 - **0.35.977** A class's own buffs belong to the Buffs job: a button with Buffs and "Only these jobs" keeps a paladin's blessings, seals, aura and Righteous Fury. *Right-click a Flow button, Its jobs*
-- **0.35.974** Flow Buffs: a plain list under your player frame of the buffs on you and their time left, soonest first (off until you tick it; not checked in game). *Flow Settings, Easy keys: "List my buffs and their time left"; `/flow buffs on`, `off`, `reset`; move it in Flow Edit Mode*
+- **0.35.974** Flow Buffs: a plain list under your player frame of the buffs on you and their time left, soonest first (off until you tick it; not checked in game). *Flow HUD, Buttons: "List my buffs and their time left"; `/flow buffs on`, `off`, `reset`; move it in Flow Edit Mode*
 - **0.35.965** `/flow spec` leads with your own spec ("your spec: Protection; Flow plays you as this"), the fastest levelling spec as a note. *`/flow spec`*
 - **0.35.956** Every buff of yours that is off, and one your group lacks, comes up on its button's key in turn. *Just happens*
-- **0.35.948** Food, a bandage or a drink takes the key of the button with the Rest job; a button nobody presses goes away after half a minute; any press keeps a button up; "Always show" for one button. *Right-click button 2, 3 or 4; Flow Settings, On your screen*
+- **0.35.948** Food, a bandage or a drink takes the key of the button with the Rest job; a button nobody presses goes away after half a minute; any press keeps a button up; "Always show" for one button. *Right-click button 2, 3 or 4; Flow HUD, Buttons*
 - **0.35.942** Shift + key and Ctrl + Shift + key stay bound when you change form in a fight; the keys are checked at every pull. *Just happens; `/flow key test`*
 - **0.35.935** The buttons and the cooldowns row go away when they have nothing to say, and say how long is left when they do. *Just happens*
 - **0.35.910** A spell for each form and situation on any press: Always, In a fight, Out of a fight, No form, each form you have. *Right-click a Flow button, Edit buttons, click a press in the Casts column; `/flow buttons pins` lists them*
-- **0.35.893** A first rotation for Hunter, Mage, Priest, Rogue, Shaman, Warlock and Warrior (off until you tick it; not checked in game). *Flow Settings, Easy keys: "A first rotation for your class (untested)"*
+- **0.35.893** A first rotation for Hunter, Mage, Priest, Rogue, Shaman, Warlock and Warrior (off until you tick it; not checked in game). *Flow HUD, Buttons, Key rules: "A first rotation for your class (untested)"*
 - **0.35.886** Paladin: the blessing already on you is the one Flow keeps up; another paladin's doesn't count as yours. *`/flow blessing <name>|auto`*
 - **0.35.881** Nothing on your buttons throws you out of Aquatic Form; Flow learns what the game won't cast in a form. *Just happens; `/flow forms`*
 - **0.35.879** Choose what any press casts: pin a spell or an item to a key or to its Shift, Ctrl, Alt or Ctrl + Shift. *Flow Buttons, Casts column*
-- **0.35.878** Button 1's Shift, Ctrl, Alt and Ctrl + Shift are your class's own for the form you're in, the same in every fight. *Flow Settings, Easy keys*
-- **0.35.877** The buttons stay up after a fight while you heal. *Flow Settings, Easy keys*
+- **0.35.878** Button 1's Shift, Ctrl, Alt and Ctrl + Shift are your class's own for the form you're in, the same in every fight. *Flow HUD, Buttons*
+- **0.35.877** The buttons stay up after a fight while you heal. *Flow HUD, Buttons*
 - **0.35.875** The small icons beside a button cast on a click. *Click one*
 - **0.35.866** The pull record: what every press held at each pull, and why. *`/flow buttons pull`*
 - **0.35.864** Every button rings the press you'd cast with the modifiers you hold; the big icon stays on its key's spell. *Hold Shift, Ctrl or Alt*
 - **0.35.858** Edit your buttons the way the game's Edit Mode works: move, size, count, keys. *Right-click a Flow button, Edit buttons; `/flow jobs`*
-- **0.35.847** Cooldowns in a row: your long cooldowns counting down, "on" while an effect is up. *Flow Settings, Easy keys; hold Ctrl to drag; `/flow cooldowns`*
+- **0.35.847** Cooldowns in a row: your long cooldowns counting down, "on" while an effect is up. *Flow HUD, Cooldowns; hold Ctrl to drag; `/flow cooldowns`*
 - **0.35.843** Jobs on the buttons: Fight, Heal yourself, Heal others, Cures, Buffs, Rest, World; "Only these jobs"; swap two buttons; back to the default. *Right-click a Flow button; `/flow jobs <job> <button> on|off`, `/flow jobs swap 2 3`, `/flow jobs default`*
-- **0.35.837** After a kill, button 1 rests you: drink, food or a bandage, a heal, a dropped buff. *Flow Settings, Easy keys: "Button 1 rests you after a fight"*
+- **0.35.837** After a kill, button 1 rests you: drink, food or a bandage, a heal, a dropped buff. *Flow HUD, Buttons: "Button 1 rests you after a fight"*
 - **0.35.832** The Flow key uses a quest's item on the creature you target, even a neutral one. *Just happens*
-- **0.35.808** Button 2 always shows its key (dimmed when nothing is due). *Flow Settings, Easy keys*
-- **0.35.750** Holding Ctrl, Shift or Alt shows every Flow button and what that press casts. *Flow Settings, Easy keys*
+- **0.35.808** Button 2 always shows its key (dimmed when nothing is due). *Flow HUD, Buttons*
+- **0.35.750** Holding Ctrl, Shift or Alt shows every Flow button and what that press casts. *Flow HUD, Buttons*
 - **0.35.748** Click healing: what your clicks on unit frames cast, shown by the cursor; macros that cast your best rank. *`/flow clicks`, `/flow clicks macros`*
 - **0.35.747** The Flow key offers Cultivation at a herb. *Just happens (herbalists)*
 - **26.53.71** Your clicks, bar buttons and macros that still cast an old rank, a row each in Flow Improvements: a click on it puts your bars right, or opens the game's Click Casting with the macro to put there (not checked in game). *Click the row; `/flow ranks fix`*
 - **26.53.67** An old rank that went off names the click binding that holds it. *`/flow ranks`*
 - **0.35.727** The rank each button casts. *`/flow ranks`*
-- **0.35.590** Heals tuned from your own fights. *Flow Settings, Easy keys; `/flow adapt`, `/flow adapt reset`*
+- **0.35.590** Heals tuned from your own fights. *Flow HUD, Buttons; `/flow adapt`, `/flow adapt reset`*
 - **0.35.554** Up to four Flow buttons, each with a key and a second key. *Flow Settings (top): Add one, Remove; Flow Buttons*
-- **0.35.554** Flow Buttons: the view where the buttons are set up. *Right-click a Flow button; Flow Settings, "Flow Buttons..."; `/flow jobs keys`*
-- **0.35.487** A red flash on the target button when your target is out of range. *Flow Settings, Easy keys*
+- **0.35.554** Flow Buttons: the view where the buttons are set up. *Right-click a Flow button; Flow Settings, "Flow HUD..."; `/flow jobs keys`*
+- **0.35.487** A red flash on the target button when your target is out of range. *Flow HUD, Buttons*
 - **0.35.429** Sparks and a glint round the buttons; no heal suggested above 90% health. *`/flow sheen on|off`, `/flow healthfade on|off`*
 - **0.35.405** Your role (Auto, DPS, Heal, Tank) and levelling spec advice, for every class. *Flow Settings, Easy keys; `/flow spec [dps|heal|tank|caster|auto]` (caster: druid and shaman, 26.53.179)*
-- **0.35.396** With several enemies on you, advice to get out of trouble first. *Flow Settings, Easy keys*
-- **0.35.393** A draining bar on an icon for what its spell is waiting for (mana, rage, energy). *Flow Settings, Easy keys*
+- **0.35.396** With several enemies on you, advice to get out of trouble first. *Flow HUD, Buttons, Key rules*
+- **0.35.393** A draining bar on an icon for what its spell is waiting for (mana, rage, energy). *Flow HUD, Buttons*
 - **0.35.363** Paladin seal and blessing of your choice. *`/flow seal <name>|auto`, `/flow blessing <name>|auto`*
 - **0.35.206** What each press of the second key is set to. *`/flow carekeys`*
-- **0.35.197** After a fight: eat and drink in one sit, or a bandage when that covers it; hide first when an enemy is near. *Flow Settings, Easy keys*
-- **0.35.171** Auto attack starts at the pull. *Flow Settings, Easy keys: "Start auto attack at the pull"*
+- **0.35.197** After a fight: eat and drink in one sit, or a bandage when that covers it; hide first when an enemy is near. *Flow HUD, Buttons, Key rules*
+- **0.35.171** Auto attack starts at the pull. *Flow HUD, Buttons, Key rules: "Start auto attack at the pull"*
 - **0.35.163** The press audit: did the key cast what the icon showed. *`/flow audit`, `/flow mark [note]`*
 - **0.35.159** Your casts set beside Flow's advice. *`/flow choices`*
 - **0.35.141** The keys that cast a spell directly, not from a bar. *`/flow keys`; Flow Settings, "Show keys bound to spells"*
 - **0.35.133** Button 2 (the self button): buffs, food, drink, bandages, heals between fights. *`/flow buffbutton on|off|why`, `/flow buffkey <key>`, `/flow buffkey2 <key>`*
 - **0.35.125** Status icons above the Flow key between fights (things to sort out). *The key's right-click menu*
 - **0.35.94** New spell ranks replace the old ones on your bars; a form's new spells go on that form's bar. *Flow Spells' cog; `/flow autoplace`*
-- **0.35.85** Four things on one key: Ctrl your second attack, Shift your heal, Alt your healthstone or potion, Ctrl + Shift one more. *Flow Settings, Easy keys*
+- **0.35.85** Four things on one key: Ctrl your second attack, Shift your heal, Alt your healthstone or potion, Ctrl + Shift one more. *Flow HUD, Buttons, Key rules*
 - **0.35.22** Out of a fight the key does your step's action: fish, gather, loot, skin, use a quest's item, open clams and crates. *`/flow action on|off`, `/flow action loot on|off`*
 - **0.18.0** Flow Key Bindings: point at any action button and press a key. *`/flow bind`; the Flow Key Bindings tab on the spellbook*
 - **0.17.4** The rotation helper: an icon shows the spell to press next, the bar button glows, the border colour says why. *`/flow rot on|off|why|guide|lock|unlock`*
@@ -407,7 +407,7 @@ list to walk through.
 
 - **26.53.181** Only the specs ticked in "Keep set for" have an icon on gear, and the ticks can be dragged into your own order: the first one's upgrade is picked first, and a reward or a roll says which spec it's best for and why (not checked in game yet). *"Keep set for" under your bags: tick, drag, right-click*
 - **26.53.180** The green upgrade arrow says which spec it's for: with several ticked, that spec's small icon beside it (not checked in game yet). *A quest's rewards, a loot roll, the profession window's upgrades, Flow Improvements*
-- **26.53.179** Balance and Elemental are specs of their own: gear scored by spell power, intellect and mana, with their own icon, set and tick; nothing of it shows until you play or tick it (not checked in game yet). *"Keep set for" under your bags; Flow Settings, Easy keys, "Your role": Caster*
+- **26.53.179** Balance and Elemental are specs of their own: gear scored by spell power, intellect and mana, with their own icon, set and tick; nothing of it shows until you play or tick it (not checked in game yet). *"Keep set for" under your bags; Flow HUD, Buttons, "Your role": Caster*
 - **26.53.40** A gear set clicked in a fight goes on as soon as the fight ends, its icon glowing with a small clock till then; so do a piece you chose to wear and a bag dropped on Flow Top Bar's bag slots (not checked in game yet). *Click a set's icon on your bags in a fight; click again to cancel*
 - **26.53.1** Build sets puts each spec's own set on before it saves it, saves nothing when a piece isn't there, and puts your own gear back; a set saved over can go back to how it was (not checked in game yet). *Build sets under your bags; right-click a set's icon, "Back to how it was before ..."*
 - **26.52.126** A click on a gear set's icon puts on everything better for that spec, both rings and trinkets too, and what stays behind is named with why; a yellow arrow in your bags is an upgrade that waits (not checked in game yet). *Point at a set's icon on your bags; right-click it for "wear" or "sell"*
@@ -466,7 +466,7 @@ list to walk through.
 - **0.35.759** Your sell and keep choices from anywhere. *The Flow menu: Windows, Seller*
 - **0.35.752** Crafting materials never go to the vendor by themselves; "Also sell N crafting items to make room". *Flow Seller*
 - **0.35.675** Item goals: keep N of an item. *`/flow goal add <item> <count>`, `/flow goal remove <item>`, `/flow goal list`*
-- **0.35.639** The Flow key opens clams, crates and boxes. *Flow Settings, Easy keys*
+- **0.35.639** The Flow key opens clams, crates and boxes. *Flow HUD, Buttons, Key rules*
 - **0.35.468** A vendor's shop opens as soon as you talk to them. *`/flow vendortalk on|off`*
 - **0.35.464** Marks on bag slots: equip now, better for another role, sell, auction, disenchant, quest, crafting material. *`/flow bags [on|off]`*
 - **0.35.449** Find an item in your bags and bank. *`/flow find <part of a name>`*
@@ -511,7 +511,7 @@ list to walk through.
 - **0.35.458** Flow Crafting Plan: your crafting professions in order, the skill steps and what to buy. *`/flow craftplan [print]`; "Crafting plan" in Flow Professions*
 - **0.35.447** Sell or keep what you gather, or keep it for a craft. *`/flow gather <profession> sell|keep`, `/flow gather for <craft>`*
 - **0.35.407** Flow Batch: tick what your bags can make, set counts, press Make. *The Flow Batch tab on the profession window; `/flow batch`*
-- **0.35.22** Fishing and gathering on the Flow key; Find Herbs / Find Minerals offered. *Flow Settings, Easy keys*
+- **0.35.22** Fishing and gathering on the Flow key; Find Herbs / Find Minerals offered. *Flow HUD, Buttons, Key rules*
 - **0.22.0** Flow Professions: which professions Flow plans for you, and a reminder of what to train next. *The Flow Professions tab on the profession window; `/flow professions [plan|remind]` (`/flow prof`)*
 - **0.17.5** Skill plans that become route steps: trainers, what to make, nodes to gather. *The route menu: "Profession steps"; `/flow nav professions on|off`*
 
@@ -566,6 +566,7 @@ list to walk through.
 
 ## Fights, meters and nameplates
 
+- **26.53.226** What your buttons do, what your keys cast, cooldowns, buffs, unit frames and nameplates are set in Flow HUD alone; the search on Flow's page in the game's Options finds each and opens it at its tab (not checked in game yet). *`/flow hud`; Options, AddOns, Flow, "Flow HUD..." or its search*
 - **26.53.223** The numbers in the bars of Flow's nameplates: health with its total and percent, the spell with its seconds, and "Threat 82%"; or everything in the bars, or thin bars with the words above; three sizes of letters; one list for how health is written, the unit frames' too (not checked in game yet). *`/flow hud nameplates`, Words, Letters, Health as*
 - **26.53.219** Flow HUD: one window with a tab each for your buttons, cooldowns, buffs, unit frames and nameplates, every choice for them in it, with Flow Edit Mode or without; the rules for what your keys cast are in it (not checked in game yet). *`/flow hud`, `/flow frames`, `/flow plates config`, Flow Edit Mode, a right-click on a bar or frame*
 - **26.53.213** The ring round a picture, the line round a moving one and the level's bubble: two whole pixels of your screen, three round a large picture, smooth (not checked in game yet). *`/flow frames`, Picture*
@@ -612,7 +613,7 @@ list to walk through.
 
 - **26.51.20** Click-cast macros kept up to date by themselves: one "F <spell>" macro per heal, cure, buff for others and resurrection, cast by name (your best rank); put each on its click once; also one for any spell a click holds at an old rank (26.53.71) (not checked in game). *Flow Click Casting's cog: "Keep click-cast macros up to date"; `/flow clicks macros`*
 - **0.35.272** Your buffs on a player's tooltip. *Flow Settings, In a group*
-- **0.35.84** The target button buffs your group; Ctrl + key heals or buffs a friend you target; the key resurrects. *Flow Settings, Easy keys*
+- **0.35.84** The target button buffs your group; Ctrl + key heals or buffs a friend you target; the key resurrects. *Flow HUD, Buttons, Key rules*
 - **0.35.73** The arrow follows a party member. *`/flow follow <name>`, `/flow follow off`*
 - **0.35.65** Group invites from friends accepted. *`/flow invites on|off`*
 - **0.16.0** A party route: join the party's, do one member's quests, or your own. *`/flow party join|leave|share`, `/flow party quests mine|party|<name>`*
@@ -630,25 +631,25 @@ list to walk through.
 - **26.53.60** The auction house mark in your bags, Flow Auctions' Sell list, Flow Seller and the route's count go by one answer: what the list wouldn't take is a vendor's, and says why; "bought to resell" only for a real resale (not checked in game yet). *Point at the item in your bags; `/flow auctions`*
 - **26.53.75** Flow Top Bar: your professions, each with its icon and level, what gear, food or a lure adds beside it ("+8"), orange when the next rank is there to train; a click opens that profession, another closes it (not checked in game yet). *Right-click the bar and tick Professions; right-click one to leave some off*
 - **26.53.60** Flow Top Bar: beside your gold, about what the things Flow would sell now bring ("+2.4g"); its tooltip splits it, adds this session, an hour's farming and what riding still needs, Ctrl the dearest things and the prices' age; a click opens Flow Auctions to sell (not checked in game yet). *Point at the gold; right-click it, "What your bags would bring"*
-- **26.52.107** Flow Buffs: collapse always-on buffs (forms, tracking, auras) into plain icons at the bottom, under the ones with a timer (off until you tick it; not checked in game). *Right-click a buff: "Collapse always-on buffs"; or Flow Settings, On their windows, Flow Buffs*
+- **26.52.107** Flow Buffs: collapse always-on buffs (forms, tracking, auras) into plain icons at the bottom, under the ones with a timer (off until you tick it; not checked in game). *Right-click a buff: "Collapse always-on buffs"; or Flow HUD, Buffs*
 - **26.52.78** Flow Settings in a fight: a window of Flow's own with the same page (the game's Options can't be opened then; not checked in game). *Any window's cog in a fight; `/flow settings`*
 - **26.52.75** Flow Top Bar's bag slots have the profession pouch and the keyring too; "Show the keyring" and "Open the keyring" in the bag item's menu (not checked in game yet). *Right-click the bag item, "Show bag slots"; Shift-click it for the keyring*
 - **26.52.33** Every text box in Flow answers the same keys: Tab and Shift+Tab go round a window's boxes, Enter keeps, Escape puts back what was there (not checked in game). *Any Flow window with a box to type in*
 - **26.52.19** Flow Unit Frames keep WoW's own frames out of sight, each only while Flow's stands in for it; the hide tick is in their right-click menu and Flow Edit Mode too (not checked in game). *Flow Edit Mode, right-click a unit frame's handle, "Hide the game's own player and target frames"*
-- **26.52.28** Flow Buffs: a row for the stone, oil or poison on each weapon, with its name, time left and charges (off until you tick it; not checked in game). *Right-click a buff: "Show weapon stones, oils and poisons"; or Flow Settings, Easy keys*
+- **26.52.28** Flow Buffs: a row for the stone, oil or poison on each weapon, with its name, time left and charges (off until you tick it; not checked in game). *Right-click a buff: "Show weapon stones, oils and poisons"; or Flow HUD, Buttons*
 - **26.52.18** The game's own tooltip for a buff or debuff in Flow Buffs (list or icons) and on Flow Unit Frames: what it does, its type, the time left counting down (not checked in game). *Point at one*
-- **26.52.2** Flow Buffs: right-click a buff for its options: how many (4 to 32, or all), a list or icons in rows, icons per row, the list's width, the icon size, which way it grows, debuffs (with your buffs or apart, and how many), sort by time left, Flow Settings at its part, Flow Edit Mode; changes show at once, in a fight too (not checked in game). *Right-click Flow Buffs; Flow Settings, On their windows, Flow Buffs*
+- **26.52.2** Flow Buffs: right-click a buff for its options: how many (4 to 32, or all), a list or icons in rows, icons per row, the list's width, the icon size, which way it grows, debuffs (with your buffs or apart, and how many), sort by time left, Flow HUD, Flow Edit Mode; changes show at once, in a fight too (not checked in game). *Right-click Flow Buffs; Flow HUD, Buffs*
 - **26.51.47** Every Flow window opens, moves and works in a fight; what the game locks then (a key, a button's set-up, a game setting) is saved and applied when the fight ends, and the window says so in one line. Every right-click menu opens in a fight too (not checked in game). *Any Flow window; Flow Settings, On your screen: "Flow's menus open in a fight" (on at first)*
 - **26.51.12** Flow Top Bar: "Hide the game's XP and reputation bars" in the XP and reputation items' own menus, working with either item on the bar (strips not needed); the XP strip marked every 5%, reputation every 10% (not checked in game). *Click the XP or reputation item*
 - **26.51.11** Flow Top Bar: a Look item, a shut eye when Flow Look looks for nothing, else who it looks for and the key; a click opens the Flow Look window. *Right-click the bar, Look*
-- **26.51.6** A window's cog (beside its title) opens Options > AddOns > Flow > On their windows at that window's own settings, scrolled to them and glowing for a moment; Flow Router's opens Flow Router's (not checked in game). *The cog on a Flow window's title bar, or "All ... settings" in its right-click menu*
+- **26.51.6** A window's cog, beside its title, opens that window's own settings (its menu since 26.53.210; not checked in game). *The cog on a Flow window's title bar, or a right-click on the bar*
 
 - **26.51.5** Flow Top Bar: right-click any item for its own options; bag slots to drag bags on and off and "Hide the game's bag bar"; click the hearthstone's icon to use it; durability lists each item and a repair estimate, and sets when to warn; click Friends online for the friends list. *Right-click an item; click the hearthstone's icon*
 - **26.51.3** Flow Top Bar: a click on the calendar opens the game's calendar, on Guild online the guild window; "Other add-ons' minimap buttons" lists only real ones, by name and icon; reputation reads newer clients too. *Click the item*
 - **0.35.1052** Flow Top Bar's clock shows server time, local time or both, marked S or L; a click goes to the next. *Click the clock; right-click the bar, Clock*
 - **0.35.1051** The diagnostics' "--- top bar" says which game frames and functions Flow Top Bar finds, what it faded and how each of those stands (26.52.24). *`tools\read-diag.ps1`*
-- **0.35.1046** Flow's settings as sub-pages under Flow in the game's Options > AddOns: one a subject, On their windows, and Suggested WoW settings (not checked in game yet). *Options, AddOns, Flow; or `/flow settings travel` (any subject's word, `windows`, `suggest`)*
-- **0.35.1041** The auction house's progress lines are for developer mode only; the arrow's, the map's and Flow Seller's rows stand under "On their windows" (not checked in game). *That window's cog, or right-click it*
+- **0.35.1046** Flow's settings as sub-pages under Flow in the game's Options > AddOns: one a subject, and Suggested WoW settings (not checked in game yet). *Options, AddOns, Flow; or `/flow settings travel` (any subject's word, `suggest`)*
+- **0.35.1041** The auction house's progress lines are for developer mode only (not checked in game). *Flow Auctions*
 - **0.35.1019** Each window's settings on that window: its right-click menu (or the cog beside its title) has its ticks (since 26.53.210 all of them, and Flow Settings keeps only the far-reaching ones). *Right-click a Flow window, or its title's cog*
 - **0.35.1017** Flow Top Bar's Coordinates item: click for the chat box, Shift-click for Flow Copy; says which add-ons also show coordinates on the map. *Right-click the bar, Coordinates*
 - **0.35.1014** Flow Top Bar: the minimap pops out from the location item (Minimap: In the bar; pin it to stay); Mail, Calendar and Add-on buttons items, the add-on buttons in one menu. *Right-click the bar, Minimap; click the location item; `/flow infobar add mail`*
@@ -665,7 +666,7 @@ list to walk through.
 - **0.35.994** The click-casting card (hold Shift, Ctrl or Alt over a unit frame) comes up over Flow Unit Frames too. *Hold a modifier over Flow's player, target or party frame*
 - **0.35.993** Flow Unit Frames hide the game's own player and target frames while they're on (untick "Hide the game's own player and target frames" to keep them), and stand up to be dragged in Flow Edit Mode too; the Flow menu's Windows says Cooldowns, Buffs and Top Bar (Flow Cooldowns, Flow Buffs, Flow Top Bar). *Flow Settings, What Flow shows; Flow menu, Windows*
 - **0.35.987** The Flow menu's Windows lists every Flow window you'd open by hand, then a tick for each bar (Tracker, Meters, Cooldowns, Buffs, Top Bar, Unit Frames), the same switch as Flow Settings. *Right-click the Flow Tracker, Windows*
-- **0.35.980** Flow Unit Frames: Flow's own frames for you, your target, its target, your pet and your party; the game's own stay unless a second tick hides them (off until you tick it; not checked in game). *Flow Settings, On your screen: "Flow Unit Frames", "Flow Unit Frames: hide the game's own"; `/flow frames on`, `off`, `reset`, `scale`, `text`, `game hide`, `game show`; move and size them in edit mode (right-click a Flow button, Edit buttons)*
+- **0.35.980** Flow Unit Frames: Flow's own frames for you, your target, its target, your pet and your party; the game's own stay unless a second tick hides them (off until you tick it; not checked in game). *Flow HUD, Unit frames: "Flow Unit Frames", "Flow Unit Frames: hide the game's own"; `/flow frames on`, `off`, `reset`, `scale`, `text`, `game hide`, `game show`; move and size them in edit mode (right-click a Flow button, Edit buttons)*
 - **0.35.979** Flow Top Bar: a bar at the top or bottom, or where you put it, with the items you pick: gold, bag room, durability, experience, the clock and more; a second tick moves the minimap and buffs down under a bar at the top (off until you tick it; not checked in game). *Flow Settings, What Flow shows: "Flow Top Bar"; `/flow infobar on`; click an item, right-click the bar*
 - **0.35.970** Settings as a line of text: your on/off ticks as one line to copy, and Flow Settings Import lists every tick a pasted line would change before Apply. *`/flow export settings`, `/flow import settings`*
 - **0.35.969** A search box on the macro icon window: type part of the name of a spell you know or an item in your bags (off until you tick it; not checked in game). *Flow Settings, On your screen: "Search box on the macro icon window"*
@@ -724,7 +725,6 @@ list to walk through.
 - **26.52.90** "--- skinning": your points per tries, the game's colours and the last corpses' own words; "--- drops seen" has all your loot and how much is kept. *The diagnostics*
 - **26.52.84** "--- off the route": every step Flow knows of that isn't on the route, with its reason; one with none is a problem entry. *`tools\read-diag.ps1`, `tools\route-check.ps1`*
 - **26.51.41** "--- auction house actions": each buy press, look-up, price and payment with its time, the scans' times and the game's errors, the last three sessions; a buy loop, a stale buy row, a slow scan or an error after a press goes on the problems list. *`/flow buylog`; `tools\read-diag.ps1`*
-- **26.51.6** "--- settings cog": what the last cog asked the game for (the sub-page, its ID), what opened, and the scroll it wanted and got. *`tools\read-diag.ps1`*
 
 - **26.53.79** Which yellow hints are up, on what and whether they can be seen, and whether Questie's was clicked away; Flow says once how to be rid of it when it blocked your bars. *`/flow problems`, under "action buttons"*
 - **26.53.67** Who touched the game's action buttons, when, and what had just run; at a blocked action, all of it as it stood. *`/flow problems`, or `tools\read-diag.ps1`, "--- problems"*
@@ -787,7 +787,7 @@ Every Flow window, with the quickest way to open it.
 | Flow Top Bar | on screen, once ticked in Flow Settings; `/flow infobar on` | 0.35.979 |
 | Flow Unit Frames | on screen; their choices are a tab of Flow HUD: `/flow frames`; the frames on screen once ticked there or in Flow Settings, or `/flow frames on` | 0.35.980 |
 | Flow Buffs | on screen under your player frame, once ticked in Flow Settings; `/flow buffs on`; right-click a buff for its options (26.52.2) | 0.35.974 |
-| Flow Cooldowns | on screen, on unless turned off in Flow Settings, Easy keys ("Cooldowns in a row" until 0.35.996); `/flow cooldowns` says what it watches; right-click an icon for its options (26.52.75) | 0.35.847 |
+| Flow Cooldowns | on screen, on unless turned off in Flow HUD, Cooldowns ("Cooldowns in a row" until 0.35.996); `/flow cooldowns` says what it watches; right-click an icon for its options (26.52.75) | 0.35.847 |
 | Flow Chat | `/si` | 0.35.82 |
 | Flow Whispers | `/flow whispers` | 0.35.521 |
 | Flow Copy | `/flow copy` | 0.35.127 |

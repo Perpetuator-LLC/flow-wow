@@ -76,7 +76,7 @@ ns:Register("test", "taint: in a fight Flow Settings opens in Flow's own window 
     local S = ns.settings
     local asked = 0
     ns.db.settings = ns.db.settings or {}
-    local wasLast, wasCog = S.lastOpen, ns.db.settings.cogLast
+    local wasLast = S.lastOpen
     local had = S.OwnWindow() and S.OwnWindow():IsShown()
     local ok, err = pcall(function()
         with(S, "GameOpen", function() asked = asked + 1 return true end, function()
@@ -87,12 +87,10 @@ ns:Register("test", "taint: in a fight Flow Settings opens in Flow's own window 
             local page = S.ShowPage(S.Filing())
             t:ok(S.InOwn() and page ~= nil and page ~= _G.FlowSettings, "with a page of its own: the one in the game's Options is left alone")
             t:ok(page and #page.checks > 0 and page.search ~= nil and page.keyValue ~= nil, "the whole page: the keys, the search and the ticks")
-            for _, at in ipairs({ "suggest", S.COG_PAGE, "general" }) do
+            for _, at in ipairs({ "suggest", "general" }) do
                 t:ok(S:Open(at, true) == true and S.SectionTop(S.ShowPage(at == "general" and "subject" or S.Filing()), at) ~= nil, "at " .. at .. ": that part is on it")
             end
-            t:ok(S:OpenFor("buttons", true) == true, "a window's cog, in a fight: its own part")
-            local rec = ns.db.settings.cogLast or {}
-            t:ok(rec.fight == true and rec.how == "Flow's own window" and rec.top ~= nil, "said in the cog's record: " .. tostring(rec.how))
+            t:eq(S.lastOpen and S.lastOpen.how, "Flow's own window", "said in the record")
             t:eq(asked, 0, "the game's Options were never asked for")
             -- The fight over: the game's Options again, and one Flow Settings at a time.
             if Settings and Settings.OpenToCategory and S._Build() then
@@ -103,7 +101,7 @@ ns:Register("test", "taint: in a fight Flow Settings opens in Flow's own window 
             end
         end)
     end)
-    S.lastOpen, ns.db.settings.cogLast = wasLast, wasCog
+    S.lastOpen = wasLast
     if not had then S.CloseOwn() end
     t:ok(not S.InOwn() or had, "closed: the page in the game's Options is the one in use again")
     t:ok(ok, "no error: " .. tostring(err))

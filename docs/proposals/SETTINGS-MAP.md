@@ -1,7 +1,7 @@
 # Flow Settings: where every option went
 
 The page in the game's options (Options, AddOns, Flow) had **249** rows when this was sorted (26.53.205; **252** just before the change,
-with three ticks of 26.53.207). It has **135** since 26.53.210, and 89 of those wait for the one window for buttons, cooldowns, buffs and unit frames.
+with three ticks of 26.53.207), **135** from 26.53.210, and **49** since 26.53.226, when Flow HUD had a tab for the buttons, cooldowns, buffs, unit frames and nameplates.
 Nobody's choices changed: only the place you change them did.
 
 **The rule:** an option stands on the thing it changes. The page keeps what is global, what touches many parts at once, and what has nothing on
@@ -9,49 +9,48 @@ the screen to click. The search box there finds every option, says where it is a
 
 | | Rows | What it means |
 |---|---|---|
-| **Stays** | 46 | Global, or nothing of Flow's on the screen to right-click, or "is it shown at all?" (what's off can't be right-clicked) |
+| **Stays** | 45 | Global, or nothing of Flow's on the screen to right-click, or "is it shown at all?" (what's off can't be right-clicked) |
 | **Goes** | 49 | Its thing's own menu had it already: the copy on the page went |
-| **Moves** | 64 | It was only on the page: it got a place in its thing's menu |
+| **Moves** | 151 | It was only on the page, or on the page too: it's in its thing's menu, or on its tab of Flow HUD (87 of them, 26.53.224 and 26.53.226) |
 | **Doubled** | 4 | On the page twice over, and in the arrow's menu |
-| **Waits** | 86 | Buttons and their keys, cooldowns, buffs, unit frames, nameplates: off the page once their one window holds them |
 
 Nothing was dead: every row still did something.
 
 "The Flow menu" is the right-click menu of the arrow and the Flow Tracker. A cog beside a window's title and a right-click on its title bar
-open the same menu. "Waits" has two parts: rows that stand under "On their windows", and the keys' and nameplates' rows in the page's own groups.
-The keys' rules ("Start auto attack at the pull" and the like) go in the buttons' window too, in its part for all buttons, not on the page.
+open the same menu. Flow HUD is one window with a tab for each: `/flow hud`, a right-click on the thing, or "Flow HUD..." beside the keys on the page.
+Four of its rows are the switch for something you can't see while it's off: those are on the page too, under "What Flow shows".
 
-Three rows came after this list was made (26.53.207, "Hide the game's own party and raid frames", "... buffs", "... debuffs"): they wait with the unit frames.
+Three rows came after this list was made (26.53.207, "Hide the game's own party and raid frames", "... buffs", "... debuffs"): Flow HUD, Unit frames, "Hide WoW's"; the last two are in Flow Buffs' menu as well.
 
 | Option | Where it was | | Where it is now | Why |
 |---|---|---|---|---|
 | Settings filed | Top of the page | Stays | The same | how this page itself is ordered |
-| Heal yourself: hold | Easy keys | Waits | The same | what your keys cast, whichever button they press |
-| Shift + easy key heals you | Easy keys | Waits | The same | what your keys cast, whichever button they press |
-| Alt + easy key: healthstone or potion | Easy keys | Waits | The same | what your keys cast, whichever button they press |
-| Flow key does fishing and gathering steps | Easy keys | Waits | The same | what your keys cast, whichever button they press |
+| Heal yourself: hold | Easy keys | Moves | Flow HUD, Buttons, Key rules | what your keys cast |
+| Shift + easy key heals you | Easy keys | Moves | Flow HUD, Buttons, Key rules | what your keys cast |
+| Alt + easy key: healthstone or potion | Easy keys | Moves | Flow HUD, Buttons, Key rules | what your keys cast |
+| Flow key does fishing and gathering steps | Easy keys | Moves | Flow HUD, Buttons, Key rules | what your keys cast |
 | Your role | Easy keys | Stays | The same | gear, spells, talents and the keys all go by it |
-| Paladin seal | Easy keys | Waits | The same | what your keys cast, whichever button they press |
-| Paladin seal, second row | Easy keys | Waits | The same | what your keys cast, whichever button they press |
-| Paladin blessing | Easy keys | Waits | The same | what your keys cast, whichever button they press |
-| Start auto attack at the pull | Easy keys | Waits | The same | what your keys cast: every button and the Flow key follow it |
-| With several enemies on you, advise getting out of trouble first | Easy keys | Waits | The same | what your keys cast: every button and the Flow key follow it |
-| The key follows your form in a fight | Easy keys | Waits | The same | what your keys cast: every button and the Flow key follow it |
-| Fishing on the self button, your weapon on the target button | Easy keys | Waits | The same | what your keys cast: every button and the Flow key follow it |
-| After a fight: eat and drink in one sit, or bandage when that covers it | Easy keys | Waits | The same | what your keys cast: every button and the Flow key follow it |
-| Sit by a campfire for the camp buffs | Easy keys | Waits | The same | what your keys cast: every button and the Flow key follow it |
-| Offer Find Herbs / Find Minerals on your Flow key | Easy keys | Waits | The same | what your keys cast: every button and the Flow key follow it |
-| Flow's key keeps its heal and potion too | Easy keys | Waits | The same | what your keys cast: every button and the Flow key follow it |
-| Heals and potions on the self button's key | Easy keys | Waits | The same | what your keys cast: every button and the Flow key follow it |
-| Hide before eating when an enemy is near | Easy keys | Waits | The same | what your keys cast: every button and the Flow key follow it |
-| A first rotation for your class (not checked in game yet) | Easy keys | Waits | The same | what your keys cast: every button and the Flow key follow it |
-| Ctrl + easy key: on a friend you target | In a group | Waits | The same | what your keys cast, whichever button they press |
-| Target button buffs your group | In a group | Waits | The same | what your keys cast, whichever button they press |
+| Paladin seal | Easy keys | Moves | Flow HUD, Buttons, Key rules | what your keys cast |
+| Paladin seal, second row | Easy keys | Moves | Flow HUD, Buttons, Key rules | what your keys cast |
+| Paladin blessing | Easy keys | Moves | Flow HUD, Buttons, Key rules | what your keys cast |
+| Start auto attack at the pull | Easy keys | Moves | Flow HUD, Buttons, Key rules | what your keys cast |
+| With several enemies on you, advise getting out of trouble first | Easy keys | Moves | Flow HUD, Buttons, Key rules | what your keys cast |
+| The key follows your form in a fight | Easy keys | Moves | Flow HUD, Buttons, Key rules | what your keys cast |
+| Fishing on the self button, your weapon on the target button | Easy keys | Moves | Flow HUD, Buttons, Key rules | what your keys cast |
+| After a fight: eat and drink in one sit, or bandage when that covers it | Easy keys | Moves | Flow HUD, Buttons, Key rules | what your keys cast |
+| Sit by a campfire for the camp buffs | Easy keys | Moves | Flow HUD, Buttons, Key rules | what your keys cast |
+| Offer Find Herbs / Find Minerals on your Flow key | Easy keys | Moves | Flow HUD, Buttons, Key rules | what your keys cast |
+| Flow's key keeps its heal and potion too | Easy keys | Moves | Flow HUD, Buttons, Key rules | what your keys cast |
+| Heals and potions on the self button's key | Easy keys | Moves | Flow HUD, Buttons, Key rules | what your keys cast |
+| Hide before eating when an enemy is near | Easy keys | Moves | Flow HUD, Buttons, Key rules | what your keys cast |
+| A first rotation for your class (not checked in game yet) | Easy keys | Moves | Flow HUD, Buttons, Key rules | what your keys cast |
+| Ctrl + easy key: on a friend you target | In a group | Moves | Flow HUD, Buttons, Key rules | what your keys cast |
+| Target button buffs your group | In a group | Moves | Flow HUD, Buttons, Key rules | what your keys cast |
 | Share quests with your party | In a group | Moves | Flow Quest Log: right-click its title bar, or its cog | about the quests in your log |
 | Accept group invites from friends | In a group | Stays | The same | the game's own invites: nothing of Flow's to click |
 | Roll hints: Need or Greed on loot rolls | In a group | Stays | The same | on the game's own windows or chat, where Flow has nothing to right-click |
-| The Flow key resurrects a dead friend you target | In a group | Waits | Easy keys | what your keys cast: every button and the Flow key follow it |
-| Buff and heal a friendly player you target | In a group | Waits | The same | what your keys cast: every button and the Flow key follow it |
+| The Flow key resurrects a dead friend you target | In a group | Moves | Flow HUD, Buttons, Key rules | what your keys cast |
+| Buff and heal a friendly player you target | In a group | Moves | Flow HUD, Buttons, Key rules | what your keys cast |
 | Your buffs on a player's tooltip | In a group | Stays | The same | every tooltip of the game's, wherever it opens |
 | Accept everything my party shares | In a group | Moves | Flow Quest Log: right-click its title bar, or its cog | about the quests in your log |
 | Keep click-cast macros up to date | In a group | Moves | Flow Click Casting: right-click its title bar, or its cog | about click casting |
@@ -61,7 +60,7 @@ Three rows came after this list was made (26.53.207, "Hide the game's own party 
 | Hearthstone suggestions | Finding your way | Goes | Your route: right-click the arrow or the Flow Tracker, Route | a rule the route goes by: it isn't one thing on the screen, so it's in the menu every part of the route opens |
 | Hold hard and elite quests while solo | Finding your way | Moves | Your route: right-click the arrow or the Flow Tracker, How it's planned, Which quests first | a rule the route goes by: it isn't one thing on the screen, so it's in the menu every part of the route opens |
 | Finish each zone before leaving it | Finding your way | Goes | Your route: right-click the arrow or the Flow Tracker, Order | a rule the route goes by: it isn't one thing on the screen, so it's in the menu every part of the route opens |
-| The Flow key casts your teleport or hearthstone | Finding your way | Waits | Easy keys | what your keys cast: every button and the Flow key follow it |
+| The Flow key casts your teleport or hearthstone | Finding your way | Moves | Flow HUD, Buttons, Key rules | what your keys cast |
 | Plan a visit to each group of a quest's mobs | Finding your way | Moves | Your route: right-click the arrow or the Flow Tracker, How it's planned, In one place | a rule the route goes by: it isn't one thing on the screen, so it's in the menu every part of the route opens |
 | Do everything in an area together | Finding your way | Moves | Your route: right-click the arrow or the Flow Tracker, How it's planned, In one place | a rule the route goes by: it isn't one thing on the screen, so it's in the menu every part of the route opens |
 | Ring your next step's flight master on the flight map | Finding your way | Moves | Your route: right-click the arrow or the Flow Tracker, How it's planned, On the way | a rule the route goes by: it isn't one thing on the screen, so it's in the menu every part of the route opens |
@@ -82,19 +81,19 @@ Three rows came after this list was made (26.53.207, "Hide the game's own party 
 | Accept Flow's route quests for you | Quests | Goes | Flow's bar on the quest window: right-click it, or its cog | what Flow does at an NPC's window |
 | Accept every quest for you | Quests | Goes | Flow's bar on the quest window: right-click it, or its cog | what Flow does at an NPC's window |
 | Wait for me before starting an escort | Quests | Moves | Flow's bar on the quest window: right-click it, or its cog | what Flow does at an NPC's window |
-| The Flow key uses a quest's item at its step | Quests | Waits | Easy keys | what your keys cast: every button and the Flow key follow it |
+| The Flow key uses a quest's item at its step | Quests | Moves | Flow HUD, Buttons, Key rules | what your keys cast |
 | Pick up quests done in the same place first | Quests | Moves | Your route: right-click the arrow or the Flow Tracker, How it's planned, In one place | a rule the route goes by: it isn't one thing on the screen, so it's in the menu every part of the route opens |
 | Start an escort before the steps along its path | Quests | Moves | Your route: right-click the arrow or the Flow Tracker, How it's planned, Which quests first | a rule the route goes by: it isn't one thing on the screen, so it's in the menu every part of the route opens |
 | Leave junk behind when looting | Loot and selling | Stays | The same | what Flow does at a corpse: nothing of its own to click |
 | Ask before wearing an upgrade worth real gold | Loot and selling | Moves | Flow Banker: right-click its title bar, or its cog, Your gear | about your bags and the bank |
 | Offer to destroy a grey item when your bags are full at a corpse | Loot and selling | Moves | Flow Banker: right-click its title bar, or its cog, Making room | about your bags and the bank |
-| The Flow key opens clams, crates and boxes in your bags | Loot and selling | Waits | Easy keys | what your keys cast: every button and the Flow key follow it |
+| The Flow key opens clams, crates and boxes in your bags | Loot and selling | Moves | Flow HUD, Buttons, Key rules | what your keys cast |
 | Fill every Waylaid Crate you have spare materials for | Loot and selling | Moves | Flow Banker: right-click its title bar, or its cog, Making room | about your bags and the bank |
 | Pick the only line when an NPC offers just one (not checked in game yet) | Loot and selling | Moves | Flow's bar on the quest window: right-click it, or its cog | what Flow does at an NPC's window |
 | How many you have, on item tooltips | Loot and selling | Stays | The same | every tooltip of the game's, wherever it opens |
 | Where an item comes from, on item tooltips | Loot and selling | Stays | The same | every tooltip of the game's, wherever it opens |
 | Short item tooltips (hold Ctrl for everything) | Loot and selling | Stays | The same | every tooltip of the game's, wherever it opens |
-| The Flow key skins a looted corpse | Loot and selling | Waits | Easy keys | what your keys cast: every button and the Flow key follow it |
+| The Flow key skins a looted corpse | Loot and selling | Moves | Flow HUD, Buttons, Key rules | what your keys cast |
 | Recipes that use it, on a material's tooltip (not checked in game yet) | Loot and selling | Stays | The same | every tooltip of the game's, wherever it opens |
 | Buy what your route needs from a vendor in one click | Loot and selling | Moves | Flow Seller: right-click its title bar, or its cog | about selling, or the vendor's window |
 | How you got an item, on item tooltips | Loot and selling | Stays | The same | every tooltip of the game's, wherever it opens |
@@ -112,53 +111,53 @@ Three rows came after this list was made (26.53.207, "Hide the game's own party 
 | Keep what you typed in chat over a reload | On your screen | Stays | The same | on the game's own windows or chat, where Flow has nothing to right-click |
 | Search box on the macro icon window | On your screen | Stays | The same | on the game's own windows or chat, where Flow has nothing to right-click |
 | A dark band behind the game's red messages | On your screen | Stays | The same | on the game's own windows or chat, where Flow has nothing to right-click |
-| Your threat on enemy nameplates | On your screen | Waits | The same | nameplates: until Flow Unit Frames' page holds them |
-| Show threat on your own too | On your screen | Waits | The same | nameplates: until Flow Unit Frames' page holds them |
-| A small threat badge instead of the bar | On your screen | Waits | The same | nameplates: until Flow Unit Frames' page holds them |
-| Combo points on your target's nameplate | On your screen | Waits | The same | nameplates: until Flow Unit Frames' page holds them |
-| Flow's own slim nameplates | On your screen | Waits | The same | nameplates: until Flow Unit Frames' page holds them |
+| Your threat on enemy nameplates | On your screen | Moves | Flow HUD, Nameplates | about the nameplates |
+| Show threat on your own too | On your screen | Moves | Flow HUD, Nameplates | about the nameplates |
+| A small threat badge instead of the bar | On your screen | Moves | Flow HUD, Nameplates | about the nameplates |
+| Combo points on your target's nameplate | On your screen | Moves | Flow HUD, Nameplates | about the nameplates |
+| Flow's own slim nameplates | On your screen | Moves | Flow HUD, Nameplates; its switch also under What Flow shows | about the nameplates |
 | Flow buttons on WoW's windows | On your screen | Stays | The same | on the game's own windows or chat, where Flow has nothing to right-click |
 | Flow's menus open in a fight | On your screen | Stays | The same | every Flow window and the whole game |
 | Bar style | On your screen | Stays | The same | every bar of Flow's |
-| Numbers | On your screen | Stays | The same | every bar of Flow's |
+| Numbers | On your screen | Moves | Flow HUD, Nameplates | on Flow's nameplates |
 | Tooltips where WoW shows them | On your screen | Stays | The same | every tooltip of Flow's |
 | Bonus mode: extras just for fun | Just for fun | Stays | The same | sounds and words all over Flow |
 | Spoken (text-to-speech): NPCs read their words aloud | Just for fun | Stays | The same | sounds and words all over Flow |
 | Restart WoW's sound when your speakers change | More | Stays | On your screen | every Flow window and the whole game |
-| List my buffs and their time left | On their windows, Flow Buttons | Waits | The same, until the set-up window holds it | about Flow Buttons |
-| Show weapon enchants in that list (stones, oils, poisons) | On their windows, Flow Buttons | Waits | The same, until the set-up window holds it | about Flow Buttons |
-| Show the modifier's spell on the big button | On their windows, Flow Buttons | Waits | The same, until the set-up window holds it | about Flow Buttons |
-| Out of range: a red flash on the target button | On their windows, Flow Buttons | Waits | The same, until the set-up window holds it | about Flow Buttons |
-| Cooldowns | On their windows, Flow Buttons | Waits | The same, until the set-up window holds it | about Flow Buttons |
-| Show what a spell is waiting for on its icon | On their windows, Flow Buttons | Waits | The same, until the set-up window holds it | about Flow Buttons |
-| No healing suggestion above 90% health | On their windows, Flow Buttons | Waits | The same, until the set-up window holds it | about Flow Buttons |
-| Status icons above the key | On their windows, Flow Buttons | Waits | The same, until the set-up window holds it | about Flow Buttons |
-| A job is on one button only (ticking it on another moves it) | On their windows, Flow Buttons | Waits | The same, until the set-up window holds it | about Flow Buttons |
-| The same buttons on every character | On their windows, Flow Buttons | Waits | The same, until the set-up window holds it | about Flow Buttons |
-| Show what Shift, Ctrl, Alt do beside each button | On their windows, Flow Buttons | Waits | The same, until the set-up window holds it | about Flow Buttons |
-| Self button beside Flow's icon | On their windows, Flow Buttons | Waits | The same, until the set-up window holds it | about Flow Buttons |
-| Self button always shows my next buff | On their windows, Flow Buttons | Waits | The same, until the set-up window holds it | about Flow Buttons |
-| Button 1 rests you after a fight | On their windows, Flow Buttons | Waits | The same, until the set-up window holds it | about Flow Buttons |
-| Dock the self button under the Flow icon | On their windows, Flow Buttons | Waits | The same, until the set-up window holds it | about Flow Buttons |
-| Button 1's Shift, Ctrl, Alt are your class's own for your form | On their windows, Flow Buttons | Waits | The same, until the set-up window holds it | about Flow Buttons |
-| Hold Ctrl, Shift or Alt: show all your Flow buttons | On their windows, Flow Buttons | Waits | The same, until the set-up window holds it | about Flow Buttons |
-| Keep the buttons up after a fight while you heal | On their windows, Flow Buttons | Waits | The same, until the set-up window holds it | about Flow Buttons |
-| Button 2 always shows | On their windows, Flow Buttons | Waits | The same, until the set-up window holds it | about Flow Buttons |
-| Button 2 stays while something is due | On their windows, Flow Buttons | Waits | The same, until the set-up window holds it | about Flow Buttons |
-| Button 3 always shows | On their windows, Flow Buttons | Waits | The same, until the set-up window holds it | about Flow Buttons |
-| Button 3 stays while something is due | On their windows, Flow Buttons | Waits | The same, until the set-up window holds it | about Flow Buttons |
-| Button 4 always shows | On their windows, Flow Buttons | Waits | The same, until the set-up window holds it | about Flow Buttons |
-| Button 4 stays while something is due | On their windows, Flow Buttons | Waits | The same, until the set-up window holds it | about Flow Buttons |
-| Keep my fight presses where they are | On their windows, Flow Buttons | Waits | The same, until the set-up window holds it | about Flow Buttons |
-| Fight spells in priority order across your Fight buttons | On their windows, Flow Buttons | Waits | The same, until the set-up window holds it | about Flow Buttons |
-| Sparks on the fight spell to press next | On their windows, Flow Buttons | Waits | The same, until the set-up window holds it | about Flow Buttons |
-| Send my pet as I press button 1's key (not checked in game yet) | On their windows, Flow Buttons | Waits | The same, until the set-up window holds it | about Flow Buttons |
-| Tune heals from your own fights | On their windows, Flow Buttons | Waits | The same, until the set-up window holds it | about Flow Buttons |
-| Click the icons beside the Flow icon to cast | On their windows, Flow Buttons | Waits | The same, until the set-up window holds it | about Flow Buttons |
-| Show what's queued to cast next | On their windows, Flow Buttons | Waits | The same, until the set-up window holds it | about Flow Buttons |
-| Swing timer on every press | On their windows, Flow Buttons | Waits | The same, until the set-up window holds it | about Flow Buttons |
-| A glint round the Flow buttons' edges | On their windows, Flow Buttons | Waits | The same, until the set-up window holds it | about Flow Buttons |
-| In a form, a heal button's key waits until your health is critical | On their windows, Flow Buttons | Waits | The same, until the set-up window holds it | about Flow Buttons |
+| List my buffs and their time left | On their windows, Flow Buttons | Moves | Flow HUD, Buttons; its switch also under What Flow shows | about Flow Buffs |
+| Show weapon enchants in that list (stones, oils, poisons) | On their windows, Flow Buttons | Moves | Flow HUD, Buttons | about Flow Buffs |
+| Show the modifier's spell on the big button | On their windows, Flow Buttons | Moves | Flow HUD, Buttons | about your buttons |
+| Out of range: a red flash on the target button | On their windows, Flow Buttons | Moves | Flow HUD, Buttons | about your buttons |
+| Cooldowns | On their windows, Flow Buttons | Moves | Flow HUD, Buttons; its switch also under What Flow shows | your cooldowns in a row |
+| Show what a spell is waiting for on its icon | On their windows, Flow Buttons | Moves | Flow HUD, Buttons | about your buttons |
+| No healing suggestion above 90% health | On their windows, Flow Buttons | Moves | Flow HUD, Buttons | about your buttons |
+| Status icons above the key | On their windows, Flow Buttons | Moves | Flow HUD, Buttons | about your buttons |
+| A job is on one button only (ticking it on another moves it) | On their windows, Flow Buttons | Moves | Flow HUD, Buttons | about your buttons |
+| The same buttons on every character | On their windows, Flow Buttons | Moves | Flow HUD, Buttons | about your buttons |
+| Show what Shift, Ctrl, Alt do beside each button | On their windows, Flow Buttons | Moves | Flow HUD, Buttons | about your buttons |
+| Self button beside Flow's icon | On their windows, Flow Buttons | Moves | Flow HUD, Buttons | about your buttons |
+| Self button always shows my next buff | On their windows, Flow Buttons | Moves | Flow HUD, Buttons | about your buttons |
+| Button 1 rests you after a fight | On their windows, Flow Buttons | Moves | Flow HUD, Buttons | about your buttons |
+| Dock the self button under the Flow icon | On their windows, Flow Buttons | Moves | Flow HUD, Buttons | about your buttons |
+| Button 1's Shift, Ctrl, Alt are your class's own for your form | On their windows, Flow Buttons | Moves | Flow HUD, Buttons | about your buttons |
+| Hold Ctrl, Shift or Alt: show all your Flow buttons | On their windows, Flow Buttons | Moves | Flow HUD, Buttons | about your buttons |
+| Keep the buttons up after a fight while you heal | On their windows, Flow Buttons | Moves | Flow HUD, Buttons | about your buttons |
+| Button 2 always shows | On their windows, Flow Buttons | Moves | Flow HUD, Buttons | about your buttons |
+| Button 2 stays while something is due | On their windows, Flow Buttons | Moves | Flow HUD, Buttons | about your buttons |
+| Button 3 always shows | On their windows, Flow Buttons | Moves | Flow HUD, Buttons | about your buttons |
+| Button 3 stays while something is due | On their windows, Flow Buttons | Moves | Flow HUD, Buttons | about your buttons |
+| Button 4 always shows | On their windows, Flow Buttons | Moves | Flow HUD, Buttons | about your buttons |
+| Button 4 stays while something is due | On their windows, Flow Buttons | Moves | Flow HUD, Buttons | about your buttons |
+| Keep my fight presses where they are | On their windows, Flow Buttons | Moves | Flow HUD, Buttons | about your buttons |
+| Fight spells in priority order across your Fight buttons | On their windows, Flow Buttons | Moves | Flow HUD, Buttons | about your buttons |
+| Sparks on the fight spell to press next | On their windows, Flow Buttons | Moves | Flow HUD, Buttons | about your buttons |
+| Send my pet as I press button 1's key (not checked in game yet) | On their windows, Flow Buttons | Moves | Flow HUD, Buttons | about your buttons |
+| Tune heals from your own fights | On their windows, Flow Buttons | Moves | Flow HUD, Buttons | about your buttons |
+| Click the icons beside the Flow icon to cast | On their windows, Flow Buttons | Moves | Flow HUD, Buttons | about your buttons |
+| Show what's queued to cast next | On their windows, Flow Buttons | Moves | Flow HUD, Buttons | about your buttons |
+| Swing timer on every press | On their windows, Flow Buttons | Moves | Flow HUD, Buttons | about your buttons |
+| A glint round the Flow buttons' edges | On their windows, Flow Buttons | Moves | Flow HUD, Buttons | about your buttons |
+| In a form, a heal button's key waits until your health is critical | On their windows, Flow Buttons | Moves | Flow HUD, Buttons | about your buttons |
 | Arrow | On their windows, The arrow | Goes | The arrow: right-click it | how the arrow looks |
 | Arrow colour by distance | On their windows, The arrow | Goes | The arrow: right-click it | how the arrow looks |
 | Arrow follows paths you've walked | On their windows, The arrow | Goes | Your route: right-click the arrow or the Flow Tracker, Route | a rule the route goes by: it isn't one thing on the screen, so it's in the menu every part of the route opens |
@@ -211,27 +210,27 @@ Three rows came after this list was made (26.53.207, "Hide the game's own party 
 | Hide the game's XP and reputation bars | On their windows, Flow Top Bar | Goes | Flow Top Bar: right-click it | about the bar |
 | Fold the game's bag buttons into one | On their windows, Flow Top Bar | Goes | Flow Top Bar: right-click it | about the bar |
 | Flow Top Bar at the top moves the game's frames down | On their windows, Flow Top Bar | Goes | Flow Top Bar: right-click it | about the bar |
-| Flow Unit Frames | On their windows, Flow Unit Frames | Waits | The same, until the set-up window holds it | about Flow Unit Frames |
-| Hide the game's own player and target frames | On their windows, Flow Unit Frames | Waits | The same, until the set-up window holds it | about Flow Unit Frames |
-| Lock Flow Unit Frames | On their windows, Flow Unit Frames | Waits | The same, until the set-up window holds it | about Flow Unit Frames |
-| Show Flow Buffs | On their windows, Flow Buffs | Waits | The same, until the set-up window holds it | about Flow Buffs |
-| Sort by time left | On their windows, Flow Buffs | Waits | The same, until the set-up window holds it | about Flow Buffs |
-| Collapse always-on buffs | On their windows, Flow Buffs | Waits | The same, until the set-up window holds it | about Flow Buffs |
-| Show weapon stones, oils and poisons | On their windows, Flow Buffs | Waits | The same, until the set-up window holds it | about Flow Buffs |
-| How many buffs | On their windows, Flow Buffs | Waits | The same, until the set-up window holds it | about Flow Buffs |
-| Look | On their windows, Flow Buffs | Waits | The same, until the set-up window holds it | about Flow Buffs |
-| Icons per row | On their windows, Flow Buffs | Waits | The same, until the set-up window holds it | about Flow Buffs |
-| List width | On their windows, Flow Buffs | Waits | The same, until the set-up window holds it | about Flow Buffs |
-| Icon size | On their windows, Flow Buffs | Waits | The same, until the set-up window holds it | about Flow Buffs |
-| Grow | On their windows, Flow Buffs | Waits | The same, until the set-up window holds it | about Flow Buffs |
-| Icons across | On their windows, Flow Buffs | Waits | The same, until the set-up window holds it | about Flow Buffs |
-| Icons up and down | On their windows, Flow Buffs | Waits | The same, until the set-up window holds it | about Flow Buffs |
-| Debuffs | On their windows, Flow Buffs | Waits | The same, until the set-up window holds it | about Flow Buffs |
-| How many debuffs | On their windows, Flow Buffs | Waits | The same, until the set-up window holds it | about Flow Buffs |
-| Show the cooldown row | On their windows, Flow Cooldowns | Waits | The same, until the set-up window holds it | about Flow Cooldowns |
-| Grow | On their windows, Flow Cooldowns | Waits | The same, until the set-up window holds it | about Flow Cooldowns |
-| Line up | On their windows, Flow Cooldowns | Waits | The same, until the set-up window holds it | about Flow Cooldowns |
-| Size | On their windows, Flow Cooldowns | Waits | The same, until the set-up window holds it | about Flow Cooldowns |
+| Flow Unit Frames | On their windows, Flow Unit Frames | Moves | Flow HUD, Unit frames; its switch also under What Flow shows | about Flow Unit Frames |
+| Hide the game's own player and target frames | On their windows, Flow Unit Frames | Moves | Flow HUD, Unit frames | about Flow Unit Frames |
+| Lock Flow Unit Frames | On their windows, Flow Unit Frames | Moves | Flow HUD, Unit frames | about Flow Unit Frames |
+| Show Flow Buffs | On their windows, Flow Buffs | Moves | Flow HUD, Buffs, or right-click a buff | about Flow Buffs |
+| Sort by time left | On their windows, Flow Buffs | Moves | Flow HUD, Buffs, or right-click a buff | about Flow Buffs |
+| Collapse always-on buffs | On their windows, Flow Buffs | Moves | Flow HUD, Buffs, or right-click a buff | about Flow Buffs |
+| Show weapon stones, oils and poisons | On their windows, Flow Buffs | Moves | Flow HUD, Buffs, or right-click a buff | about Flow Buffs |
+| How many buffs | On their windows, Flow Buffs | Moves | Flow HUD, Buffs, or right-click a buff | about Flow Buffs |
+| Look | On their windows, Flow Buffs | Moves | Flow HUD, Buffs, or right-click a buff | about Flow Buffs |
+| Icons per row | On their windows, Flow Buffs | Moves | Flow HUD, Buffs, or right-click a buff | about Flow Buffs |
+| List width | On their windows, Flow Buffs | Moves | Flow HUD, Buffs, or right-click a buff | about Flow Buffs |
+| Icon size | On their windows, Flow Buffs | Moves | Flow HUD, Buffs, or right-click a buff | about Flow Buffs |
+| Grow | On their windows, Flow Buffs | Moves | Flow HUD, Buffs, or right-click a buff | about Flow Buffs |
+| Icons across | On their windows, Flow Buffs | Moves | Flow HUD, Buffs, or right-click a buff | about Flow Buffs |
+| Icons up and down | On their windows, Flow Buffs | Moves | Flow HUD, Buffs, or right-click a buff | about Flow Buffs |
+| Debuffs | On their windows, Flow Buffs | Moves | Flow HUD, Buffs, or right-click a buff | about Flow Buffs |
+| How many debuffs | On their windows, Flow Buffs | Moves | Flow HUD, Buffs, or right-click a buff | about Flow Buffs |
+| Show the cooldown row | On their windows, Flow Cooldowns | Moves | Flow HUD, Cooldowns, or right-click the row | about Flow Cooldowns |
+| Grow | On their windows, Flow Cooldowns | Moves | Flow HUD, Cooldowns, or right-click the row | about Flow Cooldowns |
+| Line up | On their windows, Flow Cooldowns | Moves | Flow HUD, Cooldowns, or right-click the row | about Flow Cooldowns |
+| Size | On their windows, Flow Cooldowns | Moves | Flow HUD, Cooldowns, or right-click the row | about Flow Cooldowns |
 | Flow Improvements: the ! button and its list in chat | On their windows, Flow Improvements | Stays | What Flow shows; also Flow Improvements: right-click the ! button | what's off can't be right-clicked |
 | Mark one that's too far away | On their windows, Flow Look | Goes | Flow Look: right-click its eye or its window's title bar, Mark one that's too far away | about Flow Look |
 | In a group too | On their windows, Flow Look | Goes | Flow Look: right-click its eye or its window's title bar, Mark one that's too far away | about Flow Look |

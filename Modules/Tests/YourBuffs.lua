@@ -189,13 +189,10 @@ ns:Register("test", "settings: a menu's choices are one row of buttons in Flow S
     t:eq(S.ChoiceNow(items, "How many"), "8", "the one in use is lit")
     t:ok(S.ChoiceItem(items, "Look", "Icons") == items[9], "a button finds its entry by its words")
     t:eq(S.ChoiceItem(items, "Look", "8"), nil, "and only in its own choice")
-    local sec
-    for _, s in ipairs(ns.menu.SettingsSections()) do if s.home == "buffs" then sec = s end end
-    t:ok(sec ~= nil and S.HOMES.buffs ~= nil, "Flow Buffs' options stand in Flow Settings at Flow Buffs' part")
-    if sec then
-        t:eq(S.PlaceOf(sec, "use"), "screen", "filed under On your screen")
-        t:eq(S.PlaceOf(sec, "subject"), "buffs", "and by subject under Buffs and Recovery")
-        local ok, list = pcall(sec.build)
+    local pane = ns:Get("editPane", "buffs")
+    t:ok(pane ~= nil and S.HOMES.buffs.hud == "buffs", "Flow Buffs' options are a tab of Flow HUD")
+    if pane then
+        local ok, list = pcall(pane.rows)
         local choices = {}
         for _, r in ipairs(ok and S.ChoiceRuns(list) or {}) do if r.choice then choices[#choices + 1] = r.choice end end
         t:eq(table.concat(choices, " | "), "How many buffs | Look | Icons per row | List width | Icon size | Grow | Icons across | Icons up and down | Debuffs | How many debuffs",
@@ -282,7 +279,7 @@ ns:Register("test", "click: right-click Flow Buffs opens its options, and each e
         pick(nil, "Show Flow Buffs", function() return B.Shown() end, "and ticked shows it again")
         local asked
         with(ns.settings, "OpenFor", function(_, w) asked = w return true end, function()
-            pick(nil, "Open Flow Settings for Flow Buffs", function() return asked == "buffs" end, "Flow Settings opens at Flow Buffs' part")
+            pick(nil, "Open in Flow HUD", function() return asked == "buffs" end, "Flow HUD opens at its tab")
         end)
         local entered, selected = false, nil
         with(ns, "buttonEdit", { active = false, Enter = function() entered = true end }, function()

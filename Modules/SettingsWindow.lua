@@ -47,13 +47,11 @@ function S.CloseOwn()
     if win and win:IsShown() then win:Hide() end
 end
 
--- Pure: where on a page a section asked for by name stands ("suggest", "windows", or a topic's key), its y; nil: not on it.
+-- Pure: where on a page a section asked for by name stands ("suggest", or a topic's key), its y; nil: not on it.
 function S.SectionTop(page, section)
     if not (page and section) then return nil end
     if section == "suggest" then return page.suggestTop end
-    local top = page.groupTop or {}
-    if section == S.COG_PAGE then return top.onwindow end
-    return top[section]
+    return (page.groupTop or {})[section]
 end
 
 -- Opens Flow Settings in the window, at `section` when given. -> true

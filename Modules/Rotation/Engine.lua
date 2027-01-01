@@ -59,7 +59,7 @@ end
 
 -- (0.35.897, review of pull request 57) A rotation written from general knowledge and never
 -- run in the game (def.untested: Classes/Others/Rotations.lua) is used only once you turn it on
--- (Flow Settings, Easy keys): until then your class has no rotation, as before. Stable over
+-- (Flow HUD, Key rules): until then your class has no rotation, as before. Stable over
 -- flaky: a key that casts a wrong first guess is worse than a key you know is empty.
 E.UNTESTED = "not checked in game yet"
 E.FIRST_GUESS_LABEL = "A first rotation for your class (" .. E.UNTESTED .. ")"
@@ -1031,7 +1031,7 @@ end
 -- never off; Cast.lua), it's instant, and your opener comes with the next
 -- press. Only where the game has Start Attack: the Attack spell toggles, and
 -- a second press would turn it off again.
---   Off: "Start auto attack at the pull" (Flow Settings, Easy keys).
+--   Off: "Start auto attack at the pull" (Flow HUD, Key rules).
 --   Not for one enemy (a boss whose shield hurts whoever hits it):
 --     ns:Register("noAutoAttack", "<its name>", { why = "..." })
 -- If two presses don't start it (the game refused), Flow lets it go for that
@@ -1105,7 +1105,7 @@ end
 -- none ready the usual order goes on (so a rule can step aside for a heal
 -- by not matching). The key itself can't change in a fight: this is the
 -- icon's advice, for a press on your bars or on one of the key's modifiers.
--- Flow Settings, Easy keys: "With several enemies on you, advise getting out
+-- Flow HUD, Key rules: "With several enemies on you, advise getting out
 -- of trouble first".
 E.OVERWHELMED = 3
 function E.OverwhelmedOn() return not (ns.db and ns.db.rotation and ns.db.rotation.overwhelmed == false) end
@@ -2064,7 +2064,7 @@ function E:Explain()
         local held = ns:Get("rotation", class or "")
         if held and held.untested then
             return { "Flow has a first rotation for your class, " .. E.UNTESTED .. ". It's off: turn on \""
-                .. E.FIRST_GUESS_LABEL .. "\" in Flow Settings (Easy keys) to try it." }
+                .. E.FIRST_GUESS_LABEL .. "\" in Flow HUD (/flow hud), Buttons, Key rules, to try it." }
         end
         return { "No rotation registered for your class." }
     end
@@ -2549,11 +2549,11 @@ ns:Register("window", "easybutton", { name = "Flow target button", order = 30,
     show = function() ns.commands.rot("on") end,
     hide = function() ns.commands.rot("off") end })
 
--- Flow Settings, "Easy keys".
+-- Flow HUD, Buttons, Key rules.
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
         group = "key", topic = "combat.rotation",
-        label = "Start auto attack at the pull",
+        window = "buttons", part = "keys", label = "Start auto attack at the pull",
         note = "(the first press at a new enemy)",
         tip = "Casting at an enemy doesn't start your auto attack on WoW: Forever, and your key can't change once "
             .. "the fight is on. Ticked: with a new enemy targeted and no fight yet, the first press of your key "
@@ -2568,7 +2568,7 @@ end
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
         group = "key", topic = "combat.rotation",
-        label = "With several enemies on you, advise getting out of trouble first",
+        window = "buttons", part = "keys", label = "With several enemies on you, advise getting out of trouble first",
         note = "(a stun, a heal over time, Bear Form)",
         tip = "With three or more enemies on you, the target button's icon shows your class's way out before it shows more heals: for a druid War Stomp, Rejuvenation and Bear Form, then Demoralizing Roar and Swipe. "
             .. "The key itself can't change in a fight: press what the icon shows on your bars. Off: the usual advice.",
