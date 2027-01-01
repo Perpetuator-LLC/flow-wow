@@ -101,6 +101,8 @@ ns:Register("test", "off the route: each reason in words", function(t)
     has({ code = "place" }, nil, "no place", "no place")
     has({ code = "place" }, { place = "its quest isn't finished" }, "its quest isn't finished", "no place, and why")
     has({ code = "after", key = "k" }, { after = "Get Cozzle's Key", afterWhy = "the route plans the 30 nearest steps" }, "waits for \"Get Cozzle's Key\", which isn't on the route: the route plans", "after another")
+    has({ code = "over", key = "cross:1" }, { after = "Boat to Ratchet" }, "it comes after \"Boat to Ratchet\"", "behind a crossing")
+    has({ code = "over", key = "cross:1" }, { after = "Boat to Ratchet", passing = true }, "the next town you pass with a trainer, after \"Boat to Ratchet\"", "a trainer behind one")
     has({ code = "detour", yards = 250 }, nil, "250 yd", "an optional one")
     for _, c in ipairs({ "party", "unplanned", "new" }) do t:ok(type(WO.Words({ code = c })) == "string", c .. " has words") end
     for _, stage in ipairs({ "kinds", "run", "custom", "party", "inside", "hidden", "order", "held", "zones" }) do

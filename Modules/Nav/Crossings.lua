@@ -343,6 +343,10 @@ local function undo(g)
         if g.deps == g.crossDeps then g.deps = g.crossBase or nil end
         g.crossDeps, g.crossBase = nil, nil
     end
+    if g.crossSoft ~= nil then
+        if g.softDeps == g.crossSoft then g.softDeps = g.crossSoftBase or nil end
+        g.crossSoft, g.crossSoftBase = nil, nil
+    end
 end
 local function add(g, keys)
     local out, has = {}, {}
@@ -350,6 +354,14 @@ local function add(g, keys)
     for _, k in ipairs(keys) do if not has[k] and k ~= g.key then out[#out + 1] = k; has[k] = true end end
     g.crossBase, g.crossDeps = g.deps or false, out
     g.deps = out
+end
+-- These only order it (goal.softDeps): one the planner leaves out, too far out of the way, doesn't hold it.
+local function soften(g, keys)
+    local out = {}
+    for k, v in pairs(g.softDeps or {}) do out[k] = v end
+    for _, k in ipairs(keys) do out[k] = true end
+    g.crossSoft, g.crossSoftBase = out, g.softDeps or false
+    g.softDeps = out
 end
 function C.Undo(goals) for _, g in ipairs(goals or {}) do if type(g) == "table" then undo(g) end end end
 
@@ -366,8 +378,20 @@ function C.Order(goals, off, first)
         if type(h) == "table" and x.toCont ~= nil and off(x.key) then
             for _, g in ipairs(goals) do if h.over and h.over[g.key] and g.key ~= first then add(g, { x.key }) end end
         elseif type(h) == "table" and x.toCont ~= nil then
+            -- (26.53.162) What's done in passing near the way comes before it too (WW.Passing).
+            local passing = x.key ~= first and h.passing or {}
+            for _, g in ipairs(#passing > 0 and first ~= nil and goals or {}) do
+                if g.key == first and g.before == x.key then passing = {} end   -- (the flight to it was asked first: it goes straight on)
+            end
+            if #passing > 0 then
+                local all = {}
+                for _, k in ipairs(h.keys) do all[#all + 1] = k end
+                for _, k in ipairs(passing) do all[#all + 1] = k end
+                add(x, all)
+                soften(x, passing)
+            end
             if #h.keys > 0 then
-                add(x, h.keys)
+                if #passing == 0 then add(x, h.keys) end
                 held = held or {}
                 held[x.key] = true
                 for _, g in ipairs(goals) do

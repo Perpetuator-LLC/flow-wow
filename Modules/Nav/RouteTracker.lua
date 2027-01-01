@@ -1163,6 +1163,24 @@ function RT.Hang(bar, order, away)
     RT.StackBars()
 end
 
+-- (26.53.162) A self-test starts with none of them up, and yours are as they were after it. The tests of "Only this quest" left its
+-- bar there, so a later one found the quicker way a bar too low, in some orders of the run only.
+ns:Register("testAside", "bars under the Flow Tracker", {
+    take = function()
+        local up
+        for _, e in ipairs(RT.hung) do
+            if e.bar:IsShown() then up = up or {}; up[e.bar] = true; e.bar:Hide() end
+        end
+        return up
+    end,
+    back = function(up)
+        for _, e in ipairs(RT.hung) do
+            local want = up ~= nil and up[e.bar] == true
+            if (e.bar:IsShown() and true or false) ~= want then e.bar:SetShown(want) end
+        end
+    end,
+})
+
 -- The Flow menu, Windows (0.35.987: Modules/MenuWindows.lua). The same switch as its own menu and /flow tracker.
 ns:Register("menuWindow", "tracker", { label = "Tracker", title = "Flow Tracker", kind = "bar", order = 10,
     tip = "The Flow Tracker: your next steps and quests. Untick to hide it; its own menu brings it back too.",

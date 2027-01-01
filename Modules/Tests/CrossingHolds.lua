@@ -77,6 +77,43 @@ ns:Register("test", "crossings: a step of a later leg comes after the crossing, 
     t:ok(goals[1].deps == nil and goals[4].deps == own and #own == 1, "and the steps are as their source made them again")
 end)
 
+ns:Register("test", "crossings: a bank or a trainer on the way comes before it, one that isn't bends nothing", function(t)
+    -- The case: 31 Dec, "Bank: put 9 stack(s) away" in Booty Bay, 50 yd off the way to the boat there, was off the route without a
+    -- word. The way comes back later, so the planner had it after the boat, where it has no row.
+    local C, WW = ns.crossings, ns.wholeWay
+    local function goals()
+        return { step("900001:1", 1000, 0), step("cross:0", 1000, 300, { toCont = 0, hold = hold({ "900001:1" }, { "900002:1" }) }),
+            step("900002:1", 1060, 140), step("bank", 1050, 150, { optional = true }), step("trainerlist:x", 1000, 9000, { optional = true }) }
+    end
+    local me = { cont = 1, wx = 0, wy = 0, map = 1 }
+    local list = goals()
+    list[2].hold.passing = WW.Passing(list, { leg = { ["900001:1"] = 1, ["900002:1"] = 3 }, over = {}, contOf = function() end, me = me, board = list[2].points[1] })
+    t:eq(table.concat(list[2].hold.passing, " "), "bank", "only what's near the way")
+    C.Order(list, never)
+    local okP, plan = pcall(ns.planner.Plan, ns.planner, me, list, { areaFirst = false })
+    local keys = {}
+    for i, e in ipairs(okP and plan or {}) do keys[i] = e.goal.key end
+    t:eq(table.concat(keys, " > ", 1, 3), "900001:1 > bank > cross:0", "the quest, the bank, the boat " .. (okP and "" or tostring(plan)))
+    t:ok((at(keys, "trainerlist:x") or 9) > 3, "the far trainer isn't before it")
+    C.Undo(list)
+    t:ok(list[2].deps == nil and list[2].softDeps == nil, "the crossing is as its source made it again")
+    -- Set off for the boat, asked for it, or for the flight to it: nothing holds it up.
+    C.Order(list, function() return true end)
+    t:eq(list[2].deps, nil, "set off for: straight on")
+    C.Order(list, never, "cross:0")
+    t:eq(list[2].softDeps, nil, "asked first: the bank doesn't go before it")
+    list[#list + 1] = step("fly:x", 10, 0, { before = "cross:0" })
+    C.Order(list, never, "fly:x")
+    t:eq(list[2].softDeps, nil, "nor between the flight and the boat")
+    C.Undo(list)
+    -- One that waits for something over there isn't done in passing here: the two would wait for each other.
+    local o = { leg = { far = 2 }, over = {}, contOf = function(g) return g.key == "sea" and 0 or nil end, me = me }
+    local some = { step("far", 0, 0), step("cross:0", 0, 0, { toCont = 0, optional = true }), step("craft", 0, 0, { optional = true, deps = { "fetch" } }),
+        step("fetch", 0, 0, { optional = true, deps = { "far" } }), step("sea", 0, 0, { optional = true }), step("buy", 0, 0, { optional = true, deps = { "gone" } }),
+        step("here", 0, 0, { optional = true, anywhere = true }), step("900003:bank", 0, 0, { optional = true, toHand = true }), step("vendor", 0, 0) }
+    t:eq(table.concat(WW.Passing(some, o), " "), "buy", "only what can be done on this side")
+end)
+
 ns:Register("test", "crossings: set off for one, it stays; waiting, neither it nor its flight is put first", function(t)
     local C = ns.crossings
     local goals = mulgore()

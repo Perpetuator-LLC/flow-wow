@@ -19793,12 +19793,37 @@ ns:Register("test", "crossings: yours are listed, the route's provider and its t
     local def = ns:Get("navGoal", "crossing")
     local okC, goals = pcall(def.collect)
     t:ok(okC and (goals == nil or type(goals) == "table"), "the route's provider runs" .. (okC and "" or (": " .. tostring(goals))))
-    for _, g in ipairs(okC and goals or {}) do
-        -- (0.35.768: or the zeppelin on this continent, "ride:", while it's the way to your next step)
-        t:ok((g.key:find("^cross:") and #g.points == 1 and (g.weight == C.WEIGHT or g.weight == C.W_NOW or g.weight == C.W_NEAR))
-            or (g.key:find("^ride:") and #g.points == 1)
-            or (g.cast and #g.points == 1), "a crossing step: one boarding place, weighted by how close you are (or a cast: where you stand)")
+    -- (0.35.768: or the zeppelin on this continent, "ride:", while it's the way to your next step.)
+    -- (26.53.154: no weight of its own any more. It costs the way there, and what it comes after is WholeWay.lua's.)
+    local function sound(g, whose)
+        t:ok(#g.points == 1 and g.weight == 1 and ((g.key:find("^cross:") and g.toCont ~= nil and g.land ~= nil) or g.key:find("^ride:") ~= nil),
+            string.format("%s crossing step %s: one place to leave from, where it lands, no weight of its own (%s places, weight %s)", whose, tostring(g.key), #g.points, tostring(g.weight)))
     end
+    for _, g in ipairs(okC and goals or {}) do sound(g, "your") end
+    -- And two made up, so both kinds are checked whatever your route has: a boat, and your hearthstone.
+    local N, was = ns.nav, { last = C.last, weighed = C.weighed }
+    local me = { cont = 987701, wx = 0, wy = 0, map = 990101, x = 0.5, y = 0.5 }
+    local boat = { { key = "x", cr = { how = "boat", a = { name = "West", map = 990101, x = 0.2, y = 0.3 }, b = { name = "East", map = 990102, x = 0.5, y = 0.5 } },
+        a = { cont = 987701, wx = 400, wy = 0 }, b = { cont = 987702, wx = 0, wy = 0 } } }
+    local over = { key = "900001:1", text = "Kill boars", points = { { cont = 987702, wx = 100, wy = 0, map = 990102 } } }
+    local function made(list, casts)
+        local out
+        with(N, "PlayerPos", function() return me end, function() with(C, "On", function() return true end, function()
+        with(C, "List", function() return list end, function() with(C, "Casts", function() return casts end, function()
+        with(C, "Waiting", function() return { [987702] = { goals = { over }, targets = { { cont = 987702, wx = 100, wy = 0, map = 990102, text = "Kill boars" } } } } end, function()
+        with(C, "OnwardFn", function() return nil end, function() with(C, "RideStep", function() return nil end, function() with(ns.wholeWay, "Target", function() return nil end, function()
+            local okM, list2 = t:runs("the provider, with a made-up sea", def.collect)
+            out = okM and list2 or {}
+        end) end) end) end) end) end) end) end)
+        t:eq(#out, 1, "one step over it")
+        if out[1] then sound(out[1], "a made-up") end
+        return out[1] or { points = { {} } }
+    end
+    local g = made(boat, {})
+    t:ok(g.key == "cross:987702" and g.cast == nil and g.points[1].wx == 400 and g.land.cont == 987702, "a boat: at its dock")
+    g = made({}, { { kind = "hearth", name = "East", land = { cont = 987702, wx = 50, wy = 0 } } })
+    t:ok(g.cast ~= nil and g.points[1].wx == 0 and g.points[1].wy == 0, "a hearthstone: where you stand")
+    C.last, C.weighed = was.last, was.weighed
     local kind = ns:Get("routeKind", "crossings")
     t:ok(kind and kind.default == true and kind.match({ provider = "crossing" }) and not kind.match({ provider = "questie" }), "Route includes has a tick for it, on")
     t:eq(ns.nav.KindOf({ key = "cross:0", provider = "crossing" }, 20), "crossings", "a crossing step is its own kind")

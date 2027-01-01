@@ -1,5 +1,13 @@
 # Changelog
 
+## 26.53.162
+
+Not checked in game yet:
+
+- **Fixed: a visit to the bank near you could vanish from the route when a boat or zeppelin was on it.** With full bags in Booty Bay and the boat to Ratchet ahead, "Bank: put 9 stack(s) away" was planned for after the boat, and then left out without a word. What's done in passing (the bank, a trainer with something for you) now comes before the crossing if it's near you, near where you board, or near a step you do on this side. Nothing else on the route changes its place for it.
+- **What waits for after a crossing says so.** A step that isn't near stays off, as before, and `/flow nav why` gives the reason: "it waits for the next town you pass with a trainer, after Boat to Ratchet".
+- **For reports:** two self-tests failed because of where you were and what your route had on it, not because of a fault in Flow: the list of crossings, and the bars under the Flow Tracker. Both now bring their own.
+
 ## 26.53.161
 
 Not checked in game yet:

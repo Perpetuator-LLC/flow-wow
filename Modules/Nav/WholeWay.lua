@@ -27,6 +27,7 @@ ns.wholeWay = WW
 
 WW.RIDE = 1700      -- yards of running a zeppelin or boat is worth, the usual wait for it in it (4 minutes)
 WW.PRICED = 6       -- zones whose way is priced for each place in the order, the nearest first
+WW.SPOTS = 4        -- places of a step that count as the way, for what's done in passing (one with 80 is an area)
 WW.HERE = 150       -- yards: a quest to pick up this near is taken now, wherever it's done
 WW.STAYS = 1.5      -- once a step is on this side of the crossing, it stays there until it costs this many times as much
 
@@ -459,6 +460,44 @@ function WW.Target(cont)
     return nil
 end
 
+-- Pure: what's done in passing (a bank, a trainer: no leg of its own), near the way of this stay and waiting for nothing of a
+-- later leg: before the crossing. The planner had it after the crossing, where the way comes back later, and there it has no row:
+-- "Bank: put 9 stack(s) away", 50 yd off the way, was off the route without a word (26.53.162). Only what's near: one far off
+-- would bend the order of all the others before it's left out.
+-- o: { leg, over (WW.Assign's), contOf, me, board = where the crossing is boarded (nil: a cast) } -> keys
+function WW.Passing(goals, o)
+    local P, byKey, late, out, spots = ns.planner, {}, {}, {}, { o.me, o.board }
+    for _, g in ipairs(goals) do
+        if type(g.key) == "string" then byKey[g.key] = g end
+        if o.leg[g.key] == 1 then for i = 1, math.min(#g.points, WW.SPOTS) do spots[#spots + 1] = g.points[i] end end
+    end
+    local function near(g)
+        local most = P.OptionalLimit(P.DetourOf(g), true) / 2   -- (there and back; the planner weighs it exactly)
+        for _, pt in ipairs(g.points) do
+            if pt.wx and pt.cont == o.me.cont then
+                for _, s in ipairs(spots) do if s.wx and s.cont == pt.cont and yards(s, pt) <= most then return true end end
+            end
+        end
+        return false
+    end
+    local function later(g)
+        if late[g.key] ~= nil then return late[g.key] end
+        late[g.key] = false   -- (two that wait for each other)
+        for _, key in ipairs(g.deps or NONE) do
+            local d = byKey[key]
+            if d and (d.toCont ~= nil or o.over[key] or (o.leg[key] or 1) ~= 1 or o.contOf(d) ~= nil or later(d)) then late[g.key] = true break end
+        end
+        return late[g.key]
+    end
+    for _, g in ipairs(goals) do
+        if type(g.key) == "string" and (g.optional or g.trainWhen == "passing") and o.leg[g.key] == nil and g.toCont == nil and not g.before and not g.anywhere and not g.blockedBy
+            and not g.toHand and type(g.points) == "table" and #g.points > 0 and not ns.roundTrip.Owns(g.key) and o.contOf(g) == nil and not later(g) and near(g) then
+            out[#out + 1] = g.key
+        end
+    end
+    return out
+end
+
 -- From C.Judge, on the route's own steps: which come before the crossing. -> C.Order's hold for each crossing step
 function WW.Judge(goals, me)
     WW.way = nil
@@ -496,6 +535,7 @@ function WW.Judge(goals, me)
         end
     end
     hold.n = #hold.farList
+    hold.passing = WW.Passing(goals, { leg = leg, over = over, contOf = contOf, me = me, board = o.board })
     hold.why = first and string.format("%s is the sooner done, and the route comes back for the rest", tostring(N.ZoneNameOf(first))) or "the route comes back for the rest"
     for _, c in ipairs(xs) do
         if c == x then c.hold = hold
@@ -565,6 +605,8 @@ function WW.Rows(plan, goals)
         if s.goal.anywhere then table.insert(plan, cut, s); cut = cut + 1 else put[s.goal.key] = true end
     end
     for _, s in ipairs(plan) do onHead[s.goal.key] = true end
+    plan.behind = plan.behind or {}   -- (kept with the plan: it's put together again when the steps are gathered)
+    for key in pairs(put) do plan.behind[key] = true end
     plan.headCum = plan[cut] and plan[cut].cum
     local legs, at = {}, {}
     for i = 2, #w.legs do legs[i - 1] = { cont = w.legs[i].cont, steps = {}, to = w.legs[i].zones[1] and ns.nav.ZoneNameOf(w.legs[i].zones[1]) or nil } end
@@ -599,7 +641,22 @@ function WW.Rows(plan, goals)
     end
     if plan.left then for _, key in ipairs(kept.lost) do plan.left[key] = { code = "sea" } end end
     if plan.tailAt then WW.Fetch(plan, goals, w.me, w.land) end
+    WW.NoteOff(plan, goals, w)
     if ns.areas then ns.areas.Unfold(plan) end
+end
+-- Pure: what the planner had behind the crossing, or belongs in a later leg, and has no row after all says so (WhyOff.lua).
+function WW.NoteOff(plan, goals, w)
+    local on = {}
+    for _, s in ipairs(plan) do on[s.goal.key] = true end
+    for _, g in ipairs(goals) do
+        local key = g.key
+        if on[key] then
+            if plan.left and plan.left[key] and plan.left[key].code == "over" then plan.left[key] = nil end
+        elseif (plan.behind and plan.behind[key] or (w.leg[key] or 0) > 1) and not (plan.left and plan.left[key]) then
+            plan.left = plan.left or {}
+            plan.left[key] = { code = "over", key = w.x.key }
+        end
+    end
 end
 -- Pure: the plan up to where the legs after the first begin: what the planner made, for whoever compares two of them.
 function WW.HeadYards(plan)

@@ -7,6 +7,7 @@
 -- place that took steps off without a word. Now every place that leaves a step out says why, and one reader words it:
 --   * the planner (Planner.lua `leftOff`, on the plan as plan.left): across the sea, no place, too far, waiting for
 --     your zones, after a step that is off itself, an optional one (or a spread-out one) too far out of your way;
+--   * the whole way (WholeWay.lua WW.NoteOff, on plan.left too): behind a crossing with no row there;
 --   * each cut of N:Collect (your ticks, zones, a run, a custom route, a party): WO.Left, by its stage;
 --   * a step held back or hidden carries its own words already (blockedBy, the hidden list).
 -- Read by /flow nav why, the export (tools\route-check.ps1) and the diagnostics "off the route". A step with no
@@ -50,6 +51,11 @@ function WO.Words(off, i)
     if c == "far" then return string.format("the route plans the %d nearest steps: it comes when some of those are done", off.most or 30) end
     if c == "after" then
         return string.format("it waits for \"%s\"%s", i.after or tostring(off.key), i.afterWhy and (", which isn't on the route: " .. i.afterWhy) or ", which isn't on the route")
+    end
+    if c == "over" then   -- (26.53.162: WholeWay.lua WW.NoteOff)
+        local after = i.after or tostring(off.key)
+        if i.bank or i.passing then return string.format("it waits for the next town you pass with a %s, after \"%s\"", i.bank and "bank" or "trainer", after) end
+        return string.format("it comes after \"%s\": the route looks at it again once you've crossed", after)
     end
     -- (26.53.42: a profession's training, TrainStop.lua: it isn't far, it's for later.)
     if c == "detour" and i.bank then
@@ -139,7 +145,7 @@ function WO.Of(goal, depth)
     local r = WO.Reason(goal)
     if r == false then return nil, nil end
     if not r then return nil, "none" end
-    local i = { words = N.awayWords, place = goal.offWhy, zone = goal.awayZone, passing = goal.trainWhen == "passing", bank = goal.passing }
+    local i = { words = N.awayWords, place = goal.offWhy, zone = goal.awayZone, passing = goal.trainWhen == "passing", bank = goal.passing or goal.provider == "banker" }
     local D = ns.dungeons
     -- (26.52.85: a route mode cuts where a custom route would, RouteMode.lua. Its own words: "parked: ..." for a quest.)
     local mode = r.stage == "custom" and ns.routeMode.On()
@@ -155,7 +161,7 @@ function WO.Of(goal, depth)
         i.sea = cont ~= nil and C.NAMES and C.NAMES[cont] or nil
         local step = cont ~= nil and C.StepFor(cont, N:Goals()) or nil
         i.crossing = step and planned(step.key) and ns.handIns.CrossingName(step.text or step.title) or nil
-    elseif r.code == "after" then
+    elseif r.code == "after" or r.code == "over" then
         local text, g = textOf(r.key)
         i.after = text
         if g and (depth or 0) < 3 then i.afterWhy = WO.Of(g, (depth or 0) + 1) end

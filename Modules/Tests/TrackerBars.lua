@@ -55,8 +55,9 @@ ns:Register("test", "click: the custom route bar and a quicker way under the Flo
             t:ok(qb:GetHeight() >= BR.BarHeight(qb.text:GetStringHeight()) - 0.5, "the bar is as tall as its words and buttons")
             -- The custom route bar goes: the quicker way moves up under the tracker.
             fb:Hide()
-            local qt2 = qb:GetTop()
-            t:ok(qt2 and tb and math.abs(qt2 - (tb - RT.BAR_GAP)) < 1, "custom route gone: the quicker way hangs under the tracker")
+            local qt2, up = qb:GetTop(), {}
+            for i, e in ipairs(RT.HungShown(RT.hung)) do up[i] = tostring(e.bar:GetName()) end
+            t:near(qt2, tb and tb - RT.BAR_GAP, 1, "custom route gone: the quicker way hangs under the tracker (up: " .. table.concat(up, ", ") .. ")")
             fb:Show()
             local qt3, fbot3 = qb:GetTop(), fb:GetBottom()
             t:ok(qt3 and fbot3 and qt3 <= fbot3 + 0.5, "back: under the custom route bar again")

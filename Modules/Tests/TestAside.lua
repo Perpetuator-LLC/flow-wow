@@ -81,6 +81,24 @@ ns:Register("test", "tests: each starts with the Flow Router open and unfolded, 
     end) end) end) end)
 end)
 
+ns:Register("test", "tests: each starts with no bar under the Flow Tracker, and leaves yours as they were (26.53.162)", function(t)
+    local function bar(up)
+        return { up = up, IsShown = function(b) return b.up end, Hide = function(b) b.up = false end, SetShown = function(b, on) b.up = on end }
+    end
+    local yours, other, made = bar(true), bar(false), bar(true)
+    with(ns.routeTracker, "hung", { { bar = yours }, { bar = other } }, function()
+        A.Take()
+        local during = yours.up or other.up
+        -- (One left up, as the tests of "Only this quest" did, and one made by the test.)
+        other.up = true
+        ns.routeTracker.hung[3] = { bar = made }
+        A.Back()
+        t:ok(not during, "none during a test")
+        t:ok(yours.up == true, "yours is up again after it")
+        t:ok(other.up == false and made.up == false, "what the test left up isn't")
+    end)
+end)
+
 ns:Register("test", "tests: what a test's made-up steps set off isn't put on your list of problems (26.53.49)", function(t)
     local P, yours = ns.problems, { { kind = "off the route", where = "yours", text = "real", count = 1, last = 1 } }
     with(ns.db.diag, "problems", yours, function()

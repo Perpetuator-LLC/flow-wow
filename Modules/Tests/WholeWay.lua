@@ -184,6 +184,16 @@ ns:Register("test", "whole way: the route shows all of it, in order, and keeps t
         table.remove(goals, 3)
         WW.Rows(plan, goals)
         t:ok(#plan == 4 and not keys(plan):find("900042:1", 1, true), "a step that's done goes, the rest stays")
+        -- (26.53.162) One the planner had behind the crossing that belongs to no leg has no row, and says so.
+        local bank = step("bank", A, HERE, 50, 0, { optional = true })
+        goals[#goals + 1] = bank
+        plan = { row(goals[1], 100), row(goals[2], 200), row(bank, 300) }
+        WW.Rows(plan, goals)
+        t:ok(not keys(plan):find("bank", 1, true) and plan.left and plan.left.bank and plan.left.bank.code == "over" and plan.left.bank.key == goals[2].key,
+            "a step behind the crossing with no row says what it comes after")
+        WW.Rows(plan, goals)
+        t:eq(plan.left.bank and plan.left.bank.code, "over", "and still when the steps are gathered again")
+        for _, g in ipairs(goals) do t:ok(keys(plan):find(g.key, 1, true) ~= nil or plan.left[g.key] ~= nil, g.key .. " is on the route, or says why not") end
         WW.way = nil
         WW.Rows(plan, goals)
         t:eq(#plan, 2, "no crossing any more: the planner's part alone")

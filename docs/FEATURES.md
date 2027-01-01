@@ -119,6 +119,7 @@ list to walk through.
 
 ## The route and the arrow
 
+- **26.53.162** The bank, or a trainer with something for you, comes before a boat or zeppelin when it is near you or your way there; what waits until after the crossing says so (not checked in game yet). *`/flow nav why`*
 - **26.53.154** One route over both continents: the zone you're in is finished, then the one you can be done with soonest, a zeppelin, boat or hearthstone counted as travel and nothing more; the whole way is listed in order (not checked in game yet). *Flow menu, Order: "Finish each zone before leaving it"; the Flow Router; `/flow zones`*
 - **26.53.151** After a login or a `/reload` the arrow comes as soon as your first step is known, with nothing playing over it; until then a line says what Flow waits for (not checked in game yet). *Just happens*
 - **26.53.137** A quest's things come out of the bank at the last bank on the way to where they're needed; the step says why and for whom, and once skipped nothing asks again (not checked in game yet). *Right-click the quest in Flow Quest Log: "Take its things out of the bank again"*
