@@ -448,6 +448,10 @@ function F.ProfTrainerRead(prof, rows, rank, recipes, known)
     return n
 end
 
+-- (26.53.221) What your own trainers didn't teach isn't a test's: one that made up a cook of 212 asked about two real recipes, and
+-- failed from the day the player's own cook had been asked about them.
+ns:Register("testAside", "what trainers don't teach", { of = function() return ns.db and ns.db.facts end, empty = { "profLacks" } })
+
 -- Is a recipe known not to be taught by a profession trainer, for your skill? Yours first, then
 -- what came with Flow. A trainer's list this character saved that has it says it is taught.
 --   lists: ns.db.recipeSources (yours)

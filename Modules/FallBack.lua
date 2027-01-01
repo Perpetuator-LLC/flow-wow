@@ -55,11 +55,12 @@ ns:Register("testAside", "fall back", {
     start = function(t) t.say, t.fight, t.strict = function() end, false, true end,
 })
 -- (For the tests.) An error in what runs through here is a test's own failure, as before; one that breaks a thing on purpose does
--- it inside this.
+-- it inside this. (26.53.221: and such an error stays off the player's list of problems.)
 function FB.OnPurpose(fn, ...)
-    FB.strict = nil
-    fn(...)
-    FB.strict = true
+    FB.strict, ns.problems.onPurpose = nil, true
+    local ok, err = pcall(fn, ...)
+    FB.strict, ns.problems.onPurpose = true, nil
+    if not ok then error(err, 0) end
 end
 
 local function def(key) return ns:Get("fallBack", key) or {} end

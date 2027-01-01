@@ -30,19 +30,25 @@ P.TEXT = 160     -- letters of a problem's words kept
 -- (26.53.49) What a self-test's made-up steps and bags set off isn't your problem: a test of "off the route" put a step in
 -- your list that was never yours (29 Dec). While one runs, `yours` is your list and what's noted goes to `theirs`; a test
 -- that stands its own list in gets it there, as ever. A Lua error or a blocked action is real whatever ran, and kept.
+-- (26.53.221) But not an error the test made itself: one raised in a test's own file ("lua error, Modules/Tests/ProfNear.lua:214",
+-- 1 Jan; were it a slip of the test's, the test fails and says so), or anything while it breaks something on purpose (FB.OnPurpose).
 P.REAL = { ["lua error"] = true, blocked = true }
 local yours, theirs = nil, {}
--- kind: what's to be noted (nil: only to read)
-local function list(kind)
+function P.Theirs(kind, where)
+    if not P.REAL[kind] then return true end
+    return kind == "lua error" and (P.onPurpose or tostring(where):find("^Modules/Tests[/.]") ~= nil) or false
+end
+-- kind, where: what's to be noted (nil: only to read)
+local function list(kind, where)
     if not (ns.db and ns.db.diag) then return nil end
     ns.db.diag.problems = ns.db.diag.problems or {}
     local l = ns.db.diag.problems
-    if kind and l == yours and not P.REAL[kind] then return theirs end
+    if kind and l == yours and P.Theirs(kind, where) then return theirs end
     return l
 end
 ns:Register("testAside", "problems", {
     take = function() local was = yours; yours = list(); return was end,
-    back = function(was) yours = was; wipe(theirs) end,
+    back = function(was) yours, P.onPurpose = was, nil; wipe(theirs) end,
 })
 
 -- (26.53.29) Frames of one family blocked together are one problem: StanceButton1 to StanceButton10 were ten rows, the
@@ -103,7 +109,7 @@ end
 -- line, a function, a frame; text: what happened. -> the entry
 function P.Note(kind, where, text, now)
     kind, where, text = tostring(kind or "?"), tostring(where or "?"), tostring(text or "")
-    local l = list(kind)
+    local l = list(kind, where)
     if not l then return nil end
     now = now or time()
     local family, nums

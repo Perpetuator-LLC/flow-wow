@@ -2805,7 +2805,7 @@ or replaces something of the game's, or takes a key (`Modules/FallBack.lua`, `ns
    `FB.LONG` for what's looked at many times a second) and it falls back. `Must`: one error is enough, for what has no second try (the pull,
    a login, looting). `Try`: a part it can do without. An error you caught yourself: `Slip` or `Fail`.
 3. **Ask `IsDown(key)` wherever the feature would hide or take the game's part again.** It's down until a `/reload`; `Run` and `Must` don't run it any more (`goesOn`: they do).
-4. **Test it broken**: in `FB.OnPurpose(fn)`, with an error that names no file (`error("...", 0)`), and look whether the game's part is there. Outside `OnPurpose` an
+4. **Test it broken**: in `FB.OnPurpose(fn)`, with an error that names no file (`error("...", 0)`; 26.53.221: one that names a file stays off the player's list of problems too), and look whether the game's part is there. Outside `OnPurpose` an
    error in what runs through here fails the test, as it should. Stand in for Flow's own functions, never the game's.
 
 Ready to use: **keys** (`feature = key` on the `ns.binds.Owner`, and `ns.binds.LetGo(key)` as the step: they're the player's again, and nothing binds them),

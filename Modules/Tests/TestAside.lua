@@ -212,6 +212,43 @@ ns:Register("test", "tests: what a test's made-up steps set off isn't put on you
     end)
 end)
 
+-- (26.53.221) "lua error x2, Modules/Tests/ProfNear.lua:214": broken on purpose by a test, and on the player's list (1 Jan).
+ns:Register("test", "tests: an error a test makes on purpose stays off your list of problems; one of Flow's own in a test is on it", function(t)
+    local PR, FB, yours = ns.problems, ns.fallBack, ns.db.diag.problems
+    local n = #yours
+    local counts = {}
+    for i, e in ipairs(yours) do counts[i] = e.count end
+    FB.OnPurpose(function()
+        t:ok(PR.onPurpose, "said while it lasts")
+        FB.Try("a test's own", function() error("broken on purpose") end)
+        PR.Caught("Interface/AddOns/Flow/Modules/Nav/MadeUp.lua:1: attempt to index a nil value")
+    end)
+    PR.Caught("Interface/AddOns/Flow/Modules/Tests/MadeUp.lua:1: broken on purpose")
+    local same = #yours == n
+    for i = 1, n do same = same and yours[i].count == counts[i] end
+    t:ok(same, "nothing of it is on your list: " .. #yours .. " rows, " .. n .. " before")
+    for i = #yours, n + 1, -1 do table.remove(yours, i) end
+    t:ok(not PR.onPurpose, "and over after it")
+    t:ok(not PR.Theirs("lua error", "Modules/Nav/Nav.lua:1") and not PR.Theirs("blocked", "X()"), "an error of Flow's own, or a blocked action, is kept whatever ran")
+    t:ok(PR.Theirs("lua error", "Modules/Tests.lua:1") and PR.Theirs("lua error", "Modules/Tests/A.lua:1") and not PR.Theirs("lua error", "Modules/TestRun.lua:1"), "only the tests' own files are theirs")
+    local ok = pcall(FB.OnPurpose, error, "a slip")
+    t:ok(not ok and not PR.onPurpose and FB.strict, "one that breaks the test itself still fails it, and leaves nothing switched on")
+end)
+
+-- (26.53.221) The plan's trainer step asked about two real recipes, and failed from the day the player's own cook had asked Slagg.
+ns:Register("test", "tests: what your trainers didn't teach you is put aside for each test, and back", function(t)
+    local facts, recipe = ns.db.facts, "Made-up Omelette"
+    local lacks, acc, seen = { Cooking = { [recipe] = 225 } }, { passed = 0, failed = 0, checks = 0, out = {} }, nil
+    with(facts, "profLacks", lacks, function()
+        t:ok(ns.facts.ProfNotTaught("Cooking", recipe, 212), "yours: not taught")
+        with(ns, "disposition", nil, function() with(ns, "diag", nil, function() with(ns.tests, "running", true, function()
+            ns.tests.RunOne("made-up", function(tt) seen = ns.facts.ProfNotTaught("Cooking", recipe, 212); tt:ok(true, "ran") end, acc)
+        end) end) end)
+        t:ok(seen == false, "during a test: nothing known")
+        t:ok(facts.profLacks == lacks, "after it: yours again")
+    end)
+end)
+
 ns:Register("test", "tests: the dungeon runs you've ticked are put aside for each test, and back (26.53.77)", function(t)
     local D, nav = ns.dungeons, ns.db.nav
     local run, go = { key = "test:", dungeon = 1, name = "Test Hall" }, { ["test:"] = true }

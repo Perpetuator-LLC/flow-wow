@@ -152,12 +152,12 @@ end
 
 ns:Register("test", "trainer: the plan's own step says who to ask about what, and is gone after the visit", function(t)
     local MEAT = 910021
-    local book = { ["Breakfast Omelette"] = { item = 910022, reagents = { [MEAT] = 1 } }, ["Skywall Souffle"] = { item = 910023, reagents = { [MEAT] = 2 } } }
+    local book = { ["Test Omelette"] = { item = 910022, reagents = { [MEAT] = 1 } }, ["Test Souffle"] = { item = 910023, reagents = { [MEAT] = 2 } } }
     with(ns.db, "trainerVisits", {}, function()
         local g = planned(PROF, 212, 225, { [MEAT] = 5 }, {}, book)["trainerlist:" .. PROF]
-        t:eq(g and g.text, "Test Butcher: ask about Breakfast Omelette, Skywall Souffle", "the step")
+        t:eq(g and g.text, "Test Butcher: ask about Test Omelette, Test Souffle", "the step")
         local tip = table.concat(g and g.details or {}, " ")
-        t:ok(tip:find("whether you can learn Breakfast Omelette, Skywall Souffle, or", 1, true), "its tooltip names them too: " .. tip)
+        t:ok(tip:find("whether you can learn Test Omelette, Test Souffle, or", 1, true), "its tooltip names them too: " .. tip)
         ns.recipeSources.Mark(PROF, NPC, 212, 225, 1)
         t:eq(planned(PROF, 212, 225, { [MEAT] = 5 }, {}, book)["trainerlist:" .. PROF], nil, "you've been there: no step")
         t:ok(planned(PROF, 226, 300, { [MEAT] = 5 }, {}, book)["trainerlist:" .. PROF] ~= nil, "a new cap: asked again")

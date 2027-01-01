@@ -1,5 +1,12 @@
 # Changelog
 
+## 26.53.221
+
+Not checked in game yet:
+
+- **A self-test no longer fails because of a trainer you've visited.** The test of a profession trainer's step asked about two real recipes, and your own cook had just learned from a trainer that they aren't taught. What your trainers didn't teach you is now put aside for each self-test and back after it. The steps to your trainers were right all along, and nothing about them changes.
+- **Your list of problems (`/flow problems`) no longer shows errors a self-test made on purpose.** An error in Flow itself is still on it, whatever was running.
+
 ## 26.53.220
 
 Not checked in game yet:
