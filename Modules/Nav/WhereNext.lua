@@ -24,6 +24,7 @@
 --   * how far apart the mobs its quests send you to stand (the middle of
 --     each mob's distance to its nearest twin, in yards);
 --   * the levels of those mobs, and how many quests need an elite.
+-- And since 26.53.197 what its quests give you to wear (ZoneRewards.lua, z.ups).
 -- The Flow Router's Zones list (Nav.lua, N.ZoneMenuItems) shows all of it on
 -- each zone's row and tooltip, and marks a few "suggested". Flow never picks:
 -- you tick the zones you want ("I don't really want [Flow] intelligently
@@ -44,6 +45,7 @@ W.HUB_YD = 150               -- quest givers this close are one place
 W.SAMPLE = 24                -- a mob's spawns looked at, at most
 W.SUGGEST = 3                -- zones marked "suggested"
 W.SUGGEST_MIN = 5            -- quests a zone needs to be suggested
+W.NEAR = 0.9                 -- a zone worth this share of another's is as good: the one with more upgrades goes first
 W.zones, W.scanning, W.forLevel = {}, false, nil
 W.byUi = {}                  -- { [zone map] = tally }: the same, by the map the route uses
 
@@ -251,6 +253,8 @@ end
 -- The most XP for your level, worth more when the quests sit together and
 -- the mobs stand close, less when many need a group; never across the sea
 -- while there's a zone on your continent. Sets z.suggested, z.why.
+-- (26.53.197) z.upgrades (how many its quests give; nil until every zone's are known, ZoneRewards.lua) decides between two
+-- that are about as good, never against one clearly worth more; the reason says which zone it was put before.
 function W.Suggest(list, max)
     local scored = {}
     for _, z in ipairs(list or {}) do
@@ -271,19 +275,32 @@ function W.Suggest(list, max)
         if a.s ~= b.s then return a.s > b.s end
         return tostring(a.z.name) < tostring(b.z.name)
     end)
+    for i = 2, #scored do
+        local e, at = scored[i], i
+        while at > 1 and e.s >= scored[at - 1].s * W.NEAR and (e.z.upgrades or 0) > (scored[at - 1].z.upgrades or math.huge) do
+            scored[at] = scored[at - 1]
+            at = at - 1
+            e.before = e.before or {}
+            table.insert(e.before, 1, tostring(scored[at].z.name))
+        end
+        scored[at] = e
+    end
     for i = 1, math.min(max or W.SUGGEST, #scored) do
         local e = scored[i]
         local why = { string.format("about %s XP for your level", W.Short(e.z.xp)) }
         if e.tight then why[#why + 1] = "most quests in one place" end
         if e.close then why[#why + 1] = "mobs close together" end
         if (e.z.class or 0) > 0 then why[#why + 1] = "quests for your class" end
+        if e.before then
+            why[#why + 1] = string.format("more upgrades than %s, about as good otherwise", ns.quests.AndList(e.before))
+        end
         e.z.suggested, e.z.why = true, table.concat(why, ", ")
     end
     return scored
 end
 
--- Pure: a zone's lines for the Zones list's tooltip. sorted: how many there are is said already (ZonesLeft.lua).
-function W.TipLines(z, sorted)
+-- Pure: a zone's lines for the Zones list's tooltip. sorted: how many there are is said already (ZonesLeft.lua); more: Ctrl is held.
+function W.TipLines(z, sorted, more)
     local out = {}
     if not z then return out end
     local levels = z.min == z.max and string.format("level %d", z.min) or string.format("levels %d-%d", z.min, z.max)
@@ -315,6 +332,7 @@ function W.TipLines(z, sorted)
     if (z.class or 0) > 0 then out[#out + 1] = string.format("For your class: %d quest%s", z.class, z.class == 1 and "" or "s") end
     if z.gather then out[#out + 1] = z.gather end
     if z.away then out[#out + 1] = "On another continent" end
+    for _, l in ipairs(ns.zoneRewards.TipLines(z.ups, more)) do out[#out + 1] = l end
     return out
 end
 
@@ -325,23 +343,49 @@ end
 -- (26.53.68) rest: P.Spread's breathe, called between two pieces when this is worked out over frames (nil: all of it now).
 -- What may rest inside is tried by P.Try: Lua can't stop inside a pcall.
 local function try(rest, fn, ...) return (rest and ns.perf.Try or pcall)(fn, ...) end
+-- Pure: the kinds that grow somewhere, with those you gathered there yourself. nodes: { { name, skill } } from the quest
+-- data; defs: { [name] = { prof, skill } } (gatherNode); seen(name) -> did you gather one there?
+function W.WithYours(prof, nodes, defs, seen)
+    local out, had = {}, {}
+    for i, n in ipairs(nodes or {}) do out[i] = n; had[n.name] = true end
+    for name, d in pairs(defs) do
+        if d.prof == prof and not had[name] and seen(name) then out[#out + 1] = { name = name, skill = d.skill or 1 } end
+    end
+    table.sort(out, function(a, b) if a.skill ~= b.skill then return a.skill < b.skill end return a.name < b.name end)
+    return out
+end
+-- Pure: nothing known to grow there isn't "nothing grows there" (Riverglades, Forever's own: the quest data has no herb in it).
+function W.UnknownText(prof) return string.format("%s: what's there isn't known yet", prof) end
 local function gatherFor(zoneId, rest)
     local SP, Q = ns.skillPlan, ns.quests
     if not (SP and SP.NodesHere and Q and Q.UiMapForArea) then return nil end
     local map = Q:UiMapForArea(zoneId)
     if not map then return nil end
+    local N, GS, unknown = ns.nav, ns.gatherSpots, nil
+    local zone = N.ZoneOf(map) or map
+    local function yours(name)
+        for _, s in ipairs(GS.Of(name)) do if s.map == map or N.ZoneOf(s.map) == zone then return true end end
+        return false
+    end
     for _, prof in ipairs({ "Herbalism", "Mining" }) do
         local rank = ns.api.Skill and ns.api.Skill(prof)
         if rank then
             local ok, nodes = try(rest, SP.NodesHere, prof, map, rest)
+            if ok and nodes then
+                local defs = {}
+                for name, d in ns:Each("gatherNode") do defs[name] = d end
+                nodes = W.WithYours(prof, nodes, defs, yours)
+                if #nodes == 0 and not N.IsCity(zone) then unknown = unknown or W.UnknownText(prof) end
+            end
             if ok and nodes and #nodes > 0 then
                 local text = W.GatherText(prof, SP.PickNames(nodes, rank, ns.nearby and ns.nearby.SkillUp), SP.ZoneNeed(rank, nodes), rank)
                 if text then return text end
             end
         end
     end
-    return nil
+    return unknown
 end
+W._gatherFor = gatherFor   -- (tests)
 
 -- Yards across and down a zone's map (nil when the game can't say).
 local sizes = {}
@@ -463,7 +507,7 @@ end
 function W.Recount()
     if W.recounting or not W.stale then return end
     W.recounting, W.stale = true, false
-    local list, kinds = W.zones, {}
+    local list, kinds, ups = W.zones, {}, nil
     ns.perf.Spread(W.COUNT_PERF, function(breathe)
         local o = W.AskNow()
         for _, z in ipairs(list) do
@@ -473,6 +517,10 @@ function W.Recount()
                 if W.zones ~= list then return end
             end
         end
+        -- (26.53.197) What they give, from what's kept: the game isn't asked for anything here.
+        -- (An error there leaves the zones as they are without it.)
+        local okU, got = ns.perf.Try(ns.zoneRewards.Fill, list, function(q) return kinds[q] or nil end, breathe)
+        if okU then ups = got else ns.problems.Caught(got) end
     end, function(ok, err)
         if W.zones ~= list then W.recounting = false W.stale = true return end   -- (another level's zones came)
         W.recounting, W.countedAt = false, GetTime()
@@ -482,6 +530,7 @@ function W.Recount()
             for _, q in ipairs(z.list or {}) do q.kind = kinds[q] or nil end
             for k, v in pairs(W.Count(z.list)) do z[k] = v end
         end
+        ns.zoneRewards.Put(list, ups or {})
         W.Suggest(list)
         -- (A zone with nothing now or later isn't one with quests for you: the list says what's left at any level.)
         local by = {}
@@ -690,6 +739,8 @@ function W.Lines()
             out[#out + 1] = string.format("      quest givers in %d place(s)%s%s", z.places or 0,
                 sp and ("; mobs " .. sp) or "", (z.elites or 0) > 0 and string.format("; %d elite", z.elites) or "")
         end
+        local ups, unread = ns.zoneRewards.Line(z.ups), ns.zoneRewards.UnreadWords(z.ups)
+        if ups or unread then out[#out + 1] = "      " .. (ups or "") .. ((ups and unread) and "; " or "") .. (unread or "") end
         -- (26.52.41) What's to be had now by name, and why the others aren't.
         if z.kinds then
             local now = {}
@@ -702,6 +753,7 @@ function W.Lines()
     return out
 end
 ns.commands.where = function()
+    pcall(ns.zoneRewards.Look)
     for i, l in ipairs(W.Lines()) do if i == 1 then ns:Print(l) else print(l) end end
 end
 

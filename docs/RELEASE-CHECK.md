@@ -27,7 +27,11 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.196; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.197; unchecked)
+- [ ] (26.53.197) Log in, wait a minute, open the Flow Router's Zones list. **See:** zones with something for you say "3 upgrades" (or "1 recipe"); pointing at one names the best two with spec, slot and quest; with Ctrl held, while the mouse stays, all of them with "to take now" or "after 2 other quests". Look one up in the quest's own window: the reward is there, and Flow's arrow is on it. **(unchecked)**
+- [ ] (26.53.197) Then `/reload` and read "--- where next". **See:** most quests known from the game, few or none "not read", "the longest" frame under 2 ms, and no line saying the game answers about another quest. **(unchecked)**
+- [ ] (26.53.197) Put on other gear or untick a spec under your bags, open the Zones list, wait a few seconds and open it again. **See:** the counts follow. In a dungeon nothing is read. **(unchecked)**
+- [ ] (26.53.197) As a herbalist, point at Riverglades. **See:** the herbs you gathered there, or "Herbalism: what's there isn't known yet". **(unchecked)**
 - [ ] (26.53.196) With First Aid, Cooking or Fishing at 225 of 225 and its quest not done, click it on Flow Top Bar. **See:** Flow's box under the window says "Next: Artisan ..., a quest from ... in ..." with a button "Take me there", and no dead "Make 0" beside it. Click it: the step is first in the Flow Router and the arrow goes there; the button says "On your route". Try it once with professions mode on for another profession: it goes first there too. **(unchecked)**
 - [ ] (26.53.196) The same profession in the Flow Router, "On your way". **See:** it has a tab; its drawer has the line and "Take me there" under it, nothing overlaps, and pointing at it lights the place on the map. Open a gathering profession's window at its cap: the same box. One below its cap, or at 300: no button. **(unchecked)**
 - [ ] (26.53.195) Start professions mode on Cooking and open the Flow Router. **See:** Shortest, Most XP and Custom route are all unlit, "Professions mode: Cooking" stands under them in violet, and nothing under it overlaps. Click the line: its menu. Click Most XP: one chat line says the mode ended, Most XP is lit, the steps are your usual ones. **(unchecked)**

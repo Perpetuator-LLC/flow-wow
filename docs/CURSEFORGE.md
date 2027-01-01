@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **Which zone has better rewards for you:** each zone in the Zones list says how many upgrades and recipes its quests give, for the specs you keep a set for (not checked in game yet).
 - **A profession at its cap says how to go on:** its window and "On your way" in the Flow Router name what to train, who teaches it and where, and "Take me there" puts that first on your route (not checked in game yet).
 - **Food that gives XP is kept while you level:** Flow reads it in the food's own tooltip and never sells it. A stack stays with you, the rest goes to the bank, and Flow offers it before a fight when Well Fed has run out (not checked in game yet).
 - **What a step ahead asks for stays in your bags:** bought by you or by Flow's step, it isn't sold, banked, eaten or used up in a craft before you hand it in (not checked in game yet).
@@ -142,7 +143,6 @@ each marked "not checked in game yet": reports are very welcome.
 - **Your quests by where you do them next:** Flow Quest Log puts each quest under the continent and zone of its next step, not where you took it, with a count on each heading; click one to fold it (not checked in game yet).
 - **Prices that learn:** Flow Auctions asks what has earned you most, by what sold and what came back, and tries a few of each stack a little dearer to find out if buyers pay it (not checked in game yet).
 - **The route and Flow Auctions agree on what to buy:** everything your route sends you to the auction house for is on its list by name and number, and once it's bought the step sends you to the mailbox (not checked in game yet).
-- **Read a quest in Flow Quest Log:** Text on a quest's row, or a step card's link, shows the giver's whole text, what to do with your progress and the rewards beside the list; it follows the row you click (not checked in game yet).
 
 The full list, with where to click: [every feature](https://github.com/Perpetuator-LLC/flow-wow/blob/main/docs/FEATURES.md).
 

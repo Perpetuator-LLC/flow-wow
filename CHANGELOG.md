@@ -1,5 +1,15 @@
 # Changelog
 
+## 26.53.197
+
+Not checked in game yet:
+
+- **The Zones list says what a zone's quests give you to wear.** "Feralas 40-50: 12 to pick up, 3 upgrades". An upgrade is what it is when you hand a quest in: better than what you wear or keep, for a spec you ticked under "Keep set for". Of a quest's rewards only the best counts, since you can take one, and only one for each slot. A recipe you can learn counts beside them: "1 recipe".
+- Point at the zone for the best two, each with its spec, slot and quest. Hold Ctrl for all of them, and how many quests come before each. `/flow where` has the same line.
+- **When two zones are about as good, the one with more upgrades is suggested first**, and its reason says so. A zone with clearly more XP stays ahead. You still pick.
+- Flow asks the game itself what the quests give, a few at a time after you log in, out of fights and dungeons, and keeps it for your character. What isn't known yet is said: "12 quests' rewards aren't known yet". Put on other gear or change your ticks, and it's worked out again the next time you look.
+- **Herbs and ore nobody has listed for a zone** (Riverglades): what you gathered there yourself shows. With nothing known, the zone's tooltip says so instead of leaving the line out.
+
 ## 26.53.196
 
 Not checked in game yet:

@@ -47,6 +47,8 @@ function GS.Note(node, map, x, y)
     return true
 end
 
+-- Every spot learned for a node: { { map, x, y } }.
+function GS.Of(name) return db()[name] or {} end
 -- The spots learned for these nodes on a map: { { map, x, y } }.
 function GS.Points(names, map)
     local out, all = {}, db()

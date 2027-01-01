@@ -2329,6 +2329,8 @@ function N.ZoneChoiceText(c)
         if after > 0 then parts[#parts + 1] = string.format("%d wait%s for another quest", after, after == 1 and "s" or "") end
         if high > 0 then parts[#parts + 1] = string.format("%d above your level", high) end
     end
+    -- (26.53.197) What its quests give you to wear (ZoneRewards.lua).
+    if w and not c.done then parts[#parts + 1] = ns.zoneRewards.RowWords(w.ups) end
     local text = tostring(c.name) .. ((lo and hi and lo <= hi) and (" " .. (lo == hi and tostring(lo) or (lo .. "-" .. hi))) or "")
     if #parts > 0 then text = text .. ": " .. table.concat(parts, ", ") end
     if c.here then text = text .. " · here" end
@@ -2372,7 +2374,7 @@ function N.ZoneChoiceTip(c)
     end
     local W = ns.whereNext
     if w and W and W.TipLines then
-        for _, l in ipairs(W.TipLines(w, c.left ~= nil)) do lines[#lines + 1] = l end
+        for _, l in ipairs(W.TipLines(w, c.left ~= nil, c.more)) do lines[#lines + 1] = l end
     elseif not w and not c.left then
         lines[#lines + 1] = "No quests to pick up here for your level"
         if c.every and c.on then
@@ -2542,15 +2544,21 @@ function N.ZoneMenuItems()
     local choices, here = N.ZoneChoicesNow()
     local spent = N.UntickItem()
     if spent then items[1] = spent end
+    pcall(ns.zoneRewards.Look)   -- (26.53.197: you look at the zones: what their quests give is brought up to date)
     -- (0.35.789) No cities here: they aren't picked (N.IsCity). A grey line under the zones says what a
     -- city gives you instead, for anyone looking for the Undercity.
     for _, c in ipairs(choices) do
-        items[#items + 1] = { text = N.ZoneChoiceText(c), stay = true, checked = N.ZoneOn(c.zone),
-            tipLines = N.ZoneChoiceTip(c),
+        local it = { text = N.ZoneChoiceText(c), stay = true, checked = N.ZoneOn(c.zone), zoneRow = true,
             tip = first and "Ticked: new quests from it are on your route, once what you started is done. Unticked: none are. The quests you started there count either way: the route finishes one zone at a time."
                 or "Ticked: you quest here, and its quests are on your route. Unticked: left out (quests in your log stay there).",
             func = function() N.SetZoneOn(c.zone, not N.ZoneOn(c.zone)) end,
-            refresh = function(it) it.checked = N.ZoneOn(c.zone) end }
+            refresh = function(row) row.checked, row.text = N.ZoneOn(c.zone), N.ZoneChoiceText(c) end }
+        -- (Its tooltip is made when it's asked for: with Ctrl held or not, and with what has been read by then.)
+        items[#items + 1] = setmetatable(it, { __index = function(_, key)
+            if key ~= "tipLines" then return nil end
+            c.more = N.MoreHeld()
+            return N.ZoneChoiceTip(c)
+        end })
     end
     items[#items + 1] = { text = "|cff888888Cities aren't picked: Flow brings in what you need from them|r", disabled = true, cityLine = true,
         tipLines = N.CITY_TIP }

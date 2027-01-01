@@ -64,11 +64,13 @@ function G:Weigh(link)
 end
 
 -- Full comparison of an item against what you wear: as G:Weigh, with diffs = {role = n}.
-function G:Compare(link)
+-- rest: called between two specs, by who judges many over frames (Nav/ZoneRewards.lua: P.Spread's breathe).
+function G:Compare(link, rest)
     local g = self:Weigh(link)
     if not (g and g.scores) then return g end
     g.diffs = {}
     for _, role in ipairs(R.Now()) do
+        if rest then rest() end
         g.diffs[role] = self:RoleDiff(g.item, role, g.scores)
     end
     return g

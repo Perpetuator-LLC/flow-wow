@@ -24,6 +24,7 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Which zone has better rewards for you** (26.53.197, not checked in game yet): each zone in the Flow Router's Zones list says how many upgrades its quests give, for the specs you keep a set for. Point at it for the best two, with Ctrl for all of them.
 - **A profession at its cap says how to go on** (26.53.196, not checked in game yet): its window and "On your way" in the Flow Router name what to train, who teaches it and where, and "Take me there" puts that first on your route.
 - **The Flow Router says what leads your route** (26.53.195, not checked in game yet): in professions mode, Focus or "Only this quest" none of the three orders is lit, the mode's name stands under them, and a click on an order ends the mode and goes there.
 - **The quest that teaches your profession is accepted too** (26.53.191, not checked in game yet): with "Accept Flow's route" ticked, every quest the route sends you to take is taken, and professions mode follows it to its hand-in.
@@ -1284,7 +1285,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   `/flow gamepin off`). A pin of your own is never replaced.
 - **Flights on the way**: when flying is quicker than walking to your next step, the arrow leads
   to the flight master and says where to fly (`/flow transit` shows the way it worked out).
-- **Where next**: `/flow where` lists the same zones in chat, the most XP first.
+- **Where next**: `/flow where` lists the same zones in chat, the most XP first, with the upgrades their quests give (26.53.197).
 - **Flow Look** (`/flow look`, then right-click it for a name, exact or a part of it, and its key): watch for a rare, a boss or a quest NPC. When its
   nameplate or the game's rare mark on your minimap shows: a raid-warning sound, a line in chat, and the
   arrow points at it. A button under the arrow (or `/flow look key <KEY>`) targets it and casts your tag

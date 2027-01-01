@@ -494,7 +494,10 @@ function D:Snapshot(reason, spread)
             for _, l in ipairs(ns.onlyQuest.Lines()) do print(l) end
             for _, l in ipairs(ns.gameFocus.Lines()) do print(l) end
         end },   -- (26.53.125)
-        { "where next", function() if c.where then c.where() end end },
+        { "where next", function()
+            for _, l in ipairs(ns.whereNext.Lines()) do print(l) end
+            for _, l in ipairs(ns.zoneRewards.Lines()) do print(l) end   -- (26.53.197)
+        end },
         { "area hop", function() if c.hop then c.hop("") end end },
         { "self button", function() if c.selfbutton then c.selfbutton("why quick") end end },
         { "coming back", function() if ns.comingBack then for _, l in ipairs(ns.comingBack.Lines()) do print(l) end end end },   -- (0.35.808: ComingBack.lua)

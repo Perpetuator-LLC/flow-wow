@@ -119,6 +119,7 @@ list to walk through.
 
 ## The route and the arrow
 
+- **26.53.197** Each zone says how many upgrades and recipes its quests give you, the best two in its tooltip, all with Ctrl; they decide between two zones about as good (not checked in game yet). *The Flow Router's Zones list; `/flow where`*
 - **26.53.195** What leads your route is named under the orders in the Flow Router ("Professions mode: Cooking", Focus, only one quest), no order is lit meanwhile, and a click on Shortest, Most XP or Custom route ends it and goes there (not checked in game yet). *The Flow Router, the row under "Route"; the Flow menu, Order*
 - **26.53.167** "On your way" in the Flow Router is a drawer under a bar you click: a light panel round your profession tabs and the steps done in passing, whose arrows point down to your steps; the Flow Tracker has the same panel, fainter (not checked in game yet). *The world map, Flow Router: click "On your way"*
 - **26.53.162** The bank, or a trainer with something for you, comes before a boat or zeppelin when it is near you or your way there; what waits until after the crossing says so (not checked in game yet). *`/flow nav why`*

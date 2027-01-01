@@ -784,6 +784,14 @@ again after a quest is taken, dropped or handed in and every `W.OLD` seconds (26
 everywhere (the Zones list, `N.ZoneWork`'s done for now, the zone note); `z.later` is said apart; `z.quests` and `z.xp` are both
 together and rank the suggestions. `/flow where` names what's to be had now and counts the rest by reason.
 
+`Modules/Nav/ZoneRewards.lua` (`ns.zoneRewards`, 26.53.197) adds what each zone's quests give you to wear: `z.ups` (`ZR.Of`, pure: rows, recipes, unread), judged
+by `G:Compare`, `R.Best` and `K.CountRoles` as a hand-in is. `ZR.Look()` (the Zones list, `/flow where`, once after a login) starts `ZR.Work` when `ZR.Due()`:
+a quest not read, or `ZR.Sig()` changed (gear, sets, ticks, professions, Flow's version). The game is asked first (`C_QuestLog.RequestLoadQuestByID`, then the
+quest log's reward calls with the quest's number); the quest data add-on's `questRewards` only for quests it gave no answer for. All of that is in `ZR.E`, which
+the tests stand in for. What was read is `ns.db.zoneRewards`, per character; `W.Recount` puts it on the zones again with `ZR.Fill` and `ZR.Put` and asks nothing.
+`z.upgrades`, the number `W.Suggest` decides a near tie by (`W.NEAR`), is there only once every zone's are known (`ZR.Settled`), so a suggestion doesn't
+change as rewards arrive. Focus (`FM`) and PlanFind don't read it.
+
 `Modules/Nav/ZonesLeft.lua` (`ns.zonesLeft`, 26.52.81) asks the same of every quest not done in the zones you ticked, at any level, after
 `W.Recount` and as often: `L.Kind` (low, high, after with the quest to do first, take, found; need, hidden and dungeon said but not counted;
 never with why, `L.WHY`), `L.Sum` a zone into `L.by[zone]`, `L.Words` the row, `L.TipLines` the tooltip, `L.SplitText` the diagnostics' line
