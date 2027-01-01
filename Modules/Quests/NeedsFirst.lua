@@ -153,6 +153,7 @@ end
 -- Still to get? get(kind, id): the quest data's record.
 function NF.ToGet(quest, q, itemId, name, get)
     if NF.Have(itemId) >= NF.WantOf(quest, name, itemId) then return false end
+    if select(3, ns.handFirst.Want(quest, itemId)) then return true end   -- (26.53.169: handed in and for nothing: all of them again)
     return not NF.UsedUp(q.id, itemId, q.objectives) and not NF.Passed(quest, itemId, get)
 end
 

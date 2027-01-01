@@ -1,5 +1,13 @@
 # Changelog
 
+## 26.53.169
+
+Not checked in game yet:
+
+- **Calling up Mokk takes a while, and Flow waits with you.** Enraged gorillas come first, then Konda, and Mokk last, after a minute or two. "Kill Mokk the Savage" stays your step until nothing of them has been seen for five minutes. Then it starts again at 0/10 Gorilla Fangs.
+- **The hand-in warns you first:** it uses up all 10 fangs, others come before Mokk, and if someone else near by is after him too, group up first. The warning is there for every mob that's called up this way.
+- The fangs are "10" now, no longer "about 10": that's what the hand-in used up.
+
 ## 26.53.168
 
 Not checked in game yet:

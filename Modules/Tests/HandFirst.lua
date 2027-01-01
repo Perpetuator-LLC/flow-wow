@@ -278,6 +278,52 @@ ns:Register("test", "hand-in first: the mobs that have them say so, on the namep
     end)
 end)
 
+-- "They used up all my gorilla fangs and then the quest reset." Someone else had hit the gorillas first.
+ns:Register("test", "hand-in first: it holds through those that come before, and starts again at none when it failed", function(t)
+    local HF, WAVE = ns.handFirst, SECOND
+    world(t, { held = { [FANG] = 10 } }, function(w)
+        local raw = w.data.GetQuest[QID]
+        local links = HF.Links
+        local list = HF.LinksOf(raw, { get = HF.Get, friendly = function() return true end,
+            def = { hand = HAND, takes = { [FANG] = 10 }, waves = { mobs = { WAVE }, text = "Drokk comes first." } } })
+        HF.Links = function(r) return r == raw and list or {} end
+        local ok, err = pcall(function()
+            local by = steps(w)
+            t:eq(by[GIVE].text, "Doctor Umba: hand in 10 Ape Fang to call up Grokk", "a number seen in the game: no about")
+            t:ok(says(by[GIVE], "This uses up all 10. Drokk comes first. Someone else near by after Grokk? Group up first."), "the warning")
+            HF.HandedIn(HAND)
+            w.held[FANG] = 0
+            local s = ns.db.quests.calledUp[QID .. ":1"]
+            s.at = time() - HF.UP_SECS + 20
+            by = steps(w)
+            t:ok(by[GIVE] == nil and by[GET] == nil and not waits(by["1"], GIVE), "minutes later, no Grokk yet: the kill holds")
+            t:ok(says(by["1"], "stay there. Drokk comes first."), "and says what comes before")
+            HF.SawId(HF.watch[WAVE][QID .. ":1"], WAVE, false)
+            s.at = time() - HF.UP_SECS - 20
+            by = steps(w)
+            t:ok(by[GIVE] == nil and by[GET] == nil, "one that comes before is in sight: the wait starts anew")
+            t:eq(ns.db.quests.handStory[#ns.db.quests.handStory].what, "Drokk in sight, before Grokk", "kept for the diagnostics")
+            HF.SawId(HF.watch[WAVE][QID .. ":1"], WAVE, true)
+            s.wave = time() - HF.UP_SECS - 1
+            by = steps(w)
+            t:eq(by[GET] and by[GET].text, "Marsh Fever: Get Ape Fang 0/10 from Marsh Ape", "no Grokk, no heart, no fangs: from the start")
+            t:ok(waits(by[GIVE], GET) and waits(by["1"], GIVE), "in order again")
+            t:eq((seenOn(w, "Marsh Ape")), "0/10", "and the sign is back")
+            ns.db.quests.calledUp[QID .. ":1"] = nil
+            by = steps(w)
+            t:ok(by[GET] ~= nil and by[GET].text:find("0/10", 1, true) ~= nil and waits(by[GIVE], GET), "handed in before Flow knew of it: the same")
+            HF.SawId(HF.watch[WAVE][QID .. ":1"], WAVE, false)
+            t:eq(ns.db.quests.calledUp[QID .. ":1"], nil, "one of those in sight that you didn't call up: nothing to you")
+        end)
+        HF.Links = links
+        t:ok(ok, "worked out: " .. tostring(err))
+    end)
+    local link = { takes = {} }
+    t:eq(HF.Warning(link, {}, "Eliza"), "Someone else near by after Eliza? Group up first.", "one that takes nothing uses nothing up")
+    local def = ns:Get("handFirst", 348)
+    t:ok(def.takes[2799] == 10 and #def.waves.mobs == 2, "Mokk: 10 fangs, two kinds come before him")
+end)
+
 ns:Register("test", "hand-in first: what happened is kept, with what the route said", function(t)
     local HF = ns.handFirst
     world(t, { held = { [FANG] = 12 } }, function(w)

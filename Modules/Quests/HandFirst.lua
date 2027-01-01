@@ -15,7 +15,9 @@
 --   ns:Register("handFirst", <your quest>, {
 --       hand = 349,                 -- the quest it's handed in for
 --       objective = 1, calls = "Mokk the Savage", mob = 1514,   -- only where the data doesn't tell
---       about = { [2799] = 10 },    -- how many, where neither the data nor the game has said: shown as "about"
+--       takes = { [2799] = 10 },    -- how many, as seen in the game (26.53.169)
+--       about = { [2799] = 10 },    -- how many, where nobody has seen it: shown as "about"
+--       waves = { mobs = { 1511 }, text = "..." },   -- (26.53.169) others that come before it: in sight, it's still to come
 --       note = "...",               -- a line for the steps
 --   })
 --
@@ -26,7 +28,7 @@
 --   * called up (you handed in, or the mob is in sight alive): the kill is free, the steps before it are gone. Not seen for
 --     HF.UP_SECS, or dead for HF.LOOT_SECS and the objective still open: they start again.
 --   * how many it takes: the hand-in's own page once you've had it open, the game's words for that quest, the quest data's
---     words, and last the registered "about".
+--     words, and last what's registered.
 -- Flow never hands them in for you.
 --
 -- (26.53.168) What happened is kept (quests.handStory, this character's, the last HF.STORY): the page's number, the hand-in and
@@ -39,7 +41,7 @@ local HF = {}
 ns.handFirst = HF
 
 HF.BESIDE = 0.6      -- the mob's spot and whoever calls it up: this near, in hundredths of the zone's map
-HF.UP_SECS = 300     -- called up or last seen this long ago: gone again
+HF.UP_SECS = 300     -- called up, or it or one that comes before it last seen, this long ago: gone again
 HF.LOOT_SECS = 60    -- lying dead this long with the objective still open: someone else's
 HF.NONE = {}
 HF.STORY = 40        -- lines of what happened that are kept
@@ -51,8 +53,10 @@ HF.wasOpen = {}      -- ["quest:objective"] = it was still to do when last looke
 
 local safe = function(v) return ns.api.Safe(v) end
 
--- He comes last of three, as in classic. How many fangs: 10 in classic, 1 in later versions of the game.
-ns:Register("handFirst", 348, { hand = 349, about = { [2799] = 10 }, note = "In classic others come first, one after another: Mokk is the last." })
+-- (From a combat log of 31 December 2026: gorillas at once, then Konda with more, then Mokk with more, 2 min 17 s after the
+-- first in one run and 45 s in the next. All 10 fangs were gone.)
+ns:Register("handFirst", 348, { hand = 349, takes = { [2799] = 10 },
+    waves = { mobs = { 1511, 1516 }, text = "Enraged gorillas come first, then Konda, and Mokk last, after a minute or two." } })
 
 -------------------------------------------------------------------------------
 -- Pure: which hand-in calls up which mob
@@ -95,7 +99,7 @@ function HF.MobOf(od, get, child)
 end
 
 -- raw: your quest as the data has it; o: { get(kind, id), friendly(npc), def (what's registered) }
--- -> { { parent, child, name, objective, mob, calls, item (what the mob has), who = { name, thing, spawns }, takes = { items }, about, note } }
+-- -> { { parent, child, name, objective, mob, calls, item (what the mob has), who = { name, thing, spawns }, takes = { items }, known, about, waves, note } }
 function HF.LinksOf(raw, o)
     local out, get = {}, o.get
     local def = o.def
@@ -119,7 +123,7 @@ function HF.LinksOf(raw, o)
             local function link(i, mob, calls, who)
                 out[#out + 1] = { parent = raw.Id, child = id, name = child.name, objective = i, mob = mob, calls = calls, who = who,
                     item = raw.ObjectiveData and raw.ObjectiveData[i] and raw.ObjectiveData[i].Type == "item" and raw.ObjectiveData[i].Id or nil,
-                    takes = ns.repeatables.Takes(child), words = ns.questGivers.Text(child), about = mine and mine.about, note = mine and mine.note }
+                    takes = ns.repeatables.Takes(child), words = ns.questGivers.Text(child), known = mine and mine.takes, about = mine and mine.about, waves = mine and mine.waves, note = mine and mine.note }
             end
             local before = #out
             for i, od in ipairs(type(raw.ObjectiveData) == "table" and raw.ObjectiveData or HF.NONE) do
@@ -139,8 +143,10 @@ end
 function HF.UpAt(s, now)
     if type(s) ~= "table" then return false end
     if s.dead then return now - s.dead < HF.LOOT_SECS end
-    return now - math.max(s.at or 0, s.seen or 0) < HF.UP_SECS
+    return now - HF.LastOf(s) < HF.UP_SECS
 end
+-- When it was called up, or it or one that comes before it was last seen.
+function HF.LastOf(s) return math.max(s.at or 0, s.seen or 0, s.wave or 0) end
 
 -- How many of an item the game's objectives for the hand-in ask for, or nil. objs: { { text, type, numRequired } }; only: it takes one thing
 function HF.Asked(objs, name, only)
@@ -255,6 +261,7 @@ function HF.Number(link, id)
     if n then return n, true end
     n = ns.needsFirst.Want(link.words, name)
     if n > 1 then return n, true end
+    if link.known and link.known[id] then return link.known[id], true end
     return link.about and link.about[id] or nil, false
 end
 -- The same for a quest's item, where a hand-in takes it. -> number or nil, sure, link
@@ -313,13 +320,18 @@ function HF.Apply(goals, from, quest, q, points)
             if link.mob and ns.quests:InLog(q.id) then
                 HF.watch[link.mob] = HF.watch[link.mob] or {}
                 HF.watch[link.mob][keyOf(link)] = link
+                for _, m in ipairs(link.waves and link.waves.mobs or HF.NONE) do
+                    HF.watch[m] = HF.watch[m] or {}
+                    HF.watch[m][keyOf(link)] = link
+                end
             end
             kill.deps = kill.deps or {}
             if ns.quests:InLog(link.child) then
                 table.insert(kill.deps, link.child .. ":done")
                 addLines(kill, 2, { string.format("%s comes when you hand in %s: that first.", link.calls, tostring(link.name)) })
             elseif HF.IsUp(link) then
-                addLines(kill, 2, { link.calls .. " has been called up: now, before it's gone again. If it gets away, Flow starts over with the hand-in." })
+                addLines(kill, 2, { string.format("%s has been called up: stay there.%s Not seen for %d minutes: Flow starts over.", link.calls,
+                    link.waves and (" " .. link.waves.text) or "", HF.UP_SECS / 60) })
             else
                 local all = kills[link.child]
                 if not all then
@@ -335,6 +347,13 @@ function HF.Apply(goals, from, quest, q, points)
     for _, all in ipairs(first) do HF.Steps(goals, from, q, all, by, points) end
 end
 
+-- (26.53.169) What to know before you do it: "all three gorillas were hit by someone else first, and the fangs were gone."
+-- things: HF.Things'; calls: the mobs, in words
+function HF.Warning(link, things, calls)
+    local one = #things == 1 and things[1].sure and things[1].want
+    local uses = #things > 0 and (one and one > 1 and string.format("This uses up all %d. ", one) or "This uses up what you hand in. ") or ""
+    return string.format("%s%sSomeone else near by after %s? Group up first.", uses, link.waves and (link.waves.text .. " ") or "", calls)
+end
 -- all: the steps one hand-in opens, { link (the hand-in), names = the mobs it calls up }
 function HF.Steps(goals, from, q, all, by, points)
     local link, kill = all.link, all[1]
@@ -371,8 +390,8 @@ function HF.Steps(goals, from, q, all, by, points)
     local d = goal.details
     for _, l in ipairs(lines) do d[#d + 1] = l end
     if unsure then d[#d + 1] = string.format("Flow isn't sure how many it takes: open the page at %s once and Flow goes by that.", link.who.name) end
-    d[#d + 1] = #things > 0 and "You hand them in yourself: Flow never does, as it costs you the items. Should the mob get away, it can be done again."
-        or "Should the mob get away, it can be done again."
+    d[#d + 1] = HF.Warning(link, things, calls)
+    d[#d + 1] = (#things > 0 and "You hand them in yourself: Flow never does. " or "") .. "Should the mob get away, it can be done again."
     if link.note then d[#d + 1] = link.note end
     if #pts == 0 then
         goal.blockedBy, goal.blockedShort = "Flow doesn't know where " .. link.who.name .. " is.", ns.nav.NO_SPOT
@@ -444,7 +463,7 @@ local function recheck(link)
     local s = db("calledUp")[keyOf(link)]
     if not s then return end
     if not s.dead then HF.LookAround() end
-    local left = s.dead and s.dead + HF.LOOT_SECS - time() or math.max(s.at or 0, s.seen or 0) + HF.UP_SECS - time()
+    local left = s.dead and s.dead + HF.LOOT_SECS - time() or HF.LastOf(s) + HF.UP_SECS - time()
     if left > 0 then return HF.Wait(link, left) end
     db("calledUp")[keyOf(link)] = nil
     if ns.quests:InLog(link.parent) and HF.Open(link) then
@@ -474,7 +493,7 @@ function HF.Took(link, had)
         local item = HF.Get("GetItem", id)
         if n > 0 then
             out[#out + 1] = string.format("%d %s gone", n, item and item.name or ns.itemName.Diag(id))
-            if not select(2, HF.Number(link, id)) then page[#page + 1] = { id = id, n = n } end
+            if not (db("handTakes")[link.child] or HF.NONE)[id] then page[#page + 1] = { id = id, n = n } end
         end
     end
     if #page > 0 then HF.Learn(link.child, page, "by what the hand-in took") end
@@ -516,11 +535,26 @@ function HF.Saw(link, dead)
     if not up or again then HF.Wait(link, HF.UP_SECS) end
     if not up then HF.Changed(link.calls .. " is there") end
 end
+-- (26.53.169) One that comes before it is in sight alive: the mob is still to come. Only once you've called it up.
+function HF.SawWave(link, id, dead)
+    local s = db("calledUp")[keyOf(link)]
+    if dead or not s or s.dead or not HF.IsUp(link) then return end
+    if not (s.waves and s.waves[id]) then
+        s.waves = s.waves or {}
+        s.waves[id] = true
+        local npc = HF.Get("GetNPC", id)
+        HF.Note((npc and npc.name or "npc " .. id) .. " in sight, before " .. link.calls)
+    end
+    s.wave = time()
+end
 function HF.Look(unit)
     if not next(HF.watch) then return end
     local id = ns.dropTip.NpcId(safe(UnitGUID(unit)))
     if unit == "target" then HF.onIt = id ~= nil and HF.watch[id] ~= nil end
-    for _, link in pairs(id and HF.watch[id] or HF.NONE) do HF.Saw(link, safe(UnitIsDead(unit)) == true) end
+    for _, link in pairs(id and HF.watch[id] or HF.NONE) do HF.SawId(link, id, safe(UnitIsDead(unit)) == true) end
+end
+function HF.SawId(link, id, dead)
+    if id == link.mob then HF.Saw(link, dead) else HF.SawWave(link, id, dead) end
 end
 function HF.LookAround()
     HF.Look("target")
