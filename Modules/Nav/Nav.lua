@@ -8277,7 +8277,6 @@ N._uiLink = uiLink   -- (tests)
 N.LINK_TIP_ROOM = 110
 function N.LinkTipAt(link, owner)
     local win = link:GetParent()
-    pcall(ns.WidenTip, GameTooltip)
     GameTooltip:SetOwner(owner or link, "ANCHOR_NONE")
     GameTooltip:ClearAllPoints()
     if (UIParent:GetHeight() or 0) - (win:GetTop() or 0) >= N.LINK_TIP_ROOM then

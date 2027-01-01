@@ -346,7 +346,7 @@ local function say(cont, wx, wy, east, south, more, up, told)
     AT.Note(east, south, list, up and (told and "the game's, with Flow's lines for the step" or "the game's, Flow's beside it") or "Flow's")
     if #list == 0 then hideTip() return end
     local tt = makeTip()
-    if up then tt:SetOwner(Minimap, "ANCHOR_NONE") else ns.Tip(Minimap, "ANCHOR_LEFT", tt) end
+    if up then tt:SetOwner(Minimap, "ANCHOR_NONE"); ns.TipOwn(tt, Minimap) else ns.Tip(Minimap, "ANCHOR_LEFT", tt) end
     tt:ClearLines()
     local whole = #list == 1 and more and not list[1].spot and ns.markTip.Fill(tt, list[1].goal)
     if not whole then put(tt, AT.Lines(list, { more = more })) end

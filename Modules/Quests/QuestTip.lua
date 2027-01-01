@@ -399,6 +399,7 @@ local function still()
 end
 local function fill()
     tip:SetOwner(on.owner, "ANCHOR_NONE")
+    ns.TipOwn(tip, on.owner)
     tip:ClearLines()
     tip:AddLine(on.title or T.HEAD, 1, 0.82, 0.25, true)
     on.lines = T.Lines(on.id, { more = ns.nav.MoreHeld(), bare = on.theirs })
@@ -424,7 +425,6 @@ function T.Show(owner, id, theirs, title, stand)
         ns.perf.SetOnUpdate(tip, function() if not (on and still()) then T.Hide() end end, 0.1)
     end
     on = { owner = owner, id = id, theirs = theirs and true or false, title = title, stand = stand }
-    pcall(ns.WidenTip, tip)
     fill()
     return true
 end

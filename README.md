@@ -24,6 +24,7 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Wider tooltips, wider still with Ctrl** (26.53.257, not checked in game yet): Flow's long tooltips have about 55 letters a line, where they had 35, and about 85 while you hold Ctrl. Short ones stay small.
 - **Build a custom route, and see it on the map** (26.53.256, not checked in game yet): one button beside Auto and Shortest opens Flow Planner (Flow Plan until now) on the route you're on, to move, skip, take out and add. Point at a stop or a quest there, and the open map shows its steps and their areas.
 - **How full your quest log is, and your bank** (26.53.254, not checked in game yet): on Flow Top Bar, "32/40" quests, amber when nearly full; click it for the quest log. Ctrl-click the free bag slots for your bank's, or both.
 - **Buffs that stand still, debuffs beside them** (26.53.247, not checked in game yet): in Flow Buffs a heal over time comes and goes at the end that grows and nothing else moves. Debuffs can stand at the right or the left of your buffs, bigger, in a look of their own. Right-click a buff: Order, Debuffs.

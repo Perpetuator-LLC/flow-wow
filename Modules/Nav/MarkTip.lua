@@ -341,6 +341,7 @@ function MK.AddPinLines(tt)
         tt:AddLine(" ")
         MK.Own(tt, a)
     end
+    if what then ns.fallBack.Try("tipWidth", ns.tipWidth.Room, tt, (MK.TipTexts(tt))) end   -- (with Ctrl: UI/TipWidth.lua)
     return what
 end
 

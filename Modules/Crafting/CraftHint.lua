@@ -304,11 +304,13 @@ local function tipBeside(owner)
     GameTooltip:SetOwner(owner, "ANCHOR_NONE")
     GameTooltip:ClearAllPoints()
     GameTooltip:SetPoint("TOPLEFT", panel, "TOPRIGHT", 4, 0)
+    ns.TipOwn(GameTooltip, owner)
 end
 local function tipUnderGoal(owner)
     GameTooltip:SetOwner(owner, "ANCHOR_NONE")
     GameTooltip:ClearAllPoints()
     GameTooltip:SetPoint("TOPLEFT", goal, "TOPRIGHT", 4, 0)
+    ns.TipOwn(GameTooltip, owner)
 end
 
 local function tooltip(owner, g)

@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **Wider tooltips, wider still with Ctrl:** Flow's long tooltips are easier to read and not so tall; hold Ctrl for more room (not checked in game yet).
 - **How full your quest log is, and your bank:** on Flow Top Bar, "32/40" quests, amber when nearly full; click it for the quest log. Ctrl-click the free bag slots for your bank's (not checked in game yet).
 - **Buffs that stand still, debuffs beside them:** in Flow Buffs a heal over time comes and goes at one end and nothing else moves; debuffs can stand at the right or left of your buffs, bigger (not checked in game yet).
 - **Nine fills for your bars:** flat, with a soft edge, rounded, polished and more, in a dropdown that shows each one and tries it on the samples as you point at it. Nameplates and unit frames can have one of their own (not checked in game yet).

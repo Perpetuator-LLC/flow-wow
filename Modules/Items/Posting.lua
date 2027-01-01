@@ -1195,7 +1195,7 @@ local function build(parent)
     f.noteHit:EnableMouse(true)
     f.noteHit:SetScript("OnEnter", function(self)
         if not f.noteFull or f.noteFull == "" then return end
-        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM"); ns.TipOwn(GameTooltip, self)
         GameTooltip:SetText(f.noteFull, 1, 1, 1, 1, true)
         GameTooltip:Show()
     end)

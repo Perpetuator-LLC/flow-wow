@@ -221,6 +221,12 @@ function IT.Fill(tooltip, link, full)
         end
     end
     local rows = IT.Layout(got, full)
+    -- (26.53.257) With Ctrl, room for Flow's sentences: the game's own lines are never made wider for themselves (UI/TipWidth.lua).
+    if tooltip == GameTooltip and ns.hands.Ctrl() then
+        local texts = {}
+        for _, r in ipairs(rows) do texts[#texts + 1] = r.wrap and r.text or nil end
+        ns.fallBack.Run("tipWidth", ns.tipWidth.Room, tooltip, texts)
+    end
     addRows(tooltip, rows)
     if #rows > 0 then tooltip:Show() end
     IT.lastFull = full

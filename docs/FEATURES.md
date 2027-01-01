@@ -646,6 +646,7 @@ list to walk through.
 
 ## Settings, set-up and your screen
 
+- **26.53.257** Flow's tooltips are as wide as their words need: about 55 letters a line, about 85 with Ctrl held or when one would be higher than half your screen; always on the screen and beside what you point at (not checked in game yet). *Point at anything of Flow's; hold Ctrl*
 - **26.53.254** Flow Top Bar: a Quests item, "32/40", amber when nearly full and red when full; a click opens Flow Quest Log, Shift-click WoW's own (not checked in game yet). *Right-click the bar, tick Quests; or `/flow infobar add quests`*
 - **26.53.254** Flow Top Bar's free slots: your bags', your bank's as of your last visit, or both (not checked in game yet). *Ctrl-click the bags item, or right-click it: "On the bar: ..."*
 - **26.53.246** Every key has one name: short on buttons, bars and lines (MB5, S-MB5, C-S-E), whole in a tooltip ("Mouse button 5 (MB5)") (not checked in game yet). *Just happens*

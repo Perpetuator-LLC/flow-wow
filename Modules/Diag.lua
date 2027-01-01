@@ -507,6 +507,7 @@ function D:Snapshot(reason, spread)
         { "coming back", function() if ns.comingBack then for _, l in ipairs(ns.comingBack.Lines()) do print(l) end end end },   -- (0.35.808: ComingBack.lua)
         -- (0.35.935: what stood in the row and for how long; why each of buttons 2-4 is up.)
         { "cooldowns row", function() if ns.cooldowns then for _, l in ipairs(ns.cooldowns.Lines()) do print(l) end end end },
+        { "tooltip width", function() for _, l in ipairs(ns.tipWidth.Lines()) do print(l) end end },   -- (26.53.257: UI/TipWidth.lua)
         { "aura tooltips", function()
             if ns.auraTip then for _, l in ipairs(ns.auraTip.Lines()) do print(l) end end
             if ns.buffStrip then for _, l in ipairs(ns.buffStrip.Lines()) do print(l) end end

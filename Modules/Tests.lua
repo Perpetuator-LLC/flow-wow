@@ -14935,22 +14935,6 @@ ns:Register("test", "click: the meters' menu: show in combat, in group or always
     pcall(M.Update)
 end)
 
-ns:Register("test", "tooltips: one Flow opens has room for its sentences, and gives the width back", function(t)
-    t:ok(ns.TIP_WIDTH >= 280, "wide enough for a sentence")
-    local set = {}
-    local fake = { SetMinimumWidth = function(_, w) set[#set + 1] = w end,
-                   HookScript = function(self, _, fn) self.onHide = fn end }
-    t:ok(ns.WidenTip(fake), "a tooltip is widened")
-    t:eq(set[1], ns.TIP_WIDTH, "to Flow's width")
-    t:ok(type(fake.onHide) == "function", "and watched for closing")
-    fake.onHide(fake)
-    t:eq(set[2], 0, "closed: the game's own width again")
-    ns.WidenTip(fake)
-    t:eq(#set, 3, "opened again: widened again")
-    t:eq(ns.WidenTip({}), false, "a tooltip that can't be widened: left alone")
-    t:eq(ns.WidenTip(nil), false, "none: nothing")
-end)
-
 -------------------------------------------------------------------------------
 -- 0.35.262: materials your skill is past; spare bags.
 -------------------------------------------------------------------------------

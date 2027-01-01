@@ -1,5 +1,13 @@
 # Changelog
 
+## 26.53.257
+
+"These tooltips could really use much wider views, perhaps only when we hold Ctrl?" Not checked in game yet:
+
+- **Flow's long tooltips are wider.** A sentence gets about 55 letters a line, where it had 35, and about 85 with Ctrl held. One that would be higher than half your screen goes that wide by itself. A short tooltip stays as small as its words.
+- **Press or let go of Ctrl and it changes at once**, with the mouse still. It never takes more than 40% of your screen's width, stays on the screen, and keeps beside what you point at, never under the mouse.
+- On an item, a spell or a mob the tooltip is the game's and stays as it was. Only with Ctrl do Flow's own sentences under an item get more room.
+- The cause was old: Flow had asked for more room since 0.35.261, a moment too early, and the game threw the wish away each time.
 ## 26.53.256
 
 Not checked in game yet:

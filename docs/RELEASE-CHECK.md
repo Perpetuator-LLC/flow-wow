@@ -27,7 +27,8 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.256; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.257; unchecked)
+- [ ] (26.53.257) Point at a step in the Flow Router or on the map, then press Ctrl and let go, without moving the mouse. **See:** about 55 letters a line, then about 85, and back at once; never under the mouse, never off the screen, at the left and the right edge too. Then point at an item in your bags and at a mob: as wide as before. A short tooltip (a button of Flow's) is as small as its words. `/reload`, "--- tooltip width" in the diagnostics: what it got is what it asked for; "didn't take" says how often its lines had to go in twice. **(unchecked)**
 - [ ] (26.53.256) Open the map on Auto, then on Shortest. **See:** the third of the three in the Flow Router is a button, "Build a custom route", whole and not over "Shortest"; no "Plan" beside the Route list. Click it: Flow Planner opens on the same steps, and the route, the arrow and the order lit stay as they are. **(unchecked)**
 - [ ] (26.53.256) With a custom route on (click a ^). **See:** the button says "Edit custom route" with an orange line under it, and the Flow menu's Order has the same words, once. **(unchecked)**
 - [ ] (26.53.256) With the map open beside Flow Planner, run the mouse down its stops, open one and go over its steps, then over quests found in its box. **See:** each time only that stop's steps and areas on the map, no flicker between rows; the route is back when you leave, scroll away or close it. With the map closed the minimap's pin follows. **(unchecked)**

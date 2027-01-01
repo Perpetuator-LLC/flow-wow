@@ -1537,9 +1537,14 @@ yet: [UI.md](UI.md). A new shared part goes in `Modules/UI/`; `tools/lint.ps1` c
 - Tooltips (`Core.lua`, 0.35.815): open every Flow tooltip with `ns.Tip(owner, anchor)` (the game's
   tooltip spot, or beside the owner on the side with room, `ns.TipSide`; kept on the screen) and add
   its words with `ns.TipLine(tt, text, r, g, b)` / `ns.TipLines(tt, { heading, lines... }, tip)`: every
-  line wrapped at `ns.TIP_WIDTH`. A tooltip a Flow frame opens with its own `SetOwner` calls
-  `ns.TipOwn(tt, owner)` after it. One that still comes out wider than `ns.TIP_MAX_W` (an unwrapped
-  line) is wrapped again as it shows (`ns.FitTip`; never an item's, spell's or unit's tooltip).
+  line wraps. **How wide it is** (26.53.257, `Modules/UI/TipWidth.lua`, `ns.tipWidth`): as its words when they're short, `ns.TIP_WIDTH`
+  (some 55 letters a line) with sentences, `ns.TIP_WIDE` (some 85) with Ctrl or when it would be higher than half the screen; never over
+  40% of the screen's width. `TW.Pick` is pure. The least width is asked for after `SetOwner`, which empties the tooltip and drops it, and
+  settled in OnShow (`TW.Fit`, which also keeps it beside its owner and off the mouse); given back as the tooltip empties or closes.
+  Ctrl down or up fits the one on screen again. Never `SetMinimumWidth` by hand. A tooltip a Flow frame opens with its own `SetOwner` calls
+  `ns.TipOwn(tt, owner)` right after it, before its lines. One that still comes out wider than `ns.TIP_MAX_W` (an unwrapped
+  line) is wrapped again as it shows (`ns.FitTip`; never an item's, spell's or unit's tooltip). Flow's lines under an item ask for room
+  with Ctrl only (`TW.Room`). "--- tooltip width" in the diagnostics says whether the game took the widths.
   A list or grid filled again ends with `ns.TipAgain(rows, ...)` (26.53.76): its tooltip follows the click.
   What's under the mouse is asked with `ns.UnderMouse()`, and any frame Flow didn't make with `ns.MayRead(f)` and `ns.ParentOf(f)` first (26.53.77, `Core.lua`): the game lets no add-on ask some frames anything.
 - A step's tooltip (`Modules/Nav/StepTip.lua`, `ns.stepTip`, 26.53.52): `N:FillTooltip` and `MK.Fill` show `ST.Overview` without Ctrl
