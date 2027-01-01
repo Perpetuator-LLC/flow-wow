@@ -1,5 +1,11 @@
 # Changelog
 
+## 26.53.231
+
+Nothing changes for you in the game:
+
+- A new self-test checks that gear of a set that left the game with its tick isn't held like a deleted set's, that no "was deleted" line comes with it, and that a piece in a set you still keep stays.
+
 ## 26.53.230
 
 From playing 26.53.211 to 26.53.218. Not checked in game yet:

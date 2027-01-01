@@ -234,6 +234,39 @@ ns:Register("test", "tick sets: ticked once and unticked, Flow's own set is gone
     end)
 end)
 
+-- (26.53.231) By the keep rules themselves, and with the game slow to take the set off its list.
+ns:Register("test", "tick sets: gear of a set that went with its tick isn't held as a deleted set's, a kept set's piece stays", function(t)
+    local function rule(key, id) return ns:Get("disposition", key).check({ link = "|Hitem:" .. id .. "::|h[x]|h" }) end
+    druid({ sets = { [1] = { name = "Restoration", role = "heal", items = { [1] = 301 } } } }, function(w)
+        local function containing(_, link)
+            local out, id = {}, tonumber(link:match("item:(%d+)"))
+            for _, s in pairs(w.sets) do for _, it in pairs(s.items) do if it == id then out[#out + 1] = s.role end end end
+            return out
+        end
+        with(G.sets, "RolesContaining", containing, function()
+            K:Tick("caster", true); w.run(); SC.Look(true)
+            local id, set
+            for n, s in pairs(w.sets) do if s.role == "caster" then id, set = n, s end end
+            local said = #w.said
+            K:Tick("caster", false); w.run()
+            w.sets[id] = set; SC.Look(true)   -- (still on the game's list)
+            w.sets[id] = nil; SC.Look(true); SC.Look(true)
+            t:eq(#w.said, said + 1, "one line, Flow's own: " .. tostring(w.said[#w.said]))
+            t:ok(not tostring(w.said[#w.said]):find("was deleted", 1, true), "which isn't the one of a deleted set")
+            t:eq(rule("deletedSet", 305), nil, "a piece of that set alone: not held")
+            t:eq(rule("inSet", 305), nil, "nor as in a set")
+            t:eq(rule("deletedSet", 301), nil, "one in Restoration too: not held as deleted")
+            local v = rule("inSet", 301)
+            t:ok(v and v.action == "keep" and v.reason:find("Restoration", 1, true), "but kept for Restoration")
+            t:eq(ns.db.gear.setCopies[set.name].items[5], 305, "its copy has its pieces still")
+            -- One you delete yourself is held, and said, as ever.
+            w.sets[1] = nil; SC.Look(true)
+            t:ok(#w.said == said + 2 and w.said[#w.said]:find("was deleted", 1, true) ~= nil, "your own deleting: said")
+            t:eq((rule("deletedSet", 301) or {}).action, "keep", "and its pieces held")
+        end)
+    end)
+end)
+
 ns:Register("test", "tick sets: a set that's yours stays, whatever was changed in it", function(t)
     local changes = {
         { "another piece", function(s) s.items[1] = 999 end }, { "a slot left alone", function(s) s.ignored = { [5] = true } end },
