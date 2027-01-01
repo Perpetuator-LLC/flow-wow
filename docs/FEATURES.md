@@ -571,6 +571,8 @@ list to walk through.
 
 ## Fights, meters and nameplates
 
+- **26.53.243** A cast has a bar of its own on every nameplate, with the spell and its seconds in it, and that nameplate comes forward: your target on top, then whoever casts, then the one under your mouse. The name keeps its room before the numbers do (not checked in game yet). *By itself, with Flow's nameplates*
+- **26.53.243** A small crest of the Horde or the Alliance on players' nameplates, and Questie's own icon switched off where you see it's on (not checked in game yet). *`/flow hud nameplates`, "Signs"*
 - **26.53.238** Nameplates of enemies that stand together keep apart, each with as much room as it takes, and a click counts on all of it (the game's own setting, given back when you untick it; not checked in game yet). *`/flow hud nameplates`, "Keep nameplates apart"*
 - **26.53.226** What your buttons do, what your keys cast, cooldowns, buffs, unit frames and nameplates are set in Flow HUD alone; the search on Flow's page in the game's Options finds each and opens it at its tab (not checked in game yet). *`/flow hud`; Options, AddOns, Flow, "Flow HUD..." or its search*
 - **26.53.241** The time on a buff's or debuff's icon fits inside it, at its lower edge, on every unit frame; only what's under ten minutes, or all, or none (not checked in game yet). *`/flow hud`, Unit frames, All: Times on icons*

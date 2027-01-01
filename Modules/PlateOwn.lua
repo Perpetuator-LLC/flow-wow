@@ -327,12 +327,51 @@ local function wide()
     local ok, w = false, nil
     if C_NamePlate and C_NamePlate.GetNamePlateSize then ok, w = pcall(C_NamePlate.GetNamePlateSize) end
     w = ok and tonumber(A.Safe(w)) or nil
-    if not w then return S.WIDTH end
+    if not w then return S.WIDTH, 0 end
     local opt = _G.NamePlateSetupOptions
     local inset = type(opt) == "table" and tonumber(A.Safe(opt.insetWidth)) or w * 0.06
-    return math.max(40, w - 2 * inset)
+    return math.max(40, w - 2 * inset), inset
 end
 O.Wide = wide
+
+-- (26.53.243) QUESTIE'S ICON. It hangs its own at the left of a nameplate, over Flow's level and dragon. While it does (its switch is its own:
+-- Flow HUD, Nameplates, has it too), those stand beyond it, on the nameplates that have one. Asked of Questie itself, never written.
+-- Pure. x: where its icon's left edge is, from the nameplate's; size: how wide; inset: how far in Flow's bars begin. -> how far past the bars it
+-- reaches, or 0: it isn't in the way
+function O.PastBars(x, size, inset)
+    x, size = tonumber(x), tonumber(size)
+    if not (x and size) or x >= inset or inset - x - size >= O.ROOM_LEFT then return 0 end
+    return math.ceil(inset - x)
+end
+O.ROOM_LEFT = 20                -- (so far out that the level and a sign have their place between it and the bars)
+function O.Questies(unit)
+    local p = ns.questieIcon and ns.questieIcon.Profile()
+    if not (p and p.nameplateEnabled) then return nil end
+    local ok, icon = pcall(function()
+        return QuestieLoader:ImportModule("QuestieNameplate").GetIcon(A.Safe(UnitGUID(unit)))
+    end)
+    if not (ok and icon) then return nil end
+    return p.nameplateX, 16 * (tonumber(p.nameplateScale) or 1)
+end
+local function questies(rec)
+    if rec.kind ~= "mob" and rec.kind ~= "calm" then return nil end
+    local x, size = O.Questies(rec.unit)
+    local clear = x and O.PastBars(x, size, select(2, wide())) or 0
+    return clear > 0 and clear or nil
+end
+
+-- A player's side, for its crest. Not beside the game's own sign for who carries the flag, which has those colours already.
+-- -> "Horde", "Alliance" or nil: none, hidden, or you don't want it
+function O.SideOf(unit) return UnitFactionGroup and A.Safe((UnitFactionGroup(unit))) or nil end
+function O.Flagged(rec)
+    local flag = rec.uf and rec.uf.ClassificationFrame
+    return flag and ns.rotation.Yes(flag:IsShown(), false) or false
+end
+local function crest(rec)
+    if not S.Crest() or O.Flagged(rec) then return nil end
+    local side = O.SideOf(rec.unit)
+    return (side == "Horde" or side == "Alliance") and side or nil
+end
 -- The game's name stands inside a tall health bar in some of its looks: then Flow's name does too, and its bars under it.
 local function inside()
     local opt, C = _G.NamePlateSetupOptions, _G.NamePlateConstants
@@ -402,7 +441,8 @@ local function square(rec)
     s.mine = A.Safe((LevelOf("player")))
     local mob, index, left = rec.kind == "mob", nil, false
     s.friend = rec.f.ally
-    if not mob then s.class = nil end
+    if not mob then s.class = rec.kind ~= "calm" and crest(rec) or nil end
+    s.clear = questies(rec)
     if rec.only then s.level = nil end
     if rec.kind ~= "foe" then index, left = O.Mark(rec) end
     local hid = Q.Hidden(index)
@@ -420,6 +460,12 @@ local function square(rec)
     st.marks = st.marks + 1
     if hid then st.marksHidden = st.marksHidden + 1 end
     if left then st.marksLeft = st.marksLeft + 1 end
+end
+-- Somebody took the flag, or lost it: whether the game shows its sign for that is known once it has heard the same.
+local function crests() each(function(rec) if rec.kind == "foe" or rec.kind == "friend" then square(rec) end end) end
+local function sorted(rec)
+    square(rec)
+    if rec.kind ~= "mob" then ns.perf.Soon("nameplates: who carries the flag", crests) end
 end
 -- Your target's picture, again when the game has a new one.
 local function picture(rec) if rec.f.target and S.PictureKind() ~= "none" then S.Picture(rec.f) end end
@@ -459,6 +505,7 @@ local function most(rec) rec.f.health:SetMinMaxValues(0, (UnitHealthMax(rec.unit
 local function target(rec)
     S.Target(rec.f, ns.rotation.Yes(UnitIsUnit(rec.unit, "target"), false))
     ns.plateApart.Fit(rec)
+    ns.plateFront.Put(rec)
 end
 
 local function cast(rec)
@@ -476,7 +523,7 @@ end
 -- Taking one, giving it back
 -------------------------------------------------------------------------------
 local EVENTS = {
-    UNIT_HEALTH = health, UNIT_MAXHEALTH = most, UNIT_NAME_UPDATE = name, UNIT_LEVEL = square, UNIT_CLASSIFICATION_CHANGED = square,
+    UNIT_HEALTH = health, UNIT_MAXHEALTH = most, UNIT_NAME_UPDATE = name, UNIT_LEVEL = square, UNIT_CLASSIFICATION_CHANGED = sorted,
     UNIT_PORTRAIT_UPDATE = picture, UNIT_MODEL_CHANGED = picture,
     UNIT_FACTION = "again", UNIT_FLAGS = "again", UNIT_THREAT_LIST_UPDATE = false,
     UNIT_SPELLCAST_START = cast, UNIT_SPELLCAST_STOP = cast, UNIT_SPELLCAST_DELAYED = cast, UNIT_SPELLCAST_FAILED = cast,
@@ -490,6 +537,7 @@ local ALL = { PLAYER_TARGET_CHANGED = target, UPDATE_MOUSEOVER_UNIT = false, RAI
 local PUT_AWAY = {
     function(rec) rec.ev:UnregisterAllEvents() end,
     function(rec) ns.plateApart.LetGo(rec) end,
+    function(rec) ns.plateFront.Back(rec) end,
     function(rec) S.CastOver(rec.f) end,
     function(rec) S.Threat(rec.f, nil) end,
     function(rec) S.Combo(rec.f, nil) end,
@@ -565,12 +613,12 @@ local function heard(rec, event)
     elseif what then what(rec) end
 end
 
--- Where it hangs: its health bar where the game's is. With words in the bars and the name over them lower by the cast bar, whether it casts
+-- Where it hangs: its health bar where the game's is. With the name over the bars lower by the cast bar, whether it casts
 -- or not: so the name goes up to where the game has its own, and not into your debuffs over that.
 local function hang(rec)
     local f = rec.f
     f:ClearAllPoints()
-    rec.hung = (inside() and -(S.NAME + S.GAP) or 0) + (f.words and not f.all and f.lay.castY or 0)
+    rec.hung = (inside() and -(S.NAME + S.GAP) or 0) + (f.all and 0 or f.lay.castY)
     f:SetPoint("TOP", rec.uf.HealthBarsContainer, "TOP", 0, rec.hung)
 end
 local function record(plate)
@@ -580,6 +628,7 @@ local function record(plate)
     if rec.f.bar.SetIgnoreParentAlpha then rec.f.bar:SetIgnoreParentAlpha(true) end     -- (its layers would show through each other: B.Alpha)
     rec.cast, rec.square = S.NewCast(function() return rec.unit end), {}
     rec.f.hung = function() if mine[plate] == rec then hang(rec) end end
+    rec.f.front = function() if mine[plate] == rec then ns.plateFront.Put(rec) end end
     rec.f.tell = function() if mine[plate] == rec then O.Tell(rec, GetTime()) end end
     rec.ev:SetScript("OnEvent", function(_, event) run(rec, heard, event) end)
     rec.f:Hide()
@@ -690,8 +739,8 @@ end)
 ns:On("CVAR_UPDATE", function(cvar)
     if (cvar == O.NAME_ONLY or cvar == O.REALM) and O.On() and O.Everyone() then O.All() end
 end)
--- Health by class or green (UI/Style.lua).
-S.OnChange(function() each(function(rec) if rec.kind ~= "mob" then color(rec) end end) end)
+-- Health by class or green (UI/Style.lua), and the crest.
+S.OnChange(function() each(function(rec) if rec.kind ~= "mob" then square(rec); color(rec) end end) end)
 
 -- On or off for every nameplate on the screen, at once.
 function O.All()

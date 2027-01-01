@@ -5,7 +5,7 @@
 -- (PlateSlim.lua) with made-up numbers; each choice changes every sample at once, and the real ones when you use them.
 --
 -- (26.53.205) Eight samples, which between them show what threat says (fine, close, lost; tanking and not), your target with its picture,
--- an elite, a cast and a friend. What only differs by a choice is seen by making the choice.
+-- an elite, a cast and a friend; and (26.53.243) two more beside the one that casts, as close as enemies' nameplates get. What only differs by a choice is seen by making the choice.
 -------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -24,20 +24,23 @@ X.LINES = 3                                 -- how many stand under each other b
 -- { how many, a finisher is ready }; target: this one is your target; hp: its health, of how much. level, class, mark, todo, now: what it is
 -- and what you want of it (level X.MINE, normal, nothing); unit: whose picture stands in for your target's; always: it casts whether the
 -- others do or not; notch: where a finishing blow starts; own: what it always has, whatever you chose; who: a friend (PlateSlim.lua, S.Who).
+-- by: beside that sample, to its right; left: so much further left (it has only its dragon there).
 -- The first column's, top to bottom, then the second's.
 X.ROWS = {
-    { mode = "hold", back = 0.80, vals = { 20, 12 }, hp = { 2010, 2010 }, says = "Yours, well ahead." },
+    { mode = "hold", back = 0.80, vals = { 20, 12 }, hp = { 2010, 2010 }, mark = 8, todo = { kind = "kill", label = "3/10" }, now = "route", says = "Yours, well ahead. With a raid mark and a quest's sign." },
     { mode = "hold", back = 0.55, vals = { 95, 60 }, hp = { 1249, 2010 }, says = "Somebody is about to take it: hit this one." },
     { mode = "lost", back = 0.55, vals = { 60 }, hp = { 640, 1880 }, says = "On somebody else. Blue fills the red: yours again." },
-    { level = 42, class = "elite", mark = 8, todo = { kind = "kill", label = "3/10" }, now = "route", always = true, vals = {}, hp = { 3900, 6100 },
-      says = "Casting. An elite with a raid mark, and a quest's sign." },
+    { level = 42, class = "elite", always = true, vals = {}, hp = { 3900, 6100 }, left = 24 },
     { mode = "pull", back = 0.80, vals = { 35 }, dots = { 5, true }, target = true, unit = "player", level = 42, class = "elite", notch = 0.20, hp = { 1249, 2010 },
       own = { picture = function() return X.Pictured() end }, says = "Your target, an elite, safe to hit. Green points: a finisher is ready. Thin line: a finishing blow works from there." },
     { mode = "pull", back = 0.55, vals = { 94 }, level = 42, class = "elite", hp = { 4100, 6100 }, says = "About to turn on you: stop." },
     { mode = "onyou", back = 0.55, vals = { 60 }, hp = { 95, 1880 }, says = "It's on you. Blue fills the red: the tank has it back." },
     { who = "friend", name = "Sample friend", role = "PRIEST", vals = {}, hp = { 1180, 2010 }, heal = 420, says = "A friend. Lighter: the healing on its way." },
+    { vals = {}, hp = { 1610, 2010 }, by = 4 },
+    { vals = {}, hp = { 1020, 2010 }, by = 4 },
 }
-X.HEADS = { [1] = "Tanking", [4] = "An enemy outside a fight", [5] = "Not tanking", [8] = "A friend" }   -- (over which sample)
+X.BY = ns.plateApart.SIDE * 2 + 14          -- between two side by side: what real ones keep, and a level at the left
+X.HEADS = { [1] = "Tanking", [4] = "Side by side, and one casts", [5] = "Not tanking", [8] = "A friend" }   -- (over which sample)
 -- The sample with your target's picture has one before you chose any, too.
 function X.Pictured()
     local kind = S.PictureKind()
@@ -61,8 +64,17 @@ local function slim(key, label, list, get, tip, card)
     return { key = key, label = label, options = listed(list, tip), get = get, set = function(k) S.Choose(key, k) end, card = card or "bars" }
 end
 local AP = ns.plateApart
-X.CARDS = { { key = "bars", title = "Bars", col = 1 }, { key = "picture", title = "Picture", col = 1 }, { key = "words", title = "Name and numbers", col = 2 },
+X.CARDS = { { key = "bars", title = "Bars", col = 1 }, { key = "picture", title = "Picture and signs", col = 1 }, { key = "words", title = "Name and numbers", col = 2 },
     { key = "threat", title = "Threat and combo points", col = 2 } }
+-- Questie's own icon on nameplates, while it's on: the same switch as in Flow Setup (Setup.lua), and only ever your click. -> that row, or nil
+function X.Questie()
+    local d = ns:Get("setupItem", "questieNameplates")
+    return d and O.On() and d.available() and d.isOn() and d or nil
+end
+function X.SetQuestie(on)
+    ns:Get("setupItem", "questieNameplates").set(on)
+    O.All()                                                 -- (the level and the dragon back where they were)
+end
 -- whole: also what does nothing as it is now (the room is measured with it).
 function X.Rows(whole)
     local styles, whose, threat = {}, {}, {}
@@ -70,7 +82,9 @@ function X.Rows(whole)
     for i, d in ipairs(O.WHOSE) do whose[i] = { d.key, d.label, O.WhoseTip(d.key) } end
     -- (What the threat and the points do on anybody's nameplate, the game's own too: their ticks, as they were added.)
     for i, t in ipairs(X.TICKS) do threat[i] = { key = t.key, label = t.label, tip = t.tip, get = t.get, set = t.set, grey = t.grey and t.grey() } end
-    local mode = S.Mode()
+    local mode, own = S.Mode(), X.Questie()
+    local signs = { { key = "crest", label = "Faction crest", tip = S.CREST_TIP, get = S.Crest, set = S.SetCrest, grey = not O.Everyone() } }
+    if own then signs[2] = { key = "questie", label = "Questie's own icon is on too", tip = own.why, get = own.isOn, set = X.SetQuestie } end
     local rows = {
         { ticks = {
             { key = "use", label = "Use these nameplates", tip = O.TIP, get = O.Chosen, set = O.Set },
@@ -91,6 +105,7 @@ function X.Rows(whole)
         slim("numbers", "Numbers", S.NUMBERS, S.Numbers, nil, "words"),
         { key = "written", label = "Health as", card = "words", ticks = ns.barParts.NumberTicks(S.Written, function(k) S.Choose("written", k) end) },
         slim("picture", "Picture", S.PICTURES, S.PictureKind, nil, "picture"),
+        { label = "Signs", ticks = signs, card = "picture" },
         { label = "Threat", ticks = threat, card = "threat", said = true },
         slim("combo", "Combo points", S.LOOKS, S.Look, nil, "threat"),
     }
@@ -132,7 +147,7 @@ end
 -- A made-up cast, again and again while the tick is on.
 local function castAgain(f)
     local now = GetTime() * 1000
-    local locked = f.index % 2 == 0
+    local locked = not f.always and f.index % 2 == 0
     S.Cast(f, { name = f.always and "Frostbolt" or locked and "Can't be interrupted" or "Can be interrupted", start = now, finish = now + X.CAST_SECS * 1000, channel = false,
         locked = locked, after = function(g) if (SM.casting or g.always) and g:IsVisible() then castAgain(g) end end })
 end
@@ -161,6 +176,7 @@ function X.Fill()
         if row.who then
             local tone, tint = O.Tones(row.who, ns.style.Colour() == "class" and row.role or nil, 5, false, p.bare)
             S.Color(p, tone); S.Tint(p, tint)
+            X.Square(p, row)
         end
     end
     local less = X.Less()
@@ -170,11 +186,24 @@ end
 -------------------------------------------------------------------------------
 -- The page
 -------------------------------------------------------------------------------
--- Pure: where the i-th sample stands, and its heading's place if it has one over it. -> x, y, its heading's y (nil: none)
+X.EIGHT = 8                                    -- the last of those in two columns
+function X.Wide() return math.max(90, math.min(S.WIDTH, (O.Wide()))) end
+-- Where the i-th sample stands, and its heading's place if it has one over it. -> x, y, its heading's y (nil: none)
 function X.At(i)
+    local by = X.ROWS[i].by
+    if by then
+        local x, y = X.At(by)
+        return x + (i - X.EIGHT) * (X.Wide() + X.BY), y, nil
+    end
     local col, line = math.floor((i - 1) / (X.LINES + 1)), (i - 1) % (X.LINES + 1)
     local x, y = 14 + col * X.COL, X.Top() + X.HEAD + line * X.ROW + (line == X.LINES and 20 or 0)
-    return x, y, (line == 0 or line == X.LINES) and y - X.HEAD or nil
+    return x - (X.ROWS[i].left or 0), y, (line == 0 or line == X.LINES) and y - X.HEAD or nil
+end
+-- (A friend's has your own side's crest.)
+function X.Square(p, row)
+    local class = row.class or "normal"
+    if row.who then class = S.Crest() and O.SideOf("player") or nil end
+    S.Square(p, { level = row.level or X.MINE, mine = X.MINE, range = X.RANGE, class = class, mark = row.mark, friend = p.ally })
 end
 local function plate(f, i)
     local row = X.ROWS[i]
@@ -183,10 +212,10 @@ local function plate(f, i)
     p.index, p.always, p.own = i, row.always or false, row.own or false
     if row.who then S.Who(p, row.who) end
     S.Place(p)
-    S.Wide(p, math.max(90, math.min(S.WIDTH, O.Wide())))
+    S.Wide(p, X.Wide())
     p:SetPoint("TOPLEFT", f, "TOPLEFT", x + X.ROOM, -y)
     S.Name(p, row.name or "Sample enemy")
-    S.Square(p, { level = row.level or X.MINE, mine = X.MINE, range = X.RANGE, class = not row.who and (row.class or "normal") or nil, mark = row.mark, friend = p.ally })
+    X.Square(p, row)
     p.unit = row.unit
     p.tell = function(q) S.Health(q, nil, row.hp[1], row.hp[2]) end
     S.Marks(p, row.todo, row.now)
@@ -201,7 +230,7 @@ local function plate(f, i)
     p.says:SetPoint("LEFT", p, "RIGHT", past, 2)
     p.says:SetWidth(X.COL - X.ROOM - p.wide - past - 10)
     p.says:SetJustifyH("LEFT")
-    p.says:SetText(row.says)
+    p.says:SetText(row.says or "")
     return p
 end
 
@@ -216,7 +245,7 @@ function X.Build(parent)
         local x, _, y = X.At(i)
         if y then
             local h = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-            h:SetPoint("TOPLEFT", x, -y)
+            h:SetPoint("TOPLEFT", x + (X.ROWS[i].left or 0), -y)
             h:SetText(X.HEADS[i])
         end
     end

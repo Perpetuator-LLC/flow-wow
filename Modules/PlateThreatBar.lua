@@ -476,7 +476,7 @@ function B.OnOwn(own, plate, unit, o, target)
     if not B.Read(work, unit, o) then S.Threat(own, nil) return false end
     local mode = B.Paint(own.bar, work, target)
     if not mode then S.Threat(own, nil) return nil end
-    own.bar:SetAlpha(B.Alpha(A.Safe(plate:GetAlpha())))
+    own.bar:SetAlpha(own.lit and 1 or B.Alpha(A.Safe(plate:GetAlpha())))          -- (lit: it casts, PlateFront.lua)
     S.Fit(own)
     S.Threat(own, work)
     count(work)

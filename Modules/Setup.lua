@@ -103,6 +103,7 @@ ns:Register("setupItem", "questieDropIcons", {
 -- count (PlateSquare.lua), so while they do, Flow suggests turning Questie's off. Same switch as "Enable Nameplate Quest
 -- Objectives" in its options, and only ever your click.
 S.questie = {}
+ns.questieIcon = S.questie
 function S.questie.Profile() return Questie and Questie.db and Questie.db.profile or nil end
 function S.questie.Clear()                          -- (what its own option does when it goes off)
     local ok, np = pcall(QuestieLoader.ImportModule, QuestieLoader, "QuestieNameplate")

@@ -1,5 +1,16 @@
 # Changelog
 
+## 26.53.243
+
+For seeing who casts in a big pull, and clicking that one. Not checked in game yet:
+
+- **A cast on an enemy's nameplate has a real bar over thin bars too**, with the spell's name and its seconds in it: amber when you can interrupt it, grey when you can't, and a dark shade of that colour behind it, so you see it from its first moment. It was a line two units thin, and the spell's name was squeezed to "...". The name and its health stay where they are.
+- **Your target's nameplate lies over all others, then whoever casts, then the one under your mouse.** One that casts isn't faded as the game fades the ones you haven't targeted.
+- **The name comes before the numbers.** Where there isn't room for both, the total goes first, then the percent, then all of the numbers; only then is the name cut, and four letters always stay.
+- **A small crest of the Horde or the Alliance on players' nameplates.** None where the game shows its own flag there. Flow HUD, Nameplates, "Faction crest" turns it off.
+- **"Questie's own icon is on too"** stands beside it while Questie hangs its quest icon on nameplates: one click turns that off, the same switch as Questie's own. While it's on, Flow's level and dragon stand clear of it.
+- The samples show three nameplates side by side, and one of them casts.
+
 ## 26.53.242
 
 - A self-test failed for everybody with more than one quest in their log ("route ready: no route from half the steps"): it counted your own quests. It brings its own now. The route was right.

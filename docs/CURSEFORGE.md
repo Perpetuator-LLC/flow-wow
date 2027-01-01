@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **See who casts:** a casting enemy's nameplate comes forward with a bar for the spell, amber when you can interrupt it (not checked in game yet).
 - **Nameplates that keep apart:** in a big pull they push each other away, and a thin black line round the bars shows where one ends (not checked in game yet).
 - **Every gear set's icon, and only those you keep:** gear in your bags shows each ticked spec's set it's in, side by side. Untick a spec and it's gone at once (not checked in game yet).
 - **Auto: Flow manages your zones and your route.** One tick at the top of the Zones list, or in the Flow Router beside Shortest and Custom route. Flow picks the zones and quests worth doing at your level, finishes one place before the next, and hands in on the way. Turn it off and your own zones are back as they were (not checked in game yet).

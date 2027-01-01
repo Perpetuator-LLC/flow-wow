@@ -15,6 +15,14 @@ local function kept(fn)
     O.All()
     if not ok then error(err, 0) end
 end
+-- Several of Flow's own functions stood in at once.
+local function stood(tbl, over, fn)
+    local key = next(over)
+    if key == nil then return fn() end
+    local value = over[key]
+    over[key] = nil
+    with(tbl, key, value, function() stood(tbl, over, fn) end)
+end
 -- A nameplate that notes what's asked of it.
 local function plateOf()
     local plate = CreateFrame("Frame", nil, UIParent)
@@ -152,6 +160,148 @@ ns:Register("test", "click: nameplates, keep apart", function(t)
             t:ok(AP.stand.on == false, "unticked: off")
             lines:Find("apart"):GetScript("OnClick")(lines:Find("apart"))
             t:ok(AP.stand.on == true, "and on")
+        end)
+    end)
+    back()
+end)
+
+ns:Register("test", "plates in front: your target over a cast, over the one under the mouse, over the rest; a cast isn't faded", function(t)
+    local FR = ns.plateFront
+    t:ok(FR.Rank(true, true, true) > FR.Rank(false, true, true) and FR.Rank(false, true, true) > FR.Rank(false, false, true) and FR.Rank(false, false, true) > FR.Rank(false, false, false), "the order")
+    t:ok(FR.LEVELS[1] + FR.BAND * FR.TURNS <= FR.LEVELS[2] and FR.LEVELS[2] + FR.BAND * FR.TURNS <= FR.LEVELS[3] and FR.LEVELS[3] + FR.BAND * (FR.TURNS + 1) < 10000, "never into the next one's levels, nor past the game's most")
+    kept(function()
+        local plate = plateOf()
+        local other = plateOf()
+        local facts = { attack = true }
+        with(O, "PlateOf", function(unit) return unit == "player" and plate or other end, function() with(O, "Facts", function() return facts end, function() with(O, "CastNow", function() return false end, function()
+            O.Take("player"); O.Take("pet")
+            local a, b = O._mine[plate], O._mine[other]
+            S.Target(a.f, false); S.Target(b.f, false); FR.Put(a); FR.Put(b)
+            local base = a.f:GetFrameLevel()
+            FR.Mouse(a)
+            t:ok(a.f:GetFrameLevel() > b.f:GetFrameLevel() and a.f.over:GetFrameLevel() > a.f:GetFrameLevel(), "under the mouse: over the other, its words with it")
+            local now = GetTime() * 1000
+            S.Cast(b.f, { name = "Heal", start = now, finish = now + 2000, locked = false })
+            t:ok(b.f:GetFrameLevel() > a.f.over:GetFrameLevel() and b.f.lit, "the other casts: over that, and not faded")
+            S.Target(a.f, true); FR.Put(a)
+            t:ok(a.f:GetFrameLevel() > b.f.over:GetFrameLevel(), "your target: over all")
+            S.CastOver(b.f)
+            t:ok(b.f:GetFrameLevel() <= base + 1 and not b.f.lit, "the cast is over: back where the game has it")
+            S.Target(a.f, false); FR.Mouse(nil); FR.Put(a)
+            t:eq(a.f:GetFrameLevel(), base, "and so is the first")
+            FR.Mouse(a)
+            O.Give(plate); O.Give(other)
+            t:ok(FR.over == nil and a.f:GetFrameLevel() == base, "given back: as it began")
+        end) end) end)
+        plate:Hide(); other:Hide()
+    end)
+end)
+
+ns:Register("test", "nameplates: the name has its room first: less of the numbers, then none, then four letters of it", function(t)
+    local WIDE = { full = 90, both = 60, health = 55, amount = 30, percent = 20, [""] = 0 }
+    local function less(what, percent, need, room) return S.ForName(what, percent, need, room, function(w) return WIDE[w] end) end
+    t:eq(less("full", true, 30, 124), "full", "room for both: all of it")
+    t:eq(less("full", true, 60, 124), "both", "the total goes first")
+    t:eq(less("full", true, 90, 124), "amount", "then the percent")
+    t:eq(less("full", true, 100, 124), "percent", "then the percent alone, which is the shortest")
+    t:eq(less("health", false, 100, 124), "", "but never one you didn't tick")
+    t:eq(less("full", true, 120, 124), "", "no room at all: no numbers")
+    t:eq(less("full", true, nil, 10), "full", "a name the game hides can't be measured: as before")
+    t:ok(S.Least("Defias Pillager") == "Defi..." and S.Least("Boar") == "Boar", "four letters, and that there's more")
+    t:eq(S.Least("\195\137\195\169ab\195\169"), "\195\137\195\169ab...", "a letter with a mark on it is one letter")
+    kept(function(db)
+        for _, words in ipairs({ "above", "all" }) do
+            db.words = words
+            local f = S.New(UIParent)
+            f.target = true
+            f.tell = function(g) S.Health(g, nil, 1249, 2010) end
+            S.Name(f, "Boar")
+            t:ok(f.what ~= "" and f.nums.health:IsShown(), words .. ": a short one with its numbers")
+            S.Name(f, "Shadowforge Ambassador of the Deep")
+            local named = ns.plateSquare.Wide(S.Least(f.named), f.font)
+            t:ok(f.what == "" and not f.nums.health:IsShown() and f.name:IsShown() and f.name:GetWidth() >= named, words .. ": a long one without, and four letters at the least")
+            f:Hide()
+            S.all[f] = nil
+        end
+    end)
+end)
+
+ns:Register("test", "nameplates: a player's side as a small crest, once, and none where the game hides it or shows its flag", function(t)
+    local Q = ns.plateSquare
+    t:ok(Q.SIGNS.Horde == "horde" and Q.SIGNS.Alliance == "alliance" and Q.PICTURES.horde.small and Q.PICTURES.alliance.small, "one each")
+    local big, small = {}, {}
+    Q.Plan({ sign = true }, 40, true, false, big); Q.Plan({ sign = true, small = true }, 40, true, false, small)
+    t:ok(small.sign.size < big.sign.size and small.sign.x + small.sign.size / 2 <= 0, "smaller than a dragon, and clear of the bars")
+    kept(function(db)
+        local plate = plateOf()
+        local side, flag = "Horde", false
+        local facts = { attack = false, player = true }
+        stood(O, { PlateOf = function() return plate end, Facts = function() return facts end, CastNow = function() return false end, SideOf = function() return side end, Flagged = function() return flag end,
+            Online = function() return true end, Feels = function() return 5 end, ClassOf = function() end, Incoming = function() end }, function()
+            local function key()
+                O.Give(plate); O.Take("player")
+                local rec = O._mine[plate]
+                return rec and rec.f.square.key
+            end
+            db.whose, db.crest = nil, nil
+            t:eq(key(), "horde", "a player of the Horde")
+            side = "Alliance"; t:eq(key(), "alliance", "of the Alliance")
+            side = nil; t:eq(key(), nil, "hidden: none")
+            side = "Neutral"; t:eq(key(), nil, "of neither: none")
+            side, flag = "Horde", true; t:eq(key(), nil, "the game's own flag is there: not twice")
+            flag, db.crest = false, false; t:eq(key(), nil, "unticked: none")
+            db.crest, facts.player, facts.attack = nil, false, true
+            t:ok(key() ~= "horde", "a mob has none")
+            O.Give(plate)
+        end)
+        plate:Hide()
+    end)
+end)
+
+ns:Register("test", "nameplates: the level and the dragon stand clear of Questie's icon, on those that have one", function(t)
+    local Q = ns.plateSquare
+    t:eq(O.PastBars(-17, 16, 7.4), 25, "as Questie has it: so far past the bars")
+    t:eq(O.PastBars(20, 16, 7.4), 0, "moved into the bars by you: not in the way")
+    t:eq(O.PastBars(-60, 16, 7.4), 0, "moved far out: there's room between")
+    t:eq(O.PastBars(nil, 16, 7.4), 0, "no place known: as before")
+    for _, named in ipairs({ true, false }) do
+        local was, now = {}, {}
+        Q.Plan({ sign = true, mark = true }, 30, named, false, was); Q.Plan({ sign = true, mark = true, clear = 25 }, 30, named, false, now)
+        for _, what in ipairs({ "level", "sign", "mark" }) do
+            if was[what] then
+                t:near(now[what].x, was[what].x - 25, 0.01, what .. ": that much further out")
+                t:ok(now[what].x + now[what].size / 2 <= -25 + 2, what .. ": nothing of it under the icon")
+            end
+        end
+        t:near(now.wide, was.wide + 25, 0.01, "and the enemy's buffs beyond those")
+    end
+    for _, what in ipairs({ "mark", "now" }) do
+        local was, now = {}, {}
+        Q.Plan({ picture = 30, [what] = true }, 30, true, false, was); Q.Plan({ picture = 30, [what] = true, clear = 25 }, 30, true, false, now)
+        t:near(was[what].x - now[what].x, 25, 0.01, "the badge goes with its picture: " .. what)
+        t:near(was.picture.x - now.picture.x, 25, 0.01, "the picture")
+    end
+end)
+
+ns:Register("test", "click: nameplates, the crest's tick, and Questie's own switch only while its icon is on", function(t)
+    local X, back = ns.plateThreat.sample, ns.tests.HudWas()
+    local profile = { nameplateEnabled = true, nameplateX = -17, nameplateScale = 1 }
+    kept(function(db)
+        stood(ns.questieIcon, { Profile = function() return profile end, Doubled = function() return true end, Clear = function() profile.cleared = true end }, function()
+            stood(O, { On = function() return true end, All = function() profile.again = true end }, function()
+                ns.editPanes.Show("plates")
+                local f = X.page
+                X.Fill()
+                local c = f.lines:Find("crest")
+                t:ok(c and c:GetChecked(), "the crest: ticked at first")
+                if c then t:runs("a click", c:GetScript("OnClick"), c) end
+                t:ok(db.crest == false and f.plates[8].square.key == nil, "off, and gone from the friend's sample")
+                c = f.lines:Find("questie")
+                t:ok(c and c:GetChecked(), "Questie's: there while it's on")
+                if c then t:runs("a click on it", c:GetScript("OnClick"), c) end
+                t:ok(profile.nameplateEnabled == false and profile.cleared and profile.again, "Questie's own switch, by your click, and the nameplates drawn again")
+                t:ok(not f.lines:Find("questie"), "then the line is gone")
+            end)
         end)
     end)
     back()

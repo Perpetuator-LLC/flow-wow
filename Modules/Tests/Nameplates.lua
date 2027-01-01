@@ -63,7 +63,8 @@ ns:Register("test", "nameplates: which line stands where, and a cast moves nothi
     t:eq(L.nameY, -1, "the name right over the health bar")
     local C = S.Lay(size, 1, { threat = true, combo = true, casting = true })
     t:ok(C.threatY == L.threatY and C.comboY == L.comboY and C.under == L.under, "casting: nothing under it moves")
-    t:ok(C.castY == -3 and C.cast == 2 and C.nameY == -4, "the cast line between the words and the health bar")
+    t:ok(C.castY == -(S.BAR + 1) and C.cast == S.BAR and C.nameY == C.castY - 1, "the cast bar between the words and the health bar, high enough for its words")
+    t:eq(S.Lay(size, 1, { threat = true, power = true, casting = true }).cast, S.CAST, "a low unit frame's: a thin line")
     t:eq(S.Lay(size, 1, { combo = true }).comboY, 4, "no threat to show: the points move up")
     t:eq(S.Lay(size, 1, { combo = true, dots = true }).combo, ns.plateCombo.HEIGHT, "the dots are as high as they are")
     local function says(numbers, target) local health, share = S.Words(numbers, target, "above", "total") return health .. (share and " +threat" or "") end
@@ -132,7 +133,7 @@ ns:Register("test", "nameplates: nothing chosen is on, its numbers in the bars, 
     end)
 end)
 
-ns:Register("test", "nameplates: a cast takes the name's line and gives it back (26.53.99)", function(t)
+ns:Register("test", "nameplates: a cast over thin bars has a bar with the spell and its seconds in it, and the name stays", function(t)
     kept(function()
         local f = S.New(UIParent)
         S.Name(f, "Sample enemy")
@@ -140,18 +141,19 @@ ns:Register("test", "nameplates: a cast takes the name's line and gives it back 
         t:ok(f.name:GetText() == "Sample enemy" and f.square.level:GetText() == "45" and not f.cast:IsShown(), "its name and level")
         local now = GetTime() * 1000
         S.Cast(f, { name = "Shadow Bolt", start = now - 500, finish = now + 1500, locked = false })
-        t:ok(f.spell:GetText() == "Shadow Bolt" and f.spell:IsShown() and not f.name:IsShown() and f.square.level:GetText() == "45" and f.cast:IsShown() and f.right:IsShown(), "the spell in the name's place; the level stays")
-        local p, on, to = f.right:GetPoint(1)
-        t:ok(p == "BOTTOMLEFT" and on == f.spell and to == "BOTTOMRIGHT", "the seconds right behind it")
-        t:eq(f.right:GetText(), "1.5", "how long it still takes")
-        t:near((f.spell:GetTextColor()), S.AMBER[1], 0.02, "amber: you can interrupt it")
+        t:ok(f.spell:GetText() == "Shadow Bolt" and f.spell:IsShown() and f.name:IsShown() and f.square.level:GetText() == "45" and f.cast:IsShown() and f.right:IsShown(), "the spell, and the name and level over it")
+        local p, on = f.right:GetPoint(1)
+        t:ok(p == "RIGHT" and on == f.cast and select(2, f.spell:GetPoint(1)) == f.cast and f.cast:GetHeight() >= S.FONT, "both in its bar")
+        t:eq(f.right:GetText(), "1.5s", "how long it still takes")
+        t:near((f.cast:GetStatusBarColor()), S.AMBER[1], 0.02, "amber: you can interrupt it")
+        t:near((f.cast.ground:GetVertexColor()), S.AMBER[1] * C.DARK, 0.02, "and a dark shade of it behind: seen as a cast from its first moment")
         S.Name(f, "Another name")
-        t:ok(f.spell:GetText() == "Shadow Bolt" and not f.name:IsShown(), "a new name doesn't take the line from it")
+        t:ok(f.spell:GetText() == "Shadow Bolt" and f.name:GetText() == "Another name", "a new name, and the same cast")
         S.Cast(f, { name = "Mind Blast", start = now, finish = now + 1000, locked = true })
-        t:near((f.spell:GetTextColor()), S.GREY[1], 0.02, "grey: you can't")
+        t:near((f.cast:GetStatusBarColor()), S.GREY[1], 0.02, "grey: you can't")
         local short = f.spell:GetWidth()
         S.Cast(f, { name = ("A spell with a very long name "):rep(4), start = now, finish = now + 1000, locked = true })
-        t:ok(f.spell:GetWidth() >= short and f.spell:GetWidth() + S.Column("secs") <= f.wide, "a long one is cut: the seconds still have their place")
+        t:ok(f.spell:GetWidth() >= short and f.spell:GetWidth() + S.Column("secsIn") <= f.wide, "a long one is cut: the seconds still have their place")
         C.Look(GetTime() + 5)
         t:ok(not S.Casting(f) and not f.cast:IsShown() and f.name:GetText() == "Another name", "over: the name again")
         S.Combo(f, 3, 5, false)
@@ -273,6 +275,7 @@ ns:Register("test", "click: every choice on the nameplates' page, and the namepl
         end
         click("size", "432")
         local mine, other = f.plates[5], f.plates[7]
+        S.Name(mine, "Boar"); S.Name(other, "Boar")                 -- (room for its numbers in any letters)
         click("numbers", "mine")
         t:ok(mine.nums.health:GetText() == "1.24K/2.01K" and mine.nums.health:IsShown() and mine.share:GetText() == "35%", "your target: its health and the threat")
         t:ok(not other.nums.percent:IsShown() and not other.nums.health:IsShown() and not other.share:IsShown(), "nothing on another")
@@ -644,10 +647,12 @@ ns:Register("test", "nameplates: everything in the bars: the level and name at t
         S.Name(f, ("A long name "):rep(5))
         S.Square(f, { level = 42, mine = 40, range = 8, class = "normal" })
         f.tell(f)
+        t:ok(f.what == "" and not f.nums.health:IsShown() and f.name:GetWidth() <= f.wide - S.INSET and f.less, "a name that long: no number, all the room is its own, and the page says so")
+        S.Name(f, "Boar")
         local on, x = at(f.name)
         t:ok(on == f.health and at(f.square.level) == f.health and f.square.look == "name" and f.square.level:GetText() == "42", "both in the health bar, whatever you chose for the level")
         t:near((f.square.level:GetTextColor()), (Q.Color("yellow")), 0.01, "the level still coloured by how hard it is")
-        t:ok(f.nums.health:GetText() == "1.24K" and x + f.name:GetWidth() + S.Column("amount", f.font) <= f.wide - S.INSET + 0.01, "the amount, and the name cut clear of it")
+        t:ok(f.nums.health:GetText() == "1.24K" and x + f.name:GetWidth() + S.Column("amount", f.font) <= f.wide - S.INSET + 0.01, "a short one: the amount, clear of it")
         t:near(f.lay.above, 0, 0.01, "nothing kept over the bars")
         db.written = "percent"; S.Again()
         t:ok(f.nums.percent:GetText() == "62%" and f.nums.percent:IsShown() and not f.nums.health:IsShown(), "or the percent")
@@ -1026,11 +1031,11 @@ local function samples(t, fn)
 end
 local function yours(f) for _, p in ipairs(f.plates) do if p.unit then return p end end end
 
-ns:Register("test", "nameplates: eight samples: threat fine, close and lost, your target with its picture, an elite, a cast, a friend (26.53.205)", function(t)
+ns:Register("test", "nameplates: the samples: threat fine, close and lost, your target with its picture, an elite, a friend, and three side by side, one casting", function(t)
     local cast
     samples(t, function(f)
         local X = ns.plateThreat.sample
-        t:eq(#f.plates, 8, "no more than eight")
+        t:eq(#f.plates, 10, "no more than ten")
         local modes = {}
         for i, p in ipairs(f.plates) do
             local row = X.ROWS[i]
@@ -1039,11 +1044,19 @@ ns:Register("test", "nameplates: eight samples: threat fine, close and lost, you
             local _, on, _, x = p.says:GetPoint(1)
             t:ok(on == p and x > S.Past(p), "its words past all that stands beside it: sample " .. i)
         end
+        local function at(i) return (X.At(i)) end
+        for i, before in pairs({ [9] = 4, [10] = 9 }) do
+            local gap = at(i) - at(before) - f.plates[before].wide
+            t:ok(gap > f.plates[i].square.room and gap < 20 and select(2, X.At(i)) == select(2, X.At(4)) and not S.Casting(f.plates[i]), "close beside the one that casts, and its level clear of it: sample " .. i)
+        end
+        t:ok(at(10) + X.ROOM + f.plates[10].wide < at(8) + X.ROOM - 15, "clear of the friend and its crest")
         t:ok(modes.hold == 2 and modes.lost == 1 and modes.pull == 2 and modes.onyou == 1 and modes.friend == 1, "tanking and not: fine, close, lost; and a friend")
         local target = yours(f)
         t:ok(target.target and target.picture and target.picture.shows == "still" and target.notch:IsShown() and target.dots:IsShown(), "your target: its picture, a finisher ready, where a finishing blow starts")
         cast = f.plates[4]
-        t:ok(S.Casting(cast) and cast.square.key == "dragon" and cast.square.index == 8 and cast.todo.kind == "kill" and cast.now, "an elite casts all the time, with a raid mark and a quest's sign")
+        local first = f.plates[1]
+        t:ok(S.Casting(cast) and cast.square.key == "dragon", "an elite casts all the time")
+        t:ok(first.square.index == 8 and first.todo.kind == "kill" and first.now, "one with a raid mark and a quest's sign")
         t:ok(not S.Casting(target), "nobody else does")
     end)
     t:ok(not S.Casting(cast), "closed: nothing goes on running")
@@ -1069,6 +1082,7 @@ ns:Register("test", "click: Health as shows on every sample that has numbers, it
         -- (The three ticks, one click at a time. In words by what there's room for: letters are as wide as the client's.)
         local SAYS = { full = { "1.24K/2.01K (62%)|", "95/1.88K (5%)|" }, health = { "1.24K/2.01K|", "95/1.88K|" }, both = { "1.24K (62%)|", "95 (5%)|" }, amount = { "1.24K|", "95|" },
             percent = { "|62%", "|5%" }, [""] = { "|", "|" } }
+        S.Name(mine, "Boar"); S.Name(other, "Boar")                 -- (room for its numbers in any letters)
         local LESS = { full = { full = true, both = true, amount = true }, health = { health = true, amount = true }, both = { both = true, amount = true }, amount = { amount = true },
             percent = { percent = true }, [""] = { [""] = true } }
         local CLICKS = { { "percent", "pair" }, { "amount", "percent" }, { "total", "totalpercent" }, { "percent", "onlytotal" }, { "amount", "total" }, { "percent", "full" }, { "total", "pair" },

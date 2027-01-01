@@ -21,6 +21,7 @@ local C = {}
 ns.castLine = C
 
 C.AMBER, C.GREY = { 1.00, 0.70, 0.15 }, { 0.62, 0.62, 0.64 }     -- a cast you can interrupt, one you can't
+C.DARK = 0.38            -- how much of its colour is behind a cast bar that shows it there
 C.CHECK = 0.1            -- seconds between two looks at the seconds left
 C.running = {}           -- [bar] = its cast
 C.following = {}         -- [bar] = at: what C.Follow moves
@@ -181,8 +182,10 @@ ns.perf.SetOnUpdate(every, function() C.Move(GetTime()) end)
 ns.perf.SetOnUpdate(look, function() C.Look(GetTime()) end, C.CHECK)
 
 -- The colour of a cast: amber, or grey for one you can't interrupt; the game mixes it where it hides which. text: a text in the
--- same colour (nil: none, as for one that stands in the bar). -> true: the text was given the game's own mix (C.Plain takes it off)
-local amber, grey
+-- same colour (nil: none, as for one that stands in the bar). bar.ground: what's behind its fill, if that's to be a dark shade of the same, so
+-- that a cast that has only just begun is seen as one from afar. -> true: the text was given the game's own mix (C.Plain takes it off)
+local amber, grey, under, over
+local function dark(c) return c[1] * C.DARK, c[2] * C.DARK, c[3] * C.DARK end
 function C.Color(bar, text, locked)
     if C.Hidden(locked) then
         local ok = pcall(function()
@@ -190,12 +193,17 @@ function C.Color(bar, text, locked)
             grey = grey or CreateColor(C.GREY[1], C.GREY[2], C.GREY[3], 1)
             if text then text:SetTextColor(1, 1, 1); text:SetVertexColorFromBoolean(locked, grey, amber) end
             bar:GetStatusBarTexture():SetVertexColorFromBoolean(locked, grey, amber)
+            if bar.ground then
+                under, over = under or CreateColor(dark(C.GREY)), over or CreateColor(dark(C.AMBER))
+                bar.ground:SetVertexColorFromBoolean(locked, under, over)
+            end
         end)
         if ok then return true end
         locked = false
     end
     local c = locked and C.GREY or C.AMBER
     bar:SetStatusBarColor(c[1], c[2], c[3], 1)
+    if bar.ground then bar.ground:SetVertexColor(dark(c)) end
     if text then text:SetTextColor(c[1], c[2], c[3]) end
     return false
 end

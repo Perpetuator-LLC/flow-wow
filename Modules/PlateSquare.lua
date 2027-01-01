@@ -56,8 +56,11 @@ Q.PICTURES = {
     silver = { atlas = "nameplates-icon-elite-silver", word = "R+", color = Q.SILVER },
     star = { atlas = "UI-HUD-UnitFrame-Target-PortraitOn-Boss-Rare-Star", word = "R", color = Q.SILVER },
 }
+-- (A player's side: the small flat crests of the game's own quest log.)
+Q.PICTURES.horde = { atlas = "questlog-questtypeicon-horde", word = "H", color = { 0.90, 0.25, 0.20 }, small = true }
+Q.PICTURES.alliance = { atlas = "questlog-questtypeicon-alliance", word = "A", color = { 0.35, 0.60, 1.00 }, small = true }
 -- One each, as the game's nameplates have them: a rare elite is the elite's dragon in the rare one's silver.
-Q.SIGNS = { elite = "dragon", worldboss = "dragon", rare = "star", rareelite = "silver" }
+Q.SIGNS = { elite = "dragon", worldboss = "dragon", rare = "star", rareelite = "silver", Horde = "horde", Alliance = "alliance" }
 -- The frame round a picture, as the game's target frame has it, and how far it hangs over that frame's corner.
 Q.RINGS = {
     elite = { atlas = "UI-HUD-UnitFrame-Target-PortraitOn-Boss-Gold", x = 0, y = 1 },
@@ -146,7 +149,7 @@ Q.USUAL = 22
 -- The badge on a picture: a share of its width, between these; and how far to the side and up the corner is, of half the picture.
 Q.BADGE, Q.BADGE_LEAST, Q.BADGE_MOST, Q.CORNER_X, Q.CORNER_Y = 0.42, 9, 13, 0.66, 0.82
 -- Where each stands. has: { sign, mark, todo, count (how wide its words are), now, picture (how large one is; nil: none), over (how
--- far its dragon reaches past it), crowned (it's in a dragon), square (the picture is), k (pixels in a unit: then picture and bubble stand on whole ones), line (the middle of the row at the right; nil: its top is the plate's) }; high: the plate, from
+-- far its dragon reaches past it), crowned (it's in a dragon), square (the picture is), small (its sign is a crest: never as large as a dragon), clear (how far past the bars somebody else's icon reaches at the left: Flow's own stand beyond it), k (pixels in a unit: then picture and bubble stand on whole ones), line (the middle of the row at the right; nil: its top is the plate's) }; high: the plate, from
 -- the top of the name to the foot of the last bar; named: the level stands in the name; low: one row under the plate.
 -- -> out: [what] = { x, y (the middle, from the foot of the bars at the plate's side: todo, count and now at its right side, the
 -- rest at its left; low: from the row's left end), size } or false; out.badge: "mark" or "now", on the picture, from the left like
@@ -158,6 +161,7 @@ local function put(out, what, x, y, size)
     p.x, p.y, p.size = x, y, size
     out[what] = p
 end
+local LEFT = { "level", "sign", "picture", "mark" }
 function Q.Plan(has, high, named, low, out)
     out = out or {}
     local u = math.max(0.9, math.min(1.3, high / Q.USUAL))
@@ -222,7 +226,7 @@ function Q.Plan(has, high, named, low, out)
     elseif not named then put(out, "level", -lw / 2, 0.45 * lh, lh) end
     if has.sign and not side then
         -- (A dragon has to look like one: never smaller than this, and as large as there's room for over the level.)
-        local size = math.max(Q.LEVEL_W * u, math.min(1.5 * Q.LEVEL_W * u, high - lh))
+        local size = has.small and Q.LEVEL_W * u or math.max(Q.LEVEL_W * u, math.min(1.5 * Q.LEVEL_W * u, high - lh))
         x = math.max(x, size)                                      -- (never over the bars)
         put(out, "sign", -x / 2, (named and 0 or lh) + size / 2, size)
     end
@@ -232,6 +236,12 @@ function Q.Plan(has, high, named, low, out)
         x = x + (x > 0 and gap or 0)
         put(out, "mark", -(x + size / 2), size / 2, size)
         x = x + size
+    end
+    local clear = has.clear or 0
+    if clear > 0 then
+        for _, what in ipairs(LEFT) do if out[what] then out[what].x = out[what].x - clear end end
+        if out.badge == "now" then out.now.x = out.now.x - clear end
+        x = x + clear
     end
     out.wide = x
     -- At the right: one line, the sign always first, so that it never moves for what comes behind it.
@@ -485,7 +495,7 @@ end
 -- s: { level, mine (your level), class, friend (not one you fight), range (nil: asked), mark (1 to 8, may be hidden; nil:
 -- none), todo ({ kind, label, icon }: what to do with it, or nil), now ("route" or "follow": for your step; "next": one of the steps after it, smaller and fainter), framed (its picture's
 -- frame says its kind), picture (how large its picture is, nil: none shows; whoever draws it puts it at q.plan.picture), over (how
--- far that frame reaches past it), k (how many pixels a unit is; nil: 1), square (it's a square one), edge (that ring or line, p.edge: it takes the level's colour) }.
+-- far that frame reaches past it), k (how many pixels a unit is; nil: 1), square (it's a square one), clear (as Q.Plan has it), edge (that ring or line, p.edge: it takes the level's colour) }.
 -- -> false when the mark can't be drawn by Flow.
 function Q.Put(q, s)
     local hidden = Q.Hidden(s.mark)
@@ -495,7 +505,7 @@ function Q.Put(q, s)
     if s.edge then s.edge:SetVertexColor(Q.Color(tone)) end         -- (also when nothing else changed: the picture may be new)
     local todo, named = s.todo, q.look == "name"
     local sig = table.concat({ text, key or "-", tone, tostring(index), todo and todo.kind or "-", todo and todo.label or "-", todo and tostring(todo.icon) or "-",
-        s.now or "-", s.k or "-", q.high, q.look, q.low and "low" or "-", q.line or "-", s.picture or "-", s.picture and s.over or "-", s.framed and "framed" or "-", s.square and "square" or "-" }, "|")
+        s.now or "-", s.k or "-", q.high, q.look, q.low and "low" or "-", q.line or "-", s.picture or "-", s.picture and s.over or "-", s.framed and "framed" or "-", s.square and "square" or "-", s.clear or "-" }, "|")
     if not hidden and q.sig == sig then return true end
     q.sig = not hidden and sig or nil
     q.text, q.tone, q.class, q.key, q.index = text, tone, s.class, key, index
@@ -507,6 +517,7 @@ function Q.Put(q, s)
     has.sign, has.mark, has.todo, has.now = key ~= nil, hidden or index ~= nil, todo and true or false, s.now and true or false
     has.count = label ~= "" and Q.Wide(label, letters) or 0
     has.picture, has.over, has.line, has.crowned, has.square, has.k = s.picture or nil, s.over, q.line or nil, s.framed and true or false, s.square or false, s.k
+    has.small, has.clear = key and Q.PICTURES[key].small or false, s.clear
     Q.Plan(has, q.high, named, q.low, P)
     q.room, q.wide, q.far = P.room, P.wide, P.far
 
@@ -736,7 +747,7 @@ end
 
 function Q.Lines()
     local st, missing = Q.stats, {}
-    for _, key in ipairs({ "dragon", "silver", "star" }) do if not info(Q.PICTURES[key].atlas) then missing[#missing + 1] = key end end
+    for _, key in ipairs({ "dragon", "silver", "star", "horde", "alliance" }) do if not info(Q.PICTURES[key].atlas) then missing[#missing + 1] = key end end
     if not info(Q.SKULL) then missing[#missing + 1] = "skull" end
     for _, key in ipairs({ "elite", "worldboss", "rare" }) do if not info(Q.RINGS[key].atlas) then missing[#missing + 1] = "the frame for " .. key end end
     return {

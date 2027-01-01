@@ -4,7 +4,8 @@
 -- combo, and then if they start casting, I think it should be 2 pixels tall." One plate, top to bottom:
 --
 --   the name's line     the name, and its health in numbers at the right end
---   the cast line       only while it casts: the spell takes the name's place, with its seconds right behind it
+--   the cast bar        only while it casts: the spell and its seconds in it, at any size, so a cast is seen across a pull. (A low slim unit frame
+--                       has a thin line instead, and the spell takes the name's place.)
 --   health              with a thin light line where your finishing blow starts to work (S.Notch)
 --   threat              the threat bar's own picture (PlateThreatBar.lua), without its edge; your target's share stands
 --                       outside the plate at its right, so it takes no height
@@ -18,7 +19,10 @@
 --
 -- NUMBERS (26.53.101). Each has one place, so the eye learns it, and a column of its own as wide as its longest, so the name
 -- never moves as digits change (and nothing has to measure a text the game hides). (26.53.153) The health keeps its place while
--- the mob casts too: "they can't tell if they cross the threshold". Where room is short the spell's name is cut, never a number.
+-- the mob casts too: "they can't tell if they cross the threshold".
+--
+-- THE NAME COMES FIRST. It was squeezed to "..." by the numbers beside it. Where there isn't room for both, less of the numbers stands there (S.ForName): without
+-- the total, without the percent, the percent alone if you ticked it, then none. Only then is the name cut, and never under four letters.
 --
 -- WORDS IN THE BARS (26.53.223; the big size of 26.53.153 before): S.Mode() says where they stand. "above": thin bars, all words over
 -- them, as described here. "numbers", Flow's first choice: the level and name above, the health, the spell with its seconds and "Threat 82%"
@@ -114,7 +118,8 @@ S.NUMBERS = {
 -- (26.53.156) How health is written, for whoever Numbers says: "Sometimes you need to see the percent, sometimes you need to see the
 -- health." (26.53.223) One list for nameplates and unit frames (Frames/Choices.lua); since 26.53.237 three ticks.
 S.WRITTEN = BP.MIXES
-S.CAST, S.GAP, S.NAME, S.FONT = 2, BP.GAP, 10, 9     -- the cast line, between two lines, the name's line and its letters
+S.CAST, S.GAP, S.NAME, S.FONT = 2, BP.GAP, 10, 9     -- a low unit frame's cast line, between two lines, the name's line and its letters
+S.BAR = S.FONT + 1                               -- the cast bar over thin bars: the spell stands in it
 S.BESIDE, S.PAST = 2, 4                          -- between the plate and what stands at its left, and at its right
 S.SMALL = 8                                      -- the letters of the others' health
 S.INSET = 3                                      -- a word in a bar, from the bar's end (and where they are high enough for words)
@@ -147,6 +152,9 @@ function S.Level() return S.Of(S.LEVELS, cfg().level or S.Mode() ~= "above" and 
 function S.Gap() return S.Of(S.GAPS, cfg().gap).key end
 -- (Not chosen: one pixel. "Without borders it isn't clear where one stops and starts.")
 function S.Line() return S.Of(BP.LINES, cfg().line or "1").key end
+-- The crest of a player's side. (Not chosen: there.)
+S.CREST_TIP = "A small crest of the Horde or the Alliance at the left of a player's nameplate. None where the game shows its own flag there."
+function S.Crest() return cfg().crest ~= false end
 function S.Look() return S.Of(S.LOOKS, cfg().combo).key end
 function S.Numbers()
     local v = cfg().numbers
@@ -186,7 +194,7 @@ function S.Lay(size, k, has, out, between, edge)
     local one = S.Px(S.GAP, k)
     local gap = BP.Gap(between, k, edge)
     out.health = S.Px(size.health, k)
-    out.threat, out.combo, out.cast = S.Px(size.threat, k), has.dots and PC.HEIGHT or S.Px(size.combo, k), S.Px(size.cast or S.CAST, k)
+    out.threat, out.combo, out.cast = S.Px(size.threat, k), has.dots and PC.HEIGHT or S.Px(size.combo, k), S.Px(size.cast or has.power and S.CAST or S.BAR, k)
     out.bars = BP.Stack(out, gap, "health", true, "threat", has.threat, "combo", has.combo and not has.dots)   -- (the dots aren't a bar)
     if has.dots then out.comboY = out.bars + edge + 2 * one end
     out.under = has.combo and out.comboY + out.combo or out.bars
@@ -219,6 +227,24 @@ S.SHARE = { numbers = 1, above = 0.7, all = 0.5 }
 function S.Fitting(what, wide, mode, size, others)
     if others and mode == "above" and (what == "full" or what == "health") then what = BP.LESS[what] end
     return BP.Shorter(what, wide * S.SHARE[mode], function(w) return S.Needs(w, size) end)
+end
+-- Pure: what of its numbers leaves the name its room. what: as S.Fitting has it; percent: you ticked that; need: how wide the name is (nil: the game hides it); room:
+-- what the two have together; width(what): how wide that is, with what's between. -> less of them, or "": none
+function S.ForName(what, percent, need, room, width)
+    while need and what ~= "" and need > room - width(what) do
+        what = BP.LESS[what] or what ~= "percent" and percent and "percent" or ""
+    end
+    return what
+end
+S.LETTERS_LEAST = 4
+-- Its first letters, and what says that there are more.
+function S.Least(name)
+    local out, n = "", 0
+    for c in name:gmatch("[%z\1-\127\194-\244][\128-\191]*") do
+        if n == S.LETTERS_LEAST then return out .. "..." end
+        out, n = out .. c, n + 1
+    end
+    return out
 end
 -- The word before a share: whose it is. (On you already: how near the tank is to having it back.)
 S.WHOSE = { hold = "Closest", onyou = "Tank" }
@@ -351,12 +377,13 @@ function S.New(parent, up, opts)
     f.notch = BP.NewNotch(f.health)
     f.cast = ns.ui.Bar(f, { area = "plates" })
     f.cast:SetFrameLevel(f:GetFrameLevel() + 1)
-    BP.Track(f.cast)
+    local ground = BP.Track(f.cast)
+    if not opts.power then f.cast.ground = ground; ground:SetColorTexture(1, 1, 1, 1) end     -- (a dark shade of the cast's own colour)
     f.cast:Hide()
     f.has, f.lay, f.wide, f.what = {}, { edge = 0 }, S.WIDTH, ""
     f.casts = false
     f.reach, f.room, f.low, f.framed, f.size, f.sized, f.words, f.all, f.notchAt, f.own = 0, 0, false, false, false, false, false, false, false, false
-    f.font, f.worded = S.FONT, false
+    f.font, f.worded, f.barred = S.FONT, false, false
     f.past = 0
     f.who, f.ally, f.only, f.bare, f.inset, f.tint = false, false, false, false, 0, false
     f.ending, f.bright, f.power = opts.ending or false, opts.bright or false, false
@@ -383,6 +410,7 @@ S.IN_BAR = { health = 10, percent = 10, share = 8, spell = 9, secs = 9 }        
 local nameColor
 local function dress(f, d)
     local big, font = d.words, d.font or S.FONT
+    local barred = big or not f.has.power or false         -- (its cast has a bar with words in it)
     local function set(t, what, justify)
         local size = d.font or big and S.IN_BAR[what] or what == "percent" and S.SMALL or S.FONT
         ns.style.Letters(t, size); t:SetJustifyH(justify); t:SetHeight(d.line or S.NAME)
@@ -392,7 +420,8 @@ local function dress(f, d)
     set(f.nums.percent, "percent", "RIGHT")
     set(f.share, "share", big and "RIGHT" or "LEFT")
     set(f.spell, "spell", "LEFT")
-    set(f.right, "secs", big and "RIGHT" or "LEFT")
+    set(f.right, "secs", barred and "RIGHT" or "LEFT")
+    f.barred = barred
     f.words, f.all, f.font = big or false, d.all or false, font
     nameColor(f)
     local c = big and 1 or 0.66
@@ -482,7 +511,21 @@ local function placeWords(f)
         local mode = f.all and "all" or big and "numbers" or "above"
         what = S.Fitting(what, big and inBar or f.wide, mode, big and f.font or nil, not (f.target or f.ending))
     end
-    f.what, f.less = what, BP.Without(asked, what)
+    -- The level before the name, if that's where it goes.
+    local left = 0
+    if q.look == "name" and (q.text or "") ~= "" then
+        levelAt(f, f.all and S.INSET or 0, not f.all and y or nil)
+        left = (q.text == "skull" and 11 or Q.Wide(q.text, f.font)) + 2
+    end
+    local named, less = A.Safe(f.named), nil
+    if type(named) ~= "string" then named = nil end
+    if (f.all or not big) and not f.ending then
+        local size = big and f.font or nil
+        local was = what
+        what = S.ForName(what, BP.Mix(S.Written()).percent, named and Q.Wide(named, f.font) + 2, (f.all and inBar or f.wide) - left, function(w) return S.Column(w, size) + 2 end)
+        if what ~= was and BP.LESS[was] ~= what then less = what == "" and "a number beside this name" or "more than the percent" end
+    end
+    f.what, f.less = what, less or BP.Without(asked, what)
     local above = not big and (what == "percent" and f.nums.percent or what ~= "" and f.nums.health) or nil
     local wide = what == "percent" and f.short and "amount" or what
     local worded = big and S.Column("shareIn", f.font) <= inBar
@@ -492,20 +535,16 @@ local function placeWords(f)
     f.nums.percent:SetShown(what == "percent" or S.ENDS[what] ~= nil)
     f.share:SetShown(share)
     if f.shares ~= share then f.shares = share; placeRight(f) end
-    local over = casting and not big                            -- (the spell stands over the bar, in the name's place)
+    local over = casting and not f.barred                       -- (the spell stands over the bar, in the name's place)
     f.name:SetShown(not over)
     f.spell:SetShown(casting); f.right:SetShown(casting)
-    -- The level before the name, if that's where it goes.
-    local left = 0
-    if q.look == "name" and (q.text or "") ~= "" then
-        levelAt(f, f.all and S.INSET or 0, not f.all and y or nil)
-        left = (q.text == "skull" and 11 or Q.Wide(q.text, f.font)) + 2
-    end
     local room = f.wide - left
     if big then
         -- (Health at the right end, as over a thin bar: clear of the line for a finishing blow, and on what's empty first.)
-        local secs = S.Column("secsIn", f.font)
         BP.Into(f.nums.health, f.health, S.ENDS[what] and "LEFT" or "RIGHT", inBar, S.INSET); BP.Into(f.nums.percent, f.health, "RIGHT", inBar, S.INSET)
+    end
+    if f.barred then
+        local secs = S.Column("secsIn", f.font)
         BP.Into(f.spell, f.cast, "LEFT", math.max(8, inBar - secs - 2), S.INSET); BP.Into(f.right, f.cast, "RIGHT", secs, S.INSET)
     end
     if above then
@@ -527,15 +566,16 @@ local function placeWords(f)
         f.right:SetWidth(S.Column("secs"))
     end
     f.name:ClearAllPoints()
+    local least = named and Q.Wide(S.Least(named), f.font) or 20
     if f.all then
-        -- (What its number leaves: the name is cut, never that.)
+        -- (What its number leaves.)
         local number = what == "" and 0 or S.Column(wide, f.font) + 2
         f.name:SetPoint("LEFT", f.health, "LEFT", S.INSET + left, 0)
-        f.name:SetWidth(math.max(8, inBar - left - number))
+        f.name:SetWidth(math.max(least, inBar - left - number))
         return
     end
     f.name:SetPoint("BOTTOMLEFT", f, "TOPLEFT", left, y)
-    f.name:SetWidth(math.max(20, room))
+    f.name:SetWidth(math.max(least, room))
 end
 S.PlaceWords = placeWords
 
@@ -602,10 +642,10 @@ function S.Place(f)
     if other then
         f.sized, f.dressed = size, true
         dress(f, size)
-        if S.Casting(f) then S.CastColor(f, f.casts.locked); C.Form(f.casts, big and "%.1fs") end
+        if S.Casting(f) then S.CastColor(f, f.casts.locked); C.Form(f.casts, f.barred and "%.1fs") end
     end
     local L = S.Lay(size, k, f.has, f.lay, between, BP.Edge(S.LineOf(f), k))
-    if other and f.hung then f.hung(f) end                  -- (whoever hung it up: the big one wants room over it for its cast)
+    if f.hung and (other or f.hungAt ~= L.castY) then f.hungAt = L.castY; f.hung(f) end      -- (whoever hung it up keeps room over it for its cast)
     f:SetSize(f.wide, math.max(L.health, L.under))
     line(f, 0, L.health, f.health)
     line(f, L.castY, L.cast, f.cast)
@@ -708,7 +748,14 @@ end
 function S.Name(f, name)                                 -- (may be hidden: only ever handed on)
     f.named = name
     f.name:SetText(name)
-    if f.has.bare then placeWords(f) end
+    local now = A.Safe(name)
+    if f.has.bare then placeWords(f)
+    elseif f.namedAs ~= now and not f.has.power then             -- (the numbers beside it have what it leaves)
+        local was = f.what
+        placeWords(f)
+        if f.what ~= was and f.tell then f.tell(f) end
+    end
+    f.namedAs = now
 end
 -- Its level, kind and raid mark (Q.Put's table; kept, for a change of size). -> false: a mark Flow can't draw
 function S.Square(f, s)
@@ -920,13 +967,13 @@ end
 -------------------------------------------------------------------------------
 -- c: as C.Run has it (UI/CastLine.lua): { name, start, finish, channel, locked }, over() and after = fn(f), when it is.
 local function castColor(f, locked)
-    local text = not f.words and f.spell or nil            -- (in the bar it's white)
+    local text = not (f.words or f.barred) and f.spell or nil            -- (in the bar it's white)
     f.mixed = C.Color(f.cast, text, locked) or f.mixed
     if not text then C.Plain(f.spell); f.mixed = nil end
 end
 S.CastColor = castColor
 function S.Cast(f, c)
-    f.casts, c.text, c.form = c, f.right, f.words and "%.1fs" or nil
+    f.casts, c.text, c.form = c, f.right, (f.words or f.barred) and "%.1fs" or nil
     f.right:SetTextColor(0.95, 0.95, 0.95)
     f.spelling = c.name                 -- (may be hidden)
     f.spell:SetText(c.name)
@@ -938,6 +985,7 @@ function S.Cast(f, c)
     end
     C.Run(f.cast, c)
     if f.has.casting then placeWords(f) else set(f, "casting", true) end       -- (another spell: as wide as that one)
+    if f.front then f.front(f) end
 end
 function S.CastOver(f)
     if not f.casts then return end
@@ -945,6 +993,7 @@ function S.CastOver(f)
     f.casts = false
     if f.mixed then f.mixed = nil; C.Plain(f.spell) end
     set(f, "casting", false)
+    if f.front then f.front(f) end
 end
 function S.Casting(f) return f.casts and C.On(f.cast) or false end
 -- A cast as the game says it: one table for each drawing, filled again for the next. unitOf() -> whose.
@@ -991,6 +1040,10 @@ ns.style.OnChange(function()
     for f in pairs(S.all) do f.dressed = false end
     changed()
 end)
+function S.SetCrest(on)
+    ns.db.plateOwn.crest = on and true or false
+    changed()
+end
 -- what: a key of S.LISTS.
 function S.Choose(what, value)
     ns.db.plateOwn[what] = S.Of(S.LISTS[what], value).key

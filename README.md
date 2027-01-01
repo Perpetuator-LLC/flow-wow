@@ -24,6 +24,7 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **See who casts** (26.53.243, not checked in game yet): a casting enemy's nameplate comes forward with a bar for the spell and its seconds, amber when you can interrupt it; your target's lies over all. Names keep their room, and players have a small crest of their side.
 - **Nameplates that keep apart** (26.53.238, not checked in game yet): in a big pull the nameplates of enemies push each other away, each with the room it needs, and a thin black line round the bars shows where one ends. Both can be changed in Flow HUD, Nameplates.
 - **A dungeon's quests before its entrance** (26.53.236, not checked in game yet): with a dungeon run on your route Flow takes you to the quests you can pick up for it first, across the sea too, whatever you ticked or whichever mode is on, and never to the entrance from half-read quests right after a login. Hover the dungeon to see them: "Before you go: Rig Wars (Nogg, Orgrimmar)".
 - **Every gear set's icon, and only those you keep** (26.53.229, not checked in game yet): gear in your bags shows each ticked spec's set it's in, side by side at the top right. Untick a spec and its icon is gone at once, and so is the set if Flow built it for the tick. A set of your own stays in the game until you delete it.
