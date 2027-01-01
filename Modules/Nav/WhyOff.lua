@@ -34,11 +34,11 @@ WO.STAGES = {
 
 -- Pure: the words for one reason. off: { code, ... }; i: { sea = the continent's name, crossing = its crossing step's
 -- text (on the route), zone = its zone's name, after = the text of the step it waits for, afterWhy = that one's words,
--- place = why it has no place, words = N.awayWords, mode = what a route mode says of it } -> words, or nil for a code it doesn't know
+-- place = why it has no place, words = N.awayWords, mode = what a route mode says of it, prof = that's professions mode } -> words, or nil for a code it doesn't know
 function WO.Words(off, i)
     i = i or {}
     local c = type(off) == "table" and off.code or nil
-    if c == "stage" and off.stage == "custom" and i.mode then return i.mode end
+    if c == "stage" and i.mode and (off.stage == "custom" or i.prof) then return i.mode end
     if c == "stage" then return WO.STAGES[off.stage] or ("the cut \"" .. tostring(off.stage) .. "\" took it off") end
     if c == "sea" then
         local where = "it's in " .. (i.sea or "another continent")
@@ -139,6 +139,17 @@ function WO.Reason(goal)
     if N.planDirty or (ns.planJob and ns.planJob.Is("route")) then return { code = "new" } end
     return nil
 end
+-- (26.53.201) Was it professions mode that took this step off at that cut, and not a tick of yours or a custom route? A failed
+-- quest beside its giver said "its kind of step is unticked", with every tick on. -> words naming the mode, or nil
+function WO.ProfMode(stage, goal)
+    local PF, N = ns.profFocus, ns.nav
+    if not (stage == "kinds" or stage == "custom") or not PF.On() then return nil end
+    if stage == "kinds" then
+        local def = ns:Get("routeKind", goal.routeKind or N.StepKind(goal) or "")
+        if not def or def.group and not N:GroupOn(def.group) or PF.Kind(def) ~= false then return nil end
+    end
+    return (PF.Title():gsub("^Professions mode: (.+)$", "professions mode (%1)"):gsub("^P", "p")) .. " leaves it out"
+end
 -- -> words, code; nil, "none" when nothing said why; nil, nil when it's on the route
 function WO.Of(goal, depth)
     if goal.blockedBy then return goal.blockedBy, "held" end
@@ -149,7 +160,9 @@ function WO.Of(goal, depth)
     local i = { words = N.awayWords, place = goal.offWhy, zone = goal.awayZone, passing = goal.trainWhen == "passing", bank = goal.passing or goal.provider == "banker" }
     local D = ns.dungeons
     -- (26.52.85: a route mode cuts where a custom route would, RouteMode.lua. Its own words: "parked: ..." for a quest.)
-    local mode = r.stage == "custom" and ns.routeMode.On()
+    i.mode = r.code == "stage" and WO.ProfMode(r.stage, goal) or nil
+    i.prof = i.mode ~= nil
+    local mode = not i.mode and r.stage == "custom" and ns.routeMode.On()
     if mode then
         local id = tonumber(tostring(goal.key):match("^(%d+):"))
         i.mode = id and ns.routeMode.Ask("parked", id) or (tostring(mode.word) .. " leaves it out")

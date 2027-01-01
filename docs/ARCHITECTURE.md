@@ -1968,7 +1968,8 @@ quest came is checked (`EP.Check`) and kept for the diagnostics (`EP.Lines`, und
 not its hand-in, for `SQ.LEAD_SECS` (30 min: an escort can be lost without the game failing the quest). `over` names what you had put first by then: that gives way, a pick made since
 doesn't. `SQ.Asked` keeps its steps through every cut (`N.PickedIn`), and `SQ.Running` lifts the holds for level, elites and an escort's enemies. A new word for `by` has to be known in
 `B.HOLDS` (Beside), `RT.First` (RoundTrip), `RW.Theme` (RouteWatch: counted with "urgent", kept on purpose), `MK.BY_WORDS` (MarkTip) and `BR.Look`'s `held` (BetterRoute).
-**Failed:** `SQ.Mark` gives `<quest>:failed`, and `pickup:<quest>` once you've abandoned it, `urgentYards` (`SQ.AGAIN_YARDS`) for `SQ.AGAIN_SECS` after it was first seen failed.
+**Failed:** `SQ.Mark` gives `<quest>:failed`, and `pickup:<quest>` once you've abandoned it, `urgentYards` (`SQ.AGAIN_YARDS`) for `SQ.AGAIN_SECS` after it was first seen failed; later the failed step has `SQ.BESIDE_YARDS`, and abandoning it (`SQ.Gone`) starts the time afresh (26.53.201). In professions mode
+`SQ.Asked` keeps it only for a quest the mode teaches by (`PF.Teaches`). What that mode cuts is worded by `WO.ProfMode` (WhyOff.lua), for `WO.Of` and the hand-ins (`H.Now`).
 **What to use on whom:** an objective done with the quest's thing carries `goal.useOn = { item, who, words, have, need }` (Goals.lua); `SQ.UseWords` (pure) makes the row when the log's words name
 neither, unless `HowTo.lua` has the data's own instruction; `SQ.Order` takes an order only from the quest's own text (every creature named there, and the sentence of the first says so; English).
 **What an NPC offered** is in the trail of "--- auto accept" at every window (`AT.OfferLines`), with "NOT OFFERED" and the NPC's words for a `pickup:` step of theirs that wasn't there. Why a giver

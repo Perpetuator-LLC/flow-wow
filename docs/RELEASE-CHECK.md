@@ -27,7 +27,8 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.200; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.201; unchecked)
+- [ ] (26.53.201) With a quest failed some time ago (Triage), log in or walk up beside its giver. **See:** with no mode on, or professions mode on for First Aid, "Failed: abandon Triage and take it again" is first. With the mode on for Cooking only it isn't on the route, and after a `/reload` "off the route" in the diagnostics says "professions mode (Cooking) leaves it out". **(unchecked)**
 - [ ] (26.53.200) Take a quest that starts at once, with other steps nearer: First Aid's Triage (Doctor Gregory Victor in Hammerfall, Doctor Gustaf VanHowzen in Theramore), or any escort. **See:** within a second or two its own step is first and the arrow is on it, not the quest next door; it stays first until it's done. For Triage the step reads "Use Triage Bandage on the soldiers, critically injured first", and with Ctrl the order of all three. Put another step first: that one leads. **(unchecked)**
 - [ ] (26.53.200) In Triage, target a wounded soldier and click the bandage on the step's row in the Flow Tracker; then target another and press your Flow key. **See:** the bandage is cast on that soldier both times, without a second click to choose who. **(unchecked)**
 - [ ] (26.53.200) Let it fail, and stay near the doctor. **See:** "Failed: abandon Triage and take it again" is first, its tooltip "First, since you're still near Doctor Gregory Victor.", no bandage on its row. Abandon it: picking it up is first. Walk 200 yards off: your usual route. Flow abandons nothing. **(unchecked)**

@@ -1,5 +1,13 @@
 # Changelog
 
+## 26.53.201
+
+Not checked in game yet:
+
+- **A quest that failed yesterday comes first when you stand beside its giver.** Logging in next to the doctor with Triage failed, nothing said to take it again. Within 40 yards of its giver, "abandon it and take it again" is first however long ago it failed; once you've abandoned it, taking it again is first for a quarter of an hour.
+- In professions mode that goes for a quest that teaches a profession you're levelling. A mode for another profession leaves it out, as it does your other quests.
+- **What professions mode takes off your route says so.** The reason read "its kind of step is unticked" with every tick on; now it's "professions mode (Cooking) leaves it out". The same for a finished quest waiting to be handed in.
+
 ## 26.53.200
 
 Not checked in game yet:

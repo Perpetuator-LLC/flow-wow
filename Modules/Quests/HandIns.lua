@@ -100,6 +100,7 @@ end
 function H.Stand(i)
     if i.onRoute then return "route" end
     if i.off then
+        if i.mode then return "you", i.mode end   -- (26.53.201: professions mode took it off, no tick of yours)
         local s = H.STAGES[i.off.stage] or H.STAGES.held
         local why = i.off.goal and i.off.goal.blockedBy
         if s == H.STAGES.held and type(why) == "string" then return s.state, (why:gsub("%.%s*$", "")) end
@@ -163,9 +164,10 @@ function H.Now(id, planned, cont, myCont, had)
         end
         local cut = ns.whyOff.cut[done]
         if cut and cut.stage == "zones" then return "you", ns.whyOff.STAGES.zones end
-        if cut then return H.Stand({ off = cut }) end
+        if cut then return H.Stand({ off = cut, mode = ns.whyOff.ProfMode(cut.stage, cut.goal) }) end
     end
     local i = { off = H.off[done] or H.off[wp], onRoute = planned[done] or planned[wp], read = #goals > 0 or #(N and N.blockedGoals or {}) > 0 }
+    i.mode = i.off and ns.whyOff.ProfMode(i.off.stage, i.off.goal) or nil
     for _, g in ipairs(goals) do if g.key == done or g.key == wp then i.routed = true break end end
     if not (i.off or i.routed or i.onRoute) then
         -- (Finished since the last gathering: its step is still held as unfinished.)

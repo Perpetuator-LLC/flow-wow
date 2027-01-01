@@ -11,7 +11,9 @@
 --                  earlier; not before a step you put first since, nor one you skipped. For SQ.LEAD_SECS at most: an
 --                  escort can be lost without the game marking the quest failed, and that mustn't lead for ever.
 --   SQ.Mark        failed a short while ago and its giver near: that step is urgent (goal.urgentYards), and so is taking it
---                  again once you've abandoned it. Further off, or later, it has its usual place. Flow abandons nothing.
+--                  again once you've abandoned it. Later only right beside them (26.53.201: logged in 18 yards from the doctor
+--                  the next morning). Else it has its usual place. Flow abandons nothing.
+--                  In professions mode for another profession it's off the route, as the mode's other quests are.
 --   SQ.UseWords    what to use on whom, where the quest log's own words tell neither: "Use Triage Bandage on the soldiers,
 --                  critically injured first". The order only where the quest's text gives one. For any quest done with a
 --                  thing it gives you, one that starts at once or not.
@@ -27,6 +29,7 @@ SQ.BY = "started"        -- N:Options' word for it (RouteWatch.lua, MarkTip.lua,
 SQ.LEAD_SECS = 1800      -- seconds since you took it that it may lead
 SQ.AGAIN_SECS = 900      -- seconds since it failed that taking it again is urgent
 SQ.AGAIN_YARDS = 150     -- and how near its giver has to be
+SQ.BESIDE_YARDS = 40     -- how near when it failed longer ago
 SQ.ROW_MAX = 72          -- letters the line may have, without the quest's name
 
 ns:PerCharacter("nav.started")
@@ -64,8 +67,14 @@ ns:On("QUEST_ACCEPTED", function(a, b)
     local title = C_QuestLog and C_QuestLog.GetTitleForQuestID and ns.api.Safe(C_QuestLog.GetTitleForQuestID(id)) or nil
     SQ.Took(id, (ns.startsNow.Kind(id, title)))
 end)
+-- It left your log. dropped: not handed in; a failed one is to be taken again now, however long ago it failed.
+function SQ.Gone(id, dropped, now)
+    local s = state()
+    s.taken[id] = nil
+    if s.failed[id] then s.failed[id] = dropped and (now or time()) or nil end
+end
 for _, ev in ipairs({ "QUEST_REMOVED", "QUEST_TURNED_IN" }) do
-    ns:On(ev, function(id) if id then state().taken[id] = nil end end)
+    ns:On(ev, function(id) if id then SQ.Gone(id, ev == "QUEST_REMOVED") end end)
 end
 
 -- Did it begin a short while ago? (Its steps aren't held for your level or for elites, and no cut takes them.)
@@ -125,27 +134,31 @@ end
 -- As the steps are gathered (Nav.lua N:Collect): the one to take it again is urgent for a while.
 function SQ.Mark(steps, now)
     now = now or time()
-    local failed = state().failed
+    local failed, there = state().failed, {}
     for _, g in ipairs(steps) do
         local key = tostring(g.key or "")
         local id = g.failed and tonumber(key:match("^(%d+):failed$"))
-        if id then failed[id] = failed[id] or now end
+        if id then failed[id] = failed[id] or now; there[id] = true end
         id = id or tonumber(key:match("^pickup:(%d+)$"))
         if id and failed[id] and now - failed[id] <= SQ.AGAIN_SECS then
             g.urgentYards, g.again = SQ.AGAIN_YARDS, true
+        elseif g.failed and there[id] then
+            g.urgentYards, g.again = SQ.BESIDE_YARDS, nil
         elseif g.again then
             g.urgentYards, g.again = nil, nil
         end
     end
     -- (Long over, whether it was taken again or not.)
-    for id, t in pairs(failed) do if now - t > 7 * 86400 then failed[id] = nil end end
+    for id, t in pairs(failed) do if not there[id] and now - t > 7 * 86400 then failed[id] = nil end end
 end
 -- The steps no cut takes off: a quest's that has begun, and one to take again right now. { [key] = 1 }, or nil
 function SQ.Asked(steps)
     local taken, keys = state().taken, nil
+    local PF = ns.profFocus
     for _, g in ipairs(steps) do
         local id = next(taken) and SQ.QuestOf(g.key)
-        if id and SQ.Running(id) or g.again and g.failed then keys = keys or {}; keys[g.key] = 1 end
+        local again = g.again and g.failed and (not PF.On() or PF.Teaches(ns.focus.QuestOf(g.key)))
+        if id and SQ.Running(id) or again then keys = keys or {}; keys[g.key] = 1 end
     end
     return keys
 end
@@ -163,9 +176,9 @@ local function yardsTo(g)
 end
 -- Why it comes first, without Ctrl (StepTip.lua).
 function SQ.Now(g)
-    if g.again then
+    if g.again or g.failed and g.urgentYards then
         local d = yardsTo(g)
-        if not d or d > SQ.AGAIN_YARDS then return nil end
+        if not d or d > g.urgentYards then return nil end
         local who = g.npcs and g.npcs[1] or "whoever gives it"
         return g.failed and ("First, since you're still near " .. who .. ".") or ("It failed: take it again while you're near " .. who .. ".")
     end

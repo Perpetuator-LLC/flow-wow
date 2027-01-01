@@ -153,7 +153,11 @@ ns:Register("test", "started quest: failed, its giver near: taking it again come
         steps(SQ.AGAIN_YARDS + 50)
         t:eq(route():match("^%S+"), NEAR, "far from its giver: its usual place")
         g = steps(94, now - SQ.AGAIN_SECS - 5)
-        t:ok(route():match("^%S+") == NEAR and g.urgentYards == nil, "long ago: its usual place")
+        t:eq(route():match("^%S+"), NEAR, "long ago, 94 yards off: its usual place")
+        steps(18, now - 9 * 3600)
+        t:eq(route():match("^%S+"), HURT .. ":failed", "the next morning, right beside its giver: first again")
+        SQ.Gone(HURT, true, now)
+        t:eq(SQ.State().failed[HURT], now, "abandoned then: taking it again counts from now")
         -- Abandoned by you: taking it again has the same place; taken, it's over.
         SQ.State().failed = { [HURT] = now }
         local again, other = step("pickup:" .. HURT, 94), step("pickup:900699", 20)
@@ -161,6 +165,30 @@ ns:Register("test", "started quest: failed, its giver near: taking it again come
         t:ok(again.urgentYards == SQ.AGAIN_YARDS and other.urgentYards == nil, "abandoned: the one to pick it up again, no other")
         take(HURT)
         t:eq(SQ.State().failed[HURT], nil, "taken again: begun afresh")
+    end)
+end)
+
+ns:Register("test", "started quest: in professions mode a failed quest stays only when it teaches what you level, and the reason names the mode", function(t)
+    choices(function()
+        local N, SQ, PF, WO = ns.nav, ns.startedQuest, ns.profFocus, ns.whyOff
+        local failed = step(HURT .. ":failed", 18, { failed = true })
+        SQ.Mark({ failed })
+        t:ok((SQ.Asked({ failed }) or {})[failed.key], "no mode: no cut takes it")
+        local kind
+        for key, def in ns:Each("routeKind") do if PF.KindOf(def) == false and not (def.get or def.group and not N:GroupOn(def.group)) then kind = key end end
+        failed.routeKind = kind
+        t:eq(WO.ProfMode("kinds", failed), nil, "no mode: the tick is the reason")
+        with(PF, "On", function() return true end, function() with(PF, "Title", function() return "Professions mode: Cooking" end, function()
+            with(PF, "Teaches", function() return false end, function() t:eq(SQ.Asked({ failed }), nil, "another profession's mode: off the route") end)
+            with(PF, "Teaches", function(id) return id == HURT end, function() t:ok((SQ.Asked({ failed }) or {})[failed.key], "the one it teaches: it stays") end)
+            t:eq(WO.ProfMode("kinds", failed), "professions mode (Cooking) leaves it out", "the mode is named")
+            t:eq(WO.ProfMode("zones", failed), nil, "not for another cut")
+            with(WO, "cut", { [failed.key] = { goal = failed, stage = "kinds" } }, function() with(N, "plan", {}, function()
+                t:eq((WO.Of(failed)), "professions mode (Cooking) leaves it out", "and that's what's said")
+            end) end)
+        end) end)
+        local _, why = ns.handIns.Stand({ off = { stage = "kinds", goal = failed }, mode = "professions mode (Cooking) leaves it out" })
+        t:eq(why, "professions mode (Cooking) leaves it out", "a hand-in the same")
     end)
 end)
 
