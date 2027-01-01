@@ -49,16 +49,18 @@ ns:Register("test", "half loaded: this Flow's own two files say the version of i
 end)
 
 ns:Register("test", "half loaded: no self-tests, and the run that was kept stays as it was", function(t)
-    local R, run, said, printed, kept = ns.testRun, { version = "x", done = {} }, {}, nil, nil
+    local R, run, said, printed, kept, told = ns.testRun, { version = "x", done = {} }, {}, nil, nil, {}
     local began = 0
     with(ns.db.tests, "run", run, function() with(R, "Open", function() began = began + 1 end, function() with(R, "Keeper", function() began = began + 1 end, function()
         with(ns, "Print", function(_, l) said[#said + 1] = l end, function() with(H, "why", HALF, function()
             t:runs("/flow test", R.Typed, "")
-            t:eq(R.AtLogout(0), "half", "at a reload: none")
+            -- (26.53.242) Its line stood in the player's diagnostics as if their Flow were half loaded.
+            with(R, "Say", function(l) told[#told + 1] = l end, function() t:eq(R.AtLogout(0), "half", "at a reload: none") end)
             printed = R.Top()
             kept = ns.db.tests.run == run
         end) end)
     end) end) end)
+    t:ok(#told == 1 and told[1]:find(HALF, 1, true) ~= nil, "and the diagnostics say why: " .. tostring(told[1]))
     t:ok(began == 0 and kept and run.version == "x", "nothing was run, or begun anew")
     t:ok(#said == 1 and said[1]:find("loaded half of two versions: " .. HALF, 1, true) and said[1]:find(H.SAY, 1, true), "/flow test says why: " .. tostring(said[1]))
     t:ok(printed:find(HALF, 1, true) ~= nil and R.Top():find(HALF, 1, true) == nil, "so do the diagnostics, and only then")

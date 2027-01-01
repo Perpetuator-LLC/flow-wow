@@ -258,7 +258,9 @@ ns:Register("test", "ui: cards of choices: each row in its own, two columns, a c
     t:ok(v == "b" and on and L:Find("one", "b"):GetChecked() and L:Find("tick"):GetChecked(), "a click works as on any line")
     rows[4] = row("three", "more")
     draw()
-    t:ok(L.grounds.n == 3 and L.grounds[3]:GetLeft() == b:GetLeft() and math.abs(b:GetBottom() - L.grounds[3]:GetTop() - K.gap) < 0.01, "one more: under the others of its column, and nobody changes sides")
+    t:eq(L.grounds.n, 3, "one more")
+    t:near(L.grounds[3]:GetLeft(), b:GetLeft(), 0.01, "in the same column: nobody changes sides")
+    t:near(b:GetBottom() - L.grounds[3]:GetTop(), K.gap, 0.01, "under the others of it")
     rows = { rows[1] }
     draw()
     t:ok(a:IsShown() and not b:IsShown() and not L.grounds[3]:IsShown() and not L.heads[2]:IsShown(), "a card that's gone is away, its heading too")

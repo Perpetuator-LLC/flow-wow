@@ -258,12 +258,17 @@ ns:Register("test", "dungeon first: an entrance that led with quests still to ge
     end)
 end)
 
--- A load of its own: `since` seconds after it. set: what's been read by then.
+-- A load of its own: `since` seconds after it. set: what's been read by then; total: what the game says is in the log (none: as many as Flow has).
 local function load(since, set, fn)
     local RR, Q, D, N = ns.routeReady, ns.quests, ns.dungeons, ns.nav
     withAll({
         { RR, "world", GetTime() - since }, { RR, "readAt", nil }, { RR, "over", nil }, { RR, "missing", nil }, { RR, "sawLog", nil },
         { RR, "runsOver", nil }, { RR, "toldRuns", nil }, { RR, "notes", {} }, { RR, "answers", {} },
+        { RR, "Total", function()
+            local n = 0
+            for _ in pairs(set.log or {}) do n = n + 1 end
+            return set.total or n
+        end },
         { Q, "Source", function() return set.data and {} or nil end }, { ns.firstWay, "QuestieInstalled", function() return true end },
         { Q, "LogIds", function() return set.log or {} end }, { Q, "CompletedIds", function() return set.done or {} end },
         { D, "PreparedKeys", function() return set.runs or {} end }, { D, "RunsFrom", function() return set.from end }, { D, "dirty", D.dirty },
@@ -297,7 +302,9 @@ ns:Register("test", "route ready: no route from half the steps, and a run's step
         t:eq(RR.Half(), "log", "your log is late")
         t:ok(not RR.RunsRead(), "the run has no step yet")
         t:eq(RR.EmptyText(), RR.GETTING, "the tracker says it's getting the route ready, not that there's nothing")
-        RR.sawLog, set.log, set.done = true, { [900150] = true }, { [900151] = true }
+        RR.sawLog, set.log, set.done, set.total = true, { [900150] = true }, { [900151] = true }, 20
+        t:eq(RR.Half(), "log", "the game says 20 quests, and Flow has one: late still")
+        set.total = nil
         t:eq(RR.Half(), "steps", "read: the steps gathered before that don't count")
         t:ok(set.asked == 1 and ns.dungeons.dirty == true, "so they're gathered, and the runs worked out, again")
         set.from = GetTime() - 60

@@ -486,7 +486,7 @@ function R.Say(line) print(line) end
 function R.AtLogout(since)
     -- (As by hand: tests open windows and set the key, which the game doesn't allow in a fight.)
     -- (26.53.54: nor with a group in a dungeon: they're waiting for you.)
-    if ns.halfLoad.On() then print("tests: not run, " .. ns.halfLoad.Line()) return "half" end   -- (26.53.233: they'd fail for that alone)
+    if ns.halfLoad.On() then R.Say("tests: not run, " .. ns.halfLoad.Line()) return "half" end   -- (26.53.233: they'd fail for that alone)
     local short = ns.reloadTime.Short()
     if short then print("tests: not run, you left " .. short .. ": at your next reload. " .. R.Top()) return end
     if R.Gone() then print("tests: not run, " .. R.GONE .. ": at your next reload. " .. R.Top()) return "gone" end

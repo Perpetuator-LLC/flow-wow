@@ -31,7 +31,8 @@ function RR.Missing(o)
     if not o.done and (o.level or 1) > 5 then return "done" end
     return nil
 end
-local function total()
+-- How many quests the game says are in your log; nil: it doesn't say. (26.53.242: the self-tests say a number of their own.)
+function RR.Total()
     local C = C_QuestLog
     if not (C and C.GetNumQuestLogEntries) then return nil end
     local ok, _, n = pcall(C.GetNumQuestLogEntries)
@@ -41,7 +42,7 @@ end
 local function facts()
     local Q, held = ns.quests, 0
     for _ in pairs(Q:LogIds()) do held = held + 1 end
-    return { since = GetTime() - RR.world, data = Q:Source() ~= nil or not ns.firstWay.QuestieInstalled(), total = total(), held = held,
+    return { since = GetTime() - RR.world, data = Q:Source() ~= nil or not ns.firstWay.QuestieInstalled(), total = RR.Total(), held = held,
              sawLog = RR.sawLog, done = next(Q:CompletedIds()) ~= nil, level = UnitLevel("player") }
 end
 

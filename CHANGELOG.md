@@ -1,5 +1,10 @@
 # Changelog
 
+## 26.53.242
+
+- A self-test failed for everybody with more than one quest in their log ("route ready: no route from half the steps"): it counted your own quests. It brings its own now. The route was right.
+- The diagnostics no longer say "loaded half of two versions: toc 1.1.1" after the self-tests: that was a self-test's own line, and your Flow was whole.
+
 ## 26.53.241
 
 From playing 26.53.239 with the unit frames. Not checked in game yet:
