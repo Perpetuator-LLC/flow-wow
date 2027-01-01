@@ -1073,6 +1073,9 @@ yet: [UI.md](UI.md). A new shared part goes in `Modules/UI/`; `tools/lint.ps1` c
 - `ns.problems.Note(kind, where, text)` (`Modules/Problems.lua`): what went wrong, kept once with a
   count (`ns.db.diag.problems`), in the diagnostics and `/flow problems`; shared as `E^problem`
   records scrubbed by `ns.problems.Safe`. Feed it from any check that finds trouble by itself.
+  (26.53.159) An error that ends a job of `ns.perf.Spread` goes there by itself (`ns.problems.Job(name, err, co)`), whatever the job's `done` does with it: don't note it again in there. A runner with a coroutine
+  of its own calls `Job` too; a test whose made-up job fails stands in for it.
+- The one pass over the quest data's people (`S.ReadNPCs`, `Modules/Nav/Services.lua`) keeps them in `S.NewFound()`, a list for each of `S.KINDS`; a flag of `S.FlagsFrom` with no list (the trainers') is passed over, and one who can't be read is counted (`S.said`, "--- places: the quest data").
   (26.53.29) Blocked frames whose names differ only in their numbers, with the same call and words, are one entry (`P.Family`: `StanceButton#:SetShown()`;
   `e.lo`, `e.hi` the numbers seen, `where` "StanceButton1 to 10:SetShown()"); `P.Fold` does it for rows saved before.
   (0.35.938) A Lua error's record keeps the lines of Flow's files it was called through (`e.chain`, "called

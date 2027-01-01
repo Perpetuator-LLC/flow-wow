@@ -30,9 +30,16 @@ function S.FlagsFrom(enum)
 end
 local FLAG = S.FlagsFrom(nil)
 local band = bit and bit.band
-local found = { vendor = {}, repair = {}, flight = {}, inn = {}, bank = {}, auction = {} }   -- { { name, spawns, faction } }
-local scan                                         -- nil, "running", "done"
 S.KINDS = { "repair", "vendor", "flight", "inn", "bank", "auction", "mail" }
+-- An empty list for each kind that's kept by its flag: all but a mailbox, which is nobody. (A trainer has a flag too, and no
+-- list: trainers go by their title.)
+function S.NewFound()
+    local out = {}
+    for _, kind in ipairs(S.KINDS) do if kind ~= "mail" then out[kind] = {} end end
+    return out
+end
+local found = S.NewFound()                         -- { [kind] = { { name, spawns, faction } } }
+local scan                                         -- nil, "running", "done"
 local trainers = {}   -- [profession or "class:DRUID"] = { names }, from NPC titles
 
 -- An NPC's title as a trainer key: "Cooking Trainer" -> "Cooking", "Druid
@@ -52,33 +59,49 @@ end
 -- Trainer names Questie gives that title (after the background pass).
 function S:TrainerNames(key) return trainers[key] or {} end
 
--- Everyone in the quest data once: who offers a service is kept. o: { get(id) -> npc, flags, found = { [kind] = { npc } },
--- trainers = { [key] = { name } }, remember(npc, id), offer(id, npc), band (the tests') }; rest(): called after each (26.53.145: it stopped
--- after 300 of them, whatever those took).
-function S.ReadNPCs(ids, o, rest)
-    local both = o.band or band
-    for id in pairs(ids) do
-        local npc = o.get(id)
-        local flags = npc and tonumber(npc.npcFlags)
-        if flags and npc.spawns and npc.name then
-            for kind, bitv in pairs(o.flags) do
-                if both(flags, bitv) ~= 0 then
-                    local list = o.found[kind]
-                    list[#list + 1] = { name = npc.name, spawns = npc.spawns, faction = npc.friendlyToFaction }
-                end
+-- One of them. (26.53.159) A flag nothing is kept by is passed over: since 26.53.17 the trainers' flag had no list here, and the
+-- first trainer ended the pass (tried on the real data out of the game: 85 of 15679 people read).
+local function readOne(id, o)
+    local both, npc = o.band or band, o.get(id)
+    if not npc then return end
+    local placed = type(npc.spawns) == "table"
+    local flags = tonumber(npc.npcFlags)
+    if flags and placed and npc.name then
+        for kind, bitv in pairs(o.flags) do
+            local list = o.found[kind]
+            if list and both(flags, bitv) ~= 0 then
+                list[#list + 1] = { name = npc.name, spawns = npc.spawns, faction = npc.friendlyToFaction }
             end
         end
-        -- Trainers by their title ("Cooking Trainer", "Druid Trainer"):
-        -- WoW: Forever adds its own (Pyall Silentstride, Bloodhoof's cook).
-        local key = npc and npc.spawns and npc.name and S.TrainerKey(npc.subName)
-        if key then
-            o.trainers[key] = o.trainers[key] or {}
-            table.insert(o.trainers[key], npc.name)
-            o.remember(npc, id)
+    end
+    -- Trainers by their title ("Cooking Trainer", "Druid Trainer"):
+    -- WoW: Forever adds its own (Pyall Silentstride, Bloodhoof's cook).
+    local key = placed and npc.name and S.TrainerKey(npc.subName)
+    if key then
+        o.trainers[key] = o.trainers[key] or {}
+        table.insert(o.trainers[key], npc.name)
+        o.remember(npc, id)
+    end
+    if placed then o.offer(id, npc) end
+end
+-- Everyone in the quest data once: who offers a service is kept. o: { get(id) -> npc, flags, found = S.NewFound(),
+-- trainers = { [key] = { name } }, remember(npc, id), offer(id, npc), band (the tests'), said = { read, odd, err, id } (how far it
+-- is, for the diagnostics) }; rest(): called after each (26.53.145: it stopped after 300 of them, whatever those took).
+-- (26.53.159) One that can't be read is counted and passed over, never the end for all after it. (rest() stands outside the
+-- pcall: Lua 5.1 can't stop inside one.)
+function S.ReadNPCs(ids, o, rest)
+    local said = o.said or {}
+    said.read, said.odd = said.read or 0, said.odd or 0
+    for id in pairs(ids) do
+        local ok, err = pcall(readOne, id, o)
+        said.read = said.read + 1
+        if not ok then
+            said.odd = said.odd + 1
+            if not said.err then said.err, said.id = tostring(err), id end
         end
-        if npc and npc.spawns then o.offer(id, npc) end
         rest()
     end
+    said.whole = true
 end
 S.PERF = "places: everyone in the quest data"
 -- One background pass over Questie's NPCs (a few ms a frame, never
@@ -91,7 +114,9 @@ function S:Scan()
     FLAG = S.FlagsFrom(db.npcFlags)
     ns:Log("places", string.format("NPC roles from the quest data: flight master = %s, vendor = %s, repair = %s (%s)", tostring(FLAG.flight),
         tostring(FLAG.vendor), tostring(FLAG.repair), db.npcFlags and "its own list" or "the first game's numbers"))
-    local o = {
+    local said = {}
+    S.said = said
+    local o = { said = said,
         get = function(id) return ns.quests:QuestieGet("GetNPC", id) end, flags = FLAG, found = found, trainers = trainers,
         remember = function(npc, id) ns.quests:RememberNPC(npc.name, id, npc.spawns, npc.friendlyToFaction) end,
         offer = function(id, npc)
@@ -100,10 +125,30 @@ function S:Scan()
         end,
     }
     S.job = ns.perf.Spread(S.PERF, function(breathe) S.ReadNPCs(db.NPCPointers, o, breathe) end, function(ok, err)
-        if not ok then ns:Log("error", S.PERF .. ": " .. tostring(err)) end
+        if not ok then
+            said.stopped = tostring(err)
+            ns:Log("error", S.PERF .. ": " .. said.stopped)
+        elseif said.err then ns.problems.Job(S.PERF, said.err) end   -- (once, however many were odd)
         scan = "done"
+        for _, line in ipairs(S.Lines()) do ns:Log("places", (line:gsub("^%s+", ""))) end
     end, ns.perf.OutOfFights(1))
     return scan
+end
+
+-- (26.53.159) The diagnostics' "places: the quest data": how far the pass came, what it cost and who it found. Until then an error in it
+-- was a line in the log at most, and nothing said that most vendors were missing.
+function S.Lines(said, job, have, names)
+    said, job, have, names = said or S.said, job or S.job, have or found, names or trainers
+    if not said then return { "  not begun" .. (scan and " (no quest data)" or "") } end
+    local out = { string.format("  %s: %d people read%s", said.stopped and "ended by an error" or said.whole and "read to the end" or "under way",
+        said.read or 0, job and job.spent and string.format(", %.0f ms over %d frames, the longest %.1f", job.spent, job.slices or 0, job.longest or 0) or "") }
+    local kept, n, kinds = {}, 0, 0
+    for _, kind in ipairs(S.KINDS) do if have[kind] then kept[#kept + 1] = kind .. " " .. #have[kind] end end
+    for _, list in pairs(names) do n, kinds = n + #list, kinds + 1 end
+    out[2] = string.format("  kept: %s; trainers by title %d, of %d kinds", table.concat(kept, ", "), n, kinds)
+    if said.stopped then out[#out + 1] = "  the error: " .. said.stopped end
+    if (said.odd or 0) > 0 then out[#out + 1] = string.format("  passed over, couldn't be read: %d; the first, number %s: %s", said.odd, tostring(said.id), tostring(said.err)) end
+    return out
 end
 
 -- (0.35.1012) Not one that's away now: a bank where an auctioneer sometimes stands, or one you said

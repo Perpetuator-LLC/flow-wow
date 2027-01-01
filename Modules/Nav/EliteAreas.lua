@@ -372,6 +372,7 @@ function EA.Start()
         if not ok then
             EA.waiting = {}
             ns:Log("nav", "elites round your steps: " .. tostring(done))
+            ns.problems.Job("elites round your steps", done)
         elseif found then
             ns.nav.RequestCollect("what lives round your steps")   -- (only when some have elites near)
         end

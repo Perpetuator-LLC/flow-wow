@@ -571,6 +571,7 @@ function PC.Step()
         PC.job = nil
         PC.last = { cont = j.cont, err = tostring(res), at = time() }
         ns:Log("nav", "paths: making clean paths failed: " .. tostring(res))
+        ns.problems.Job("making clean paths", res, j.co)
         return
     end
     if coroutine.status(j.co) == "dead" then

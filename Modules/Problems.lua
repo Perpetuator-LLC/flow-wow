@@ -11,6 +11,7 @@
 -- One list (FlowDB.diag.problems): each problem once, with how many times it
 -- happened, the first and last time and the Flow version. What feeds it:
 --   lua error   a Lua error in one of Flow's files (Diag.lua's error hook)
+--               or one that ended work spread over frames (P.Job; "background" when it wasn't in a file of Flow's)
 --   blocked     the game blocked a protected action, Flow blamed or another (Diag.lua); numbered frames one row
 --   screen      a Flow frame off the screen, or one the game kept its own copy
 --               of; the screen changing size between sessions (ScreenChange.lua)
@@ -158,6 +159,19 @@ function P.Caught(err)
     local e = P.Note("lua error", where, what)
     -- (0.35.938: with who called it, when P.Handler saw the error as it happened.)
     if e and P.lastChain and P.lastChainFor == tostring(err) then e.chain = P.lastChain end
+    return e
+end
+
+-- (26.53.159) Work spread over frames (Perf.lua P.Spread and the runners like it) that ended in an error, or passed something over
+-- for one. Lua hands such an error to whoever goes on with the work, never to the game's error handler, so it was a line in the log
+-- at most. name: the job's; co: where it ran, for its callers (nil: not said). -> the entry
+function P.Job(name, err, co)
+    local e = P.Caught(err)
+    if not e then return P.Note("background", tostring(name), P.Safe(err, P.Names())) end
+    if co and debugstack and not e.chain then
+        local ok, s = pcall(debugstack, co, 0, 30, 0)
+        e.chain = ok and P.Chain(s, (P.LuaParts(err) or ""):match("([%w_]+%.lua:%d+)$")) or nil
+    end
     return e
 end
 

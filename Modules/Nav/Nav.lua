@@ -779,7 +779,9 @@ local function runTidies(self)
     tidyNow.frames = tidyNow.frames + 1
     local done, ok, res = tidyStep(tidyNow.step)
     if done then
-        if not ok then ns:Log("nav", "trails: joining walked tracks on continent " .. tostring(tidyNow.cont) .. " failed: " .. tostring(res))
+        if not ok then
+            ns:Log("nav", "trails: joining walked tracks on continent " .. tostring(tidyNow.cont) .. " failed: " .. tostring(res))
+            ns.problems.Job("joining walked tracks", res)
         else ns:Log("nav", string.format("trails: continent %s joined over %d frame(s)", tostring(tidyNow.cont), tidyNow.frames)) end
         tidyWaiting[tidyNow.cont] = nil
         tidyNow = nil

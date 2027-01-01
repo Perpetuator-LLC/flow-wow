@@ -142,7 +142,7 @@ function L.Go(later)
         local s = L.spent
         s.ms, s.frames, s.longest = s.ms + job.spent, s.frames + job.slices, math.max(s.longest, job.longest)
         if not ok then
-            if not ns.problems.Caught(err) then ns:Log("marks", L.PERF .. ": " .. tostring(err)) end
+            ns:Log("marks", L.PERF .. ": " .. tostring(err))
             if next(L.todo) then L.Soon() end   -- (the one it failed on is off the list)
         end
     end, later)

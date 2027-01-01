@@ -1,5 +1,14 @@
 # Changelog
 
+## 26.53.159
+
+Not checked in game yet:
+
+- **Fixed: Flow knew only a handful of the vendors, innkeepers, bankers, auctioneers and trainers in the quest data.** Since 26.53.17 its look through everyone in there ended at the first trainer it met, a few dozen of over 15,000 people in, and the rest came only from your own visits and what other players shared. Now all of them are: "Nearest repair", "Nearest vendor", the nearest inn, bank and auction house, flight masters to learn and your profession's trainers find the closer one again.
+- **Steps among elites are seen everywhere again.** The same look says which mobs live where, so most zones had none, and a step in an elite camp could come up as an easy one. Some steps may wait for a higher level or a group again, and say so.
+- **Someone in the quest data who can't be read no longer spoils it for the rest:** they're passed over and counted.
+- **For reports:** the diagnostics have "--- places: the quest data" (how many were read, how many of each kind were found, what went wrong), and an error that ends any of Flow's background work is now under "--- problems" and in `/flow problems`, where it was a line in the log at most.
+
 ## 26.53.158
 
 Not checked in game yet:

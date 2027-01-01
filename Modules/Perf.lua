@@ -247,6 +247,7 @@ function P.Spread(name, fn, done, later)
         h.spent, h.slices, h.longest = h.spent + ms, h.slices + 1, math.max(h.longest, ms)
         if ok and coroutine.status(co) ~= "dead" then return end
         h.over = true
+        if not ok then ns.problems.Job(name, a, co) end   -- (26.53.159: told here for every job; `done` only says what to do without it)
         if done then done(ok, a, b, c) end
     end
     local timed = P.Wrap(name, part)

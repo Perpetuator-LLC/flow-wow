@@ -292,7 +292,7 @@ function Q:NPCsByName(wanted, while_, done)
         if ok and coroutine.status(co) ~= "dead" then ns.perf.Later(0, step)
         else
             npcScanState = "done"
-            if not ok then ns:Log("quests", "NPC name search failed: " .. tostring(err)) end
+            if not ok then ns:Log("quests", "NPC name search failed: " .. tostring(err)); ns.problems.Job("NPCs by name", err, co) end
             local told = npcScanDone
             npcScanDone = {}
             for fn in pairs(told) do pcall(fn) end

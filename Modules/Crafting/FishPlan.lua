@@ -397,7 +397,7 @@ local function refresh(me, zone)
         end
     end, function(ok, err)
         job = nil
-        if not ok then ns.problems.Note("data", "where to fish", tostring(err)) return end
+        if not ok then ns:Log("prof", "where to fish: " .. tostring(err)) return end
         fresh.whole, fresh.mine = true, mine
         places = fresh
         local was = answer and answer.zone

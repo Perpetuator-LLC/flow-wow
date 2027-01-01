@@ -612,6 +612,8 @@ ns:Register("test", "perf: long work is spread over frames, done at once when it
     later[1]()
     t:eq(#later, 1, "and its frame has nothing left to do")
     ns.perf.Spread("test: spread", function() error("no good") end, function(ok, err) got = { ok, err } end, wait)
-    later[2]()
+    local told
+    ns.tests.With(ns.problems, "Job", function(name, err) told = { name, err } end, function() later[2]() end)
+    t:ok(told and told[1] == "test: spread" and told[2] == got[2], "and goes to the problems list, whatever its own work does with it (26.53.159)")
     t:ok(got[1] == false and tostring(got[2]):find("no good", 1, true) ~= nil, "an error is told, not lost")
 end)

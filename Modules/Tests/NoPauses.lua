@@ -147,12 +147,13 @@ ns:Register("test", "no pauses: a plan nobody asked for waits for the fight, not
 end)
 
 ns:Register("test", "no pauses: a plan that fails over frames is made again in one go, and said", function(t)
-    local frame, got, whole = frames(), nil, 0
+    local frame, got, whole, said = frames(), nil, 0, nil
     local ok = pcall(function()
         PJ.Start({ key = "test", run = function(rests) if rests then error("test: halfway") end whole = whole + 1 return "whole" end,
             done = function(fine, res) got = fine and res end })
-        for _ = 1, 5 do frame() end
+        with(ns.problems, "Job", function(name) said = name end, function() for _ = 1, 5 do frame() end end)
     end)
+    t:eq(said, ns.planner.PERF, "on the problems list (26.53.159)")
     t:ok(ok and got == "whole" and whole == 1, "the answer comes all the same")
     t:ok(not PJ.Is("test"), "and nothing of it is left running")
 end)

@@ -73,6 +73,53 @@ ns:Register("test", "scans by time: who sells and teaches is kept the same, with
     t:eq(offered, 3, "those with a place are offered on")
 end)
 
+-- (26.53.159) The flags and the lists of the real thing together: the test above has its own of both, so the trainers' flag, which
+-- has no list, went unseen for a hundred versions while the first trainer in the data ended the pass.
+local function bits(a, b) return math.floor(a / b) % 2 * b end   -- (b: one flag)
+ns:Register("test", "scans by time: a trainer, or one that can't be read, never ends the pass over who sells and teaches", function(t)
+    local S = ns.services
+    local flags, found = S.FlagsFrom(nil), S.NewFound()
+    for _, kind in ipairs(S.KINDS) do t:ok(kind == "mail" or (flags[kind] and found[kind]), kind .. " has a flag and a list") end
+    for kind in pairs(found) do t:ok(flags[kind], kind .. "'s list has a flag to fill it") end
+    -- One of every flag there is, each after a trainer; number 3 can't be read and 5 has nonsense for a place.
+    local people, n = { [3] = true, [5] = { name = "Odd", npcFlags = flags.vendor, spawns = 7 } }, 10
+    for kind, flag in pairs(flags) do
+        people[n] = { name = "Teacher", npcFlags = flags.trainer, subName = "Cooking Trainer", spawns = {} }
+        people[n + 1] = { name = kind, npcFlags = flag + flags.trainer, spawns = {} }
+        n = n + 2
+    end
+    local said, rests, offered = {}, 0, 0
+    local o = { flags = flags, found = found, trainers = {}, band = bits, said = said, remember = nothing,
+        get = function(id) if id == 3 then error("made up: can't be read") end return people[id] end,
+        offer = function() offered = offered + 1 end }
+    t:runs("the pass goes to its end", S.ReadNPCs, people, o, function() rests = rests + 1 end)
+    local all = n - 10 + 2
+    t:ok(said.whole and said.read == all and rests == all, "everyone was read: " .. tostring(said.read) .. " of " .. all)
+    for kind, list in pairs(found) do t:ok(#list == 1 and list[1].name == kind, "the one " .. kind .. " is kept") end
+    t:ok(said.odd == 1 and said.id == 3 and tostring(said.err):find("made up", 1, true), "the odd one is counted, and what was wrong with it")
+    t:eq(offered, all - 2, "everyone with a place is offered on")
+    local lines = table.concat(S.Lines(said, { spent = 12, slices = 3, longest = 4.5 }, found, o.trainers), "\n")
+    t:ok(lines:find("read to the end: " .. all .. " people read, 12 ms over 3 frames", 1, true), "the diagnostics say how far it came: " .. lines)
+    t:ok(lines:find("vendor 1", 1, true) and lines:find(string.format("trainers by title %d, of 1 kinds", (n - 10) / 2), 1, true) and lines:find("couldn't be read: 1", 1, true),
+        "how many of each, and how many were odd")
+    lines = table.concat(S.Lines({ read = 85, stopped = "Services.lua:67: made up" }, {}, found, {}), "\n")
+    t:ok(lines:find("ended by an error: 85", 1, true) and lines:find("the error: Services.lua:67", 1, true), "or that an error ended it, and which")
+end)
+
+ns:Register("test", "problems: what ends a background job is on the list, once, in a file of Flow's or not", function(t)
+    local P = ns.problems
+    with(ns.db.diag, "problems", {}, function()
+        local err = "Interface/AddOns/Flow/Modules/Nav/Services.lua:67: attempt to get length of local 'list' (a nil value)"
+        P.Job("test: a job", err)
+        P.Job("test: a job", err)
+        P.Job("test: another", "Interface/AddOns/Other/Thing.lua:5: attempt to call a nil value")
+        local l = ns.db.diag.problems
+        t:eq(#l, 2, "two problems")
+        t:ok(l[1] and l[1].kind == "lua error" and l[1].where == "Modules/Nav/Services.lua:67" and l[1].count == 2, "Flow's own by its file and line, counted")
+        t:ok(l[2] and l[2].kind == "background" and l[2].where == "test: another" and l[2].text:find("attempt to call", 1, true), "another's under the job's name")
+    end)
+end)
+
 ns:Register("test", "scans by time: the dungeons' quests are filed the same, and a thing many mobs drop doesn't hold a frame", function(t)
     local D = ns.dungeons
     local quests = {

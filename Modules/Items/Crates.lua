@@ -251,7 +251,7 @@ function CR.ForKey()
         job = ns.perf.Spread(CR.ROW, CR.Now, function(ok, list)
             job = nil
             if ok then cache = list
-            elseif ns.problems then ns.problems.Note("lua", "Crates.lua", tostring(list)) end
+            else ns:Log("bags", CR.ROW .. ": " .. tostring(list)) end
             -- (Your bags changed meanwhile: it serves until the next one is made.)
             cache, cacheAt, cacheGen = cache or {}, was == moves and at or -1000, gen
         end)

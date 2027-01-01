@@ -584,6 +584,7 @@ function TW.Slice()
     if not ok then
         TW.lastError = tostring(w)
         ns:Log("nav", "walked ways: not worked out: " .. TW.lastError)
+        ns.problems.Job(TW.ROW, w, job.co)
         TW.failed = (TW.failed or 0) + 1
         job = nil
     elseif coroutine.status(job.co) == "dead" then
