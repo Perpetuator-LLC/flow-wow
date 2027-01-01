@@ -81,7 +81,10 @@ ns:Register("test", "move: two pieces of different sizes settle exactly in line;
     local wasOn = ns.db.settings.moveGuides
     ns.db.settings.moveGuides = true
     -- A bar at 130% whose box hangs under its frame, and a small one at 75% dropped just under that box.
-    local bar, h1 = piece(100, 20, 1.3, 400, 500)
+    -- (Where the small one ends up, 15 each way round 5/12 of the screen, none of the screen's own lines is near, whatever its size: on one
+    -- 1200 high its third is at 400, nearer to the small one than the bar was, and it settled on that.)
+    local ex, ey = UIParent:GetWidth() * 5 / 12, UIParent:GetHeight() * 5 / 12
+    local bar, h1 = piece(100, 20, 1.3, ex + 50, ey + 65 + G.TOUCH + 15)
     bar.FlowBox = CreateFrame("Frame", nil, bar)
     bar.FlowBox:SetSize(80, 60)
     bar.FlowBox:SetPoint("TOPLEFT", bar, "TOPLEFT", 0, 0)
@@ -98,6 +101,9 @@ ns:Register("test", "move: two pieces of different sizes settle exactly in line;
         end
         t:ok(found and found.gap == G.TOUCH, "the bar is one to line up with, by its box, for having a handle")
         t:ok(not itself, "the one you drag is not")
+        for _, f in ipairs(G.SCREEN_X) do
+            t:ok(math.abs(UIParent:GetWidth() * f[1] - ex) > 15 + G.SNAP + 9 and math.abs(UIParent:GetHeight() * f[1] - ey) > 15 + G.SNAP + 9, "no line of the screen's near: " .. f[2])
+        end
         -- (Only those two here: your own bars stand wherever you put them.)
         with(ns, "MovePieces", function(out) out[#out + 1] = bar; out[#out + 1] = small return out end, function()
             G.Start(small)

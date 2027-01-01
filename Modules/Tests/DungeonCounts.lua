@@ -310,11 +310,12 @@ ns:Register("test", "dungeons: a dungeon's quests can be read a few ms a frame, 
     local least
     for _, d in ipairs(D:Catalog() or {}) do if d.quests > 1 and not (least and least.quests <= d.quests) then least = d end end
     if not least then return end   -- (no Questie here, or it's still being read)
-    local stops = 0
+    local stops, run = 0, nil
     with(D, "dirty", true, function() with(D, "Runs", function() end, function()
-        D:QuestList(least.key, function() stops = stops + 1 end)
+        run = D:QuestList(least.key, function() stops = stops + 1 end)
     end) end)
-    t:eq(stops, least.quests, least.name .. ": a stop after each of its quests")
+    -- (26.53.236 reads them twice: what each is, then its row, for those that have one.)
+    t:eq(stops, least.quests + #run.list, least.name .. ": a stop after each of its quests, and after each of its rows")
 end)
 
 ns:Register("test", "click: a dungeon's row has the box that puts it on your route; the rest of the row picks it", function(t)

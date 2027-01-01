@@ -606,8 +606,11 @@ function H:Refresh()
     local g = H.Pick(stops, N.profChoice, N.profPlan, N.plan)
     local ups = prof and ns.skillPlan and ns.skillPlan.lastUpgrades and ns.skillPlan.lastUpgrades[prof] or nil
     local upLines = H.UpgradeLines(ups)
-    -- Planned for the skill, but you hold nothing to make it from yet.
-    local waiting = not g and prof and ns.skillPlan and ns.skillPlan.lastWaiting
+    -- (26.53.196) At the cap, whichever profession it is: one that gathers has nothing else in this box.
+    local way = frame and prof and ns.craftCap.Way(prof) or nil
+    -- Planned for the skill, but you hold nothing to make it from yet. (26.53.284: at the cap it gives no point. The plan is made anew a
+    -- moment after the last one, and till then a dead "Make 0" stood beside "Take me there".)
+    local waiting = not g and not way and prof and ns.skillPlan and ns.skillPlan.lastWaiting
         and ns.skillPlan.lastWaiting[prof] and ns.skillPlan.lastWaiting[prof][1] or nil
     local SPm = ns.skillPlan
     local known = prof and ns.recipes and ns.recipes:Known(prof) or nil
@@ -624,8 +627,6 @@ function H:Refresh()
     local past = (prof and not waiting and (not g or reachedStep) and ns.craftAim)
         and select(2, pcall(ns.craftAim.View, prof, known, itemName)) or nil
     if type(past) ~= "table" then past = nil end
-    -- (26.53.196) At the cap, whichever profession it is: one that gathers has nothing else in this box.
-    local way = frame and prof and ns.craftCap.Way(prof) or nil
     if way and not (g or waiting or past) then past = ns.craftCap.Box(way, rankNow, capNow) end
     if not (frame and (g or waiting or past or #upLines > 0 or #cheap > 0 or #nowRows > 0)) then
         hideAll()

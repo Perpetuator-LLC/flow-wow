@@ -148,8 +148,9 @@ end
 -- Pure: which of the game's frames go and which stay. stands: kind -> true when Flow's own frame of that kind
 -- stands. A frame goes only for one of Flow's: nobody is left without any. The rest are named too, since one may
 -- sit in a frame that goes (the target's target in the target's, the pet in yours). hides: your ticks, { units, group } (nil: both).
--- takes: those of UF.EXTRAS that Flow shows itself (nil: none). -> go, stay
-function UF.StockPlan(stands, hides, takes)
+-- takes: those of UF.EXTRAS that Flow shows itself (nil: none). bar: the names of the game's own cast bar, when nothing of Flow's on your
+-- frame stands in for it (26.53.284: locked to your frame in the game's Edit Mode it may sit in there, and would go with it; not read from the game). -> go, stay
+function UF.StockPlan(stands, hides, takes, bar)
     local go, stay = {}, {}
     for _, k in ipairs(C.KINDS) do
         for _, name in ipairs(UF.STOCK_OF[k.key]) do
@@ -161,6 +162,7 @@ function UF.StockPlan(stands, hides, takes)
         local list = takes and takes[name] and (not hides or hides.units) and go or stay
         list[#list + 1] = name
     end
+    for _, name in ipairs(bar or {}) do stay[#stay + 1] = name end
     return go, stay
 end
 -- Pure: what turning Flow Unit Frames on says: the first time, where WoW's own went and how to have them back;
@@ -908,7 +910,7 @@ local function stock(on, stands)
     -- (The game's raid frames go out of a raid too, where nobody is in them: its own edit mode shows them there. In one they go as Flow's
     -- stand, or while Flow's are being made, which takes a moment: UF.RaidCheck sees to a fight that starts before they're done.)
     if on and not stands.raid and stand("raid") and (not ns.raidFrames.InRaid() or ns.raidFrames.Coming()) then stands.raid = true end
-    local go, stay = UF.StockPlan(hide and stands or {}, hides, hide and ns.frameExtra.Takes(stands))
+    local go, stay = UF.StockPlan(hide and stands or {}, hides, hide and ns.frameExtra.Takes(stands), not C.Spec("player").cast and ns.castBar.STOCK or nil)
     if strip then for _, name in ipairs(HD.What("strip").names) do go[#go + 1] = name end end
     UF.FadeGame(go, hide, stay)
 end

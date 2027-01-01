@@ -1122,7 +1122,7 @@ yet: [UI.md](UI.md). A new shared part goes in `Modules/UI/`; `tools/lint.ps1` c
   tested; a hidden "in range?" goes to `SetAlphaFromBoolean`.
   The game's own frames (`UF.STOCK`) are touched only while the frames are on and the second tick, "Hide the game's own player and target frames" (`unitFrameHideGame ~= false`, on at first since 0.35.993), is:
   through `ns.fade` (`UF.FadeGame`), each only for a kind of Flow's that stands (`UF.StockPlan`: go, stay; `UF.STOCK_OF` by kind; `UF.EXTRAS`,
-  what Flow has none of, stays). `UF.Lines()` (in the diagnostics' "--- top bar") has a line for each (26.52.19). Moved
+  what Flow has none of, stays; so does the game's cast bar, which may sit in your frame when it's locked to it, while Flow's own frame has none: 26.53.284). `UF.Lines()` (in the diagnostics' "--- top bar") has a line for each (26.52.19). Moved
   and sized in either edit mode (`ns:MoveHandle` with `editAlso`, `UF.EditingNow`: Edit buttons or Flow Edit Mode; the wheel: `UF.ScaleFor`); places in
   `ns.db.screen.unitFramePlaces[unit] = { point, scale }`; one that's locked to another has no `point` (`Ties.lua`). An offset counts in the frame's own size, so every new size goes through `UF.SizeTo` (or the handle's `h:ScaleTo`), which keeps the middle where it is on the screen (26.53.227). First places: `UF.DEFAULTS`,
   measured by the self-test "ties: the first places at every usual size" (each at its fullest, five sizes of screen): run it after changing one. Pure helpers are covered by

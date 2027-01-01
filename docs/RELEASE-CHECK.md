@@ -27,7 +27,8 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.283; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.284; unchecked)
+- [ ] (26.53.284) Flow Unit Frames on, Flow Cast Bar off, "Cast bar" of your own frame Off in `/flow hud`. In the game's Edit Mode lock the cast bar to your frame, then cast. **See:** the game's cast bar. Switch Flow Cast Bar on and cast, then off and cast. **See:** only Flow's, then the game's again. **(unchecked)**
 - [ ] (26.53.283) With friends' nameplates on, put Thorns on a player of your group and wait. **See:** nothing at first; with a minute left an icon at the right of their bars that counts down, and in the same moment your Buffs key offers Thorns on them (out of a fight, outside a town). Cast it: the icon goes. Then `/flow hud nameplates`, "Your buffs on others": Always shows the game's icons at the right, Off none. An enemy's own buffs are still at the left. After a fight with buffed people around, `/reload`: in the diagnostics the line "friends read" under "--- nameplates" says how often the game hid them.
 - [ ] (26.53.282) Look for a mob that isn't near, target another live enemy, prowl, and press Flow Look's key twice. **See:** nothing cast, still in stealth, the other one your target again after each press. Then `/reload` and read "--- look": "a target let go of stays so for the rest of the macro: yes" (or NO: then the safe lines stay, say so). **(unchecked)**
 - [ ] (26.53.282) Another enemy targeted, the right one in reach. **See:** the key goes to the right one and tags it: with the second press at first, with one press once that line says yes. **(unchecked)**

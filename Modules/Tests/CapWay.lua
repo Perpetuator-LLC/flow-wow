@@ -115,7 +115,9 @@ ns:Register("test", "click: at the cap: the box on a profession's window has Tak
     local function words() return tostring(p.text:GetText()) .. " | " .. tostring(p.sub:GetText()) .. " | " .. tostring(p.mats:GetText()) end
     for _, prof in ipairs({ "First Aid", "Fishing" }) do   -- (one that crafts, one that gathers)
         capped({}, function(_, s)
-            stand({ H, "OpenProfession", function() return prof, frame end, H, "CraftStops", function() return {} end }, function()
+            -- (A craft the plan of before the cap still waits for, as your own plan may have one: nothing to make here any more.)
+            local waits = { [prof] = { { prof = prof, recipe = "A test bandage", makeCount = 5, planned = 5, rank = 220, target = 225, reagents = {} } } }
+            stand({ H, "OpenProfession", function() return prof, frame end, H, "CraftStops", function() return {} end, ns.skillPlan, "lastWaiting", waits }, function()
                 H:Refresh()
                 t:ok(p.goalBox:IsShown() and p.goBtn:IsShown() and p.goBtn:IsEnabled(), prof .. ": the box with its button")
                 t:eq(p.goBtn:GetText(), "Take me there", prof .. ": its words")

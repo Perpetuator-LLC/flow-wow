@@ -1,5 +1,13 @@
 # Changelog
 
+## 26.53.284
+
+Not checked in game yet:
+
+- **The game's own cast bar stays in sight when it's locked to your unit frame** (the game's Edit Mode) and Flow Unit Frames are on with no cast bar on your own frame. If the game keeps it inside its own frame then, it went out of sight with that one, also after you had switched Flow Cast Bar off. Found in Flow's code; nobody has reported it.
+- A profession that has just reached its training cap: no dead "Make 0" beside "Take me there" any more.
+- Flow's self-tests: five that failed for how your own game is set up, not for a fault, no longer go by it: two about Flow Cast Bar giving the game's bar back (it did; they counted your unit frames' request as the cast bar's), one about lining up two pieces, one about a dungeon's quests, one about First Aid at its cap.
+
 ## 26.53.283
 
 Not checked in game yet:

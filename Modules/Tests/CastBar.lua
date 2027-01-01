@@ -5,10 +5,12 @@ local _, ns = ...
 local with = ns.tests.With
 
 -- Flow Cast Bar on, with casts of the test's own. fn(FC, g): g.cast(secs, ago, o) begins one `ago` seconds back; g.move(secs) moves its end;
--- g.stop(): nothing is cast any more. g.gone: what was asked of the game's bar.
+-- g.stop(): nothing is cast any more. g.gone: what was asked of the game's bar. (26.53.284: of that one only. Flow Unit Frames ask for theirs
+-- each time your frame's cast bar changes, and with them on the tests took that for the cast bar going: here they always ask.)
 local function play(fn)
     local FC, CL, SQ = ns.castBar, ns.castLine, ns.spellQueue
-    local g, cast = { gone = {} }, nil
+    local g, cast = { gone = {}, others = 0 }, nil
+    local changed = ns.frameChoices.Changed
     ns.db.screen.castBar = { on = true }
     SQ.win = 0.4
     local stand = {
@@ -23,8 +25,12 @@ local function play(fn)
         { CL, "Duration", function() return { GetTotalDuration = function() if g.noTotal then error("not said") end return 2 end, GetRemainingDuration = function() return 1 end } end },
         { FC, "Icon", function() return 136041 end },
         { FC, "StockFrame", function() return nil end },
-        { ns.fade, "Set", function(_, _, on) g.gone[#g.gone + 1] = on and "away" or "back" return true end },
-        { ns.fade, "Give", function(key) g.gone[#g.gone + 1] = key == "cast bar" and "back" or "?" return true end },
+        { ns.fade, "Set", function(key, _, on)
+            if key == "cast bar" then g.gone[#g.gone + 1] = on and "away" or "back" else g.others = g.others + 1 end
+            return true
+        end },
+        { ns.fade, "Give", function(key) if key == "cast bar" then g.gone[#g.gone + 1] = "back" else g.others = g.others + 1 end return true end },
+        { ns.frameChoices, "Changed", function(kind) ns.fade.Set("unitFrames", {}, true) return changed(kind) end },
         { ns.fade, "Again", function() return false end },
     }
     function g.cast(secs, ago, o)
@@ -236,7 +242,7 @@ ns:Register("test", "cast bar: the game's own goes while it's on and comes back"
         FC.Refresh()
         t:eq(g.gone[#g.gone], "away", "on: out of sight")
         FC.SetOn(false)
-        t:eq(g.gone[#g.gone], "back", "off: back")
+        t:ok(g.gone[#g.gone] == "back" and g.others > 0, "off: back, whatever the unit frames ask after it")
         t:ok(FC.Stands() == nil and not FC.Wants(), "and Flow's stands nowhere")
         local n = #g.gone
         FC.Refresh()
@@ -266,6 +272,37 @@ ns:Register("test", "cast bar: an error on purpose, and the game's bar is there"
         FC.Refresh()
         t:ok(g.gone[#g.gone] == "back" and not FC.frame:IsShown(), "no choice hides the game's again")
     end)
+end)
+
+-- The keeper itself, with frames of the test's own: your frame is away for Flow Unit Frames, and the game's cast bar comes back.
+ns:Register("test", "cast bar: the game's own is in sight again though Flow's unit frames keep theirs away, in a fight and locked to your frame too", function(t)
+    local function frame(parent)
+        local fr = { a = 1, own = false }
+        function fr:SetAlpha(a) self.a = a end
+        function fr:GetAlpha() return self.a end
+        function fr:GetParent() return parent end
+        function fr:SetIgnoreParentAlpha(on) self.own = on end
+        function fr:IsIgnoringParentAlpha() return self.own end
+        function fr:Seen() return self.a > 0 and (not parent or self.own or parent.a > 0) end
+        return fr
+    end
+    for _, locked in ipairs({ false, true }) do
+        local fight, you = false, frame()
+        local bar = frame(locked and you or nil)
+        local K = ns.fade.New({ get = function(n) return n == "You259" and you or n == "Bar259" and bar or nil end, fight = function() return fight end })
+        local _, stay = ns.unitFrames.StockPlan({ player = true }, nil, nil, { "Bar259" })
+        local words = locked and "locked to your frame: " or "on its own: "
+        K.Set("unitFrames", { "You259" }, true, { deep = true, keep = stay })
+        t:ok(not you:Seen() and bar:Seen(), words .. "Flow Cast Bar off: the game's is there")
+        K.Set("cast bar", { "Bar259" }, true)
+        t:ok(not bar:Seen(), words .. "on: away")
+        fight = true
+        K.Give("cast bar")
+        t:ok(bar:Seen() and not you:Seen(), words .. "given back in a fight: in sight at once")
+        fight = false
+        for _ = 1, ns.fade.DEEP do K.Look() end
+        t:ok(bar:Seen() and not you:Seen(), words .. "and it stays so after the fight")
+    end
 end)
 
 ns:Register("test", "cast bar: off, a frame you took the cast bar out of stays without", function(t)
