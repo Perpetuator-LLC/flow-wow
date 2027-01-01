@@ -1109,7 +1109,8 @@ ns:Register("test", "spec badge: better / worse / same per spec", function(t)
     t:eq(ns.SpecTrend(1.2), "up", "better"); t:eq(ns.SpecTrend(-3), "down", "worse")
     t:eq(ns.SpecTrend(0.2), "same", "about the same"); t:eq(ns.SpecTrend(nil), nil, "no score")
     local b = ns:SpecBadge(UIParent, 10)
-    b:Set({ dps = 2, heal = -2, tank = 0 })
+    local three = { "dps", "heal", "tank", main = "dps", row = { "dps", "heal", "tank" } }
+    with(ns.keepSets, "CountRoles", function() return three end, function() b:Set({ dps = 2, heal = -2, tank = 0 }) end)
     t:ok(b:IsShown(), "shown with scores")
     local up = b.slots.dps.arrow
     t:ok((up.tex:IsShown() or up.l1:IsShown()) and not up.bar:IsShown(), "dps: arrow")
@@ -3002,7 +3003,8 @@ end)
 
 ns:Register("test", "gear marks: green arrow up, red arrow down, grey dash same", function(t)
     local b = ns:SpecBadge(UIParent, 10)
-    b:Set({ dps = 2, heal = -2, tank = 0 })
+    local three = { "dps", "heal", "tank", main = "dps", row = { "dps", "heal", "tank" } }
+    with(ns.keepSets, "CountRoles", function() return three end, function() b:Set({ dps = 2, heal = -2, tank = 0 }) end)
     local up, down, same = b.slots.dps.arrow, b.slots.heal.arrow, b.slots.tank.arrow
     t:ok(same.bar:IsShown(), "same: grey dash")
     if up.atlas then
@@ -12710,9 +12712,9 @@ end)
 ns:Register("test", "loot rolls: Need on an upgrade, Greed on the rest", function(t)
     local R = ns.rollHint
     local v = R.Verdict({ canUse = true, diffs = { dps = 2.14 } }, "dps")
-    t:ok(v.roll == "need" and v.text == "upgrade +2.1: Need", "an upgrade you can wear: Need, with how much")
+    t:ok(v.roll == "need" and v.text == "Need, best for " .. ns.keepSets.Short("dps") .. ": +2, the spec you play", "an upgrade you can wear: Need, for which, how much and why")
     v = R.Verdict({ canUse = true, diffs = { dps = 0.2 } }, "dps")
-    t:ok(v.roll == "greed" and v.text == "not an upgrade: Greed", "under half a point: not an upgrade")
+    t:ok(v.roll == "greed" and v.text == "no upgrade for " .. ns.keepSets.Short("dps") .. ": Greed", "under half a point: not an upgrade")
     v = R.Verdict({ canUse = true, diffs = { dps = -3 } }, "dps")
     t:eq(v.roll, "greed", "worse than what you wear: Greed")
     v = R.Verdict({ canUse = false }, "dps")

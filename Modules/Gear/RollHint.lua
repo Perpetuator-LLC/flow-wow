@@ -7,8 +7,9 @@
 -- The same verdict as the bag icons (Gear/Score.lua: at least +0.5 for your
 -- levelling role, or (26.52.123) for another spec whose set you keep, which it then
 -- names; and something you can wear): a line on the game's roll
--- window, green "Flow: upgrade +2.1: Need" or grey "Flow: not an upgrade:
--- Greed", and for an upgrade one line in chat too, since the roll window can
+-- window, green "Flow: Need, best for Cat: +2, the spec you play" or grey
+-- "Flow: no upgrade for your sets: Greed" (26.53.181: which spec, and why that
+-- one), and for an upgrade one line in chat too, since the roll window can
 -- be gone in a moment. Flow never rolls for you.
 --
 -- This file only adds a line of text and marks to the game's window: it
@@ -27,8 +28,8 @@ ns.rollHint = R
 function R.On() return not (ns.db.gear and ns.db.gear.rollHints == false) end
 
 -- Pure: the verdict. cmp: ns.gear:Compare's ({ canUse, diffs = { [role] = n } })
--- or nil (not gear, or not loaded). roles: the specs that count, yours first (K.CountRoles), or one role.
--- -> { roll = "need" | "greed", text, gain, role, who, r, g, b } or nil. role: the spec it's for; who: " for Feral (Bear)" when that isn't yours.
+-- or nil (not gear, or not loaded). roles: the specs that count (K.CountRoles), or one role.
+-- -> { roll = "need" | "greed", text, gain, role, who, r, g, b } or nil. role: the spec it's for, roles: of these; who: " for Feral (Bear)" when that isn't yours.
 function R.Verdict(cmp, roles)
     if not cmp then return nil end
     if not cmp.canUse then
@@ -37,9 +38,9 @@ function R.Verdict(cmp, roles)
     local role, gain = ns.keepSets.BestGain(cmp.diffs, roles)
     if role then
         local who = ns.keepSets.ForText(role, roles)
-        return { roll = "need", text = string.format("upgrade +%.1f%s: Need", gain, who), gain = gain, role = role, who = who, r = 0.3, g = 1, b = 0.3 }
+        return { roll = "need", text = string.format("Need, best for %s: %s%s", ns.keepSets.Short(role), ns.keepSets.Plus(gain), ns.keepSets.PickWhy(role, roles)), gain = gain, role = role, roles = roles, who = who, r = 0.3, g = 1, b = 0.3 }
     end
-    return { roll = "greed", text = "not an upgrade: Greed", r = 0.7, g = 0.7, b = 0.7 }
+    return { roll = "greed", text = ns.keepSets.NoneText(roles) .. ": Greed", r = 0.7, g = 0.7, b = 0.7 }
 end
 
 -- The verdict for an item link, and the comparison it came from (for the
@@ -96,8 +97,8 @@ end
 -- it: the arrow was under the item. Now they're on a frame of Flow's laid
 -- over the item's picture:
 --   top left, the big green arrow for an upgrade (and how much better, or
---   the icon of the spec it's for when that isn't the one you play: the line
---   over the window has both), or
+--   the icon of the spec it's for when you keep several: the line over the
+--   window has both), or
 --   what Flow would do with it: the gold coin (vendor), the auctioneer's mark
 --   (auction house), DE (disenchant);
 --   along the bottom, the spec marks (up, down or the same, per spec).
@@ -149,14 +150,15 @@ end
 function R.Paint(f, v, fate, cmp)
     local o = overlay(f)
     local show, gain = R.ArrowFor(v)
-    local named = o.arrow:Set(show and (v.role or ns:LevelingRole()) or nil)
+    local named = o.arrow:Set(show and (v.role or ns:LevelingRole()) or nil, v and v.roles)
     o.gain:SetText(show and not named and gain or "")   -- (both would run out over the item's name)
     o.coin:SetShown(fate == "sell")
     o.ah:SetShown(fate == "ah" and o.ahOk)
     local letters = (fate == "de" and "DE") or (fate == "ah" and not o.ahOk and "AH") or ""
     o.letters:SetText(letters)
     if fate == "de" then o.letters:SetTextColor(0.75, 0.5, 1.0) else o.letters:SetTextColor(0.4, 0.8, 1.0) end
-    if cmp and cmp.canUse and cmp.diffs then o.specs:Set(cmp.diffs) else o.specs:Hide() end
+    -- (One spec: the big arrow says all there is to say.)
+    if cmp and cmp.canUse and cmp.diffs and (named or not show) then o.specs:Set(cmp.diffs) else o.specs:Hide() end
     return o
 end
 
@@ -200,8 +202,7 @@ local function onRoll(rollID)
         #frames, o and (" on " .. tostring(o.which)) or ""))
     if v and v.roll == "need" and not R.said[rollID] then
         R.said[rollID] = true
-        ns:Print(string.format("%s is an upgrade%s (+%.1f): Flow suggests Need. (It never rolls for you.)", tostring(link),
-            (v.who or "") ~= "" and v.who or " for you", v.gain or 0))
+        ns:Print(string.format("%s: %s. (Flow never rolls for you.)", tostring(link), v.text))
     end
 end
 ns:On("START_LOOT_ROLL", function(rollID)

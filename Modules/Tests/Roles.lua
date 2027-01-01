@@ -53,7 +53,7 @@ ns:Register("test", "roles: a druid who never touched Balance sees, keeps and pa
             t:ok(not K.Keeps("caster") and K.Keeps("dps") and K.Keeps("heal"), role .. ": nothing kept for it, the others as before")
             t:ok(not list(K.CountRoles()):find("caster", 1, true), role .. ": no upgrade for it")
             t:ok(R.Specs().caster == nil and R.Specs().dps ~= nil, role .. ": no row on the dungeon pages")
-            t:ok(not list(G.TipRoles(R.Now(), ns:ClassData().specs, role, R.Shown)):find("caster", 1, true), role .. ": no word in a tooltip")
+            t:ok(not list((G.TipRoles(K.CountRoles(), R.Now(), ns:ClassData().specs))):find("caster", 1, true), role .. ": no word in a tooltip")
         end)
     end
     -- Unticked after a time: as if never ticked, though its set is still in the game.
@@ -69,15 +69,16 @@ ns:Register("test", "roles: Balance played, or ticked under your bags, is scored
     -- Robust Helm of the Physician as the game gives it: healing and a smaller spell damage apart.
     local helm = { equipLoc = "INVTYPE_HEAD", slots = { 1 }, minLevel = 1, classID = 4, subclassID = 2, stats = { ITEM_MOD_INTELLECT_SHORT = 5,
         ITEM_MOD_SPELL_HEALING_DONE_SHORT = 8, ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = 3, ITEM_MOD_STAMINA_SHORT = 9, RESISTANCE0_NAME = 77 } }
-    as("DRUID", "dps", { caster = true }, function(d)
+    as("DRUID", "dps", { caster = true, heal = false }, function(d)
         t:eq(list(R.Now()), "dps heal tank caster", "ticked: scored")
         t:near(G:Score(helm).caster, 5 + 3 + 9 * 0.35 + 77 * 0.05, 0.01, "intellect, the spell damage, a little for stamina and armor; not the healing")
         t:ok(K.Keeps("caster") and R.Shown("caster"), "kept and shown")
-        t:eq(list(K.CountRoles()), "dps caster", "and an upgrade counts for it, after your own")
-        t:eq(list(G.TipRoles(R.Now(), d.specs, "tank", R.Shown)), "tank dps heal caster", "in a tooltip the spec you play comes first")
+        t:eq(list(K.CountRoles()), "dps tank caster", "and an upgrade counts for it, after your own")
+        local shown, rest = G.TipRoles(K.CountRoles(), R.Now(), d.specs)
+        t:eq(list(shown) .. " / " .. list(rest), "dps tank caster / heal", "a tooltip speaks of the ticked ones; the other is for Ctrl")
     end)
     as("DRUID", "caster", {}, function()
-        t:ok(K.Keeps("caster") and R.Shown("caster") and list(K.CountRoles()) == "caster", "played: yours, and first")
+        t:ok(K.Keeps("caster") and R.Shown("caster") and K.CountRoles()[1] == "caster", "played: yours, and first")
         t:eq(ns:FightRole(), "dps", "in a fight it's damage")
         local key = ns.profiler:PrimaryMetric(ns:FightRole())
         t:eq(key, (ns.profiler:PrimaryMetric("dps")), "and judged by damage")
@@ -125,7 +126,6 @@ ns:Register("test", "click: the badge has a fourth icon once Balance is yours, i
         t:near(b:GetWidth(), 35, 0.5, "and a bag slot still holds them all")
         b:Set({ dps = 1, heal = 1, tank = 1 })
         t:ok(not b.slots.caster:IsShown(), "nothing known for it: not shown")
-        t:near(b:GetWidth(), 34, 0.5, "three again, at their own size")
     end)
     b:Hide()
     local px, gap = ns.BadgeFit(10, 4)

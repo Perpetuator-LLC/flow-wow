@@ -4,9 +4,10 @@
 --   red arrow down   worse
 --   grey dash        about the same
 --   yellow arrow up  better, but it waits: for your choice, a level, a weapon skill... (26.52.126, in your bags)
--- Your levelling spec is brighter. A druid who plays or keeps Balance has four (violet rim), a little smaller so they
--- take the room of three; for everyone else the fourth is never made. Used wherever Flow marks an item: bag
--- slots, quest reward choices, the vendor drawer...
+-- Your levelling spec is brighter. Used wherever Flow marks an item: bag slots, quest reward choices, the vendor drawer...
+-- (26.53.181) "Showing the 3 on each piece of gear was a lot, now 4 ... perhaps we just show the ones the user selects?":
+-- only the specs ticked under "Keep set for" (K.CountRoles), side by side as the ticks stand. With one, no icon at all: the
+-- arrow alone says it. Four are a little smaller, so they take the room of three. An icon is made when it's first needed.
 --
 --   local b = ns:SpecBadge(parent, size)      -- size: icon size in pixels (default 10)
 --   b:SetPoint(...)
@@ -15,12 +16,12 @@
 --   b:Hide()
 --
 -- And the one arrow (26.53.180), for where Flow says "that's an upgrade" once and not for each spec: the reward to take,
--- a loot roll, a row in a list. Plain green is for the spec you play; for another whose set you keep, that spec's icon
--- stands beside it. "One might be better for DPS, another better for tanking, and another for healing ... how should
--- we handle that?" Which spec it's for is K.BestGain's answer (KeepSets.lua), never decided here.
+-- a loot roll, a row in a list. The spec it's for stands beside it, its icon; with one spec ticked there's nothing to tell
+-- apart, and the arrow is plain. "One might be better for DPS, another better for tanking, and another for healing ... how
+-- should we handle that?" Which spec it's for is K.BestGain's answer (KeepSets.lua), never decided here.
 --   local a = ns:UpgradeArrow(parent, size)   -- size: the arrow's, in pixels (default 22)
 --   a:SetPoint("TOPLEFT", ...)
---   a:Set(role)                                -- nil: hidden. -> true when it names a spec
+--   a:Set(role, roles)                         -- nil: hidden; roles: the specs that count (none: yours now). -> true when it names a spec
 --   ns.UpgradeMark(role)                       -- the same in a line of text
 -- Where an item has the badge with an arrow over each spec (bags, bank, vendors, Flow Seller), that says it already.
 
@@ -142,41 +143,46 @@ local function slotFor(f, role)
     f.slots[role] = s
     return s
 end
--- Places the icons for so many specs (again only when that changes).
-local function layout(f, n)
-    if f.laid == n then return end
-    f.laid = n
+-- Places the icons of these specs, side by side (again only when they change). One alone is its arrow, in the icon's place.
+local function layout(f, row)
+    local same = #row == #f.laid
+    for i, role in ipairs(row) do same = same and f.laid[i] == role end
+    if same then return end
+    wipe(f.laid)
+    for _, s in pairs(f.slots) do s:Hide() end
+    local n = #row
     local px, gap = ns.BadgeFit(f.size, n)
-    f:SetSize(n * px + (n - 1) * gap, f.size + math.max(6, math.floor(f.size * 0.8)) + 1)
-    for i, role in ipairs(R.LIST) do
-        local s = f.slots[role]
-        if s then
-            s:SetSize(px, px)
-            s:ClearAllPoints()
-            s:SetPoint("BOTTOMLEFT", (i - 1) * (px + gap), 0)
-            s.arrow:Fit(px)
-        end
+    if n == 1 then px = f.size + 4 end
+    f:SetSize(n * px + (n - 1) * gap, n == 1 and px or f.size + math.max(6, math.floor(f.size * 0.8)) + 1)
+    for i, role in ipairs(row) do
+        f.laid[i] = role
+        local s = f.slots[role] or slotFor(f, role)
+        s:SetSize(px, px)
+        s:ClearAllPoints()
+        s:SetPoint("BOTTOMLEFT", (i - 1) * (px + gap), 0)
+        s.rim:SetShown(n > 1)
+        if n > 1 then showSpec(s, role) else s.icon:Hide() end
+        s.arrow:Fit(px)
+        s.arrow:ClearAllPoints()
+        if n > 1 then s.arrow:SetPoint("BOTTOM", s, "TOP", 0, 1) else s.arrow:SetPoint("CENTER") end
     end
 end
 
 function Badge:Set(diffs, states)
-    local main = ns:LevelingRole()
-    local any, n = false, 3
-    for _, role in ipairs(R.LIST) do
+    local counts = ns.keepSets.CountRoles()
+    local any = false
+    if diffs then layout(self, counts.row) end
+    for _, role in ipairs(diffs and counts.row or self.laid) do
         local s = self.slots[role]
         local d = diffs and diffs[role]
-        if d and R.Second(role) and not R.Shown(role) then d = nil end
         local trend = d and states and states[role] or ns.SpecTrend(d)
-        if trend and not s then s = slotFor(self, role) end
-        if s then s:SetShown(trend ~= nil) end
+        s:SetShown(trend ~= nil)
         if trend then
             any = true
-            if R.Second(role) then n = 4 end
             s.arrow:Show3(trend)
-            s:SetAlpha(role == main and 1 or 0.7)
+            s:SetAlpha(role == counts.main and 1 or 0.7)
         end
     end
-    layout(self, n)
     self:SetShown(any)
 end
 
@@ -185,9 +191,8 @@ function ns:SpecBadge(parent, size)
     local f = CreateFrame("Frame", nil, parent)
     f.size = size
     f:SetFrameLevel(parent:GetFrameLevel() + 6)
-    f.slots = {}
-    for _, role in ipairs(R.LIST) do if not R.Second(role) then slotFor(f, role) end end
-    layout(f, 3)
+    f.slots, f.laid = {}, {}
+    f:SetSize(size, size)
     for k, v in pairs(Badge) do f[k] = v end
     f:Hide()
     return f
@@ -197,14 +202,14 @@ end
 -- The one arrow.
 -------------------------------------------------------------------------------
 
--- Pure: the spec an arrow has to name: none for your own (main), and none for no upgrade.
-function ns.ArrowNames(role, main)
-    return role ~= main and role or nil
+-- Pure: the spec an arrow has to name: none when only one counts, and none for no upgrade. roles: K.CountRoles', or one role
+function ns.ArrowNames(role, roles)
+    return role and type(roles) == "table" and #roles > 1 and role or nil
 end
 local Arrow = {}
-function Arrow:Set(role)
+function Arrow:Set(role, roles)
     self.role = role
-    self.names = role and ns.ArrowNames(role, ns:LevelingRole()) or nil
+    self.names = role and ns.ArrowNames(role, roles or ns.keepSets.CountRoles()) or nil
     if self.names and not self.spec then
         self.spec = specIcon(self)
         local px = math.floor(self.size * 0.6)
@@ -231,9 +236,9 @@ function ns:UpgradeArrow(parent, size)
     f:Hide()
     return f
 end
--- The arrow in a line of text, a space after it; "" for no role. main: your spec (nil: the one you play now).
-function ns.UpgradeMark(role, main)
+-- The arrow in a line of text, a space after it; "" for no role. roles: as Set's.
+function ns.UpgradeMark(role, roles)
     if not role then return "" end
-    local other = ns.ArrowNames(role, main or ns:LevelingRole())
-    return "|A:" .. ART .. ":13:13|a" .. (other and ns:RoleIcon(other, 12) or "") .. " "
+    local named = ns.ArrowNames(role, roles or ns.keepSets.CountRoles())
+    return "|A:" .. ART .. ":13:13|a" .. (named and ns:RoleIcon(named, 12) or "") .. " "
 end

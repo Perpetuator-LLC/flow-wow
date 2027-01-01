@@ -443,19 +443,13 @@ local function isEquipped(link)
         if G.WornLink(slot) == link then return true end
     end
 end
--- The specs a tooltip speaks of: your class's (a mage has no tank: it said "0" for one), the one you play first. No class
--- data: all three.
--- Pure. judged: the roles scored (ns.roles.Now); specs: your class's; main: the role you play; shown(role) -> bool
-function G.TipRoles(judged, specs, main, shown)
-    local out = {}
-    for _, role in ipairs(judged) do
-        if (not specs or specs[role]) and shown(role) then table.insert(out, role == main and 1 or #out + 1, role) end
-    end
-    return #out > 0 and out or judged
-end
-local function tipRoles()
-    local d = ns:ClassData()
-    return G.TipRoles(R.Now(), d and d.specs, ns:LevelingRole(), R.Shown)
+-- The specs a tooltip speaks of (26.53.181): those you ticked, the first to be picked first. Your class's others are for Ctrl.
+-- Pure. counts: K.CountRoles'; judged: the roles scored (ns.roles.Now); specs: your class's -> the ticked ones, the others
+function G.TipRoles(counts, judged, specs)
+    local on, rest = {}, {}
+    for _, role in ipairs(counts) do on[role] = true end
+    for _, role in ipairs(judged) do if not on[role] and specs and specs[role] then rest[#rest + 1] = role end end
+    return counts, rest
 end
 -- Pure (26.52.124): the tooltip's first line. "I thought we were showing the delta, right? Like versus what you have
 -- equipped ... I don't want this colored to spec, right? We have the icon for the spec." It was the item's own score, each
@@ -466,11 +460,14 @@ function G.TipScore(roles, scores, icon)
     for _, role in ipairs(roles) do parts[#parts + 1] = string.format("%s |cffffffff%d|r", icon(role), math.floor((scores[role] or 0) + 0.5)) end
     return table.concat(parts, "   ")
 end
-function G.TipHead(roles, scores, diffs, worn, icon)
-    if worn then return "Flow score  " .. G.TipScore(roles, scores, icon) end
+function G.TipChanges(roles, diffs, icon)
     local parts = {}
     for _, role in ipairs(roles) do parts[#parts + 1] = string.format("%s %s", icon(role), ns.ChangeText(diffs[role])) end
-    return "Flow: vs your gear  " .. table.concat(parts, "   ")
+    return table.concat(parts, "   ")
+end
+function G.TipHead(roles, scores, diffs, worn, icon)
+    if worn then return "Flow score  " .. G.TipScore(roles, scores, icon) end
+    return "Flow: vs your gear  " .. G.TipChanges(roles, diffs, icon)
 end
 
 -- (26.52.121) Better than a spec's saved set, not than what you have on (G:BeatsWorn).
@@ -514,7 +511,9 @@ local function addToTooltip(tooltip, link)
     -- (Only sets you keep: "Keep set for" on your bags.)
     if ns.keepSets then inSets = ns.keepSets.KeptOf(inSets, ns.keepSets.Keeps) end
 
-    local better, diffs, against, roles = {}, {}, {}, tipRoles()
+    local better, diffs, against = {}, {}, {}
+    local d = ns:ClassData()
+    local roles, rest = G.TipRoles(ns.keepSets.CountRoles(), R.Now(), d and d.specs)
     for _, role in ipairs(R.Now()) do
         diffs[role], against[role] = G:RoleDiff(item, role, scores)
         better[role] = ns.SpecTrend(diffs[role]) == "up"
@@ -544,6 +543,7 @@ local function addToTooltip(tooltip, link)
         tooltip:AddLine("  vs " .. label .. ":  " .. table.concat(groups[label], "  "), 0.85, 0.85, 0.85)
     end
     if not worn then tooltip:AddLine("  Its score:  " .. G.TipScore(roles, scores, icon), 0.85, 0.85, 0.85) end
+    if #rest > 0 and not worn then tooltip:AddLine("  Not ticked:  " .. G.TipChanges(rest, diffs, icon), 0.6, 0.6, 0.6) end
 
     if #inSets > 0 then
         local names = {}
@@ -561,9 +561,8 @@ local function addToTooltip(tooltip, link)
                 or string.format("|cff66ff66Upgrade|r for %s: equip it", ns:RoleIcon(main, 12) .. " " .. ns:RoleName(main))
         else
             local others = {}
-            for _, role in ipairs(R.Now()) do
-                local kept = not ns.keepSets and ns.db.gear.keepOffspec or (ns.keepSets and ns.keepSets.Keeps(role))
-                if role ~= main and better[role] and kept then others[#others + 1] = ns:RoleIcon(role, 12) .. " " .. ns:RoleName(role) end
+            for _, role in ipairs(roles) do
+                if role ~= main and better[role] then others[#others + 1] = ns:RoleIcon(role, 12) .. " " .. ns:RoleName(role) end
             end
             if #others > 0 then
                 verdict = "|cffffd200Keep|r: better for " .. table.concat(others, " / ")
@@ -632,6 +631,7 @@ ns.commands.gear = function(raw)
         g.keepOffspec = not g.keepOffspec
         -- (Every other spec at once: the ticks on your bags follow.)
         g.keepSet = {}
+        R.Forget()
         if ns.disposition then ns.disposition:Invalidate() end
         if ns.keepSets then ns.keepSets:Refresh() end
         ns:Print("keep gear for other roles: " .. (g.keepOffspec and "yes" or "no, sell it"))

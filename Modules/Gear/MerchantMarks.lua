@@ -104,7 +104,7 @@ local function mark(rest)
     local page = MerchantFrame.page or 1
     local total = GetMerchantNumItems and GetMerchantNumItems() or 0
     local roles = ns.keepSets.CountRoles()
-    local role = roles[1]
+    local role = roles.main or roles[1]
     local money = GetMoney and GetMoney() or 0
     local missing, marked, ups = false, 0, {}
     for i = 1, MM.BUTTONS do

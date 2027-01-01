@@ -17,8 +17,9 @@
 --     (Gear/KeepSets.lua): a healing girdle still isn't one for a player who
 --     keeps no healing set. Why it was picked is on the reward's tooltip and in
 --     the chat line at the turn-in, with what's better for your other sets.
---     For one of those sets the arrow has that spec's icon beside it
---     (26.53.180, ns:UpgradeArrow in SpecBadge.lua). Shown when you're offered the quest and when you turn it in.
+--     The arrow has the icon of the spec it's for beside it (ns:UpgradeArrow
+--     in SpecBadge.lua). (26.53.181) With the ticks under your bags put in
+--     your own order, the first spec in it that has an upgrade here. Shown when you're offered the quest and when you turn it in.
 
 local _, ns = ...
 local G = ns.gear
@@ -36,13 +37,13 @@ local function bestFor(choices, role)
 end
 local function listOf(roles) return type(roles) == "table" and roles or { roles } end
 -- Pure: the choice to take (choices[i] = G:Compare result): the biggest upgrade for the first of `roles` (the spec
--- you level as), else the biggest for any of the others. roles: K.CountRoles', or one role.
+-- you level as), else the biggest for any of the others; in your own order (roles.placed), the first that has one. roles: K.CountRoles', or one role.
 --   -> its number, the spec it's for, the gain (nil when none is an upgrade for any of them)
 function R.Best(choices, roles)
     local pick, who, gain
     for n, role in ipairs(listOf(roles)) do
         local i, d = bestFor(choices, role)
-        if i and n == 1 then return i, role, d end
+        if i and (n == 1 or roles.placed) then return i, role, d end
         if i and (not gain or d > gain) then pick, who, gain = i, role, d end
     end
     return pick, who, gain
@@ -91,9 +92,10 @@ end
 -- A choice's marks. p: R.Decide's answer; i: which choice
 function R.Paint(button, p, i)
     local m, c = marksFor(button), p.choices[i]
-    if c and c.canUse then m.specs:Set(c.diffs) else m.specs:Hide() end
+    -- (One spec: the big arrow says all there is to say.)
+    if c and c.canUse and not (i == p.pick and #p.roles == 1) then m.specs:Set(c.diffs) else m.specs:Hide() end
     m.coin:SetShown(i == p.sell)
-    m.best:Set(i == p.pick and p.role or nil)
+    m.best:Set(i == p.pick and p.role or nil, p.roles)
     return m
 end
 
@@ -136,38 +138,31 @@ function R.Decide(choices, roles, n)
     return p
 end
 
-local function plus(gain) return string.format("+%d", math.floor(gain + 0.5)) end
--- Pure: "better for Feral (Cat), +3, and for Feral (Bear), +6": the specs that count which this choice is an upgrade
--- for, the one it was picked for first.
-local function betterFor(p, i)
-    local c, bits = p.choices[i], {}
-    local function add(role)
-        local d = c and c.canUse and c.diffs and c.diffs[role]
-        if d and ns.SpecTrend(d) == "up" then bits[#bits + 1] = string.format("%s, %s", tostring(ns:RoleName(role)), plus(d)) end
-    end
-    if i == p.pick then add(p.role) end
-    for _, role in ipairs(p.roles) do if not (i == p.pick and role == p.role) then add(role) end end
-    return #bits > 0 and "better for " .. table.concat(bits, ", and for ") or nil
+local function K() return ns.keepSets end
+-- Pure: "best for Bear: +6 (you put Bear first)": which, and why.
+local function bestText(p) return string.format("best for %s: %s%s", K().Short(p.role), K().Plus(p.gain), K().PickWhy(p.role, p.roles)) end
+-- Pure: "no upgrade for your sets: this one sells for the most, 1.2g". which: "this one", or its name
+local function sellText(p, which)
+    local c = p.choices[p.sell]
+    local price = c and c.item and c.item.sellPrice or 0
+    return string.format("%s: %s sells for the most%s", K().NoneText(p.roles), which, price > 0 and ", " .. ns.Money(price) or "")
 end
-local function noneFor(p)
-    local names = {}
-    for _, role in ipairs(p.roles) do names[#names + 1] = tostring(ns:RoleName(role)) end
-    return "none is an upgrade for " .. table.concat(names, " or ")
-end
--- Pure: what a choice's tooltip says of it: why it's Flow's pick (and what's better for another set you keep), that
--- it's the better one for such a set, or that it's the one to sell. name(i): a choice's name. -> lines
+-- Pure: "Better for Bear: +7": the one that goes before is named on the pick.
+local function otherText(o) return string.format("Better for %s: %s", K().Short(o.role), K().Plus(o.gain)) end
+local function capital(s) return (s:gsub("^%l", string.upper)) end
+-- Pure: what a choice's tooltip says of it (26.53.181: "we make it clear which and why we picked it"): the pick and why, and
+-- what's better for another set you keep; that it's the better one for such a set; or that it's the one to sell.
+-- name(i): a choice's name. -> lines
 function R.TipLines(p, i, name)
     local out = {}
     if i == p.pick then
-        out[1] = "Flow's pick: " .. betterFor(p, i)
-        for _, o in ipairs(p.others) do
-            out[#out + 1] = string.format("Better for %s: %s, %s", tostring(ns:RoleName(o.role)), tostring(name(o.index)), plus(o.gain))
-        end
+        out[1] = capital(bestText(p))
+        for _, o in ipairs(p.others) do out[#out + 1] = otherText(o) .. ", " .. tostring(name(o.index)) end
     elseif i == p.sell then
-        out[1] = "Flow's pick to sell: " .. noneFor(p)
+        out[1] = capital(sellText(p, "this one"))
     else
         for _, o in ipairs(p.others) do
-            if o.index == i then out[1] = "Not Flow's pick, but " .. betterFor(p, i) break end
+            if o.index == i then out[#out + 1] = string.format("%s (Flow's pick is the one for %s)", otherText(o), K().Short(p.role)) end
         end
     end
     return out
@@ -177,12 +172,10 @@ end
 function R.ChatLine(title, p, name)
     local line = "pick your reward for " .. tostring(title)
     if p and p.pick then
-        line = line .. string.format(": Flow's pick is %s, %s (the green arrow)", tostring(name(p.pick)), betterFor(p, p.pick))
-        for _, o in ipairs(p.others) do
-            line = line .. string.format(". Better for %s: %s, %s", tostring(ns:RoleName(o.role)), tostring(name(o.index)), plus(o.gain))
-        end
+        line = line .. string.format(": %s (the green arrow), %s", tostring(name(p.pick)), bestText(p))
+        for _, o in ipairs(p.others) do line = line .. ". " .. otherText(o) .. ", " .. tostring(name(o.index)) end
     elseif p and p.sell then
-        line = line .. string.format(": %s; %s sells for the most (the coin)", noneFor(p), tostring(name(p.sell)))
+        line = line .. ": " .. sellText(p, tostring(name(p.sell)) .. " (the coin)")
     end
     return line
 end
@@ -200,7 +193,7 @@ function R.LogText(p, name)
     local why = p.pick and string.format("arrow on %d for %s %+.1f%s", p.pick, p.role, p.gain, p.role ~= p.roles[1] and " (none for " .. p.roles[1] .. ")" or "")
         or p.sell and string.format("no upgrade for a spec that counts: coin on %d", p.sell) or "no arrow or coin"
     for _, o in ipairs(p.others) do why = why .. string.format("; %d is better for %s %+.1f", o.index, o.role, o.gain) end
-    return string.format("specs that count: %s; %s; %s", table.concat(p.roles, ", "), table.concat(bits, "; "), why)
+    return string.format("specs that count: %s%s; %s; %s", table.concat(p.roles, ", "), p.roles.placed and " (your order)" or "", table.concat(bits, "; "), why)
 end
 
 -- The choices on the quest window now: each compared (diffs per spec), and what Flow makes of them.
@@ -265,6 +258,8 @@ local function schedule(why)
     retried = false
     ns.perf.Later(0, function() pcall(update, why) end)
 end
+
+R.Again = schedule   -- (your ticks changed beside an open page)
 
 ns:On("QUEST_COMPLETE", function() schedule("turn in") end)
 ns:On("QUEST_DETAIL", function() schedule("offered") end)

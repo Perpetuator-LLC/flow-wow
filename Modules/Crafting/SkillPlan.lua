@@ -1271,7 +1271,7 @@ local pendingItems = {}   -- item IDs the game hadn't loaded: re-plan once it ha
 function SP.UpgradeGain(id)
     if not (id and ns.gear) or count(id) > 0 then return nil end
     local roles = ns.keepSets.CountRoles()
-    local key = table.concat(roles, ",")
+    local key = table.concat(roles, ",") .. (roles.placed and "!" or "")
     if key ~= gainRoles then gainRoles = key; wipe(gainCache) end
     local c = gainCache[id]
     if c == nil then

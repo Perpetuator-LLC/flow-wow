@@ -23,6 +23,11 @@
 -- The choice is per character (ns.db.gear.keepSet). Before 0.35.342 there
 -- was one switch for all other specs (/flow gear offspec): a spec you haven't
 -- ticked or unticked still goes by it.
+--
+-- (26.53.181) These ticks are the one place for the choice: "perhaps we just show the ones the user selects?"
+-- What's ticked is what's kept, what has an icon under a piece of gear, and what an upgrade is looked for
+-- (K.CountRoles). And the ticks can be dragged: "if the user is a main focus of tank, then they can prioritize that in
+-- some way? perhaps we allow ordering them". The order says whose upgrade is picked first, nothing else.
 -------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -46,16 +51,49 @@ K.autoBuild = true  -- ticking a spec with no set builds it (the tests turn this
 -- Pure: is this spec's gear kept? saved: your ticks ({ [role] = bool });
 -- offspec: the old switch for every other spec; main: the spec you level as.
 -- (26.53.179: a class's second kind of damage only once you ticked it. A druid who never thought of Balance keeps no gear for it.)
-function K.Kept(role, saved, offspec, main)
+-- known == false (26.53.181): your class has no such spec, nor have you a set for it: only when you ticked it.
+function K.Kept(role, saved, offspec, main, known)
     if role == main then return true end
     local v = saved and saved[role]
     if v ~= nil then return v and true or false end
-    if ns.roles.Second(role) then return false end
+    if ns.roles.Second(role) or known == false then return false end
     return offspec ~= false
+end
+-- Does your class have this spec, or you a set for it all the same (a hunter's own "Tank" set)?
+local function known(role)
+    local d = ns:ClassData()
+    return not (d and d.specs) or d.specs[role] ~= nil or (G.sets ~= nil and G.sets:Has(role))
 end
 function K.Keeps(role)
     local g = ns.db and ns.db.gear or {}
-    return K.Kept(role, g.keepSet, g.keepOffspec, ns:LevelingRole())
+    return K.Kept(role, g.keepSet, g.keepOffspec, ns:LevelingRole(), known(role))
+end
+-- A spec's name in a few letters: "Bear" of "Feral (Bear)".
+function K.Short(role) return ns.dungeonBosses.ShortName(role) end
+
+-------------------------------------------------------------------------------
+-- The order of the ticks (26.53.181). Kept for each character as SetOrder.lua keeps the sets' (its rules, a list of its
+-- own: a spec needn't have a set). Nothing placed: the spec you play first, then whichever gains most.
+-------------------------------------------------------------------------------
+ns:PerCharacter("gear.specOrder")
+
+-- Pure: the specs with a tick, as the ticks stand. all: your class's roles; has(role): is it one of yours; order: what you placed
+function K.RowOf(all, has, order)
+    local row, full, seen = {}, {}, {}
+    for _, r in ipairs(all) do if has(r) then row[#row + 1] = r end end
+    if not order then return row end
+    for _, list in ipairs({ order, all }) do
+        for _, r in ipairs(list) do if not seen[r] then seen[r] = true; full[#full + 1] = r end end
+    end
+    return ns.setOrder.Sort(row, full)
+end
+function K.Order()
+    local o = ns.db and ns.db.gear and ns.db.gear.specOrder
+    return type(o) == "table" and #o > 0 and o or nil
+end
+function K.Row()
+    local saved = ns.db and ns.db.gear and ns.db.gear.keepSet or {}
+    return K.RowOf(ns.roles.Mine(), function(r) return known(r) or saved[r] == true end, K.Order())
 end
 -- Pure: the roles of a list that are kept. keeps(role) -> bool.
 function K.KeptOf(roles, keeps)
@@ -68,26 +106,31 @@ end
 -- noticed that I had a bear upgrade, but it didn't take that item ... I think we should consider it an upgrade if
 -- it's an upgrade to any one of my sets." Asked wherever Flow says "that's an upgrade": quest rewards, loot rolls,
 -- vendors, what you can make, weapon skills to train, a dungeon's drops. Not where it means "put it on now": that goes
--- by the spec you play. Nor what's kept in your bags (K.Keeps): that takes a spec you never ticked or unticked too.
--- Pure. specs: your class's ({ [role] = ... }; nil: every role); saved, offspec: as K.Kept's; hasSet(role): it has a
--- saved set. A spec you neither ticked nor unticked counts once it has a set, so with none it's your levelling spec only.
-function K.Counting(main, roles, specs, saved, offspec, hasSet)
-    local out = { main }
-    for _, r in ipairs(roles or {}) do
-        if r ~= main and (not specs or specs[r]) and K.Kept(r, saved, offspec, main)
-            and ((saved and saved[r]) or hasSet(r)) then
-            out[#out + 1] = r
-        end
+-- by the spec you play. (26.53.181) It's every ticked one: until then a spec you had neither ticked nor unticked was
+-- shown as ticked and its gear was kept, but an upgrade for it counted only once it had a saved set.
+-- Pure. row: the specs with a tick, as they stand; keeps(role) -> ticked; placed: you put them in order yourself
+--   -> the roles, the first to look for an upgrade for first. main: the one you play; placed; row: the same as the ticks stand
+function K.Counting(main, row, keeps, placed)
+    local out, found = { main = main, placed = placed and true or nil, row = {} }, false
+    for _, r in ipairs(row) do
+        if r == main or keeps(r) then out.row[#out.row + 1] = r; found = found or r == main end
     end
+    if not found then table.insert(out.row, 1, main) end
+    if not placed then out[1] = main end
+    for _, r in ipairs(out.row) do if placed or r ~= main then out[#out + 1] = r end end
     return out
 end
+-- Asked for every thing in your bags: made once a frame (ns.roles.Forget: a tick, your role or the order changed just now).
+local counted, countedAt, countedGen
 function K.CountRoles()
-    local g, d = ns.db and ns.db.gear or {}, ns:ClassData()
-    return K.Counting(ns:LevelingRole() or "dps", G.ROLES, d and d.specs, g.keepSet, g.keepOffspec,
-        function(r) return G.sets ~= nil and G.sets:Has(r) end)
+    local now, gen = GetTime(), ns.roles.gen
+    if counted and countedAt == now and countedGen == gen and not ns.roles.aside then return counted end
+    counted, countedAt, countedGen = K.Counting(ns:LevelingRole() or "dps", K.Row(), K.Keeps, K.Order() ~= nil), now, gen
+    return counted
 end
--- Pure: the spec a piece is an upgrade for: the first of the roles (yours) when it's one for it, else the one of the
--- others that gains most. The gains may be held against each other: every spec's weights count its own main stat as 1.
+-- Pure: the spec a piece is an upgrade for: the first of the roles when it's one for it, else the one of the others that
+-- gains most; or, when you placed them yourself, the first in your order that it's an upgrade for. The gains may be held
+-- against each other: every spec's weights count its own main stat as 1.
 --   diffs: G:Compare's; roles: K.CountRoles', or one role -> role, gain (nil: an upgrade for none)
 function K.BestGain(diffs, roles)
     if type(roles) == "string" then roles = { roles } end
@@ -95,16 +138,29 @@ function K.BestGain(diffs, roles)
     for i, r in ipairs(roles or {}) do
         local d = diffs and diffs[r]
         if d and ns.SpecTrend(d) == "up" then
-            if i == 1 then return r, d end
+            if i == 1 or roles.placed then return r, d end
             if not best or d > diffs[best] then best = r end
         end
     end
     return best, best and diffs[best]
 end
--- Pure: "" for your own spec (the first role), " for Feral (Bear)" for another you keep a set for.
+-- Pure: "" for the spec you play, " for Feral (Bear)" for another you keep a set for.
 function K.ForText(role, roles)
-    if not role or role == (type(roles) == "table" and roles[1] or roles) then return "" end
+    if not role or role == (type(roles) == "table" and (roles.main or roles[1]) or roles) then return "" end
     return " for " .. tostring(ns:RoleName(role))
+end
+-- Pure: why that spec's upgrade is the one picked, to go after the gain: ", the spec you play", " (you put Bear first)",
+-- " (nothing for Cat)" when the one that goes first has none.
+function K.PickWhy(role, roles)
+    local first = type(roles) == "table" and roles[1] or roles
+    if role ~= first then return string.format(" (nothing for %s)", K.Short(first)) end
+    return type(roles) == "table" and roles.placed and string.format(" (you put %s first)", K.Short(first)) or ", the spec you play"
+end
+-- Pure: a gain said: "+6".
+function K.Plus(gain) return string.format("+%d", math.floor((gain or 0) + 0.5)) end
+-- Pure: "your sets", or the one spec: nothing was an upgrade for...
+function K.NoneText(roles)
+    return "no upgrade for " .. (type(roles) == "table" and #roles > 1 and "your sets" or K.Short(type(roles) == "table" and roles[1] or roles))
 end
 
 -- (26.52.121) Why gear that none of your kept specs wants goes, when a spec you don't keep would want it. "Not better
@@ -143,9 +199,32 @@ function K.NotKept(link, diffs)
 end
 
 local function refreshed()
+    ns.roles.Forget()
     if ns.disposition then ns.disposition:Invalidate() end
     if ns.bagIcons and ns.bagIcons.MarkDirty then ns.bagIcons.MarkDirty() end
+    -- (A vendor's page or a quest's rewards, open beside your bags.)
+    if MerchantFrame and MerchantFrame:IsShown() and ns.merchantMarks then ns.merchantMarks._update() end
+    if QuestFrame and QuestFrame:IsShown() and ns.questRewards then ns.questRewards.Again("ticks") end
 end
+
+local function saveOrder(order, why)
+    ns.db.gear.specOrder = order
+    ns:Log("gear", "order of the specs: " .. (order and table.concat(order, ", ") or "the usual one") .. " (" .. why .. ")")
+    refreshed()
+    K:Refresh()
+end
+-- The tick at one place goes to another. -> true when it moved
+function K.MoveTo(from, to)
+    local order = ns.setOrder.Moved(K.Row(), from, to)
+    if not order then return false end
+    saveOrder(order, order[to] .. " to place " .. to)
+    return true
+end
+function K.Move(role, by)
+    local at = ns.setOrder.At(K.Row(), role)
+    return at ~= nil and K.MoveTo(at, at + by)
+end
+function K.UsualOrder() saveOrder(nil, "put back") end
 
 -- (0.35.573) A spec's set that was deleted and Flow has a copy of: its name, or nil.
 -- ("If they deleted it and it was checked, I'm not sure how we handle that.")
@@ -429,7 +508,7 @@ end
 --   -> { [role] = state }, or nil: better for none
 function K.MarkStates(diffs, key, id)
     local out
-    for _, role in ipairs(G.ROLES) do
+    for _, role in ipairs(K.CountRoles()) do
         if ns.SpecTrend(diffs and diffs[role]) == "up" then
             local list = K.Marks(role)
             local e = key and list[key] or not key and list.id[id] or nil
@@ -1091,18 +1170,27 @@ local function makeBar(frame)
     bar.label:SetPoint("LEFT", 6, 0)
     bar.label:SetText("Keep set for:")
     local x = 6 + (bar.label:GetStringWidth() or 70) + 4
-    bar.ticks = {}
-    local roles = ns.roles.Mine()
-    for _, role in ipairs(roles) do
+    bar.left = x
+    bar.ticks, bar.rows = {}, {}
+    -- (26.53.181) Drag a tick to another place: a gold line shows where. (The bag window is the game's: nothing here moves it.)
+    ns.ui.DragRows(bar, { rows = bar.rows, across = true, still = true,
+        item = function(cb) return cb.place end,
+        name = function(place) return K.Short(K.Row()[place]) end,
+        onMove = function(from, to) K.MoveTo(from, to) end })
+    function bar.Tick(role)   -- (one made when it's first needed: a set of your own may give your class another)
         local cb = CreateFrame("CheckButton", nil, bar, "UICheckButtonTemplate")
         cb:SetSize(20, 20)
-        cb:SetPoint("LEFT", x, 0)
         cb.role = role
         cb.label = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         cb.label:SetPoint("LEFT", cb, "RIGHT", 0, 0)
-        -- (Four in short, "Cat" and "Bear": the row stays as wide as it was with three.)
-        cb.label:SetText(#roles > 3 and ns.dungeonBosses.ShortName(role) or ns:RoleName(role))
-        cb:SetScript("OnClick", function(self)
+        cb:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        cb:SetScript("OnClick", function(self, button)
+            if button == "RightButton" then
+                self:SetChecked(K.Keeps(self.role))   -- (the game's box turns at any click)
+                GameTooltip:Hide()
+                ns.menu:Open(K.OrderItems(self.role))
+                return
+            end
             if self.role == ns:LevelingRole() then self:SetChecked(true) return end   -- (the spec you level as is always kept)
             K:Tick(self.role, self:GetChecked() and true or false)
         end)
@@ -1112,9 +1200,10 @@ local function makeBar(frame)
             if self.role == ns:LevelingRole() then
                 GameTooltip:AddLine("The spec you level as: always kept (/flow spec changes it).", 0.8, 0.8, 0.8, true)
             else
-                GameTooltip:AddLine("Ticked: Flow keeps gear that's better for this spec, and what's in its set.", 0.8, 0.8, 0.8, true)
-                GameTooltip:AddLine("Unticked: that gear is sold, auctioned or disenchanted like any other you don't need.", 0.8, 0.8, 0.8, true)
+                GameTooltip:AddLine("Ticked: gear that's better for this spec is kept and has its icon, and so is what's in its set.", 0.8, 0.8, 0.8, true)
+                GameTooltip:AddLine("Unticked: no icon, and that gear is sold, auctioned or disenchanted like any other you don't need.", 0.8, 0.8, 0.8, true)
             end
+            for _, l in ipairs(K.OrderLines(K.CountRoles())) do GameTooltip:AddLine(l, 0.8, 0.8, 0.8, true) end
             local name, from = G.sets:SetFor(self.role)
             local deleted = not name and K.DeletedCopy(self.role)
             GameTooltip:AddLine(name and ("Its set: " .. name .. " (" .. tostring(from) .. ").")
@@ -1124,12 +1213,13 @@ local function makeBar(frame)
         end)
         cb:SetScript("OnLeave", function() GameTooltip:Hide() end)
         bar.ticks[role] = cb
-        x = x + 20 + (cb.label:GetStringWidth() or 50) + 8
+        bar.rows[#bar.rows + 1] = cb
+        ns.ui.DragRow(bar, cb)
+        return cb
     end
     bar.build = CreateFrame("Button", nil, bar, "UIPanelButtonTemplate")
     bar.build:SetText("Build sets")
     bar.build:SetSize(math.max(70, ((bar.build:GetFontString() and bar.build:GetFontString():GetStringWidth()) or 60) + 18), 20)
-    bar.build:SetPoint("LEFT", x, 0)
     bar.build:SetScript("OnClick", function() K:BuildClick() end)
     bar.build:SetScript("OnEnter", function(self)
         ns.Tip(self, "ANCHOR_TOPLEFT")
@@ -1139,9 +1229,49 @@ local function makeBar(frame)
         GameTooltip:Show()
     end)
     bar.build:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    bar:SetWidth(x + bar.build:GetWidth() + 6)
     bar:SetScript("OnShow", function() K:Refresh() end)
     return bar
+end
+-- Pure: what a tick's tooltip says of the order. roles: K.CountRoles'
+function K.OrderLines(roles)
+    if #roles < 2 then return {} end
+    return { roles.placed and string.format("Your order: an upgrade for %s is picked first. It doesn't change the spec you play, nor what you wear now.", K.Short(roles[1]))
+        or "An upgrade for the spec you play is picked first, then the one that gains most. Drag the ticks to choose the order yourself; it changes neither the spec you play nor what you wear now.",
+        roles.placed and "Drag to change it. Right-click: the usual order again." or "Right-click: the same without dragging." }
+end
+-- A tick's right-click: the order without dragging.
+function K.OrderItems(role)
+    local out = { { text = K.Short(role) .. ": whose upgrade is picked first", title = true } }
+    local function step(text, by)
+        local function can() local row = K.Row() local at = ns.setOrder.At(row, role) return at ~= nil and row[at + by] ~= nil end
+        out[#out + 1] = { text = text, stay = true, disabled = not can(), refresh = function(it) it.disabled = not can() end, func = function() K.Move(role, by) end }
+    end
+    step("Move left", -1)
+    step("Move right", 1)
+    out[#out + 1] = { text = "The usual order", stay = true, disabled = K.Order() == nil, tip = "The spec you play first, then the one that gains most.",
+        refresh = function(it) it.disabled = K.Order() == nil end, func = function() K.UsualOrder() end }
+    return out
+end
+-- The ticks side by side, as they stand.
+local function layout(bar)
+    local row, x, n = K.Row(), bar.left, 0
+    for _, cb in pairs(bar.ticks) do cb.place = nil end
+    for i, role in ipairs(row) do
+        local cb = bar.ticks[role] or bar.Tick(role)
+        cb.place = i
+        cb:ClearAllPoints()
+        cb:SetPoint("LEFT", x, 0)
+        -- (Four in short, "Cat" and "Bear": the row stays as wide as it was with three. In your own order each ticked one has its number.)
+        if K.Keeps(role) then n = n + 1 end
+        cb.label:SetText((K.Order() and K.Keeps(role) and "|cffffd200" .. n .. "|r " or "") .. (#row > 3 and K.Short(role) or ns:RoleName(role)))
+        local w = cb.label:GetStringWidth() or 50
+        cb:SetHitRectInsets(0, -w, 0, 0)   -- (its name is as good to click and drag)
+        x = x + 20 + w + 8
+    end
+    for _, cb in pairs(bar.ticks) do cb:SetShown(cb.place ~= nil); cb.label:SetShown(cb.place ~= nil) end
+    bar.build:ClearAllPoints()
+    bar.build:SetPoint("LEFT", x, 0)
+    bar:SetWidth(x + bar.build:GetWidth() + 6)
 end
 
 function K:BuildClick()
@@ -1154,6 +1284,7 @@ function K:Refresh()
     local on = K.On()
     for _, bar in pairs(bars) do
         bar:SetShown(on)
+        layout(bar)
         for role, cb in pairs(bar.ticks) do
             cb:SetChecked(K.Keeps(role))
             -- (0.35.573) Its set at a glance: white with one, grey with none, orange when deleted.
@@ -1190,6 +1321,22 @@ ns:OnLoad(function(saved)
 end)
 ns:PerCharacter("gear.keepSet")
 
+-- A test starts with the usual ticks and the usual order, whatever yours are: what it knows of marks and picks is for those.
+ns:Register("testAside", "specs ticked", {
+    take = function()
+        local g = ns.db.gear
+        local had = { g.keepSet, g.specOrder, g.keepOffspec }
+        g.keepSet, g.specOrder, g.keepOffspec = {}, nil, true
+        ns.roles.Forget()
+        return had
+    end,
+    back = function(had)
+        local g = ns.db.gear
+        g.keepSet, g.specOrder, g.keepOffspec = had[1], had[2], had[3]
+        ns.roles.Forget()
+    end,
+})
+
 -- /flow keepsets: how it stands (also in the diagnostics).
 -- Pure: how the game answers for a slot with nothing in it: "nothing at all" isn't nil (G.WornLink).
 -- ask(unit, slot) -> what it gives for that slot
@@ -1202,6 +1349,8 @@ function K.EmptyAnswer(ask, unit)
 end
 function K.Lines()
     local out = { "Keep set for (ticks on your bags" .. (K.On() and "" or ", row off") .. "):" }
+    local roles = K.CountRoles()
+    out[#out + 1] = "  an upgrade counts for: " .. table.concat(roles, ", ") .. (roles.placed and " (your own order)" or " (the spec you play, then the biggest gain)")
     for _, role in ipairs(ns.roles.Now()) do
         local name, from = G.sets:SetFor(role)
         local okW, wants, stay = pcall(K.View, role)

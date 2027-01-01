@@ -81,7 +81,8 @@ end
 -- The roles gear is scored for now. Asked several times for every thing in your bags: no new table, and the role you play
 -- is asked for once a frame (R.Forget: it changed just now). A test may change it at any moment, so not in one.
 local playedAt, played
-function R.Forget() playedAt = nil end
+R.gen = 0
+function R.Forget() playedAt = nil; R.gen = R.gen + 1 end
 function R.Now()
     if not R.aside and playedAt == GetTime() then
         if not played then return THREE end

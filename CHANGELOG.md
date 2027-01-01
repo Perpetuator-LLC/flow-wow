@@ -1,5 +1,16 @@
 # Changelog
 
+## 26.53.181
+
+Not checked in game yet:
+
+- **Only the specs you tick have an icon.** "Keep set for" under your bags is now the one place to choose: a ticked spec has its small icon under your gear, its line in the tooltip, and its gear is kept. Untick one and all three go. With one spec ticked there are no icons at all, only the arrow. Hold Ctrl over an item to see the others.
+- **What's ticked is what counts.** A spec that stood ticked from the start, but had no saved set, had its gear kept and yet never got the green arrow. Now it does. Nothing you keep is lost by this update: what was kept is ticked.
+- **Put your specs in order.** Drag the ticks (or right-click one). If you mostly tank, put Bear first: of a quest's rewards the one for Bear is picked, even while you play Cat. It changes neither the spec you play nor what you wear now. Leave them alone and it's as before: the spec you play first, then the one that gains most. "The usual order" in the right-click menu brings that back.
+- **Which one, and why.** Point at a quest's reward: "Best for Bear: +6 (you put Bear first)", "Best for Cat: +3, the spec you play", or "No upgrade for your sets: this one sells for the most, 1.2g". If another reward is better for another of your specs, a second line names it. A loot roll says the same over its window.
+- The green arrow has the spec's icon beside it whenever you have several ticked, your own spec's too.
+- There's no tick any more for a role your class has no spec for (a mage's "Tank"), unless you ticked it or have a set for it.
+
 ## 26.53.180
 
 Not checked in game yet:

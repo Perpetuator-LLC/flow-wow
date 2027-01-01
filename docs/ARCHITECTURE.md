@@ -362,7 +362,7 @@ its own, read from the game, drop its entries there.
 different gear: druid (Balance) and shaman (Elemental). A class has it when its class data has `specs.caster` and `weights.caster`; the other
 seven have one kind of damage each (Shadow is the priest's; Arms and Fury wear the same), so their `dps` is it.
 Which list to loop over: `R.LIST` to look something up by role (`G.ROLES` is the same); `R.Now()` for what's scored now (a role left out has no
-score and no gain: nil, not 0); `R.Mine()` for choices (ticks, "Your role", words after a command); `R.Shown(role)` before a mark or a word;
+score and no gain: nil, not 0); `R.Mine()` for choices (ticks, "Your role", words after a command); `K.CountRoles()` (Gear/KeepSets.lua) for marks and words about gear, `R.Shown(role)` to ask of the fourth alone;
 `R.Specs()` / `R.InDungeon(specs)` for the dungeon pages. The fourth is scored when you play it, ticked "Keep set for" it or named a set for it, and
 shown and kept only when you play or ticked it (`K.Kept`: never ticked means no, where the other three go by the old switch).
 `R.IsDamage(role)` is the one answer to "is it damage?", and `ns:FightRole()` the role a fight, its records and a group go by (`dps` for both).
@@ -1589,9 +1589,12 @@ Your interrupt's cooldown isn't shown beside a cast: in a fight the game hides c
 
 `Modules/Gear/KeepSets.lua` (`ns.keepSets`): the "Keep set for" row on the bag windows. `K.Keeps(role)`
 (per character, `ns.db.gear.keepSet`) is asked by the `inSet` and `laterOrOtherRole` disposition rules and the
-item tooltip; `K:Build(role)` makes the game's equipment set for a role (`K.Job`, run by SetBuild.lua below). `K.CountRoles()` (26.52.123) is the one answer to "whose upgrade is an upgrade": the levelling role
-first, then each other role that's ticked, or unticked-as-yet with a saved set (pure: `K.Counting`). `K.BestGain(diffs, roles)` picks the
-role a piece is for (yours first, else the biggest gain), `K.ForText` names it. Quest rewards, loot rolls, vendor lines, crafts, weapon
+item tooltip; `K:Build(role)` makes the game's equipment set for a role (`K.Job`, run by SetBuild.lua below). `K.CountRoles()` (26.52.123) is the one answer to "whose upgrade is an upgrade", and since
+26.53.181 to "whose icon is shown" too: every ticked role (pure: `K.Counting`), so ticked, kept, shown and counted are one list. It's an array, the first to look
+for an upgrade for first, with `main` (the role you play: never take `roles[1]` for it), `placed` (you put them in order yourself) and `row` (the same roles as
+the ticks stand, for icons side by side). The order is `ns.db.gear.specOrder` (per character; nil: the usual one), moved with SetOrder.lua's `SO.Moved` by `K.MoveTo`,
+`K.Move`, `K.UsualOrder`. `K.BestGain(diffs, roles)` picks the role a piece is for (the first's, else the biggest gain; when placed, the first in the order that has
+one), `K.ForText` names it, `K.PickWhy` says why it went first. It's made once a frame: call `ns.roles.Forget()` after changing a tick by hand. Quest rewards, loot rolls, vendor lines, crafts, weapon
 skills and the boss drops' starting ticks ask these. What to wear now asks `ns:LevelingRole()`, and what bags keep asks `K.Keeps`.
 What a click on a spec's set puts on beside its pieces, and what's better but stays (26.52.126), is one list: `K.Plan(role, opts)` -> on, stay, each
 stay with `why` (`K.WHYS`; `K.WhyText`). `K.Fill` (pure) fills the slots, the biggest gain first, each piece held against what's there by then.
@@ -1601,8 +1604,8 @@ the diagnostics; `ns.db.bank.gear` the links of what's wearable in the bank.
 
 A change in score has one step and one look (26.52.124, `Modules/Gear/SpecBadge.lua`): `ns.UPGRADE_STEP` (0.5), `ns.SpecTrend(diff)` ("up",
 "down", "same") and `ns.ChangeText(diff, decimals)`, its words in `ns.theme.good`, `bad` or `even`. `ns.ROLE_COLOR` is for a role's name, never a number.
-The one "that's an upgrade" arrow is there too (26.53.180): `ns:UpgradeArrow(parent, size)`, `:Set(role)` (nil hides it) for a picture and `ns.UpgradeMark(role)`
-for a line of text. Plain for the spec you play, another spec's icon beside it; the role is always `K.BestGain`'s answer. Never draw `bags-greenarrow` yourself. Where
+The one "that's an upgrade" arrow is there too (26.53.180): `ns:UpgradeArrow(parent, size)`, `:Set(role, roles)` (nil hides it) for a picture and `ns.UpgradeMark(role)`
+for a line of text. The spec's icon beside it when several are ticked, plain with one (26.53.181); the role is always `K.BestGain`'s answer. Never draw `bags-greenarrow` yourself. Where
 an item has the spec badge with an arrow for each (bags, bank, vendors, Flow Seller), that names the specs and there's no second arrow.
 
 Where prices are kept (0.35.772, `Modules/Items/Auction.lua`): the latest price and time per item in FlowDB

@@ -31,7 +31,7 @@ protected. They have their own rules: "Blocked actions" and "WoW: Forever quirks
 | A tooltip that writes a line for each thing of a list | `ns.tipRows.Short`, `.Blocks`, `.Cut` (they keep it to 3 lines, 15 with Ctrl, "and N more") | `Modules/TipRows.lua` |
 | Rows that light something when pointed at | `ns.hoverList` | `Modules/HoverList.lua` |
 | A row, line or button that shows an item | `ns.priceChart.AltClick(region, itemOf)`: Alt + click opens its price chart | `Modules/Items/PriceChart.lua` |
-| Rows to drag into another order | `ns.ui.DragRows(list, opts)` | `Modules/UI/DragRows.lua` |
+| Rows, or things side by side (`across`), to drag into another order | `ns.ui.DragRows(list, opts)` | `Modules/UI/DragRows.lua` |
 | A setting | `ns.settings:AddCheck{ ... }` | `Modules/Settings.lua` |
 | A button on one of the game's windows | `ns:Register("gameButton", ...)` | `Modules/GameButtons.lua` |
 | A tick, or one of a few choices, with its words | `ns.ui.Check(parent, opts)`; a setting: `ns.settings:AddCheck` | `Modules/UI/Check.lua` |

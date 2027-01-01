@@ -24,7 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
-- **The green arrow says which spec it's for** (26.53.180, not checked in game yet): plain for the spec you play; for another whose set you keep, that spec's small icon stands beside it. On quest rewards, loot rolls, what you can make and Flow Improvements.
+- **Your specs, in your order** (26.53.181, not checked in game yet): only the specs ticked in "Keep set for" under your bags have an icon on gear. Drag the ticks: the first one's upgrade is picked first, and a quest's reward or a loot roll says which spec it's best for and why.
+- **The green arrow says which spec it's for** (26.53.180, not checked in game yet): with several ticked, the spec's small icon stands beside it. On quest rewards, loot rolls, what you can make and Flow Improvements.
 - **Balance and Elemental are specs of their own** (26.53.179, not checked in game yet): a druid's and a shaman's second kind of damage has its own gear scores, icon, set and "Keep set for" tick. Until you play or tick it, nothing of it shows.
 - **Fishing has an aim too** (26.53.172, not checked in game yet): "Keep up with the water" where you quest, as before, "Keep pace with my level", "Push to the cap" or "Not now", beside the tick for its fish.
   Fishing for it is on your way, never before your quests. Right-click the Fishing tab, or the button beside Fishing in Flow Professions.
@@ -1438,11 +1439,11 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   unsold, today (sent by Bagz)", "Looted from Mosh'Ogg Brute, today", "Quest reward: Raptor Mastery", "Bought from Nerrist". By itself for what a person sent, what the auction
   house gave back and gear that binds when equipped; hold Ctrl for everything else. Two of the same boots each have their own line; of things that stack it names the parts
   ("12 looted, 20 sent by Bagz"). No line when Flow didn't see it come. The names stay with this character and are never shared.
-- **What gear changes for each spec** in every tooltip: your spec icons (Retribution, Holy, Protection), each with a green
+- **What gear changes for each spec** you ticked in "Keep set for" (26.53.181; the others with Ctrl), in every tooltip: their icons (Retribution, Holy, Protection), each with a green
   plus, a red minus or a yellow 0 (hold Ctrl for the item's whole score). On its icon a mark above each spec says the
   same (green arrow up better, red arrow down worse, grey dash about the same), compared with what the item would
   replace (two one-handers are judged as a pair against a two-hander), or with your gear set
-  for that role (Equipment Manager or `/flow gear save`). Weapon speed counts for each spec. Balance and Elemental, a druid's and
+  for that role (Equipment Manager or `/flow gear save`). With one spec ticked there's only the mark, no icon. Weapon speed counts for each spec. Balance and Elemental, a druid's and
   a shaman's second kind of damage, are there once you play them or tick "Keep set for" (26.53.179, not checked in game yet; their
   weights are a first guess).
 - **Upgrades are said as they land in your bags**: once in chat, and the "!" button pulses.
@@ -1496,8 +1497,9 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   yellow dot shows inside when one is up; grey while too far to tell, `/flow nodes seen <yd>`); the one the
   profession pointer aims at gets a ring of eight violet dots.
 - **Quest reward badges**: the same spec icons and arrows on quest rewards: the big green arrow
-  on the best upgrade for the spec you're levelling, else for another whose set you keep (that spec's icon beside the arrow, 26.53.180), or, when none is one, a gold
-  coin on the one that sells for most (wearable or not). The reward's tooltip and the chat line say why, and for which spec.
+  on the best upgrade for the spec you're levelling, else for another you ticked, or for the first in your own order of the ticks (26.53.181), with the spec's
+  icon beside it; when none is one, a gold coin on the one that sells for most (wearable or not). The reward's tooltip and the chat line say which and why:
+  "Best for Bear: +6 (you put Bear first)".
 - **A number of something at a vendor** (26.53.92): the game takes one stack a purchase at most. With a step such as "Buy 32 Hot Spices",
   a button under the vendor's items buys the number you still need in one click, a stack at a time, each once the last is in your bags. Shift-click an
   item for a box that takes any number. The button names the number and the price, and says when only part can be bought ("Buy 20 of 32 (bags full)").
@@ -1523,8 +1525,8 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   thing. Setting (Loot and selling): "Sell a quest item you chose to sell".
 - **Loot rolls**: the item on the roll window gets the same marks as your bags: the big green
   arrow and its figure for an upgrade, or what Flow would do with it (the gold coin to vendor,
-  the auctioneer's mark, DE), and the spec marks along the bottom; with "Flow: upgrade +2.1:
-  Need" or "Flow: not an upgrade: Greed, then vendor it" above it. Flow never rolls for you.
+  the auctioneer's mark, DE), and the spec marks along the bottom; with "Flow: Need, best for
+  Cat: +2, the spec you play" or "Flow: no upgrade for your sets: Greed, then vendor it" above it. Flow never rolls for you.
 - **Move the roll window** (0.35.941, not checked in game yet): Flow Edit Mode (`/flow edit`) and
   `/flow roll window` show a sample of Flow's own where the game's Need / Greed window comes up. Drag
   it and the game's roll windows come up there from then on, for every character (several rolls still
@@ -1619,8 +1621,9 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   better for that spec and saves the set; an upgrade you put on while in a spec's set is saved into it. What's better
   but stays behind (worth real gold unbound, too high a level, a weapon skill, a slot left alone, in your bank) is named on the
   icon's tooltip and once in chat, and has a yellow arrow in your bags.
-- **Keep set for**: a tick for each of your specs under your bags (below the money line). Unticked, gear that's
-  only good for that spec is sold like any other you don't need. Build sets makes the game's own
+- **Keep set for**: a tick for each of your specs under your bags (below the money line). Ticked, its gear is kept, has its icon and counts as an
+  upgrade; unticked, gear that's only good for that spec is sold like any other you don't need. Drag the ticks (or right-click one) to say whose upgrade
+  is picked first (26.53.181, not checked in game yet). Build sets makes the game's own
   equipment sets for the ticked ones (`/flow keepsets`): each spec's own set goes on, then what's better for it, it's saved,
   and your own gear goes back on. If a piece is missing or a fight starts, that set stays as it was and Flow says why. What a set was
   before it was saved over is in its icon's right-click menu ("Back to how it was before ...").
