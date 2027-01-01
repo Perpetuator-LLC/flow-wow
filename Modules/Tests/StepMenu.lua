@@ -124,6 +124,57 @@ ns:Register("test", "step menu: your other professions are one entry, each with 
     end) end)
 end)
 
+-- (26.53.183) A line between two professions, and nowhere else.
+ns:Register("test", "click: the menu of your professions has a line between one and the next, none at its ends", function(t)
+    local SM, M, PC = ns.stepMenu, ns.menu, ns.profChoice
+    local have
+    local function names(list) local out = {}; for i, n in ipairs(list) do out[i] = { name = n } end return out end
+    -- The captions and lines of a list, in order: "Skinning - Cooking".
+    local function shape(items)
+        local out = {}
+        for _, it in ipairs(items) do
+            if it.rule then out[#out + 1] = "-" elseif it.caption and it.text ~= PC.AIM then out[#out + 1] = it.text end
+        end
+        return table.concat(out, " ")
+    end
+    with(ns.nav, "Goals", function() return {} end, function() with(ns.api, "Professions", function() return have end, function()
+        have = names({ "Skinning", "First Aid", "Fishing", "Cooking" })
+        local items = PC.RouteMenuItems()
+        t:eq(shape(items), "Skinning - First Aid - Fishing - Cooking", "between them")
+        t:ok(items[1].caption and not items[#items].rule, "none above the first, none after the last")
+        for i, it in ipairs(items) do if it.rule then t:ok(items[i + 1].caption, "right above the next one's name") end end
+        t:eq(shape(PC.RouteMenuItems("Skinning")), "First Aid - Fishing - Cooking", "the first left out")
+        t:eq(shape(PC.RouteMenuItems("Cooking")), "Skinning - First Aid - Fishing", "the last left out")
+        have = names({ "Fishing", "Cooking" })
+        t:eq(shape(PC.RouteMenuItems("Cooking")), "Fishing", "one left: no line")
+        have = {}
+        t:eq(#PC.RouteMenuItems(), 0, "none: nothing")
+        -- As it opens: the pop-out of the step's menu, its lines drawn thin and its height theirs too.
+        have = names({ "Skinning", "First Aid", "Fishing", "Cooking" })
+        t:runs("the menu opens", M.Open, M, SM.Prof())
+        local rows, flyRows = M._Rows()
+        local entry
+        for _, r in ipairs(rows) do if r:IsShown() and r.item and r.item.section and r.item.text == SM.MINE then entry = r end end
+        t:ok(entry ~= nil, "with My professions in it")
+        if entry then
+            t:runs("and it pops out", entry:GetScript("OnEnter"), entry)
+            local lines = 0
+            for _, r in ipairs(flyRows) do
+                if r:IsShown() and r.item and r.item.rule then
+                    lines = lines + 1
+                    t:ok(r.line:IsShown() and not r.text:IsShown() and not r.mark:IsShown(), "a line, no words, no tick")
+                    t:near(r:GetHeight(), 7, 0.1, "and thin")
+                    t:runs("a click on it does nothing", r:GetScript("OnClick"), r, "LeftButton")
+                end
+            end
+            local f = flyRows[1]:GetParent()
+            t:ok(lines == 3 or (f.most or 1) > 1, "its three lines: " .. lines)
+            t:ok(f:GetHeight() <= M.Room() + 1, "no taller than the screen has room for")
+        end
+        M:Close()
+    end) end)
+end)
+
 ns:Register("test", "click: the small arrow's rows are there only while it's the way in use, and come as you choose it", function(t)
     local N, M = ns.nav, ns.menu
     local way = "minimap"

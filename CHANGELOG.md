@@ -1,5 +1,11 @@
 # Changelog
 
+## 26.53.183
+
+Not checked in game yet:
+
+- **A thin line between your professions.** In the menu that lists all your professions ("My professions", "My other professions"), a line now stands between one and the next, so you see at a glance where each begins.
+
 ## 26.53.182
 
 Not checked in game yet:

@@ -2036,7 +2036,7 @@ came with the aim because nothing gathers for it (`PC.CantGather`), so it isn't 
 Fishing's aim and the tick for its fish are two things. `SP.Pace` is its number, `SP:Targets` its optional step (not for `water`), `SP.Behind` Flow Improvements' words, and `SP.PlannedCatch` leaves those fish out of Cooking's count.
 `CA.Set` is the one way to pick it, from every menu and the goal box; `PC.Aimed` moves the choice with it, `PC.Shown` repaints the places
 that say it. `SP.Pace` is 300 for `cap` with `fast`, your level's for `pace` with `fast`. `PC.CarryAims` gave the old `fast` its aim once a character (`prof.aimed`), a saved `pace` left as it is. `PC.MenuItems` wraps them ("Focus on ...", `PF.OnlyItem`, first) for a
-profession step's menu, `PC.RouteMenuItems` (your other professions) and Flow Professions' buttons; `/flow profchoice` sets the same. A menu row with
+profession step's menu, `PC.RouteMenuItems` (your other professions, a `{ rule = true }` between two) and Flow Professions' buttons; `/flow profchoice` sets the same. A menu row with
 `gone = true` (set in its `refresh`) isn't drawn (`Menu.Here`). `SM.Items(g, { left = true })` is a left click's menu: no "Open it". The diagnostics' "profession choices"
 (`PC.DiagLines`, 0.35.1040) say each choice and where it came from; `PC.GoldNote` is the Fast plan's gold check.
 

@@ -538,11 +538,13 @@ function PC.Names()
     return out
 end
 
--- Each profession you have under its name (but `skip`, the one the menu is about: StepMenu.lua).
+-- Each profession you have under its name (but `skip`, the one the menu is about: StepMenu.lua), a line between two of
+-- them (26.53.183: one long list, where a section ended wasn't clear at a glance).
 function PC.RouteMenuItems(skip)
     local items = {}
     for _, p in ipairs(ns.api.Professions()) do
         if p.name ~= skip then
+            if #items > 0 then items[#items + 1] = { rule = true } end
             items[#items + 1] = { text = p.name, disabled = true, caption = true }
             for _, it in ipairs(PC.MenuItems(p.name)) do items[#items + 1] = it end
         end
