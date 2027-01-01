@@ -1,11 +1,11 @@
 -- Gear scores. Every item tooltip gets a score per role:
---   red = DPS, green = Heal, blue = Tank
+--   red = DPS, green = Heal, blue = Tank (violet = Balance or Elemental, when it's yours: Roles.lua)
 -- plus the difference from what you're wearing in that slot, and a verdict:
 -- equip it, keep it for another role, or sell it.
 
 local _, ns = ...
 local G = ns.gear
-local ROLES = { "dps", "heal", "tank" }
+local R = ns.roles
 
 local SLOTS = {
     INVTYPE_HEAD = { 1 }, INVTYPE_NECK = { 2 }, INVTYPE_SHOULDER = { 3 },
@@ -55,7 +55,7 @@ function G:Compare(link)
     if not ok and why ~= "train" then return { item = item, canUse = false } end
     local scores, notes = self:Score(item)
     local diffs = {}
-    for _, role in ipairs(ROLES) do
+    for _, role in ipairs(R.Now()) do
         diffs[role] = self:RoleDiff(item, role, scores)
     end
     if not ok then
@@ -195,7 +195,9 @@ function G:RoleDiff(item, role, scores, linkOf)
     return diff, what
 end
 
-G.ROLES = ROLES
+-- Every role there is: for what's looked up by role. A score or a gain goes by ns.roles.Now(), which leaves out a fourth
+-- role that isn't yours: its score and gain are then nil.
+G.ROLES = R.LIST
 
 -- Weapon skills: item subclass -> the game's weapon-skill spell (you know it
 -- once trained) and its name. Your class allowing a weapon type isn't enough:
@@ -325,11 +327,12 @@ function G:CanWear(item)
     return true
 end
 
--- Returns { dps = n, heal = n, tank = n }, notes
+-- Returns { dps = n, heal = n, tank = n } (and caster, when it's yours), notes
 function G:Score(item)
     local d = ns:ClassData()
     local scores, notes = {}, {}
-    for _, role in ipairs(ROLES) do
+    local roles = R.Now()
+    for _, role in ipairs(roles) do
         local s = 0
         local w = d and d.weights[role] or {}
         for stat, value in pairs(item.stats) do
@@ -341,7 +344,7 @@ function G:Score(item)
         local ok, bonus, extra = pcall(fn, item)
         if ok then
             if bonus then
-                for _, role in ipairs(ROLES) do scores[role] = scores[role] + (bonus[role] or 0) end
+                for _, role in ipairs(roles) do scores[role] = scores[role] + (bonus[role] or 0) end
             end
             for _, n in ipairs(extra or {}) do notes[#notes + 1] = n end
         end
@@ -440,11 +443,19 @@ local function isEquipped(link)
         if G.WornLink(slot) == link then return true end
     end
 end
--- The specs a tooltip speaks of: your class's (a mage has no tank: it said "0" for one). No class data: all three.
+-- The specs a tooltip speaks of: your class's (a mage has no tank: it said "0" for one), the one you play first. No class
+-- data: all three.
+-- Pure. judged: the roles scored (ns.roles.Now); specs: your class's; main: the role you play; shown(role) -> bool
+function G.TipRoles(judged, specs, main, shown)
+    local out = {}
+    for _, role in ipairs(judged) do
+        if (not specs or specs[role]) and shown(role) then table.insert(out, role == main and 1 or #out + 1, role) end
+    end
+    return #out > 0 and out or judged
+end
 local function tipRoles()
-    local d, out = ns:ClassData(), {}
-    for _, role in ipairs(ROLES) do if not (d and d.specs) or d.specs[role] then out[#out + 1] = role end end
-    return #out > 0 and out or ROLES
+    local d = ns:ClassData()
+    return G.TipRoles(R.Now(), d and d.specs, ns:LevelingRole(), R.Shown)
 end
 -- Pure (26.52.124): the tooltip's first line. "I thought we were showing the delta, right? Like versus what you have
 -- equipped ... I don't want this colored to spec, right? We have the icon for the spec." It was the item's own score, each
@@ -504,7 +515,7 @@ local function addToTooltip(tooltip, link)
     if ns.keepSets then inSets = ns.keepSets.KeptOf(inSets, ns.keepSets.Keeps) end
 
     local better, diffs, against, roles = {}, {}, {}, tipRoles()
-    for _, role in ipairs(ROLES) do
+    for _, role in ipairs(R.Now()) do
         diffs[role], against[role] = G:RoleDiff(item, role, scores)
         better[role] = ns.SpecTrend(diffs[role]) == "up"
     end
@@ -550,7 +561,7 @@ local function addToTooltip(tooltip, link)
                 or string.format("|cff66ff66Upgrade|r for %s: equip it", ns:RoleIcon(main, 12) .. " " .. ns:RoleName(main))
         else
             local others = {}
-            for _, role in ipairs(ROLES) do
+            for _, role in ipairs(R.Now()) do
                 local kept = not ns.keepSets and ns.db.gear.keepOffspec or (ns.keepSets and ns.keepSets.Keeps(role))
                 if role ~= main and better[role] and kept then others[#others + 1] = ns:RoleIcon(role, 12) .. " " .. ns:RoleName(role) end
             end
@@ -603,7 +614,7 @@ ns.commands.gear = function(raw)
                         stats[#stats + 1] = k:gsub("ITEM_MOD_", ""):gsub("_SHORT", ""):gsub("RESISTANCE0_NAME", "ARMOR") .. "=" .. v
                     end
                     print(string.format("  %s (%s) stats: %s", link, item.equipLoc, table.concat(stats, " ")))
-                    for _, role in ipairs(ROLES) do
+                    for _, role in ipairs(R.Now()) do
                         local diff, what = G:RoleDiff(item, role, scores)
                         print(string.format("    %s: score %.1f, diff %+.1f vs %s", role, scores[role], diff, tostring(what or "empty")))
                     end
@@ -679,6 +690,7 @@ G.STAT_LINES = {
 function G.StatLine(text, stats)
     -- (Hit written only as a line is counted by the score: G.HitBonus.)
     if G.HitOf and G.HitOf(text) then return true end
+    if G.SpellOf(text) and R.Judged("caster") then return true end   -- (G.SpellBonus)
     if type(text) ~= "string" or type(stats) ~= "table" or not text:find("^Equip:") then return false end
     local low = text:lower()
     for _, row in ipairs(G.STAT_LINES) do
@@ -701,6 +713,8 @@ end
 -- 1%.") and hands over no number, it counted for nothing. That line is read
 -- now: so many points a percent, by role (a class's data can say its own in
 -- `hitPercent`). Hit "with spells" is left out: these are the melee roles'.
+-- (26.53.179) Hit and critical strikes with spells, written as a line too ("Improves your chance to hit with spells by
+-- 1%"), count for the caster role alone: G.SPELL_PERCENT, points a percent. What the other roles get is as it was.
 -------------------------------------------------------------------------------
 G.HIT_PERCENT = { dps = 8, tank = 4, heal = 0 }
 -- Pure: the percent of hit an Equip line gives, or nil.
@@ -709,6 +723,31 @@ function G.HitOf(text)
     local low = text:lower()
     if not low:find("chance to hit", 1, true) or low:find("spell", 1, true) then return nil end
     return tonumber(low:match("by (%d+%.?%d*)%%"))
+end
+G.SPELL_PERCENT = { hit = 8, crit = 7 }
+-- Pure: the percent an Equip line gives of hit or critical strikes with spells -> "hit" or "crit", percent; or nil
+function G.SpellOf(text)
+    if type(text) ~= "string" or not text:find("^Equip:") then return nil end
+    local low = text:lower()
+    if not low:find("spell", 1, true) then return nil end
+    local pct = tonumber(low:match("by (%d+%.?%d*)%%"))
+    if not pct then return nil end
+    if low:find("chance to hit", 1, true) then return "hit", pct end
+    if low:find("critical strike", 1, true) then return "crit", pct end
+    return nil
+end
+-- Pure: the points those lines add for a caster, 0 with none. lines: as G.HitBonus'; stats: the item's own (one the game
+-- hands over as a stat isn't counted twice)
+function G.SpellBonus(lines, stats, per)
+    per = per or G.SPELL_PERCENT
+    local n = 0
+    for _, l in ipairs(lines or {}) do
+        local what, pct = G.SpellOf(type(l) == "table" and l.left or nil)
+        local given = false
+        for name in pairs(what and stats or {}) do if tostring(name):find(what:upper(), 1, true) then given = true end end
+        if what and not given then n = n + pct * (per[what] or 0) end
+    end
+    return n
 end
 -- Pure: has the game handed over hit as a stat? stats: { [name] = n }
 function G.HasHitStat(stats)
@@ -739,11 +778,18 @@ ns:Register("gearAnalyzer", "hit line", function(item)
         if not (ok and type(lines) == "table" and #lines > 0) then return nil end   -- (not read yet: ask again)
         local d = ns:ClassData()
         local bonus, pct = G.HitBonus(lines, item.stats, d and d.hitPercent)
+        local spell = G.SpellBonus(lines, item.stats)
+        if spell > 0 then bonus = bonus or {}; bonus.caster = spell end   -- (only the caster role reads it)
         hit = bonus and { bonus = bonus, pct = pct } or false
         hitCache[item.link] = hit
     end
     if not hit then return nil end
-    return hit.bonus, { string.format("hit +%s%% (counted: %.1f for damage, %.1f for tanking)", tostring(hit.pct), hit.bonus.dps, hit.bonus.tank) }
+    local notes = {}
+    if hit.bonus.caster and R.Shown("caster") then
+        notes[1] = string.format("hit or critical strikes with spells (counted: %.1f for %s)", hit.bonus.caster, ns:RoleName("caster"))
+    end
+    if hit.pct then notes[#notes + 1] = string.format("hit +%s%% (counted: %.1f for damage, %.1f for tanking)", tostring(hit.pct), hit.bonus.dps, hit.bonus.tank) end
+    return hit.bonus, notes
 end)
 
 -- Pure: the first effect among an item's tooltip lines ({ { left = text } }), or nil.

@@ -18,7 +18,7 @@ ns.SPEC_ICON_BUILTIN = {
     MAGE    = { dps = "Interface\\Icons\\Spell_Frost_FrostBolt02" },
     PRIEST  = { dps = "Interface\\Icons\\Spell_Shadow_ShadowWordPain", heal = "Interface\\Icons\\Spell_Holy_GreaterHeal" },
     ROGUE   = { dps = "Interface\\Icons\\Ability_Rogue_Eviscerate" },
-    SHAMAN  = { dps = "Interface\\Icons\\Spell_Nature_LightningShield", heal = "Interface\\Icons\\Spell_Nature_MagicImmunity" },
+    SHAMAN  = { dps = "Interface\\Icons\\Spell_Nature_LightningShield", caster = "Interface\\Icons\\Spell_Nature_Lightning", heal = "Interface\\Icons\\Spell_Nature_MagicImmunity" },
     WARLOCK = { dps = "Interface\\Icons\\Spell_Shadow_DeathCoil" },
     WARRIOR = { dps = "Interface\\Icons\\Ability_Warrior_SavageBlow", tank = "Interface\\Icons\\Ability_Warrior_DefensiveStance" },
 }
@@ -28,6 +28,7 @@ ns.ROLE_ICON_FALLBACK = {
     dps  = "Interface\\Icons\\INV_Sword_04",
     heal = "Interface\\Icons\\Spell_Holy_Heal",
     tank = "Interface\\Icons\\Ability_Defend",
+    caster = "Interface\\Icons\\Spell_Nature_StarFall",
 }
 
 ns:Register("class", "HUNTER", {
@@ -174,6 +175,7 @@ ns:Register("class", "SHAMAN", {
     untested = true,   -- (written from general knowledge: /flow spec says so)
     specs = {
         dps  = { name = "Enhancement" },
+        caster = { name = "Elemental" },   -- (the second kind of damage: Modules/Roles.lua)
         heal = { name = "Restoration" },
     },
 
@@ -199,6 +201,20 @@ ns:Register("class", "SHAMAN", {
             ITEM_MOD_SPELL_POWER_SHORT = 0.2,
             ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 3.0,
             RESISTANCE0_NAME = 0.07,
+        },
+        -- Elemental: as the druid's Balance (Druid/Data.lua says what each goes by), a little more for critical strikes and
+        -- mail's armor, next to nothing for spirit.
+        caster = {
+            ITEM_MOD_INTELLECT_SHORT = 1.0,
+            ITEM_MOD_SPELL_POWER_SHORT = 1.0,
+            ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = 1.0,
+            ITEM_MOD_MANA_REGENERATION_SHORT = 1.2,
+            ITEM_MOD_HIT_RATING_SHORT = 0.8,
+            ITEM_MOD_CRIT_RATING_SHORT = 0.8,
+            ITEM_MOD_HASTE_RATING_SHORT = 0.5,
+            ITEM_MOD_STAMINA_SHORT = 0.35,
+            ITEM_MOD_SPIRIT_SHORT = 0.1,
+            RESISTANCE0_NAME = 0.05,
         },
         heal = {
             ITEM_MOD_INTELLECT_SHORT = 1.0,

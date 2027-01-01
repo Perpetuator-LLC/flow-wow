@@ -24,6 +24,7 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Balance and Elemental are specs of their own** (26.53.179, not checked in game yet): a druid's and a shaman's second kind of damage has its own gear scores, icon, set and "Keep set for" tick. Until you play or tick it, nothing of it shows.
 - **Fishing has an aim too** (26.53.172, not checked in game yet): "Keep up with the water" where you quest, as before, "Keep pace with my level", "Push to the cap" or "Not now", beside the tick for its fish.
   Fishing for it is on your way, never before your quests. Right-click the Fishing tab, or the button beside Fishing in Flow Professions.
 - **Mobs that somebody has to call up first** (26.53.166; checked with Mokk, the others not yet): Mokk only comes when Witch Doctor Unbagwa gets his Gorilla Fangs. Flow plans that in order now: get them, hand them in, kill it.
@@ -1440,7 +1441,9 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   plus, a red minus or a yellow 0 (hold Ctrl for the item's whole score). On its icon a mark above each spec says the
   same (green arrow up better, red arrow down worse, grey dash about the same), compared with what the item would
   replace (two one-handers are judged as a pair against a two-hander), or with your gear set
-  for that role (Equipment Manager or `/flow gear save`). Weapon speed counts for each spec.
+  for that role (Equipment Manager or `/flow gear save`). Weapon speed counts for each spec. Balance and Elemental, a druid's and
+  a shaman's second kind of damage, are there once you play them or tick "Keep set for" (26.53.179, not checked in game yet; their
+  weights are a first guess).
 - **Upgrades are said as they land in your bags**: once in chat, and the "!" button pulses.
   `/flow upgrades` lists what Flow finds now.
 - **Make money at the auction house (experimental, off until you tick it)**: your Flow key takes out at the bank

@@ -58,7 +58,7 @@ function TH.Me(def)
     class = A.Safe(class)
     local assigned = A.Safe(UnitGroupRolesAssigned and UnitGroupRolesAssigned("player")) or "NONE"
     return { class = class, assigned = assigned, kind = E.UnitKind(class, assigned, A.Safe(UnitPowerType("player"))),
-             forms = def.tankForms, form = A.Form(), role = ns.LevelingRole and ns:LevelingRole() or nil,
+             forms = def.tankForms, form = A.Form(), role = ns.FightRole and ns:FightRole() or nil,
              fury = class == "PALADIN" and (A.Buff("player", ns.plateThreat.IsFury)) and true or false }
 end
 -- The healer who has you while you tank, or nil. (In a fight or not: E:Context asks only in one.)

@@ -275,7 +275,7 @@ ns.commands.choices = function(arg)
     local P = ns.profiler
     local value
     if P and P.PrimaryMetric then
-        local _, metric = P:PrimaryMetric(ns:LevelingRole())
+        local _, metric = P:PrimaryMetric(ns:FightRole())
         value = metric and metric.value
     end
     ns:Print("your casts against Flow's advice (since " .. date("%d %b", db().since or time()) .. "):")

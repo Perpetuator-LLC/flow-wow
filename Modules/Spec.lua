@@ -3,8 +3,7 @@
 
 local _, ns = ...
 
-ns.ROLE_COLOR = { dps = "ff4040", heal = "40ff40", tank = "4090ff" }
-ns.ROLE_LABEL = { dps = "DPS", heal = "Heal", tank = "Tank" }
+-- (The roles, their names and colours: Roles.lua.)
 
 -- Spec icon for a role, e.g. Retribution for dps: the game's own, else the class data's, else a built-in
 -- one, else the role's (Modules/SpecIcons.lua, 0.35.982: never nil once that file has loaded).
@@ -72,11 +71,13 @@ end
 -- Pure: the role whose spec is your talent tree with the most points.
 -- specs: class data's { dps = { name = "Retribution" }, ... }; trees:
 -- { { name = "Holy", points = 5 }, ... }; treeRoles (optional): the role of
--- a tree no spec is named after (ns.TREE_ROLES). nil: no points yet, a tie,
--- or a tree with no role.
-function ns.RoleFromTrees(specs, trees, treeRoles)
+-- a tree no spec is named after (ns.TREE_ROLES); least (optional): the points
+-- a tree needs before it says anything (ns.TREE_LEAST). nil: no points yet,
+-- a tie, too few points, or a tree with no role.
+function ns.RoleFromTrees(specs, trees, treeRoles, least)
     local _, best = ns.DominantTree(trees)
     if not best then return nil end
+    if least and least[best.name] and best.points < least[best.name] then return nil end
     if treeRoles and treeRoles[best.name] then return treeRoles[best.name] end
     for role, s in pairs(specs or {}) do
         if s.name == best.name then return role end
@@ -90,14 +91,23 @@ end
 ns.TALENT_TREES = {
     PALADIN = { "Holy", "Protection", "Retribution" },
     DRUID   = { "Balance", "Feral Combat", "Restoration" },
+    -- (26.53.179: from general knowledge, as the shaman's build in Classes/TalentBuilds.lua; not read from the game yet.)
+    SHAMAN  = { "Elemental", "Enhancement", "Restoration" },
 }
 
 -- Trees no role's spec is named after, and the role each plays. A druid's
--- Balance is caster dps; Feral Combat is cat (melee dps) and bear (tank),
--- and talents can't tell which: dps. Tanking is your own choice (/flow spec
--- tank, "Your role"), which beats your talents anyway.
+-- Feral Combat is cat (melee dps) and bear (tank), and talents can't tell
+-- which: dps. Tanking is your own choice (/flow spec tank, "Your role"),
+-- which beats your talents anyway. (Balance and Elemental are specs of their
+-- own, the `caster` role: Roles.lua.)
 ns.TREE_ROLES = {
-    DRUID = { Balance = "dps", ["Feral Combat"] = "dps" },
+    DRUID = { ["Feral Combat"] = "dps" },
+}
+-- Points a tree needs before it's the spec you play. Flow's own druid build
+-- begins with five in Balance (a quicker Wrath, until Cat Form at 20), and
+-- that's no Balance druid: a sixth is.
+ns.TREE_LEAST = {
+    DRUID = { Balance = 6 },
 }
 
 -- Pure: talents from one sheet ({ x, y, rank }, as ns.talents.Read gives
@@ -159,7 +169,7 @@ end
 local talents = ns.TalentCache(readTrees, function() return GetTime() end, 5)
 for _, event in ipairs({ "CHARACTER_POINTS_CHANGED", "PLAYER_TALENT_UPDATE", "PLAYER_ENTERING_WORLD",
                          "TRAIT_CONFIG_UPDATED", "TRAIT_NODE_CHANGED" }) do
-    ns:On(event, function() talents:Forget() end)
+    ns:On(event, function() talents:Forget(); ns.roles.Forget() end)
 end
 
 -- Your talent trees, { { name, points } } (empty when Flow can't read them yet).
@@ -174,11 +184,19 @@ function ns:TalentTree()
     return best and best.name or nil
 end
 
--- The role your talents say (dps/heal/tank), or nil.
+-- The role your talents say (Roles.lua), or nil. (Worked out once for each reading of them: gear asks for every thing in your bags.)
+local roleOf = {}
 function ns:TalentRole()
-    local d = self:ClassData()
-    local class = UnitClass and select(2, UnitClass("player"))
-    return ns.RoleFromTrees(d and d.specs, self:TalentTrees(), ns.TREE_ROLES[class or ""])
+    local d, trees = self:ClassData(), self:TalentTrees()
+    if trees[1] == nil then return nil end
+    if roleOf.trees ~= trees or roleOf.d ~= d then
+        local class = UnitClass and select(2, UnitClass("player"))
+        roleOf.trees, roleOf.d = trees, d
+        roleOf.role = ns.RoleFromTrees(d and d.specs, trees, ns.TREE_ROLES[class or ""], ns.TREE_LEAST[class or ""])
+    end
+    local role = roleOf.role
+    if ns.roles.aside and ns.roles.Second(role) then return nil end   -- (a self-test is running)
+    return role
 end
 
 -- Pure: the role Flow plays you as, and why. chosen: your own choice (or
@@ -186,7 +204,7 @@ end
 -- class's recommended levelling role. Returns role, "chosen" | "talents" |
 -- "class".
 function ns.ResolveRole(chosen, talent, default)
-    if chosen == "dps" or chosen == "heal" or chosen == "tank" then return chosen, "chosen" end
+    if ns.roles.DEF[chosen or ""] then return chosen, "chosen" end
     if talent then return talent, "talents" end
     return default or "dps", "class"
 end
@@ -194,10 +212,11 @@ end
 -- THE role Flow plays you as: gear, food, fight records, a paladin's seal,
 -- blessing and Righteous Fury, a druid's Bear Form. Everything that depends
 -- on your role asks this (one answer everywhere): your own choice
--- (Settings, Easy keys, "Your role"; /flow spec dps|heal|tank) beats your
+-- (Settings, Easy keys, "Your role"; /flow spec dps|heal|tank|caster) beats your
 -- talents (the tree with the most points), which beat your class's
 -- recommended levelling role. One value: callers pass it straight on.
 -- "Why don't we have an option to set your spec?"
+-- (A fight and a group go by ns:FightRole(): damage is damage there.)
 local function resolveMine()
     local d = ns:ClassData()
     return ns.ResolveRole(ns.db and ns.db.spec and ns.db.spec.role, ns:TalentRole(),
@@ -206,6 +225,9 @@ end
 function ns:LevelingRole()
     return (resolveMine())
 end
+
+-- The role your fights go by: "dps" for either kind of damage (Roles.lua).
+function ns:FightRole() return ns.roles.Fight(ns:LevelingRole()) end
 
 -- Where ns:LevelingRole() came from: "chosen", "talents" or "class".
 function ns:RoleSource()
@@ -222,8 +244,10 @@ end
 
 -- (0.35.897, review of pull request 58) Class data written from general knowledge
 -- (Classes/ClassData.lua: untested) says so after the spec; the druid's and paladin's don't.
-function ns.SpecUntestedNote(d)
-    return (type(d) == "table" and d.untested) and "  |cffff8080(not checked in game yet: written from general knowledge)|r" or ""
+-- role (26.53.179): one spec can be untested where the class isn't (its `untested`).
+function ns.SpecUntestedNote(d, role)
+    local s = type(d) == "table" and d.specs and d.specs[role or ""]
+    return (type(d) == "table" and (d.untested or (s and s.untested))) and "  |cffff8080(not checked in game yet: written from general knowledge)|r" or ""
 end
 
 -- Pure: what /flow spec says, as lines (the first one goes out under Flow's name, the rest indented).
@@ -242,7 +266,7 @@ function ns.SpecLines(d, mine, source, hasBuild)
         -- so Flow says so first and the levelling pick is only a note.
         out[1] = string.format("your spec: |cff%s%s|r (%s, %s); Flow plays you as this.",
             ns.ROLE_COLOR[mine] or "ffffff", tostring(d.specs[mine].name), ns.ROLE_LABEL[mine] or tostring(mine),
-            source == "chosen" and "your choice" or "your talents") .. ns.SpecUntestedNote(d)
+            source == "chosen" and "your choice" or "your talents") .. ns.SpecUntestedNote(d, mine)
         out[2] = string.format("  Fastest solo levelling would be %s (%s); keep yours if you like it.",
             tostring(recSpec.name), ns.ROLE_LABEL[rec] or tostring(rec))
     else
@@ -282,15 +306,18 @@ end)
 
 ns.commands.spec = function(arg)
     arg = (arg or ""):lower()
-    if arg == "dps" or arg == "heal" or arg == "tank" then
-        ns.db.spec.role = arg
-        ns:Print("role: " .. ns.ROLE_LABEL[arg] .. " (" .. ns:RoleName(arg) .. "), whatever your talents: gear, food, seals...")
+    local role = ns.roles.FromWord(arg)
+    if role then
+        ns.db.spec.role = role
+        ns.roles.Forget()
+        ns:Print("role: " .. ns.ROLE_LABEL[role] .. " (" .. ns:RoleName(role) .. "), whatever your talents: gear, food, seals...")
     elseif arg == "auto" then
         ns.db.spec.role = nil
+        ns.roles.Forget()
         ns:Print("role: automatic (your talents; before talents, the recommended levelling spec)")
     else
         describe()
-        print("  Your role: /flow spec dps, heal, tank or auto; or Settings, Easy keys, \"Your role\"")
+        print("  Your role: /flow spec " .. ns.roles.Names(", ", ", ") .. " or auto; or Settings, Easy keys, \"Your role\"")
     end
 end
 

@@ -1,5 +1,18 @@
 # Changelog
 
+## 26.53.179
+
+Not checked in game yet:
+
+- **Balance and Elemental are specs of their own.** A druid has four ways to play and a shaman three, and Flow knew only one kind of damage for each. Gear is now scored for Balance and Elemental too, by spell power, spell damage, intellect, mana, and hit and critical strikes with spells. Each has its own icon with a violet rim, its own gear set and its own tick.
+- **Nothing changes unless it's yours.** With most of your talents in Balance (six or more) or Elemental, Flow plays you as that; or pick "Caster" under "Your role" in Flow Settings. To collect a set for it beside your own, tick it in "Keep set for" under your bags. Until then there's no icon, no word and nothing kept for it.
+- **A shaman's talents say the role now**, as a druid's and a paladin's did: Elemental, Enhancement or Restoration.
+- **In a fight and in a group it counts as damage**, as before. Flow doesn't suggest Balance's or Elemental's own spells yet.
+- **The numbers are a first guess**: nobody has played either with Flow. `/flow spec` says so.
+- **In an item's tooltip the spec you play comes first.**
+- With four ticks under your bags, a druid's are named in short: Cat, Restoration, Bear, Balance.
+- `/flow spec caster` (or balance, or elemental), and `/flow gear set`, `save` and `forget` take it too.
+
 ## 26.53.178
 
 Not checked in game yet:

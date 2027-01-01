@@ -28,6 +28,7 @@ It only understands an English client.
 | `weaponSpeed` | **Reads speed today and notes it against the role's preference** (`weaponSpeed` in class data, e.g. Retribution prefers slow). Next: value speed properly. Abilities that hit for weapon damage (Seals, Judgement, Crusader Strike, Warrior strikes) gain more from a slow weapon at the same DPS. Model it as extra damage per ability use × uses per minute. Fast weapons matter for proc-on-hit and for rage/threat generation. |
 | `sockets` | Value each socket as the best gem you'd realistically put in it for that role, plus the socket bonus if matching it is worth it. Needs a gem table per expansion. |
 | `setBonus` | Count the pieces of this set you own (worn + bags + bank cache). Value = the next bonus you'd unlock × the chance you'll complete it. Bonuses need a per-set table (stats or a modelled effect). |
+| `hit line` | **Reads hit written only as a line** (`G.HitBonus`), and for the caster role hit and critical strikes with spells (`G.SpellBonus`, 26.53.179). Points a percent: `G.HIT_PERCENT`, `G.SPELL_PERCENT`, both guesses. |
 | `equipEffects` | Read "Equip:" / "Chance on hit:" tooltip lines and convert them to stat equivalents (e.g. "+X spell damage and healing", procs as average uptime × value). |
 | `enchant` | Score the enchant on the item; also mark enchants as "transferable value lost" when replacing. |
 | `armorType` | Prefer your best armor type (mail before plate at 40 for paladins), and the late-game bonus for wearing only your best type. |

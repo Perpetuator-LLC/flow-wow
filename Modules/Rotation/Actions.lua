@@ -991,7 +991,7 @@ local function noteLoop(id, link, G)
     if loopLogged[key] then return end
     loopLogged[key] = true
     local scores = {}
-    for _, role in ipairs({ "dps", "tank", "heal" }) do
+    for _, role in ipairs(ns.roles.Now()) do
         local ok, g = pcall(G.Compare, G, link)
         scores[#scores + 1] = string.format("%s %+.1f", role, ok and g and g.diffs and g.diffs[role] or 0)
     end

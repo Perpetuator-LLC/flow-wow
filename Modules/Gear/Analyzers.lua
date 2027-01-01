@@ -56,7 +56,7 @@ G:RegisterAnalyzer("weaponSpeed", function(item)
     local d = ns:ClassData()
     local prefs = d and d.weaponSpeed or {}
     local bonus = {}
-    for _, role in ipairs(G.ROLES) do
+    for _, role in ipairs(ns.roles.LIST) do
         bonus[role] = G.SpeedBonus(speed, prefs[role] and prefs[role].prefer)
     end
     local role = ns:LevelingRole()

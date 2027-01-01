@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **Balance and Elemental are specs of their own:** tick one under your bags, or put your talents there, and Flow scores gear for it, marks upgrades and builds its set. Until then you see nothing of it (not checked in game yet).
 - **Fishing keeps pace with your level:** choose its aim as for your crafts; fishing for it is on your way, never before your quests, and whether the fish are kept for Cooking is a tick of its own (not checked in game yet).
 - **Mobs that somebody has to call up first:** some quest mobs only come once you hand something in, as Mokk for Gorilla Fangs. Flow plans it in order: get the things, hand them in, kill it.
 - **One route over both continents:** a zeppelin, boat or hearthstone is just travel that costs time, and the Flow Router shows the whole way in order. Tick "Finish each zone before leaving it" and it finishes the zone you're in, then goes to the one you can be done with soonest, on either side of the sea (not checked in game yet).

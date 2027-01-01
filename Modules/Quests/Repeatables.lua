@@ -35,7 +35,7 @@ ns.repeatables = R
 for id, def in pairs({
     [5042] = { gives = "Strength", roles = { "tank", "dps" } },        -- Agamaggan's Strength
     [5043] = { gives = "Agility", roles = { "dps", "tank" } },         -- Agamaggan's Agility
-    [5044] = { gives = "Intellect", roles = { "heal" } },              -- Wisdom of Agamaggan
+    [5044] = { gives = "Intellect", roles = { "heal", "caster" } },              -- Wisdom of Agamaggan
     [5045] = { gives = "Spirit", roles = { "heal" } },                 -- Rising Spirit
     [5046] = { gives = "damage to those who hit you", roles = { "tank" } },   -- Razorhide
     [889] = { gives = "run speed", roles = {} },                       -- Spirit of the Wind

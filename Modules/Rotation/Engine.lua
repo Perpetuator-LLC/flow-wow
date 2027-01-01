@@ -139,7 +139,7 @@ function E:Context()
         near = near,
         casting = A.Casting(),
         fightType = ns.fight and ns.fight:Classify(info) or "normal",
-        role = ns.LevelingRole and ns:LevelingRole() or "dps",
+        role = ns.FightRole and ns:FightRole() or "dps",
         lowHealth = A.LowHealthWarning(),   -- the game's red low-health warning is on
         loc = A.LossOfControl(),            -- "STUN", "FEAR"... when something holds you
         -- (26.53.30) You tank, and this healer of your group has you (nil: heal yourself as ever). TankHeal.lua.

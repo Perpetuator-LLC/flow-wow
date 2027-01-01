@@ -97,7 +97,7 @@ list to walk through.
 - **0.35.554** Flow Buttons: the view where the buttons are set up. *Right-click a Flow button; Flow Settings, "Flow Buttons..."; `/flow jobs keys`*
 - **0.35.487** A red flash on the target button when your target is out of range. *Flow Settings, Easy keys*
 - **0.35.429** Sparks and a glint round the buttons; no heal suggested above 90% health. *`/flow sheen on|off`, `/flow healthfade on|off`*
-- **0.35.405** Your role (Auto, DPS, Heal, Tank) and levelling spec advice, for every class. *Flow Settings, Easy keys; `/flow spec [dps|heal|tank|auto]`*
+- **0.35.405** Your role (Auto, DPS, Heal, Tank) and levelling spec advice, for every class. *Flow Settings, Easy keys; `/flow spec [dps|heal|tank|caster|auto]` (caster: druid and shaman, 26.53.179)*
 - **0.35.396** With several enemies on you, advice to get out of trouble first. *Flow Settings, Easy keys*
 - **0.35.393** A draining bar on an icon for what its spell is waiting for (mana, rage, energy). *Flow Settings, Easy keys*
 - **0.35.363** Paladin seal and blessing of your choice. *`/flow seal <name>|auto`, `/flow blessing <name>|auto`*
@@ -392,6 +392,7 @@ list to walk through.
 
 ## Gear and loot
 
+- **26.53.179** Balance and Elemental are specs of their own: gear scored by spell power, intellect and mana, with their own icon, set and tick; nothing of it shows until you play or tick it (not checked in game yet). *"Keep set for" under your bags; Flow Settings, Easy keys, "Your role": Caster*
 - **26.53.40** A gear set clicked in a fight goes on as soon as the fight ends, its icon glowing with a small clock till then; so do a piece you chose to wear and a bag dropped on Flow Top Bar's bag slots (not checked in game yet). *Click a set's icon on your bags in a fight; click again to cancel*
 - **26.53.1** Build sets puts each spec's own set on before it saves it, saves nothing when a piece isn't there, and puts your own gear back; a set saved over can go back to how it was (not checked in game yet). *Build sets under your bags; right-click a set's icon, "Back to how it was before ..."*
 - **26.52.126** A click on a gear set's icon puts on everything better for that spec, both rings and trinkets too, and what stays behind is named with why; a yellow arrow in your bags is an upgrade that waits (not checked in game yet). *Point at a set's icon on your bags; right-click it for "wear" or "sell"*

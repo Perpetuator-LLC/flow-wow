@@ -45,10 +45,12 @@ K.autoBuild = true  -- ticking a spec with no set builds it (the tests turn this
 
 -- Pure: is this spec's gear kept? saved: your ticks ({ [role] = bool });
 -- offspec: the old switch for every other spec; main: the spec you level as.
+-- (26.53.179: a class's second kind of damage only once you ticked it. A druid who never thought of Balance keeps no gear for it.)
 function K.Kept(role, saved, offspec, main)
     if role == main then return true end
     local v = saved and saved[role]
     if v ~= nil then return v and true or false end
+    if ns.roles.Second(role) then return false end
     return offspec ~= false
 end
 function K.Keeps(role)
@@ -173,6 +175,7 @@ function K:Tick(role, on, noBuild)
     ns.db.gear.keepSet[role] = on and true or false
     refreshed()
     K:Refresh()
+    if ns.roles.Second(role) then G.sets:Refresh() end   -- (a set named for it counts from now on, or no longer)
     if on and not noBuild and K.autoBuild and G.sets:HasEquipmentManager() and not G.sets:GameSet(role) then
         -- (0.35.573: said, so a tick that makes a set isn't a surprise: "if you click keep set
         -- for, then it will build the set. So that's not intuitive.")
@@ -598,7 +601,7 @@ function K:BuildAll()
         if job then jobs[#jobs + 1] = job else ns:Print(why) end
     end
     if K.Keeps(worn) then add(worn) end
-    for _, role in ipairs(G.ROLES) do
+    for _, role in ipairs(ns.roles.Now()) do
         if role ~= worn and K.Keeps(role) then add(role) end
     end
     for _, job in ipairs(ns.setRecipes and ns.setRecipes.OfferedJobs() or {}) do jobs[#jobs + 1] = job end
@@ -939,6 +942,7 @@ function K.WatchRole()
         if K.roleLooks < K.ROLE_LOOKS then return end
     end
     K.roleSeen, K.roleLooks = nil, 0
+    if last ~= now and (ns.roles.Second(now) or ns.roles.Second(last)) then G.sets:Refresh() end   -- (its set is looked for now)
     local keep = K.RoleChanged(last, now, last ~= nil and K.Keeps(last))
     if keep then
         K:Tick(keep, true, true)
@@ -1088,14 +1092,16 @@ local function makeBar(frame)
     bar.label:SetText("Keep set for:")
     local x = 6 + (bar.label:GetStringWidth() or 70) + 4
     bar.ticks = {}
-    for _, role in ipairs(G.ROLES) do
+    local roles = ns.roles.Mine()
+    for _, role in ipairs(roles) do
         local cb = CreateFrame("CheckButton", nil, bar, "UICheckButtonTemplate")
         cb:SetSize(20, 20)
         cb:SetPoint("LEFT", x, 0)
         cb.role = role
         cb.label = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         cb.label:SetPoint("LEFT", cb, "RIGHT", 0, 0)
-        cb.label:SetText(ns:RoleName(role))
+        -- (Four in short, "Cat" and "Bear": the row stays as wide as it was with three.)
+        cb.label:SetText(#roles > 3 and ns.dungeonBosses.ShortName(role) or ns:RoleName(role))
         cb:SetScript("OnClick", function(self)
             if self.role == ns:LevelingRole() then self:SetChecked(true) return end   -- (the spec you level as is always kept)
             K:Tick(self.role, self:GetChecked() and true or false)
@@ -1196,7 +1202,7 @@ function K.EmptyAnswer(ask, unit)
 end
 function K.Lines()
     local out = { "Keep set for (ticks on your bags" .. (K.On() and "" or ", row off") .. "):" }
-    for _, role in ipairs(G.ROLES) do
+    for _, role in ipairs(ns.roles.Now()) do
         local name, from = G.sets:SetFor(role)
         local okW, wants, stay = pcall(K.View, role)
         local names = {}
@@ -1206,7 +1212,7 @@ function K.Lines()
             okW and (#wants .. (#wants > 0 and " (" .. table.concat(names, ", ") .. ")" or "")) or "?")
         for _, words in ipairs(okW and stayWords(stay) or {}) do out[#out + 1] = "    stays behind: " .. words end
     end
-    for _, role in ipairs(G.ROLES) do
+    for _, role in ipairs(ns.roles.Now()) do
         local okW, rows = pcall(K.WornRows, role)
         for _, r in ipairs(okW and rows or {}) do
             if r.pole or (r.worn or 0) < (r.set or 0) - 0.01 then

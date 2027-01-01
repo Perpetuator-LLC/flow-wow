@@ -232,7 +232,7 @@ end
 local function startFight()
     fight = {
         t = time(), started = GetTime(), level = UnitLevel("player"),
-        role = ns:LevelingRole(), damage = 0, healing = 0, overheal = 0, taken = 0,
+        role = ns:FightRole(), damage = 0, healing = 0, overheal = 0, taken = 0,
         casts = {}, opener = {}, suggested = 0, followed = 0,
         combatLog = A.CombatLogAllowed(),
     }
@@ -272,7 +272,7 @@ end
 -- Compares the best third of comparable fights with the worst third.
 -- Returns nil, count when there aren't enough fights yet.
 function P:Analyze(fightType, role)
-    role = role or ns:LevelingRole()
+    role = role or ns:FightRole()
     local _, metric = self:PrimaryMetric(role)
     local level = UnitLevel("player")
     local rows = {}
@@ -356,7 +356,7 @@ end
 -- Uses in-game learning first; falls back to what the combat log analyser
 -- learned (Learned\CombatLog.lua), first for this fight type, then overall.
 function P:Bias(fightType, spell)
-    local role = ns:LevelingRole()
+    local role = ns:FightRole()
     local r = db().bias[role]
     local t = r and r[fightType]
     if t then return t[spell] or 0 end
@@ -467,7 +467,7 @@ ns.commands.fights = function(arg)
         ns:Print("forgot all recorded fights")
         return
     end
-    local role = ns:LevelingRole()
+    local role = ns:FightRole()
     local _, metric = P:PrimaryMetric(role)
     ns:Print(string.format("%d fights recorded. Judging by %s (%s role).", #db().fights, metric.label, ns.ROLE_LABEL[role]))
     for key in ns:Each("fightType") do

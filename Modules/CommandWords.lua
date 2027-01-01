@@ -58,7 +58,7 @@ words("blessing", { { "might" }, { "wisdom" }, { "kings" }, { "salvation" }, { "
 words("newspell", { ON, OFF, { "reset" } })
 words("autoplace", { { "forget" } })
 words("clicks", { { "macros", "make your click macros" } })
-words("spec", { { "dps" }, { "heal" }, { "tank" }, { "auto", "by your talents" } })
+words("spec", { { "auto", "by your talents" }, list = function() return ns.roles.Mine() end })
 words("talents", { { "dump" } })
 words("adapt", { { "reset" } })
 words("audit", { { "reset" }, { "shots", next = ONOFF } })
@@ -135,7 +135,13 @@ words("findquest", free("<part of a quest's name>"))
 words("journal", free("<how many>"))
 
 ---------------------------------------------------------------- Gear, bags, the bank and gold
-local function roles(after) return { { "dps", next = after }, { "heal", next = after }, { "tank", next = after } } end
+local function roles(after)
+    return { list = function()
+        local out = {}
+        for i, r in ipairs(ns.roles.Mine()) do out[i] = { r, next = after } end
+        return out
+    end }
+end
 words("gear", { ON, OFF, { "why" }, { "offspec", "keep gear for other roles, or not" }, { "sets" },
     { "set", next = roles(free("<the set's name>")) }, { "save", "what you wear", next = roles() }, { "forget", next = roles() } })
 words("sets", { { "restore", next = free("<the set's name>") }, { "letgo", next = free("<the set's name>") } })

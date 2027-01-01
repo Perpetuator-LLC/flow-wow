@@ -16,7 +16,7 @@ local _, ns = ...
 local SI = {}
 ns.specIcons = SI
 
-SI.ROLES = { "dps", "heal", "tank" }
+SI.ROLES = ns.roles.LIST
 -- The game's class numbers, for GetSpecializationInfoForClassID.
 SI.CLASS_ID = { WARRIOR = 1, PALADIN = 2, HUNTER = 3, ROGUE = 4, PRIEST = 5, SHAMAN = 7, MAGE = 8, WARLOCK = 9, DRUID = 11 }
 
@@ -112,7 +112,7 @@ function SI.For(class)
     return c
 end
 
--- The icon for one of your roles: a path or file number, never nil for dps, heal or tank.
+-- The icon for one of your roles: a path or file number, never nil.
 function SI.Path(role, class)
     local r = SI.For(class).roles[role]
     return r and r.icon, r and r.from
@@ -127,7 +127,8 @@ function SI.Lines(class)
     local out = { string.format("spec icons (SpecIcons.lua) %s: the game's specs %s%s", tostring(class),
         c.how and ("from " .. c.how .. ": ") or "none (GetSpecializationInfoForClassID and GetTalentTabInfo gave nothing)",
         table.concat(names, ", ")) }
-    for _, role in ipairs(SI.ROLES) do
+    local d = ns:Get("class", class or "")
+    for _, role in ipairs(ns.roles.For(d and d.specs)) do
         local r = c.roles[role]
         out[#out + 1] = string.format("  %s: %s (%s%s)", role, tostring(r.icon), r.from, r.game and (", the game's " .. r.game) or "")
     end

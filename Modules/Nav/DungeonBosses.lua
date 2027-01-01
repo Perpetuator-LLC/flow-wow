@@ -276,14 +276,14 @@ end
 -- for which role. role "any": the best of the three.
 -- (0.35.962) role may be a set of the specs ticked ({ dps = true, heal = true }): the best of those, so a
 -- drop is an upgrade when it's one for any ticked spec.
-DB.ROLES = { "dps", "tank", "heal" }
+DB.ROLES = ns.roles.DUNGEON
 function DB.RoleList(role)
     if type(role) == "table" then
         local out = {}
         for _, r in ipairs(DB.ROLES) do if role[r] then out[#out + 1] = r end end
         return out
     end
-    if role == "any" then return { "dps", "tank", "heal" } end
+    if role == "any" then return DB.ROLES end
     return { role }
 end
 -- Pure: every spec judged for that an item is better for, the biggest gain first: { { role, gain } }.
@@ -317,7 +317,7 @@ function DB.GainFor(diffs, role)
     end
     if role == "any" then
         local best, at
-        for _, r in ipairs({ "dps", "tank", "heal" }) do
+        for _, r in ipairs(DB.ROLES) do
             local d = diffs[r]
             if d and ns.SpecTrend(d) == "up" and (not best or d > best) then best, at = d, r end
         end
@@ -358,7 +358,7 @@ function DB.UpText(row, role, icon, nameOf)
     elseif role == "any" then
         val, at = row.gain, row.gainRole
         if not val then
-            for _, r in ipairs({ "dps", "tank", "heal" }) do
+            for _, r in ipairs(DB.ROLES) do
                 if d[r] and (not val or d[r] > val) then val, at = d[r], r end
             end
         end
@@ -404,9 +404,9 @@ end
 -- them. specs: class data's { dps = { name }, ... } (nil: the plain roles); label(role) -> its name.
 function DB.Specs(specs, label)
     local out = {}
-    for _, role in ipairs({ "dps", "tank", "heal" }) do
+    for _, role in ipairs(DB.ROLES) do
         local s = specs and specs[role]
-        if s or not specs then out[#out + 1] = { role = role, name = s and s.name or (label and label(role)) or role } end
+        if s or (not specs and not ns.roles.Second(role)) then out[#out + 1] = { role = role, name = s and s.name or (label and label(role)) or role } end
     end
     out[#out + 1] = { role = "any", name = "Any of your specs" }
     return out
@@ -422,10 +422,13 @@ function DB.RolesFrom(v, have, leveling)
     v = v or {}
     local set, n = {}, 0
     local function tick(r) if (not have or have[r]) and not set[r] then set[r] = true; n = n + 1 end end
-    if type(v.roles) == "table" then for _, r in ipairs(DB.ROLES) do if v.roles[r] then set[r] = true; n = n + 1 end end end
+    if type(v.roles) == "table" then for _, r in ipairs(DB.ROLES) do
+        -- (A fourth role ticked here, and not yours any more: not judged for.)
+        if v.roles[r] and not (ns.roles.Second(r) and not (have and have[r])) then set[r] = true; n = n + 1 end
+    end end
     if n == 0 then
         if v.role == "any" then for _, r in ipairs(DB.ROLES) do tick(r) end
-        elseif v.role == "dps" or v.role == "tank" or v.role == "heal" then tick(v.role) end
+        elseif ns.roles.DEF[v.role or ""] then tick(v.role) end
     end
     if n == 0 then for _, r in ipairs(type(leveling) == "table" and leveling or { leveling or "dps" }) do set[r] = true end end
     return set
@@ -443,10 +446,10 @@ function DB.Ticked(set, role)
     return out, true
 end
 local function classRoles()
-    local d = ns.ClassData and ns:ClassData()
-    if not (d and d.specs) then return nil end
+    local specs = ns.roles.Specs()
+    if not specs then return nil end
     local have = {}
-    for _, r in ipairs(DB.ROLES) do if d.specs[r] then have[r] = true end end
+    for _, r in ipairs(DB.ROLES) do if specs[r] then have[r] = true end end
     return next(have) and have or nil
 end
 function DB.ViewRoles()
@@ -467,7 +470,7 @@ function DB.ViewName(role)
         local list, names = DB.RoleList(role), {}
         local have = classRoles()
         local all = 0
-        for _, r in ipairs(DB.ROLES) do if not have or have[r] then all = all + 1 end end
+        for _, r in ipairs(DB.ROLES) do if (have and have[r]) or (not have and not ns.roles.Second(r)) then all = all + 1 end end
         if #list > 1 and #list >= all then return "all your specs" end
         for _, r in ipairs(list) do names[#names + 1] = ns.RoleName and ns:RoleName(r) or r end
         return table.concat(names, ", ")
@@ -1055,7 +1058,7 @@ DB.SPEC_TIP = "Tick every spec you play. A drop counts as an upgrade when it's b
 function DB.SpecItems(specs, current, toggle, ticked)
     local items = { { title = true, text = "Judge the drops for", tipLines = { "Judge the drops for", DB.SPEC_TIP } } }
     local set = type(current) == "table" and current or { [tostring(current)] = true }
-    if current == "any" then set = { dps = true, tank = true, heal = true } end
+    if current == "any" then for _, r in ipairs(DB.ROLES) do set[r] = true end end
     for _, s in ipairs(specs or {}) do
         if s.role ~= "any" then
             local it = { text = s.name, checked = set[s.role] == true, stay = true, role = s.role,
@@ -1070,7 +1073,8 @@ end
 -- Judge for this one spec only.
 function DB.Pick(role)
     local v = view()
-    if role == "any" then v.roles = { dps = true, tank = true, heal = true } else v.roles = { [role] = true } end
+    v.roles = {}
+    for _, r in ipairs(DB.RoleList(role)) do v.roles[r] = true end
     v.role = nil
     DB.Redraw()
 end
@@ -1098,8 +1102,7 @@ function DB.Controls(f)
     spec:SetPoint("BOTTOMLEFT", f.bossScroll, "TOPLEFT", 0, 4)
     spec:SetScript("OnClick", function()
         if not (ns.menu and ns.menu.Open) then return end
-        local d = ns.ClassData and ns:ClassData()
-        ns.menu:Open(DB.SpecItems(DB.Specs(d and d.specs, function(r) return ns.ROLE_LABEL[r] end), DB.ViewRoles(), DB.Toggle,
+        ns.menu:Open(DB.SpecItems(DB.Specs(ns.roles.Specs(), function(r) return ns.ROLE_LABEL[r] end), DB.ViewRoles(), DB.Toggle,
             function(r) return DB.ViewRoles()[r] end), { fightOK = true })
     end)
     spec:SetScript("OnEnter", function(self)

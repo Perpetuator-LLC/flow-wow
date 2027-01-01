@@ -2246,7 +2246,7 @@ reg("laterOrOtherRole", 40, function(i)
     for _, role in ipairs(ns.gear.ROLES) do
         local kept = ns.keepSets and ns.keepSets.Keeps(role)
         if ns.keepSets == nil then kept = ns.db.gear.keepOffspec end
-        if role ~= main and kept and g.diffs[role] >= ns.UPGRADE_STEP then
+        if role ~= main and kept and (g.diffs[role] or 0) >= ns.UPGRADE_STEP then
             return { action = "keep", role = role, reason = "better for " .. ns:RoleName(role) }
         end
     end

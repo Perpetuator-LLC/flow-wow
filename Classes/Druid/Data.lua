@@ -1,6 +1,6 @@
 -- Druid class data shared by the spec, gear and (later) talent modules.
--- Roles map to the three colours used everywhere in Flow:
---   dps = red, heal = green, tank = blue
+-- Roles map to the colours used everywhere in Flow (Modules/Roles.lua):
+--   dps = red, heal = green, tank = blue, caster (Balance) = violet
 -- Levelling: a caster (Wrath, Moonfire) until Bear Form at 10, then Cat Form
 -- at 20 does the killing. Feral covers both cat (dps) and bear (tank).
 
@@ -11,6 +11,8 @@ ns:Register("class", "DRUID", {
         dps  = { name = "Feral (Cat)", icon = "Interface\\Icons\\Ability_Druid_CatForm" },
         heal = { name = "Restoration", icon = "Interface\\Icons\\Spell_Nature_HealingTouch" },
         tank = { name = "Feral (Bear)", icon = "Interface\\Icons\\Ability_Racial_BearForm" },
+        -- (26.53.179) The second kind of damage. untested: nobody has played it with Flow; its weights are reasoned, not measured.
+        caster = { name = "Balance", icon = "Interface\\Icons\\Spell_Nature_StarFall", untested = true },
     },
 
     -- Recommended spec while levelling, and why.
@@ -79,6 +81,25 @@ ns:Register("class", "DRUID", {
             ITEM_MOD_ATTACK_POWER_SHORT = 0.25,
             ITEM_MOD_INTELLECT_SHORT = 0.15,
             ITEM_MOD_VERSATILITY = 0.7,
+        },
+        -- Balance (untested). Forever's caster gear gives intellect, spirit, stamina and "damage and healing done by
+        -- magical spells" (SPELL_POWER); "of the Physician" and the like give healing and a smaller spell damage apart, and
+        -- only the damage counts here. Hit and critical strikes with spells come as a line, not a stat (G.SPELL_PERCENT).
+        -- Mana is what a levelling caster runs out of, so intellect stays level with spell power. Spirit works between
+        -- fights only: the talents that let it work in one are Restoration's.
+        caster = {
+            ITEM_MOD_INTELLECT_SHORT = 1.0,
+            ITEM_MOD_SPELL_POWER_SHORT = 1.0,
+            ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = 1.0,
+            ITEM_MOD_MANA_REGENERATION_SHORT = 1.2,
+            ITEM_MOD_HIT_RATING_SHORT = 0.8,
+            ITEM_MOD_CRIT_RATING_SHORT = 0.7,
+            ITEM_MOD_HASTE_RATING_SHORT = 0.5,
+            ITEM_MOD_MASTERY_RATING_SHORT = 0.5,
+            ITEM_MOD_VERSATILITY = 0.5,
+            ITEM_MOD_STAMINA_SHORT = 0.35,
+            ITEM_MOD_SPIRIT_SHORT = 0.25,
+            RESISTANCE0_NAME = 0.05,
         },
     },
 

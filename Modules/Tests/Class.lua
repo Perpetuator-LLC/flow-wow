@@ -4,16 +4,24 @@
 
 local _, ns = ...
 
-ns:Register("test", "spec: every druid tree gives a role (Balance, Feral Combat, Restoration)", function(t)
+ns:Register("test", "spec: every druid and shaman tree gives a role", function(t)
     -- F-059: #33 matched the tree name to a spec name, and only Restoration has one.
     local druid = ns:Get("class", "DRUID")
-    local specs, roles = druid and druid.specs, ns.TREE_ROLES.DRUID
+    local specs, roles, least = druid and druid.specs, ns.TREE_ROLES.DRUID, ns.TREE_LEAST.DRUID
     t:ok(specs ~= nil, "druid class data is registered")
     local function tr(b, f, r)
         local names = ns.TALENT_TREES.DRUID
         return { { name = names[1], points = b }, { name = names[2], points = f }, { name = names[3], points = r } }
     end
-    t:eq(ns.RoleFromTrees(specs, tr(11, 2, 0), roles), "dps", "most points in Balance: caster dps")
+    t:eq(ns.RoleFromTrees(specs, tr(11, 2, 0), roles, least), "caster", "most points in Balance: its own spec, the second kind of damage")
+    t:eq(ns.RoleFromTrees(specs, tr(5, 0, 0), roles, least), nil, "five in Balance, as Flow's own build begins: nothing yet (the class's role, Cat)")
+    t:eq(ns.RoleFromTrees(specs, tr(6, 5, 0), roles, least), "caster", "a sixth, and it's Balance")
+    local shaman = ns:Get("class", "SHAMAN").specs
+    for i, role in ipairs({ "caster", "dps", "heal" }) do
+        local trees = {}
+        for j, name in ipairs(ns.TALENT_TREES.SHAMAN) do trees[j] = { name = name, points = i == j and 7 or 1 } end
+        t:eq(ns.RoleFromTrees(shaman, trees), role, "a shaman's " .. ns.TALENT_TREES.SHAMAN[i])
+    end
     t:eq(ns.RoleFromTrees(specs, tr(0, 12, 3), roles), "dps", "most in Feral Combat: melee dps (cat), never tank by talents")
     t:eq(ns.RoleFromTrees(specs, tr(1, 0, 9), roles), "heal", "most in Restoration: heal")
     t:eq(ns.RoleFromTrees(specs, tr(5, 5, 0), roles), nil, "a tie: nothing (the class's role)")
@@ -110,7 +118,7 @@ ns:Register("test", "class data: the classes without a folder have specs, a leve
         if d then
             local rec = d.leveling and d.leveling.role
             t:ok(rec and d.specs[rec] and d.specs[rec].name, class .. ": the levelling role has a spec to name")
-            t:ok(ns.ROLE_COLOR[rec or ""], class .. ": the levelling role is dps, heal or tank")
+            t:ok(ns.ROLE_COLOR[rec or ""], class .. ": the levelling role is one Flow knows")
             t:ok(type(d.leveling.why) == "table" and #d.leveling.why > 0, class .. ": says why")
             for role in pairs(d.specs) do
                 local w = d.weights and d.weights[role]

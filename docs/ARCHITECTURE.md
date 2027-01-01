@@ -34,7 +34,7 @@ for key, value in ns:Each(kind) do ... end   -- all of a kind, in load order
 
 | Kind | Key | Value | Used by |
 |---|---|---|---|
-| `class` | class token, e.g. `PALADIN` | `{ specs, leveling, weights, weaponSpeed, proficiency }` | Spec advice, gear scoring |
+| `class` | class token, e.g. `PALADIN` | `{ specs, leveling, weights, weaponSpeed, proficiency }` | Spec advice, gear scoring. `specs` and `weights` by role (`dps`, `heal`, `tank`, and `caster` for a second kind of damage: "Roles", below); a spec's `untested = true` makes `/flow spec` say so |
 | `classSpells` | class token | list of `{ level, spell, improves, note, needs, quest, questName, replacedBy }` | Advisor: "go train X"; `needs` = a spell it waits for (not counted as "to train" until you know it); `quest` = the class quest that teaches it; `replacedBy` = the spells that take its place (26.53.50, Dire Bear Form for Bear Form), only where the game removes the old one or the new one does all it did. "Can you press it?" is `ns.rotation:Knows(spell)`; "do you have it already?" (training, class quests, what waits) is `ns.replaced.Have()[spell]` (`Modules/Rotation/Replaced.lua`, which also moves button choices to the new spell and has `RP.FormIs(meant, form)`) |
 | `rotation` | class token | `{ heals, priority, priorities = { [fightType] = list }, pullLock = fn(s, engine) -> spell, fightKeys = fn(engine) -> { ctrl = { spells }, alt = { spells } }, nextSwing = { spells }, shapeshifts = bool, tankForms = { [form] = true }, formKeys = fn() -> { [form] = keys }, formCasts = { [form] = { spells } } }` | Rotation engine. `nextSwing`: spells that wait for your next swing (Maul): the target button blinks red while one does (`E.UpdateQueued`, Display.lua). `shapeshifts`: Flow learns which spells take you out of a form and says so in their tooltips (`Modules/Rotation/FormSpells.lua`). `tankForms` (26.53.30): the only forms this class holds enemies in (none: any); while you tank with a healer of your group near, `ctx.healer` is set and the engine suggests no heal of yours that ends your form or has a cast time (`Modules/Rotation/TankHeal.lua`, `ns.tankHeal`; a rule of `kind = "heal"` is held back by itself). `pullLock`: the spell the key holds for a fight. `fightKeys`: what Ctrl + key and Alt + key cast in a fight (the first you know, never the key's own; without it Ctrl takes the next attack in `priority`). They feed the target button's queue (`Modules/Rotation/Queue.lua`: `Q.Slots` decides the four slots, `Cast.lua` sets them on the secure button's "ctrl" / "heal" / "emerg" buttons with the `*` attribute prefix, `Display.lua` draws them) |
 | `fightType` | e.g. `boss`, `aoe`, `elite`, `normal` | `{ order, label, match = fn(info) }` | Rotation (per-type lists), profiler |
@@ -356,6 +356,18 @@ and `Classes/Others/Rotations.lua` (rotations, `untested = true`). A rotation ma
 when the player turns on "A first rotation for your class" (Easy keys; `ns.rotation.InUse`, read by
 `E:Definition`), and each of its suggestions says it isn't checked in game. When a class gets a folder of
 its own, read from the game, drop its entries there.
+
+**Roles** (`Modules/Roles.lua`, `ns.roles`, 26.53.179): the one list, with each role's name, colour and set words (`R.DEF`); never write
+`{ "dps", "heal", "tank" }` again. Three roles are every class's. The fourth, `caster`, is the second kind of damage of a class whose two wear
+different gear: druid (Balance) and shaman (Elemental). A class has it when its class data has `specs.caster` and `weights.caster`; the other
+seven have one kind of damage each (Shadow is the priest's; Arms and Fury wear the same), so their `dps` is it.
+Which list to loop over: `R.LIST` to look something up by role (`G.ROLES` is the same); `R.Now()` for what's scored now (a role left out has no
+score and no gain: nil, not 0); `R.Mine()` for choices (ticks, "Your role", words after a command); `R.Shown(role)` before a mark or a word;
+`R.Specs()` / `R.InDungeon(specs)` for the dungeon pages. The fourth is scored when you play it, ticked "Keep set for" it or named a set for it, and
+shown and kept only when you play or ticked it (`K.Kept`: never ticked means no, where the other three go by the old switch).
+`R.IsDamage(role)` is the one answer to "is it damage?", and `ns:FightRole()` the role a fight, its records and a group go by (`dps` for both).
+`ns:LevelingRole()` tells them apart: gear, food, hand-ins. Talents: `ns.TREE_LEAST` has the points a tree needs before it says anything, for Flow's
+own druid build begins with five in Balance. A self-test starts with three roles (testAside).
 
 **Spec icons** (`Modules/SpecIcons.lua`, 0.35.982): `ns:RoleIconPath(role)` (and so `ns:RoleIcon`, the
 upgrade marks of `Gear/SpecBadge.lua`, tooltips, Flow Boss Drops' Upgrade column and spec ticks, gear set

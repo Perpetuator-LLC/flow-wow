@@ -1446,14 +1446,14 @@ local function build(parent, filing, only, into)   -- (into: the table a main pa
             function() return ns.db.actions.enabled ~= false end,
             function(on) ns.db.actions.enabled = on end)
     end)
-    -- Your role: what Flow plays you as (dps / heal / tank: one of your
+    -- Your role: what Flow plays you as (Roles.lua: one of your
     -- class's specs each). "Why don't we have a section or an option to
     -- set your spec?"
     addRow("key", "combat", function()
         local cd = ns:ClassData()
         if cd and cd.specs then
             local opts, specNames = { { "Auto", "auto", 46 } }, {}
-            for _, role in ipairs({ "dps", "heal", "tank" }) do
+            for _, role in ipairs(ns.roles.LIST) do
                 local sp = cd.specs[role]
                 if sp then
                     local label = ns.ROLE_LABEL and ns.ROLE_LABEL[role] or role
@@ -1464,7 +1464,7 @@ local function build(parent, filing, only, into)   -- (into: the table a main pa
             local tip = "The role Flow plays you as (" .. table.concat(specNames, ", ") .. "): the gear it suggests, the food, a paladin's seal, blessing and Righteous Fury, a druid's Bear Form. Auto (the usual): by your talents, the tree you've put the most points in; before talents (or with two trees tied), your class's usual levelling role. Also /flow spec. This character only."
             f.specRow, y = choices(f, y, "Your role", tip, opts,
                 function() return (ns.db.spec and ns.db.spec.role) or "auto" end,
-                function(v) ns.db.spec.role = v ~= "auto" and v or nil end)
+                function(v) ns.db.spec.role = v ~= "auto" and v or nil; ns.roles.Forget() end)
         end
     end)
     -- Paladins: the seal Flow suggests (two rows of buttons, one choice),

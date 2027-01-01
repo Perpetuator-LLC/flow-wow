@@ -5,7 +5,9 @@
 -- Where sets come from (first match wins):
 --   1. The game's Equipment Manager (character window), if this client has it.
 --      Set names containing tank/prot, heal/holy, dps/ret are matched to roles
---      automatically; /flow gear set <role> <set name> picks one explicitly.
+--      automatically (the words: Roles.lua); /flow gear set <role> <set name>
+--      picks one explicitly. A fourth role that isn't yours has no set but
+--      one you named for it: no set is guessed to be its.
 --   2. Flow's own saved sets: /flow gear save <role> saves what you're wearing.
 -- Roles without a set are compared against what you're wearing.
 
@@ -14,12 +16,8 @@ local G = ns.gear
 local S = {}
 G.sets = S
 
-local ROLES = { "dps", "heal", "tank" }
-local KEYWORDS = {
-    tank = { "tank", "prot" },
-    heal = { "heal", "holy" },
-    dps  = { "dps", "ret", "damage" },
-}
+local R = ns.roles
+local ROLES = R.LIST
 
 local blizz = {}   -- role -> { id, name, items = { [slot] = itemID } }
 
@@ -57,17 +55,17 @@ function S:Refresh()
     -- (26.53.1: then a set named as Flow names the spec's, "Feral (Bear)": building that spec's would save over it as if it
     -- weren't there. And one set is never guessed to be two specs'.)
     local K = ns.keepSets
-    for _, role in ipairs(K and ROLES or {}) do
+    for _, role in ipairs(K and R.Now() or {}) do
         local name = K.SetName(ns:RoleName(role))
         for _, s in ipairs(sets) do
             if not blizz[role] and not taken[s.id] and s.name == name then blizz[role] = s; taken[s.id] = true end
         end
     end
-    for _, role in ipairs(ROLES) do
+    for _, role in ipairs(R.Now()) do
         if not blizz[role] then
             for _, s in ipairs(sets) do
                 local lname = s.name:lower()
-                for _, w in ipairs(KEYWORDS[role]) do
+                for _, w in ipairs(R.DEF[role].words) do
                     if not blizz[role] and not taken[s.id] and lname:find(w, 1, true) then blizz[role] = s; taken[s.id] = true end
                 end
             end
@@ -150,8 +148,10 @@ end
 -- /flow gear sets | set <role> <name> | save <role> | forget <role>
 function S:Command(arg)
     local cmd, role, rest = (arg or ""):match("^(%S*)%s*(%S*)%s*(.-)$")
-    role = role and role:lower()
-    local valid = role == "dps" or role == "heal" or role == "tank"
+    role = R.FromWord(role)
+    local valid = role ~= nil
+    -- (A set for the fourth role: you play it at times, so its gear is kept from now on.)
+    if valid and R.Second(role) and (cmd == "save" or (cmd == "set" and rest ~= "")) and ns.keepSets then ns.keepSets:Tick(role, true, true) end
     if cmd == "set" and valid and rest ~= "" then
         ns.db.gear.setRoles[role] = rest
         self:Refresh()
@@ -167,12 +167,12 @@ function S:Command(arg)
         ns:Print("forgot the " .. ns.ROLE_LABEL[role] .. " set")
     else
         ns:Print("gear sets (Equipment Manager available: " .. (self:HasEquipmentManager() and "yes" or "no") .. "):")
-        for _, r in ipairs(ROLES) do
+        for _, r in ipairs(R.Mine()) do
             local name, from = self:SetFor(r)
             print(string.format("  |cff%s%s|r: %s", ns.ROLE_COLOR[r], ns.ROLE_LABEL[r],
                 name and (name .. " (" .. from .. ")") or "none, compared with what you wear"))
         end
-        print("  /flow gear set <dps/heal/tank> <set name>   use an Equipment Manager set")
-        print("  /flow gear save <dps/heal/tank>            save what you wear as that set")
+        print("  /flow gear set <" .. R.Names() .. "> <set name>   use an Equipment Manager set")
+        print("  /flow gear save <" .. R.Names() .. ">            save what you wear as that set")
     end
 end

@@ -150,7 +150,7 @@ function SR.Choices()
     local function add(label, texture)
         if texture and not seen[texture] then seen[texture] = true; out[#out + 1] = { label = label, texture = texture } end
     end
-    for _, role in ipairs(G.ROLES) do add(ns:RoleName(role), ns:RoleIconPath(role)) end
+    for _, role in ipairs(ns.roles.Now()) do add(ns:RoleName(role), ns:RoleIconPath(role)) end
     for _, r in ipairs(recipes()) do add(r.name, r.icon) end
     add("Shield", "Interface\\Icons\\INV_Shield_04")
     add("Sword", "Interface\\Icons\\INV_Sword_04")

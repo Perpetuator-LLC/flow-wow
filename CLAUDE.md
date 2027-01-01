@@ -65,6 +65,7 @@ replaces something of the game's, or takes a key, comes with its way back: a `fa
   a test that wants one held puts it in `ns.hands.stand`.
   And it starts standing still on the ground (26.53.149): ask for a flight, flying, a mount, swimming or your speed only through `ns.going` (`Modules/Going.lua`; lint refuses the game's own calls elsewhere);
   a test that wants one puts it in `ns.going.stand` (`{ flight = true, speed = 30 }`).
+  It starts with the three roles every class has (26.53.179, `Modules/Roles.lua`): a druid's Balance and a shaman's Elemental are put aside, and a test about them plays or ticks them itself.
   It goes by the usual choices for the professions, not the player's (26.53.115, `PC.SAVED` in `Modules/Crafting/ProfChoice.lua`): a test about an aim, a buying tick, the plan or professions mode sets its own.
   Nobody is typing in it either (26.53.114): a window that waits for a key, and "is the player typing?", go through `ns.ui.CatchKeys` / `ns.ui.Typing` (`Modules/UI/KeyCatch.lua`, docs/UI.md; lint refuses the game's own calls elsewhere). A made-up quest's number is one nobody has done (900001 and up, 26.53.146: quest 900 is a real one), and what's asked of it (`InLog`, `IsCompleted`) is stood in. A made-up spot that must be on no open map has a map number of its own and no world place: the map last opened may well have that place on it.
   Start a name with its area and a colon: the run's time is told by area ("by area" under "slowest tests").

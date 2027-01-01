@@ -86,18 +86,9 @@ function F.RowText(r, role, tag)
     return table.concat(bits, "  ")
 end
 
-local ROLES = { "dps", "tank", "heal" }
-
 -- Pure: the roles of your class: the ones its class data names a spec for (nil: all three).
 -- specs: class data's { dps = { name }, ... }
-function F.RolesOf(specs)
-    if type(specs) ~= "table" then return ROLES end
-    local out = {}
-    for _, role in ipairs(ROLES) do
-        if specs[role] then out[#out + 1] = role end
-    end
-    return #out > 0 and out or ROLES
-end
+function F.RolesOf(specs) return ns.roles.InDungeon(specs) end
 
 -- Pure: whose a drop is. -> "mine" (for a spec of yours, or nothing says otherwise), "other" (your class can use it
 -- but another of its specs gets clearly more from it: the Flow "better" step, ns.SpecTrend) or "no" (your
@@ -115,7 +106,7 @@ function F.Classify(row, mine, roles)
     end
     if not dm then return "mine" end
     local best, at = dm, nil
-    for _, r in ipairs(roles or ROLES) do
+    for _, r in ipairs(roles or ns.roles.DUNGEON) do
         local v = d[r]
         if not own[r] and v and v > best then best, at = v, r end
     end
@@ -235,8 +226,7 @@ F.state = state
 local function draw(entry, built)
     local title, items, more
     if F.Mine() then
-        local d = ns:ClassData()
-        title, items, more = F.Card(entry, built.role, F.RolesOf(d and d.specs), F.MAX_ROWS,
+        title, items, more = F.Card(entry, built.role, F.RolesOf(ns.roles.Specs()), F.MAX_ROWS,
             function(role) return ns:RoleName(role) end)
     else
         local lines
