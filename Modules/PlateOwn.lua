@@ -15,6 +15,12 @@
 --   * what a quest of yours wants of it stands with the signs too (26.53.153, QuestMarks.lua asks O.Of);
 --   * the alpha of the parts is what's remembered, and put back as it was: when the nameplate goes, when the mob is one
 --     Flow doesn't draw, and at once for all of them when you switch it off.
+--
+-- THE GAME HANDS ITS FRAMES ON (26.53.160; Blizzard_NamePlates.lua, OnNamePlateRemoved). When a nameplate goes, the game takes
+-- `UnitFrame` off it and keeps that frame for the next one, whichever plate that is on. Its handler runs before Flow's, so by
+-- then plate.UnitFrame is nil; and the next mob gets the very frame put away last, with each part as visible as it was left. So
+-- what was touched is kept in the record and put back from there, never looked up again on the plate. One left see-through is
+-- a mob without a health bar or a name: the parts come back first, each on its own, whatever else goes wrong.
 -- Not `UnitFrame` itself: the game sets its alpha to 1 again at every change of the unit's flags (a fight begins), and
 -- its debuffs would go with it.
 --
@@ -43,7 +49,7 @@ ns.plateOwn = O
 
 O.LABEL = "Flow's own slim nameplates"
 local function cfg() return ns.db and ns.db.plateOwn or {} end
-O.broken = nil          -- why they're off for this session, though ticked (an error of Flow's, or parts it mustn't touch)
+O.broken = nil          -- why they're off for this session, though ticked (errors of Flow's own, one after another: O.Slip)
 -- (26.53.147) Yours, or Flow's until you say: on, unless another add-on draws nameplates (two sets would lie over each other).
 O.OTHERS = { "Plater", "Platynator", "Kui_Nameplates", "TidyPlates", "TidyPlates_ThreatPlates", "NeatPlates", "BetterBlizzPlates", "ElvUI" }
 function O.Loaded(addon)
@@ -70,11 +76,12 @@ local mine = {}         -- [plate] = its record, while Flow draws it
 local by = {}           -- [unit] = the same record
 local kept = setmetatable({}, { __mode = "k" })     -- [plate] = its record, kept for the next mob
 O._mine = mine   -- (tests)
-function O.NewStats() return { drawn = 0, left = {}, back = 0, nameBack = 0, casts = 0, castsHidden = 0, noSecs = 0, marks = 0, marksHidden = 0, marksLeft = 0, beside = 0, big = 0 } end
+function O.NewStats() return { drawn = 0, left = {}, back = 0, nameBack = 0, casts = 0, castsHidden = 0, noSecs = 0, marks = 0, marksHidden = 0, marksLeft = 0, beside = 0, big = 0, given = 0, gone = 0, dim = 0, slips = 0 } end
 O.stats = O.NewStats()
+O.slipAt = {}            -- when each of the last slips was (O.Slip)
 -- What was drawn and refused is what you met: a self-test starts with none of it, and leaves none (TestAside.lua).
 ns:Register("testAside", "nameplate counts", {
-    of = function() return O end, keep = { "stats", "stuck" }, start = function(t) t.stats, t.stuck = t.NewStats(), nil end,
+    of = function() return O end, keep = { "stats", "stuck", "slipAt" }, start = function(t) t.stats, t.stuck, t.slipAt = t.NewStats(), nil, {} end,
 })
 ns:Register("testAside", "nameplate counts, drawing", {
     of = function() return S end, none = { "refused" }, keep = { "wrote" }, start = function(t) t.wrote = 0 end,
@@ -85,6 +92,12 @@ ns:Register("testAside", "nameplate counts, signs", {
 
 -- Flow's own drawing on a nameplate, or nil: the game's shows.
 function O.Of(plate) local r = plate and mine[plate]; return r and r.f or nil end
+-- One thing done to one nameplate, or to all of them: an error costs that one alone (O.Slip).
+local function run(rec, fn, ...)
+    local ok, err = pcall(fn, rec, ...)
+    if not ok then O.Slip(err, rec) end
+end
+local function each(fn) for _, rec in pairs(mine) do run(rec, fn) end end
 
 -------------------------------------------------------------------------------
 -- The game's calls, each through one of Flow's own (the self-tests stand in for these, never for the game's: taint)
@@ -126,7 +139,18 @@ function O.May(part)
     if part.IsProtected and part:IsProtected() then return false end
     return true
 end
--- rec.parts, rec.was: what was touched, and how visible it was. -> true, or false and why nothing was done
+-- How visible each part was that's see-through now. Known by the part, not by the plate: a frame of the game's that comes back on
+-- another nameplate before it was put right has what it had, never the 0 Flow left on it.
+local hid = setmetatable({}, { __mode = "k" })
+local holder = setmetatable({}, { __mode = "k" })   -- [the game's frame] = the record that made it see-through
+O._hid = hid     -- (tests)
+-- One part as it was. -> nil, or the error
+local function show(part)
+    local ok, err = pcall(part.SetAlpha, part, hid[part] or 1)
+    if not ok then return tostring(err) end
+    hid[part] = nil
+end
+-- rec.uf, rec.parts: the frame, and what was touched of it. -> true, or false and why nothing was done
 function O.Clear(rec, uf)
     if type(uf) ~= "table" then return false, "it has no frame where Flow looks" end
     if uf.IsForbidden and uf:IsForbidden() then return false, "the game keeps it to itself" end
@@ -135,27 +159,37 @@ function O.Clear(rec, uf)
         if type(part) ~= "table" or not part.SetAlpha then return false, "its " .. what[2] .. " isn't where Flow looks" end
         if not O.May(part) then return false, "its " .. what[2] .. " is protected" end
     end
-    rec.parts, rec.was = rec.parts or {}, rec.was or {}
-    wipe(rec.parts); wipe(rec.was)
+    local old = holder[uf]
+    if old and old ~= rec then O.Give(old.plate) end        -- (the game has handed it on, and Flow wasn't told)
+    rec.parts = rec.parts or {}
+    wipe(rec.parts)
+    rec.uf, rec.name, rec.theirs = uf, uf.name, false
+    holder[uf] = rec
+    local dim = false
     for _, key in ipairs(O.PARTS) do
         local part = uf[key]
         if O.May(part) then
-            local n = #rec.parts + 1
-            rec.parts[n], rec.was[n] = part, tonumber(A.Safe(part:GetAlpha())) or 1
+            if hid[part] then dim = true else hid[part] = tonumber(A.Safe(part:GetAlpha())) or 1 end
+            rec.parts[#rec.parts + 1] = part
             part:SetAlpha(0)
-            if key == "RaidTargetFrame" then rec.mark, rec.markWas = part, rec.was[n] end
+            if key == "RaidTargetFrame" then rec.mark, rec.markWas = part, hid[part] end
         end
     end
-    rec.name, rec.theirs = uf.name, false
+    if dim then O.stats.dim = O.stats.dim + 1 end
     return true
 end
+-- Every part as it was, each on its own, then the buffs. Never an error: -> nil, or the first one there was
 function O.Restore(rec)
-    if not rec.parts then return end
+    local slip
+    for _, part in ipairs(rec.parts or {}) do
+        local err = show(part)
+        slip = slip or err
+    end
+    if rec.parts then wipe(rec.parts) end
+    if rec.uf and holder[rec.uf] == rec then holder[rec.uf] = nil end
+    rec.uf, rec.name, rec.mark, rec.theirs = nil, nil, nil, false
     O.BesideBack(rec)
-    rec.mark, rec.theirs = nil, false
-    for i, part in ipairs(rec.parts) do part:SetAlpha(rec.was[i]) end
-    wipe(rec.parts); wipe(rec.was)
-    rec.name = nil
+    return slip
 end
 -- Still see-through? What isn't is made so again, and counted.
 function O.Keep(rec)
@@ -175,14 +209,15 @@ O.BUFFS_AT = { "RIGHT", "ClassificationFrame", "LEFT", -5, 0 }
 -- Why the game wouldn't have them moved (nil: it did). Then Flow's own make way: one row under the plate (S.Low).
 O.stuck = nil
 function O.Buffs(rec)
-    local uf = rec.plate.UnitFrame
+    local uf = rec.uf
     return type(uf) == "table" and type(uf.AurasFrame) == "table" and uf.AurasFrame.BuffListFrame or nil
 end
 function O.Beside(rec)
     local list = O.Buffs(rec)
     if not list then return end                       -- (a client that shows none there)
     if not O.May(list) then error("they're protected", 0) end
-    if type(rec.plate.UnitFrame[O.BUFFS_AT[2]]) ~= "table" then error("what they hang on isn't where Flow looks", 0) end
+    local to = rec.uf[O.BUFFS_AT[2]]
+    if type(to) ~= "table" then error("what they hang on isn't where Flow looks", 0) end
     local f = rec.f
     if not f.left then
         f.left = CreateFrame("Frame", nil, f)
@@ -190,13 +225,15 @@ function O.Beside(rec)
         f.left:SetPoint("RIGHT", f, "TOPLEFT", -S.Side(f), 0)
     end
     list:SetPoint(O.BUFFS_AT[1], f.left, O.BUFFS_AT[3], -3, 0)
-    rec.beside = list
+    rec.beside, rec.besideTo = list, to
     O.stats.beside = O.stats.beside + 1
 end
 function O.BesideBack(rec)
-    local list = rec.beside
-    rec.beside = nil
-    if list then pcall(list.SetPoint, list, O.BUFFS_AT[1], rec.plate.UnitFrame[O.BUFFS_AT[2]], O.BUFFS_AT[3], O.BUFFS_AT[4], O.BUFFS_AT[5]) end
+    local list, to = rec.beside, rec.besideTo
+    rec.beside, rec.besideTo = nil, nil
+    if not list then return end
+    local ok, err = pcall(list.SetPoint, list, O.BUFFS_AT[1], to, O.BUFFS_AT[3], O.BUFFS_AT[4], O.BUFFS_AT[5])
+    if not ok then O.stuck = tostring(err) end           -- (then no more are moved)
 end
 -- Where Flow's own stand on this one: at the left, or under the plate when something of the game's stays there.
 local function aside(rec) S.Low(rec.f, O.stuck ~= nil or rec.theirs) end
@@ -295,7 +332,7 @@ local function numbers(rec)
 end
 function O.TellWaiting(now)
     if next(waiting) == nil then later:Hide() return end
-    for rec in pairs(waiting) do O.Tell(rec, now) end
+    for rec in pairs(waiting) do run(rec, O.Tell, now) end
 end
 local function health(rec) rec.f.health:SetValue((UnitHealth(rec.unit))); numbers(rec) end
 local function most(rec) rec.f.health:SetMinMaxValues(0, (UnitHealthMax(rec.unit))); health(rec) end
@@ -327,39 +364,72 @@ local EVENTS = {
 }
 local ALL = { PLAYER_TARGET_CHANGED = target, UPDATE_MOUSEOVER_UNIT = false, RAID_TARGET_UPDATE = square }
 
-function O.Give(plate)
+-- Flow's own drawing put away, a step at a time: one that fails doesn't keep the others from being done.
+local PUT_AWAY = {
+    function(rec) rec.ev:UnregisterAllEvents() end,
+    function(rec) S.CastOver(rec.f) end,
+    function(rec) S.Threat(rec.f, nil) end,
+    function(rec) S.Combo(rec.f, nil) end,
+    function(rec) rec.f.unit = nil; S.Marks(rec.f, nil, nil) end,
+    function(rec) if rec.f.picture then S.Picture(rec.f) end end,
+    function(rec) rec.f:Hide() end,
+    function(rec) rec.f:ClearAllPoints() end,       -- (what it hung on goes to another nameplate)
+}
+-- Never an error: -> nil, or the first one there was. The game's parts first.
+local function give(plate)
     local rec = mine[plate]
     if not rec then return end
-    mine[plate] = nil
+    mine[plate], waiting[rec] = nil, nil
     if by[rec.unit] == rec then by[rec.unit] = nil end
-    rec.ev:UnregisterAllEvents()
-    S.CastOver(rec.f)
-    S.Threat(rec.f, nil)
-    S.Combo(rec.f, nil)
-    waiting[rec] = nil
-    rec.f.unit = nil
-    S.Marks(rec.f, nil, nil)
-    if rec.f.picture then S.Picture(rec.f) end
-    rec.f:Hide()
-    rec.f:ClearAllPoints()      -- (what it hung on goes to another nameplate)
-    O.Restore(rec)
+    local st = O.stats
+    st.given = st.given + 1
+    if plate.UnitFrame ~= rec.uf then st.gone = st.gone + 1 end
+    local slip = O.Restore(rec)
+    for _, step in ipairs(PUT_AWAY) do
+        local ok, err = pcall(step, rec)
+        if not ok then slip = slip or tostring(err) end
+    end
+    return slip
+end
+function O.Give(plate)
+    local slip = give(plate)
+    if slip then O.Slip(slip) end
 end
 
--- An error of Flow's own: the game's plates are back at once, and these stay off until the next /reload.
+-- An error of Flow's own. rec: the nameplate it was on (nil: none, or it's given back already): that one is the game's again until
+-- its next mob. On the problems list each time. When it keeps happening, O.MANY of them within O.SOON seconds, all are off.
+O.MANY, O.SOON = 3, 60
+function O.Slip(err, rec)
+    err = tostring(err)
+    local st, now = O.stats, GetTime()
+    st.slips, st.lastSlip = st.slips + 1, err
+    if rec and mine[rec.plate] == rec then
+        give(rec.plate)
+        pcall(O.Told, rec.plate, rec.unit)
+    end
+    local PR = ns.problems
+    if PR and not PR.Caught(err) then PR.Note("nameplates", "own", err) end
+    if O.broken then return end
+    ns:Log("plates", "a slip of Flow's own nameplates: " .. err)
+    local at = O.slipAt
+    at[#at + 1] = now
+    while at[1] and now - at[1] > O.SOON do table.remove(at, 1) end
+    if #at >= O.MANY then O.Failed(err) end
+end
+-- The game's plates are back at once, and Flow's stay off until the next /reload.
 function O.Failed(err)
     O.broken = tostring(err)
-    for plate in pairs(mine) do
-        local ok = pcall(O.Give, plate)
-        if not ok then local rec = mine[plate]; mine[plate] = nil; if rec then pcall(O.Restore, rec) end end
+    for plate, rec in pairs(mine) do
+        give(plate)
+        pcall(O.Told, plate, rec.unit)
     end
     wipe(by)
+    for part in pairs(hid) do show(part) end         -- (whatever is still see-through, whosever it was)
     ns:Log("plates", "Flow's own nameplates are off until a reload: " .. O.broken)
-    local PR = ns.problems
-    if PR and not PR.Caught(O.broken) then PR.Note("nameplates", "own", O.broken) end
 end
 
-local function heard(ev, event)
-    local rec = ev.rec
+local function heard(rec, event)
+    if mine[rec.plate] ~= rec then return end
     if rec.name then rec.name:SetAlpha(0) end        -- (the game has just coloured it again, or may have)
     local what = EVENTS[event]
     if what == nil then what = ALL[event] end
@@ -372,21 +442,17 @@ end
 local function hang(rec)
     local f = rec.f
     f:ClearAllPoints()
-    f:SetPoint("TOP", rec.plate.UnitFrame.HealthBarsContainer, "TOP", 0, (inside() and -(S.NAME + S.GAP) or 0) + (f.words and f.lay.castY or 0))
+    f:SetPoint("TOP", rec.uf.HealthBarsContainer, "TOP", 0, (inside() and -(S.NAME + S.GAP) or 0) + (f.words and f.lay.castY or 0))
 end
 local function record(plate)
     local rec = kept[plate]
     if rec then return rec end
     rec = { plate = plate, f = S.New(plate, 6), ev = CreateFrame("Frame") }
     if rec.f.bar.SetIgnoreParentAlpha then rec.f.bar:SetIgnoreParentAlpha(true) end     -- (its layers would show through each other: B.Alpha)
-    rec.ev.rec = rec
     rec.cast, rec.square = S.NewCast(function() return rec.unit end), {}
     rec.f.hung = function() if mine[plate] == rec then hang(rec) end end
     rec.f.tell = function() if mine[plate] == rec then O.Tell(rec, GetTime()) end end
-    rec.ev:SetScript("OnEvent", function(ev, event)
-        local ok, err = pcall(heard, ev, event)
-        if not ok then O.Failed(err) end
-    end)
+    rec.ev:SetScript("OnEvent", function(_, event) run(rec, heard, event) end)
     rec.f:Hide()
     kept[plate] = rec
     return rec
@@ -396,30 +462,16 @@ end
 function O.KindWords(level, class)
     return (class == nil and "a kind the game hides" or class) .. ((tonumber(level) or 1) <= 0 and ", a skull for its level" or "")
 end
--- Draws this unit's plate, or leaves it to the game. Again for one that's drawn: is it still one of Flow's, and its colour.
-function O.Take(unit)
-    local plate = O.PlateOf(unit)
-    if not plate or (plate.IsForbidden and plate:IsForbidden()) then return end
-    local yes, whose = false, nil
-    if O.On() then yes, whose = O.Whose(O.Facts(unit)) end
-    local rec = mine[plate]
-    if not yes then
-        if whose then O.stats.left[whose] = (O.stats.left[whose] or 0) + 1 end
-        if rec then O.Give(plate); O.Told(plate, unit) end
-        return
-    end
-    if rec and rec.unit == unit then color(rec) return end
-    if rec then O.Give(plate) end
-    rec = record(plate)
-    local uf = plate.UnitFrame
+-- rec is in `mine` already: whatever fails from here on, O.Slip gives it back.
+local function draw(rec, uf)
+    local plate, unit = rec.plate, rec.unit
     local ok, why = O.Clear(rec, uf)
-    if not ok then
+    if not ok then                                      -- (nothing was touched)
+        mine[plate], by[unit] = nil, nil
         why = why .. " (" .. O.KindWords(O.Kind(unit)) .. ")"
         O.stats.left[why] = (O.stats.left[why] or 0) + 1
         return
     end
-    rec.unit = unit
-    mine[plate], by[unit] = rec, rec
     O.stats.drawn = O.stats.drawn + 1
     local f = rec.f
     f.wide = wide()
@@ -437,6 +489,27 @@ function O.Take(unit)
     if O.CastNow(unit) then cast(rec) end
     O.Told(plate, unit)
 end
+-- Draws this unit's plate, or leaves it to the game. Again for one that's drawn: is it still one of Flow's, and its colour.
+function O.Take(unit)
+    local plate = O.PlateOf(unit)
+    if not plate or (plate.IsForbidden and plate:IsForbidden()) then return end
+    local yes, whose = false, nil
+    if O.On() then yes, whose = O.Whose(O.Facts(unit)) end
+    local rec, uf = mine[plate], plate.UnitFrame
+    if not yes then
+        if whose then O.stats.left[whose] = (O.stats.left[whose] or 0) + 1 end
+        if rec then O.Give(plate); O.Told(plate, unit) end
+        return
+    end
+    if rec and rec.unit == unit and rec.uf == uf then run(rec, color) return end
+    if rec then O.Give(plate) end
+    if by[unit] then O.Give(by[unit].plate) end         -- (it was on another nameplate, and Flow wasn't told it left)
+    if not O.On() then return end                       -- (a slip too many just now)
+    rec = record(plate)
+    rec.unit = unit
+    mine[plate], by[unit] = rec, rec
+    run(rec, draw, uf)
+end
 -- The threat line and the points go where they belong now.
 function O.Told(plate, unit)
     if plate.FlowThreatBar then B.Off(plate.FlowThreatBar) end
@@ -447,14 +520,14 @@ end
 
 local function safely(fn, ...)
     local ok, err = pcall(fn, ...)
-    if not ok then O.Failed(err) end
+    if not ok then O.Slip(err) end
 end
 -- One look at what's still see-through, for all of them (after a new plate, and with each look at the threat).
-function O.Check() for _, rec in pairs(mine) do O.Keep(rec) end end
+function O.Check() each(O.Keep) end
 local function check() safely(O.Check) end
 ns.perf.SetOnUpdate(later, function() safely(O.TellWaiting, GetTime()) end, O.EVERY)
 -- Your level went up: every level has another colour. (The game says the new one a moment after the event.)
-local function squares() for _, rec in pairs(mine) do square(rec); S.Notch(rec.f, rec.f.target) end end
+local function squares() each(function(rec) square(rec); S.Notch(rec.f, rec.f.target) end) end
 ns:On("PLAYER_LEVEL_UP", function() if next(mine) then ns.perf.Later(1, function() safely(squares) end) end end)
 function O.Look(plate) local rec = mine[plate]; if rec then O.Keep(rec) end end      -- (PlateThreatBar.lua, with its look at this one)
 
@@ -480,7 +553,7 @@ function O.All()
 end
 function O.Set(on)
     ns.db.plateOwn.on = on and true or false
-    if on then O.broken = nil end
+    if on then O.broken, O.slipAt = nil, {} end
     O.All()
     for _, fn in ipairs(S.heard) do fn() end
 end
@@ -521,6 +594,8 @@ function O.Lines()
     table.sort(left)
     out[#out + 1] = "  left to the game: " .. (#left > 0 and table.concat(left, ", ") or "none yet")
     out[#out + 1] = string.format("  the game showed a part again before Flow looked: its name %d time(s), others %d", st.nameBack, st.back)
+    out[#out + 1] = string.format("  given back %d, the game's frame gone from the plate by then %d; frames met still see-through %d; slips of Flow's %d%s", st.given, st.gone, st.dim, st.slips,
+        st.lastSlip and (", the last: " .. st.lastSlip) or "")
     out[#out + 1] = string.format("  casts: %d, their times hidden %d, no seconds shown %d; hidden shares written as text: %d%s", st.casts, st.castsHidden, st.noSecs, S.wrote,
         S.refused and ("; the game refused one: " .. S.refused) or "")
     out[#out + 1] = string.format("  raid marks: %d, which one hidden %d, left to the game %d; enemies' own buffs put beyond the signs %d%s", st.marks, st.marksHidden, st.marksLeft, st.beside,

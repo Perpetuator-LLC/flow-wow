@@ -27,7 +27,8 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.159; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.160; unchecked)
+- [ ] (26.53.160) `/reload`, then fight five or more mobs one after another, walk away until their nameplates are gone and come back; then pull several at once, and look at a friend's or a critter's nameplate between. **See:** every enemy has Flow's bars and its name, the tenth as the first, and whoever isn't Flow's has the game's whole. `/flow plates off`: the game's health bars and names on all of them; `on`: Flow's again. In the diagnostics "--- nameplates" says "given back" with a number that grows, and "slips of Flow's 0"; "--- problems" has nothing of `PlateOwn.lua`. **(unchecked)**
 - [ ] (26.53.159) `/reload`, play a minute out of a fight, `/reload`, read the diagnostics. **See:** "--- places: the quest data" says "read to the end" with over 15,000 people, hundreds of vendors and repairers, and how long it took over how many frames; nothing under "passed over"; "--- problems" has no new lua error; "--- pauses" and the memory no worse. **(unchecked)**
 - [ ] (26.53.159) In a town you've never traded in: right-click the arrow, "Nearest repair", then "Nearest vendor". **See:** somebody in that town, of your own side. A step in an elite camp says "Among elites", and the steps that wait for it have a reason that fits. **(unchecked)**
 - [ ] (26.53.158) Make five or more of something (bandages). **See:** the bar under your cast bar fills evenly over all of them, waits a moment between two without going back, keeps its width as the words change, and is full at the last. Then make five and move after two: "Stopped", the bar stays where it was, then goes. **(unchecked)**

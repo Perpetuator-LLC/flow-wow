@@ -909,3 +909,120 @@ ns:Register("test", "nameplates: health in numbers four times a second at most, 
         plate:Hide()
     end)
 end)
+
+-- (26.53.160) What the game does with its frames (Blizzard_NamePlates.lua): a nameplate that goes loses its UnitFrame, hidden and
+-- without a place but otherwise as it was, before Flow hears of it; the next nameplate gets the one put away last.
+local function putAway(plate)
+    local uf = plate.UnitFrame
+    uf:Hide(); uf:ClearAllPoints()
+    plate.UnitFrame = nil
+    return uf
+end
+local function handOn(uf, plate)
+    plate.UnitFrame = uf
+    uf:SetParent(plate); uf:SetAllPoints(plate); uf:Show()
+end
+-- Two nameplates, "player" on the first and "pet" on the second, and nothing gone wrong yet. fn(first, its frame, second, its frame, where)
+local function two(fn)
+    kept(function(db)
+        db.on = true
+        local a, ua = madeUp()
+        local b, ub = madeUp()
+        local where = { player = a, pet = b }
+        with(O, { PlateOf = function(unit) return where[unit] end, Facts = function() return { attack = true } end, CastNow = function() return false end,
+            MarkOf = function() return nil end, Kind = function() return 20, "normal" end, stats = O.NewStats(), slipAt = {} }, function() fn(a, ua, b, ub, where) end)
+        for _, plate in ipairs({ a, b }) do O.Give(plate); plate:Hide() end
+    end)
+end
+local function seen(uf) return uf.HealthBarsContainer:GetAlpha() == 1 and uf.name:GetAlpha() == 1 and uf.LevelFrame:GetAlpha() == 1 and math.abs(uf.selectionHighlight:GetAlpha() - 0.25) < 0.01 end
+local function through(uf) return uf.HealthBarsContainer:GetAlpha() == 0 and uf.name:GetAlpha() == 0 and uf.LevelFrame:GetAlpha() == 0 and uf.selectionHighlight:GetAlpha() == 0 end
+local function said(words) return table.concat(O.Lines(), "\n"):find(words, 1, true) ~= nil end
+
+ns:Register("test", "nameplates: one whose frame the game has taken already is given back whole, and the next mob has its bars (26.53.160)", function(t)
+    two(function(a, ua, b, _, where)
+        O.Take("player")
+        t:ok(O.Of(a) and through(ua), "the first mob: Flow's")
+        S.Combo(O.Of(a), 3, 5, false)
+        putAway(a)
+        t:runs("its points are put away first, which hangs the drawing anew", S.Combo, O.Of(a), nil)
+        t:runs("it leaves the screen, its frame gone from the plate", O.Give, a)
+        t:ok(seen(ua), "every part of the game's as it was")
+        local p, on, to, x = ua.AurasFrame.BuffListFrame:GetPoint(1)
+        t:ok(p == "RIGHT" and on == ua.ClassificationFrame and to == "LEFT" and x == -5, "the enemy's buffs hang where the game has them")
+        where.player = b
+        handOn(ua, b)
+        O.Take("player")
+        local f = O.Of(b)
+        local _, bars = nil, nil
+        if f then _, bars = f:GetPoint(1) end
+        t:ok(f and f:IsShown() and bars == ua.HealthBarsContainer and through(ua), "the next mob, on another plate with the same frame: Flow's, where its health bar is")
+        putAway(b)
+        t:runs("and that one goes", O.Give, b)
+        t:ok(seen(ua) and O.On() and O.stats.slips == 0, "as it was again, and nothing went wrong")
+        t:ok(said("given back 2, the game's frame gone from the plate by then 2"), "the diagnostics count them")
+    end)
+end)
+
+ns:Register("test", "nameplates: what's remembered of a part is never the 0 Flow left on it (26.53.160)", function(t)
+    two(function(a, ua, b, ub)
+        O.Take("player")
+        handOn(putAway(a), b)                               -- (and Flow isn't told)
+        O.Take("pet")
+        t:ok(O.Of(a) == nil and O.Of(b) and through(ua), "the frame is on another nameplate: drawn there, and there only")
+        handOn(ub, b)                                       -- (the same mob, another frame)
+        O.Take("pet")
+        local f = O.Of(b)
+        local _, bars = nil, nil
+        if f then _, bars = f:GetPoint(1) end
+        t:ok(seen(ua) and through(ub) and bars == ub.HealthBarsContainer, "a new frame on the same nameplate: that one see-through, the old one as it was")
+        O.Give(b)
+        t:ok(seen(ua) and seen(ub), "both as the game had them")
+        handOn(ua, a)
+        O.Take("player")
+        ua.name.SetAlpha = function() error("made up by a self-test", 0) end
+        t:runs("one part that won't come back", O.Give, a)
+        ua.name.SetAlpha = nil
+        t:ok(ua.HealthBarsContainer:GetAlpha() == 1 and ua.LevelFrame:GetAlpha() == 1 and ua.name:GetAlpha() == 0, "the others do")
+        O.Take("player")
+        O.Give(a)
+        t:ok(seen(ua) and O.stats.dim == 1, "and the next time it does too, as it was before")
+    end)
+end)
+
+ns:Register("test", "nameplates: a slip costs that one nameplate, and the game's bars and name are seen (26.53.160)", function(t)
+    two(function(a, ua, b, ub)
+        local real = ua.LevelFrame.SetAlpha
+        ua.LevelFrame.SetAlpha = function(self, v) if v == 0 then error("made up by a self-test", 0) end; real(self, v) end
+        t:runs("an error while it's taken", O.Take, "player")
+        t:ok(O.Of(a) == nil and seen(ua), "the game's own, whole")
+        ua.LevelFrame.SetAlpha = nil
+        t:ok(O.On() and O.stats.slips == 1, "counted, and Flow's stay on")
+        O.Take("player"); O.Take("pet")
+        t:ok(O.Of(a) and O.Of(b), "the next mob there is drawn again")
+        local rec = O._mine[a]
+        with(O, { MarkOf = function() error("made up by a self-test", 0) end }, function()
+            t:runs("an error at an event", rec.ev:GetScript("OnEvent"), rec.ev, "RAID_TARGET_UPDATE")
+        end)
+        t:ok(O.Of(a) == nil and not rec.f:IsShown() and seen(ua) and O.Of(b) and through(ub), "that one is the game's, the other still Flow's")
+        t:ok(O.On() and said("slips of Flow's 2, the last: made up by a self-test"), "the diagnostics say how many, and the last")
+    end)
+end)
+
+ns:Register("test", "nameplates: an error while one is given back hides nothing, and only slip after slip switches them off (26.53.160)", function(t)
+    two(function(a, ua, b, ub)
+        local now = GetTime()
+        O.slipAt = { now - 2 * (O.SOON or 60), now - 2 * (O.SOON or 60) }
+        O.Take("player"); O.Take("pet")
+        local f = O.Of(a)
+        putAway(a)
+        with(S, { CastOver = function() error("made up by a self-test", 0) end }, function() t:runs("an error while it's given back", O.Give, a) end)
+        t:ok(seen(ua) and not f:IsShown() and f:GetNumPoints() == 0, "the game's parts are back and Flow's drawing is away all the same")
+        t:ok(O.On() and O.Of(b), "slips of long ago don't count: the others stay")
+        for _ = 2, O.MANY or 3 do
+            t:ok(O.On(), "not yet")
+            O.Slip("made up by a self-test")
+        end
+        t:ok(not O.On() and O.Chosen() and O.Of(b) == nil and seen(ub), "the third within a minute: off until a reload, and the game's are all back")
+        t:eq(next(O._hid), nil, "nothing is left see-through")
+    end)
+end)

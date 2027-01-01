@@ -1,5 +1,13 @@
 # Changelog
 
+## 26.53.160
+
+Not checked in game yet:
+
+- **Fixed: after the first enemy left your screen, the ones after it had no health bar and no name,** only the quest signs, your debuffs and the combo points. The game uses a nameplate's frame again for the next enemy, and Flow, which makes the game's bars see-through under its own, stumbled as it put the first one back. Now each is put back whole, and every enemy after it has its bars.
+- **One slip no longer costs you all of them.** If something goes wrong on one of Flow's nameplates, that enemy shows the game's own and the rest stay as they are. Only when it happens three times within a minute do Flow's go off until you reload, and then the game's are all back.
+- **For reports:** "--- nameplates" in the diagnostics says how many were given back, how many of those had lost their frame already, and how many slips there were, with the last one's words.
+
 ## 26.53.159
 
 Not checked in game yet:
