@@ -62,8 +62,8 @@ function ST.Changed()
         if not ok then ns:Log("bars", "after a change of style: " .. tostring(err)) end
     end
 end
--- what: "font", "colour" or "line". Flow's own first choice is saved as none.
-local FIRST = { font = "game", colour = "class", line = "1" }
+-- what: "font", "colour", "line" or "times" (on icons: Frames/IconTime.lua). Flow's own first choice is saved as none.
+local FIRST = { font = "game", colour = "class", line = "1", times = "short" }
 function ST.Set(what, key)
     local s = cfg()
     if not (s and FIRST[what]) then return false end
@@ -98,6 +98,6 @@ ST.CHOICES = {
     { key = "line", label = "Line round bars", get = ST.Line, set = function(k) ST.Set("line", k) end, options = function() return listed(ns.barParts.LINES)() end },
     { key = "font", label = "Letters", get = ST.FontKey, set = function(k) ST.Set("font", k) end, options = fonts },
     { key = "colour", label = "Health", get = ST.Colour, set = function(k) ST.Set("colour", k) end, options = listed(ST.COLOURS) },
-
+    { key = "times", label = "Times on icons", get = function() return ns.iconTime.Choice() end, set = function(k) ST.Set("times", k) end, options = function() return listed(ns.iconTime.CHOICES)() end },
 }
-ns:Register("testAside", "bar style", { of = function() return ns.db.bars end, none = { "font", "colour", "amount", "line" } })
+ns:Register("testAside", "bar style", { of = function() return ns.db.bars end, none = { "font", "colour", "amount", "line", "times" } })

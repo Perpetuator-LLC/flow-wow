@@ -92,7 +92,7 @@ local function slots(a, spots)
     for i, spot in ipairs(spots) do
         local key, others = "buff" .. i, { includeSpellIDs = spot.ids }
         if i > box.n then
-            local ok, button = AR.Do(box, "AddAuraSlot", key, "HELPFUL", { initializeFrame = AR.GameIcon(false, a.f), candidateFilters = others })
+            local ok, button = AR.Do(box, "AddAuraSlot", key, "HELPFUL", { initializeFrame = AR.GameIcon(false, a.f, a), candidateFilters = others })
             if not ok then
                 GS.can = false
                 box:Hide()

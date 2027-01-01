@@ -1835,7 +1835,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   always-on buffs": forms, tracking and auras as plain icons at the bottom, under the timed ones. (26.52.111) "Icons across"
   (left, center, right) and "Icons up and down" (top, middle, bottom of their room) say where the icons stand. The same options stand in
   Flow HUD, Buffs. Changes show at once, in a fight too. (26.52.18) Point at a buff for the
-  game's own tooltip: what it does, its type and the time left; so do the buffs and debuffs on Flow Unit Frames.
+  game's own tooltip: what it does, its type and the time left; so do the buffs and debuffs on Flow Unit Frames. (26.53.241, not checked in game yet) The time on each of those stands small at its lower edge and never reaches into the next; Times on icons in Flow HUD: under ten minutes, all, or none.
   (26.53.207) While it's on, the game's own buffs are hidden, and its debuffs while Flow Buffs or your own frame shows them (untick "Hide the game's own
   buffs" or "... debuffs" in its menu); a debuff you get in a fight is drawn by the game in Flow Buffs' look, since it tells add-ons nothing of it then.
   (26.52.28) "Show weapon enchants in that list" adds a row for the stone, oil or poison on each weapon: its name, the time

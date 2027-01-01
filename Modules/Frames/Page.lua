@@ -102,13 +102,13 @@ end
 -- The lines for what's picked now: { label, options = { { value, words, tip } }, get, set, tip } or { label (or none), ticks = { { label, tip, get, set } } }.
 -- (Pure but for the saved choices: the tests read it.) card: which of PG.Cards() it's in.
 PG.ALL_CARDS = { { key = "bars", title = "Bars", col = 1 }, { key = "words", title = "Name and numbers", col = 1 },
-    { key = "frames", title = "Which ones", col = 2 }, { key = "game", title = "Hide WoW's", col = 2 } }
+    { key = "auras", title = "Buffs and debuffs", col = 1 }, { key = "frames", title = "Which ones", col = 2 }, { key = "game", title = "Hide WoW's", col = 2 } }
 function PG.Cards() return PG.picked == PG.ALL and PG.ALL_CARDS or C.CARDS end
 function PG.Rows()
     local out = {}
     if PG.picked == PG.ALL then
         for _, d in ipairs(ns.style.CHOICES) do
-            out[#out + 1] = { key = d.key, label = d.label, options = d.options(), get = d.get, set = d.set, card = d.key == "font" and "words" or "bars" }
+            out[#out + 1] = { key = d.key, label = d.label, options = d.options(), get = d.get, set = d.set, card = d.key == "font" and "words" or d.key == "times" and "auras" or "bars" }
         end
         local UF, which = ns.unitFrames, {}
         out[#out + 1] = { key = "text", label = "Health as", ticks = ns.barParts.NumberTicks(UF.TextMode, UF.SetText), card = "words" }

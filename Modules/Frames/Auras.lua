@@ -38,6 +38,8 @@ AR.SAMPLES = { "Interface\\Icons\\Spell_Shadow_CurseOfSargeras", "Interface\\Ico
     "Interface\\Icons\\Ability_Gouge" }
 AR.GOOD = { "Interface\\Icons\\Spell_Nature_Regeneration", "Interface\\Icons\\Spell_Holy_WordFortitude", "Interface\\Icons\\Spell_Nature_Thorns", "Interface\\Icons\\Spell_Holy_MagicalSentry" }
 
+AR.LEFT = { 175, 46, 2340, 540, 12, 5400 }       -- (the samples': seconds left)
+
 local function finite(v) return type(v) == "number" and v == v and v ~= math.huge and v ~= -math.huge end
 local function safe(v) return ns.api.Safe(v) end
 
@@ -162,17 +164,30 @@ local function parts(b)
         cd:SetAllPoints(b.tex)
         cd:EnableMouse(false)
         if cd.SetReverse then cd:SetReverse(true) end
+        ns.iconTime.Put(cd)
     end
     b.top = CreateFrame("Frame", nil, b)                      -- (over the cooldown's shade)
     b.top:SetAllPoints(b)
     b.count = b.top:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
     b.count:SetJustifyH("RIGHT")
-    b.count:SetPoint("BOTTOMRIGHT", 0, 1)
+    b.count:SetPoint("TOPRIGHT", 0, 0)                        -- (the time is at the lower edge)
 end
 AR.Parts = parts
-local function gameIcon(harm, f)
+-- The times on an area's icons, as chosen now and as large as they are now. (Each is kept by its cooldown: the game's own icons, too.)
+local function timed(a, b)
+    if not b.cd then return end
+    a.times = a.times or {}
+    a.times[#a.times + 1] = b.cd
+    ns.iconTime.Show(b.cd, a.spec.size or AR.BASE, ns.barParts.PixelsOf(a.f))
+end
+AR.Timed = timed
+function AR.Times(a)
+    for _, cd in ipairs(a.times or {}) do ns.iconTime.Show(cd, a.spec.size, ns.barParts.PixelsOf(a.f)) end
+end
+local function gameIcon(harm, f, a)
     local function make(b)
         parts(b)
+        if a then timed(a, b) end
         -- (Clicks go through it to the frame, which one may stand on; its tooltip stays.)
         try("SetMouseClickEnabled", b.SetMouseClickEnabled, b, false)
         try("SetIcon", b.SetIcon, b, b.tex)
@@ -247,6 +262,7 @@ local function ownIcon(a, i)
         ic:SetFrameLevel(a.f:GetFrameLevel() + AR.LEVEL)
         ic.auraUnit = a.f.unit          -- (not .unit: a frame with that is a unit frame to click-casting and Flow's click card)
         parts(ic)
+        timed(a, ic)
         if not a.made then ns.auraTip.Attach(ic, AR.AuraOf) end
         a.icons[i] = ic
     end
@@ -306,7 +322,7 @@ local function fill(a, filter, others)
         a.box = box
         AR.stats.made = AR.stats.made + 1
         local sort = type(AuraContainerSortMethod) == "table" and AuraContainerSortMethod.Default or nil
-        ok = ask(a, "AddAuraGroup", "all", filter, { initializeFrame = gameIcon(a.harm, a.f), maxFrameCount = spec.count, candidateFilters = others, sortMethod = sort,
+        ok = ask(a, "AddAuraGroup", "all", filter, { initializeFrame = gameIcon(a.harm, a.f, a), maxFrameCount = spec.count, candidateFilters = others, sortMethod = sort,
             layout = { elementSpacing = AR.GAP / k, lineSpacing = AR.GAP / k, elementWidth = AR.BASE, elementHeight = AR.BASE } })
         if not ok then
             AR.can = false
@@ -343,6 +359,7 @@ function AR.Dress(a, from, w, h, over, under, after, where)
     local removes, n
     if a.on and spec.which == "remove" then removes, n = ns.frameActs.Removes() end
     a.removes = removes
+    if a.on then AR.Times(a) end
     local filter, others
     local watch = a.on and spec.which == "watch"
     if watch and #ns.frameActs.Gives() == 0 then a.on = false end
@@ -383,7 +400,8 @@ function AR.Sample(a, n, looks, unit)
         if a.spec.which ~= "remove" or a.removes[kind] then kinds[#kinds + 1] = kind end
     end
     for i = #list + 1, math.min(n, most) do
-        list[i] = { sample = true, icon = icons[(i - 1) % #icons + 1], count = i == 2 and 3 or 0, duration = 0, expires = 0,
+        local left = AR.LEFT[(i - 1) % #AR.LEFT + 1]
+        list[i] = { sample = true, icon = icons[(i - 1) % #icons + 1], count = i == 2 and 3 or 0, duration = left * 1.5, expires = GetTime() + left,
             kind = a.spec.which == "remove" and kinds[(i - 1) % #kinds + 1] or kinds[i] }
     end
     AR.Draw(a, list)
@@ -435,7 +453,7 @@ ns:On("PLAYER_REGEN_ENABLED", function() askLater(false) end)
 -- The diagnostics ("--- unit frames").
 function AR.Lines()
     local st = AR.stats
-    return { ns.groupSigns.Line(), string.format("buffs and debuffs filled by the game: %s, containers %d, calls refused %d%s",
+    return { ns.groupSigns.Line(), ns.iconTime.Line(), string.format("buffs and debuffs filled by the game: %s, containers %d, calls refused %d%s",
         AR.can == nil and "not tried yet" or AR.can and "yes" or "no", st.made, st.refused, st.why and " (the last: " .. st.why .. ")" or ""),
         "what add-ons are told in a fight: " .. (AR.told.fight or "not asked yet"),
         "and out of one: " .. (AR.told.peace or "not asked yet") }

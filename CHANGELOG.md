@@ -1,5 +1,12 @@
 # Changelog
 
+## 26.53.241
+
+From playing 26.53.239 with the unit frames. Not checked in game yet:
+
+- **The times on buffs and debuffs don't run into each other any more.** On a target with several buffs the unit frame read "3m39m3m". Each time now has small letters of its own at the lower edge of its icon, which grow and shrink with it, and how many there are of one stands at the upper right.
+- **Times on icons** (Flow HUD, Unit frames, All) says which: under ten minutes, as it begins, all, or none. Icons too small to read a time on have only the shade.
+
 ## 26.53.240
 
 Not checked in game yet:

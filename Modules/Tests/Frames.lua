@@ -455,3 +455,112 @@ ns:Register("test", "frames: the diagnostics say what the frames cost and what a
     local all = ok and table.concat(lines, "\n") or ""
     t:ok(ok and all:find("Flow's frames drawn", 1, true) and all:find("filled by the game", 1, true) and all:find("told in a fight", 1, true), "the lines are there: " .. tostring(ok or lines))
 end)
+
+-- A cooldown that keeps what it's told. without: calls it hasn't got.
+local function cooldown(without)
+    local cd, text = { told = {} }, { told = {} }
+    for _, name in ipairs({ "SetCountdownFont", "SetHideCountdownNumbers", "SetCountdownFormatter" }) do
+        if name ~= without then cd[name] = function(_, v) cd.told[name] = v == nil and "nil" or v end end
+    end
+    cd.GetCountdownFontString = function() return text end
+    text.ClearAllPoints = function() end
+    text.SetPoint = function(_, point, to) text.told = { point, to } end
+    return cd, text
+end
+-- The client's rule for numbers, as its documentation has it. empty: what it makes of a rule with no number in it.
+local function ruler(empty)
+    return function()
+        local r = {}
+        function r:SetBreakpoints(list) self.list = list end
+        function r:FormatNumber(v)
+            local rule
+            for _, b in ipairs(self.list) do if v >= b.threshold then rule = b end end
+            if rule.format == "" then return empty or "" end
+            local c = rule.components and rule.components[1]
+            return string.format(rule.format, math.floor(v / (c and c.div or 1) + 0.5))
+        end
+        return r
+    end
+end
+
+ns:Register("test", "frames: a time on an icon fits in it, and there's none where it couldn't be read (26.53.241)", function(t)
+    local IT = ns.iconTime
+    t:eq(IT.Size(function(size) return size * 1.6 end), 11, "as large as they get")
+    t:eq(IT.Size(function(size) return size * 2.5 end), 8, "a client's wider letters: smaller")
+    t:eq(IT.Size(function() return 99 end), IT.LEAST, "never nothing")
+    t:eq(IT.Size(function() return nil end), 11, "not measured yet")
+    for _, s in ipairs(C.SIZES) do t:ok(IT.Shows("all", s[1], 2, 11), s[2] .. ": read on a large screen") end
+    t:ok(not IT.Shows("all", 12, 0.9, 11) and not IT.Shows("short", 16, 0.9, 11), "tiny and small on a small one: none")
+    t:ok(IT.Shows("short", 22, 0.9, 11) and not IT.Shows("none", 40, 2, 11), "medium is read; none is none")
+    -- (In the client's own letters: what may stand there is never wider than the icon's picture.)
+    local b = CreateFrame("Frame", nil, UIParent)
+    AR.Parts(b)
+    local text = b:CreateFontString(nil, "OVERLAY", IT.FONT)
+    for _, words in ipairs({ "46", "89", "3m", "59m", "23h" }) do
+        text:SetText(words)
+        local wide = ns.api.Safe(text:GetStringWidth())
+        t:ok(wide == nil or wide <= AR.BASE - 2, words .. " in an icon: " .. tostring(wide))
+    end
+    t:ok(b.count:GetPoint(1) == "TOPRIGHT", "how many: up there, clear of the time")
+    b:Hide()
+end)
+
+ns:Register("test", "frames: the client is told how to write a time, and where it can't its own words stay (26.53.241)", function(t)
+    local IT = ns.iconTime
+    local with = ns.tests.With
+    with(IT, "Maker", function() return ruler() end, function()
+        local cd, text = cooldown()
+        IT.Put(cd)
+        t:ok(cd.told.SetCountdownFont == IT.FONT and text.told[1] == "BOTTOM" and text.told[2] == cd, "its own letters, at the lower edge")
+        IT.Show(cd, 30, 2)
+        local rule = cd.told.SetCountdownFormatter
+        t:ok(cd.told.SetHideCountdownNumbers == false and type(rule) == "table", "written by Flow's rule")
+        t:ok(rule:FormatNumber(46) == "46" and rule:FormatNumber(175) == "3m" and rule:FormatNumber(2340) == "", "short ones; the long ones aren't there")
+        IT.Set("all")
+        IT.Show(cd, 30, 2)
+        rule = cd.told.SetCountdownFormatter
+        t:ok(rule:FormatNumber(2340) == "39m" and rule:FormatNumber(7200) == "2h", "all of them")
+        IT.Set("none")
+        IT.Show(cd, 30, 2)
+        t:ok(cd.told.SetHideCountdownNumbers == true, "none")
+        IT.Set("short")
+        t:ok(ns.db.bars.times == nil, "the first choice is saved as none")
+    end)
+    wipe(IT.made)
+    with(IT, "Maker", function() return ruler("0") end, function()
+        local cd = cooldown()
+        IT.Show(cd, 30, 2)
+        t:ok(cd.told.SetCountdownFormatter == "nil" and cd.told.SetHideCountdownNumbers == false and IT.why.short ~= nil, "it writes something else than meant: the game's own words, and it's noted")
+    end)
+    wipe(IT.made)
+    local refused, last = IT.refused, IT.last
+    with(IT, "Maker", function() return nil end, function()
+        t:runs("a client without the rule", IT.Show, cooldown(), 30, 2)
+        t:runs("or without the call", IT.Show, cooldown("SetHideCountdownNumbers"), 30, 2)
+        t:runs("or without letters", IT.Put, cooldown("SetCountdownFont"))
+    end)
+    IT.refused, IT.last = refused, last
+end)
+
+ns:Register("test", "frames: every icon of an area follows the choice and the size, the game's own too (26.53.241)", function(t)
+    local IT, with = ns.iconTime, ns.tests.With
+    local seen = {}
+    with(IT, "Show", function(cd, size) seen[cd] = size end, function()
+        quiet(function()
+            drawn("target", function(p)
+                local a = AR.New(p, true, true)
+                AR.Dress(a, { debuffs = "top", debuffSize = 30, debuffCount = 8 }, 210, 50, 0, 0)
+                AR.Sample(a, 3)
+                t:ok(#a.times == 3 and seen[a.icons[3].cd] == 30, "each as it's made")
+                local b = CreateFrame("Frame", nil, p)
+                AR.GameIcon(true, p, a)(b)
+                t:eq(seen[b.cd], 30, "one the game asked for")
+                wipe(seen)
+                AR.Dress(a, { debuffs = "top", debuffSize = 16, debuffCount = 8 }, 210, 50, 0, 0)
+                t:ok(seen[a.icons[1].cd] == 16 and seen[b.cd] == 16, "another size: all of them told")
+                AR.Sample(a, 0)
+                b:Hide()
+            end)
+        end)
+    end)
+end)
