@@ -24,6 +24,7 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Your custom route is one list, wherever you change it** (26.53.265, not checked in game yet): move, skip or add one thing in Flow Planner and it's your custom route; "Back to Auto" or "Back to Shortest" gives back what you had. Add a quest from Flow Quest Log and it lights up in the list, where it's the least way round.
 - **A step's tooltip, each thing once** (26.53.258, not checked in game yet): what to do, one line of why, what comes after it in its quest and how far, and what the clicks do. Hold Ctrl for the rest: the step you point at stands in its quest's list as "this step".
 - **Wider tooltips, wider still with Ctrl** (26.53.257, not checked in game yet): Flow's long tooltips have about 55 letters a line, where they had 35, and about 85 while you hold Ctrl. Short ones stay small.
 - **Build a custom route, and see it on the map** (26.53.256, not checked in game yet): one button beside Auto and Shortest opens Flow Planner (Flow Plan until now) on the route you're on, to move, skip, take out and add. Point at a stop or a quest there, and the open map shows its steps and their areas.
@@ -868,7 +869,8 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   off; your own zones, runs and custom route are never changed. The Flow menu, Order or Zones; Auto in the Flow Router; `/flow auto`.
 - **Flow Planner**: your route as a few stops, a place each, in the route's own order, with why each comes there and what isn't on it. Move a stop or a step, skip it, bring it back, undo:
   the route follows at once. On the left are the route's own ticks: which quests, Auto, the dungeons at your level and your zones, each saying how much there is for you; or type a part of
-  a name in Find. What has to come first stays first, and Flow's order is one press away. With a custom route on you see its lines and can take one out. `/flow plan`, the Flow menu,
+  a name in Find. What has to come first stays first. The first thing you move, skip, add or take out makes it your custom route, and "Back to Auto" or "Back to Shortest" gives back what you had.
+  What you add, skip or put first anywhere else (Flow Quest Log, a step's menu, the Flow Router's ^) is in its list at once, lit for a moment. `/flow plan`, the Flow menu,
   "Build a custom route" in the Flow Router, or the button in Flow Quest Log; `/flow planner why` tells it in chat (not checked in game yet).
 - **Hearthstone suggestions**: Flow weighs every inn you can use by the travelling your hearthstone would save from it over
   the steps ahead of you, going by what you really have to get about: your flights, boats and teleports. An inn your own

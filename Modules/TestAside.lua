@@ -52,20 +52,18 @@ ns:Register("testAside", "nav saved", {
 })
 ns:Register("testAside", "nav", {
     of = function() return ns.nav end,
-    none = { "selection", "trip", "keepBack", "addFirst", "addingCustom", "taxiTrip", "lastSpeed", "looking" },
+    none = { "selection", "trip", "keepBack", "addFirst", "addFree", "addingCustom", "taxiTrip", "lastSpeed", "looking" },
     keep = { "plan", "blockedGoals", "hiddenGoals", "profGoals", "alongGoals", "allSteps", "allGathered" },
 })
 -- (26.53.215) Auto as you have it: its zones, and what you had put first before it. What a test clicks is said to one that's off.
 ns:Register("testAside", "focus", { of = function() return ns.db end, empty = { "focusMode" } })
--- (26.53.132) The quests you added by name in Flow Planner are kept on any route: a made-up one has none.
-ns:Register("testAside", "flow plan", { of = function() return ns.db and ns.db.plan end, none = { "quests" } })
 -- (26.53.149) The flight or the ship you're on: Going.lua says you stand on the ground, and a plan made with that would be the one
 -- kept for your landing. (taxiTrip and lastSpeed, above: the flight itself, and how fast you last moved.)
 ns:Register("testAside", "aloft", { of = function() return ns.aloftPlan end, none = { "state", "aboard" } })
 ns:Register("testAside", "round trip", { of = function() return ns.roundTrip end, none = { "on", "rows", "why" } })
 -- (last: with no crossing on the route a step of the other continent is picked like any other, whichever one you're on.)
 ns:Register("testAside", "crossings", { of = function() return ns.crossings end, none = { "last", "ride", "offNow" }, keep = { "weighed" } })
-ns:Register("testAside", "picks", { of = function() return ns.picks end, none = { "before" } })
+ns:Register("testAside", "picks", { of = function() return ns.picks end, none = { "before", "news" } })
 ns:Register("testAside", "custom route", { of = function() return ns.focus end, none = { "idle", "stuck", "empty", "all" } })
 ns:Register("testAside", "route watch", { of = function() return ns.routeWatch end, none = { "held", "heldText", "sinceKey", "since", "forced", "trip0" } })
 ns:Register("testAside", "route settle", { of = function() return ns.routeSettle end, none = { "pending", "frozen" } })

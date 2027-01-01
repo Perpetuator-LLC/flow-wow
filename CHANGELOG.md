@@ -1,5 +1,17 @@
 # Changelog
 
+## 26.53.265
+
+Not checked in game yet:
+
+- **The first thing you change in Flow Planner makes it your custom route.** Move, skip, add or take out one thing and the window says "Custom route" in orange over the list, and so do the Flow Router, the menu and the arrow's colour. It was so for a move only, and on Auto nothing said it. Opening the window still changes nothing.
+- **"Back to Auto" or "Back to Shortest" gives back what you had,** in place of "Flow's order": what you moved goes back, what you added is out, a dungeon you ticked there is unticked and what you skipped there is back. Undo takes that back too. Choosing Auto or Shortest in the Flow Router does the same. On a custom route you made from Auto, Auto goes on choosing zones and quests under it.
+- **It's one list now.** Quests added in Flow Planner were kept in a list of their own, beside what you put first and your custom route. They're one thing, so what you add in Flow Quest Log, put first with a ^, skip, hand in or drop is in the window at once, and what you do there shows everywhere else. Quests you had added are carried over, and your route counts as a custom route while they're on it.
+- **What's new in the list is scrolled to and lit for a moment.**
+- **"Add to my custom route" adds, and no longer puts it first.** It goes where it's the least way round, after the order you made yourself, and the line under it says so. "Do this first" and the ^ still put a step at the top. With Flow Planner open, every quest's menu says "Add to my custom route", on Auto and Shortest too.
+- The custom route's right-click menu has a line for each thing you added or took off, to take it back.
+- Ticks for kinds of quest and for zones, and "Skip this step" in other menus, are choices of your usual route as before: they don't make it a custom route.
+
 ## 26.53.264
 
 Not checked in game yet:
@@ -55,6 +67,7 @@ From a step's tooltip 44 lines high that said the same thing three times. Not ch
 - **Press or let go of Ctrl and it changes at once**, with the mouse still. It never takes more than 40% of your screen's width, stays on the screen, and keeps beside what you point at, never under the mouse.
 - On an item, a spell or a mob the tooltip is the game's and stays as it was. Only with Ctrl do Flow's own sentences under an item get more room.
 - The cause was old: Flow had asked for more room since 0.35.261, a moment too early, and the game threw the wish away each time.
+
 ## 26.53.256
 
 Not checked in game yet:

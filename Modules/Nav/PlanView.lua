@@ -48,7 +48,6 @@ function V.Wishes(o)
         for i, title in ipairs(o.lines) do
             add({ text = title, on = true, line = i, set = function() FP.RemoveLine(i) end, tip = { title, "A line of your custom route. Click: take it out." } })
         end
-        add({ text = "Clear it: back to your usual route", link = true, set = FP.ClearLines, tip = { "Clear your custom route", "Every tick below counts again. Undo puts it back." } })
     end
     add({ head = "Quests" })
     if o.focus then
@@ -59,7 +58,7 @@ function V.Wishes(o)
     end
     for _, q in ipairs(o.quests) do
         add({ text = q.title, right = q.words, on = true, set = function() FP.SetQuest(q.id, false, q.title) end, quest = q.id,
-            tip = { q.title, "A quest you added by name: " .. q.words .. ". It's on your route wherever it is, until it's handed in. Click: take it out." } })
+            tip = { q.title, (q.line and "Its quest line, which you added. " or "A quest you added: " .. q.words .. ". ") .. "It's on your route wherever it is, until it's done. Click: take it out." } })
     end
     add({ head = "Dungeons" })
     if not o.dungeons then
@@ -221,8 +220,42 @@ function V.LightPin(key)
         if key and line and not line.why and b:IsShown() then
             for _, g in ipairs(V.Places(line) or {}) do if g.key == key then on = true end end
         end
-        b.lit:SetShown(on)
+        b.lit:SetShown(on or (line ~= nil and V.IsNew(line)))
     end
+end
+-- (26.53.265) What was just put on your route, from anywhere: the list scrolls to it once the plan has it, and it's lit for a moment.
+V.GLOW, V.NEWS_SECS = 3, 8   -- seconds: lit for; looked for that long (a quest's place may still be read)
+function V.IsNew(line)
+    local g = V.glow
+    return g ~= nil and not line.why and (line.stop ~= nil and line.stop.key == g.stop and (line.step == nil or g.keys[line.step.goal.key] == true))
+end
+-- Pure but for the entry's quests: the line its first step is on -> its number, the stop, its steps' keys; nil: not on the route (yet).
+function V.LineOf(lines, entry)
+    local goals, stops = {}, {}
+    for _, l in ipairs(lines) do
+        if l.stop and l.text and not l.step then for _, s in ipairs(l.stop.steps) do goals[#goals + 1] = s.goal end end
+    end
+    local keys = ns.picks.StepsOf(entry, goals)
+    if not next(keys) then return nil end
+    for i, l in ipairs(lines) do
+        for _, s in ipairs(l.stop and not l.why and l.stop.steps or {}) do
+            if keys[s.goal.key] and not stops[1] then stops[1] = { i, l.stop } end
+        end
+    end
+    return stops[1][1], stops[1][2], keys
+end
+local function news(lines)
+    local n = ns.picks.news
+    if not n or n == V.told then return end
+    if GetTime() - n.at > V.NEWS_SECS then V.told = n return end
+    local i, stop, keys = V.LineOf(lines, n.entry)
+    if not i then return end
+    V.told = n
+    V.glow = { stop = stop.key, keys = keys }
+    local off = V.offset.right
+    if i <= off or i + 1 > off + V.ROWS then V.offset.right = i - math.floor(V.ROWS / 2) end
+    local mine = V.glow
+    ns.perf.Later(V.GLOW, function() if V.glow == mine then V.glow = nil; V.LightPin(ns.mapOverlay.pinKey) end end)
 end
 ns.mapOverlay.onPin[#ns.mapOverlay.onPin + 1] = V.LightPin
 
@@ -302,14 +335,14 @@ local function build()
     f.rightTitle = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     f.rightTitle:SetPoint("TOPLEFT", V.LEFT_W + 22, -32); f.rightTitle:SetPoint("RIGHT", -12, 0)
     f.rightTitle:SetJustifyH("LEFT"); f.rightTitle:SetWordWrap(false)
-    f.flows = ns.theme.PanelButton(f, "Flow's order", 96, 18)
+    f.flows = ns.theme.PanelButton(f, "Back to Shortest", 140, 18)
     f.flows:SetPoint("TOPRIGHT", -8, -51)
     f.flows:SetScript("OnClick", function()
         V.note = nil
-        PM.FlowsOrder()
-        V.Paint("right")
+        PM.Usual()
+        V.Paint()
     end)
-    f.flows:HookScript("OnEnter", function() V.ShowDetails(V.FLOWS) end)
+    f.flows:HookScript("OnEnter", function() V.ShowDetails({ "|cffffffff" .. V.BackText() .. "|r", V.BACK_TIP }) end)
     f.flows:HookScript("OnLeave", function() V.ShowDetails() end)
     f.undo = ns.theme.PanelButton(f, "Undo", 52, 18)
     f.undo:SetPoint("RIGHT", f.flows, "LEFT", -4, 0)
@@ -390,7 +423,7 @@ local function build()
         onScroll = function(way) V.offset.right = V.offset.right + way; V.Paint() end })
     f:Hide()   -- (before what closing it does: that isn't for a window just made)
     f:HookScript("OnHide", function()
-        V.note, V.typed = nil, nil
+        V.note, V.typed, V.glow = nil, nil, nil
         V.hover.row, V.hover.waiting = nil, nil
         V.OffMap()
         ns.ui.Put(f.find, "")
@@ -476,6 +509,7 @@ function V.Paint(side)
             lines.left = V.Wishes(o)
         end
     end
+    news(lines.right)
     for name, list in pairs(lines) do
         local l = f.lists[name]
         l.lines = list
@@ -491,12 +525,22 @@ function V.Paint(side)
     local _, n = PL.Stops(plan, PL.PlaceOf)
     f.rightTitle:SetText("Your route: " .. plural(n, "stop", "stops") .. ", " .. plural(#plan, "step", "steps"))
     f.foot:SetText(PL.extra.startedWords or "The Flow Router has the same steps, in the same order.")
-    f.sub:SetText(V.note and ("|cffff9933" .. V.note .. "|r") or (V.GREY .. "Order: " .. PL.OrderWords() .. ".|r"))
-    f.flows:SetShown(ns.picks.Any())
+    f.sub:SetText(V.note and ("|cffff9933" .. V.note .. "|r") or V.Status())
+    f.flows:SetText(V.BackText())
+    f.flows:SetShown(ns.focus.State() ~= nil)
     f.undo:SetShown(PM.CanUndo() ~= nil)
 end
 V.MOVES = { Up = { "Up", "Puts it before the one above it. You can drag a stop too." }, Down = { "Down", "Puts it after the one under it. You can drag a stop too." } }
-V.FLOWS = { "Flow's order", "Your own order goes, and the route is planned the shortest way round again. Your ticks and skips stay." }
+-- The line over the list: whose route this is. (26.53.265) "The first thing you change makes it your custom route": said here, once it is.
+function V.Status()
+    local state = ns.focus.State()
+    if (state == "first" or state == "lines" and not ns.focus.idle) and not PM.Refuses() and ns.routeMode.Order() == "custom" then
+        return ns.theme:ModeText("custom", ns.focus.StateText())
+    end
+    return V.GREY .. "Order: " .. PL.OrderWords() .. ".|r"
+end
+function V.BackText() return ns.onlyQuest.On() and ns.onlyQuest.BACK or "Back to " .. tostring(ns.routeMode.BackTo() or ns.nav.OrderName()) end
+V.BACK_TIP = "The route you had before you changed it: what you moved is where Flow puts it, what you added is out again, and what you skipped here is back. Undo takes this back."
 V.SKIPS = { "Skip", "Leaves it off your route: until you bring it back, for 30 minutes or for 2 levels. It stands under Skipped steps." }
 function V.SkipClick(line)
     local goals = {}
@@ -504,8 +548,10 @@ function V.SkipClick(line)
     ns.menu:Open(PM.SkipItems(goals, line.step and "this step" or line.stop.name))
 end
 
+function V.Open() return frame ~= nil and frame:IsShown() and true or false end
 function V.Show()
     frame = frame or build()
+    if not frame:IsShown() then V.told = ns.picks.news end   -- (what's put on your route while it's open is news)
     if frame:IsShown() then ns.windows.Refilled(frame) else frame:Show() end
     if ns.whereNext and ns.whereNext.ByZone then pcall(ns.whereNext.ByZone) end   -- (the zones' counts, looked up when they're old)
     V.sig, V.seen, V.stale = nil, nil, nil
@@ -519,7 +565,7 @@ end
 -------------------------------------------------------------------------------
 -- Opening it
 -------------------------------------------------------------------------------
-V.TIP = "Flow Planner: your route as a few stops in order, each with why it comes there, and what isn't on it. Change it there: tick, move, skip."
+V.TIP = "Flow Planner: your route as a few stops in order, each with why it comes there, and what isn't on it. Change it there (tick, move, skip) and it's your custom route."
 -- (26.53.256) The one way in, by the three ways to go: the button in the Flow Router and the row in the Flow menu. Opening it changes
 -- nothing. -> { text, tip, func, on }
 -- "It should be very clear and just say Build a custom route. When the user clicks it, it just starts with their current route."

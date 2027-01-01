@@ -861,6 +861,7 @@ function C.Lead(goal)
     local cont = C.AwayOf(goal)
     local step = cont ~= nil and C.StepFor(cont, C.last) or nil
     if not step then return false end
+    if ns.nav.addFree and not goal.whole then return ns.nav.AddFree(goal) end   -- (only added: its crossing comes with it, FlowPlan.lua FP.Keep)
     if not goal.whole and ns.focus and ns.focus.AddKey then ns.focus.AddKey(goal.key, goal.text or goal.title) end
     ns.nav:Select(step.key)
     ns:Print(string.format("%s is across the sea: %s is your next step.", tostring(goal.text or goal.title or "That step"), tostring(step.text)))

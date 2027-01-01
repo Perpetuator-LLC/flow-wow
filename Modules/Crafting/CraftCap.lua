@@ -270,7 +270,7 @@ function CC.Way(prof, early)
 end
 -- Did you put it first already?
 function CC.Leads(w)
-    local top = ns.picks.List()[1]
+    local top = ns.picks.Led()
     if not top then return false end
     if w.questId then return top.quest == w.questId end
     return w.goal ~= nil and top.key == w.goal.key
@@ -289,12 +289,12 @@ function CC.Take(prof, early)
             -- (On a custom route of lines it joined them at the end: first, as the click says.)
             if not N.addFirst then ns.picks.Lead({ quest = w.questId, alone = true, title = w.quest }) end
             ns:Print(N.AddedWords(w.quest))
-        end, w.quest)
+        end, w.quest, true)
     else
         local step = w.goal
         for _, g in ipairs(N:Goals() or {}) do if g.key == step.key then step = g break end end
         if ns.db.nav.hidden and ns.db.nav.hidden[step.key] then N:Unhide(step.key) end   -- (skipped before: you want it now)
-        N.CustomAdd(N.CtrlHeld(), N.StepAdder(step), step.text or step.title)
+        N.CustomAdd(N.CtrlHeld(), N.StepAdder(step), step.text or step.title, true)
     end
     CC.ready = nil
     return true
@@ -304,7 +304,7 @@ function CC.WayTip(w)
     local out = { "Next: " .. w.words .. "." }
     if w.no then out[2] = w.no
     elseif CC.Leads(w) then out[2] = "It's first on your route."
-    else out[2] = ns.nav.CustomAddTip(nil, nil, ns.nav.CtrlHeld()) end
+    else out[2] = ns.nav.CustomAddTip(nil, nil, ns.nav.CtrlHeld(), true) end
     return out
 end
 -- Was this profession's training asked for by a click? Then it's a step whatever your plan, ticks and professions mode say

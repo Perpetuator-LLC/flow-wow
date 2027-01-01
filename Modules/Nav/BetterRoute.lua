@@ -166,7 +166,7 @@ function BR.Words(o)
 end
 
 -- (26.53.200: not while a quest that has begun leads: nothing is quicker than what's running out.)
-local function held() return ns.nav and ns.nav.trip and ns.nav.trip.key and not ns.nav.selection and not ns.startedQuest.Leads() end
+local function held() return ns.nav and ns.nav.trip and ns.nav.trip.key and not ns.picks.Led() and not ns.startedQuest.Leads() end
 
 -- Works out the order without the hold, and offers it when it's worth it.
 function BR.Look()

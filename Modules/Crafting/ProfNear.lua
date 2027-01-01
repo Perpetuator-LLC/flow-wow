@@ -173,7 +173,7 @@ function PN.Row(i)
     local e, CC = PN.lit[prof], ns.craftCap
     local first = PN.OnRoute(prof) == "first"
     return { kind = "near", prof = prof, disabled = first, text = string.format("%s: %s, %s %s", first and CC.ON or CC.GO, prof, e.act, e.what),
-        tip = PN.Words(prof, e) .. ". " .. (first and "It's first on your route." or ns.nav.CustomAddTip(nil, nil, ns.nav.CtrlHeld())),
+        tip = PN.Words(prof, e) .. ". " .. (first and "It's first on your route." or ns.nav.CustomAddTip(nil, nil, ns.nav.CtrlHeld(), true)),
         func = function() CC.Take(prof, true) end }
 end
 

@@ -868,7 +868,8 @@ too; a flight's own step is left out. An urgent step (`goal.urgentYards`) goes b
 
 `Modules/Nav/FlowPlan.lua` (`ns.flowPlan`, 26.53.132) is the left side: ticks that are the route's own, never a second set. `FP.SetKind`, `FP.SetZone`, `FP.SetRun`, `FP.ToggleFocus` and, with a custom
 route on, `FP.RemoveLine` and `FP.ClearLines` call what the Flow menu calls (`N:SetKind`, `N.SetZoneOn`, `D:Prepare`, `Focus.lua`) and note how to undo it. `FP.Leads` says what decides the route in place of some of them.
-One thing is kept here: the quests added by name (`ns.db.plan.quests`, per character), until they're handed in (`FP.Tidy`, after a login, takes out one handed in unseen). `FP.Wants(id)` has them picked up (QuestData.lua, Goals.lua); their steps count as picked (`N.PickedIn`), and `FP.Keep`, in
+Nothing is kept here (26.53.265: until then the quests added by name were, in `ns.db.plan.quests`; `FP.CarryQuests` moves an older save's over): a quest or a dungeon ticked here is an entry of `ns.picks` marked `free`, or on a custom route of lines
+a line of it. `FP.Wants(id)` has such a quest picked up (QuestData.lua, Goals.lua); the steps of everything `free` count as picked (`N.PickedIn`), and `FP.Keep`, in
 `N:Collect`, keeps them on a custom route's or a mode's route, but not under a mode that's `whole`. `FP.CarryOver` reads a plan saved before 26.53.132, once: one that ran becomes ticks and an `own` order, any other is kept in
 `ns.db.plan.old` and offered (`FP.Offer`, `FP.TakeOffer`). `FP.KeptCost` is Flow's travel cost, each pair of places asked once.
 `PL.Started` (pure, PlanList.lua, 26.53.141) counts your started quests by zone from Flow Quest Log's rows (`tough`: no step of it can be done yet, for its level or elites); the zones on the left and the foot say it.
@@ -877,6 +878,13 @@ One thing is kept here: the quests added by name (`ns.db.plan.quests`, per chara
 
 **One way in** (26.53.256): `V.Entry()` has the words, the tip and the click of the button in the Flow Router (`FlowMapRoute.sorts[3]`) and the Flow menu's row: "Build a custom route", "Edit custom route" on one,
 "Back to custom route" while something else leads before it. Opening the window changes nothing.
+
+**One list** (26.53.265). Every change of yours to the route you're on is an entry of `N.selection.queue` (`ns.picks`), wherever you make it, and the window reads only that (`PL.Seen` has `PK.Choice()` in it, so a change elsewhere redraws it).
+An entry leads (an order of yours, a ^), or is `free` (added: the planner puts it where it's the least way round, after what leads), or is a `skip` (a step taken off in the window: `how` is what's written to `nav.hidden`, `was` what was there).
+`PK.Sorted` keeps those that lead in front, so `PK.Order`, `N:Options` and the cut of `PK.With` see only them. Any entry makes it your custom route: `RM.Order()` is "custom" and `RM.Lead()` / `RM.Said()` are nil even when the order under it is
+Auto, which goes on choosing the steps. `RM.BackTo()` names what comes back, and the window's button, x back, the menu's Clear and choosing that order among the three are all `PK.Undo`: a run an entry ticked is unticked (`ran`), a step it skipped is back.
+Ticks of kinds and zones, and a skip made outside the window, are the route's own choices as before, not entries. On a custom route of lines a skip is a plain one and the way back is `F.ClearClick`. What's put on the route is noted (`PK.Tell`, `PK.news`): while the
+window is open it scrolls there once the plan has it and lights it for `V.GLOW` seconds.
 
 **Pointing at a row** (26.53.256) shows it on the world map and the minimap by the Flow Router's own calls, never a second drawing: `M.PointAt` (a step), `M.PointAtSteps` (a stop: the first step leads, the others are `M.also`, for
 `M.SoloAlso` and `mapAreas.Plan`) and `M.PointAtQuest` (its steps, else one that waits or is skipped, else `ns.questPlaces`). `V.Places` (pure) says what a line is about, `V.OnMap` shows it, `V.OffMap` ends it; Flow Quest Log and Flow Quest
@@ -2195,13 +2203,13 @@ picked, `F.Active()`), `"first"` (something you put at the top, everything else 
 gives). `X:Mode()` answers "custom" for both, so the radio, the colour and the arrow need nothing more; ask `F.State()` when the kind
 matters, `F.StateText()` for the words, `X:Base()` for the order that plans the rest. `nav.sorter` is "custom" only for the lines.
 `Modules/Nav/Picks.lua` (`ns.picks`) keeps what you put first: `N.selection.queue`, the last clicked on top, at most `PK.MOST`; an entry is a
-step, a quest line or a dungeon run (`PK.Lead`, `PK.Remove`, `PK.Undo`). `PK.Keep` holds their steps on the route whatever is unticked,
+step, a quest line or a dungeon run (`PK.Lead`, `PK.Remove`, `PK.Undo`), or since 26.53.265 something only added (`PK.Add`) or a step taken off ("One list", under Flow Planner). `PK.Keep` holds their steps on the route whatever is unticked,
 `PK.Order` gives the planner their ranks (OPT `lead` and `picks`; `P.WithNeeds` gives what a pick waits for the same rank), and the rest
 is planned from where they leave you. `PK.Look` (each gathering) drops one that's done or gone; one that only waits stays. The last gone:
 "Back to Shortest." (or Auto) once. Undoing lets go of every hold the pick made (`PK.LetGo`), and the step that led before it is weighed first again
 if that was under `PK.BACK_SECS` ago (`N.keepBack`). Saved per character (`nav.picks`, `nav.selectedKey`); an older save's custom route stays one of lines.
 
-Every entry that adds to a custom route (a step's menus, the step card, Flow Improvements' links, a dungeon's menu, Flow Quest Line, `F.AddLineItem`) takes its words from `N.CustomAddLabel(ctrl, kind)` (the table `N.ADD_WORDS`: for a quest, a step, its line, a whole line, a dungeon, what it reads with Ctrl, with no custom route, and beside one; `N.AddKind(goal)`) and its click from `N.CustomAdd(only, add, why)`: a click keeps what's on the route and puts this at the top (`N.addFirst`; on a custom route of lines it joins them), Ctrl held is `OQ.Only` with `add(true)`. What `add` says in chat it says only without `only`. A step's `add` is `N.StepAdder(goal)`. Menu entries come from `N.CustomAddItem` (marked `customAdd`; `Menu.CtrlChanged` redraws them as Ctrl goes), buttons follow Ctrl through `N.OnCtrl`. The ^ is `N:PutFirst(key, ctrl)`, the same `N.CustomAdd`; its tooltip and the line under it follow Ctrl (`M.UpTipLines`, `M.PaintUp`). `F.OffItem(goal)` takes a step off, `F.MenuItems(goal)` is the rest of a line's entries.
+Every entry that adds to a custom route (a step's menus, the step card, Flow Improvements' links, a dungeon's menu, Flow Quest Line, `F.AddLineItem`) takes its words from `N.CustomAddLabel(ctrl, kind)` (the table `N.ADD_WORDS`: for a quest, a step, its line, a whole line, a dungeon, what it reads with Ctrl, with no custom route, and beside one; `N.AddKind(goal)`) and its click from `N.CustomAdd(only, add, why)`: a click keeps what's on the route and puts this at the top (`N.addFirst`; on a custom route of lines it joins them; on one you've changed, or with Flow Planner open, it's only added: `N.addFree`, unless the entry says `top`, as the ^ does and the menu of a step on the route), Ctrl held is `OQ.Only` with `add(true)`. What `add` says in chat it says only without `only`. A step's `add` is `N.StepAdder(goal)`. Menu entries come from `N.CustomAddItem` (marked `customAdd`; `Menu.CtrlChanged` redraws them as Ctrl goes), buttons follow Ctrl through `N.OnCtrl`. The ^ is `N:PutFirst(key, ctrl)`, the same `N.CustomAdd`; its tooltip and the line under it follow Ctrl (`M.UpTipLines`, `M.PaintUp`). `F.OffItem(goal)` takes a step off, `F.MenuItems(goal)` is the rest of a line's entries.
 
 `Modules/Nav/Legs.lua` (`ns.legs`): times each trip between two steps (`L.Look`, pure, a look a second) and
 keeps the quickest by pair of 40-yard squares (`ns.db.nav.legs`, shared by your characters). The planner's

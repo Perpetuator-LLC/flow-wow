@@ -85,7 +85,7 @@ function W.Reasons(f)
     local out = {}
     local function add(code, words, how) out[#out + 1] = { code = code, words = words, how = how } return out[#out] end
     if f.picked then add("picked", "You put it first.") end
-    if f.asked then add("asked", "You added its quest by name.", "untick it in Flow Planner") end
+    if f.asked and not f.picked then add("asked", "You added its quest to your route.", "untick it in Flow Planner") end
     if f.custom then
         add("custom", string.format("It's on your custom route (%s).", f.custom), "right-click it, \"Remove this step and what follows it\"")
     end

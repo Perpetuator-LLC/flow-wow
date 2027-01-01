@@ -102,7 +102,7 @@ function PL.NeededFor(stops, i)
     return nil
 end
 
--- o: { picked = fn(key) -> "own" (in an order made here), true (put first by a click), zoneOn = fn(place) -> true, false or nil (nil: the zones don't decide), sea = fn(goal) -> a
+-- o: { picked = fn(key) -> "own" (in an order made here), true (put first by a click), "added" (only added), led = something is put first, zoneOn = fn(place) -> true, false or nil (nil: the zones don't decide), sea = fn(goal) -> a
 -- continent's name, secs = { [stop key] = the way there }, finish = { place, name, words }: the zone being finished (FinishZone.lua) }
 function PL.Why(stops, i, o)
     local st = stops[i]
@@ -112,7 +112,9 @@ function PL.Why(stops, i, o)
     end
     local words
     local yours = o.picked and o.picked(st.steps[1].goal.key)
-    if yours then words = yours == "own" and "In your own order." or "You put it first."
+    local added = yours == "added"
+    for k = 2, #st.steps do added = added or o.picked and not yours and o.picked(st.steps[k].goal.key) == "added" end
+    if yours and not added then words = yours == "own" and "In your own order." or "You put it first."
     else
         local g = PL.NeededFor(stops, i)
         -- (A crossing comes after the zones before it: which zone is being finished says more.)
@@ -132,16 +134,17 @@ function PL.Why(stops, i, o)
             end
         end
     end
-    words = words or (i == 1 and "First on the way." or "Next on the way.")
+    if added then words = "You added it. " .. (words or (o.led and "After the order you made, where it's the least way round." or "Where it's the least way round."))
+    else words = words or (i == 1 and "First on the way." or "Next on the way.") end
     local secs = o.secs and o.secs[st.key]
     if secs and secs >= 45 then words = words .. string.format("  About %d min to get there.", math.floor(secs / 60 + 0.5)) end
     return words
 end
 
--- Whose order it is, in a few words. w: { party, mode, profs, state ("lines", "first"), idle, custom (its words), order }
+-- Whose order it is, in a few words. w: { party, mode, profs, state ("lines", "first"), led (something is put first), idle, custom (its words), order }
 function PL.Order(w)
     if w.party then return "your party's shared route" end
-    local own = w.state == "first" and "your own order, then " or ""
+    local own = w.state == "first" and w.led and "your own order, then " or ""
     if w.mode then return own .. w.mode end
 
     if w.state == "lines" then
@@ -277,7 +280,7 @@ function PL.OrderWords()
     local lead = ns.routeMode.Lead()
     local state = F.State()
     return PL.Order({ party = N.planShared and ns.party:Following(), mode = lead and lead.words,
-        state = state, idle = F.idle, custom = state == "lines" and F.StateText() or nil, order = N.OrderName() })
+        state = state, led = ns.picks.Led() ~= nil, idle = F.idle, custom = state == "lines" and F.StateText() or nil, order = N.OrderName() })
 end
 local function whyNone()
     if ns.nav.planNone == nil and not ns.nav.plan then return "Your route is being worked out..." end
@@ -293,9 +296,15 @@ function PL.Now()
     local sel = N.ZonesFirstOn() and N.ZonesSel() ~= nil and F.State() ~= "lines"
     local x = PL.extra
     local ways = x.order == PL.Sig() and x or NONE
-    local own = {}
-    for _, e in ipairs(ns.picks.List()) do if e.key and e.own then own[e.key] = "own" end end
-    local o = { picked = function(key) return own[key] or ns.picks.Is(key) end, secs = ways.by, sea = function(g) return ns.crossings.NAMES[g.toCont] end,
+    local own, plan = {}, nil
+    for _, e in ipairs(ns.picks.List()) do
+        if e.key and e.own then own[e.key] = "own"
+        elseif e.free then
+            if not plan then plan = {}; for i, s in ipairs(PL.Plan()) do plan[i] = s.goal end end
+            for key in pairs(ns.picks.StepsOf(e, plan)) do own[key] = own[key] or "added" end
+        end
+    end
+    local o = { picked = function(key) local how = own[key]; return how ~= "added" and how or ns.picks.Is(key) or how end, led = ns.picks.Led() ~= nil, secs = ways.by, sea = function(g) return ns.crossings.NAMES[g.toCont] end,
         zoneOn = sel and function(place)
             local zone = tonumber(tostring(place):match("^z:(%d+)$"))
             if not zone or N.IsCity(zone) then return nil end
@@ -331,7 +340,7 @@ end
 -- Everything the window shows, as one string: nothing new, nothing drawn.
 function PL.Seen()
     local N = ns.nav
-    return PL.Sig() .. "|" .. #(N.hiddenGoals or NONE) .. "|" .. #(N.blockedGoals or NONE) .. "|" .. PL.OrderWords()
+    return PL.Sig() .. "|" .. #(N.hiddenGoals or NONE) .. "|" .. #(N.blockedGoals or NONE) .. "|" .. PL.OrderWords() .. "|" .. tostring(ns.picks.Choice()) .. "|" .. #ns.focus.Lines()
 end
 
 -- Your quest log's verdicts and the way in all, over frames. after: called when there's something new to draw.

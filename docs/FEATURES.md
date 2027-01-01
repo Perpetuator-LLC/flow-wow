@@ -119,6 +119,7 @@ list to walk through.
 
 ## The route and the arrow
 
+- **26.53.265** The first thing you change in Flow Planner makes it your custom route, and "Back to Auto" or "Back to Shortest" gives back what you had; what you add, skip or put first anywhere is in its list at once, lit for a moment; what's only added goes where it's the least way round (not checked in game yet). *Flow Planner; "Add to my custom route" in any step's or quest's menu*
 - **26.53.258** A quest's thing in your bank doesn't wait for what else the quest needs, what's needed only with it waits too, so a far zone is one trip; and a thing you make yourself is no errand (not checked in game yet). *Just happens*
 - **26.53.258** A step's tooltip says what to do, why in one line, what comes after it in its quest with how far, and the clicks; with Ctrl each thing once, the step you point at marked "this step" in its quest's list (not checked in game yet). *Point at a step; hold Ctrl*
 - **26.53.256** Flow Plan is Flow Planner, opened by one button, "Build a custom route" ("Edit custom route" once you're on one); point at a row in it, in Flow Quest Log or in Flow Quest Line and the map shows the steps and their areas, and a step pointed at on the map lights its row (not checked in game yet). *The third of the three in the Flow Router; the Flow menu, Order; `/flow planner`*

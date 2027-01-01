@@ -92,6 +92,9 @@ local function ask(def, what, ...)
     return nil
 end
 function RM.Ask(what, ...) return ask(RM.On(), what, ...) end
+-- (26.53.265) Is what leads one of the three orders with changes of yours on it? Then it's your custom route, by name and colour, and
+-- the order it was made from goes on under it: its steps are the ones you had, and they're back alone when yours are done or undone.
+local function changed(def) return def ~= nil and def.objective ~= nil and ns.picks.Any() end
 -- The mode whose zones are the ones to tick now, or nil: they're yours. Also one that's about to lead: the ticks are its own from
 -- the click on, not from when it has chosen its zone. (Which zones the route goes by is RM.On's: N.ZonesSel.)
 function RM.Zoned()
@@ -115,7 +118,7 @@ function RM.AskZoned(what, ...) return ask(RM.Zoned(), what, ...) end
 -- The one answer for every place that names the order (the Flow Router, the Flow menu, Flow Planner).
 function RM.Lead()
     local def, key = RM.On()
-    if def and def.custom then return nil end
+    if def and (def.custom or changed(def)) then return nil end
     if def then
         local c = RM.Ask("color")
         return { key = key, words = tostring(RM.Ask("title") or def.word or "?"), hex = c and c.hex or "ffd200", stop = def.stop, row = def.row, ended = def.ended,
@@ -135,8 +138,9 @@ function RM.CustomWaits() return ns.picks.Any() or ns.focus.Custom() and #ns.foc
 -- registered one; nil: something that is none of them leads (professions mode).
 function RM.Order()
     local def = RM.On()
-    if def and def.objective then return def.objective end
+    if def and def.objective then return changed(def) and "custom" or def.objective end
     if RM.Lead() then return nil end
+    if ns.picks.Any() then return "custom" end
     for _, m in ipairs(list()) do
         if m.def.objective and m.def.lit and m.def.lit() then return m.def.objective end
     end
@@ -149,7 +153,12 @@ function RM.Choose(order)
     local mode = RM.On()
     for _, m in ipairs(list()) do
         if m.def.objective == order then
-            if RM.Order() ~= order then m.def.start() end
+            if RM.Order() ~= order then
+                if ns.picks.Any() and (mode == m.def or m.def.lit and m.def.lit()) then   -- (it goes on under your changes: those go)
+                    ns.picks.Undo("you chose " .. order)
+                    ns:Print("Back to " .. ns.nav.OrderName() .. ".")
+                else m.def.start() end
+            end
             return
         end
     end
@@ -189,13 +198,24 @@ function RM.Choose(order)
     end
 end
 
+-- What your custom route gives back when it goes: "Auto", "Shortest". nil: you're not on one. (Flow Planner's "Back to ...")
+function RM.BackTo()
+    if not ns.focus.State() then return nil end
+    if ns.onlyQuest.On() then return "my usual route" end
+    if ns.profFocus and ns.profFocus.On() then return "professions mode" end
+    for _, m in ipairs(list()) do
+        if m.def.started and m.def.started() then return tostring(m.def.word) end
+    end
+    return ns.nav.OrderName()
+end
+
 -------------------------------------------------------------------------------
 -- What it says under the Flow Tracker and under the arrow
 -------------------------------------------------------------------------------
 -- The mode with something to say: the one on, else one that waits. -> def, its words, waiting
 function RM.Said()
     local def = RM.On()
-    if def and def.custom then return nil end
+    if def and (def.custom or changed(def)) then return nil end
     if def then
         local lead = RM.Lead()
         return def, lead and RM.LeadText(lead) or tostring(def.word or "?"), false   -- (26.53.228: in its own colour)
@@ -269,7 +289,7 @@ function RM.UpdateArrowLine()
     local arrow = _G.FlowNavArrow
     if not arrow then return end
     local mode = RM.On()
-    local on = mode ~= nil and not mode.custom
+    local on = mode ~= nil and not mode.custom and not changed(mode)
     if not RM.toggle then
         if not on then return end
         local t = CreateFrame("Button", nil, arrow)

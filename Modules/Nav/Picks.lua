@@ -23,6 +23,14 @@
 -- (ran: adding it turned the run on, so undoing it turns it off; own: part of an order you made in Flow Planner, PlanMoves.lua). The rest of the route is planned from where they
 -- leave you (Planner.lua OPT.lead). An entry goes when its step is done or gone; one that waits (locked, across the
 -- sea) stays, and the next one leads meanwhile. The last gone: your usual order again, said once.
+--
+-- (26.53.265) "They're all just reading from the same source. It's just a different way to view and add things." So everything
+-- you change about the route you're on is an entry here, and goes with it:
+--   { ..., free = true }                      you added it: it's on your route whatever your ticks and zones say, and has no place of its
+--                                             own: the planner puts it where it's the least way round, after what you put in order yourself
+--                                             (until now the quests added by name in Flow Planner were a list of their own, plan.quests)
+--   { skip = a step's key, title, how, was }  you took it off in Flow Planner: how is the skip (nav.hidden), was what it was before
+-- Those two come after the ones that lead (PK.Sorted). Undone, a run added is unticked and a step taken off is back.
 -------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -39,13 +47,27 @@ local NONE = {}
 -- Pure parts
 -------------------------------------------------------------------------------
 function PK.Same(a, b)
-    return a.key == b.key and a.quest == b.quest and a.dungeon == b.dungeon
+    return a.key == b.key and a.quest == b.quest and a.dungeon == b.dungeon and a.skip == b.skip
 end
--- The list with `entry` on top (once), cut to `most`.
+-- One entry as a string.
+function PK.Id(e) return e.skip and ("off " .. e.skip) or (e.free and "+" or "") .. tostring(e.key or e.quest or e.dungeon) end
+-- Does an entry go first? (Not one that was only added, nor a step taken off.)
+function PK.Leads(e) return not e.free and e.skip == nil end
+-- The same entries, those that lead first, each kind in its order.
+function PK.Sorted(list)
+    local out = {}
+    for _, e in ipairs(list or NONE) do if PK.Leads(e) then out[#out + 1] = e end end
+    for _, e in ipairs(list or NONE) do if not PK.Leads(e) then out[#out + 1] = e end end
+    return out
+end
+-- The list with `entry` on top (once), those that lead cut to `most`.
 function PK.With(list, entry, most)
-    local out = { entry }
+    local out, n = { entry }, 1
     for _, e in ipairs(list or NONE) do
-        if not PK.Same(e, entry) and #out < (most or PK.MOST) then out[#out + 1] = e end
+        if not PK.Same(e, entry) then
+            if not PK.Leads(e) then out[#out + 1] = e
+            elseif n < (most or PK.MOST) then out[#out + 1] = e; n = n + 1 end
+        end
     end
     return out
 end
@@ -58,13 +80,21 @@ function PK.Words(names, after)
     if #shown == 1 then return "Custom route: " .. shown[1] .. " first, then " .. (after or "the rest") end
     return "Custom route: " .. table.concat(shown, ", then ") .. ", then " .. (after or "the rest")
 end
+-- The same when nothing is put first. order: whose order it is ("Shortest"); added: titles; off: how many steps are taken off.
+function PK.ChangedWords(order, added, off)
+    local parts = {}
+    if #added > 2 then parts[1] = #added .. " added" elseif #added > 0 then parts[1] = table.concat(added, " and ") .. " added" end
+    if off > 0 then parts[#parts + 1] = off .. (off == 1 and " step" or " steps") .. " taken off" end
+    return "Custom route: " .. tostring(order) .. " with " .. table.concat(parts, ", ")
+end
 -- The saved list, as it can be used: a list, a step's key alone (saves from before 26.52.101), or nothing.
 function PK.Read(saved)
     if type(saved) == "string" then return { { key = saved } } end
     local out = {}
     for _, e in ipairs(type(saved) == "table" and saved or NONE) do
-        if type(e) == "table" and (type(e.key) == "string" or type(e.quest) == "number" or type(e.dungeon) == "string") then
-            out[#out + 1] = { key = e.key, quest = e.quest, dungeon = e.dungeon, title = e.title, ran = e.ran, own = e.own, alone = e.alone }
+        if type(e) == "table" and (type(e.key) == "string" or type(e.quest) == "number" or type(e.dungeon) == "string" or type(e.skip) == "string") then
+            out[#out + 1] = { key = e.key, quest = e.quest, dungeon = e.dungeon, title = e.title, ran = e.ran, own = e.own, alone = e.alone,
+                free = e.free, skip = e.skip, how = e.how, was = e.was }
         end
     end
     return out
@@ -74,7 +104,7 @@ end
 function PK.Order(list, keysOf)
     local keys, n, first, top = {}, 0, nil, nil
     for _, e in ipairs(list or NONE) do
-        local mine = keysOf(e)
+        local mine = PK.Leads(e) and keysOf(e) or NONE
         if next(mine) then
             n = n + 1
             if n == 1 then first, top = mine[e.key or 0] and e.key or nil, e end   -- (one that waits, with steps of its own in its place: they lead as a group)
@@ -114,12 +144,28 @@ function PK.List()
     return sel.queue
 end
 function PK.Any() return PK.List()[1] ~= nil end
+-- The entry that's first of those that lead, or nil: you put nothing first.
+function PK.Led(list)
+    local e = (list or PK.List())[1]
+    return e and PK.Leads(e) and e or nil
+end
 -- Sets the whole list. tour: steps that go with the first (this hub's other quests to pick up).
 function PK.Set(list, tour)
     local N, nav = ns.nav, ns.db.nav
-    local top = list and list[1]
-    N.selection = top and { first = top.key, tour = tour, queue = list, keys = PK.Keys(N:Goals(), list) } or nil
+    list = list and PK.Sorted(list)
+    local top = list and PK.Led(list)
+    N.selection = list and list[1] and { first = top and top.key, tour = tour, queue = list, keys = PK.Keys(N:Goals(), list) } or nil
     nav.selectedKey = top and top.key or nil   -- (kept across a reload; the whole list is written at logout, below)
+end
+-- The quests you added by name, or put first alone: { [quest] = its entry }. (Read for every quest there is, so kept per list.)
+local quests, questsOf = NONE, nil
+function PK.Quests()
+    local list = PK.List()
+    if list ~= questsOf then
+        quests, questsOf = {}, list
+        for _, e in ipairs(list) do if e.quest and (e.free or e.alone) then quests[e.quest] = e end end
+    end
+    return quests
 end
 -- The step that led before you changed anything, remembered once.
 local function before()
@@ -137,18 +183,27 @@ function PK.Put(entry)
     local tour = entry.key and entry.key:find("^pickup:") and N:PickupKeys() or nil
     PK.Set(PK.With(PK.List(), entry, now > PK.MOST and now + 1 or PK.MOST), tour)   -- (an order made in Flow Planner can be longer: it stays whole)
 end
+-- -> the names of what you put first, of what you added, and of what you took off
 function PK.Titles()
-    local out = {}
+    local out, added, off = {}, {}, {}
     for _, e in ipairs(PK.List()) do
         if e.key and not e.quest and not e.dungeon then e.title = ns.focus.SaysNow(e.key) or e.title end
-        out[#out + 1] = tostring(e.title or "a step") .. (e.waits and " (waiting)" or "")
+        local into = e.skip and off or e.free and added or out
+        into[#into + 1] = tostring(e.title or "a step") .. (e.waits and not e.skip and " (waiting)" or "")
     end
-    return out
+    return out, added, off
+end
+-- The custom route's words, when it's the route you're on with your changes. after: whose order goes on ("the rest" without)
+function PK.StateWords(after)
+    local first, added, off = PK.Titles()
+    if first[1] then return PK.Words(first, after) end
+    return PK.ChangedWords(ns.nav.OrderName(), added, #off)
 end
 
 -- The steps of an entry among these: { [key] = true }.
 function PK.StepsOf(e, steps)
     local out, F = {}, ns.focus
+    if e.skip then return out end
     if e.key then
         for _, g in ipairs(steps or NONE) do
             if g.key == e.key then out[e.key] = true break end
@@ -187,7 +242,7 @@ function PK.At(key)
     local qid = ns.focus.QuestOf(key)
     for i, e in ipairs(PK.List()) do
         if e.key and e.key == key then return i end
-        if qid and not e.key then
+        if qid and not e.key and not e.skip then
             for _, id in ipairs(ns.focus.IdsOf(e) or NONE) do if id == qid then return i end end
         end
     end
@@ -206,37 +261,92 @@ local function changed(why)
     ns.startUp.Need("route")
     N.RequestCollect(why)
     ns.focus.UpdateBar()
+    ns.routeMode.Update()   -- (Auto's own bar goes while the custom route's stands there, and comes back after it)
+end
+-- Pure: two skips as they're kept in nav.hidden (true, a time, { level }): the same?
+local function sameSkip(a, b)
+    if type(a) == "table" and type(b) == "table" then return a.level == b.level end
+    return a == b
+end
+-- What an entry did besides being in the list, undone; and done again (PK.Arrange).
+local function turnOff(e)
+    local D = ns.dungeons
+    if e.ran and D and D:IsPrepared(e.dungeon) then D:Unprepare(e.dungeon, true) end
+    if e.free and e.quest then ns.quests:MarkDirty() end   -- (one you don't have yet is looked up, one taken out isn't any more)
+    local hidden = e.skip and ns.db.nav.hidden
+    if hidden and sameSkip(hidden[e.skip], e.how) then hidden[e.skip] = e.was or nil end   -- (skipped another way since: that stays)
+end
+local function turnOn(e)
+    local D = ns.dungeons
+    if e.ran and D and not D:IsPrepared(e.dungeon) then D:Prepare(e.dungeon, true) end
+    if e.free and e.quest then ns.quests:MarkDirty() end
+    if e.skip then
+        ns.db.nav.hidden = ns.db.nav.hidden or {}
+        ns.db.nav.hidden[e.skip] = e.how
+    end
 end
 -- (26.53.124) The whole list at once, in the order given and as long as it is: Flow Planner (PlanMoves.lua). None: Flow's order.
 function PK.Arrange(list, why)
     if not list[1] then return PK.Undo(why) end
     before()
+    local was, now = PK.List(), {}
+    for _, e in ipairs(was) do
+        local stays = false
+        for _, x in ipairs(list) do stays = stays or PK.Same(x, e) end
+        if not stays then turnOff(e) end
+    end
+    for _, e in ipairs(list) do
+        local at = PK.Has(e)
+        if not at or e.skip and not sameSkip(was[at].how, e.how) then now[#now + 1] = e end
+    end
     PK.Set(list)
+    for _, e in ipairs(now) do turnOn(e) end
     changed(why)
     return true
 end
--- Puts an entry on top of the route you're on; everything else stays. -> its title
-function PK.Lead(entry)
-    if entry.dungeon then
-        local D = ns.dungeons
-        if D and D.Prepare and not D:IsPrepared(entry.dungeon) then
-            entry.ran = true
-            pcall(D.Prepare, D, entry.dungeon)
-        end
-        if D and D.Asked then D:Asked(entry.dungeon) end
+-- What was put on your route last, for a window that shows the route: { entry or line, at }. (Flow Planner scrolls there, PlanView.lua.)
+function PK.Tell(entry) PK.news = { entry = entry, at = GetTime(), version = ns.nav.planVersion } end
+local function prepare(entry)
+    local D = ns.dungeons
+    if not entry.dungeon then return end
+    if D and D.Prepare and not D:IsPrepared(entry.dungeon) then
+        entry.ran = true
+        pcall(D.Prepare, D, entry.dungeon)
     end
+    if D and D.Asked then D:Asked(entry.dungeon) end
+end
+-- Puts an entry on top of the route you're on; everything else stays. -> its title
+-- (26.53.265) "Add to my custom route" comes here too, and only adds it (Nav.lua N.CustomAdd sets N.addFree).
+function PK.Lead(entry)
+    if ns.nav.addFree then return PK.Add(entry) end
+    prepare(entry)
+    local at = PK.Has(entry)
+    if at then entry.ran = entry.ran or PK.List()[at].ran end   -- (added before, now first)
     PK.Put(entry)
+    PK.Tell(entry)
     changed("a step put first: " .. tostring(entry.title or entry.key))
     return entry.title or entry.key
 end
-local function turnOff(e)
-    local D = ns.dungeons
-    if e.ran and D and D:IsPrepared(e.dungeon) then D:Unprepare(e.dungeon, true) end
+-- Adds one to the route you're on, where it's the least way round. -> its title, or nil: it's there already
+function PK.Add(entry)
+    local at, list = PK.Has(entry), {}
+    for i, e in ipairs(PK.List()) do list[i] = e end
+    if at and not (list[at].alone and not entry.alone) then return nil end
+    prepare(entry)
+    entry.free = true
+    before()
+    if at then entry.free = list[at].free; list[at] = entry   -- (its whole quest line, where the quest alone was)
+    else list[#list + 1] = entry end
+    PK.Set(list, ns.nav.selection and ns.nav.selection.tour)
+    PK.Tell(entry)
+    if entry.quest then ns.quests:MarkDirty() end
+    changed("added: " .. tostring(entry.title or entry.key))
+    return entry.title or entry.key
 end
 -- Takes one entry off the top: back to its place in your usual order.
 function PK.Remove(i)
     local list = PK.List()
-    local e = list[i]
+    local e = i and list[i]
     if not e then return false end
     if #list == 1 then PK.Undo("the last one taken off the top") return true end
     turnOff(e)
@@ -245,6 +355,17 @@ function PK.Remove(i)
     PK.Set(left)
     changed("taken off the top: " .. tostring(e.title or e.key))
     return true
+end
+
+-- A step taken off in Flow Planner was brought back, wherever that was done (Nav.lua N:Unhide): its entry goes.
+function PK.Unskip(key)
+    local left, had = {}, false
+    for _, e in ipairs(PK.List()) do if e.skip == key then had = true else left[#left + 1] = e end end
+    if had then
+        PK.Set(left[1] and left or nil, ns.nav.selection.tour)
+        ns.focus.UpdateBar()
+        ns.routeMode.Update()
+    end
 end
 
 -- These steps lead no longer: nothing holds one of them first (arrived, settling, a trip taken for one), and the step
@@ -343,6 +464,7 @@ local function find(list, key)
 end
 local function questDone(e)
     local Q = ns.quests
+    if e.alone then return not Q:InLog(e.quest) and Q:IsCompleted(e.quest) and true or false end   -- (that one: known without any quest data)
     local get = Q and Q.Source and Q:Source()
     if not (get and get.get and Q.IsCompleted) then return false end
     local inLog = Q.LogIds and Q:LogIds() or NONE
@@ -358,6 +480,7 @@ function PK.There(e)
         if find(N.blockedGoals, e.key) or find(N.allSteps, e.key) or find(N.alongGoals, e.key) then return "waits" end
         return "gone"
     end
+    if e.skip then return (ns.db.nav.hidden or NONE)[e.skip] ~= nil and find(N.allSteps, e.skip) and "waits" or "gone" end
     if next(PK.StepsOf(e, N:Goals())) then return "on" end
     if e.quest then return questDone(e) and "gone" or "waits" end
     local D = ns.dungeons
@@ -384,6 +507,7 @@ function PK.Look()
         PK.before = nil
         ns.theme:UpdateRoute()
         ns:Print("Back to " .. N.OrderName() .. ".")
+        ns.routeMode.Update()
     end
     ns.focus.UpdateBar()
 end
@@ -405,9 +529,10 @@ end
 ns:PerCharacter("nav.picks")
 -- The list as it was at the logout; the step alone from before 26.52.101.
 function PK.Load(nav)
-    local list = PK.Read(nav.picks)
-    if not list[1] or list[1].key ~= nav.selectedKey then list = PK.Read(nav.selectedKey) end
-    return list[1] and { first = list[1].key, queue = list } or nil
+    local list = PK.Sorted(PK.Read(nav.picks))
+    local top = PK.Led(list)
+    if not list[1] or (top and top.key) ~= nav.selectedKey then list = PK.Read(nav.selectedKey); top = list[1] end
+    return list[1] and { first = top and top.key, queue = list } or nil
 end
 ns:On("PLAYER_LOGOUT", function()
     if ns.db and ns.db.nav then ns.db.nav.picks = PK.Any() and PK.Read(PK.List()) or nil end
@@ -416,6 +541,6 @@ end)
 -- What you put first, as one string: LoginPromise.lua, RouteWatch.lua (your choice changed, not a broken promise).
 function PK.Choice()
     local out = {}
-    for _, e in ipairs(PK.List()) do out[#out + 1] = tostring(e.key or e.quest or e.dungeon) end
+    for _, e in ipairs(PK.List()) do out[#out + 1] = PK.Id(e) end
     return out[1] and table.concat(out, ">") or nil
 end

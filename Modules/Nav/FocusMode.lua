@@ -744,7 +744,9 @@ function FM.Stop(quiet)   -- (quiet == true: you chose an order, which says it i
     if quiet ~= true then ns:Print(FM.NAME .. " is off: your own zones, dungeon runs and route are back.") end
     FM.Changed("off")
 end
-function FM.Toggle() if FM.Lit() then FM.Stop() else FM.Start() end end
+function FM.Toggle()
+    if FM.Lit() then FM.Stop() else FM.Start() end
+end
 -- Something else leads. Ticked all the same, a click makes Auto lead again.
 function FM.CanLead()
     local s = S()
@@ -1027,7 +1029,7 @@ end
 function FM.Rows()
     local waits = FM.Waits()
     local z = FM.On() and S().zones[1]
-    local row = { text = ns.theme:ModeText("auto", FM.NAME), radio = true, checked = FM.Lit(), focusMode = true, func = function() ns.routeMode.Choose("auto") end,
+    local row = { text = ns.theme:ModeText("auto", FM.NAME), radio = true, checked = ns.routeMode.Order() == "auto", focusMode = true, func = function() ns.routeMode.Choose("auto") end,
         tipLines = { FM.NAME, FM.TIP, waits and (waits .. ".") or z and (FM.Title() .. ": " .. tostring(z.why) .. ".") or nil } }
     if waits and FM.CanLead() then row.tipLines[#row.tipLines + 1] = "Click: " .. FM.NAME .. " leads again." end
     return { row }

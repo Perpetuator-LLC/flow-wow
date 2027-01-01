@@ -592,6 +592,7 @@ function F.AddKey(key, text)
     if select(2, F.Sets())[key] then return nil end
     local line = { key = key, title = text or key }
     table.insert(lines(), line)
+    ns.picks.Tell(line)
     ns.db.nav.sorter = "custom"
     changed("added " .. tostring(line.title) .. " from " .. key)
     return line.title
@@ -620,6 +621,7 @@ function F.AddQuest(id, title)
     if ns.nav.addFirst then return ns.picks.Lead(entry) end
     if F.Sets()[id] then return nil end
     table.insert(lines(), entry)
+    ns.picks.Tell(entry)
     ns.db.nav.sorter = "custom"
     changed("added the quest " .. tostring(entry.title))
     return entry.title
@@ -648,6 +650,7 @@ function F.AddLine(key, text)
         if mine[i].quest == qid or mine[i].key and F.QuestOf(mine[i].key) == qid then table.remove(mine, i) end
     end
     table.insert(mine, entry)
+    ns.picks.Tell(entry)
     ns.db.nav.sorter = "custom"
     changed("added " .. tostring(entry.title) .. " from " .. key)
     return entry.title
@@ -797,6 +800,7 @@ function F.AddDungeon(run)
     if F.HasDungeon(run.key) then return nil end
     local D, line = ns.dungeons, { dungeon = run.key, title = run.name or "a dungeon run" }
     table.insert(lines(), line)
+    ns.picks.Tell(line)
     ns.db.nav.sorter = "custom"
     -- (0.35.476: beside any other run on your route, not in its place.)
     if D and D.Prepare and not (D.IsPrepared and D:IsPrepared(run.key)) then
@@ -840,7 +844,7 @@ function F.OffItem(goal)
     local at = F.State() == "first" and ns.picks.At(goal.key) or nil
     if at then
         local e = ns.picks.List()[at]
-        return { text = (e.key or e.alone) and F.OFF or F.OFF_LINE, tip = "It's on your custom route. Click: back to its place on your route.",
+        return { text = (e.key or e.alone) and F.OFF or F.OFF_LINE, tip = e.free and "You added it to your route. Click: out again." or "It's on your custom route. Click: back to its place on your route.",
             func = function() ns.picks.Remove(at) end }
     end
     local i = F.Active() and F.LineOf(goal.key)
@@ -1075,8 +1079,12 @@ function F.UpdateBar()
             ns.Tip(self, "ANCHOR_BOTTOMLEFT")
             GameTooltip:AddLine("Custom route", 1, 0.6, 0.2)
             if F.State() == "first" then
-                for i, tl in ipairs(ns.picks.Titles()) do GameTooltip:AddLine(i .. ". " .. tl, 1, 1, 1, true) end
-                GameTooltip:AddLine("You put this first. Everything else on your route stays after it, planned from there, and once it's done you're back on " .. ns.nav.OrderName() .. ".", 0.8, 0.8, 0.8, true)
+                local first, added, off = ns.picks.Titles()
+                for i, tl in ipairs(first) do GameTooltip:AddLine(i .. ". " .. tl, 1, 1, 1, true) end
+                for _, tl in ipairs(added) do GameTooltip:AddLine("Added: " .. tl, 1, 1, 1, true) end
+                for _, tl in ipairs(off) do GameTooltip:AddLine("Taken off: " .. tl, 1, 1, 1, true) end
+                GameTooltip:AddLine((first[1] and "What you put first, then everything else on your route, planned from there" or "Your route with what you changed")
+                    .. ". Once nothing of yours is left in it you're back on " .. ns.nav.OrderName() .. ".", 0.8, 0.8, 0.8, true)
                 GameTooltip:AddLine("Click: back to " .. ns.nav.OrderName() .. " now. Right-click: more.", 1, 0.82, 0, true)
                 GameTooltip:Show()
                 return
@@ -1108,7 +1116,7 @@ end
 function F.StateText()
     if F.State() == "first" then
         local mode = ns.routeMode.On() ~= nil or (ns.profFocus and ns.profFocus.On())
-        return ns.picks.Words(ns.picks.Titles(), mode and ns.nav.OrderName() or nil)
+        return ns.picks.StateWords(mode and ns.nav.OrderName() or nil)
     end
     return F.Text(select(3, F.Sets()))
 end
@@ -1163,8 +1171,19 @@ end
 -- The same menu for what you put first.
 function F.FirstItems()
     local items = { { title = true, text = "Custom route" } }
-    for i, title in ipairs(ns.picks.Titles()) do
-        items[#items + 1] = { text = "Take off the top: " .. title, func = function() ns.picks.Remove(i) end }
+    local first, added, off = ns.picks.Titles()
+    local n = { first = 0, added = 0, off = 0 }
+    for _, e in ipairs(ns.picks.List()) do
+        if e.skip then
+            n.off = n.off + 1
+            items[#items + 1] = { text = "Bring back: " .. off[n.off], func = function() ns.nav:Unhide(e.skip) end }
+        elseif e.free then
+            n.added = n.added + 1
+            items[#items + 1] = { text = "Take out: " .. added[n.added], func = function() ns.picks.Remove(ns.picks.Has(e)) end }
+        else
+            n.first = n.first + 1
+            items[#items + 1] = { text = "Take off the top: " .. first[n.first], func = function() ns.picks.Remove(ns.picks.Has(e)) end }
+        end
     end
     items[#items + 1] = { sep = true }
     items[#items + 1] = { text = "Clear your custom route (back to " .. ns.nav.OrderName() .. ")", func = function() F.ClearClick() end }
@@ -1240,7 +1259,7 @@ function F.DumpLines()
     local mine = lines()
     local out = { "changed by you: " .. (F.State() == "first" and F.StateText() or F.State() == "lines" and "only your lines" or "no, it's " .. ns.nav.OrderName()) }
     for i, e in ipairs(ns.picks.List()) do
-        out[#out + 1] = string.format("  put first %d: %s (%s)%s", i, tostring(e.title or "?"), tostring(e.key or e.quest or e.dungeon), e.waits and ", waiting" or "")
+        out[#out + 1] = string.format("  %s %d: %s (%s)%s", e.skip and "taken off" or e.free and "added" or "put first", i, tostring(e.title or "?"), ns.picks.Id(e), e.waits and not e.skip and ", waiting" or "")
     end
     out[#out + 1] = string.format("custom route lines: %d%s", #mine, F.Active() and "" or (#mine > 0 and " (not in force: the order isn't Custom, or a mode leads)" or ""))
     for i, line in ipairs(mine) do

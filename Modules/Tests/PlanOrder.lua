@@ -31,8 +31,8 @@ end)
 
 ns:Register("test", "plan find: a quest you have, one done, one you can take and one you can't, each says so", function(t)
     local Q, db = ns.quests, ns.db.plan
-    ns.db.plan = { quests = { [3] = "Third" } }
-    local ok, err = pcall(function()
+    ns.db.plan = {}
+    local ok, err = pcall(with, ns.nav, "selection", { queue = FP.WithQuests({}, { [3] = "Third" }) }, function()
         with(Q, "InLog", function(_, id) return id == 1 end, function() with(Q, "IsCompleted", function(_, id) return id == 2 end, function()
         with(Q, "QuestieGet", function(_, _, id) return { name = "Q" .. id, level = 30 } end, function()
         with(Q, "WhyNot", function(_, raw) if raw.name == "Q4" then return "high", 40 end end, function()

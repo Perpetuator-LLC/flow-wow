@@ -38,6 +38,7 @@ local function mine(o, fn)
     nav.focus, nav.zonesFirst, nav.dungeonOnly = o.lines or {}, true, nil
     nav.sorter, nav.baseSorter = o.lines and "custom" or "distance", "distance"
     ns.db.plan = o.plan or {}
+    if o.added then ns.picks.Set(FP.WithQuests({}, o.added)) end
     asked = 0
     PL._fresh()
     local function runOf(_, key) return ({ [RUN.key] = RUN, [EMPTY.key] = EMPTY })[key] end
@@ -122,11 +123,11 @@ ns:Register("test", "flow plan: beside only one quest a tick joins it, and Undo 
 end)
 
 ns:Register("test", "flow plan: a quest added by name keeps its steps through ticks, zones and a custom route, with what they wait for", function(t)
-    mine({ plan = { quests = { [900001] = "A test" } } }, function()
+    mine({ added = { [900001] = "A test" } }, function()
         local all = { { key = "pickup:900001", deps = { "cross:t" } }, { key = "900002:1" }, { key = "cross:t", toCont = 0 }, { key = "bank" } }
         local function keys(list) local out = {} for i, g in ipairs(list) do out[i] = g.key end return table.concat(out, " ") end
         t:eq(keys(FP.Keep({ all[4] }, all)), "bank pickup:900001 cross:t", "back on the route, with the crossing it waits for")
-        with(ns.db.plan, "quests", {}, function() t:eq(keys(FP.Keep({ all[4] }, all)), "bank", "none added: the cut stands") end)
+        with(N, "selection", nil, function() t:eq(keys(FP.Keep({ all[4] }, all)), "bank", "none added: the cut stands") end)
         local got = N.PickedIn(all)
         t:ok(got and got["pickup:900001"] and not got["900002:1"], "it counts as picked: no tick or zone takes it off")
         with(ns.routeMode, "On", function() return { whole = true } end, function()
@@ -141,11 +142,10 @@ ns:Register("test", "flow plan: a quest added by name keeps its steps through ti
 end)
 
 ns:Register("test", "flow plan: a quest added by name leaves when it's handed in, and is listed until then", function(t)
-    mine({ plan = { quests = { [1] = "B first", [2] = "Done", [3] = "A third" } } }, function()
+    mine({ added = { [1] = "B first", [2] = "Done", [3] = "A third" } }, function()
         local q = FP.Quests()
         t:ok(#q == 2 and q[1].id == 3 and q[1].words == "to pick up" and q[2].words == "in your log", "A to Z, one done isn't listed")
-        FP.Tidy()
-        t:ok(FP.Wants(1) and FP.Wants(3) and not FP.Wants(2), "and its tick goes: nothing is kept that the list doesn't show")
+        t:eq(ns.picks.There({ quest = 2, alone = true }), "gone", "and it goes from your route at the next look: nothing is kept that the list doesn't show")
         local done = false
         with(ns.quests, "IsCompleted", function() return done end, function()
             FP.SetQuest(3, false)
@@ -210,7 +210,7 @@ ns:Register("test", "flow plan: a plan that was running becomes ticks and an ord
         ns.db.plan = st
         t:eq(FP.CarryOver(st, nav), "apply", "it was your route: it goes on")
         t:ok(D:IsPrepared(RUN.key) and D:IsPrepared(EMPTY.key) and nav.zonesOn[990002] and nav.zonesOn[990001] and FP.Wants(3), "its ticks beside yours")
-        t:eq(ns.picks.Choice(), "900001:done>pickup:900002>bank", "its order, each step once, then what you had put first before it")
+        t:eq(ns.picks.Choice(), "900001:done>pickup:900002>bank>+3", "its order, each step once, then what you had put first before it, and the quest it had by name")
         t:ok(ns.picks.List()[1].own and st.old == nil, "an order of your own, and nothing to offer")
         t:eq(FP.CarryOver(st, nav), nil, "once")
     end)
@@ -219,14 +219,16 @@ ns:Register("test", "flow plan: a plan that was running becomes ticks and an ord
         ns.db.plan = st
         FP.CarryOver(st, nav)
         t:ok(F.State() == "lines" and nav.focus[1].title == "Mine" and N.selection == nil, "a custom route that waited for it leads again")
+        t:ok(#nav.focus == 2 and nav.focus[2].quest == 3 and nav.focus[2].alone, "with the quest the plan had by name as a line of it")
     end)
 end)
 
 ns:Register("test", "click: Flow Planner: every tick on the left answers, changes your route, and is seen", function(t)
     local shown = V._Frame() and V._Frame():IsShown()
-    mine({ plan = { quests = { [3] = "Third" }, old = { runs = {}, zones = { [990003] = "Far Test" }, quests = {} } } }, function(nav)
+    mine({ added = { [3] = "Third" }, plan = { old = { runs = {}, zones = { [990003] = "Far Test" }, quests = {} } } }, function(nav)
         with(N, "plan", {}, function() with(PL, "Look", function() end, function() with(ns.whereNext, "byUi", {}, function() with(V, "offset", { left = 0, right = 0 }, function()
             local f = V.Show()
+            V.ClearFind()
             t:eq(f.head.text:GetText(), "Flow Planner", "its title")
             local function row(has) return rowWith("left", has) end
             local function click(has, what)

@@ -3171,6 +3171,7 @@ end)
 
 function N:Unhide(key)
     if ns.db.nav.hidden then ns.db.nav.hidden[key] = nil end
+    ns.picks.Unskip(key)
     N.Ticked("a step you brought back")
 end
 
@@ -5841,7 +5842,9 @@ function N.CtrlHeld() return ns.hands.Ctrl() end
 -- in the Flow Router and the Flow Tracker, the step card, Flow Improvements' links, a dungeon's menu, Flow Quest Line)
 -- reads its words from N.CustomAddLabel and does its click through N.CustomAdd:
 --   a click       with no custom route "Do this first": it goes to the top, what's on your route stays after it, and that
---                 is a custom route from then on (Picks.lua). With one, "Add to my custom route": it joins it, nothing goes.
+--                 is a custom route from then on (Picks.lua). With one, or with Flow Planner open, "Add to my custom route":
+--                 it joins it where it's the least way round (26.53.265), nothing goes. The ^, and the menu of a step that's
+--                 on your route already, put it first then too.
 --   Ctrl held     "Only this quest" (its quest line, this dungeon, go here): it's your whole route, and what was waits behind
 --                 it until it's done or you press x back (OnlyQuest.lua). The same as the entry of that name.
 -- "If you don't have any custom route, then that menu option should say do this first. ... If the user already has a custom
@@ -5859,6 +5862,12 @@ N.ADD_WORDS = {
     chain = { "Only this quest line", "Do this quest line first", "Add this quest line to my custom route" },   -- (in Flow Quest Line)
     dungeon = { "Only this dungeon", "Do this dungeon first", "Add this dungeon to my custom route" },
 }
+-- (26.53.265) "Do this first" and "Add to my custom route" are two things on a route you've changed yourself: the first is for what's on
+-- it already (and the ^ always), the second for what isn't: it goes where it's the least way round, and nothing makes way for it.
+function N.OnRoute(key)
+    for _, s in ipairs(N.plan or {}) do if s.goal and s.goal.key == key then return true end end
+    return false
+end
 -- What kind a step is, for those words.
 function N.AddKind(g) return g ~= nil and ns.takeStep.About(g) ~= nil and "quest" or "step" end
 -- The ^ of a step, clicked. clear: Ctrl was held; text: the step's words. -> your custom route's kind now (F.State), nil: no step
@@ -5866,39 +5875,47 @@ function N:PutFirst(key, clear, text)
     if type(key) ~= "string" then return nil end
     local step = { key = key, text = text }
     for _, g in ipairs(goals) do if g.key == key then step = g break end end
-    N.CustomAdd(clear, N.StepAdder(step, not text), text or "the Flow Router's ^")
+    N.CustomAdd(clear, N.StepAdder(step, not text), text or "the Flow Router's ^", true)
     return ns.focus.State()
 end
--- An entry's words. ctrl: Ctrl is held; kind: N.ADD_WORDS' (nil: a quest)
-function N.CustomAddLabel(ctrl, kind)
+-- Does a click only add it? top: this entry puts it first on a route you've changed too. (Flow Planner open: you're building one.)
+local function onlyAdds(top)
+    local state = ns.focus.State()
+    return not top and (state == "first" or state == nil and ns.planView.Open())
+end
+-- An entry's words. ctrl: Ctrl is held; kind: N.ADD_WORDS' (nil: a quest); top: as above
+function N.CustomAddLabel(ctrl, kind, top)
     local w = N.ADD_WORDS[kind or "quest"]
-    return ctrl and w[1] or ns.focus.State() ~= nil and w[3] or w[2]
+    return ctrl and w[1] or (ns.focus.State() == "lines" or onlyAdds(top)) and w[3] or w[2]
 end
 -- The tooltip: what the entry adds (a sentence, or nil), then what a click does now. beside: a click adds
 -- it to a custom route of picked lines without putting it first.
 N.CLICK_ADDS = "Click: it goes to the top, and everything on your route stays after it."
 N.CLICK_JOINS = "Click: it joins what's on your custom route, and goes first."
 N.CLICK_BESIDE = "Click: it joins what's on your custom route."
+N.CLICK_FREE = "Click: it joins your route where it's the least way round."
 N.CLICK_ONLY = "Click: it's your whole route. Everything else waits, and is back when it's done or you press x back under the Flow Tracker."
 N.CTRL_ONLY = "With Ctrl: only this."
-function N.CustomAddTip(says, beside, ctrl)
+function N.CustomAddTip(says, beside, ctrl, top)
     local lines = ns.focus.State() == "lines"
     return (says and (tostring(says) .. " ") or "")
-        .. (ctrl and N.CLICK_ONLY or (lines and (beside and N.CLICK_BESIDE or N.CLICK_JOINS) or N.CLICK_ADDS) .. " " .. N.CTRL_ONLY)
+        .. (ctrl and N.CLICK_ONLY or (lines and (beside and N.CLICK_BESIDE or N.CLICK_JOINS) or onlyAdds(top) and N.CLICK_FREE or N.CLICK_ADDS) .. " " .. N.CTRL_ONLY)
 end
 -- The click of every such entry. only: Ctrl was held (it's your whole route, OnlyQuest.lua); add(only): a function that
 -- adds this (and says so in chat, but for only: that's said for it); why: for the custom route's log. -> what add returned.
-function N.CustomAdd(only, add, why)
+-- top: it goes first, also on a route you've changed already.
+function N.CustomAdd(only, add, why, top)
     if type(add) ~= "function" then return nil end
     if only then return (ns.onlyQuest.Only(function() return add(true) end)) end
     local following = ns.party and ns.party.Following and ns.party:Following()
     -- (26.52.101) A click leaves your route under it, unless it's a custom route of picked lines: then it joins them.
-    local wasFirst, wasAdding = N.addFirst, N.addingCustom
+    local wasFirst, wasAdding, wasFree = N.addFirst, N.addingCustom, N.addFree
+    N.addFree = not following and onlyAdds(top) or nil
     N.addFirst = not following and ns.focus.State() ~= "lines" and tostring(why or "a step") or nil
     N.addingCustom = not N.addFirst or nil   -- (a route mode tells this from a step picked to go first)
     local lines, mode = #ns.focus.Lines(), ns.routeMode.On()
     local ok, res = pcall(add, false)
-    N.addFirst, N.addingCustom = wasFirst, wasAdding
+    N.addFirst, N.addingCustom, N.addFree = wasFirst, wasAdding, wasFree
     if not ok then error(res, 0) end
     if mode and not mode.custom and #ns.focus.Lines() > lines then
         if mode.customAdded then ns.routeMode.Ask("customAdded")   -- (26.52.85: Auto lets your custom route lead)
@@ -5909,13 +5926,21 @@ end
 -- What the click did, for the chat. title: what was added.
 function N.AddedWords(title)
     if ns.focus.State() == "lines" then return "Custom route: " .. tostring(title) .. " added." end
+    if N.addFree then return "Custom route: " .. tostring(title) .. " added, where it's the least way round." end
     return "Custom route: " .. tostring(title) .. " first, then the rest of " .. N.OrderWords() .. "."
+end
+-- A step only added to the route you're on: its quest, or the step.
+function N.AddFree(g, quiet)
+    local title = ns.focus.AddStep(g)
+    if not quiet then ns:Print(title and N.AddedWords(title) or tostring(g.text or g.title or g.key) .. " is on your custom route already.") end
+    return title
 end
 -- A step added the way every entry for a step does: it goes first, on a custom route of lines with its quest
 -- (N:Select, Focus.lua); a step across the sea leads with its zeppelin or boat (Crossings.lua). quiet: no chat line.
 function N.CustomStep(g, quiet)
     if not (g and g.key) then return nil end
     if ns.crossings and ns.crossings.CanLead and ns.crossings.CanLead(g) then return ns.crossings.Lead(g) end
+    if N.addFree then return N.AddFree(g, quiet) end
     local first = N.addFirst
     if first then N.addFirst = g.text or g.title or first end   -- (its words, for one that isn't on the route yet)
     local res = N:Select(g.key)
@@ -5933,17 +5958,18 @@ function N.StepAdder(g, quiet)
     end
 end
 -- A menu entry for it. opts: add (function), kind (N.ADD_WORDS), says (the tooltip's first sentence), ctrlSays (with Ctrl
--- held, its last: what that does besides), beside (N.CustomAddTip), disabled, why.
+-- held, its last: what that does besides), beside (N.CustomAddTip), disabled, why, top (fn() -> does it go first on a route you've changed too?).
 -- Its words and tooltip follow Ctrl while the menu is open (refresh; Menu.lua redraws on MODIFIER_STATE_CHANGED).
 function N.CustomAddItem(opts)
     local it = { disabled = opts.disabled, customAdd = true }
     it.refresh = function(row, ctrl)
         if ctrl == nil then ctrl = N.CtrlHeld() end
-        row.text = N.CustomAddLabel(ctrl, opts.kind)
-        row.tip = N.CustomAddTip(opts.says, opts.beside, ctrl) .. (ctrl and opts.ctrlSays and (" " .. opts.ctrlSays) or "")
+        local top = opts.top and opts.top()
+        row.text = N.CustomAddLabel(ctrl, opts.kind, top)
+        row.tip = N.CustomAddTip(opts.says, opts.beside, ctrl, top) .. (ctrl and opts.ctrlSays and (" " .. opts.ctrlSays) or "")
     end
     it.refresh(it)
-    it.func = function() return N.CustomAdd(N.CtrlHeld(), opts.add, opts.why) end
+    it.func = function() return N.CustomAdd(N.CtrlHeld(), opts.add, opts.why, opts.top and opts.top()) end
     return it
 end
 -- The step menus' entry (the map's pins and areas, the Flow Router's and the Flow Tracker's rows); for a step that's on your
@@ -5952,7 +5978,7 @@ end
 -- adder: what a click adds (nil: the step)
 function N.CustomStepItem(g, disabled, adder)
     if g.canPick then disabled = false end
-    local it = N.CustomAddItem({ kind = N.AddKind(g), disabled = disabled, why = g.text or g.title or g.key, add = adder or N.StepAdder(g) })
+    local it = N.CustomAddItem({ kind = N.AddKind(g), disabled = disabled, why = g.text or g.title or g.key, add = adder or N.StepAdder(g), top = function() return N.OnRoute(g.key) end })
     local words, add = it.refresh, it.func
     it.refresh = function(row, ctrl)
         if ctrl == nil then ctrl = N.CtrlHeld() end

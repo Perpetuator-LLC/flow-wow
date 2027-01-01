@@ -49,7 +49,7 @@ ns:Register("test", "plan moves: what you put first is every step down to the la
     t:eq(keys(PM.Entries({ a, b }, { a, b }, nil, skip)), "", "nothing changed")
 end)
 
-ns:Register("test", "plan moves: a move is the route's own order from then on, Undo and Flow's order give Flow's back", function(t)
+ns:Register("test", "plan moves: a move is the route's own order from then on, Undo and Back to Shortest give Flow's back", function(t)
     up.choices("distance", nil, false, function()
         with(PM, "done", {}, function() with(PM, "ahead", nil, function()
         local goals = {}
@@ -80,7 +80,7 @@ ns:Register("test", "plan moves: a move is the route's own order from then on, U
         t:ok(now() == usual and not PK.Any() and ns.focus.State() == nil, "and before the first: Flow's order, nothing of yours left")
         t:eq(PM.Undo(), nil, "no more to undo")
         PM.Move(blocks(), 2, 1)
-        PM.FlowsOrder()
+        PM.Usual()
         t:ok(now() == usual and not PK.Any(), "Flow's order in one press")
         PM.Undo()
         t:eq(now(), "2 1 3 4 5 6 7 8 9 10 11", "which can be undone too")
@@ -108,7 +108,7 @@ ns:Register("test", "plan moves: Skip and Bring back write the route's own skips
     nav.hidden = { old = true }
     local ok, err = pcall(function()
         with(N, "Ticked", function() ticked = ticked + 1 end, function() with(ns, "Print", function() said = said + 1 end, function()
-        with(PM, "done", {}, function() with(PK, "Arrange", function() end, function()
+        with(PM, "done", {}, function() with(N, "RequestCollect", function() ticked = ticked + 1 end, function()
             local two = { { key = "a" }, { key = "b" }, { key = "old" } }
             PM.Skip(two, "clear", "a stop")
             t:ok(nav.hidden.a == true and nav.hidden.b == true and ticked == 1, "a whole stop, gathered once")
@@ -142,7 +142,7 @@ ns:Register("test", "plan moves: a party's shared route isn't yours to order", f
     end) end)
 end)
 
-ns:Register("test", "click: Flow Planner: arrows, a drag, Skip, Undo and Flow's order change your route and nothing else", function(t)
+ns:Register("test", "click: Flow Planner: arrows, a drag, Skip, Undo and the way back change your route and nothing else", function(t)
     local shown = V._Frame() and V._Frame():IsShown()
     local asked, hidden, zones, kinds = nil, nil, ns.db.nav.zonesOn, ns.db.nav.kinds
     local list, gave = {}, 0
@@ -153,12 +153,12 @@ ns:Register("test", "click: Flow Planner: arrows, a drag, Skip, Undo and Flow's 
             local f = V.Show()
             local function click(b, what) local okC, e = pcall(b:GetScript("OnClick"), b, "LeftButton"); t:ok(okC, what .. ": " .. tostring(e)); if b:GetScript("OnEnter") then pcall(b:GetScript("OnEnter"), b) end end
             local function stop(i) return FP._rowWith("right", function(l) return l.block == i and not l.step end) end
-            t:ok(not f.undo:IsShown() and not f.flows:IsShown(), "nothing changed: no Undo, no Flow's order")
+            t:ok(not f.undo:IsShown() and not f.flows:IsShown(), "nothing changed: no Undo, no way back")
             t:ok(not stop(1).moves.Up:IsShown() and stop(1).moves.Down:IsShown() and stop(1).skip:IsShown(), "the first goes down only")
             click(stop(2).moves.Up, "Up")
             t:eq(list[1] and list[1].key, "900004:1", "its steps go first")
             t:ok(stop(1).line.stop.name == "Test Hills", "seen at once, before the route is planned again")
-            t:ok(f.undo:IsShown() and f.flows:IsShown(), "Undo and Flow's order are there")
+            t:ok(f.undo:IsShown() and f.flows:IsShown(), "Undo and the way back are there")
             click(f.undo, "Undo")
             t:ok(#list == 0 and stop(1).line.stop.name == "Testing Fields", "as it was")
             click(stop(5).moves.Up, "Up, over the boat")
@@ -174,7 +174,8 @@ ns:Register("test", "click: Flow Planner: arrows, a drag, Skip, Undo and Flow's 
             t:ok(s and s.moves.Up:IsShown() and s.skip:IsShown(), "a step has them too")
             click(s.moves.Up, "Up")
             t:eq(list[1] and list[1].key, "pickup:900002", "one step goes up")
-            click(f.flows, "Flow's order")
+            t:eq(f.flows:GetText(), "Back to " .. N.OrderName(), "its words say what you go back to")
+            click(f.flows, "Back to ...")
             t:eq(#list, 0, "Flow's order")
             -- Dragged.
             local rows = f.lists.right

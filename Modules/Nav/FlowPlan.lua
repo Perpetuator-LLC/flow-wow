@@ -4,13 +4,13 @@
 --
 -- "It should be the same route I already have." Until 26.53.124 the window kept ticks of its own, made stops of them, and
 -- none of it counted until "Start this plan". Now a dungeon ticked here is the run ticked in the Flow Router
--- (Dungeons.lua), a zone is one of your zones (N.SetZoneOn), which quests is the menu's own ticks (N:SetKind). One thing is kept here:
--- the quests you add by name, on the route wherever they are until they're handed in.
+-- (Dungeons.lua), a zone is one of your zones (N.SetZoneOn), which quests is the menu's own ticks (N:SetKind).
+-- (26.53.265) Nothing is kept here any more: a quest added by name was in a list of this file's own (plan.quests), beside what you put
+-- first and your custom route's lines. It's one of the route's own entries now (Picks.lua), or a line of a custom route of lines.
 --
 -- PlanList.lua is the right side, PlanMoves.lua changes the order and takes changes back, PlanView.lua is the window.
 --
 -- ns.db.plan = {
---   quests = { [id] = title },    -- added by name
 --   old = { runs = { [run key] = { dungeon, name } }, zones = { [zone] = name }, quests = { [id] = title } },
 --                                 -- ticks from before 26.53.132 that never counted: offered, never put on by themselves
 --   point (the window's place) }
@@ -30,19 +30,20 @@ end
 -- Quests you add by name
 -------------------------------------------------------------------------------
 -- Is this one of them? (Asked where quests to pick up are chosen: QuestData.lua, Goals.lua, LogRoom.lua, LeanLog.lua...)
-function FP.Wants(id)
-    local st = ns.db and ns.db.plan
-    return st ~= nil and st.quests ~= nil and st.quests[id] ~= nil
-end
-function FP.WantsAny() return next(FP.State().quests or NONE) ~= nil end
--- The steps of those quests -> { [key] = true }, or nil. (N:Collect keeps them through your ticks and zones, Auto and a
--- custom route; not through "Only this quest", which is the whole route: one ticked then joins its lines, FP.SetQuest.)
+function FP.Wants(id) return ns.picks.Quests()[id] ~= nil end
+function FP.WantsAny() return next(ns.picks.Quests()) ~= nil end
+-- The steps of those quests, and of whatever else you only added to your route -> { [key] = true }, or nil. (N:Collect keeps them through
+-- your ticks and zones, Auto and a custom route; not through "Only this quest", which is the whole route.)
 function FP.Asked(list)
-    if not FP.WantsAny() or ns.routeMode.Ask("whole") then return nil end
-    local out
-    for _, g in ipairs(list) do
+    if not ns.picks.Any() or ns.routeMode.Ask("whole") then return nil end
+    local out, quests
+    for _, e in ipairs(ns.picks.List()) do
+        if e.quest and (e.free or e.alone) then quests = true end
+        if e.free then for key in pairs(ns.picks.StepsOf(e, list)) do out = out or {}; out[key] = true end end
+    end
+    for _, g in ipairs(quests and list or NONE) do
         local id = ns.takeStep.About(g)
-        if id and FP.State().quests[id] then out = out or {}; out[g.key] = true end
+        if id and FP.Wants(id) then out = out or {}; out[g.key] = true end
     end
     return out
 end
@@ -67,21 +68,8 @@ function FP.Keep(now, before)
     for _, g in ipairs(before) do if g.toCont ~= nil and conts[g.toCont] then asked[g.key] = true end end
     return ns.picks.Keep(now, before, ns.picks.WithDeps(asked, before))
 end
-ns:On("QUEST_TURNED_IN", function(id)
-    local quests = FP.State().quests
-    if quests and quests[id] then quests[id] = nil end
-end)
 -- Handed in, and not in your log again?
 local function over(id) return not ns.quests:InLog(id) and ns.quests:IsCompleted(id) end
--- (26.53.146) One that was handed in without Flow seeing it (Flow was off, or an old plan brought it) goes too: it was only left out
--- of the list, so its tick stayed where you couldn't take it out. Once after a login, when the log and what's done are read.
-function FP.Tidy()
-    local quests = FP.State().quests
-    for id in pairs(quests or NONE) do if over(id) then quests[id] = nil end end
-end
-ns:On("PLAYER_ENTERING_WORLD", function(isLogin, isReload)
-    if isLogin or isReload then ns.startUp.Queue("Flow Planner: quests you've handed in", "rest", FP.Tidy, 10) end
-end)
 
 -------------------------------------------------------------------------------
 -- The ticks. Each is undone by Undo (PlanMoves.lua).
@@ -103,15 +91,19 @@ function FP.SetZone(zone, on, name)
     note(onOff(name, on), function() N.SetZoneOn(zone, was) end)
     N.SetZoneOn(zone, on)
 end
--- The quests are read again: one you don't have yet is looked up, one left out goes.
-local function questsChanged(why)
-    ns.quests:MarkDirty()
-    ns.nav.Ticked(why)
-end
-local function putQuest(id, title)
-    local st = FP.State()
-    st.quests = st.quests or {}
-    st.quests[id] = title
+FP.Over = over
+-- Pure: a list of entries with these quests added to it, by name. quests: { [id] = title }
+function FP.WithQuests(list, quests)
+    local out, ids = {}, {}
+    for i, e in ipairs(list) do out[i] = e end
+    for id in pairs(quests or NONE) do ids[#ids + 1] = id end
+    table.sort(ids)
+    for _, id in ipairs(ids) do
+        local has = false
+        for _, e in ipairs(list) do has = has or e.quest == id end
+        if not has then out[#out + 1] = { quest = id, alone = true, title = tostring(quests[id]), free = true } end
+    end
+    return out
 end
 -- Your custom route's lines as they are now -> fn() that puts them back.
 local function keepLines()
@@ -129,21 +121,27 @@ local function keepLines()
         ns.theme:UpdateRoute()
     end
 end
+-- The line of your custom route that is this quest alone -> its number, or nil
+local function lineOf(id)
+    if ns.focus.State() ~= "lines" then return nil end
+    for i, l in ipairs(ns.focus.Lines()) do if l.quest == id and l.alone then return i end end
+    return nil
+end
+-- On a custom route of lines a quest joins it, or leaves it; else it's added to the route you're on (Picks.lua).
 function FP.SetQuest(id, on, title)
-    local was = (FP.State().quests or NONE)[id]
-    if (was ~= nil) == on then return end
-    local F = ns.focus
-    local back = ns.onlyQuest.On() and keepLines()
-    note(onOff(title or was, on), function()
-        putQuest(id, was); FP.Tidy()
-        if back then back() end
-        questsChanged("a quest's tick undone")
-    end)
-    putQuest(id, on and (title or tostring(id)) or nil)
-    -- (A custom route that's "only" something keeps everything else off: the quest joins it, or leaves it.)
-    if back and on then F.AddQuest(id, title)
-    elseif back then for i, l in ipairs(F.Lines()) do if l.quest == id and l.alone then F.RemoveAt(i) break end end end
-    questsChanged(on and "a quest added by name" or "a quest taken out")
+    local PK, F = ns.picks, ns.focus
+    local at, line = PK.Has({ quest = id }), lineOf(id)
+    if (at ~= nil or line ~= nil) == on then return end
+    local name = title or at and PK.List()[at].title or F.NameOf(id)
+    if on then
+        local lines = F.State() == "lines"
+        note(onOff(name, on), lines and keepLines() or nil)
+        if lines then F.AddQuest(id, name) else PK.Add({ quest = id, alone = true, title = name }) end
+        return
+    end
+    note(onOff(name, on), line and keepLines() or nil)
+    if at then PK.Remove(at) end
+    if line then F.RemoveAt(line) end
 end
 
 -- On a custom route of quest lines a dungeon joins it, or leaves it; else it's one of your runs.
@@ -169,8 +167,18 @@ function FP.SetRun(key, on, name)
         end
         return
     end
-    note(onOff(name, on), function() if was then D:Prepare(key) else D:Unprepare(key) end end)
-    if on then D:Prepare(key) else D:Unprepare(key) end
+    -- (One added here is an entry of the route, unticked again with it; one you ticked elsewhere is a tick.)
+    note(onOff(name, on), function()
+        if was == D:IsPrepared(key) then return end
+        if was then D:Prepare(key) else D:Unprepare(key) end
+    end)
+    if on then ns.picks.Add({ dungeon = key, title = name })
+    else
+        local at = ns.picks.Has({ dungeon = key })
+        if at then ns.picks.Remove(at) end
+        if D:IsPrepared(key) then D:Unprepare(key) end
+    end
+    D.TicksChanged()
 end
 function FP.RemoveLine(i)
     local line = ns.focus.Lines()[i]
@@ -211,12 +219,11 @@ function FP.Carry(st)
     if not (next(out.runs) or next(out.zones) or next(out.quests)) then return nil end
     return out, "offer"
 end
--- Those ticks on your route: runs beside yours, zones beside yours, quests by name.
+-- Those ticks on your route: runs beside yours, zones beside yours. (Its quests: FP.WithQuests.)
 local function putOn(e)
     local nav, D = ns.db.nav, ns.dungeons
     for key, run in pairs(e.runs) do nav.dungeonRun = D.WithRun(nav.dungeonRun, key, run.dungeon, run.name) end
     if nav.zonesOn then for zone in pairs(e.zones) do nav.zonesOn[zone] = true end end   -- (not chosen yet: every zone is on)
-    for id, title in pairs(e.quests) do putQuest(id, title) end
 end
 -- At the load that brings this version. (Everything a plan of then kept about itself goes; its ticks don't.)
 function FP.CarryOver(st, nav)
@@ -240,12 +247,35 @@ function FP.CarryOver(st, nav)
         end
         ns.picks.Set(list[1] and list or nil)
     end
-    ns:Print("Flow Planner is your route itself now, with nothing to start or stop. The plan you were on goes on: its dungeons, zones and quests are ticked on your route, in the plan's order. /flow plan shows it, and Flow's order there drops that order.")
+    FP.CarryQuests(e.quests, nav)
+    ns:Print("Flow Planner is your route itself now, with nothing to start or stop. The plan you were on goes on: its dungeons, zones and quests are ticked on your route, in the plan's order. /flow plan shows it, and \"Back to ...\" there drops that order.")
     return how
+end
+-- The quests added by name, from the list this file had, where the route keeps what you add: lines of a custom route of lines, with
+-- what waits behind "Only this quest", or entries of the route you're on.
+function FP.CarryQuests(quests, nav)
+    if type(nav.only) == "table" then
+        nav.only.pick = ns.picks.Sorted(FP.WithQuests(ns.picks.Read(nav.only.pick or nil), quests))
+        return
+    end
+    if nav.sorter == "custom" and nav.focus and nav.focus[1] then
+        for _, e in ipairs(FP.WithQuests({}, quests)) do
+            local has = false
+            for _, l in ipairs(nav.focus) do has = has or l.quest == e.quest end
+            if not has then nav.focus[#nav.focus + 1] = { quest = e.quest, alone = true, title = e.title } end
+        end
+        return
+    end
+    local list = FP.WithQuests(ns.picks.List(), quests)
+    if #list > #ns.picks.List() then ns.picks.Set(list) end
 end
 ns:OnLoad(function(saved)
     saved.plan = saved.plan or {}
     if saved.plan.want then FP.CarryOver(saved.plan, saved.nav) end
+    if saved.plan.quests then   -- (26.53.265: one list)
+        FP.CarryQuests(saved.plan.quests, saved.nav)
+        saved.plan.quests = nil
+    end
 end)
 ns:PerCharacter("plan")
 
@@ -275,12 +305,14 @@ function FP.TakeOffer()
     note("adding your earlier ticks", function()
         st.old, nav.dungeonRun = old, rec
         for zone in pairs(zones) do if nav.zonesOn then nav.zonesOn[zone] = nil end end
-        for id in pairs(e.quests) do putQuest(id, nil) end
-        questsChanged("your earlier ticks taken back")
+        ns.quests:MarkDirty()
+        ns.nav.Ticked("your earlier ticks taken back")
     end)
     putOn(e)
     st.old = nil
-    questsChanged("the ticks of your earlier plan")
+    if next(e.quests) then ns.picks.Arrange(FP.WithQuests(ns.picks.List(), e.quests), "the quests of your earlier plan") end
+    ns.quests:MarkDirty()
+    ns.nav.Ticked("the ticks of your earlier plan")
     ns.dungeons.TicksChanged()
 end
 function FP.ForgetOffer()
@@ -397,12 +429,13 @@ function FP.RunRow(run)
     return { key = run.key, name = run.name, words = FP.RunWords(run), n = run.count or 0, on = on,
         stale = on and (run.finished or nil), dungeon = run.dungeon, lo = run.lo, hi = run.hi }
 end
--- The quests you added by name: { { id, title, words } }, A to Z. (One handed in elsewhere isn't: FP.Tidy takes its tick out.)
+-- The quests you added by name or put first: { { id, title, words } }, A to Z. (One handed in goes with the next look: Picks.lua PK.Look.)
 function FP.Quests()
-    local out, Q, quests = {}, ns.quests, FP.State().quests or NONE
-    for id, title in pairs(quests) do
-        if not over(id) then
-            out[#out + 1] = { id = id, title = tostring(title), words = Q:InLog(id) and "in your log" or "to pick up" }
+    local out, Q = {}, ns.quests
+    for id, e in pairs(ns.picks.Quests()) do
+        if not e.alone or not over(id) then
+            out[#out + 1] = { id = id, title = tostring(e.title or ns.focus.NameOf(id)), line = not e.alone or nil,
+                words = not e.alone and "its quest line" or Q:InLog(id) and "in your log" or "to pick up" }
         end
     end
     table.sort(out, function(a, b) return a.title < b.title end)
@@ -492,6 +525,7 @@ function FP.Choices()
     end
     o.dungeons, o.why = FP.Dungeons()
     o.focus = ns.focusMode.Rows()[1]
+    o.focus.checked = ns.focusMode.Lit()   -- (Auto goes on choosing under what you change: the tick is for that)
     local _, names = FP.Offer()
     o.offer = names
     return o

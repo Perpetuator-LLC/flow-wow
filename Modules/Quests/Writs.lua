@@ -391,7 +391,6 @@ function WR.Asked()
     end
     for _, e in ipairs(ns.picks.List()) do line(e) end
     if F.Active() then for _, e in ipairs(F.Lines()) do line(e) end end
-    for id, on in pairs(ns.flowPlan.State().quests or {}) do if on then out[id] = true end end
     return out
 end
 

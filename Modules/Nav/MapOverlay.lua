@@ -2111,7 +2111,7 @@ function M.UpTipLines(route, ctrl, lines, down, kind)
     if ctrl then return { N.CustomAddLabel(true, kind), N.CLICK_ONLY } end
     local adds, joins = down and M.DOWN_ADDS or N.CLICK_ADDS, down and M.DOWN_JOINS or N.CLICK_JOINS
     return {
-        N.CustomAddLabel(false, kind),
+        N.CustomAddLabel(false, kind, true),
         lines and joins or (adds .. " When it's done you're back on " .. tostring(route or "your route") .. "."),
         N.CTRL_ONLY,
     }
@@ -3119,7 +3119,7 @@ local function updateList(rest)
         (fold and #fold.rows or #plan) + #rare, ns.wholeWay.HeadYards(plan) or 0, plan.tailAt and " to the crossing" or "",
         nBlocked > 0 and string.format("  |cffff7070(%d blocked, listed below)|r", nBlocked) or "",
         (ns.nav.zoneNote and ("  |cff888888" .. ns.nav.zoneNote .. "|r") or "")
-            .. (lead and ns.focus.State() == "first" and ("  " .. ns.theme:ModeText("custom", "(changed by you)")) or ""))
+            .. (lead and ns.focus.State() == "first" and ("  " .. ns.theme:ModeText("custom", "(changed by you)")) or ""))   -- (professions mode: none of the three orders)
     if #plan == 0 and #rare == 0 then title = ns.routeReady.EmptyText() or profsOnly and ns.profFocus.EmptyText() or ns.routeMode.Ask("empty") or ns.routeChoices.Line() or "Nothing on this route right now. Try Route: Optimal (above)." end
     -- A dungeon run's steps on another continent (not on the route): where they are.
     local away = awayStops()

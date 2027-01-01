@@ -27,7 +27,12 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.263; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.265; unchecked)
+- [ ] (26.53.265) On Shortest open Flow Planner, then close it. **See:** nothing changed. Open it, move a stop. **See:** "Custom route" in orange over the list, the third of the three lit in the Flow Router, its colour on the arrow, and "Back to Shortest" in the window. Press that: the route, the colour and the lit order are what they were. Undo: your custom route again. **(unchecked)**
+- [ ] (26.53.265) The same on Auto, with a skip for the change, then with a quest ticked in Find. **See:** "Back to Auto"; after it Auto is lit, the skipped step is back and the quest out again; while you were on the custom route Auto's zone and quests stayed on it. **(unchecked)**
+- [ ] (26.53.265) With the window open and a change made, right-click a quest in Flow Quest Log that isn't on your route: "Add to my custom route". **See:** within a second or two its stop is in the list, scrolled to and lit for three seconds, under it "You added it", and it isn't first. Then the ^ on another step in the Flow Router, "Skip this step" on a third, and drop a quest. **See:** each in the window at once. **(unchecked)**
+- [ ] (26.53.265) If you had quests added in Flow Planner before this version: `/reload`. **See:** they're still ticked on the left and on the route, which is a custom route now ("Shortest with ... added"). Hand the last of them in. **See:** "Back to Shortest." once. **(unchecked)**
+- [ ] (26.53.265) Tick a dungeon in Flow Planner, then untick it in the Flow menu. **See:** it's out of both, and with nothing else changed you're back on your usual route. **(unchecked)**
 - [ ] (26.53.264) Target an enemy, a neutral animal, one of your town, and players of both sides, one of them flagged for PvP. **See:** the name over the bars of your target's frame in the colour WoW gives it (red, yellow, green, blue), lighter; its level in a small bubble at the picture's lower corner next to the bars, clear of the numbers. `/flow hud`, Unit frames, All, "Name's colour": Class and White change the frames and the nameplates at once. **(unchecked)**
 - [ ] (26.53.263) Stand near players of the other side; target one and point at another, then `/reload`. **See:** in the diagnostics, "--- nameplates", a line for each: the game gives it no nameplate, or Flow's and what it was taken for; and the players' nameplates counted by side.
 - [ ] (26.53.262) `/flow test Buffs tab's sample`, then `/reload`. **See:** no failure in the diagnostics' "--- tests", and none again at later reloads.
@@ -1185,7 +1190,7 @@ master. Parts 1 to 4 are the ones that must pass.
 - [ ] (26.52.52) `/flow plan`: drag the third stop above the second by its name, then move it back with its arrows. **See:** its name goes
   with the mouse, a gold line where it lands, the order changes at once and stays after a second or two; a plain click still opens a stop.
 - [ ] (26.52.52) Drag the dungeon above the stop that opens its quest. **See:** it stops just after it, and an orange line says why.
-  **Flow's order** puts all back. Then drag with Ctrl held: the window moves, not the stop.
+  **Back to Shortest** (Flow's order until 26.53.265) puts all back. Then drag with Ctrl held: the window moves, not the stop.
 - [ ] (26.52.52) Type part of a dungeon's, a zone's and a quest's name in Find; tick one of each. **See:** the results within a second or
   two of the first letters (the quests' names are read once), no stutter; they're on the route; Escape empties the box, a second one
   leaves it, a third closes the window. A quest you don't have: its pick-up step comes on the route.

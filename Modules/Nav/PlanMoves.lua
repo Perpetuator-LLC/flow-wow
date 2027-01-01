@@ -12,7 +12,7 @@
 --
 --   PM.MoveTo(blocks, from, to)      pure: as far as it may go, and why no further
 --   PM.Entries(before, after, picks) pure: what you put first, for that order
---   PM.Move(blocks, from, to), PM.Skip(goals, how), PM.Back(goal), PM.FlowsOrder(), PM.Undo()
+--   PM.Move(blocks, from, to), PM.Skip(goals, how), PM.Back(goal), PM.Usual(), PM.Undo()
 -------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -85,20 +85,21 @@ function PM.Flat(blocks)
     return out
 end
 -- before, after: the steps in both orders; picks: what's first now. -> Picks.lua's entries: every step from the top to the last
--- one that changed places (or was yours already), then the quest lines and dungeon runs you had put first, for what they bring next.
+-- one that changed places (or was yours already), then the quest lines and dungeon runs you had put first, for what they bring next,
+-- and what you only added or took off.
 -- skip(step): not one to order (a flight, a step done on the way).
 function PM.Entries(before, after, picks, skip)
     local last = 0
     for i, s in ipairs(after) do if before[i] ~= s then last = i end end
     local yours = {}
-    for _, e in ipairs(picks or NONE) do if e.key then yours[e.key] = true end end
+    for _, e in ipairs(picks or NONE) do if e.key and not e.free then yours[e.key] = true end end
     for i, s in ipairs(after) do if yours[s.goal.key] and i > last then last = i end end
-    local out = {}
+    local out, has = {}, {}
     for i = 1, last do
         local g = after[i].goal
-        if not skip(after[i]) then out[#out + 1] = { key = g.key, title = wordsOf(g), own = true } end
+        if not skip(after[i]) then out[#out + 1] = { key = g.key, title = wordsOf(g), own = true }; has[g.key] = true end
     end
-    for _, e in ipairs(picks or NONE) do if not e.key then out[#out + 1] = e end end
+    for _, e in ipairs(picks or NONE) do if not (e.key and (has[e.key] or not e.free)) then out[#out + 1] = e end end
     return out
 end
 
@@ -115,7 +116,10 @@ function PM.CanUndo() return PM.done[#PM.done] and PM.done[#PM.done].what or nil
 function PM.Forget() PM.done, PM.ahead = {}, nil end
 local function choice(list)
     local out = {}
-    for i, e in ipairs(list) do out[i] = tostring(e.key or e.quest or e.dungeon) end
+    for i, e in ipairs(list) do
+        local how = e.how
+        out[i] = ns.picks.Id(e) .. (e.skip and ("=" .. tostring(type(how) == "table" and "level " .. tostring(how.level) or how)) or "")
+    end
     return table.concat(out, ">")
 end
 -- -> what was undone, or nil
@@ -124,7 +128,9 @@ function PM.Undo()
     if not e then return nil end
     PM.ahead = nil
     if e.back then e.back() end
-    if choice(e.picks) ~= choice(ns.picks.List()) then ns.picks.Arrange(e.picks, "undone in Flow Planner: " .. e.what) end
+    local list = {}
+    for _, p in ipairs(e.picks) do if not (p.quest and p.alone and ns.flowPlan.Over(p.quest)) then list[#list + 1] = p end end   -- (handed in since)
+    if choice(list) ~= choice(ns.picks.List()) then ns.picks.Arrange(list, "undone in Flow Planner: " .. e.what) end
     return e.what
 end
 
@@ -156,11 +162,14 @@ function PM.Ahead()
     if a and (a.version ~= ns.nav.planVersion or GetTime() - a.at > PM.AHEAD) then PM.ahead, a = nil, nil end
     return a and a.steps or nil
 end
-function PM.FlowsOrder()
-    if not ns.picks.Any() then return end
-    note("your own order")
-    for _, e in ipairs(ns.picks.List()) do e.ran = nil end   -- (only the order goes: a dungeon run stays ticked)
-    ns.picks.Undo("Flow's order, in Flow Planner")
+-- "Back to Auto", "Back to Shortest": what you had before you changed anything. Undo takes that back.
+function PM.Usual()
+    local state = ns.focus.State()
+    if state == "lines" then return ns.flowPlan.ClearLines() end
+    if not state then return end
+    note("your custom route")
+    local was = ns.nav.OrderName()
+    ns.picks.Undo("back to " .. was .. ", in Flow Planner")
 end
 
 -- how: "clear" (until you bring it back), "time", "level". goals: a stop's steps, or one.
@@ -179,8 +188,23 @@ function PM.Skip(goals, how, what)
         if hidden[g.key] ~= true then was[g.key], now[g.key] = hidden[g.key] or false, PM.WAYS[how]() end   -- (skipped for good stays so)
     end
     if not next(now) then return end
-    note("skipping " .. what, function() put(was, "a skip undone") end)
-    put(now, "skipped in Flow Planner")
+    -- (26.53.265) A change to the route you're on, so it's an entry of it and undone with it (Picks.lua). On a custom route of lines
+    -- and on your party's route it's a skip as anywhere else.
+    if ns.focus.State() == "lines" or PM.Refuses() then
+        note("skipping " .. what, function() put(was, "a skip undone") end)
+        put(now, "skipped in Flow Planner")
+    else
+        note("skipping " .. what)
+        local list = {}
+        for _, e in ipairs(ns.picks.List()) do
+            if not (now[e.key or 0] or now[e.skip or 0]) then list[#list + 1] = e
+            elseif e.skip then was[e.skip] = e.was or false end   -- (taken off already, now another way: what it was before both)
+        end
+        for _, g in ipairs(goals) do
+            if now[g.key] then list[#list + 1] = { skip = g.key, title = wordsOf(g), how = now[g.key], was = was[g.key] or nil } end
+        end
+        ns.picks.Arrange(list, "skipped in Flow Planner: " .. what)
+    end
     if how == "time" then C_Timer.After(N.LATER_SECS + 1, function() N.planDirty = true; N.RequestCollect("a step skipped for a while is back") end) end
 end
 function PM.Back(goal)
