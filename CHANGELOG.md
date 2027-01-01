@@ -1,5 +1,11 @@
 # Changelog
 
+## 26.53.222
+
+Not checked in game yet:
+
+- **The arrow no longer makes the game stand still while it looks for a way along the paths you've walked.** A look that found no way went through every path it could reach first, all in one frame: up to a twentieth of a second. It's now done a little each frame. Meanwhile the arrow keeps to the path it's on, or points as it does without one, and it turns onto the new path the moment it's found.
+
 ## 26.53.221
 
 Not checked in game yet:

@@ -52,7 +52,7 @@ ns:Register("testAside", "nav saved", {
 })
 ns:Register("testAside", "nav", {
     of = function() return ns.nav end,
-    none = { "selection", "trip", "keepBack", "addFirst", "addingCustom", "taxiTrip", "lastSpeed" },
+    none = { "selection", "trip", "keepBack", "addFirst", "addingCustom", "taxiTrip", "lastSpeed", "looking" },
     keep = { "plan", "blockedGoals", "hiddenGoals", "profGoals", "alongGoals", "allSteps", "allGathered" },
 })
 -- (26.53.215) Focus as you have it: its zones, and what you had put first before it. What a test clicks is said to one that's off.

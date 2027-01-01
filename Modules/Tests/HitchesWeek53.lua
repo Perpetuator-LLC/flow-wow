@@ -130,6 +130,65 @@ ns:Register("test", "map legs: a redraw never searches; the ways come a moment l
     N._ForgetGrid(C)
 end)
 
+-- (26.53.222) "arrow + minimap (2/s): one run took 50 ms or more", 54 of 60 ms the trail (1 Jan).
+ns:Register("test", "route: the arrow's own search along your trails is spread over frames, and the arrow goes on meanwhile", function(t)
+    local N, turns, PJ = ns.nav, ns.turns, ns.planJob
+    local kept, key = N._Route(), "test:spread"
+    local queued
+    -- (As many frames as it takes. -> how many)
+    local function frames()
+        local n = 0
+        while queued and n < 500 do local go = queued; queued = nil; go(); n = n + 1 end
+        return n
+    end
+    local function go()
+        local p, pt = { cont = C, wx = 0, wy = 5 }, { cont = C, wx = 599 * 15, wy = 5 }
+        local function steer(k, from, to) from = from or p; to = to or pt; N._LookNow(); return N._steerTo(from, to, math.abs(to.wx - from.wx), k or key, false) end
+        N._Route(true, nil)
+        local x, y, how = steer()
+        t:ok(how == "direct" and x == pt.wx and y == pt.wy and N.looking and N.wayLooking, "a long search: straight at the step meanwhile, and that's no way chosen")
+        local L = N.looking
+        steer()
+        t:ok(N.looking == L, "the next look waits for the same search")
+        t:ok(frames() >= 10 and L.over, "it took many frames, a little in each")
+        x, y, how = steer()
+        t:ok(how == "path" and y == 0 and x < 300 and not N.looking and not N.wayLooking, "then along the trail: " .. tostring(how))
+        -- Off the trail: looked for again, and the one you were on stands till then.
+        local off = { cont = C, wx = 3000, wy = 62 }
+        how = select(3, steer(nil, off))
+        t:ok(how == "path" and N.looking, "off it: still along it while it looks again: " .. tostring(how))
+        L = N.looking
+        steer("test:another")
+        t:ok(L.job.over and N.looking ~= L, "another step: the old search is dropped")
+        N.NetworkChanged(C, "a test")
+        L = N.looking
+        steer("test:another")
+        t:ok(L.job.over and N.looking ~= L, "your trails renumbered: begun again")
+        frames()
+        -- No way there: everything within reach is looked at first, and that's where the 54 ms went.
+        local g, far = ns.db.nav.graphs[C], { cont = C, wx = 20000, wy = 5 }
+        g.x[601], g.y[601], g.w[601], g.adj[601] = 20000, 0, 1, {}
+        N._ForgetGrid(C)
+        N._Route(true, nil)
+        steer("test:far", p, far)
+        t:ok(N.looking and frames() >= 10, "spread too")
+        how = select(3, steer("test:far", p, far))
+        t:ok(how == "direct" and N.howWhy == "no trail to it" and not N.wayLooking, "then straight, and it says why: " .. tostring(N.howWhy))
+        t:ok(N.looked and N.looked.key == "test:far" and N.looked.points >= 600, "and isn't looked for again at once")
+    end
+    with(ns.db.nav, "graphs", { [C] = line(600) }, function() with(ns.db.nav, "arrowPaths", true, function() with(N, "noPath", nil, function()
+        with(N, "looked", nil, function() with(N, "looking", nil, function() with(N, "howWhy", nil, function() with(N, "mustTrail", nil, function()
+            with(PJ, "stand", true, function() with(turns, "Share", function() return 0 end, function() with(turns, "Next", function(fn) queued = fn end, function()
+                N._ForgetGrid(C)
+                t:runs("the arrow", go)
+            end) end) end)
+        end) end) end) end)
+    end) end) end)
+    N.wayLooking = nil
+    N._Route(true, kept)
+    N._ForgetGrid(C)
+end)
+
 ns:Register("test", "perf: a hitch says whether a clean-up of memory began with it", function(t)
     local P = ns.perf
     local m = { made = 0, cleaned = 0, peak = 0, n = 0 }

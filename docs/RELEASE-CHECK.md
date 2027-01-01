@@ -27,7 +27,8 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.221; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.222; unchecked)
+- [ ] (26.53.222) Where you've walked a lot, pick a step far off, then another, then one over ground you've never walked. **See:** the arrow turns onto your path within a second and doesn't swing back and forth; no stutter. Walk 60 yards or more off the path. **See:** it goes on leading along it, then turns to the better way. After a `/reload` the diagnostics have "arrow: looking along your trails" in /flow perf with a few ms a run, and "--- broken promises" and the arrow's flips haven't grown. **(unchecked)**
 - [ ] (26.53.221) After talking to a cooking trainer, `/flow test trainer`, then `/flow test on purpose`, then `/flow problems`. **See:** 0 failed, and no new row with "Modules/Tests" in it (the old one of 26.53.210 may still be there). **(unchecked)**
 - [ ] (26.53.220) `/reload`, wait half a minute, open Flow Dungeon Map. **See:** no stutter; the lines at the left fill in from the top within a second or two ("counting..." before that), and a third line that comes in pushes the rows under it down. Scroll and search while it counts. **See:** every line by its own dungeon. Then `/reload` and read the diagnostics: "Flow Dungeon Map: its quests" under /flow perf takes a few ms a run at most, and "--- pauses" has none of Flow's as the window opened. **(unchecked)**
 - [ ] (26.53.220) Leave it open and kill something for a quest, take a quest, hand one in. **See:** the list keeps its counts and doesn't flash; within about five seconds the dungeon's quests and its line are right. Tick and untick a dungeon. **See:** its box, its heading and the button at the right follow at once. **(unchecked)**

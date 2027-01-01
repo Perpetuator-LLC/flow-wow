@@ -7159,7 +7159,40 @@ function N.Straight(p, pt, direct, key, inside)
     end
     return pt.wx, pt.wy, "direct", direct
 end
+-- (26.53.222) The search for a trail, a few ms a frame. "arrow + minimap (2/s): one run took 50 ms or more", 54 of its 60 ms the
+-- trail (1 Jan): a search that finds no way looks at every point it can reach first, thousands of them, all in the arrow's own
+-- turn. It begins at once, so a short one is done as before; a longer one goes on in the next frames (P.Spread), and until it's
+-- done the arrow keeps the trail it's on, or points as it would without one. -> { key, cont, gen, td, must, over, got = { nodes, length, points, td } }
+N.LOOK_ROW = "arrow: looking along your trails"
+function N.LookForTrail(key, cont, s, t, td, pt, must)
+    local L = { key = key, cont = cont, gen = N.graphVersion[cont] or 0 }
+    local function find(rest)
+        if must then return { N.TrailToAny(cont, s, pt.wx, pt.wy, 80, rest) } end
+        local nodes, length, points = astar(cont, s, t, rest)
+        return { nodes, length, points, td }
+    end
+    L.must = must
+    if not ns.planJob.On() then L.over, L.got = true, find() return L end
+    local first = true
+    L.job = ns.perf.Spread(N.LOOK_ROW, find, function(ok, got)
+        L.over, L.got = true, ok and got or { nil, nil, N.LOOK_PER * N.LOOK_MAX }   -- (an error: told by P.Spread, and no trail for a while)
+    end, function(_, go, h)
+        if first then first = false; go() else ns.turns.Next(go, h) end
+    end)
+    return L
+end
+-- Is this the search for the way asked for now? One for another step, or along trails that have changed since, is dropped.
+function N.StillLooking(key, cont, stale)
+    local L = N.looking
+    if not L then return nil end
+    if stale and L.key == key and L.cont == cont and L.gen == (N.graphVersion[cont] or 0) then return L end
+    if L.job then L.job.Stop() end
+    N.looking = nil
+    return nil
+end
+
 local function steerTo(p, pt, direct, key, inside)
+    N.wayLooking = nil
     if not inside and not N.TrailsOn() then route = nil; N.howWhy = "trails off" return pt.wx, pt.wy, "direct", direct end
     local held = route ~= nil and route.goalKey == key and not route.ended and wayOf.key == key and wayOf.how == "path"
         and GetTime() - wayOf.at < N.WAY_HOLD
@@ -7189,13 +7222,13 @@ local function steerTo(p, pt, direct, key, inside)
         local g = graph(p.cont)
         local w = route.nodes[route.idx]
         -- Off the path? Re-plan (at most every 3s).
-        if w and dist(p.wx, p.wy, g.x[w], g.y[w]) > 60 and now - lastRouteAt > 3 then stale = true end
+        if w and dist(p.wx, p.wy, g.x[w], g.y[w]) > 60 and (now - lastRouteAt > 3 or (N.looking and N.looking.key == key)) then stale = true end
     end
-    if stale and now - lastRouteAt > 1 then
+    local L = N.StillLooking(key, p.cont, stale)
+    local had = route ~= nil and route.goalKey == key   -- (following one for this step: it keeps a little give)
+    if not L and stale and now - lastRouteAt > 1 then
         lastRouteAt = now
         local gen = N.graphVersion[p.cont] or 0
-        local had = route ~= nil and route.goalKey == key   -- (following one for this step: it keeps a little give)
-        route = nil
         if not had and N.LookWait(N.looked, key, p.cont, gen, now) > 0 then
             N.howWhy = N.looked.why
             return N.Straight(p, pt, direct, key, inside)
@@ -7208,10 +7241,23 @@ local function steerTo(p, pt, direct, key, inside)
         local t, td = nearestNode(p.cont, pt.wx, pt.wy, 80)
         N.howWhy = (trailOff.key == key and now < trailOff.till) and "the trail led off at a wide angle"
             or (not s and "no trail near you") or (not t and "no trail near the step") or "no trail to it"
-        if s and t and s ~= t then
-            local nodes, length, points
-            if must then nodes, length, points, td = N.TrailToAny(p.cont, s, pt.wx, pt.wy, 80)
-            else nodes, length, points = astar(p.cont, s, t) end
+        if s and t and s ~= t then L = N.LookForTrail(key, p.cont, s, t, td, pt, must) else route = nil end
+    end
+    if L and not L.over then
+        N.looking, N.wayLooking = L, true
+        if not route then
+            N.howWhy = "looking along your trails"
+            return N.Straight(p, pt, direct, key, inside)
+        end
+    elseif L then
+        N.looking = nil
+        local must, gen = L.must, L.gen
+        local nodes, length, points, td = L.got[1], L.got[2], L.got[3], L.got[4]
+        if points == false then   -- (a drop was learned while it looked: looked for again in a moment, nothing chosen)
+            N.wayLooking = true
+            if not route then N.howWhy = "looking along your trails" end
+        else
+            route, N.howWhy = nil, "no trail to it"
             local sure = nodes and (must or N.SurePath(nodes, graph(p.cont).w))
             local trail = length and (length + (td or 0)) or nil
             -- (26.52.7) With a margin and a hold (N.TakeTrail), and only one that leads toward the step at first.
@@ -7307,10 +7353,11 @@ local function steerTo(p, pt, direct, key, inside)
     return g.x[n], g.y[n], "path", route.length
 end
 N._steerTo = steerTo   -- (tests)
+function N._LookNow() lastRouteAt = 0 end   -- (tests: not within a second of your own arrow's last look)
 -- (26.52.50) The trail to a spot by whichever of the points near it can be reached: the bank in Thunder Bluff has a
 -- few points beside it that no trail joins, and with only the nearest asked it was "no trail to it".
 -- -> nodes, length, points looked at, yards from the trail's end to the spot
-function N.TrailToAny(cont, s, x, y, radius)
+function N.TrailToAny(cont, s, x, y, radius, rest)
     local g, near, looked = graph(cont), {}, 0
     for i = 1, #g.x do
         local d = dist(x, y, g.x[i], g.y[i])
@@ -7318,7 +7365,8 @@ function N.TrailToAny(cont, s, x, y, radius)
     end
     table.sort(near, function(a, b) return a[2] < b[2] end)
     for i = 1, math.min(#near, N.TRAIL_ENDS) do
-        local nodes, length, points = astar(cont, s, near[i][1])
+        local nodes, length, points = astar(cont, s, near[i][1], rest)
+        if points == false then return nil, nil, false, nil end   -- (the network changed while it stood still)
         looked = looked + (points or 0)
         if nodes then return nodes, length, looked, near[i][2] end
     end
@@ -7369,7 +7417,8 @@ local wayMark = ns.perf.Marker(N.ARROW_ROW)
 local function steerTimed(p, pt, direct, key, inside)
     wayMark("the way: the rest (a flight master's gate, a giver's path, inside or not)")
     local wx, wy, how, len = steerTo(p, pt, direct, key, inside)
-    wayOf = N.NextWay(wayOf, key, how, GetTime())   -- (26.52.7: the way's hold)
+    -- (26.52.7: the way's hold; 26.53.222: where the arrow points while a trail is looked for is no way chosen)
+    if not N.wayLooking then wayOf = N.NextWay(wayOf, key, how, GetTime()) end
     wayMark("the way: a trail you've walked (or straight)")
     return wx, wy, how, len
 end
@@ -7416,7 +7465,7 @@ end
 local function steer(p, choice)
     local pt = choice.point
     local direct = choice.d
-    N.leadHint, N.howInside = nil, nil
+    N.leadHint, N.howInside, N.wayLooking = nil, nil, nil
     wayMark()
     -- A step a cast away (Teleport: Moonglade): the panel and the arrow say so.
     local TS = ns.travelSpells
@@ -7532,10 +7581,10 @@ local function steer(p, choice)
 end
 -- (tests) The same for a made-up step, with nothing kept of it: your own trail and holds are as they were after.
 function N._steer(p, choice)
-    local r, w, h, g = route, wayOf, insideHeld, gatePast
-    route, wayOf, insideHeld, gatePast = nil, { at = -math.huge }, {}, nil
+    local r, w, h, g, L = route, wayOf, insideHeld, gatePast, N.looking
+    route, wayOf, insideHeld, gatePast, N.looking = nil, { at = -math.huge }, {}, nil, nil
     local ok, err = pcall(steer, p, choice)
-    route, wayOf, insideHeld, gatePast = r, w, h, g
+    route, wayOf, insideHeld, gatePast, N.looking = r, w, h, g, L
     if not ok then error(err, 0) end
 end
 
@@ -9378,7 +9427,7 @@ local function update()
     -- (0.35.708) The way the arrow takes changing back and forth for the same step: noted (RouteWatch.lua).
     -- (0.35.880) Not in the air: you aren't walking it (half the flips kept were on a flight, RW.HowCounts).
     -- (0.35.936) With what the arrow leads to (the step, a gate, a flight master): another target isn't a flip.
-    if ns.routeWatch and ns.routeWatch.NoteHow and ns.routeWatch.HowCounts(onTaxi) then
+    if ns.routeWatch and ns.routeWatch.NoteHow and not N.wayLooking and ns.routeWatch.HowCounts(onTaxi) then
         -- (0.35.951) And with what chose the rule: indoors or not, a giver's path (N.HowWhyFull).
         pcall(ns.routeWatch.NoteHow, choice.goal.key, choice.goal.text, how, GetTime(), N.HowWhyFull(N.howWhy, N.howInside, N.leadHint ~= nil), N.ArrowTarget(N.ride, N.fly, N.via), choice.d, choice.point)   -- (26.52.7: the step's spot, RW.Moved)
     end
