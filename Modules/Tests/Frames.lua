@@ -124,6 +124,41 @@ ns:Register("test", "frames: the ring round a picture has the level's colour, an
     end)
 end)
 
+ns:Register("test", "frames: the ring round a picture is whole pixels, two at least, as wide on every side, and measured again (26.53.213)", function(t)
+    t:ok(Q.Line(30, 2) == 2 and Q.Line(66, 2) == 2 and Q.Line(97, 2) == 3 and Q.Line(12) == 1 and Q.Line(25) == 2, "two, three round a large one; a small bubble one")
+    t:ok(Q.Disc(12) == 16 and Q.Disc(40) == 64 and Q.Disc(64) == 64 and Q.Disc(97) == 128 and Q.Disc(900) == 256, "the shape nearest to its size, never stretched while there's a larger")
+    local f = CreateFrame("Frame", nil, UIParent)
+    f:SetPoint("CENTER")
+    local p = Q.NewPicture(f)
+    local function whole(v, k, msg) t:near(v * k, math.floor(v * k + 0.5), 0.001, msg) end
+    for _, k in ipairs({ 0.64, 0.9, 1, 1.35, 1.8, 2.4 }) do
+        for _, spec in ipairs({ { width = 200, high = 20, words = "above" }, { width = 220, high = 32, words = "in" }, { width = 90, high = 32, words = "above" } }) do
+            spec.picture, spec.side, spec.power, spec.buffs = "still", "left", true, "off"
+            local L = FD.Lay(spec, k, "clear")
+            local msg = string.format("%d high at %.2f", spec.high, k)
+            whole(L.side, k, msg .. ": the picture is whole pixels"); whole(L.pictureY, k, msg .. ": and stands on one")
+            for _, square in ipairs({ false, true }) do
+                Q.PictureSize(p, L.side, k); Q.Shape(p, square)
+                local _, _, _, x, y = p.ground:GetPoint(1)
+                local _, _, _, x2, y2 = p.ground:GetPoint(2)
+                whole(x, k, msg .. ": so is the line")
+                t:ok(x * k > 1.999 and x == -y and x == -x2 and x == y2, msg .. ": two or more, the same on every side")
+            end
+        end
+    end
+    Q.Shape(p, false)
+    Q.PictureSize(p, 40, 1)
+    local was = p.line
+    Q.PictureSize(p, 40, 1.8)
+    t:ok(was == 2 and math.abs(p.line * 1.8 - 2) < 0.001, "another scale: two pixels still, fewer units")
+    Q.PictureSize(p, 100, 1)
+    t:ok(p.line == 3 and p.edge.disc == 128 and (not p.cut or p.cut.disc == 128), "larger: three, and ring and picture by the same, larger shape")
+    p.shows = "still"
+    Q.Ring(p, "normal")
+    t:ok(p.edge:IsShown() and select(2, p.still:GetPoint(1)) == p.ground and select(2, p.edge:GetPoint(1)) == p, "the ring within its size, the picture within the ring")
+    f:Hide()
+end)
+
 ns:Register("test", "frames: a moving picture is square, an elite's sign on its corner, and the bars stay (26.53.202)", function(t)
     local may = true
     local function stood(fn)

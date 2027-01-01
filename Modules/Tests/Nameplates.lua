@@ -357,6 +357,19 @@ ns:Register("test", "nameplates: each sign has a place of its own, and only the 
     t:ok(low.room == 0 and low.wide == 0 and low.far == 0, "and nothing at either side")
 end)
 
+ns:Register("test", "nameplates: a picture and its level's bubble stand on whole pixels (26.53.213)", function(t)
+    for _, k in ipairs({ 0.64, 0.9, 1.35, 1.8 }) do
+        for _, low in ipairs({ false, true }) do
+            local side = math.floor(26 * k + 0.5) / k
+            local P = Q.Plan({ picture = side, k = k, mark = true }, 26, false, low)
+            local pic, lv, b = P.picture, P.level, P.bubble
+            for what, v in pairs({ left = pic.x - side / 2, foot = pic.y - side / 2, size = b, ["bubble's left"] = lv.x - b / 2, ["bubble's foot"] = lv.y - b / 2 }) do
+                t:near(v * k, math.floor(v * k + 0.5), 0.001, string.format("%s at %.2f%s", what, k, low and ", in a row" or ""))
+            end
+        end
+    end
+end)
+
 ns:Register("test", "nameplates: a picture has the level in a bubble on its corner, and nothing lies on anything (26.53.161)", function(t)
     local function plan(has, high, named, low) return Q.Plan(has, high, named, low, {}) end
     for _, high in ipairs({ 18, 22, 25, 37, 45 }) do
@@ -683,7 +696,7 @@ ns:Register("test", "nameplates: your target's picture, still, moving, or the st
                 local _, on = region:GetPoint(1)
                 local _, to, _, x, y = p.ground:GetPoint(1)
                 t:ok(on == p.ground and to == p, msg)
-                t:near(x, p.one, 0.001, msg .. ": but for a line of one pixel"); t:near(y, -p.one, 0.001, msg .. ", above too")
+                t:near(x, p.line, 0.001, msg .. ": but for its line"); t:near(y, -p.line, 0.001, msg .. ", above too")
             end
             local function square(msg)
                 t:ok(p.square and p.ground:IsShown() and p.edge:IsShown() and p.edge:GetTexture() ~= nil and not p.ring:IsShown() and not f.framed, msg .. ": a square with its thin line, no dragon round it")

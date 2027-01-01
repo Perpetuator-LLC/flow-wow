@@ -1,5 +1,14 @@
 # Changelog
 
+## 26.53.213
+
+Not checked in game yet:
+
+- **The ring round a picture is thicker and smooth.** On unit frames and nameplates it's two whole pixels of your screen, three round a large picture, and as wide all the way round. It was 1.4 on a large screen, which looked choppy. Flow cuts the picture round itself now, with a finer edge than the game's.
+- The line round a moving picture and the edge of the level's bubble match it. The bubble's is one pixel where the bubble is very small.
+- The ring stands within the picture's size, so bars and signs are where they were. The gold and silver dragons are as they were.
+- Change your UI scale and all of it is measured again.
+
 ## 26.53.212
 
 - Nothing changes for you: two of Flow's own checks still looked for options where they stood before 26.53.210. They look on the world map's menu and the Flow Tracker's now, and check that each option is there once.

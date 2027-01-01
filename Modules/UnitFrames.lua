@@ -1069,6 +1069,10 @@ ns:On("PLAYER_REGEN_DISABLED", function() signs(true) end)
 ns:On("PLAYER_REGEN_ENABLED", function() signs(false) end)
 ns:On("PLAYER_ENTERING_WORLD", function() if built or UF.Enabled() then UF.Apply() end end)
 ns:On("PLAYER_REGEN_ENABLED", function() if UF.pending then UF.Apply() end end)
+-- (Another screen or UI scale: another size of pixel, and every line and ring is whole ones.)
+for _, event in ipairs({ "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED" }) do
+    ns:On(event, function() if built and UF.Enabled() then UF.Later() end end)
+end
 -- (FirstUp.lua: with them, your click casts on them: they're made known to the game as they're built.)
 ns:Register("firstUp", "unit frames", { order = 90, run = function()
     if UF.Enabled() then UF.Apply() end

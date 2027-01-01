@@ -24,12 +24,16 @@
 -- LOW: where the game keeps something of its own beside the plate and won't let Flow put it aside, all of it stands in one row
 -- under the plate instead (PlateOwn.lua).
 --
--- YOUR TARGET'S PICTURE, if you chose one, stands right beside the bars: round, in a thin ring of the level's colour (26.53.164),
+-- YOUR TARGET'S PICTURE, if you chose one, stands right beside the bars: round, in a ring of the level's colour (26.53.164),
 -- or in the game's own dragon, gold for an elite, silver for a rare one. Then there's no sign for that, and no ring: the dragon
 -- stands where it would be, and the level's number has the colour.
 -- THE MOVING ONE IS SQUARE (26.53.202): the game cuts pictures round, never a model ("it seems to force it to be square"; shrunk into
--- the circle until then, it was too small). In the same place and as large, a line of one pixel round it in the level's colour. No
+-- the circle until then, it was too small). In the same place and as large, a line round it in the level's colour. No
 -- dragon fits a square: the small sign stands on its upper left corner, as it does beside a plate without a picture.
+-- THE RING, that line and the bubble's edge are whole pixels of the screen, two at least, three round a large picture (Q.Line; 26.53.213:
+-- at 0.8 of a unit they were 1.4 pixels, blurred and uneven). They stand within the picture's size, so nothing beside it makes room for them. Flow
+-- cuts the still picture itself, by a round shape of its own (Q.DISCS), and the ring is the same shape under it: the game's own cut is
+-- as coarse as its 64 pixels. A client without such cuts, or without the shape, has the game's.
 -- ON ITS UPPER EDGE (26.53.165), in the middle, a small badge, as the game's target frame has its raid mark: that mark, or without
 -- one the (o) when it's for the step you're on. Never both: with a mark the (o) stays at the right. In a dragon it's at the corner
 -- towards the bars, clear of the dragon's head. Nothing to say: no badge.
@@ -70,7 +74,9 @@ local ART = "Interface\\AddOns\\Flow\\Modules\\UI\\Art\\"
 Q.SOFT = ART .. "Soft"
 Q.TODO = { kill = ART .. "SignKill", item = ART .. "SignLoot", talk = ART .. "SignTalk", use = ART .. "SignUse" }
 Q.PICTURED = { drop = "Interface\\GossipFrame\\AvailableQuestIcon" }          -- (as it is, in its own colours: it starts a quest)
-Q.ROUND = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
+Q.ROUND = "Interface\\CharacterFrame\\TempPortraitAlphaMask"       -- (the game's, where a client won't have Flow's)
+Q.DISC_FILE, Q.DISCS = ART .. "Disc%d", { 16, 32, 64, 128, 256 }   -- the same round shape, so many pixels wide
+Q.FLAT = "Interface\\Buttons\\WHITE8X8"
 Q.NOW, Q.LATER = { 1, 1, 1 }, { 0.66, 0.66, 0.68 }        -- for your step, and on your way
 
 -------------------------------------------------------------------------------
@@ -105,6 +111,20 @@ function Q.Color(tone, from)
     return c[2], c[3], c[4]
 end
 
+-- How many pixels wide the line round something is that's so many pixels large. least: never under this (nil: a small one, as the
+-- level's bubble on a low screen, may have one: two would leave its number no room).
+Q.LINE, Q.LINE_SHARE, Q.LINE_FROM = 2, 0.03, 20
+function Q.Line(pixels, least)
+    return math.max(least or (pixels >= Q.LINE_FROM and Q.LINE or 1), math.floor(pixels * Q.LINE_SHARE + 0.5))
+end
+-- The shape to draw a circle so many pixels large with: never stretched, nor shrunk to less than half while there's a smaller one.
+function Q.Disc(pixels)
+    for _, n in ipairs(Q.DISCS) do if pixels <= n + 0.5 then return n end end
+    return Q.DISCS[#Q.DISCS]
+end
+-- v, in units, moved to a whole pixel. k: how many pixels a unit is (nil: as it is).
+function Q.Whole(v, k) return k and math.floor(v * k + 0.5) / k or v end
+
 -- What its level and kind say. framed: the frame round its picture says the kind already. -> the level's words (""; "skull":
 -- drawn as one), the sign (or nil)
 function Q.What(level, class, framed)
@@ -126,7 +146,7 @@ Q.USUAL = 22
 -- The badge on a picture: a share of its width, between these; and how far to the side and up the corner is, of half the picture.
 Q.BADGE, Q.BADGE_LEAST, Q.BADGE_MOST, Q.CORNER_X, Q.CORNER_Y = 0.42, 9, 13, 0.66, 0.82
 -- Where each stands. has: { sign, mark, todo, count (how wide its words are), now, picture (how large one is; nil: none), over (how
--- far its dragon reaches past it), crowned (it's in a dragon), square (the picture is), line (the middle of the row at the right; nil: its top is the plate's) }; high: the plate, from
+-- far its dragon reaches past it), crowned (it's in a dragon), square (the picture is), k (pixels in a unit: then picture and bubble stand on whole ones), line (the middle of the row at the right; nil: its top is the plate's) }; high: the plate, from
 -- the top of the name to the foot of the last bar; named: the level stands in the name; low: one row under the plate.
 -- -> out: [what] = { x, y (the middle, from the foot of the bars at the plate's side: todo, count and now at its right side, the
 -- rest at its left; low: from the row's left end), size } or false; out.badge: "mark" or "now", on the picture, from the left like
@@ -147,11 +167,13 @@ function Q.Plan(has, high, named, low, out)
     local count = has.todo and has.count and has.count > 0 and has.count or 0
     local side, over = has.picture or nil, has.over or 0
     -- A picture with its middle there, and on it: the level's bubble, whole within its height, and its sign where this client has no dragon to put round it.
+    local k = has.k or nil
     local function picture(px, py)
+        px, py = Q.Whole(px - side / 2, k) + side / 2, Q.Whole(py - side / 2, k) + side / 2
         put(out, "picture", px, py, side)
         if not named then
-            local b = Q.BUBBLE * u
-            put(out, "level", px + side / 2 + Q.OUT - b / 2, py - side / 2 + b / 2, Q.BUBBLE_H * u)
+            local b = Q.Whole(Q.BUBBLE * u, k)
+            put(out, "level", px + side / 2 + Q.Whole(Q.OUT, k) - b / 2, py - side / 2 + b / 2, Q.BUBBLE_H * u)
             out.bubble = b
         end
         if has.sign then
@@ -190,6 +212,7 @@ function Q.Plan(has, high, named, low, out)
     if side then
         local px, py = -(Q.OUT + side / 2), side / 2
         picture(px, py)
+        px = out.picture.x
         x = Q.OUT + side + over
         out.badge = has.mark and "mark" or has.now and "now" or false
         if out.badge then
@@ -289,12 +312,34 @@ function Q.Forget() wipe(sizes); wipe(measured); kept = 0 end      -- (tests)
 -- Drawing it
 -------------------------------------------------------------------------------
 Q.SHADE, Q.PATCH = 0.75, 0.9               -- how dark the shadow behind a plain number is, and a soft patch, in the middle
-Q.RIM, Q.DISC, Q.THIN = { 0.56, 0.50, 0.38 }, { 0.06, 0.06, 0.08 }, 0.8       -- the bubble's edge, its ground, and how thick that edge is, and a picture's ring
+Q.RIM, Q.GROUND = { 0.56, 0.50, 0.38 }, { 0.06, 0.06, 0.08 }       -- the bubble's edge, and its ground
 local function texture(q, layer, sub, file)
     local t = q:CreateTexture(nil, layer, nil, sub)
     if file then t:SetTexture(file) end
     t:Hide()
     return t
+end
+-- The round shape for a circle so many pixels large, on a texture or a mask. (nil: as Flow's units are on most screens.)
+local GONE = {}                                -- (shapes this client wouldn't have: the game's instead)
+local function round(t, pixels)
+    local n = Q.Disc(pixels or 32)
+    if t.disc == n then return end
+    t.disc = n
+    if t.SetSnapToPixelGrid and not t.loose then               -- (else ring and picture are each moved to a pixel of their own as the plate moves)
+        t.loose = { t:IsSnappingToPixelGrid(), t:GetTexelSnappingBias() }
+        t:SetSnapToPixelGrid(false); t:SetTexelSnappingBias(0)
+    end
+    local file, edge = Q.DISC_FILE:format(n), "CLAMPTOBLACKADDITIVE"
+    if GONE[n] or t:SetTexture(file, edge, edge) == false then
+        GONE[n] = true
+        t:SetTexture(Q.ROUND, edge, edge)
+    end
+end
+-- Straight edges again, each on a pixel as the bars' are.
+local function straight(t)
+    if t.loose then t:SetSnapToPixelGrid(t.loose[1]); t:SetTexelSnappingBias(t.loose[2]) end
+    t.disc, t.loose = nil, nil
+    t:SetTexture(Q.FLAT)
 end
 local function words(q)
     local t = q:CreateFontString(nil, "OVERLAY")
@@ -310,8 +355,8 @@ function Q.New(parent)
     q.top:SetAllPoints(q)
     q.top:SetFrameLevel(q:GetFrameLevel() + 6)
     q.level, q.skull = words(q.top), texture(q.top, "ARTWORK", 2)
-    q.rim, q.disc = texture(q.top, "BACKGROUND", 0, Q.ROUND), texture(q.top, "BACKGROUND", 1, Q.ROUND)
-    q.rim:SetVertexColor(Q.RIM[1], Q.RIM[2], Q.RIM[3], 1); q.disc:SetVertexColor(Q.DISC[1], Q.DISC[2], Q.DISC[3], 1)
+    q.rim, q.disc = texture(q.top, "BACKGROUND", 0), texture(q.top, "BACKGROUND", 1)
+    q.rim:SetVertexColor(Q.RIM[1], Q.RIM[2], Q.RIM[3], 1); q.disc:SetVertexColor(Q.GROUND[1], Q.GROUND[2], Q.GROUND[3], 1)
     q.right = CreateFrame("Frame", nil, q)          -- (what the signs at the right hang on: whoever draws the plate puts it there)
     q.right:SetSize(1, 1)
     q.right:SetPoint("CENTER", q, "CENTER")
@@ -387,19 +432,20 @@ local function mark(q, index, p)
 end
 -- Flow's (o), as on the map: a ring, a dark gap, a dot, with a dark edge.
 local DOT = { { "edge", 1.16, 0 }, { "ring", 1, 1 }, { "hole", 0.72, 2 }, { "dot", 0.42, 3 } }
--- soon: for a later step, smaller and fainter.
-local function dot(d, on, p, color, soon)
+-- soon: for a later step, smaller and fainter. k: how many pixels a unit is.
+local function dot(d, on, p, color, soon, k)
     if not p then for _, t in pairs(d) do t:Hide() end return end
     for _, part in ipairs(DOT) do
         local key = part[1]
         local t = d[key]
         if not t then
-            t = texture(on, "ARTWORK", part[3], Q.ROUND)
+            t = texture(on, "ARTWORK", part[3])
             if key == "edge" then t:SetVertexColor(0, 0, 0, 0.9) elseif key == "hole" then t:SetVertexColor(0.05, 0.05, 0.08, 1) end
             d[key] = t
         end
         if key == "ring" or key == "dot" then t:SetVertexColor(color[1], color[2], color[3], soon and 0.6 or 1) end
         local size = p.size * part[2] * (soon and 0.75 or 1)
+        round(t, k and size * k)
         t:SetSize(size, size)
         at(on, t, p)
         t:Show()
@@ -424,18 +470,22 @@ local function level(q, text, tone, size)
     q.level:SetText(text)
 end
 
--- The level's bubble, its middle at p. (nil size: none)
-local function bubble(q, p, size)
+-- The level's bubble, its middle at p. (nil size: none) k: how many pixels a unit is.
+local function bubble(q, p, size, k)
     q.rim:SetShown(size and true or false); q.disc:SetShown(size and true or false)
     if not size then return end
-    q.rim:SetSize(size, size); q.disc:SetSize(size - 2 * Q.THIN, size - 2 * Q.THIN)
+    k = k or 1
+    local pixels = math.floor(size * k + 0.5)
+    local within = size - 2 * Q.Line(pixels) / k
+    round(q.rim, pixels); round(q.disc, pixels)           -- (one shape for both, so that the edge is as wide all the way round)
+    q.rim:SetSize(size, size); q.disc:SetSize(within, within)
     at(q, q.rim, p); at(q, q.disc, p)
 end
 
 -- s: { level, mine (your level), class, friend (not one you fight), range (nil: asked), mark (1 to 8, may be hidden; nil:
 -- none), todo ({ kind, label, icon }: what to do with it, or nil), now ("route" or "follow": for your step; "next": one of the steps after it, smaller and fainter), framed (its picture's
 -- frame says its kind), picture (how large its picture is, nil: none shows; whoever draws it puts it at q.plan.picture), over (how
--- far that frame or ring reaches past it), square (it's a square one), edge (that ring or line, p.edge: it takes the level's colour) }.
+-- far that frame reaches past it), k (how many pixels a unit is; nil: 1), square (it's a square one), edge (that ring or line, p.edge: it takes the level's colour) }.
 -- -> false when the mark can't be drawn by Flow.
 function Q.Put(q, s)
     local hidden = Q.Hidden(s.mark)
@@ -445,7 +495,7 @@ function Q.Put(q, s)
     if s.edge then s.edge:SetVertexColor(Q.Color(tone)) end         -- (also when nothing else changed: the picture may be new)
     local todo, named = s.todo, q.look == "name"
     local sig = table.concat({ text, key or "-", tone, tostring(index), todo and todo.kind or "-", todo and todo.label or "-", todo and tostring(todo.icon) or "-",
-        s.now or "-", q.high, q.look, q.low and "low" or "-", q.line or "-", s.picture or "-", s.picture and s.over or "-", s.framed and "framed" or "-", s.square and "square" or "-" }, "|")
+        s.now or "-", s.k or "-", q.high, q.look, q.low and "low" or "-", q.line or "-", s.picture or "-", s.picture and s.over or "-", s.framed and "framed" or "-", s.square and "square" or "-" }, "|")
     if not hidden and q.sig == sig then return true end
     q.sig = not hidden and sig or nil
     q.text, q.tone, q.class, q.key, q.index = text, tone, s.class, key, index
@@ -456,7 +506,7 @@ function Q.Put(q, s)
     local letters = math.floor(9 * unit + 0.5)
     has.sign, has.mark, has.todo, has.now = key ~= nil, hidden or index ~= nil, todo and true or false, s.now and true or false
     has.count = label ~= "" and Q.Wide(label, letters) or 0
-    has.picture, has.over, has.line, has.crowned, has.square = s.picture or nil, s.over, q.line or nil, s.framed and true or false, s.square or false
+    has.picture, has.over, has.line, has.crowned, has.square, has.k = s.picture or nil, s.over, q.line or nil, s.framed and true or false, s.square or false, s.k
     Q.Plan(has, q.high, named, q.low, P)
     q.room, q.wide, q.far = P.room, P.wide, P.far
 
@@ -464,7 +514,7 @@ function Q.Put(q, s)
     if P.level then
         at(q, q.level, P.level); at(q, q.skull, P.level)
     end
-    bubble(q, P.level, text ~= "" and P.bubble or nil)
+    bubble(q, P.level, text ~= "" and P.bubble or nil, s.k)
     sign(q, key, P.sign)
     local drew = true
     if has.mark then drew = mark(q, s.mark, P.mark) else q.mark:Hide(); q.cell:Hide() end
@@ -486,8 +536,8 @@ function Q.Put(q, s)
         end
     end
     local color, badge = ns.theme and (s.now == "follow" and ns.theme.waypoint or ns.theme.route) or Q.GOLD, P.badge == "now"
-    dot(q.now, q.right, not badge and P.now, color, s.now == "next")
-    dot(q.badge, q.top, badge and P.now, color, s.now == "next")
+    dot(q.now, q.right, not badge and P.now, color, s.now == "next", s.k)
+    dot(q.badge, q.top, badge and P.now, color, s.now == "next", s.k)
 
     local soft = q.look == "soft"
     local there = P.level and text ~= "" and P.level
@@ -519,14 +569,14 @@ end
 Q.KINDS = {
     { key = "none", label = "None", tip = "No picture." },
     { key = "still", label = "Still", tip = "Your target's picture at the left, round, its level in a small bubble at the corner. The ring round it has the level's colour: how hard it is for you, from grey and green (easy) over yellow to orange and red. An elite stands in the game's gold dragon instead, a rare one in the silver. On its upper edge: its raid mark, or Flow's (o) if it's for the step you're on." },
-    { key = "moving", label = "Moving", tip = "Your target itself, moving, in a square: the game can't cut it round. The thin line round it has the level's colour, and an elite or a rare one has its small sign at the upper left corner. In dungeons the game may keep that from add-ons: then a still one stands in the same square." },
+    { key = "moving", label = "Moving", tip = "Your target itself, moving, in a square: the game can't cut it round. The line round it has the level's colour, and an elite or a rare one has its small sign at the upper left corner. In dungeons the game may keep that from add-ons: then a still one stands in the same square." },
 }
--- The game cuts it round, unless it's told not to (square); a client that doesn't know that gives a round one in the square.
+-- The game cuts it round, unless it's told not to (square: it is one, or Flow cuts it); a client that doesn't know that gives a round one in the square.
 function Q.Portrait(tex, unit, square) SetPortraitTexture(tex, unit, square or false) end
 function Q.Seen(unit) return ns.rotation.Yes(UnitIsVisible(unit), true) end
 -- As close as the game's own portrait, then a step back: that camera stands so near that a big head fills it ("only its beard").
 Q.BACK = 1.5
-Q.FLAT = "Interface\\Buttons\\WHITE8X8"
+
 function Q.Model(m, unit)
     local ok = m:SetUnit(unit)
     m:SetPortraitZoom(1)
@@ -540,10 +590,11 @@ function Q.NewPicture(parent)
     local p = CreateFrame("Frame", nil, parent)
     p.over = 0
     p.still = p:CreateTexture(nil, "BORDER")
-    p.edge = texture(p, "BACKGROUND", 0)                        -- (a thin ring round one without a dragon, or a square one's line; Q.Put gives it its colour)
+    p.edge = texture(p, "BACKGROUND", 0)                        -- (the ring round one without a dragon, or a square one's line; Q.Put gives it its colour)
+    p.edge:SetAllPoints(p)
     p.edge:SetVertexColor(Q.RIM[1], Q.RIM[2], Q.RIM[3], 1)
     p.ground = texture(p, "BACKGROUND", 1, Q.FLAT)              -- (what a square one stands on: all but the line)
-    p.ground:SetVertexColor(Q.DISC[1], Q.DISC[2], Q.DISC[3], 1)
+    p.ground:SetVertexColor(Q.GROUND[1], Q.GROUND[2], Q.GROUND[3], 1)
     p.front = CreateFrame("Frame", nil, p)                      -- (the dragon: over a model, which is a frame)
     p.front:SetAllPoints(p)
     p.front:SetFrameLevel(p:GetFrameLevel() + 3)
@@ -553,18 +604,36 @@ function Q.NewPicture(parent)
     p:Hide()
     return p
 end
--- Round or square. What's in a square one ends a pixel short of its sides, so the line is seen there, and the whole is flush with
--- the bars beside it; the ring of a round one stands outside it.
+-- Flow's own round cut of the still picture, made once. -> it, or false: this client has none
+local function cut(p)
+    if p.cut ~= nil then return p.cut end
+    p.cut = false
+    if p.CreateMaskTexture and p.still.AddMaskTexture and p.still.RemoveMaskTexture then
+        local ok, m = pcall(p.CreateMaskTexture, p)
+        if ok and m then m:SetAllPoints(p.still); p.cut = m end
+    end
+    return p.cut
+end
+-- How much of its place the picture fills: all of it in a dragon, else what its ring or line leaves.
+local function fill(p, whole)
+    local to = whole and p or p.ground
+    if p.fills == to then return end
+    p.fills = to
+    p.still:ClearAllPoints()
+    p.still:SetAllPoints(to)
+end
+-- Round or square. Its ring or line is within its size, so the whole is flush with the bars beside it.
 function Q.Shape(p, square)
     if p.square == square then return end
     p.square = square
-    p.edge:SetTexture(square and Q.FLAT or Q.ROUND)
-    local out = square and 0 or Q.THIN
-    p.edge:ClearAllPoints()
-    p.edge:SetPoint("TOPLEFT", p, "TOPLEFT", -out, out)
-    p.edge:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", out, -out)
-    p.still:ClearAllPoints()
-    p.still:SetAllPoints(square and p.ground or p)
+    local m = cut(p)
+    if square then
+        straight(p.edge)
+        fill(p)
+    else round(p.edge, p.pixels) end
+    if m then
+        if square then p.still:RemoveMaskTexture(m) else round(m, p.pixels); p.still:AddMaskTexture(m) end
+    end
     p.ground:SetShown(square)
 end
 -- The moving one: only when it's asked for, and one frame for each place.
@@ -577,7 +646,7 @@ local function moving(p, unit)
     p.model:Show()
     return Q.Model(p.model, unit)
 end
--- The dragon round it, or the thin ring. The game's looks out to the right; this one stands at the left, so it's turned round.
+-- The dragon round it, or the ring. The game's looks out to the right; this one stands at the left, so it's turned round.
 -- right: the picture stands at the right (a unit frame), where the game's own looks out.
 -- A square one has its line, never a dragon. p.over: how far the dragon reaches past the picture. -> does it say what kind it is?
 function Q.Ring(p, class, right)
@@ -585,6 +654,7 @@ function Q.Ring(p, class, right)
     local have = d and info(d.atlas)
     p.ring:SetShown(have and true or false)
     p.edge:SetShown(p.shows and not have and true or false)
+    fill(p, have and true or false)
     p.over = 0
     if not have then return false end
     local k = p.side / Q.PORTRAIT
@@ -608,15 +678,20 @@ function Q.Ring(p, class, right)
     end
     return true
 end
--- one: a pixel of the screen, in its units (nil: as it was).
-function Q.PictureSize(p, side, one)
-    one = one or p.one
-    if p.side == side and p.one == one then return end
-    p.side, p.one = side, one
+-- side: in units; k: how many pixels a unit is. Its ring is measured anew with either.
+function Q.PictureSize(p, side, k)
+    if p.side == side and p.k == k then return end
+    p.side, p.k, p.pixels = side, k, math.floor(side * k + 0.5)
+    local line = Q.Line(p.pixels, Q.LINE) / k
+    p.line = line
     p:SetSize(side, side)
     p.ground:ClearAllPoints()
-    p.ground:SetPoint("TOPLEFT", p, "TOPLEFT", one, -one)
-    p.ground:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", -one, one)
+    p.ground:SetPoint("TOPLEFT", p, "TOPLEFT", line, -line)
+    p.ground:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", -line, line)
+    if p.square == false then
+        round(p.edge, p.pixels)
+        if p.cut then round(p.cut, p.pixels) end
+    end
 end
 -- kind: one of Q.KINDS' keys; unit: nil puts it away. -> what shows: "still", "moving" or nil
 function Q.Picture(p, kind, unit)
@@ -646,7 +721,7 @@ function Q.Picture(p, kind, unit)
     if shows == "still" then
         if p.model then p.model:Hide(); p.model:ClearModel() end
         st.still = st.still + 1
-        local ok, err = pcall(Q.Portrait, p.still, unit, p.square)
+        local ok, err = pcall(Q.Portrait, p.still, unit, p.square or p.cut and true or false)
         if not ok then
             st.noStill = tostring(err)
             p.shows = nil

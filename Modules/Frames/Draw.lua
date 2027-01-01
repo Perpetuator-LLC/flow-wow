@@ -51,13 +51,13 @@ function FD.Lay(spec, k, between, out)
     out.room = spec.cast and gap + out.cast or 0
     out.gap, out.width = gap, spec.width
     -- (A picture is as high as the frame, and never takes the half of a narrow one.)
-    out.side = math.min(y, spec.width * 0.4)
+    out.side = math.floor(math.min(y, spec.width * 0.4) * k + 0.001) / k                  -- (whole pixels, as all of it: its ring is as wide on each side)
     local has = spec.picture ~= "none"
     local taken = has and out.side + FD.APART or 0
     out.right = spec.side == "right"
     out.x, out.w = out.right and 0 or taken, spec.width - taken
     out.pictureX = out.right and spec.width - out.side or 0
-    out.pictureY = (y - out.side) / 2
+    out.pictureY = Q.Whole((y - out.side) / 2, k)
     return out
 end
 
@@ -103,7 +103,7 @@ function OWN.Place(f, k)
     f.black:SetShown(black)
     if black then line(f, f.black, L.x, L.healthY, L.w, (f.has.casting and L.castY + L.cast or L.high) - L.healthY) end
     if f.notchAt then ns.barParts.Notch(f.notch, f.health, f.notchAt, L.w, L.health, k) end
-    if f.picture then Q.PictureSize(f.picture, L.side, S.Px(1, k)) end
+    if f.picture then Q.PictureSize(f.picture, L.side, k) end
     Q.Set(f.square, FD.SIGNS, "name", false)
     OWN.Words(f)                                  -- (and the signs with them)
 end
@@ -203,14 +203,15 @@ end
 function OWN.Signs(f)
     local s, L, p = f.put, f.lay, f.picture
     if p and p.shows then
-        Q.PictureSize(p, L.side, S.Px(1, f.k))
+        Q.PictureSize(p, L.side, f.k)
         p:ClearAllPoints()
         p:SetPoint("TOPLEFT", f, "TOPLEFT", L.pictureX, -L.pictureY)
     end
     if not s then return true end
     f.framed = p and p.shows and Q.Ring(p, s.class, L.right) or false
-    -- (Its own places for all of it, so Q.Put isn't told of the picture; only of its thin ring or line, for the level's colour.)
+    -- (Its own places for all of it, so Q.Put isn't told of the picture; only of its ring or line, for the level's colour.)
     s.framed, s.todo, s.now = f.framed or nil, nil, nil
+    s.k = f.k
     s.picture, s.over, s.edge = nil, nil, p and p.shows and p.edge or nil
     Q.Set(f.square, FD.SIGNS, "name", false)
     -- (Without the level: nothing else about it changes, the sign of an elite stays.)
