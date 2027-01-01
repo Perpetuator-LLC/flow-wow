@@ -10,8 +10,8 @@
 --                       outside the plate at its right, so it takes no height
 --   combo points        five short dashes across the plate, or the round dots (PlateCombo.lua); your target's only
 --
--- At its left, foot on foot with the bars, stand the level and the signs, and beyond them your target's picture if you want one
--- (PlateSquare.lua). Only the level's room is always there.
+-- At its left stands who it is: its level and kind, or your target's picture with the level on it, and a raid mark. At its right,
+-- what a quest of yours wants of it (PlateSquare.lua; in the thin sizes over the share of threat). Only the level's room is always there.
 --
 -- Each has a dark track and stands one unit from the next: clear, black, or not at all (S.GAPS). While a mob casts only the
 -- name's line moves, up by the cast line; nothing under it does.
@@ -57,8 +57,8 @@ S.SIZES = {
 S.BIG = S.SIZES[4]
 S.LEVELS = {
     { key = "plain", label = "Plain number", tip = "The level at the left, with a soft shadow close behind it." },
-    { key = "soft", label = "Soft circle", tip = "The same, with a soft dark patch behind it and behind each sign beside it." },
-    { key = "name", label = "In the name", tip = "The level stands before the name. The signs stay at the left." },
+    { key = "soft", label = "Soft circle", tip = "The same, with a soft dark patch behind it and behind each sign." },
+    { key = "name", label = "In the name", tip = "The level stands before the name, and not in a bubble on your target's picture." },
 }
 S.GAPS = {
     { key = "clear", label = "Clear", tip = "A thin gap between the bars that you can see through." },
@@ -84,7 +84,7 @@ S.WRITTEN = {
     { key = "split", label = "Split", width = 62, tip = "In the big size the amount stands over the bar and the percent in it; while it casts, the spell stands over the cast bar and its seconds in it. In the other sizes no words fit in a bar: 1.24K (62%) over it." },
 }
 S.CAST, S.GAP, S.NAME, S.FONT = 2, BP.GAP, 10, 9     -- the cast line, between two lines, the name's line and its letters
-S.BESIDE = 2                                     -- between the plate and what stands at its left
+S.BESIDE, S.PAST = 2, 4                          -- between the plate and what stands at its left, and at its right
 S.SMALL = 8                                      -- the letters of the others' health
 S.INSET = 3                                      -- a word in a bar, from the bar's end (the big size)
 S.WIDTH = 124                                    -- how wide, where the game doesn't say
@@ -261,6 +261,7 @@ function S.New(parent, up, opts)
     f.has, f.lay, f.wide, f.what = {}, {}, S.WIDTH, ""
     f.casts = false
     f.reach, f.room, f.low, f.framed, f.size, f.big, f.words, f.split, f.notchAt, f.own = 0, 0, false, false, false, false, false, false, false, false
+    f.past = 0
     f.ending, f.bright, f.power = opts.ending or false, opts.bright or false, false
     if opts.power then
         f.power = ns.ui.Bar(f, { area = "plates" })
@@ -308,6 +309,16 @@ local function dress(f, big, split)
     f.wrote = nil                                 -- (its colour has to be said again)
     f.told = nil
 end
+-- How far the right side reaches, and the edge there (f.far: what of the game's hangs on it).
+local function placeRight(f)
+    local q = f.square
+    local signs = not f.low and q.far > 0 and S.PAST + q.far or 0
+    f.past = math.max(signs, f.shares and not f.words and 3 + S.Column("share") or 0)
+    if f.far then
+        f.far:ClearAllPoints()
+        f.far:SetPoint("LEFT", f, "TOPRIGHT", f.past, -f.lay.health / 2)
+    end
+end
 -- The words, in the room they have now.
 local function placeWords(f)
     local y, casting, big, q = -f.lay.nameY, f.has.casting or false, f.words, f.square
@@ -319,6 +330,7 @@ local function placeWords(f)
     f.nums.health:SetShown(what ~= "" and what ~= "percent")
     f.nums.percent:SetShown(what == "percent" or what == "split" or what == "ends")
     f.share:SetShown(share)
+    if f.shares ~= share then f.shares = share; placeRight(f) end
     local over = casting and (not big or f.split)               -- (the spell stands over the bar, in the name's place)
     f.name:SetShown(not over)
     f.spell:SetShown(casting); f.right:SetShown(casting)
@@ -371,13 +383,10 @@ local function placeLeft(f)
     local L, q, p = f.lay, f.square, f.picture
     local reach = not f.low and q.wide > 0 and S.BESIDE + q.wide or 0
     local room = not f.low and q.room > 0 and S.BESIDE + q.room or 0
-    if p and p.shows then
+    local at = p and p.shows and q.plan.picture
+    if at then
         p:ClearAllPoints()
-        if f.low then p:SetPoint("LEFT", f, "TOPRIGHT", 5 + S.Column("share"), L.above - L.side / 2)
-        else
-            p:SetPoint("RIGHT", f, "TOPLEFT", -(reach + S.BESIDE), L.above - L.side / 2)
-            reach = reach + S.BESIDE + p.side + p.over
-        end
+        p:SetPoint("CENTER", q, "CENTER", at.x, at.y)
     end
     f.reach = reach
     if f.left then
@@ -389,18 +398,20 @@ local function placeLeft(f)
         if f.moved then f.moved(f) end
     end
 end
--- What stands at the left, put again. -> false: a mark Flow can't draw
+-- What stands at both sides, put again. -> false: a mark Flow can't draw
 local function putSigns(f)
-    local s = f.put
-    if not s then placeLeft(f) return true end
+    local s = f.put or {}
+    f.put = s
     local p = f.picture
     if p then
         Q.PictureSize(p, f.lay.side)
         f.framed = Q.Ring(p, s.class)
     end
-    s.framed, s.todo, s.now = p and p.shows and f.framed or nil, f.todo, f.now
+    local shows = p and p.shows
+    s.framed, s.todo, s.now = shows and f.framed or nil, f.todo, f.now
+    s.picture, s.over = shows and p.side or nil, shows and p.over or nil
     local drew = Q.Put(f.square, s)
-    placeLeft(f)
+    placeLeft(f); placeRight(f)
     return drew
 end
 
@@ -434,19 +445,37 @@ function S.Place(f)
     BP.Behind(f.black, f, f.has.casting and L.castY or 0, L.bars, between)
     if f.notchAt then BP.Notch(f.notch, f.health, f.notchAt, f.wide, L.health, k) end
     local q = f.square
-    local again = Q.Set(q, L.side, S.Has(f, "level"), f.low)
+    -- (The signs at the right are in line with the name, over the share of threat; in the big size, where that's in its bar, in line
+    -- with the health bar.)
+    local again = Q.Set(q, L.side, S.Has(f, "level"), f.low, big and L.foot - L.health / 2 or nil)
     if again or f.placedAt ~= L.foot then
         f.placedAt = L.foot
-        q:ClearAllPoints()
-        if f.low then q:SetPoint("CENTER", f, "TOPLEFT", 0, -(L.foot + 3 + Q.DO / 2)) else q:SetPoint("CENTER", f, "TOPLEFT", -S.BESIDE, -L.foot) end
+        q:ClearAllPoints(); q.right:ClearAllPoints()
+        if f.low then
+            q:SetPoint("CENTER", f, "TOPLEFT", 0, -(L.foot + 3 + Q.DO / 2))
+            q.right:SetPoint("CENTER", q, "CENTER")
+        else
+            q:SetPoint("CENTER", f, "TOPLEFT", -S.BESIDE, -L.foot)
+            q.right:SetPoint("CENTER", f, "TOPRIGHT", S.PAST, -L.foot)
+        end
         putSigns(f)
     end
     placeWords(f)
 end
--- How much room is always kept at the left, and how far what stands there now reaches.
+-- How much room is always kept at the left, and how far what stands there now reaches; how far the right side does.
 function S.Room(f) return f.room end
 function S.Side(f) return f.reach end
--- In one row under it instead, clear of the left (the game keeps something there that won't move).
+function S.Past(f) return f.past end
+-- A spot that follows the end of one side, for what stands beyond it: "left" or "far" (the right).
+function S.Edge(f, side)
+    if f[side] then return f[side] end
+    local e = CreateFrame("Frame", nil, f)
+    e:SetSize(1, 1)
+    f[side] = e
+    if side == "left" then placeLeft(f) else placeRight(f) end
+    return e
+end
+-- In one row under it instead, clear of both sides (the game keeps something there that won't move).
 function S.Low(f, on)
     on = on and true or false
     if f.low == on then return end

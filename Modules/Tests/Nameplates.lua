@@ -335,14 +335,18 @@ ns:Register("test", "nameplates: each sign has a place of its own, and only the 
         t:ok(P.level.x == plan({}, high).level.x and P.level.y == plan({}, high).level.y, "the level never moves")
         t:ok(P.sign.y - P.sign.size / 2 >= P.level.size - 0.01, "the sign is over the level, not on it")
         t:ok(P.mark.x + P.mark.size / 2 <= math.min(P.sign.x - P.sign.size / 2, P.level.x - P.level.size / 2), "the mark left of both")
-        t:ok(P.todo.x + P.todo.size / 2 < P.mark.x - P.mark.size / 2, "what to do left of that")
-        t:ok(P.now.x == P.todo.x and P.now.y - P.now.size / 2 >= P.todo.y + P.todo.size / 2, "the (o) over it")
-        t:ok(P.count.x + P.count.size / 2 < P.todo.x - P.todo.size / 2 and P.wide >= -(P.count.x - P.count.size / 2), "its count beyond, and all of it counted")
-        t:near(P.mark.y - P.mark.size / 2, 0, 0.01, "foot on foot with the bars")
-        t:near(P.todo.y - P.todo.size / 2, 0, 0.01, "this one too")
+        t:near(P.wide, -(P.mark.x - P.mark.size / 2), 0.01, "and nothing beyond that")
+        t:near(P.todo.x - P.todo.size / 2, 0, 0.01, "what to do with it begins at the other side")
+        t:ok(P.count.x - P.count.size / 2 > P.todo.x + P.todo.size / 2 and P.now.x - P.now.size / 2 > P.count.x + P.count.size / 2, "then its count, then the (o)")
+        t:ok(P.todo.y == P.count.y and P.now.y == P.todo.y and math.abs(P.far - (P.now.x + P.now.size / 2)) < 0.01, "in one line, all of it counted")
+        t:ok(P.todo.y + P.todo.size / 2 <= high + 0.01 and P.todo.y - P.todo.size / 2 >= 0, "within the plate's height")
+        t:near(P.mark.y - P.mark.size / 2, 0, 0.01, "the mark's foot is on the foot of the bars")
         t:ok(P.mark.size > P.todo.size, "the raid mark a little larger")
+        t:ok(plan({ sign = true, mark = true }, high).wide == P.wide and plan({ todo = true, count = 20, now = true }, high).far == P.far, "neither side knows of the other")
+        t:eq(plan({ todo = true }, high).todo.x, P.todo.x, "the sign stays when its count and the (o) come")
     end
-    t:near(plan({ now = true }).now.y, plan({ todo = true }).todo.y, 0.01, "an (o) alone: at the foot")
+    t:ok(plan({}).far == 0 and plan({ now = true }).now.x == plan({ todo = true }).todo.x, "an (o) alone: in the first place; nothing wanted: nothing")
+    t:eq(plan({ todo = true, line = 9 }).todo.y, 9, "a line of its own, where it's given one")
     local named = plan(all, 22, true)
     t:ok(not named.level and named.room == 0 and named.sign.y == named.sign.size / 2, "the level in the name: no room kept, the sign at the foot")
     local low, x = plan(all, 22, false, true), -1
@@ -350,7 +354,59 @@ ns:Register("test", "nameplates: each sign has a place of its own, and only the 
         t:ok(low[what].y == 0 and low[what].x > x, "under the plate, in one row: " .. what)
         x = low[what].x
     end
-    t:ok(low.room == 0 and low.wide == 0, "and nothing at the left")
+    t:ok(low.room == 0 and low.wide == 0 and low.far == 0, "and nothing at either side")
+end)
+
+ns:Register("test", "nameplates: a picture has the level in a bubble on its corner, and nothing lies on anything (26.53.161)", function(t)
+    local function plan(has, high, named, low) return Q.Plan(has, high, named, low, {}) end
+    for _, high in ipairs({ 18, 22, 25, 37, 45 }) do
+        local bare = plan({}, high)
+        local P = plan({ picture = high, over = 5, mark = true, todo = true, now = true }, high)
+        local pic, lv, b = P.picture, P.level, P.bubble
+        t:ok(pic.x + high / 2 <= 0 and math.abs(pic.y - high / 2) < 0.01, high .. ": beside the bars, as high as the plate")
+        t:ok(b and b > lv.size and lv.x > pic.x and lv.y < pic.y, high .. ": the level at its lower right corner, in a bubble")
+        t:ok(lv.x + b / 2 <= 0.01 and lv.y - b / 2 >= -0.01 and b < 0.75 * high, high .. ": the bubble not on the bars nor under them, and most of the picture is seen")
+        t:ok(P.mark.x + P.mark.size / 2 <= pic.x - high / 2 - 5, high .. ": the raid mark clear of the dragon")
+        t:near(P.wide, -(P.mark.x - P.mark.size / 2), 0.01, high .. ": all of it counted")
+        t:ok(P.room == bare.room and P.todo.x == plan({ todo = true }, high).todo.x, high .. ": the room kept and the right side are the same with it")
+        local M = plan({ picture = high, sign = true }, high)
+        t:ok(M.sign.x < M.picture.x and M.sign.y > M.picture.y and M.sign.y + M.sign.size / 2 <= high + 0.01, high .. ": a moving one's dragon on the upper left corner")
+        t:ok(-(M.sign.x - M.sign.size / 2) <= M.wide + 0.01, high .. ": counted too")
+        t:ok(high < 22 or M.sign.y - M.sign.size / 2 >= M.level.y + M.bubble / 2 - 6, high .. ": clear of the bubble")
+        local N = plan({ picture = high }, high, true)
+        t:ok(N.picture and not N.level and not N.bubble, high .. ": the level in the name: no bubble")
+        local L = plan({ picture = high, over = 5, mark = true, todo = true }, high, false, true)
+        t:ok(L.picture.x - high / 2 - 5 >= 0 and L.picture.y + high / 2 <= Q.DO / 2 + 0.01, high .. ": under the plate: whole, and its top where the row's is")
+        t:ok(L.mark.x - L.mark.size / 2 > L.level.x + L.bubble / 2 and L.todo.x > L.mark.x, high .. ": the rest of the row past it")
+    end
+end)
+
+ns:Register("test", "nameplates: the quest signs stand clear of the share of threat, in every size (26.53.161)", function(t)
+    kept(function(db)
+        for _, size in ipairs(S.SIZES) do
+            db.size = size.key
+            local f = S.New(UIParent)
+            S.Square(f, { level = 40, mine = 40, range = 8, class = "normal" })
+            S.Target(f, true)
+            S.Marks(f, { kind = "kill", label = "3/10" }, "route")
+            local L, P = f.lay, f.square.plan
+            if f.words then
+                t:near(P.todo.y, L.foot - L.health / 2, 0.01, size.label .. ": in line with the health bar, the share is in its own")
+                t:near(S.Past(f), S.PAST + P.far, 0.01, size.label .. ": nothing else there")
+            else
+                -- (Its letters are 9 high with the room over them; the digits themselves about 7.)
+                local top = L.foot - (L.health + L.gap + L.threat / 2) + 3.5
+                t:ok(P.todo.y - P.todo.size / 2 >= top - 0.01, size.label .. ": over the share")
+                t:ok(S.Past(f) >= 3 + S.Column("share") and S.Past(f) >= S.PAST + P.far, size.label .. ": past both")
+            end
+            S.Marks(f, nil, nil)
+            t:near(S.Past(f), f.words and 0 or 3 + S.Column("share"), 0.01, size.label .. ": nothing wanted: the share alone")
+            S.Target(f, false)
+            t:eq(S.Past(f), 0, size.label .. ": not your target: nothing")
+            S.all[f] = nil
+            f:Hide()
+        end
+    end)
 end)
 
 ns:Register("test", "nameplates: the level in its three looks, and never a dark square (26.53.153)", function(t)
@@ -402,7 +458,7 @@ ns:Register("test", "nameplates: the level in its three looks, and never a dark 
     end)
 end)
 
-ns:Register("test", "nameplates: what to do with a mob stands with its level, and (o) only for your step (26.53.153)", function(t)
+ns:Register("test", "nameplates: what to do with a mob stands at its right, and (o) only for your step (26.53.153)", function(t)
     kept(function()
         local f = S.New(UIParent)
         local q = f.square
@@ -416,7 +472,8 @@ ns:Register("test", "nameplates: what to do with a mob stands with its level, an
         S.Marks(f, nil, "route")
         t:ok(not q.todo:IsShown() and (q.count:GetText() or "") == "" and q.now.ring:IsShown(), "somebody to talk to, with nothing counted: the (o)")
         S.Marks(f, nil, nil)
-        t:ok(not q.todo:IsShown() and not q.now.ring:IsShown() and S.Side(f) == S.Room(f), "done: gone")
+        t:ok(not q.todo:IsShown() and not q.now.ring:IsShown() and S.Past(f) == 0, "done: gone")
+        t:eq(S.Side(f), S.Room(f), "and the left never knew of it")
         for kind in pairs(Q.TODO) do S.Marks(f, { kind = kind, label = "" }, nil); t:ok(q.todo:IsShown(), kind .. ": has a sign") end
         S.all[f] = nil
         f:Hide()
@@ -590,11 +647,22 @@ ns:Register("test", "nameplates: your target's picture, still, moving, or the st
             t:ok(f.picture.shows == "still" and drew[1] == "still player" and f.picture:IsShown(), "still")
             t:ok(f.picture.ring:IsShown() and not f.square.sign.pic:IsShown(), "in the gold dragon frame, which says elite: no sign for it")
             t:near(f.picture:GetWidth(), f.lay.side, 0.01, "as tall as the plate")
-            t:ok(S.Side(f) > S.Room(f) + f.lay.side, "beyond the level")
+            t:ok(S.Side(f) > f.lay.side, "the left reaches past it")
+            local q = f.square
+            t:ok(q.disc:IsShown() and q.rim:IsShown() and q.rim:GetWidth() > q.disc:GetWidth() and q.level:GetText() == "42" and not q.behind.level:IsShown(), "its level in a round bubble with a thin edge")
+            t:near((q.level:GetTextColor()), (Q.Color("yellow")), 0.01, "in the colour it always has")
+            S.Square(f, { level = -1, mine = 40, range = 8, class = "normal" })
+            t:ok(q.disc:IsShown() and q.skull:IsShown() and not f.picture.ring:IsShown() and f.picture.edge:IsShown(), "a skull stands in it too; no dragon: a thin ring round the picture")
+            S.Square(f, { level = 42, mine = 40, range = 8, class = "elite" })
+            t:ok(f.picture.ring:IsShown() and not f.picture.edge:IsShown(), "and the dragon instead of it again")
+            db.level = "name"; S.Place(f)
+            t:ok(not q.disc:IsShown() and not q.rim:IsShown(), "Level in the name: no bubble")
+            db.level = nil; S.Place(f)
             db.picture = "moving"
             S.Picture(f)
             t:ok(f.picture.shows == "moving" and drew[2] == "moving player" and not f.picture.still:IsShown(), "moving")
-            t:ok(not f.picture.ring:IsShown() and f.square.sign.pic:IsShown(), "which can't be cut round: no frame, its dragon beside it")
+            t:ok(not f.picture.ring:IsShown() and f.square.sign.pic:IsShown(), "which can't be cut round: no frame, its dragon over it")
+            t:ok(q.disc:IsShown() and q.top:GetFrameLevel() > f.picture.model:GetFrameLevel() and not f.picture.edge:IsShown(), "the same bubble, in front of it")
             may = nil
             S.Picture(f)
             t:ok(f.picture.shows == "still" and f.picture.still:IsShown() and not f.picture.model:IsShown(), "the game won't: the still one")
@@ -603,6 +671,7 @@ ns:Register("test", "nameplates: your target's picture, still, moving, or the st
             t:eq(f.picture.shows, "still", "or says it can't: the same")
             S.Target(f, false)
             t:ok(not f.picture:IsShown() and f.picture.shows == nil and S.Side(f) == room, "not your target any more: none")
+            t:ok(not q.disc:IsShown() and q.behind.level:IsShown() and q.sign.pic:IsShown(), "and the level stands as on every other")
             S.all[f] = nil
             f:Hide()
         end)
@@ -627,6 +696,51 @@ ns:Register("test", "nameplates: buffs the game won't have moved: the signs make
             t:ok(f and O.stuck and f.low and f.square.level:GetText() == "20", "placing refused too: Flow's plate is drawn, its signs under it")
             t:eq(S.Side(f), 0, "so nothing of Flow's is where the buffs are")
             t:ok(table.concat(O.Lines(), " "):find("not allowed", 1, true), "and the diagnostics say why")
+            O.Give(plate)
+        end)
+        plate:Hide()
+    end)
+end)
+
+ns:Register("test", "nameplates: what holds an enemy stands past the quest signs, and goes back as it was (26.53.161)", function(t)
+    kept(function(db)
+        db.on = true
+        local plate, uf = madeUp()
+        local a = uf.AurasFrame
+        for _, key in ipairs(O.HELD) do
+            a[key] = CreateFrame("Frame", nil, a)
+            a[key]:SetPoint("LEFT", uf.HealthBarsContainer, "RIGHT", 5, 0)
+        end
+        with(O, { PlateOf = function() return plate end, Facts = function() return { attack = true } end, CastNow = function() return false end,
+            MarkOf = function() return nil end, Kind = function() return 20, "normal" end }, function()
+            O.Take("player")
+            local f = O.Of(plate)
+            local held = a.CrowdControlListFrame
+            local p, on, to = held:GetPoint(1)
+            t:ok(p == "LEFT" and on == f.far and to == "RIGHT" and not f.low, "it hangs on the end of Flow's right side")
+            local function ends() return select(4, f.left:GetPoint(1)), (select(4, f.far:GetPoint(1))) end
+            local l1, r1 = ends()
+            S.Marks(f, { kind = "item", label = "1/5" }, "route")
+            local l2, r2 = ends()
+            t:ok(r2 > r1 and l2 == l1, "a quest sign comes: it goes outwards, and the left stays")
+            S.Square(f, { level = 20, mine = 40, range = 8, class = "normal", mark = 8 })
+            local l3, r3 = ends()
+            t:ok(l3 < l2 and r3 == r2, "a raid mark comes: the left alone")
+            local badge = CreateFrame("Frame", nil, plate)
+            ns.plateThreat.PlaceBadge(badge, plate)
+            t:eq(select(2, badge:GetPoint(1)), f.far, "the threat as a number at the side, if you chose that: past them too")
+            O.Give(plate)
+            for _, key in ipairs(O.HELD) do
+                local q1, was, q2, x = a[key]:GetPoint(1)
+                t:ok(q1 == "LEFT" and was == uf.HealthBarsContainer and q2 == "RIGHT" and math.abs(x - 5) < 0.01, key .. ": back as the game has it")
+            end
+            ns.plateThreat.PlaceBadge(badge, plate)
+            t:eq(select(2, badge:GetPoint(1)), plate, "and the number beside the game's plate again")
+            badge:Hide()
+            held.SetPoint = function() error("not allowed") end
+            O.Take("player")
+            f = O.Of(plate)
+            t:ok(f and f.low and O.stuck, "the game won't have it moved: Flow's make way, and the plate is still drawn")
             O.Give(plate)
         end)
         plate:Hide()
@@ -691,7 +805,7 @@ local function yours(f)
     return target, always
 end
 
-ns:Register("test", "nameplates: the window has a sample of each thing that can stand at the left (26.53.153)", function(t)
+ns:Register("test", "nameplates: the window has a sample of each thing that can stand beside one (26.53.153)", function(t)
     local target, always
     samples(t, function(f)
         local has = {}
@@ -709,6 +823,11 @@ ns:Register("test", "nameplates: the window has a sample of each thing that can 
         t:ok(always.what == "split" and always.nums.health:GetText() == "98K" and always.nums.percent:GetText() == "49%" and f.plates[22].nums.health:GetText() == "3.9K (63%)", "Split and Both, each with a sample of its own")
         t:ok(S.Level() ~= "soft" and f.plates[18].square.look == "soft", "a soft circle before you choose it")
         t:ok(target.picture and target.picture.shows == "still", "and the picture with the dragon round it")
+        t:ok(target.square.disc:IsShown() and target.square.todo:IsShown() and target.square.now.ring:IsShown(), "its level on it, and what a quest wants of it at the other side")
+        for i, p in ipairs(f.plates) do
+            local _, on, _, x = p.says:GetPoint(1)
+            t:ok(on == p and x > S.Past(p), "its words past all that: sample " .. i)
+        end
     end)
     t:ok(not S.Casting(target) and not S.Casting(always), "closed: nothing goes on running")
 end)

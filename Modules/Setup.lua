@@ -91,6 +91,32 @@ ns:Register("setupItem", "questieDropIcons", {
     suggested = false, isNew = true,
     default = function() return true end,
 })
+-- Questie hangs its own quest icon on a nameplate, at the left, over Flow's level. Flow's own nameplates say the same with the
+-- count (PlateSquare.lua), so while they do, Flow suggests turning Questie's off. Same switch as "Enable Nameplate Quest
+-- Objectives" in its options, and only ever your click.
+S.questie = {}
+function S.questie.Profile() return Questie and Questie.db and Questie.db.profile or nil end
+function S.questie.Clear()                          -- (what its own option does when it goes off)
+    local ok, np = pcall(QuestieLoader.ImportModule, QuestieLoader, "QuestieNameplate")
+    if ok and np and np.HideCurrentFrames then np:HideCurrentFrames() end
+end
+function S.questie.Doubled() return ns.plateOwn ~= nil and ns.plateOwn.On() and ns.db.quests.enabled == true end
+ns:Register("setupItem", "questieNameplates", {
+    order = 47, label = "Questie: its quest icon on nameplates",
+    why = "Off: nothing of Questie's lies over the level on Flow's nameplates. Flow's say the same at the right: kill, loot, talk or use, with your count.",
+    -- (Off already: it stays here to be turned on again, whatever draws the nameplates.)
+    available = function()
+        local p = S.questie.Profile()
+        return p ~= nil and p.nameplateEnabled ~= nil and (p.nameplateEnabled == false or S.questie.Doubled())
+    end,
+    isOn = function() return S.questie.Profile().nameplateEnabled ~= false end,
+    set = function(on)
+        S.questie.Profile().nameplateEnabled = on and true or false
+        if not on then pcall(S.questie.Clear) end      -- (on again: each comes with the next nameplate, as with Questie's own tick)
+    end,
+    suggested = false, isNew = true,
+    default = function() return true end,
+})
 cvarRow("autoPush", 50, "Auto-place new spells on bars",
     "The game drops newly learned spells into empty bar slots. Leave off if you place spells yourself.",
     "AutoPushSpellToActionBar", "1", "0", false)

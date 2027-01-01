@@ -26,7 +26,7 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
 - **One route over both continents** (26.53.154, not checked in game yet): a zeppelin, boat or hearthstone is travel that costs time, and nothing more. The route finishes the zone you're in, then goes to the one you can be done
   with soonest, on either side of the sea, and the Flow Router shows the whole way in order. One setting, "Finish each zone before leaving it", where there were three.
-- **Nameplates that say what you want of a mob** (26.53.153, not checked in game yet): at the left the level as a plain number, the game's own dragon for an elite or silver star for a rare one, its raid mark, and a small sign to kill, loot,
+- **Nameplates that say what you want of a mob** (26.53.153, not checked in game yet): at the left who it is, the level as a plain number, the game's own dragon for an elite or silver star for a rare one and its raid mark; at the right (26.53.161) a small sign to kill, loot,
   talk to or use it, with your count and Flow's (o) when it's for the step you're on. A big size with the words in the bars, for all or for elites and bosses, and a thin line where Execute starts to work. Health as an amount, a percent, both or split (26.53.156), and casts that grow smoothly. `/flow frames` has every choice, with a sample of each look.
 - **Your quests by zone, or one plain list** (26.53.152, not checked in game yet): the tick By zone at the top of Flow Quest Log. On: each zone a block of its own shade, and a bracket round each continent. Off: one list
   in the order your route goes. What can't be done now is folded under Later either way.
@@ -36,7 +36,7 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 - **Unit frames that look like the nameplates** (26.53.148, not checked in game yet; off until you tick them): you, your target, its target, your pet and your party in the same thin lines, with the same level and signs at the left and the same numbers.
   One window, `/flow frames`, has samples of both and every size, look and tick.
 - **Level, elite, rare and raid mark on Flow's nameplates** (26.53.147, not checked in game yet): at the left, the level in the game's own colours for how hard it is, a dragon for an elite, a star for a rare one, a skull for a boss.
-  Your target's picture beside them, still or moving, if you like. Flow's nameplates are on now unless you switch them off: "Use these nameplates" in `/flow frames`, or `/flow plates off`.
+  Your target's picture there instead, round or moving, with its level in a small bubble at the corner (26.53.161), if you like. Flow's nameplates are on now unless you switch them off: "Use these nameplates" in `/flow frames`, or `/flow plates off`.
 - **Point at a quest, see all of it** (26.53.140, not checked in game yet): in the game's quest list, on its objective tracker and before you accept, Flow says where the quest starts, where each objective is or what it costs to buy, and who takes it, where and how far. Ctrl has the rest.
 - **A quest's things stay in the bank until you need them** (26.53.137, not checked in game yet): the step to take them out comes at the last bank on the way to the hand-in and says which quest and who takes it.
   Skip it and neither Flow Banker, the tidy list nor Flow Quest Log asks again; click the quest in Flow Quest Log to bring it back.
@@ -1388,7 +1388,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   arrive.
 - **Only quests you can get**: holiday quests drop out when the event ends, and quests an NPC
   doesn't offer are skipped.
-- **Quest markers on nameplates**: what to do with a mob and your count. On Flow's own nameplates a small sign at the left (kill, loot, talk, use; 26.53.153); on the
+- **Quest markers on nameplates**: what to do with a mob and your count. On Flow's own nameplates a small sign at the right (kill, loot, talk, use; 26.53.161); on the
   game's a skull with your kill count, a diamond with the count of an item it drops, a star for NPCs to talk to, over the plate. Flow's (o) beside it: it's for the step you're on. A mob that drops what one of your
   professions wants (Kodo Meat for Cooking) gets that profession's icon with your count, and a
   line in its tooltip: "Flow: loot Kodo Meat for Cooking, 0 -> 8".
@@ -1568,7 +1568,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   enemies: your target's health at the end of its name's line ("1.24K/2.01K") and its threat beside the threat bar; "all" adds the others' health in percent.
   Health as (26.53.156, not checked in game yet) says how: the amount, the percent, both in one, "1.24K (62%)", or, in the big size, split: the amount over the bar and the percent in it.
   At the left (26.53.153, not checked in game yet) the level in the game's own colours for how hard it is for you, a skull for a boss, the game's dragon for an elite or silver star
-  for a rare one, the raid mark, and what a quest of yours wants of it, with your count. Your target's picture beyond them, round in its dragon frame or moving, if you choose one.
+  for a rare one, and the raid mark. At the right (26.53.161) what a quest of yours wants of it, with your count. Your target's picture right beside the bars, round in its dragon frame or moving, its level in a bubble at the corner, if you choose one.
   The gaps between the bars clear, black or none; a big size with the words in the bars, for all or for elites and bosses; a thin line on your target's health where Execute or
   Hammer of Wrath starts to work. Your debuffs stay as they are; players and friends keep the game's nameplates. The threat line has a tick of its own.
   Try them in `/flow frames`; `/flow plates on|off`, or Flow Settings, On your screen.

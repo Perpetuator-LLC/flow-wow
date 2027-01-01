@@ -1393,6 +1393,33 @@ ns:Register("setupItem", "zzTestNew", { order = 999, label = "Test row", suggest
 ns:Register("setupItem", "zzTestOld", { order = 999, label = "Old row", suggested = true,
     available = function() return setupTestOn end, isOn = function() return false end, set = function() end })
 
+ns:Register("test", "setup: Questie's icon on nameplates has a row, its own switch, and only your click turns it (26.53.161)", function(t)
+    local Qu, row = ns.setup.questie, ns:Get("setupItem", "questieNameplates")
+    local was = { Qu.Profile, Qu.Clear, Qu.Doubled }
+    local profile, doubled, cleared = nil, true, 0
+    Qu.Profile, Qu.Clear, Qu.Doubled = function() return profile end, function() cleared = cleared + 1 end, function() return doubled end
+    local ok, err = pcall(function()
+        t:ok(not row.available(), "no Questie: no row")
+        profile = {}
+        t:ok(not row.available(), "a Questie without the switch: none")
+        profile.nameplateEnabled = true
+        t:ok(row.available() and row.isOn() and row.suggested == false and row.default(), "on, and Flow's say the same: Flow suggests it off")
+        t:ok(profile.nameplateEnabled == true and cleared == 0, "and changes nothing by itself")
+        row.set(false)
+        t:ok(profile.nameplateEnabled == false and cleared == 1 and not row.isOn(), "off: Questie's switch, and the ones on the screen go")
+        doubled = false
+        t:ok(row.available(), "off, with Flow's own nameplates off too: still there, to turn it on again")
+        row.set(true)
+        t:ok(profile.nameplateEnabled == true and cleared == 1 and row.isOn(), "on again")
+        t:ok(not row.available(), "Flow doesn't draw any: nothing to suggest")
+        Qu.Clear = function() error("another Questie") end
+        row.set(false)
+        t:ok(profile.nameplateEnabled == false, "one that can't be told to clear them: the switch is off all the same")
+    end)
+    Qu.Profile, Qu.Clear, Qu.Doubled = was[1], was[2], was[3]
+    t:ok(ok, tostring(err))
+end)
+
 ns:Register("test", "setup: a new suggestion is shown once to old installs", function(t)
     local S, db = ns.setup, ns.db.setup
     local savedSeen, savedDone = db.seen, db.done

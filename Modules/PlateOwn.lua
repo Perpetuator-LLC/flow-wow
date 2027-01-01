@@ -6,8 +6,9 @@
 --
 -- THE GAME'S PLATE ISN'T TAKEN AWAY. Its visible parts are made see-through (SetAlpha 0: its health bar, cast bar, name,
 -- level, elite dragon and raid mark) and Flow's lines are drawn on the same nameplate. Nothing is hidden or given another
--- parent, nothing is written into the game's own tables, no function of the game's is hooked. One thing moves, the enemy's own
--- buffs, a step to the left (O.Beside): they'd lie on the level and the signs. So:
+-- parent, nothing is written into the game's own tables, no function of the game's is hooked. Only what stands
+-- beside the bars moves, outwards (O.Beside): an enemy's own buffs at the left, a spell that holds it (a stun, a sheep) at the
+-- right. They'd lie on the level and the signs. So:
 --   * the nameplate is still what you click: the game finds it by where its parts stand, seen or not;
 --   * your debuffs on it, the quest marks and the soft target's icon are the game's (or Flow's) own, as before;
 --   * the raid mark is drawn by Flow, with its signs. Where the game hides which one it is and won't let Flow hand it on,
@@ -205,37 +206,58 @@ end
 -- The enemy's own buffs stand at the left of the game's health bar, where the level and the signs are: beyond those for as long
 -- as Flow draws this one. They hang on one point, set once by the game's own layout (Blizzard_NamePlates.xml): it's replaced by
 -- one on an edge of Flow's own (S.New's f.left, which follows the signs), and put back as the game has it. Nothing is measured.
+-- (26.53.161) So do the two at the right, where the quest signs are now: what holds the enemy (a stun, a sheep), on f.far. The
+-- game gives them their point again whenever it lays a plate out (UpdateControlAnchors), before Flow takes it.
 O.BUFFS_AT = { "RIGHT", "ClassificationFrame", "LEFT", -5, 0 }
+O.HELD_AT = { "LEFT", "HealthBarsContainer", "RIGHT", 5, 0 }
+O.HELD = { "CrowdControlListFrame", "LossOfControlFrame" }
 -- Why the game wouldn't have them moved (nil: it did). Then Flow's own make way: one row under the plate (S.Low).
 O.stuck = nil
-function O.Buffs(rec)
+local function auras(rec)
     local uf = rec.uf
-    return type(uf) == "table" and type(uf.AurasFrame) == "table" and uf.AurasFrame.BuffListFrame or nil
+    return type(uf) == "table" and type(uf.AurasFrame) == "table" and uf.AurasFrame or nil
+end
+function O.Buffs(rec)
+    local a = auras(rec)
+    return a and a.BuffListFrame or nil
+end
+-- Those at the right. rec.held: the ones moved, and what they hung on.
+local function hold(rec)
+    local a, to = auras(rec), rec.uf[O.HELD_AT[2]]
+    if not a or type(to) ~= "table" then return end
+    for _, key in ipairs(O.HELD) do
+        local list = a[key]
+        if type(list) == "table" and not (rec.held and rec.held[list]) then
+            if not O.May(list) then error("they're protected", 0) end
+            list:SetPoint(O.HELD_AT[1], S.Edge(rec.f, "far"), O.HELD_AT[3], 3, 0)
+            rec.held = rec.held or {}
+            rec.held[list] = to
+        end
+    end
 end
 function O.Beside(rec)
+    hold(rec)
     local list = O.Buffs(rec)
     if not list then return end                       -- (a client that shows none there)
     if not O.May(list) then error("they're protected", 0) end
     local to = rec.uf[O.BUFFS_AT[2]]
     if type(to) ~= "table" then error("what they hang on isn't where Flow looks", 0) end
-    local f = rec.f
-    if not f.left then
-        f.left = CreateFrame("Frame", nil, f)
-        f.left:SetSize(1, 1)
-        f.left:SetPoint("RIGHT", f, "TOPLEFT", -S.Side(f), 0)
-    end
-    list:SetPoint(O.BUFFS_AT[1], f.left, O.BUFFS_AT[3], -3, 0)
+    list:SetPoint(O.BUFFS_AT[1], S.Edge(rec.f, "left"), O.BUFFS_AT[3], -3, 0)
     rec.beside, rec.besideTo = list, to
     O.stats.beside = O.stats.beside + 1
 end
 function O.BesideBack(rec)
-    local list, to = rec.beside, rec.besideTo
-    rec.beside, rec.besideTo = nil, nil
+    local list, to, held = rec.beside, rec.besideTo, rec.held
+    rec.beside, rec.besideTo, rec.held = nil, nil, nil
+    for it, on in pairs(held or {}) do
+        local ok, err = pcall(it.SetPoint, it, O.HELD_AT[1], on, O.HELD_AT[3], O.HELD_AT[4], O.HELD_AT[5])
+        if not ok then O.stuck = tostring(err) end
+    end
     if not list then return end
     local ok, err = pcall(list.SetPoint, list, O.BUFFS_AT[1], to, O.BUFFS_AT[3], O.BUFFS_AT[4], O.BUFFS_AT[5])
     if not ok then O.stuck = tostring(err) end           -- (then no more are moved)
 end
--- Where Flow's own stand on this one: at the left, or under the plate when something of the game's stays there.
+-- Where Flow's own stand on this one: at both sides, or under the plate when something of the game's stays there.
 local function aside(rec) S.Low(rec.f, O.stuck ~= nil or rec.theirs) end
 local function beside(rec)
     if not O.stuck and not rec.beside then
@@ -562,7 +584,7 @@ end
 -- Settings, /flow plates, diagnostics
 -------------------------------------------------------------------------------
 O.TIP = "Each enemy as a few thin lines on its nameplate: name, health, threat, and your combo points on your target, with your target's health and threat in numbers. While it casts, the spell's name takes the place of its own, with the seconds left. "
-    .. "At its left stand its level, in the game's colours for how hard it is for you, the game's dragon for an elite or its silver sign for a rare one, its raid mark, and what a quest of yours wants of it: kill, loot, talk or use, with your count, and Flow's (o) when it's for the step you're on. Your debuffs stay. Players and friends keep the game's nameplates. With another nameplate add-on they stay off until you tick this.\nOff, the game's are back at once, with Flow's threat bar and combo points on them."
+    .. "At its left stands who it is: its level, in the game's colours for how hard it is for you, the game's dragon for an elite or its silver sign for a rare one, and its raid mark. At its right, what a quest of yours wants of it: kill, loot, talk or use, with your count, and Flow's (o) when it's for the step you're on. Your debuffs stay. Players and friends keep the game's nameplates. With another nameplate add-on they stay off until you tick this.\nOff, the game's are back at once, with Flow's threat bar and combo points on them."
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
         group = "screen", topic = "combat.plates",

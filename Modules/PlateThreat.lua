@@ -320,11 +320,20 @@ local function levelLookFor(plate, unit)
     return ok and got or nil
 end
 
+-- Beside the game's own plate, or past what stands at the right of Flow's (26.53.161: the quest signs).
+function P.PlaceBadge(f, plate)
+    local own = ns.plateOwn and ns.plateOwn.Of(plate) or false
+    if f.beside == own then return end
+    f.beside = own
+    f:ClearAllPoints()
+    if own then f:SetPoint("LEFT", ns.plateSlim.Edge(own, "far"), "RIGHT", 3, 0)
+    else f:SetPoint("LEFT", plate, "RIGHT", 2, P.RAISE) end   -- (clear of the level beside the name)
+end
 local function labelFor(plate, unit)
-    if plate.FlowThreat then return plate.FlowThreat end
+    if plate.FlowThreat then P.PlaceBadge(plate.FlowThreat, plate) return plate.FlowThreat end
     local f = CreateFrame("Frame", nil, plate)
     f:SetSize(1, P.BADGE_HEIGHT)
-    f:SetPoint("LEFT", plate, "RIGHT", 2, P.RAISE)   -- (clear of the level beside the name)
+    P.PlaceBadge(f, plate)
     f:SetFrameLevel(plate:GetFrameLevel() + 10)
     f.bg = f:CreateTexture(nil, "BACKGROUND")
     f.bg:SetAllPoints(f)

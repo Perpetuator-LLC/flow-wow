@@ -5,7 +5,7 @@
 -- the next dungeon. (26.53.99) The samples are Flow's own slim nameplates, drawn by their own code (PlateSlim.lua) with
 -- made-up numbers, and the window is where you try things: the style of the bars, the sizes, how combo points look, what a
 -- cast looks like, the threat in numbers. Each changes every sample at once, and the real ones when you use them.
--- (26.53.147) A third column: what can stand at the left (PlateSquare.lua), for a made-up you of level X.MINE. (26.53.153) Five
+-- (26.53.147) A third column: what can stand beside one (PlateSquare.lua), for a made-up you of level X.MINE. (26.53.153) Five
 -- choices, "We don't want to overdo it": level, gap, size, picture, numbers.
 -- /flow frames, /flow plates sample or /flow threat sample; shown by Flow Edit Mode too.
 -------------------------------------------------------------------------------
@@ -19,7 +19,7 @@ P.sample = X
 X.TITLE = "Flow Unit Frames"
 X.COL, X.ROW, X.MORE = 330, 42, 44          -- (the third column is wider by MORE)
 X.W = 14 + 3 * X.COL + X.MORE
-X.ROOM = { 20, 20, 78 }        -- at the left of each column's plates: the level, and in the third everything there can be
+X.ROOM = { 20, 20, 50 }        -- at the left of each column's plates: the level, and in the third everything there can be
 X.SHRINK = 0.84                -- the big size, in rows of this height
 
 -- What each sample shows. back: the threat behind, as a share of a full track (nil: none); vals: the bars in front;
@@ -38,20 +38,20 @@ X.ROWS = {
     { mode = "pull", back = 0.55, vals = { 94 }, says = "About to turn on you: stop." },
     { mode = "loose", vals = {},                 says = "The tank hasn't touched it." },
     { mode = "onyou", back = 0.55, vals = { 60 }, says = "It's on you. Blue fills the red: the tank has it back." },
-    -- What stands at the left. level, class, mark, todo, now: what it is and what you want of it (level X.MINE, normal, nothing).
+    -- What stands beside one. level, class, mark, todo, now: what it is and what you want of it (level X.MINE, normal, nothing).
     -- unit: whose picture stands in for your target's; always: it casts whether the others do or not; notch: where a finishing
     -- blow starts; size and own: what it always has, whatever you chose, so that each look can be seen without a click; ground: on a
     -- bit of grass (the dark behind a sign can't be seen on a dark window); drop: this much lower (a big one is higher than its row).
     { left = true, says = "Your own level: yellow." },
     { left = true, level = 42, class = "elite", says = "Elite: the gold dragon." },
-    { left = true, level = 39, class = "rare", todo = { kind = "item", label = "2/6" }, says = "Rare: the silver star. It drops something you need, if it's in your way." },
+    { left = true, level = 39, class = "rare", todo = { kind = "item", label = "2/6" }, says = "Rare: the silver star. Drops something you need, if it's in your way." },
     { left = true, level = 43, class = "rareelite", says = "Rare elite: the dragon in silver." },
     { left = true, level = -1, class = "worldboss", says = "A boss, or a level the game won't say." },
     { left = true, level = 42, class = "elite", mark = 8, own = { level = "soft" }, ground = true, says = "Level, Soft circle: dark behind each sign, here with a raid mark." },
     { left = true, level = 41, class = "elite", todo = { kind = "kill", label = "3/10" }, now = "route", says = "Kill it for the step you're on." },
     { left = true, level = 42, class = "elite", mark = 7, todo = { kind = "kill", label = "3/10" }, now = "route", says = "All of it at once." },
-    { left = true, level = 42, class = "elite", unit = "player", target = true, always = true, notch = 0.20, own = { picture = function() return X.Pictured() end },
-      says = "Picture, Still: the dragon goes round it. The thin line: where Execute starts." },
+    { left = true, level = 42, class = "elite", unit = "player", target = true, always = true, notch = 0.20, own = { picture = function() return X.Pictured() end }, todo = { kind = "kill", label = "3/10" }, now = "route",
+      says = "Your target, with Picture. The thin line: Execute." },
     { left = true, level = 42, class = "elite", target = true, always = true, size = S.BIG, own = { written = "both" }, mode = "pull", back = 0.80, vals = { 35 }, drop = 6,
       says = "Size, Big: the words in the bars. Health as Both." },
     { left = true, level = -1, class = "worldboss", target = true, always = true, size = S.BIG, own = { written = "split" }, mode = "pull", back = 0.55, vals = { 82 }, drop = 16,
@@ -239,8 +239,8 @@ local function plate(f, i)
     if row.ground then
         p.ground = f:CreateTexture(nil, "BORDER")
         p.ground:SetColorTexture(X.GRASS[1], X.GRASS[2], X.GRASS[3], 1)
-        p.ground:SetPoint("TOPLEFT", f, "TOPLEFT", p.atX - 46, -p.atY + 14)
-        p.ground:SetSize(p.wide + 52, 32)
+        p.ground:SetPoint("TOPLEFT", f, "TOPLEFT", p.atX - 42, -p.atY + 14)
+        p.ground:SetSize(p.wide + 48, 32)
     end
     p.unit = row.unit
     p.tell = function(q) S.Health(q, nil, row.hp[1], row.hp[2]) end
@@ -251,8 +251,9 @@ local function plate(f, i)
     S.Color(p, S.HOSTILE)
     p.health:SetMinMaxValues(0, row.hp[2]); p.health:SetValue(row.hp[1])
     p.says = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")           -- (the window's: the plate may be drawn smaller)
-    p.says:SetPoint("LEFT", p, "RIGHT", 34, 2)        -- (past the threat in numbers)
-    p.says:SetWidth(X.COL + (col == 2 and X.MORE or 0) - X.ROOM[col + 1] - p.wide - 44)
+    local past = math.max(34, S.Past(p) + 8)           -- (past the threat in numbers, or the quest signs)
+    p.says:SetPoint("LEFT", p, "RIGHT", past, 2)
+    p.says:SetWidth(X.COL + (col == 2 and X.MORE or 0) - X.ROOM[col + 1] - p.wide - past - 10)
     p.says:SetJustifyH("LEFT")
     p.says:SetText(row.says)
     return p

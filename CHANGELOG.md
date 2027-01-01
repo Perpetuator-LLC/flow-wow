@@ -1,5 +1,15 @@
 # Changelog
 
+## 26.53.161
+
+Not checked in game yet:
+
+- **Nameplates say who it is at the left and what you want of it at the right.** All the signs stood in a heap at the left. Now the level, the dragon or star and a raid mark stay there, and the sign of your quest (kill, loot, talk, use) stands at the right end of the bars, with your count and the (o) for the step you're on. One side coming or going doesn't move the other, and the plate never moves.
+- **Your target's picture has its level in a small round bubble at the corner,** as on the game's own frames, in the same colours. The picture stands right beside the bars, in a thin ring, or in the game's dragon for an elite or a rare one. Still is the round one. The moving one can't be cut round: it has the same bubble, its dragon over the corner, and the camera stands a step further back, so you should see a head and not only a beard.
+- **A stun or a sheep on an enemy stands past the quest signs,** and its own buffs closer to the bars than before.
+- **New in Flow Setup: "Questie: its quest icon on nameplates".** Questie hangs its own icon over Flow's level. Flow suggests turning that off while its own nameplates say the same; it's Questie's own switch, and Flow never changes it by itself.
+- The samples in `/flow frames` show all of it.
+
 ## 26.53.160
 
 Not checked in game yet:
