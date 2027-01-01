@@ -24,10 +24,10 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
-- **Mobs that somebody has to call up first** (26.53.166, not checked in game yet): Mokk only comes when Witch Doctor Unbagwa gets his Gorilla Fangs. Flow plans that in order now: get them, hand them in, kill it.
+- **Mobs that somebody has to call up first** (26.53.166; checked with Mokk, the others not yet): Mokk only comes when Witch Doctor Unbagwa gets his Gorilla Fangs. Flow plans that in order now: get them, hand them in, kill it.
 - **Tab finishes every word of a `/flow` command** (26.53.163, not checked in game yet): type `/flow plates`, a space and Tab, and Flow lists what can follow. Nameplates and unit frames have `config` there, the window to choose sizes and looks.
-- **One route over both continents** (26.53.154, not checked in game yet): a zeppelin, boat or hearthstone is travel that costs time, and nothing more. The route finishes the zone you're in, then goes to the one you can be done
-  with soonest, on either side of the sea, and the Flow Router shows the whole way in order. One setting, "Finish each zone before leaving it", where there were three.
+- **One route over both continents** (26.53.154, not checked in game yet): a zeppelin, boat or hearthstone is travel that costs time, and nothing more. The Flow Router shows the whole way in order.
+  One setting, "Finish each zone before leaving it" (off until you tick it), where there were three: the route finishes the zone you're in, then goes to the one you can be done with soonest, on either side of the sea.
 - **Nameplates that say what you want of a mob** (26.53.153, not checked in game yet): at the left who it is, the level as a plain number, the game's own dragon for an elite or silver star for a rare one and its raid mark; at the right (26.53.161) a small sign to kill, loot,
   talk to or use it, with your count and Flow's (o) when it's for the step you're on. A big size with the words in the bars, for all or for elites and bosses, and a thin line where Execute starts to work. Health as an amount, a percent, both or split (26.53.156), and casts that grow smoothly. `/flow frames` has every choice, with a sample of each look.
 - **Your quests by zone, or one plain list** (26.53.152, not checked in game yet): the tick By zone at the top of Flow Quest Log. On: each zone a block of its own shade, and a bracket round each continent. Off: one list
@@ -37,7 +37,7 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
   you're working on, the rest folded, and a quest that leads you to a new zone no longer starts that zone: tick it when you want to.
 - **Unit frames that look like the nameplates** (26.53.148, not checked in game yet; off until you tick them): you, your target, its target, your pet and your party in the same thin lines, with the same level and signs at the left and the same numbers.
   One window, `/flow frames`, has samples of both and every size, look and tick.
-- **Level, elite, rare and raid mark on Flow's nameplates** (26.53.147, not checked in game yet): at the left, the level in the game's own colours for how hard it is, a dragon for an elite, a star for a rare one, a skull for a boss.
+- **Level, elite, rare and raid mark on Flow's nameplates** (26.53.147; drawn in the game without an error, the signs not looked at yet): at the left, the level in the game's own colours for how hard it is, a dragon for an elite, a star for a rare one, a skull for a boss.
   Your target's picture there instead, round or moving, with its level in a small bubble at the corner (26.53.161) in a thin ring of the level's colour (26.53.164), its raid mark or the (o) on its upper edge (26.53.165), if you like. Flow's nameplates are on now unless you switch them off: "Use these nameplates" in `/flow frames`, or `/flow plates off`.
 - **Point at a quest, see all of it** (26.53.140, not checked in game yet): in the game's quest list, on its objective tracker and before you accept, Flow says where the quest starts, where each objective is or what it costs to buy, and who takes it, where and how far. Ctrl has the rest.
 - **A quest's things stay in the bank until you need them** (26.53.137, not checked in game yet): the step to take them out comes at the last bank on the way to the hand-in and says which quest and who takes it.

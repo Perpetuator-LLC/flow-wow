@@ -59,7 +59,7 @@ authors.curseforge.com, in the project's settings.
 2. The version is whatever `## Version:` in `Flow.toc` says now: YY.WW.patch (`26.51.4`), loosely, the
    year, the ISO week and a count within the week (CLAUDE.md, "Every change"). Don't renumber for a release.
 3. **Release notes:** [RELEASE-NOTES.md](RELEASE-NOTES.md) gets a section `## Since <the last release>`
-   (for this one `## Since 0.35.745`): a short summary for players, grouped by theme, saying what isn't
+   (the last was 26.53.169, 31 December 2026: the next is `## Since 26.53.169`): a short summary for players, grouped by theme, saying what isn't
    checked in game yet. The CHANGELOG keeps every version; the notes are what a player reads.
 4. `powershell -ExecutionPolicy Bypass -File tools\package.ps1` builds `dist\Flow-<version>.zip`.
 5. On GitHub, publish a release tagged `v<version>` with that zip, its description the section from step 3:

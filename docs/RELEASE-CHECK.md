@@ -1,8 +1,8 @@
 # Release check: what to try in game before the next release
 
-The last release on GitHub and CurseForge is **0.35.745** (5 December 2026). This list covers what
-changed after it, 0.35.746 to 26.51.4 (versions are YY.WW.patch from 26.51.1, which followed 0.35.1053):
-about 310 versions. Parts 00 to 0z are the latest landings, newest first. It is cut down to
+The last release on GitHub and CurseForge is **26.53.169** (31 December 2026); what changed in it is in
+[RELEASE-NOTES.md](RELEASE-NOTES.md). This list goes back further, to 0.35.746: a box stays until somebody has
+tried it in the game, released or not (versions are YY.WW.patch from 26.51.1, which followed 0.35.1053). Parts 00 to 0z are the latest landings, newest first. It is cut down to
 what one person can do in an evening: the risky things first (the secure buttons, the route's
 rules, saved data), then each new view once, then small fixes in groups. Every entry the
 changelog marks "not checked in game yet" is here, marked **(unchecked)**.
@@ -2032,15 +2032,15 @@ master. Parts 1 to 4 are the ones that must pass.
 - [ ] 72. `powershell -ExecutionPolicy Bypass -File tools\lint.ps1`. **See:** 0 warnings.
 - [ ] 73. `powershell -ExecutionPolicy Bypass -File tools\package.ps1`. **See:**
   `dist\Flow-<version>.zip` holding `Flow\` and `FlowPrices\`.
-- [ ] 74. `powershell -ExecutionPolicy Bypass -File tools\curseforge-upload.ps1 -Since 0.35.745 -DryRun`.
-  **See:** the changelog starts with the summary from [RELEASE-NOTES.md](RELEASE-NOTES.md) ("## Since 0.35.745",
+- [ ] 74. `powershell -ExecutionPolicy Bypass -File tools\curseforge-upload.ps1 -Since <the last release> -DryRun`.
+  **See:** the changelog starts with the summary from [RELEASE-NOTES.md](RELEASE-NOTES.md) ("## Since <the last release>",
   its first line the link to the issue forms), then "Every version in this release", newest first (the oldest
   are cut past 30,000 characters, with a link to the rest).
 - [ ] 75. **(the maintainer, on the site)** On CurseForge: paste [CURSEFORGE.md](CURSEFORGE.md) as the description
   and set the project's **Issues** link to `https://github.com/Perpetuator-LLC/flow-wow/issues/new/choose`
   ([PUBLISHING.md](PUBLISHING.md), "The project page"; not set as of 2026-12-13). **See:** the page and the
   CurseForge app show an Issues button that opens the bug and idea forms, and the ticket link first.
-- [ ] 76. Publish the release on GitHub (tag `v<version>`, the zip attached, the description the "Since 0.35.745"
+- [ ] 76. Publish the release on GitHub (tag `v<version>`, the zip attached, the description the "Since <the last release>"
   section of [RELEASE-NOTES.md](RELEASE-NOTES.md)). **See:** the CurseForge Action goes green and the file appears
   on CurseForge with the same summary on top.
 - [ ] 77. Open https://github.com/Perpetuator-LLC/flow-wow/issues/new/choose signed out and signed in. **See:** two

@@ -15,70 +15,86 @@ How to cut a release: docs/PUBLISHING.md.
 In game, `/flow feedback` makes the text to paste and `/flow report` adds Flow's version and its own checks (your name
 and realm are taken out).
 
-### Quests accepted for you *(new, not checked in game)*
-- **The quest that follows a hand-in is accepted at once.** Flow used to wait until your route had heard of it, and could give up
-  before that without a word. Now it looks at the quest on your screen itself, by the same rules.
-- **When Flow leaves a quest to you, the quest window says why**: "Left to you: 3 levels above yours (Flow takes up to 2 above)."
-  Point at the line for what changes it; where one tick or zone is enough, click it and the quest is taken.
+Three days of changes (26.53.59 to 26.53.169). **What has been tried:** all of it passes Flow's own tests, run whole in the game
+(3,688, none failed). That isn't the same as somebody playing with it: most of it nobody has looked at yet, and those
+headings say *(new, not checked in game)*. If something misbehaves, please open an issue.
 
-### Tidier bags *(new, not checked in game)*
-- **Your bags no longer hold stacks of cloth and the like for quests your route won't send you to**, because they're too high for your Quest levels
-  setting, low-level, or taken off your route. What your professions use stays, and so does what can't be had again.
+### Flow's own nameplates, on unless you say no *(new, partly checked)*
+- **Each enemy is a few thin lines**: its name, health, threat and, on your target, your combo points. A cast takes the name's line, with the
+  seconds left. Players and friends keep the game's nameplates.
+- **At the left who it is**: the level in the game's colours, a dragon for an elite, a star for a rare one, the raid mark. **At the right what
+  your quests want of it**: kill, loot, talk or use, with your count, and Flow's (o) when it's for the step you're on.
+- **Don't want them?** Untick "Use these nameplates" in `/flow frames`, or type `/flow plates off`: the game's own are back at once. They stay
+  off by themselves if you use another nameplate add-on, such as Plater. If one of Flow's goes wrong, that enemy shows the game's.
+- **`/flow frames` has every choice with a sample of it**: sizes, numbers, health as an amount or a percent, and your target's picture, still or moving (none to start with).
+- **Threat in a group**: the blue line is how much the tank has, the longest is the safest to hit. Yours is in front of it; where the blue ends, the enemy turns on you.
+- **Unit frames in the same look**, for you, your target, your pet and your party. Off until you tick them in the same window.
+- *Seen in the game so far: the nameplates come and go without an error, and the still picture is round. The signs, the moving picture, dungeons and the unit frames are still to be looked at.*
 
-### Fewer short stops *(new, not checked in game)*
-- **All of Flow's background work takes turns now**, with one small share of each frame between it. After a hand-in, a corpse or a
-  bag change a dozen small jobs used to land in the same moment and stop the game for a tenth of a second. What you click goes first.
-- **Opening a vendor or the world map no longer stops the game**: Flow Seller and your route on the map fill in a moment later.
-  Flow sells just what it did before, and never something it hasn't decided about.
-- The stop about 13 seconds after a login is gone: Flow's own checks are read in small pieces.
-- **Looking for upgrades in your bags, and for zones and quests for your level, goes in small pieces too.** These were the longest
-  stops left. A new upgrade is still named once, a moment after it lands in your bags.
+### Your route *(new, not checked in game)*
+- **One route over both continents.** A zeppelin, a boat or your hearthstone is travel that costs time, and nothing more. The Flow Router shows the whole way in order, each trip over in its place.
+- **"Finish each zone before leaving it"** is one tick where there were three (Flow menu, Order; off until you tick it, kept if you had "Finish the selected zones first" or
+  "Finish the area you're in first" on). The route then does one zone at a time, started quests before new ones, and says how many are left and what comes next.
+- **Flow Plan is your route now** (`/flow plan`): the same steps, gathered by place, each stop with why it's there. Move, skip, tick or undo, and the arrow follows at once.
+- **"Only this quest"**: right-click a quest or its step and it's your whole route, with what must be done first. If it can't go on, it says what it needs. "x back" brings your route back.
+- **Mobs that somebody has to call up**: get the things, hand them in, kill it, in that order, as with Mokk and his Gorilla Fangs. *(Checked with Mokk: the hand-in was read rightly and the kill counted.)*
+- **"Skip this step"** is one entry: until cleared, for 30 minutes or for 2 levels. It was "Hide this step" and "Later".
+- **It keeps its word more often**: a flight or zeppelin you've set off for stays, and so does the step you're walking to. Switching a mode on and off gives back the step you had.
+- **At a step the arrow says what to do**: "Talk to ..." or "Open the mailbox", where it said "You're here". It's a little smaller, and the animation at login is gone.
+- **"On your way" is a drawer** in the Flow Router: click its bar to fold it. A click on a row still puts it first.
 
-### Old ranks, and blocked action buttons *(new, not checked in game)*
-- **When an old rank of a spell goes off, Flow names the click that did it**: "Alt + Left button in Click Casting holds that rank",
-  and which of Flow's macros to bind there instead. It blamed its own button before, if you had pressed one just then.
-- **"Interface action failed because of an AddOn" as you change form in a fight** isn't fixed yet: the game blames Questie and
-  doesn't say what happened. Flow now writes down what it takes to find out the next time.
+### Your quests *(new, not checked in game)*
+- **The quest that follows a hand-in is accepted at once.** When Flow leaves a quest to you, the quest window says why ("3 levels above yours"), and a click changes it where one tick or zone is enough.
+- **Drop quests for now** (`/flow fornow`): what you can't do yet can leave your quest log. Flow remembers it and puts it back on your route when it's time. Nothing is dropped without your click.
+- **A quest that leads to a new zone no longer starts that zone.** Flow says what's there, and one click ticks it.
+- **Flow Quest Log opens on what you're working on**, by zone or as one list. Click a quest for its objectives, each with its step on your route. A search box finds any quest by anything in it.
+- **Point at a quest** in the game's own list, or before you accept: where it starts, where each objective is, and who takes it and how far away.
+- **Crates and Craftsman's Writs**: filled crates count, and a crate no longer takes the cloth your professions need. Writs are left to you, unless one is easy and on your way.
 
-### Your gold and your bags *(new, not checked in game)*
-- **What your bags would bring, beside your gold** on Flow Top Bar: a small "+2.4g", about what the things Flow would sell now
-  bring after the auction house's cut. What Flow keeps for you never counts. Point at it for the auction house's and the
-  vendor's part, this session, and what riding still needs; hold Ctrl for the dearest things; click it to sell. Right-click it
-  to turn the number off.
-- **One answer for what goes to the auction house**: things could sit in your bags marked for it that Flow Auctions wouldn't list
-  and Flow Seller wouldn't sell, such as pages left over from a quest. They go to a vendor now, and the tooltip says why.
+### Professions *(new, not checked in game)*
+- **Each craft has one aim**: "Use what I carry", "Keep pace with my level", "Push to the cap" or "Not now", with a tick to buy what's missing at the auction house. "Level it fast" is now "Push to the cap" with that tick. Have a look at yours once after the update.
+- **What your plan counts on is never sold**, and a recipe you have is never bought again.
+- **The bank first, then the cooking**: a step never tells you to make something whose materials are in your bank. One visit does for all your crafts.
+- **A vendor or the auction house, with the way counted**: no trip across a continent to save 2 silver.
+- **Fishing**: "Focus on Fishing" names the best water and why. Too low for where you are? Flow names the food or lure that gets you there.
+- **Make works from Cat, Bear or Travel Form**: the same click leaves the form first.
 
-### What you cast next *(new, not checked in game)*
-- **Press just before a cast ends and the game keeps it: now you see it.** The spell's small icon stands at the end of the thin cast
-  bar on your Flow button until it goes off, and says who a heal is for ("Regrowth: Ann").
-- **The cast bar turns blue when a press will be kept**, also at the end of the global cooldown after an instant spell. Too early, and
-  the icon shows in grey for a moment: press again. The game keeps one spell, the latest; no add-on can line up more or cast for you.
-- **"Queue a spell this early"** is among the suggested WoW settings if your game has it: a longer time is easier to hit, but you
-  decide earlier. Flow never changes it by itself. To turn the icon and the blue off, untick "Show what's queued to cast next".
+### Auction house, bank and bags *(new, not checked in game)*
+- **Neutral auction houses are told apart from your own side's**, the one by the Crossroads too: prices, the 15% cut and the dearer deposits. Tooltips and Flow Prices name the house.
+- **Point at a Post button** for what it brings, what you get after the cut, and the deposit.
+- **Your trading record is put right, once**, at your first login: sales and returned auctions that had been counted twice.
+- **Flow Prices**: Ctrl + scroll zooms in on the latest prices.
+- **Withdraw is your bank as a grid**: green comes out, grey stays, a click switches it.
+- **What you sell by hand is just that once**, and Flow says so. A choice that lasts says so too, with Undo.
+- **Tidier bags**: nothing is kept for quests your route won't send you to. With four slots free or fewer, a small amber x marks the stacks that cost least to throw away. Flow throws nothing away itself.
+- **Buy 32 of something in one click** at a vendor, and an item's tooltip says how you got it.
 
-### Fishing, and the map *(new, not checked in game)*
-- **Too low to fish where you are? Flow says how to do it now**: "7 points short: eat a Bristle Whisker Catfish (+8 for 15 min)
-  and fish here". First what's in your bags, a food or a lure, then a lure sold near you, else how many points are missing. The
-  fishing button offers the food before your first cast, and the Fishing step stays in this zone. Whether the game counts such
-  a bonus for a zone's water isn't known yet: Flow says so, and learns it from your catches.
-- **Point at something Flow knows no place for and the map is empty**, with one line that says why, in place of your usual route.
-  It's all back when you leave.
+### In a fight and in a dungeon *(new, not checked in game)*
+- **Your healthstone or potion comes first when you're low on health**, before any other advice, and sooner when you're alone with three or more on you.
+- **See what's cast next**: press just before a cast ends and the game keeps it. Its icon now stands by the cast bar on your button, and the bar turns blue when a press will be kept.
+- **Button 1 stays while there's something to fight**, and a missing buff keeps its button.
+- **Better advice for a cat in a group**, and "several on you" counts only the ones that are.
+- **In a dungeon** a small panel says how many bosses are beaten, what's still yours to do and who's next.
+- **Flow Look**: the eye on the Flow Tracker's title bar has its key find every mob your steps here want, the nearest first. One too far away is said on the screen, with a mark over its head if the game allows it.
+- **Flow Meters can count dispels.**
 
-### Flow Look *(new, not checked in game)*
-- **Everything around you with one click**: the eye on the Flow Tracker's title bar has Flow Look's key find every mob to kill
-  or loot for the steps it shows where you are, the nearest first. Click it again and they're all off.
-- **Every mob that counts for a step**, not only the first four: click its eye and all eleven kinds of Bloodscalp that drop the
-  necklaces are watched. The key looks for the nearest and quickest by name and for the others by the word they share. A mob that
-  shares the word but doesn't count is never tagged that way. The step's words name the quickest for you first.
-- **"Panther: too far"**: when the key finds a mob your spell can't reach, it says so large on the screen, with a sound, once a mob.
-- **A mark over its head**, the orange circle, so you see where it stands. Pick another mark or none by right-clicking Flow
-  Look's button. In a group Flow leaves the marks alone unless you tick it. Whether the game lets Flow's macro mark a mob isn't
-  known yet.
+### Smoother *(new, not checked in game)*
+- **All of Flow's background work takes turns**, with one small share of each frame between it: fewer short stops after a hand-in, a corpse or a bag change, at a vendor, on the map and after a login.
+- **Flow does far less while nothing is going on**, and less in a fight.
 
-### Shorter tooltips *(new, not checked in game)*
-- **No more "Crystal in the Mountains" on every mob**: Questie names a quest on each mob that can drop the item it starts from, even
-  when hardly any ever does. With "Questie: ! at every mob that drops a quest item" off, those lines are gone. Drops worth killing
-  for, your own quests, quest givers and the item itself keep theirs. Turn the setting on and they're all back.
+### Spells, commands and the rest *(new, not checked in game)*
+- **Still casting an old rank?** Flow Improvements names the click, button or macro. A tab on your spellbook opens the game's Click Casting with Flow's macros beside it.
+- **Tab finishes every word of a `/flow` command** and lists what can follow.
+- **Flow Top Bar** can show your professions, and has what your bags would bring beside your gold.
+- **Flow Copy** says when your text is copied.
+- **More vendors, trainers, inns and banks are found**: Flow had stopped reading the quest data part of the way through.
+
+### Action buttons blocked in a fight, with Questie
+- "Interface action failed because of an AddOn" as you change form came from Questie's hint "The Journey has been rebuilt!", left open and out of sight. *(Checked.)* Out of a fight type `/questie journey`, close that window, then `/reload`.
+  Flow no longer hides a button with such a hint on it, and tells you once if it happens.
+
+- Every feature, with where to click and the version it came in: [docs/FEATURES.md](https://github.com/Perpetuator-LLC/flow-wow/blob/main/docs/FEATURES.md).
+  Every version's own notes: [CHANGELOG.md](https://github.com/Perpetuator-LLC/flow-wow/blob/main/CHANGELOG.md).
 
 ## Since 26.52.110
 
