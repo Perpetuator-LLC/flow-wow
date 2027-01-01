@@ -253,6 +253,7 @@ local function questGoals(db, q, goals, opts)
                     ns.quests.IsEscortQuest and ns.quests.IsEscortQuest(quest) or false)
                 if g.blockedBy and #(g.points or {}) > 0 then g.blockedBy, g.blockedShort = nil, nil end
             end
+            pcall(ns.startedLog.DecorateFailed, g, q.id)   -- (26.53.232: why, for any quest that starts at once)
             goals[#goals + 1] = g
         end
         return
@@ -1779,6 +1780,12 @@ do
         ok, err = pcall(ns.startedQuest.Apply, goals, from, quest)
         if not ok and opts.unplaced then
             opts.unplaced[#opts.unplaced + 1] = { id = q.id, title = q.title, why = "what to use on whom couldn't be read: " .. tostring(err) }
+        end
+        -- (26.53.232) And whom to keep alive, in a quest where attackers come for them (DefendQuest.lua).
+        ok, err = pcall(ns.defendQuest.Apply, goals, from, quest, q, { get = function(kind, id) return call(db, kind, id) end,
+            points = function(tables) return (pointsFrom(tables)) end })
+        if not ok and opts.unplaced then
+            opts.unplaced[#opts.unplaced + 1] = { id = q.id, title = q.title, why = "whom to protect couldn't be read: " .. tostring(err) }
         end
     end
 end

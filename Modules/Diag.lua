@@ -343,6 +343,7 @@ function D:Snapshot(reason, spread)
         { "areas pointed at", function() if ns.areaTip then for _, l in ipairs(ns.areaTip.DiagLines()) do print(l) end end end },   -- (AreaTip.lua)
         { "overlap", function() if c.overlap then c.overlap("") end end },
         { "escorts and givers", function() if c.escorts then c.escorts("") end end },   -- (0.35.860: Escorts.lua, WhoGives.lua)
+        { "started quests", function() for _, l in ipairs(ns.startedLog.Lines()) do print(l) end end },   -- (26.53.232: StartedLog.lua: waves, uses of its thing, why it failed)
         { "transit", function() if c.transit then c.transit("") end end },
         { "drops seen", function() if ns.dropLog then for _, l in ipairs(ns.dropLog.Lines()) do print(l) end end end },   -- (0.35.646: DropLog.lua)
         { "skinning", function() if ns.skinLog then for _, l in ipairs(ns.skinLog.Lines()) do print(l) end end end },   -- (SkinLog.lua)

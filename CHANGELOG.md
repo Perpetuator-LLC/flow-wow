@@ -1,5 +1,17 @@
 # Changelog
 
+## 26.53.232
+
+Not checked in game yet:
+
+- **A quest where you keep someone alive through waves of attackers says what to do, in order.** "Use the cannon (Defend Shakes O'Breen)" is now "Keep Shakes O'Breen alive: use the cannon as the attackers come, and kill any that get through". Without a thing to use: "kill the attackers as they come". It works for every quest that has you protect or defend somebody, in English.
+- **The arrow goes where you're needed.** It's at the cannon until you've used it, and at the one you protect as soon as they're attacked. It stayed at the cannon while the naga killed him.
+- **Before you accept**, the line on the quest's page says what will be asked, how far the cannon is and which way, and the waves Flow has seen before: "two waves, 3 then 4, level 41, the first after 34 seconds".
+- **While it runs**, the step's row in the Flow Tracker ends with their health, where the game lets Flow read it, and with which wave it is from the second on.
+- **When it fails, the step to take it again says why**, if Flow saw it: "Shakes O'Breen died in the second wave; Flow saw none of the 7 attackers die".
+- **Flow keeps the last two tries of any quest that starts as you accept it:** the waves, each use of its thing, who died and how it ended ("started quests" in the diagnostics). `/flow places share` passes on the waves and how soon the thing worked again, as numbers and names only.
+- **Your buttons come up when the one you protect is attacked**, with nothing targeted and no fight of your own; they were hidden just then. Three or more attackers on your side's people count as "Several enemies" for which spells come first.
+
 ## 26.53.231
 
 Nothing changes for you in the game:

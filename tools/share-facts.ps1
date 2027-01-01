@@ -91,7 +91,35 @@ function Test-Coord([string]$s) {
     return [math]::Round($v, 4)
 }
 
-$inSpells = @{}; $inLacks = @{}; $inSpots = @{}; $inFirst = @{}; $inOffers = @{}; $inRep = @{}; $inNone = @{}; $inGivers = @{}; $inFoes = @{}; $inLevels = @{}; $inXp = @{}; $inTalent = @{}; $inProf = @{}; $inWalk = @{}; $inLead = @{}; $inPick = @{}; $inSells = @{}; $inStart = @{}; $bad = 0
+# A U line: U|quest|first|3,4|41|lo|hi|attacker|thing|again (0 or empty: not known). $null when it isn't right.
+function Read-Waves($f) {
+    $v = @{}
+    foreach ($p in @(@('quest', 1, 1, 9999999), @('first', 2, 0, 3600), @('lo', 5, 0, 90), @('hi', 6, 0, 90), @('again', 9, 0, 3600))) {
+        $x = 0
+        if (-not [int]::TryParse($f[$p[1]], [ref]$x) -or $x -lt $p[2] -or $x -gt $p[3]) { return $null }
+        $v[$p[0]] = $x
+    }
+    if ($f[3] -notmatch '^(\d{1,3}(,\d{1,3}){0,9})?$' -or $f[4] -notmatch '^(\d{1,4}(,\d{1,4}){0,9})?$' -or $v.lo -gt $v.hi) { return $null }
+    if (($f[7] -ne '' -and -not (Test-Name $f[7])) -or ($f[8] -ne '' -and -not (Test-Name $f[8])) -or ($f[3] -eq '' -and $v.again -eq 0)) { return $null }
+    $v.n = @($f[3] -split ',' | Where-Object { $_ } | ForEach-Object { [int]$_ })
+    $v.gaps = @($f[4] -split ',' | Where-Object { $_ } | ForEach-Object { [int]$_ })
+    $v.foe = $f[7]; $v.thing = $f[8]
+    return $v
+}
+# Two of one quest as one: the most seen in each wave, the soonest it came (as SL.Merge in StartedLog.lua).
+function Merge-Waves($into, $e) {
+    foreach ($k in 'first', 'lo', 'again') { if ($e[$k] -gt 0 -and ($into[$k] -eq 0 -or $e[$k] -lt $into[$k])) { $into[$k] = $e[$k] } }
+    if ($e.hi -gt $into.hi) { $into.hi = $e.hi }
+    foreach ($k in 'foe', 'thing') { if (-not $into[$k]) { $into[$k] = $e[$k] } }
+    $n = @($into.n); for ($i = 0; $i -lt $e.n.Count; $i++) { if ($i -ge $n.Count) { $n += $e.n[$i] } elseif ($e.n[$i] -gt $n[$i]) { $n[$i] = $e.n[$i] } }
+    $g = @($into.gaps); for ($i = 0; $i -lt $e.gaps.Count; $i++) { if ($i -ge $g.Count) { $g += $e.gaps[$i] } elseif ($e.gaps[$i] -lt $g[$i]) { $g[$i] = $e.gaps[$i] } }
+    $into.n = $n; $into.gaps = $g
+}
+function Format-Waves($w) {
+    return 'U|{0}|{1}|{2}|{3}|{4}|{5}|{6}|{7}|{8}' -f $w.quest, $w.first, ($w.n -join ','), ($w.gaps -join ','), $w.lo, $w.hi, $w.foe, $w.thing, $w.again
+}
+
+$inSpells = @{}; $inLacks = @{}; $inSpots = @{}; $inFirst = @{}; $inOffers = @{}; $inRep = @{}; $inNone = @{}; $inGivers = @{}; $inFoes = @{}; $inLevels = @{}; $inXp = @{}; $inTalent = @{}; $inProf = @{}; $inWalk = @{}; $inLead = @{}; $inPick = @{}; $inSells = @{}; $inStart = @{}; $inWaves = @{}; $bad = 0
 foreach ($l in $lines) {
     $f = $l -split '\|'
     if ($f[0] -eq 'T' -and $f.Count -eq 3) {
@@ -169,6 +197,12 @@ foreach ($l in $lines) {
         $quest = 0
         if (-not [int]::TryParse($f[1], [ref]$quest) -or $quest -le 0) { $bad++; continue }
         $inStart["$quest"] = $quest
+    } elseif ($f[0] -eq 'U' -and $f.Count -eq 10) {
+        # The attackers' waves of a quest that starts at once, and how soon its thing could be used again (Flow 26.53.232, StartedLog.lua).
+        $w = Read-Waves $f
+        if ($null -eq $w) { $bad++; continue }
+        $key = "$($w.quest)"
+        if ($inWaves.ContainsKey($key)) { Merge-Waves $inWaves[$key] $w } else { $inWaves[$key] = $w }
     } elseif ($f[0] -eq 'V' -and $f.Count -eq 9) {
         # Who sells a recipe, or something a guide of Flow's buys (Flow 26.53.11, Crafting/Sellers.lua).
         $item = 0; $npc = 0; $map = 0; $price = 0
@@ -225,7 +259,7 @@ foreach ($l in $lines) {
 }
 
 # --- What Flow already ships --------------------------------------------------
-$spells = @{}; $lacks = @{}; $spots = @{}; $first = @{}; $offers = @{}; $rep = @{}; $none = @{}; $givers = @{}; $foes = @{}; $levels = @{}; $xp = @{}; $talent = @{}; $prof = @{}; $walk = @{}; $lead = @{}; $pick = @{}; $sells = @{}; $start = @{}
+$spells = @{}; $lacks = @{}; $spots = @{}; $first = @{}; $offers = @{}; $rep = @{}; $none = @{}; $givers = @{}; $foes = @{}; $levels = @{}; $xp = @{}; $talent = @{}; $prof = @{}; $walk = @{}; $lead = @{}; $pick = @{}; $sells = @{}; $start = @{}; $waves = @{}
 if (Test-Path $Out) {
     foreach ($l in (Get-Content $Out -Encoding UTF8)) {
         $m = [regex]::Match($l, '^\s*-- T\|([A-Z]+)\|([^|]+?)\s*$')
@@ -263,6 +297,13 @@ if (Test-Path $Out) {
         }
         $m = [regex]::Match($l, '^\s*-- E\|(\d+)\s*$')
         if ($m.Success) { $start[$m.Groups[1].Value] = [int]$m.Groups[1].Value; continue }
+        $m = [regex]::Match($l, '^\s*-- (U\|.*?)\s*$')
+        if ($m.Success) {
+            $u = $m.Groups[1].Value -split '\|'
+            $w = $(if ($u.Count -eq 10) { Read-Waves $u } else { $null })
+            if ($null -ne $w) { $waves["$($w.quest)"] = $w }
+            continue
+        }
         $m = [regex]::Match($l, '^\s*-- V\|(\d+)\|(\d+)\|(\d+)\|([\d.]+)\|([\d.]+)\|(\d+)\|([AH]*)\|(.+?)\s*$')
         if ($m.Success) {
             $sells[$m.Groups[1].Value + '|' + $m.Groups[2].Value] = @{ item = [int]$m.Groups[1].Value; npc = [int]$m.Groups[2].Value
@@ -407,6 +448,12 @@ foreach ($key in $inFoes.Keys) {
 }
 foreach ($key in $inLead.Keys) { if (-not $lead.ContainsKey($key)) { $lead[$key] = $inLead[$key]; $added++ } }
 foreach ($key in $inStart.Keys) { if (-not $start.ContainsKey($key)) { $start[$key] = $inStart[$key]; $added++ } }
+foreach ($key in $inWaves.Keys) {
+    if (-not $waves.ContainsKey($key)) { $waves[$key] = $inWaves[$key]; $added++; continue }
+    $before = Format-Waves $waves[$key]
+    Merge-Waves $waves[$key] $inWaves[$key]
+    if ((Format-Waves $waves[$key]) -ne $before) { $added++ }
+}
 # A seller: added, or the latest price, and both sides once each has bought there.
 foreach ($key in $inSells.Keys) {
     $n = $inSells[$key]
@@ -500,6 +547,8 @@ $leadKeys = @($lead.Keys | Sort-Object { [int](($_ -split '\|')[0]) }, { [int]((
 foreach ($key in $leadKeys) { [void]$sb.AppendLine("-- B|$key") }
 $startKeys = @($start.Values | Sort-Object)
 foreach ($quest in $startKeys) { [void]$sb.AppendLine("-- E|$quest") }
+$waveKeys = @($waves.Values | ForEach-Object { $_.quest } | Sort-Object)
+foreach ($quest in $waveKeys) { [void]$sb.AppendLine("-- $(Format-Waves $waves["$quest"])") }
 $pickKeys = @($pick.Keys | Sort-Object { [int](($_ -split '\|')[0]) }, { [int](($_ -split '\|')[1]) }, { ($_ -split '\|')[2] })
 foreach ($key in $pickKeys) { $e = $pick[$key]; [void]$sb.AppendLine(('-- I|{0}|{1}|{2}|{3}|{4}' -f $e.quest, $e.index, $e.area, $e.boss, $e.name)) }
 $sellKeys = @($sells.Keys | Sort-Object { [int](($_ -split '\|')[0]) }, { [int](($_ -split '\|')[1]) })
@@ -612,6 +661,15 @@ foreach ($quest in @($lead.Values | ForEach-Object { $_.quest } | Sort-Object -U
 [void]$sb.AppendLine('    },')
 [void]$sb.AppendLine('    startsNow = {')
 foreach ($quest in $startKeys) { [void]$sb.AppendLine("        [$quest] = true,") }
+[void]$sb.AppendLine('    },')
+[void]$sb.AppendLine('    started = {')
+foreach ($quest in $waveKeys) {
+    $w = $waves["$quest"]
+    $more = ''
+    foreach ($k in 'first', 'lo', 'hi', 'again') { if ($w[$k] -gt 0) { $more += ", $k = $($w[$k])" } }
+    foreach ($k in 'foe', 'thing') { if ($w[$k]) { $more += ", $k = `"$($w[$k])`"" } }
+    [void]$sb.AppendLine(('        [{0}] = {{ n = {{ {1} }}, gaps = {{ {2} }}{3} }},' -f $quest, ($w.n -join ', '), ($w.gaps -join ', '), $more))
+}
 [void]$sb.AppendLine('    },')
 [void]$sb.AppendLine('    pickups = {')
 foreach ($quest in @($pick.Values | ForEach-Object { $_.quest } | Sort-Object -Unique)) {
