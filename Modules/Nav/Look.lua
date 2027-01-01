@@ -915,11 +915,10 @@ end
 -- (0.35.749) Every call of L.Apply goes through here: an error used to vanish in a pcall, and the button
 -- kept doing what it did before without a word. Now it's kept for the diagnostics and Flow's problems.
 function L.SafeApply()
-    local ok, err = pcall(L.Apply)
-    if not ok then
+    local ok, err = ns.fallBack.Run("Flow Look", L.Apply)
+    if err and not ok then
         L.applyError = tostring(err)
         ns:Log("look", "setting the button: " .. L.applyError)
-        if ns.problems and ns.problems.Note then pcall(ns.problems.Note, "look", "Flow Look", "setting its button failed (see the diagnostics)") end
     end
     return ok
 end
@@ -982,7 +981,12 @@ end
 ns:On("PLAYER_ENTERING_WORLD", function() if C_Timer and C_Timer.After and not ns.firstUp.loading then C_Timer.After(1, function() L.Ask() end) end end)
 -- Binds the keys (L.KeyPlan) on the button b, when what they should do changed. game: the game's binding functions
 -- { clear, macro, click } (the tests pass their own). -> true when it bound anything anew
-local keys = ns.binds.Owner("Flow Look", { state = function() return btn and btn.key end, back = function(was) if btn then btn.key = was end end })
+local keys = ns.binds.Owner("Flow Look", { state = function() return btn and btn.key end, back = function(was) if btn then btn.key = was end end, feature = "Flow Look" })
+-- (26.53.171) As the buttons' (Cast.lua): its key is yours again.
+ns:Register("fallBack", "Flow Look", {
+    words = "Flow Look had an error, so its key does what it did before Flow. /reload tries Flow's again.",
+    back = { { "your own key", function() ns.binds.LetGo("Flow Look") end } },
+})
 local GAME = {
     clear = function() ns.binds.Clear(keys) end,
     macro = function(_, key) ns.binds.Macro(keys, true, key, L.MACRO) end,

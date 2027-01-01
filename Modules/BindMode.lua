@@ -317,7 +317,7 @@ local function open(keepBox)
         capture:SetAllPoints()
         capture:SetFrameStrata("FULLSCREEN")
         capture:EnableMouse(false)
-        ns.ui.CatchKeys(capture, { onKey = onKey, onAside = function(aside)
+        ns.ui.CatchKeys(capture, { onKey = onKey, letGo = function() B:Stop("closed; nothing changed") end, onAside = function(aside)
             panel.help:SetText(aside and ("|cffffd200" .. B.TYPING .. "|r") or HELP)
         end })
     end

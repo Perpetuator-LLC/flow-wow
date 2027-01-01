@@ -14,6 +14,8 @@
 --     state = fn() -> up to three values,   -- what the file remembers of what it bound
 --     back = fn(those values),              -- (after a test: remembered again)
 --     remake = fn(),                        -- (after a test that changed them: set up again from your settings)
+--     feature = "button 2",                 -- (26.53.171) what of Flow's they belong to: when that has fallen back (FallBack.lua)
+--                                           -- they're yours again (B.LetGo), and nothing binds them until a /reload
 --   })
 --   ns.binds.Clear(keys); ns.binds.Click(keys, true, "SHIFT-F", "FlowButton4", "careshift"); ns.binds.Command(...); ns.binds.Macro(...)
 --
@@ -46,6 +48,7 @@ local function bind(o, key, e)
     else SetOverrideBinding(o.frame, e[2], key, e[4]) end
 end
 local function add(o, key, e)
+    if o.feature and ns.fallBack.IsDown(o.feature) then return end
     B.changes = B.changes + 1
     if o.taken then
         local list = {}
@@ -59,6 +62,13 @@ end
 function B.Click(o, priority, key, button, click) add(o, key, { "CLICK " .. button .. ":" .. click, priority, "click", button, click }) end
 function B.Command(o, priority, key, command) add(o, key, { command, priority, "command", command }) end
 function B.Macro(o, priority, key, name) add(o, key, { "MACRO " .. name, priority, "macro", name }) end
+
+-- (26.53.171) Every key of this feature does what it did before Flow: your own binding, or the game's. Out of a fight only; a
+-- `back` step without `fight` is.
+function B.LetGo(feature)
+    for _, o in ipairs(B.owners) do if o.feature == feature then B.Clear(o) end end
+    ns.emptyPress.BindRest()   -- (nor is a modifier with one of them held back any more)
+end
 
 -------------------------------------------------------------------------------
 -- As it was before a self-test

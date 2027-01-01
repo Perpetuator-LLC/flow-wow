@@ -45,7 +45,7 @@ local function settle(frame, c)
     local aside = c.on and not has or false
     if c.aside ~= aside then
         c.aside = aside
-        if c.opts.onAside then c.opts.onAside(aside) end
+        if c.opts.onAside then ns.fallBack.Try("keys", c.opts.onAside, aside) end
     end
 end
 -- Who has the keyboard now? Flow's boxes say so themselves as they're entered (TextBox.lua); the game says nothing about
@@ -64,6 +64,19 @@ end
 --   onKey(key)       a key was pressed, and it isn't a text box's
 --   onAside(aside)   it lets go of the keyboard for a text box (true), or has it again (false)
 --   whileShown       it waits for as long as the frame is on the screen
+--   letGo()          closes what it belongs to, after an error (nil: the frame, if it waits while shown)
+-- (26.53.171) An error in onKey, Escape's included, left the whole keyboard caught: no walking, no chat, no way out but the
+-- mouse. Now it's let go of first of all, then the window closes; it can be opened again at once.
+ns:Register("fallBack", "keys", { name = "A window that waits for a key" })
+U.BROKE = "A window of Flow's had an error while it waited for a key, so it closed and your keys are yours again."
+function U.Broke(frame, err)
+    local c, FB = U.catchers[frame], ns.fallBack
+    c.on, c.has = false, false
+    FB.Try("keys", frame.EnableKeyboard, frame, false)
+    FB.Note("keys", err)
+    if c.opts.letGo then FB.Try("keys", c.opts.letGo) elseif c.opts.whileShown then FB.Try("keys", frame.Hide, frame) end
+    FB.Tell("keys", U.BROKE)
+end
 function U.CatchKeys(frame, opts)
     local c = { opts = opts, on = false }
     U.catchers[frame] = c
@@ -71,7 +84,8 @@ function U.CatchKeys(frame, opts)
     if frame.SetPropagateKeyboardInput and not InCombatLockdown() then frame:SetPropagateKeyboardInput(false) end
     frame:SetScript("OnKeyDown", function(_, key)
         if U.Typing() then U.LookKeys() return end   -- (a box was entered this very moment)
-        opts.onKey(key)
+        local ok, err = ns.perf.Guard(opts.onKey, key)
+        if not ok then U.Broke(frame, err) end
     end)
     settle(frame, c)   -- (setting the script gave it the keyboard)
     if opts.whileShown then

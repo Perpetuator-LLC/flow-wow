@@ -63,7 +63,23 @@ local function db()
     return ns.db.screen
 end
 -- Shown only when you turned it on.
-function IB.Shown() return saved().infoBar == true end
+function IB.Shown() return saved().infoBar == true and not ns.fallBack.IsDown("top bar") end
+-- (26.53.171) What the bar stands in for: the XP bars, the bag buttons, the minimap and the add-ons' buttons on it. An error
+-- here was swallowed, and left them out of sight with nothing in their place.
+ns:Register("fallBack", "top bar", {
+    words = "Flow Top Bar had an error, so the game's own minimap, bags and bars are back. /reload tries Flow's again.",
+    stands = function() return saved().infoBar == true end,
+    soon = 600,   -- (some of it is drawn only as you gain XP)
+    back = {
+        { "the minimap in sight", function() ns.fade.Give("infoBarMiniPop") end, fight = true },
+        { "the minimap's place", function() IB.PopMove(false) end },
+        { "the bag buttons", function() ns.fade.Give("infoBarBags") end, fight = true },
+        { "the XP and reputation bars", function() ns.fade.Give("infoBarXP") end, fight = true },
+        { "the add-ons' buttons", function() ns.fade.Give("infoBarAddonButtons") end, fight = true },
+        { "what the bar moved down", function() IB.ApplyPush() end },
+        { "the bar put away", function() IB.PutAway() end, fight = true },
+    },
+})
 
 -- What the game hides is unknown (nil), and so is anything that isn't a plain number or word.
 local function finite(n) return type(n) == "number" and n == n and n ~= math.huge and n ~= -math.huge end
@@ -1281,7 +1297,7 @@ local function startTicker()
         if def and (def.timed or def.ask) then need = true end
     end
     if not need then stopTicker() return end
-    if not ticker then ticker = ns.perf.NewTicker(IB.TICK, function() pcall(IB.Tick, GetTime()) end) end
+    if not ticker then ticker = ns.perf.NewTicker(IB.TICK, function() ns.fallBack.Run("top bar", IB.Tick, GetTime()) end) end
 end
 -- (Tests) is the one-second timer running?
 function IB.Ticking() return ticker ~= nil end
@@ -1549,7 +1565,7 @@ local function build()
     end)
 
     -- Each chosen item on its own events (registered in IB.Refresh, none while hidden).
-    bar:SetScript("OnEvent", function(_, event)
+    local function heard(event)
         local hit = {}
         for _, id in ipairs(ids) do
             local def = item(id)
@@ -1562,7 +1578,8 @@ local function build()
             end
         end
         renderIfChanged(hit)
-    end)
+    end
+    bar:SetScript("OnEvent", function(_, event) ns.fallBack.Run("top bar", heard, event) end)
     return bar
 end
 -- Placed again, and laid out again only when the room changed (the buffs grew, the minimap moved, the scale).
@@ -1776,7 +1793,7 @@ local function buildProgress()
     p:SetScript("OnEnter", function(self) pcall(progTip, self) end)
     p:SetScript("OnLeave", function() GameTooltip:Hide() end)
     p:SetScript("OnMouseUp", function(_, button) if button == "RightButton" then IB.OpenBarMenu() end end)
-    p:SetScript("OnEvent", function() pcall(IB.DrawProgress) end)
+    p:SetScript("OnEvent", function() ns.fallBack.Run("top bar", IB.DrawProgress) end)
     bar.prog = p
     return p
 end
@@ -1852,14 +1869,18 @@ function IB.SetHideBars(on)
     applyFade()
 end
 
+function IB.PutAway()
+    stopTicker()
+    if bar then
+        bar:UnregisterAllEvents()
+        bar:Hide()
+        if bar.prog then bar.prog:UnregisterAllEvents() end
+    end
+end
 -- Everything follows the saved choices: shown or not, which items, the look.
 function IB.Refresh()
     if not IB.Shown() then
-        stopTicker()
-        if bar then
-            bar:UnregisterAllEvents()
-            bar:Hide()
-        end
+        IB.PutAway()
         values, ids, shownText = {}, {}, {}
         pcall(IB.DrawProgress)
         IB.ApplyPush()   -- (puts back what the push moved; nothing at all when it moved nothing)
@@ -1890,7 +1911,7 @@ function IB.Refresh()
     render()
     bar:Show()
     pcall(noteCovering)
-    pcall(IB.DrawProgress)
+    ns.fallBack.Run("top bar", IB.DrawProgress)
     startTicker()
     IB.ApplyPush()
     applyFade()
@@ -2858,7 +2879,7 @@ durMenu[#durMenu + 1] = function()
         refresh = function(it) it.checked = not R:On() end, func = function() R.SetWarn(false) end }
 end
 addMenu("durability", durMenu)
-ns:On("PLAYER_LOGIN", function() pcall(IB.Refresh) end)
+ns:On("PLAYER_LOGIN", function() ns.fallBack.Must("top bar", IB.Refresh) end)
 
 -------------------------------------------------------------------------------
 -- Flow Settings: two ticks, both off until you tick them. Everything else (which

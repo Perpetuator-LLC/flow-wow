@@ -261,7 +261,7 @@ local function build()
     f.timer:SetStatusBarColor(o[1], o[2], o[3])
     f.timer:SetMinMaxValues(0, SHOW)
 
-    ns.ui.CatchKeys(f, { onKey = function(key)
+    ns.ui.CatchKeys(f, { letGo = function() NS:Close() end, onKey = function(key)
         if f.mode ~= "capture" then return end
         if key == "ESCAPE" then
             ns.ui.Catch(f, false); setMode("choose"); setStatus("Cancelled: no key changed.")

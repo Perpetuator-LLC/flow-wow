@@ -100,14 +100,17 @@ function F.New(world)
 
     -- A call on one of the game's frames. It may refuse: counted, with its words, never dropped.
     local function call(rec, fr, method, ...)
-        local fn = native(fr, method)
-        if type(fn) ~= "function" then return false end
-        local ok, a = pcall(fn, fr, ...)
+        local there, fn = pcall(native, fr, method)
+        if there and type(fn) ~= "function" then return false end
+        local ok, a = there, fn
+        if there then ok, a = pcall(fn, fr, ...) end
         if not ok then
             rec.failed = rec.failed or {}
             local e = rec.failed[method] or { n = 0 }
             e.n, e.err = e.n + 1, tostring(a)
             rec.failed[method] = e
+            -- (One that can't even be asked for its method is an error, not a refusal: told of once, as it's looked at every second.)
+            if not there and e.n == 1 and world.slip then world.slip(a) end
             return false
         end
         return true, a
@@ -195,6 +198,11 @@ function F.New(world)
     local function given(name, fr, a)
         local rec = changed[name]
         if own or not rec or rec.frame ~= fr then return end
+        if rec.given then                  -- (given back: what the game does with it counts)
+            a = safe(a)
+            if finite(a) and not rec.mixin then rec.alpha = a end
+            return
+        end
         if rec.mixin then
             -- A SetAlpha of the frame's own: what it was given is not the frame's alpha. Only what it did to that counts.
             a = read(rec, fr, "GetAlpha")
@@ -226,11 +234,12 @@ function F.New(world)
         away(rec)
         mouseOff(rec, fr)
     end
+    local function partsBack(rec) for c in pairs(rec.loose) do call(rec, c, "SetIgnoreParentAlpha", true) end end
     local function restore(name)
         local rec = changed[name]
         setAlpha(rec, rec.alpha)
         mouseBack(rec)
-        for c in pairs(rec.loose) do call(rec, c, "SetIgnoreParentAlpha", true) end
+        partsBack(rec)
         changed[name] = nil
     end
 
@@ -243,6 +252,14 @@ function F.New(world)
             fr = up
         end
         return false
+    end
+
+    -- One frame's work. An error is told of (world.slip), and costs the others nothing.
+    local function one(fn, ...)
+        local ok, err = pcall(fn, ...)
+        if not ok then
+            if world.slip then world.slip(err) else error(err, 0) end
+        end
     end
 
     -- Everything as asked now. Out of a fight only (else it waits). deep: the parts too.
@@ -265,7 +282,7 @@ function F.New(world)
             end
             local frames = {}
             for n in pairs(names) do frames[#frames + 1] = changed[n] and changed[n].frame or frameOf(n) end
-            held = world.held(stays, frames, deep)
+            one(function() held = world.held(stays, frames, deep) end)   -- (an error there: no tip is known of, and the frames go on)
         end
         K.spared = {}
         for n in pairs(names) do
@@ -274,11 +291,13 @@ function F.New(world)
             local stands = changed[n] and changed[n].frame or fr
             if want and held and stands and held[stands] then want, K.spared[n] = false, true end
             local step = F.Step(want, changed[n] ~= nil)
-            if step == "restore" then restore(n) elseif step == "fade" and fr then fade(n, fr) end
+            -- (26.53.171) Each by itself: one that errors doesn't leave the frames after it out of sight.
+            if step == "restore" then one(restore, n) elseif step == "fade" and fr then one(fade, n, fr)
+            elseif want and changed[n] and changed[n].given then changed[n].given = nil; away(changed[n]) end
         end
         local roots, skip = {}, {}
         for _, rec in pairs(changed) do roots[rec.frame] = true; skip[rec.frame] = true end
-        for n in pairs(keeps) do
+        for n in pairs(keeps) do one(function()
             local fr = kept[n] and kept[n].frame or frameOf(n)
             local want = fr ~= nil and fr.SetIgnoreParentAlpha ~= nil and F.Wanted(askers, n, "keep") and not changed[n] and inside(fr, roots)
             if want and not kept[n] then
@@ -290,11 +309,11 @@ function F.New(world)
                 call(kept[n], fr, "SetIgnoreParentAlpha", kept[n].was)
                 kept[n] = nil
             end
-        end
+        end) end
         for _, rec in pairs(kept) do skip[rec.frame] = true end
         for n, rec in pairs(changed) do
-            if deep then mouseOff(rec, rec.frame) end
-            if deep and F.Wanted(askers, n, "deep") then parts(rec, rec.frame, skip, 1) end
+            if deep then one(mouseOff, rec, rec.frame) end
+            if deep and F.Wanted(askers, n, "deep") then one(parts, rec, rec.frame, skip, 1) end
         end
         -- An asker that wants nothing faded any more is forgotten.
         for k, a in pairs(askers) do if not a.on then askers[k] = nil end end
@@ -310,6 +329,40 @@ function F.New(world)
         return K.Apply(true)
     end
 
+    -- In sight now, whatever nobody asks away any more, with its parts. One that sits in a frame that stays away (your pet's in
+    -- yours) is let show by itself: its own alpha alone would leave it as unseen as the frame round it.
+    local function sight()
+        local roots = {}
+        for n, rec in pairs(changed) do if F.Wanted(askers, n) then roots[rec.frame] = true end end
+        for n, rec in pairs(changed) do
+            if not F.Wanted(askers, n) then
+                rec.given = true
+                setAlpha(rec, rec.alpha)
+                one(partsBack, rec)
+                if not kept[n] and inside(rec.frame, roots) then
+                    kept[n] = { frame = rec.frame, was = read(rec, rec.frame, "IsIgnoringParentAlpha") == true }
+                    call(kept[n], rec.frame, "SetIgnoreParentAlpha", true)
+                end
+            end
+        end
+    end
+    -- (26.53.171) Given back, whatever went wrong with what stood in for them: back in sight at once, in a fight too (an alpha
+    -- may change in one), and the mouse with them, which waits for the end of a fight. key: who asked (nil: everyone).
+    -- only: just these names of its (one frame of several broke); the asker leaves them out the next time it asks.
+    function K.Give(key, only)
+        local a = key and askers[key]
+        if a and only then
+            local gone, names, keep = {}, {}, {}
+            for _, n in ipairs(only) do gone[n] = true end
+            for _, n in ipairs(a.keep or {}) do keep[#keep + 1] = n end
+            -- (Kept from now on, for one that sits in a frame that stays away.)
+            for _, n in ipairs(a.names) do local list = gone[n] and keep or names; list[#list + 1] = n end
+            a.names, a.deep, a.keep = names, a.deep and names, keep
+        elseif key then askers[key] = nil else wipe(askers) end
+        sight()
+        return K.Apply(true)
+    end
+
     -- One look at every faded frame (the timer): one that shows again is put away again, in a fight too, and
     -- one that keeps showing goes on the problems list, once. Showing is by what is drawn (26.52.24): up, and not
     -- inside a frame that is itself away; the game not saying how it is drawn counts as seen. Out of a fight also:
@@ -318,7 +371,9 @@ function F.New(world)
         looks = looks + 1
         for n, rec in pairs(changed) do
             local a = read(rec, rec.frame, "GetAlpha")
-            if finite(a) and a > F.SEEN then
+            if rec.given then
+                rec.showing = 0
+            elseif finite(a) and a > F.SEEN then
                 local drawn = read(rec, rec.frame, "GetEffectiveAlpha")
                 local seen = read(rec, rec.frame, "IsVisible") == true and not (finite(drawn) and drawn <= F.SEEN)
                 rec.showing = seen and rec.showing + 1 or 0
@@ -374,7 +429,8 @@ function F.New(world)
         if rec then
             local n = 0
             for _ in pairs(rec.mouse) do n = n + 1 end
-            out[#out + 1] = string.format("hidden by Flow (mouse off on %d), put back by the game %d time(s)%s%s%s%s", n, rec.back,
+            out[#out + 1] = string.format("%s (mouse off on %d), put back by the game %d time(s)%s%s%s%s",
+                rec.given and "given back, its clicks when the fight is over" or "hidden by Flow", n, rec.back,
                 rec.how and (", last " .. rec.how) or "", rec.mixin and ", has a SetAlpha of its own" or "",
                 rec.deaf and ", its alpha doesn't follow SetAlpha" or "", rec.noted and ", KEEPS SHOWING" or "")
         elseif keep then
@@ -405,6 +461,7 @@ local real = F.New({
         local tips = ns.helpTips.Now()
         return tips and #tips > 0 and ns.helpTips.Held(tips, stays) or nil
     end,
+    slip = function(err) ns.fallBack.Slip("game frames", err) end,
     note = function(name, why)
         if ns.problems then ns.problems.Note("game frame", name, "should be out of sight while Flow stands in for it, and kept showing: " .. why) end
     end,
@@ -416,7 +473,7 @@ local ticker
 local function timer()
     if real.Busy() and not ticker then
         ticker = ns.perf and ns.perf.Every and ns.perf.Every(F.EVERY, "game frames kept away", function()
-            real.Look()
+            ns.fallBack.Run("game frames", real.Look)
             timer()
         end) or nil
     elseif ticker and not real.Busy() then
@@ -424,8 +481,20 @@ local function timer()
         ticker = nil
     end
 end
+-- (26.53.171) When the keeping away itself goes wrong, every frame of the game's is back, beside Flow's own.
+ns:Register("fallBack", "game frames", {
+    words = "Flow had an error keeping the game's own frames out of sight, so they're all back. /reload tries Flow's again.",
+    back = { { "every frame in sight", function() F.Give() end, fight = true } },
+})
 function F.Set(key, names, on, opts)
-    local done = real.Set(key, names, on, opts)
+    local done = real.Set(key, names, on and not ns.fallBack.IsDown("game frames"), opts)
+    timer()
+    return done
+end
+-- What a feature calls as it falls back (a `back` step with fight = true). key: its own (nil: all); only: just these
+-- names of its. -> done, or waits for the fight's end
+function F.Give(key, only)
+    local done = real.Give(key, only)
     timer()
     return done
 end

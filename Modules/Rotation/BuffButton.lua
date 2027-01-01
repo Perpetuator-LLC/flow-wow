@@ -1300,7 +1300,13 @@ end
 local pendingKey = false
 local keyCommand
 local applyKey
-local owner = ns.binds.Owner("button 2", { state = function() return keyCommand end, back = function(was) keyCommand = was end, remake = function() applyKey() end })
+local owner = ns.binds.Owner("button 2", { state = function() return keyCommand end, back = function(was) keyCommand = was end, remake = function() applyKey() end, feature = "button 2" })
+-- (26.53.171) As button 1's (Cast.lua): its key is yours again, with its presses (CareKeys.lua).
+ns:Register("fallBack", "button 2", {
+    words = "Flow's button 2 had an error, so its key does what it did before Flow. /reload tries Flow's again.",
+    many = ns.fallBack.LONG,
+    back = { { "your own key", function() ns.binds.LetGo("button 2") end } },
+})
 applyKey = function()
     if InCombatLockdown() then pendingKey = true return end
     pendingKey = false
@@ -1587,7 +1593,10 @@ ns:OnLoad(function()
     ns.firstUp.Early("button 2", BB.Build)
     local driver = CreateFrame("Frame")
     local gap = ns.calm.Gap(0.25)
-    ns.perf.SetOnUpdate(driver, function() if BB.built then tick() end end, function() return BB.pokeNow and 0 or gap() end)
+    -- (In a fight the key holds what it was given: an error there is one in its picture, and costs it nothing.)
+    ns.perf.SetOnUpdate(driver, function()
+        if BB.built then ns.fallBack[InCombatLockdown() and "Try" or "Run"]("button 2", tick) end
+    end, function() return BB.pokeNow and 0 or gap() end)
 end)
 -- (FirstUp.lua) What its key casts, as plain values: the step Flow set, or what the game's form handler put there since.
 function BB.Keep()
@@ -1718,7 +1727,7 @@ ns:On("PLAYER_REGEN_ENABLED", function()
 end)
 
 -- Just before the fight locks buttons: hold the buff spell for the fight.
-ns:On("PLAYER_REGEN_DISABLED", function()
+function BB.Pull()
     if not (btn and BB.On()) then return end
     setKeyCommand(nil)   -- the key clicks the button again for the fight
     -- (0.35.512) A fight with your fishing pole on: this button is your weapon
@@ -1788,7 +1797,8 @@ ns:On("PLAYER_REGEN_DISABLED", function()
         setAction(nil)
         if btn:IsShown() then btn:Hide() end
     end
-end)
+end
+ns:On("PLAYER_REGEN_DISABLED", function() ns.fallBack.Must("button 2", BB.Pull) end)
 
 ns:On("BAG_UPDATE_DELAYED", function() itemAt, upAt = -10, -10 end)
 

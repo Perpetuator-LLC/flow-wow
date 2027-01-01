@@ -109,6 +109,7 @@ for key, value in ns:Each(kind) do ... end   -- all of a kind, in load order
 | `stepNote` | any | `{ order, lines = fn(goal, more) -> { lines } or nil, hidden, now = fn(goal) -> line or nil, rank }` | More lines for a step's card and its tooltip with Ctrl (`N.StepNotes`, Nav.lua), after "Blocked" and "Inside". **The tooltip without Ctrl is an overview of eight rows (`Modules/Nav/StepTip.lua`, 26.53.52) and has none of `lines`**: a note gets in only with `now`, a line that changes what the player does at once, and only the lowest `rank` with something to say is shown (10 blocked, 20 `logRoom`, 30 `howTo`, 32 `fishing`, 35 `timed`, 40 `elites`, 50 `helping`). A note may have `now` alone. `more`: Ctrl is held; `hidden`: the note has more with Ctrl (the tooltip adds "Hold Ctrl for details"). `whyHere` (`Modules/Nav/WhyHere.lua`, 26.52.63): why the step is on the route. `dungeon` (`Modules/Nav/Dungeons.lua`): the dungeon a (D) step is for, and which of its quests are in your log, not picked up yet, lead-ins, for later or done. `repKill` (`Modules/Quests/RepKill.lua`, 0.35.841): with Ctrl, what each of the step's creatures gives and costs in reputation a kill, whether they all give the same, and kills to your next standing |
 | `nameDraw` | any | `fn(ids)` | (26.53.128) Something that says items' names and may have said "an item" for one: called once for all the names that came (`ids`: `{ [itemID] = true }`). A window fills itself again when it's open; a list kept for some seconds is dropped (`Modules/Items/ItemName.lua`, "An item's name") |
 | `finisher` | a spell's name | `{ share = 0.20 }` | (26.53.153) A spell that works only on a target with less than that share of its health: a thin line on your target's nameplate there, if you know it (`S.NotchShare`) |
+| `fallBack` | the feature (`button 1`, `loot`, `top bar`, ...) | `{ name or words, back = { { what, fn, fight = true }, ... }, stands = fn() -> bool, many, soon, goesOn }` | (26.53.171) How the game's own part comes back when this feature errors (`Modules/FallBack.lua`, "Falling back to the game" below) |
 | `testAside` | any (`nav`, `picks`, `round trip`, ...) | `{ of = fn() -> table, none = { names }, empty = { names }, keep = { names }, start = fn(table) }` | (26.53.12) What the player is in the middle of, put aside while each self-test runs and back after it (`Modules/TestAside.lua`, `ns.testAside`): `none` is nil during a test, `empty` a table of its own, `keep` as it is but put back when the test left another. Or `{ take = fn() -> what's there, back = fn(that) -> words or nil }` for what isn't a value in a table (26.53.48: the keys Flow has bound, `Modules/Rotation/Binds.lua`) |
 | `dungeonMoment` | any (`left`, `tracker`) | `{ order, at = fn(whys, name), count = fn(name) }` | (26.53.81) What says something of the dungeon you're in: `at` at one of its few moments (`whys`: `came`, `wing`, `boss`, `quest`, `drops`, `out`; `name` nil once you're out), `count` when only a number of a quest's line went up. Never in a fight. It draws from `ns.dungeonMoments.Facts(name)`, and has no ticker, timer or event of its own (`Modules/Nav/DungeonMoments.lua`; "When a dungeon is worked out") |
 | `insidePause` | any (`route`, `promise`, `bags`, ...) | `{ came = fn(now), went = fn(now, secs) }` | (26.53.32) What has to happen when the player goes into a dungeon or a raid and comes out (`Modules/InsidePause.lua`): in there `ns.Paused()` says why the outside's work waits (nil: it doesn't). `secs`: how long they were in; `went` also runs at a reload or logout in there |
@@ -2613,6 +2614,27 @@ both windows as the player left them after.
 - **Said:** `R.TopLine` is the diagnostics' third line on a developer install; a stopped run is a
   problem of kind "self-tests" (a version left before it was tested whole no longer: the line names the last one that was). The run's lines have the slowest tests, the time by area, what the tests set off by the rows of
   `/flow perf` (`R.RowsText`), and the game's pace (`R.Pace`: a fixed bit of work beside the best time seen), which tells a slow moment from slow tests.
+
+## Falling back to the game (26.53.171)
+
+An error of Flow's never leaves the player without what the game itself would have given them. For a feature that hides, moves, switches off
+or replaces something of the game's, or takes a key (`Modules/FallBack.lua`, `ns.fallBack`):
+
+1. **Register the way back** beside the feature: `ns:Register("fallBack", key, { name = "Flow's X", back = { { "the game's X", fn, fight = true }, ... } })`.
+   `back` is the game's part, the most needed first. Each step runs by itself, so one that errors keeps none from being done. `fight = true`
+   only for what the game allows in a fight (an alpha, a setting that isn't protected): the others wait for its end (`ns.AfterCombat`).
+   `name` makes the usual sentence in chat, `words` is one of your own. `stands()`: false while it isn't in the game's place; an error is then only noted.
+2. **Run the work through it**, never in a bare `pcall`. `Run(key, fn, ...)`: a slip is noted and it goes on; `many` within `soon` seconds (3 in 60;
+   `FB.LONG` for what's looked at many times a second) and it falls back. `Must`: one error is enough, for what has no second try (the pull,
+   a login, looting). `Try`: a part it can do without. An error you caught yourself: `Slip` or `Fail`.
+3. **Ask `IsDown(key)` wherever the feature would hide or take the game's part again.** It's down until a `/reload`; `Run` and `Must` don't run it any more (`goesOn`: they do).
+4. **Test it broken**: in `FB.OnPurpose(fn)`, with an error that names no file (`error("...", 0)`), and look whether the game's part is there. Outside `OnPurpose` an
+   error in what runs through here fails the test, as it should. Stand in for Flow's own functions, never the game's.
+
+Ready to use: **keys** (`feature = key` on the `ns.binds.Owner`, and `ns.binds.LetGo(key)` as the step: they're the player's again, and nothing binds them),
+**frames out of sight** (`ns.fade.Give(key)`, or `Give(key, { names })` for some of them, with `fight = true`: in sight at once, their mouse after the fight), **the keyboard** (`ns.ui.CatchKeys` does it by itself; `letGo` closes your window).
+The chat says it once, `ns.problems` has the error with file and line, and "--- fallen back" in the diagnostics what was given back. While nothing is wrong it costs one protected call.
+Nameplates have their own (`O.Slip`, by the plate). What was looked at, and what was left as it is: [proposals/FALL-BACK.md](proposals/FALL-BACK.md).
 
 ## What starts when: a login, a reload, a reload in a fight (26.53.54)
 

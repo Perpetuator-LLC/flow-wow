@@ -80,6 +80,29 @@ ns:Register("test", "roll window: the saved spot, what to do with it, and where 
     t:ok(cx == 400 and cy == 300, "a spot on the screen is left alone")
 end)
 
+ns:Register("test", "roll window: an error while it's moved: it hangs where the game had it, so you can roll (26.53.171)", function(t)
+    local FB = ns.fallBack
+    sandbox({ on = false }, function(W)
+        local f = CreateFrame("Frame", nil, UIParent)   -- (its own: what breaks it stays on it)
+        f:SetSize(200, 60)
+        f:Hide()
+        f:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, 150)
+        W.Anchor = function() return f, "the stand-in" end   -- (the sandbox puts it back)
+        ns.db.rollWindow.spot = { x = 400, y = 300 }
+        local place = f.SetPoint
+        f.SetPoint = function(self, p, rel, rp, ...)
+            if rp == "BOTTOMLEFT" then error("broken on purpose", 0) end
+            return place(self, p, rel, rp, ...)
+        end
+        FB.OnPurpose(function() t:eq(W.Apply("test"), "failed", "it broke") end)
+        local p, _, rp, _, y = f:GetPoint(1)
+        t:ok(f:GetNumPoints() == 1 and p == "BOTTOM" and rp == "BOTTOM" and math.abs(y - 150) < 0.5, "on the game's own anchor again, never on none")
+        t:eq(W.Apply("test"), "none", "and left there until a /reload")
+        t:ok(W.Spot(ns.db.rollWindow) ~= nil, "your spot is kept")
+        W.orig[f], W.hooked[f] = nil, nil
+    end)
+end)
+
 ns:Register("test", "roll window: nothing saved = nothing touched; a spot moves it, a fight waits, Game's place undoes it", function(t)
     local fight = { on = false }
     sandbox(fight, function(W, f, later)

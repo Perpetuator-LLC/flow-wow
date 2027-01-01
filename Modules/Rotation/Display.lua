@@ -1100,6 +1100,7 @@ local function tick()
         return
     end
 
+    local slip   -- (the error, when choosing the spell had one)
     local ok, s = pcall(timedEvaluate)
     if not ok then
         -- Keep the error for /flow rot why; print it at most every 5s in debug.
@@ -1109,7 +1110,8 @@ local function tick()
         end
         if s ~= E.lastError then ns:Log("rotation", s) end
         E.lastError, E.lastErrorAt = s, now
-        s = nil
+        ns.fallBack.Note("button 1", s)   -- (26.53.171: it was in /flow rot why and nowhere else)
+        slip, s = s, nil
     end
     -- Out of combat, a Flow Action (equip the pole, cast Fishing...) when
     -- there's no spell to suggest, or before it when it's urgent (reel in).
@@ -1148,6 +1150,9 @@ local function tick()
     E.stays = stays
     E.keyFrom = s and (s.stays and "what the pull puts on it (an enemy is targeted, nothing else to suggest: KeyStays.lua)" or s.yourKey and "the spell you gave button 1's key for this situation (Flow Buttons)" or s.restKey and "rest (nothing to fight)" or s.fightOrder and "your fight order (FightOrder.lua)" or "your rotation or Flow Actions") or "nothing"
     E.shown = s   -- what the key does out of a fight (Cast.lua sets it)
+    -- (26.53.171) Nothing on the key because of an error: again and again, and the key is yours again (Cast.lua). In a fight it
+    -- holds what the pull gave it.
+    if slip and not s and not InCombatLockdown() and not ns.firstUp.Holds() then ns.fallBack.Slip("button 1", slip) end
     -- The icon shows what a press of your key casts now (ns.KeyView): in a
     -- fight, what it was set to at the pull, with the advice it can't do in
     -- the corner (E.advice, Cast.lua: press it on your bar, where it glows).

@@ -177,10 +177,15 @@ function M:PlaceLetters(force)
     end
 end
 
+-- (The game's own pieces; a self-test hands in its own.)
+function M.Stock()
+    local out = {}
+    for _, name in ipairs(STOCK) do out[#out + 1] = _G[name] end
+    return out
+end
 local function hideStock()
     hiddenStock = {}
-    for _, name in ipairs(STOCK) do
-        local obj = _G[name]
+    for _, obj in ipairs(M.Stock()) do
         if obj and obj.IsShown and obj:IsShown() then
             hiddenStock[#hiddenStock + 1] = obj
             if obj.Hide then
@@ -199,22 +204,31 @@ local function restoreStock()
     hiddenStock = {}
 end
 
-function M:Refresh()
+local function putAway()
+    applied = false
+    if frame then
+        frame:Hide()
+    end
+    if letterFrame then
+        letterFrame:Hide()
+    end
+    if dotFrame then
+        dotFrame:Hide()
+    end
+    for _, f in pairs(dots) do
+        f:Hide()
+    end
+end
+-- (26.53.171) The game's border and letters are hidden under Flow's: an error drawing Flow's brings them back.
+ns:Register("fallBack", "minimap frame", {
+    name = "Flow's minimap border",
+    back = { { "the game's border", function() restoreStock() end, fight = true }, { "Flow's put away", putAway, fight = true } },
+})
+function M:Refresh() return ns.fallBack.Must("minimap frame", M.Draw) end
+function M.Draw()
     if not enabled() then
         if applied then
-            applied = false
-            if frame then
-                frame:Hide()
-            end
-            if letterFrame then
-                letterFrame:Hide()
-            end
-            if dotFrame then
-                dotFrame:Hide()
-            end
-            for _, f in pairs(dots) do
-                f:Hide()
-            end
+            putAway()
             restoreStock()
         end
         return

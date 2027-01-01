@@ -664,6 +664,7 @@ list to walk through.
 
 ## Diagnostics (for a report, and for developers)
 
+- **26.53.171** When a part of Flow's has an error, the game's own comes back until a `/reload`: your keys, looting, the minimap, bags and bars, the quest tracker, the roll window (not checked in game yet). *One line in chat; "--- fallen back" in the diagnostics*
 - **26.53.145** Each look through the quest data and the game's lists goes by time, a few ms a frame, and has a row of its own: your class quests, who sells and teaches, the dungeons' quests and levels, the Zones view (not checked in game yet). *`/flow perf`; "--- perf" in the diagnostics*
 - **26.53.143** A long frame says whether a clean-up of memory began with it, and which quest or which stage of the walked ways it was (not checked in game yet). *"--- problems" and "--- perf" in the diagnostics*
 - **26.53.127** A hitch on the list of problems is one you could have seen, with how many there were; long runs in a self-test, behind a loading screen or as you leave are said apart (not checked in game yet). *`/flow problems`, `/flow perf`*

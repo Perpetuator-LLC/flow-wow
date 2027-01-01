@@ -1,5 +1,17 @@
 # Changelog
 
+## 26.53.171
+
+Not checked in game yet:
+
+- **When something of Flow's has an error, the game's own part comes back, so you can play on.** One line in chat says which, and `/reload` tries Flow's again. Only the part that broke goes off.
+- **Your keys:** if Flow can't work out what a button casts, its key does again what it did before Flow. At the start of a fight that happens at once, before the game locks the keys.
+- **Windows that wait for a key** (Flow Key Bindings, a button's or Flow Look's key): an error lets go of your keyboard and closes the window. It could keep every key before, Escape too.
+- **Leave junk behind when looting:** an error turns the game's Auto Loot back on and takes what's on that corpse. Before, nothing was looted any more, and nothing said so.
+- **The roll window** goes back to the game's place if moving it fails, so you can always roll.
+- **Flow Top Bar:** the minimap, bag buttons, XP bars and add-ons' buttons it stands in for come back in sight, in a fight too. So does the game's quest tracker if the Flow Tracker breaks, and the minimap's border if Flow's does.
+- **For reports:** "--- fallen back" in the diagnostics says what had an error and what was given back. Errors in choosing your spell are on the list of problems now.
+
 ## 26.53.170
 
 Not checked in game yet:

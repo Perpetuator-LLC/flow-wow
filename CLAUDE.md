@@ -17,6 +17,11 @@ registrations, usually in a new file listed in `Flow.toc`. The table of registry
 `docs/ARCHITECTURE.md`. If a change seems to need edits all over the core, look for the
 registry first, or add one.
 
+**An error of Flow's never leaves the player without what the game gives them** (26.53.171). Whatever hides, moves, switches off or
+replaces something of the game's, or takes a key, comes with its way back: a `fallBack` registration, its work run through
+`ns.fallBack` (`Modules/FallBack.lua`), and a test that breaks it on purpose and finds the game's part there
+(`Modules/Tests/FallBack.lua`). How: docs/ARCHITECTURE.md, "Falling back to the game". Never a bare `pcall` round such work: it hides the error and gives nothing back.
+
 ## Map of the code
 
 | Path | What |

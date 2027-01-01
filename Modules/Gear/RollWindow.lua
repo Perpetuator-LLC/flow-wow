@@ -177,7 +177,7 @@ local function hook(f)
     W.hooked[f] = true
     -- A secure hook: the game's SetPoint stays the game's. It only tells Flow the frame was placed.
     local ok = pcall(hooksecurefunc, f, "SetPoint", function(_, p, rel, rp, x, y)
-        if W.moving or pending or not W.Spot(data()) then return end
+        if W.moving or pending or not W.Spot(data()) or ns.fallBack.IsDown("roll window") then return end
         if W.stats.again >= W.MAX_AGAIN then
             if not W.gaveUp then
                 W.gaveUp = true
@@ -202,7 +202,7 @@ end
 -- (in a fight, protected: done when the fight ends), "there" (already there), "moved", "failed".
 function W.Apply(why)
     local x, y = W.Spot(data())
-    if not x then return "none" end
+    if not x or ns.fallBack.IsDown("roll window") then return "none" end
     local f, name = W.Anchor()
     if not f then return "no frame" end
     if W.Plan(true, W.InFight(), W.Protected(f)) == "wait" then
@@ -226,6 +226,7 @@ function W.Apply(why)
     W.moving = false
     if not ok then
         fail(name, "moving the roll window failed: " .. tostring(err))
+        ns.fallBack.Fail("roll window", err)
         return "failed"
     end
     W.stats.applied = W.stats.applied + 1
@@ -233,6 +234,25 @@ function W.Apply(why)
     return "moved"
 end
 
+-- The anchors the game had, set again. -> true when there were any
+local function anchors(f)
+    local orig = f and W.orig[f]
+    if not (orig and #orig > 0) or (W.InFight() and W.Protected(f)) then return false end
+    W.moving = true
+    local ok, err = pcall(function()
+        f:ClearAllPoints()
+        for _, p in ipairs(orig) do f:SetPoint(p[1], p[2], p[3], p[4], p[5]) end
+    end)
+    W.moving = false
+    if not ok then ns.fallBack.Note("roll window", err) end
+    return true
+end
+-- (26.53.171) Moving it takes its anchors off first: an error right after left a window nowhere on the screen, and a roll you
+-- couldn't make. It hangs where the game had it again; your spot is kept for after a /reload.
+ns:Register("fallBack", "roll window", {
+    words = "Moving the roll window had an error, so it shows where the game puts it. /reload tries your spot again.",
+    back = { { "where the game had it", function() local f = W.Anchor(); anchors(f) end, fight = true } },
+})
 -- Back to the game's own place: the spot is forgotten and the anchors the game had are set again
 -- (the game places it itself at the next roll either way).
 function W.PutBack()
@@ -241,15 +261,7 @@ function W.PutBack()
     d.spot = nil
     W.waiting = false
     local f = W.Anchor()
-    local orig = f and W.orig[f]
-    if orig and #orig > 0 and not (W.InFight() and W.Protected(f)) then
-        W.moving = true
-        pcall(function()
-            f:ClearAllPoints()
-            for _, p in ipairs(orig) do f:SetPoint(p[1], p[2], p[3], p[4], p[5]) end
-        end)
-        W.moving = false
-    end
+    anchors(f)
     if f then W.orig[f] = nil end
     if W.sample and W.sample:IsShown() then W.PlaceSample() end
     return had

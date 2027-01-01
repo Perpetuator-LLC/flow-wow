@@ -489,7 +489,13 @@ end
 
 local appliedSig   -- the set of presses the bindings were last made for (C:ApplyKey)
 local owner = ns.binds.Owner("button 1", { state = function() return keyCommand, appliedSig end, back = function(cmd, sig) keyCommand, appliedSig = cmd, sig end,
-    remake = function() C:ApplyKey() end })
+    remake = function() C:ApplyKey() end, feature = "button 1" })
+-- (26.53.171) Flow's key lies over yours. When Flow can't say any more what it casts, it's yours again.
+ns:Register("fallBack", "button 1", {
+    words = "Flow's button 1 had an error, so its key does what it did before Flow. /reload tries Flow's again.",
+    many = ns.fallBack.LONG,
+    back = { { "your own key", function() ns.binds.LetGo("button 1"); refreshLabels() end } },
+})
 local pendingKey = false
 
 -- Shift + your key: your heal, on you, any time, fights included. The key
@@ -745,7 +751,10 @@ function C.KeysOf(cast)
     if cast.key2 and cast.key2 ~= cast.key then out[#out + 1] = cast.key2 end
     return out
 end
-function C:Keys() return C.KeysOf(ns.db.cast) end
+function C:Keys()
+    if ns.fallBack.IsDown("button 1") then return {} end   -- (yours again: none is Flow's)
+    return C.KeysOf(ns.db.cast)
+end
 
 function C:ApplyKey()
     if InCombatLockdown() then pendingKey = true return end
@@ -876,15 +885,17 @@ ns:OnLoad(function(saved)
         queueAcc = queueAcc + dt
         if not InCombatLockdown() and not ns.firstUp.Holds() then
             local s = E.shown
-            setAction(s)
-            setHeal()
+            -- (26.53.171) The key itself first. An error in what goes on its presses never keeps it from being set.
+            local FB = ns.fallBack
+            FB.Run("button 1", setAction, s)
+            FB.Try("button 1", setHeal)
             -- (0.35.796) The Ctrl / Shift / Alt spells: when what the key
             -- shows changes, else twice a second (2.6 ms of every second
             -- and 220 KB of garbage at ten a second).
             local sig = C.ShownSig(s)
             if C.QueueDue(sig ~= lastShown, queueAcc) then
                 queueAcc, lastShown = 0, sig
-                C.SetLiveQueue(s)
+                FB.Try("button 1", C.SetLiveQueue, s)
             end
             -- Hidden when there's nothing to press, so it never blocks clicks
             -- on the world. (Can only change out of combat.)
@@ -1216,11 +1227,8 @@ if ns.settings and ns.settings.AddCheck then
     })
 end
 
--- Last moment before combat lockdown: lock in the spell for this fight.
-ns:On("PLAYER_REGEN_DISABLED", function()
-    if btn and not btn:IsShown() then btn:Show() end  -- key must work all fight
-    setHeal()   -- Shift + key: your heal, all fight
-    setEmergency()   -- Alt + key: your healthstone or potion
+-- What the key casts for this whole fight, set on it.
+local function lockKey()
     -- The key goes back to Flow's button for the fight (not Interact or Sit). This
     -- event comes just before the lockdown, so changes are still allowed.
     if keyCommand == "INTERACTTARGET" or keyCommand == "SITORSTAND" then C:SetKeyCommand(nil) end
@@ -1236,7 +1244,12 @@ ns:On("PLAYER_REGEN_DISABLED", function()
         local s = E.current
         if ns.tankHeal then s = ns.tankHeal.AtPull(s) end   -- (26.53.30: no heal on the key of one who tanks with a healer there)
         local def = E:Definition()
-        local spell = def and def.pullLock and def.pullLock(s, E) or (s and s.spell)
+        local spell
+        if def and def.pullLock then
+            local okL, lock = ns.fallBack.Try("button 1", def.pullLock, s, E)
+            spell = okL and lock or nil
+        end
+        spell = spell or (s and s.spell)
         -- (0.35.983) A class without a pullLock (and one whose first rotation is off: no pick at all, the
         -- key was empty all fight): the first of its fight order (FightOrder.lua), never a buff Flow was
         -- about to suggest.
@@ -1263,16 +1276,28 @@ ns:On("PLAYER_REGEN_DISABLED", function()
         elseif spell then setAction({ spell = spell })
         else setAction(nil) end
     end
+end
+C._lockKey = lockKey   -- (tests)
+-- Last moment before combat lockdown: lock in the spell for this fight.
+-- (26.53.171) Each part by itself: an error in the first left the key as it was before the fight, all fight. When the key's own
+-- part can't be worked out, it's your own key for this fight and on: this is the last moment that can change.
+function C.Pull()
+    local FB = ns.fallBack
+    if btn and not btn:IsShown() then btn:Show() end  -- key must work all fight
+    FB.Try("button 1", setHeal)   -- Shift + key: your heal, all fight
+    FB.Try("button 1", setEmergency)   -- Alt + key: your healthstone or potion
+    FB.Must("button 1", C._lockKey)
     -- The queue locks with the key: Ctrl, Shift and Alt + key keep what
     -- they're given now for the whole fight (Queue.lua: your second attack,
     -- your heal, your healthstone or the spell that holds your target).
-    C.SetFightQueue()
+    FB.Try("button 1", C.SetFightQueue)
     -- And what each form casts, for a change of form mid-fight (above).
-    pcall(C.SetFormKeys)
+    FB.Try("button 1", C.SetFormKeys)
     -- (0.35.942) The keys are final for this fight: is every press a form can fill bound?
     -- (26.53.85: looked at in a frame after this one; nothing can change them meanwhile.)
     ns.perf.Soon("the pull: every press bound?", function() pcall(C.CheckKeys, "the pull") end)
-end)
+end
+ns:On("PLAYER_REGEN_DISABLED", function() C.Pull() end)
 
 ns:On("PLAYER_REGEN_ENABLED", function()
     if pendingKey then C:ApplyKey() end

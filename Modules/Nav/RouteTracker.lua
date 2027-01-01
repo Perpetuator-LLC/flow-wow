@@ -84,6 +84,17 @@ local function gameTracker()
 end
 RT._gameTracker, RT._questieTracker = gameTracker, questieTracker   -- (the menu asks these: the tests stand in for them)
 function RT.GameTrackerWanted() return db().gameTracker ~= false end
+-- (26.53.171) Hidden because you chose so, with the Flow Tracker in its place? When that can't be drawn, the game's shows again.
+function RT.HidesGame() return db().gameTracker == false and not ns.fallBack.IsDown("tracker") end
+ns:Register("fallBack", "tracker", {
+    words = "The Flow Tracker had an error, so the game's quest tracker is back. /reload tries Flow's again.",
+    stands = function() return db().gameTracker == false end,
+    goesOn = true,   -- (drawn again at the next change: nothing is taken away)
+    back = {
+        { "the game's quest tracker in sight", function() local f = RT._gameTracker(); if f and f.SetAlpha then f:SetAlpha(1) end end, fight = true },
+        { "the game's quest tracker", function() local f = RT._gameTracker(); if f then f:Show() end end },
+    },
+})
 
 -- Pure: what to do with it now. want: your setting; shown: it's showing;
 -- combat: a fight is on. "hide", "wait" (until the fight is over) or nil.
@@ -114,7 +125,7 @@ end
 function RT.ApplyGameTracker(f)
     f = f or gameTracker()
     if not f then return nil end
-    local step = RT.GameTrackerStep(db().gameTracker, f:IsShown() and true or false, InCombatLockdown() and true or false)
+    local step = RT.GameTrackerStep(not RT.HidesGame(), f:IsShown() and true or false, InCombatLockdown() and true or false)
     if step == "wait" then
         -- In a fight it can't be hidden (a protected frame), but it can be made
         -- see-through, which the game allows: "while I was running Ragefire
@@ -1069,7 +1080,8 @@ ns:Register("help", "tracker", { order = 42, title = "Flow Tracker", lines = {
 } })
 
 -- Timed for /flow perf.
-RT.Refresh = ns.perf.Wrap("Flow Tracker", RT.Refresh)
+RT._draw = ns.perf.Wrap("Flow Tracker", RT.Refresh)
+RT.Refresh = function(self) ns.fallBack.Run("tracker", RT._draw, self) end
 
 -- A Flow window you can switch off (its menu, /flow tracker off): the menus offer it back (Menu.lua).
 ns:Register("window", "tracker", { name = "Flow Tracker", order = 20,

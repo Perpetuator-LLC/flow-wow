@@ -257,7 +257,7 @@ end
 local slotText, slotStep = {}, {}
 local boundKey, boundSet, boundAll
 local owner = ns.binds.Owner("button 2's presses", { state = function() return boundKey, boundSet, boundAll end,
-    back = function(key, set, all) boundKey, boundSet, boundAll = key, set, all end })
+    back = function(key, set, all) boundKey, boundSet, boundAll = key, set, all end, feature = "button 2" })
 local icons = {}
 K.plan = nil
 
@@ -669,7 +669,7 @@ end
 
 local driver = CreateFrame("Frame")
 ns.perf.SetOnUpdate(driver, function()
-    if not InCombatLockdown() and not ns.firstUp.Holds() then pcall(K.Apply) end
+    if not InCombatLockdown() and not ns.firstUp.Holds() then ns.fallBack.Try("button 2", K.Apply) end
 end, ns.calm.Gap(0.5))
 -- (FirstUp.lua) What each press casts, as plain values, and put back as at a pull: every press bound, empty ones too.
 function K.Keep()
@@ -686,7 +686,7 @@ end, paint = function()
     for _, ic in pairs(icons) do if ic.step then ic.tex:SetTexture(texOf(ic.step) or "Interface\\Icons\\INV_Misc_QuestionMark") end end
 end })
 -- (The pull: the presses as they always are in a fight, whatever was on the button.)
-ns:On("PLAYER_REGEN_DISABLED", function() pcall(K.Apply, true) end)
+ns:On("PLAYER_REGEN_DISABLED", function() ns.fallBack.Try("button 2", K.Apply, true) end)
 
 -------------------------------------------------------------------------------
 -- Settings, /flow carekeys

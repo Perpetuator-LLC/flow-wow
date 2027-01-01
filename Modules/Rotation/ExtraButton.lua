@@ -804,7 +804,13 @@ end
 -- Keys
 -------------------------------------------------------------------------------
 -- (After a self-test that changed their keys or how many there are: shown, placed and bound again for your settings.)
-local owner = ns.binds.Owner("buttons 3 and 4", { state = function() return shown[3] == true, shown[4] == true end, remake = function() X.Refresh() end })
+local owner = ns.binds.Owner("buttons 3 and 4", { state = function() return shown[3] == true, shown[4] == true end, remake = function() X.Refresh() end, feature = "buttons 3 and 4" })
+-- (26.53.171) As button 1's (Cast.lua): their keys are yours again.
+ns:Register("fallBack", "buttons 3 and 4", {
+    words = "Flow's buttons 3 and 4 had an error, so their keys do what they did before Flow. /reload tries Flow's again.",
+    many = ns.fallBack.LONG,
+    back = { { "your own keys", function() ns.binds.LetGo("buttons 3 and 4") end } },
+})
 local pending
 -- (26.52.54) Pure but for the buttons given: no key of theirs is a game command any more. -> did one have one?
 function X.ForgetCommands(list)
@@ -1069,7 +1075,7 @@ local gap = ns.calm.Gap(X.TICK)
 ns.perf.SetOnUpdate(ticker, function()
     X.pokeNow = nil
     if InCombatLockdown() or not J() or ns.firstUp.Holds() then return end
-    refresh()
+    ns.fallBack.Run("buttons 3 and 4", refresh)
 end, function() return X.pokeNow and 0 or gap() end)
 
 -- (26.52.54) Your line went out or came in: buttons 2 to 4 look again at the next frame, as button 1 does (E.Poke).
@@ -1254,7 +1260,7 @@ function X.FightSteps(list)
     return #out > 0 and out or nil
 end
 -- The pull: the heals stay (on whoever your mouse is over, or a friend you target, else you).
-ns:On("PLAYER_REGEN_DISABLED", function()
+function X.Pull()
     if not J() then return end
     -- (26.52.54) First of all each key is a click on its button again: it can't be once the fight has begun.
     if X.ForgetCommands(btns) then X.BindKeys() end
@@ -1293,7 +1299,8 @@ ns:On("PLAYER_REGEN_DISABLED", function()
         end
     end
     if handed and ns.look and ns.look.Pull then ns.look.Pull() end
-end)
+end
+ns:On("PLAYER_REGEN_DISABLED", function() ns.fallBack.Must("buttons 3 and 4", X.Pull) end)
 ns:On("PLAYER_REGEN_ENABLED", function() if pending then X.Refresh() end end)
 ns:On("PLAYER_ENTERING_WORLD", function() if not ns.firstUp.Holds() then pcall(X.Refresh) end end)
 -- (FirstUp.lua) Buttons 3 and 4 and what each press casts: { ["3"] = { ["1"] = step (the key), ["2"] = Shift's ... } }.

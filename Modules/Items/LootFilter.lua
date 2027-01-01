@@ -92,9 +92,8 @@ L.seen = {}        -- [loot source] = true: Flow closed this corpse's window onc
 L.told = false     -- the chat note went out this session
 L.SEEN_MAX = 200
 
-local function setGameAutoLoot(on)
-    pcall(SetCVar, "autoLootDefault", on and "1" or "0")
-end
+-- (The one place that changes it: the tests stand in.)
+function L.GameAuto(on) pcall(SetCVar, "autoLootDefault", on and "1" or "0") end
 
 function L:SetEnabled(on)
     local d = ns.db.loot
@@ -104,12 +103,12 @@ function L:SetEnabled(on)
         local ok, v = pcall(GetCVar, "autoLootDefault")
         d.auto = not (ok and v == "0")
         d.skipJunk = true
-        setGameAutoLoot(false)
+        if not ns.fallBack.IsDown("loot") then L.GameAuto(false) end   -- (26.53.171: nobody would loot till the /reload)
         local warn = L.SkinWarning(true, hasSkinning())
         if warn then ns:Print(warn); d.skinWarned = true end
     else
         d.skipJunk = false
-        setGameAutoLoot(d.auto ~= false)
+        L.GameAuto(d.auto ~= false)
     end
 end
 
@@ -199,8 +198,20 @@ local function loot()
     end
 end
 
-ns:On("LOOT_READY", function() pcall(loot) end)
-ns:On("LOOT_OPENED", function() pcall(loot) end)
+-- (26.53.171) An error here left everything on the corpse, with the game's Auto Loot switched off: every item a click, for good,
+-- and nothing said. The game loots again, this corpse included, until a /reload.
+function L.TakeAll() for i = (ns.api.Safe(GetNumLootItems()) or 0), 1, -1 do LootSlot(i) end end
+ns:Register("fallBack", "loot", {
+    words = "Leaving junk behind had an error, so the game loots everything again. /reload tries Flow's again.",
+    stands = L.Enabled,
+    back = {
+        { "the game's Auto Loot", function() busy = false; L.GameAuto(ns.db.loot.auto ~= false) end, fight = true },
+        { "what's left in this window", function() if ns.db.loot.auto ~= false then L.TakeAll() end end, fight = true },
+    },
+})
+function L.Opened() return ns.fallBack.Must("loot", loot) end
+ns:On("LOOT_READY", L.Opened)
+ns:On("LOOT_OPENED", L.Opened)
 ns:On("LOOT_CLOSED", function() busy = false end)
 
 ns:OnLoad(function(saved)
@@ -212,7 +223,7 @@ end)
 ns:On("PLAYER_LOGIN", function()
     if not L.Enabled() then return end
     local ok, v = pcall(GetCVar, "autoLootDefault")
-    if ok and v == "1" then setGameAutoLoot(false) end
+    if ok and v == "1" then L.GameAuto(false) end
     -- On already, with Skinning: said once (professions are read a little after login).
     if C_Timer and not ns.db.loot.skinWarned then
         C_Timer.After(10, function()
