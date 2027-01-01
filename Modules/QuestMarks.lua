@@ -751,6 +751,7 @@ function ns.questMarks.Lines()
     return out
 end
 
+function ns.questMarks.EnemyPlatesOn() SetCVar("nameplateShowEnemies", 1) end
 ns.commands.quest = function(arg)
     arg = (arg or ""):lower()
     if arg == "on" or arg == "off" then
@@ -760,8 +761,9 @@ ns.commands.quest = function(arg)
     elseif arg == "plates" then
         -- (26.51.47) The game locks nameplate settings in a fight: in one they turn on as it ends.
         local later = ns.AfterCombat("quest:plates", function()
-            SetCVar("nameplateShowEnemies", 1)
-            SetCVar("nameplateShowFriends", 1)
+            ns.questMarks.EnemyPlatesOn()
+            ns.friendPlates.Set("people", true)
+            ns.friendPlates.Set("players", true)
         end)
         ns:Print(later and "enemy and friendly nameplates turn on after this fight" or "enemy and friendly nameplates turned on")
     else

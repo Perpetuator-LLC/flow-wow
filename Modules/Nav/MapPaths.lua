@@ -233,21 +233,24 @@ local function inside(x, y) return x and y and x >= -0.02 and x <= 1.02 and y >=
 -- (26.53.170) Where two paths cross and no walk went from the one to the other (a bridge over a road: TrailLevels.lua), the
 -- second has a colour of its own round that spot: the joins of the network left out there, and the lines instead of them.
 -- Kept until the network or what's known of its levels changes. Each line's place on the map shown: [8] to [11].
+-- -> that (nil: none), and the joins it was made from
 local paintKept = {}
 function P.PaintOf(g, cont, version, rest)
-    P.JoinsOf(g, version, rest)
+    local joins = P.JoinsOf(g, version, rest)
     local TL = ns.trailLevels
     local key = joinsKept.key .. ":" .. tostring(cont) .. ":" .. TL.gen
     if paintKept.key ~= key then
         local paint = TL.Paint(g, TL.List(cont), rest)
         paintKept.key, paintKept.paint = key, paint or false
     end
-    return paintKept.paint or nil
+    return paintKept.paint or nil, joins
 end
 -- pr: the network's points on this map (project), by whose sum the lines are placed.
-local function place(paint, pr, cont, mapID)
+local function place(paint, pr, cont, mapID, rest)
     if not paint or paint.base == pr.base then return paint end
-    for _, l in ipairs(paint.lines) do
+    paint.base = nil                                 -- (given up halfway: it isn't this map's yet)
+    for i, l in ipairs(paint.lines) do
+        if rest and i % P.REST_EVERY == 0 then rest() end
         if pr.k then
             l[8], l[9] = P.Apply(pr.k, l[1], l[2])
             l[10], l[11] = P.Apply(pr.k, l[3], l[4])
@@ -409,30 +412,52 @@ function P.Continue()
     return n
 end
 function P.Drawing() return job ~= nil end
+local function versionOf(cont) return ns.nav.graphVersion and ns.nav.graphVersion[cont] or nil end
+-- The map that's open, or nil.
+function P.MapNow() return WorldMapFrame and WorldMapFrame:IsShown() and WorldMapFrame:GetMapID() or nil end
+-- The clean paths, if they're to be drawn and there are any.
+local function cleanOf(cont)
+    local clean = P.CleanOn() and ns.pathClean and ns.pathClean.Of(cont)
+    return clean and clean.e and #clean.e > 0 and clean or nil
+end
+local readyMark = ns.perf.Marker("world map (walked paths)")     -- (by part in /flow perf)
+-- What a draw is made of: the points' places, the joins in order, the second ways. rest: as P.Joins'; nil: all in this frame.
+function P.Ready(g, cont, mapID, rest)
+    if not rest then readyMark() end
+    local pr = project(g, cont, mapID, rest)
+    if not rest then readyMark("placing points") end
+    local paint, joins = P.PaintOf(g, cont, versionOf(cont), rest)
+    paint = place(paint, pr, cont, mapID, rest)
+    if not rest then readyMark("joins and second ways") end
+    return { pr = pr, joins = joins, paint = paint }
+end
 -- (26.53.66) The points placed and the joins sorted over a few frames, then drawn: 12 ms in one before, as the map opened.
+-- (26.53.192) And what's drawn is what was made ready. It was asked for again as the draw began, and it's kept by your walks: one step taken
+-- meanwhile on a path you know, and the joins and the second ways were all worked out anew in that one frame (61 ms, 1 Jan). That step is in the
+-- next draw (P.GROW_EVERY).
 local readying
 function P.DrawSoon()
     if readying then readying.Stop(); readying = nil end
-    local mapID = WorldMapFrame:GetMapID()
+    local mapID = P.MapNow()
     local cont = P.ContOf(mapID)
     local g = graphOf(cont)
-    if not ns.planJob.On() or P.CleanOn() or not (g and g.x and #g.x > 1) then P.Draw() return end
+    if not ns.planJob.On() or cleanOf(cont) or not (g and g.x and #g.x > 1) then P.Draw() return end
     local mine
-    mine = ns.perf.Spread("world map (walked paths)", function(rest)
-        project(g, cont, mapID, rest)
-        P.PaintOf(g, cont, ns.nav.graphVersion and ns.nav.graphVersion[cont], rest)   -- (and the joins)
-    end, function()
+    local version = versionOf(cont)
+    mine = ns.perf.Spread("world map (walked paths)", function(rest) return P.Ready(g, cont, mapID, rest) end, function(ok, got)
         if readying ~= mine then return end
         readying = nil
-        if WorldMapFrame:IsShown() and WorldMapFrame:GetMapID() == mapID then P.Draw() else P.last = nil end
+        -- (Another map by now, or the network was tidied meanwhile, its points numbered anew: from the start, with the next look.)
+        if P.MapNow() ~= mapID or graphOf(cont) ~= g or versionOf(cont) ~= version then P.last = nil return end
+        P.Draw(ok and got or nil)
     end)
     readying = mine
 end
 
 -- (0.35.805) By part in /flow perf (a draw at the map's opening took 192 ms).
 local drawMark = ns.perf.Marker("world map (walked paths)")
--- Draws the walked paths of the map shown. -> how many lines, or nil (off, or no map)
-function P.Draw()
+-- Draws the walked paths of the map shown. got: P.Ready's; nil: made now, in this frame. -> how many lines, or nil (off, or no map)
+function P.Draw(got)
     if readying then readying.Stop(); readying = nil end   -- (both write the same list of points)
     local M = ns.mapOverlay
     local c = M and M.Canvas and M.Canvas()
@@ -453,8 +478,8 @@ function P.Draw()
     local level, how = P.UnderPins(c)
     host:SetFrameLevel(level)
     if P.levelHow ~= how then P.levelHow = how; ns:Log("paths", string.format("drawn at frame level %d (%s; the map's canvas is %d)", level, how, c:GetFrameLevel())) end
-    local clean = P.CleanOn() and ns.pathClean and ns.pathClean.Of(cont)
-    if clean and clean.e and #clean.e > 0 then
+    local clean = cleanOf(cont)
+    if clean then
         local old = nLines
         nLines, job = 0, nil
         drawClean(clean, cont, mapID, c, M)
@@ -462,20 +487,15 @@ function P.Draw()
         P.shown = { lines = nLines, points = #g.x, cont = cont, map = mapID, clean = true }
         return nLines
     end
+    got = got or P.Ready(g, cont, mapID)
     drawMark()
-    local pr = project(g, cont, mapID)
-    drawMark("placing points")
     local w, h, scale = c:GetWidth(), c:GetHeight(), M.CanvasScale()
     local col = ns.theme.walked or { 1, 0.95, 0.8 }
     -- (0.35.649: back to how it was before 0.35.634, "go back to the original pathing data and how you
     -- were drawing it": each join a line, bold where walked often.)
-    local joins = P.JoinsOf(g, ns.nav.graphVersion and ns.nav.graphVersion[cont])
-    drawMark("joins")
-    local paint = place(P.PaintOf(g, cont, ns.nav.graphVersion and ns.nav.graphVersion[cont]), pr, cont, mapID)
-    drawMark("second ways")
     -- (26.51.30) Drawn a slice a frame (P.Continue): the lines on screen from before stay until each is drawn
     -- again or the draw ends. P.shown says this map from the start, so another map chosen meanwhile stops it.
-    job = { joins = joins, i = 1, n = 0, pr = pr, c = c, w = w, h = h, scale = scale, col = col, paint = paint,
+    job = { joins = got.joins, i = 1, n = 0, pr = got.pr, c = c, w = w, h = h, scale = scale, col = col, paint = got.paint,
             old = nLines, points = #g.x, cont = cont, map = mapID }
     P.shown = { lines = 0, points = #g.x, cont = cont, map = mapID, drawing = true }
     local n = P.Continue()
@@ -490,10 +510,14 @@ end
 -------------------------------------------------------------------------------
 -- Drawn now: ticked, and the Flow button on the map on.
 function P.Showing() return P.On() and ns.mapButton.AllOn() end
+-- After a click: drawn anew, made ready over frames as when the map opens (26.53.192: it was all in the click's own).
+function P.Again()
+    P.last = nil
+    if P.MapNow() and P.Showing() then pcall(P.Tick) else hideAll() end
+end
 function P.Set(on)
     ns.db.nav.mapPaths = on and true or false
-    P.last = nil
-    if P.Showing() then pcall(P.Draw) else hideAll() end
+    P.Again()
 end
 
 -- The map's tick: the lines kept up.
@@ -626,14 +650,14 @@ ns:Register("mapLayer", "paths", {
     tip = P.TIP,
     get = P.On,
     set = P.Set,
-    refresh = function() P.last = nil; if P.Showing() then pcall(P.Draw) else hideAll() end end,
+    refresh = function() P.Again() end,
 })
 ns:Register("mapLayer", "pathsClean", {
     order = 31, under = "paths",
     label = "Made clean (roads)",
     tip = "Your walked paths as roads: tracks side by side as one, wanders off them gone. Off: every track as you walked it.",
     get = P.CleanOn,
-    set = function(on) ns.db.nav.mapPathsClean = on and true or nil; P.last = nil; if P.Showing() then pcall(P.Draw) end end,
+    set = function(on) ns.db.nav.mapPathsClean = on and true or nil; P.Again() end,
 })
 
 if ns.settings and ns.settings.AddCheck then
@@ -648,5 +672,5 @@ if ns.settings and ns.settings.AddCheck then
             .. "and the ways between places you go (your steps, the NPCs Flow knows, flight masters) bright; the rest faint. "
             .. "Off: every track as you walked it. The arrow follows your trails either way. /flow paths clean makes them again now.",
         get = P.CleanOn,
-        set = function(on) ns.db.nav.mapPathsClean = on and true or nil; P.last = nil; if P.Showing() then pcall(P.Draw) end end }
+        set = function(on) ns.db.nav.mapPathsClean = on and true or nil; P.Again() end }
 end

@@ -227,6 +227,74 @@ ns:Register("test", "map paths: the second ways are worked out once, again when 
     end) end)
 end)
 
+ns:Register("test", "map paths: made ready with rests it's the same drawing, and a step walked meanwhile doesn't make it all again in one frame (26.53.192)", function(t)
+    local P, TL = ns.mapPaths, ns.trailLevels
+    local function flat(list, n)
+        local out = {}
+        for i, l in ipairs(list) do out[i] = table.concat(l, ",", 1, n) end
+        return table.concat(out, " ")
+    end
+    local function said(got)
+        local hid = {}
+        for k in pairs(got.paint and got.paint.hide or {}) do hid[#hid + 1] = k end
+        table.sort(hid)
+        return flat(got.joins, 3) .. " | " .. table.concat(hid, " ") .. " | " .. flat(got.paint and got.paint.lines or {}, 7)
+    end
+    local PJ, g, rests, whole, step = ns.planJob, network(), 0, 0, nil
+    local function rest()
+        rests = rests + 1
+        if step and rests == 2 then step() end
+    end
+    local joins, paint = P.Joins, TL.Paint
+    local map, drawn, job, done = 1, 0, nil, nil
+    local function draw(got) drawn = drawn + 1; t:ok(got and got.joins and got.pr, "with what was made ready") end
+    local function soon()
+        rests, job = 0, nil
+        P.DrawSoon()
+        return job and job(rest)
+    end
+    local function run()
+        local one = said(P.Ready(network(), C, map))
+        t:ok(one:find("| %d+ .*| .") ~= nil, "a second way is among it")
+        whole = 0
+        local got = soon()
+        t:ok(got and rests >= 5, "made ready over frames, with a rest now and then: " .. rests)
+        if not got then return end
+        t:eq(said(got), one, "the same drawing")
+        done(true, got)
+        t:eq(drawn, 1, "then drawn")
+        -- A step on a path you know changes how often it was walked, and with it what everything is kept by.
+        local key = P.JoinsKey(g, 0)
+        step = function() g.w[1] = g.w[1] + 1 end
+        g.w[2] = g.w[2] + 1
+        got = soon()
+        done(true, got)
+        t:ok(drawn == 2 and P.JoinsKey(g, 0) ~= key, "walked on while it was made: drawn all the same")
+        t:eq(whole, 0, "and none of it was worked out in one go")
+        step = function() ns.nav.graphVersion[C] = 1 end
+        g.w[2] = g.w[2] + 1
+        got = soon()
+        P.last = "kept"
+        done(true, got)
+        t:ok(drawn == 2 and P.last == nil, "tidied meanwhile, its points numbered anew: not drawn, made again with the next look")
+        step = function() map = 2 end
+        g.w[2] = g.w[2] + 1
+        got = soon()
+        done(true, got)
+        t:eq(drawn, 2, "another map by then: not drawn on that one")
+    end
+    local stood = { { ns.db.nav, "graphs", { [C] = g } }, { ns.db.nav, "levels", { [C] = { v = TL.RECIPE, list = find(bridge()), joined = {} } } },
+        { ns.db.nav, "mapPathsClean", nil }, { ns.nav, "graphVersion", {} }, { TL, "gen", TL.gen + 2000 }, { PJ, "stand", true }, { P, "last", nil }, { P, "MapNow", function() return map end },
+        { P, "ContOf", function() return C end }, { P, "Draw", draw }, { P, "Joins", function(a, b, r) if not r then whole = whole + 1 end return joins(a, b, r) end },
+        { TL, "Paint", function(a, b, r) if not r then whole = whole + 1 end return paint(a, b, r) end },
+        { ns.perf, "Spread", function(_, fn, after) job, done = fn, after return { Stop = function() end } end } }
+    for _, s in ipairs(stood) do
+        local inner = run
+        run = function() with(s[1], s[2], s[3], inner) end
+    end
+    run()
+end)
+
 ns:Register("test", "walks: a place's name and the time are kept in the track, and older tracks read as before (26.53.170)", function(t)
     local W = ns.walks
     for _, v in ipairs({ 0, 1, 88, 89, 4000, W.BIG }) do t:eq(W.MarkOf(W.Mark(W.NAME, v), 1), v, "number " .. v .. " back") end

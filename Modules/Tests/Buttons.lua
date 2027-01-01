@@ -1617,13 +1617,31 @@ ns:Register("test", "click: the arrow's menu in groups, choices as round radio b
     t:eq(M.Mark({ text = "x", radio = true, disabled = true }), M.RADIO_DIM, "greyed out: a grey ring")
     t:eq(M.Mark({ text = "x", checked = true }), M.TICK, "a tick stays a tick")
     t:eq(M.Mark({ title = true, text = "x", checked = true }), "", "a title: nothing")
-    -- The arrow's right-click menu, as a click opens it.
+    -- The arrow's right-click menu, as a click opens it, with the arrow on a quest's step. (26.53.192: it was whatever step you were on. On a
+    -- profession's, First Aid's training on 1 Jan, the menu also has how those show, as every menu of such a step: StepMenu.lua.)
     local f = N.arrowFrame
     if f and f:GetScript("OnClick") and not InCombatLockdown() then
-        local got
-        with(M, "Open", function(_, items) got = items end, function()
-            pcall(f:GetScript("OnClick"), f, "RightButton")
+        local function opened(goal)
+            local got
+            N._OnStep({ goal = goal, point = { cont = 98765, wx = 0, wy = 0 } }, function()
+                with(M, "Open", function(_, items) got = items end, function()
+                    t:runs("a right-click", f:GetScript("OnClick"), f, "RightButton")
+                end)
+            end)
+            return got
+        end
+        local function small(items)
+            for _, it in ipairs(M.Here(items or {})) do if it.text == "The small profession arrow" then return true end end
+            return false
+        end
+        local train = { key = "train:First Aid", kind = "train", text = "Train First Aid", points = {} }
+        with(N, "ProfShow", function() return "route" end, function()
+            local items = opened(train)
+            t:ok(items and items[1].text == train.text, "on a profession's step: that step's menu")
+            t:ok(not small(items), "nothing of the small arrow while the steps are on the route")
         end)
+        with(N, "ProfShow", function() return "beside" end, function() t:ok(small(opened(train)), "the small arrow is the way in use: its own rows are there") end)
+        local got = opened({ key = "990191:1", kind = "kill", text = "Test Panther slain", title = "Test Mastery", points = {} })
         t:ok(type(got) == "table", "a right-click opens the menu")
         local at, above = {}, 0
         for i, it in ipairs(got or {}) do

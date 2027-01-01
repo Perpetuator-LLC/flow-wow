@@ -538,8 +538,7 @@ local function inSight(members)
         end
     end
     if seen then return true, dead end
-    local plates = GetCVar and ns.api.Safe(GetCVar("nameplateShowFriends"))
-    if plates == "1" then return false end
+    if ns.friendPlates.On("people") then return false end
     return nil
 end
 

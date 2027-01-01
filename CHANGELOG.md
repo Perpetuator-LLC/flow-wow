@@ -1,5 +1,15 @@
 # Changelog
 
+## 26.53.192
+
+Not checked in game yet:
+
+- **Nameplates of friendly people come on again when Flow needs them.** To heal a hurt person for a quest, the game has to show that person's nameplate. Flow switched on a setting this game doesn't have, so nothing came. Now it switches on the nameplates of a town's people while such a step is around you, and off again after it. Switch them off by hand meanwhile and they stay off.
+- The same mix-up is put right wherever Flow asks about friends' nameplates: "off, so Flow can't see them come" for a friendly one you look out for, an escort that's out of sight, and `/flow quest plates`, which now shows enemies, friendly players and the people of a town.
+- **Flow Setup has the row again:** "Nameplates of friendly people (NPCs)", for Flow's star on those your quests mention. The page doesn't open by itself for it.
+- **No more short freeze with walked paths on the world map.** If you walked while the map's paths were being made ready, all of it was done over in one moment. Now it's drawn from what was made ready, and your last steps come with the next drawing. Ticking walked paths or clean paths no longer does it all at the click either. The lines are the same.
+- Enemies' nameplates look and work as before.
+
 ## 26.53.191
 
 Not checked in game yet:

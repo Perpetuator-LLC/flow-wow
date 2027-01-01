@@ -358,8 +358,8 @@ function O.Tones(kind, class, feels, away, bare)
 end
 local function color(rec)
     local f, unit, kind = rec.f, rec.unit, rec.kind
-    if kind == "mob" then
-        S.Color(f, S.Tone(A.Safe(UnitReaction(unit, "player")), ns.rotation.Yes(UnitIsTapDenied(unit), false)))
+    if kind == "mob" then                                   -- (O.Feels, not the game's own call: a self-test's enemy stands on you, and you like yourself)
+        S.Color(f, S.Tone(O.Feels(unit), ns.rotation.Yes(UnitIsTapDenied(unit), false)))
         return
     end
     local player = kind ~= "calm"
@@ -706,24 +706,9 @@ function O.SetWhose(key)
     O.All()
     for _, fn in ipairs(S.heard) do fn() end
 end
--- Pure-ish: what to say under "Everyone" while the game shows friends no nameplates, or nil. setting(cvar), key: what switches them on.
-function O.FriendsOff(setting, key)
-    local out = {}
-    if setting("nameplateShowFriendlyPlayers") == "0" then
-        out[1] = "Friendly players have no nameplates now: " .. (key and key .. " shows them." or "the game's options show them, under Nameplates.")
-    end
-    if setting("nameplateShowFriendlyNpcs") == "0" then
-        out[#out + 1] = (out[1] and "The people of your towns haven't either: " or "The people of your towns have no nameplates now: ") .. "the game's options, under Nameplates."
-    end
-    return out[1] and table.concat(out, " ") or nil
-end
-function O.FriendKey()
-    local key = GetBindingKey and GetBindingKey("FRIENDNAMEPLATES")
-    return key and (GetBindingText and GetBindingText(key) or key) or nil
-end
 function O.WhoseTip(key)
     local d = S.Of(O.WHOSE, key)
-    local off = key == "all" and O.FriendsOff(O.Setting, O.FriendKey()) or nil
+    local off = key == "all" and ns.friendPlates.Off() or nil         -- (Everyone, while the game shows friends none: how to have them)
     return off and d.tip .. "\n" .. off or d.tip
 end
 
@@ -758,7 +743,7 @@ function O.Lines()
     local out = { string.format("Flow's own nameplates: %s; sizes %s, combo points as %s, numbers: %s; %d on screen now, %d drawn this session", O.Chosen() and (O.broken and "on, but off until a reload" or cfg().on and "on, chosen" or "on, as Flow comes") or cfg().on == nil and "off, because of " .. tostring(O.Other()) or "off, chosen",
         S.Size().label .. (S.Bigger() and string.format(", elites and bosses big (%d so far)", st.big) or "") .. ", level " .. S.Level() .. ", gap " .. S.Gap(), S.Look(), S.Numbers() .. " as " .. S.Written(), n, st.drawn) }
     if O.broken then out[#out + 1] = "  why: " .. O.broken end
-    local who, offs = st.who, O.FriendsOff(O.Setting, O.FriendKey())
+    local who, offs = st.who, ns.friendPlates.Off()
     out[#out + 1] = string.format("  whose: %s; enemies %d, enemy players %d, friendly players %d, townsfolk and pets %d%s%s", O.Everyone() and "everyone" or "enemies only", who.mob or 0, who.foe or 0, who.friend or 0, who.calm or 0,
         offs and ("; " .. offs) or "", st.stuck and ("; on one of them the signs stand under the plate: " .. st.stuck) or "")
     local left = {}

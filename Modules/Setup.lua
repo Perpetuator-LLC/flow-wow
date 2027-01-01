@@ -4,7 +4,7 @@
 --   All / None / Flow suggests / WoW default / Reset (back to current)
 -- Rows are registered, so features can add their own:
 --   ns:Register("setupItem", key, { order, label, why, available = fn,
---       isOn = fn() -> bool, set = fn(on), suggested = bool, default = bool })
+--       isOn = fn() -> bool, set = fn(on), suggested = bool, default = bool, quiet = bool (never opens the page by itself) })
 --   or an action row: { order, label, why, now = fn() -> text, action = "Set...", run = fn }
 --   or an info row:   { order, label, why, now = fn() -> text, info = true }
 --   or one of a few values (26.53.62): { order, label, why, now = fn() -> text, choices = fn() -> { { words, value, width } }, get, set }
@@ -57,8 +57,16 @@ ns:Register("setupItem", "autoLoot", {
 })
 cvarRow("enemyPlates", 20, "Enemy nameplates", "Flow's quest marks (skull, diamond) sit on nameplates.",
     "nameplateShowEnemies", "1", "0", true)
-cvarRow("friendPlates", 30, "Friendly nameplates", "Shows Flow's star on NPCs your quests mention, and its (o) over the one you're heading to.",
-    "nameplateShowFriends", "1", "0", true)
+-- (Which setting of the game's that is: FriendPlates.lua. quiet: on WoW: Forever the row is there only since 26.53.192; not for that does the
+-- page open by itself.)
+ns:Register("setupItem", "friendPlates", {
+    order = 30, label = "Nameplates of friendly people (NPCs)", why = "Shows Flow's star on NPCs your quests mention, and its (o) over the one you're heading to.",
+    available = function() return ns.friendPlates.On("people") ~= nil end,
+    isOn = function() return ns.friendPlates.On("people") == true end,
+    set = function(on) ns.friendPlates.Set("people", on) end,
+    suggested = true, quiet = true,
+    default = function() return ns.friendPlates.Default("people") end,
+})
 cvarRow("instantQuest", 40, "Instant quest text", "Quest text appears at once instead of scrolling.",
     "instantQuestText", "1", "0", true)
 -- Heals with no friendly target land on you, no key to hold (the key that
@@ -458,7 +466,7 @@ function S:Unseen()
     local out = {}
     for _, r in ipairs(rows()) do
         local it = r.item
-        if not db.seen[r.key] and it.isOn and it.suggested and not it.isOn() then out[#out + 1] = it.label end
+        if not db.seen[r.key] and it.isOn and it.suggested and not it.quiet and not it.isOn() then out[#out + 1] = it.label end
     end
     return out
 end

@@ -234,7 +234,12 @@ ns:Register("test", "nameplates: one drawing goes from a friend to an enemy to o
             t:ok(f.ally == (who == "friend" or calm) and (mob or calm or f.inset == 0), who .. ": what it may have")
             local _, _, _, x = f.square:GetPoint(1)
             t:ok(calm or math.abs(x + S.BESIDE) < 0.01, who .. ": what stands beside it")
-            if mob then t:ok(f.what == "percent" and f.own == false and f.tone == S.HOSTILE, "an enemy: as ever, its health in percent") end
+            -- (26.53.192: one check for all three failed in the game and didn't say which. It was the colour: whoever plays is their own friend.)
+            if mob then
+                t:eq(f.what, "percent", "an enemy: as ever, its health in percent")
+                t:eq(f.own, false, "an enemy: with your own choices")
+                t:eq(table.concat(f.tone or {}, " "), table.concat(S.HOSTILE, " "), "an enemy: a red bar")
+            end
         end
     end)
 end)
@@ -313,15 +318,13 @@ ns:Register("test", "nameplates: a step after the next has a smaller, fainter (o
     end)
 end)
 
-ns:Register("test", "nameplates: Everyone says when the game shows friends none, and with which key (26.53.188)", function(t)
-    local function says(players, npcs, key)
-        return O.FriendsOff(function(cvar) if cvar == "nameplateShowFriendlyPlayers" then return players elseif cvar == "nameplateShowFriendlyNpcs" then return npcs end end, key)
-    end
-    t:eq(says("1", "1", "Shift-V"), nil, "both on: nothing to say")
-    t:eq(says(nil, nil, "Shift-V"), nil, "not known: nothing")
-    t:ok(says("0", "1", "Shift-V"):find("Shift-V", 1, true), "players off: the key")
-    t:ok(says("0", "1", nil):find("options", 1, true), "no key: where else")
-    t:ok(says("1", "0", "Shift-V"):find("options", 1, true) and not says("1", "0", "Shift-V"):find("Shift-V", 1, true), "the towns have no key")
+ns:Register("test", "nameplates: Everyone says when the game shows friends none (26.53.188)", function(t)
+    local F = ns.friendPlates
+    F.stand = { [F.EACH.players] = "0", [F.EACH.people] = "1" }
+    t:ok(O.WhoseTip("all"):find("Friendly players have no nameplates now", 1, true) and not O.WhoseTip("enemies"):find("no nameplates now", 1, true), "under Everyone, not under Enemies only")
+    t:ok(table.concat(O.Lines(), "\n"):find("Friendly players have no nameplates now", 1, true), "and in the diagnostics")
+    F.stand[F.EACH.players] = "1"
+    t:ok(not O.WhoseTip("all"):find("no nameplates now", 1, true), "both on: nothing to say")
 end)
 
 ns:Register("test", "click: Everyone or Enemies only changes the nameplates at once, and /flow plates the same (26.53.188)", function(t)

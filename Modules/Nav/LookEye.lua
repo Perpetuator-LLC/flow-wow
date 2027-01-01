@@ -841,7 +841,7 @@ function E.FindLine(names, o)
     return s .. "." .. (word and string.format(" Some by \"%s\" alone, out of a fight: that press only targets, the next one tags.", word) or "")
 end
 -- Pure: the tooltip. v: { who, state, on = { every name looked for now }, own = { names } (put aside), key, keyNote, fight,
--- platesOff, friendly, common (ordinary mobs: no sound), find = E.FindLine's }
+-- platesOff (friendly: ns.friendPlates.Off's words), friendly, common (ordinary mobs: no sound), find = E.FindLine's }
 function E.TipLines(v)
     local out = { "Flow Look: " .. v.who }
     local on = v.on or {}
@@ -868,7 +868,7 @@ function E.TipLines(v)
     else out[#out + 1] = "No key targets it yet. Right-click: set one." end
     if v.keyNote then out[#out + 1] = v.keyNote end
     if v.platesOff then
-        out[#out + 1] = v.friendly and "Friendly nameplates are off (Shift + V): Flow sees them come only with those on."
+        out[#out + 1] = v.friendly and v.platesOff .. " Flow sees them come only with those on."
             or "Enemy nameplates are off (V): Flow sees it come back only with those on."
     end
     if v.fight then out[#out + 1] = "In a fight: the watching changes now, the key's macro as the fight ends." end
@@ -881,11 +881,12 @@ function E.Tip(rowSpecs)
     local key = L.AnyKey()
     local friendly, common = rowSpecs[1].friendly, true
     for _, s in ipairs(rowSpecs) do common = common and s.common == true end
-    local cvar = GetCVar and A.Safe(GetCVar(friendly and "nameplateShowFriends" or "nameplateShowEnemies"))
+    local off
+    if friendly then off = ns.friendPlates.Off("people") else off = GetCVar ~= nil and A.Safe(GetCVar("nameplateShowEnemies")) == "0" end
     local mine, state = E.NamesOf(rowSpecs), E.State(rowSpecs, names, exact, fromStep, tr)
     return E.TipLines({ who = L.Few(mine, 12), state = state, on = names, find = state and E.FindLine(mine, L.InMacro()) or nil,
         own = tr and not tr.keepOwn and tr.own and tr.own.names or nil, key = key and L.KeyText(key) or nil, keyNote = L.KeyNote(),
-        fight = InCombatLockdown() and true or false, platesOff = cvar == "0", friendly = friendly, common = common })
+        fight = InCombatLockdown() and true or false, platesOff = off, friendly = friendly, common = common })
 end
 -- The eye's button of a row (RouteTracker.lua's plain button), its tooltip said again after a click.
 local function click(rowSpecs)
@@ -1021,8 +1022,8 @@ function E.Lines()
     for i, e in ipairs((db() or {}).eyed or {}) do eyed[i] = e.name .. " (" .. tostring(e.key) .. ")" end
     out[#out + 1] = "  names an eye set, never kept as yours: " .. (#eyed > 0 and E.Join(eyed) or "none")
     local g = GetCVar
-    out[#out + 1] = string.format("  nameplates: enemies %s, friends %s, always %s", tostring(g and A.Safe(g("nameplateShowEnemies"))),
-        tostring(g and A.Safe(g("nameplateShowFriends"))), tostring(g and A.Safe(g("nameplateShowAll"))))
+    out[#out + 1] = string.format("  nameplates: enemies %s, friendly players %s, the people of a town %s, always %s", tostring(g and A.Safe(g("nameplateShowEnemies"))),
+        tostring(ns.friendPlates.On("players")), tostring(ns.friendPlates.On("people")), tostring(g and A.Safe(g("nameplateShowAll"))))
     for i = #E.events, 1, -1 do out[#out + 1] = "    " .. E.events[i] end
     return out
 end

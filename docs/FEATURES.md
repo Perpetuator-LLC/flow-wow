@@ -550,6 +550,7 @@ list to walk through.
 
 ## Fights, meters and nameplates
 
+- **26.53.192** The nameplates of friendly people come on while a quest wants one of them healed, and go off after (they never came on in this game before; not checked in game yet). *Just happens; always on: Flow Setup, "Nameplates of friendly people (NPCs)"*
 - **26.53.188** Flow's nameplates for everyone: friends, other players, the people of a town and pets, each with only what fits them, or for enemies only (not checked in game yet). *`/flow frames`, Nameplates: Everyone or Enemies only; `/flow plates everyone|enemies`*
 - **26.53.177** An error in one of Flow's unit frames brings WoW's own back at once, in a fight too (not checked in game yet). *By itself; `/reload` tries Flow's again*
 - **26.53.176** Flow Unit Frames: boss frames, your party's pets, one frame made like another, the level on or off for each (not checked in game yet). *`/flow frames`, Unit frames: Bosses, Party pets, Copy from, More*

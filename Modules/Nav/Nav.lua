@@ -9201,6 +9201,14 @@ local function updateProf(p)
     holder:Show()
 end
 N._updateProf = updateProf   -- (tests)
+-- The step the arrow is on, for a test: what it's given (nil: none) while fn runs, and yours again after.
+function N._OnStep(choice, fn)
+    local was, shown = current, N.current
+    current, N.current = choice, choice
+    local ok, err = pcall(fn)
+    current, N.current = was, shown
+    if not ok then error(err, 0) end
+end
 
 local function update()
     local cfg = ns.db.nav

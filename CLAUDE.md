@@ -65,6 +65,8 @@ replaces something of the game's, or takes a key, comes with its way back: a `fa
   a test that wants one held puts it in `ns.hands.stand`.
   And it starts standing still on the ground (26.53.149): ask for a flight, flying, a mount, swimming or your speed only through `ns.going` (`Modules/Going.lua`; lint refuses the game's own calls elsewhere);
   a test that wants one puts it in `ns.going.stand` (`{ flight = true, speed = 30 }`).
+  Whether the game shows friends' nameplates (players, the people of a town) is asked and set only through `ns.friendPlates` (26.53.192, `Modules/FriendPlates.lua`; lint refuses the settings' names elsewhere);
+  a test starts with a game that doesn't say, and puts what it wants in `ns.friendPlates.stand`.
   It starts with the three roles every class has (26.53.179, `Modules/Roles.lua`): a druid's Balance and a shaman's Elemental are put aside, and a test about them plays or ticks them itself.
   And with the usual "Keep set for" ticks in the usual order (26.53.181, `Modules/Gear/KeepSets.lua`), not the player's: every spec of the class but that fourth, so for most classes more than one counts. A test that needs to know which specs count says them (`{ "dps", "tank" }`, with `placed` and `main` for an order of your own; 26.53.184).
   It goes by the usual choices for the professions, not the player's (26.53.115, `PC.SAVED` in `Modules/Crafting/ProfChoice.lua`): a test about an aim, a buying tick, the plan or professions mode sets its own.

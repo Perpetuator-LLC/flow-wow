@@ -1564,22 +1564,27 @@ function X.HealStep(goal, spell, target, plates, healed)
     end
 end
 
--- Friendly nameplates on while a heal-NPC step is around you; back off when
--- it isn't (only if Flow turned them on). Out of combat only.
+-- The nameplates of the people in a town on while a heal-NPC step is around you; back off when
+-- it isn't (only if Flow turned them on). Out of combat only. d.friendPlatesByFlow: the setting Flow turned on
+-- (26.53.192; it was true, and stood for the one setting of an older client, which WoW: Forever hasn't got).
+X.platesNo = nil        -- (the game wouldn't: not asked again ten times a second)
 function X.FriendPlates(needed)
     -- Not needed and Flow never turned them on: nothing to do (asked ten
     -- times a second; no need to read the setting).
     if not needed and not ns.db.actions.friendPlatesByFlow then return end
-    if InCombatLockdown() or type(GetCVar) ~= "function" then return end
-    local d = ns.db.actions
-    local on = GetCVar("nameplateShowFriends") == "1"
-    if needed and not on then
-        d.friendPlatesByFlow = true
-        pcall(SetCVar, "nameplateShowFriends", "1")
+    if InCombatLockdown() then return end
+    local d, F = ns.db.actions, ns.friendPlates
+    local name = F.Name("people")
+    if d.friendPlatesByFlow == true then d.friendPlatesByFlow = name == F.BOTH and name or nil end
+    local by = d.friendPlatesByFlow
+    if needed then
+        if by or X.platesNo or F.On("people") ~= false then return end   -- (on, or the game doesn't say; off by your own hand since: left)
+        if not F.Set("people", true) then X.platesNo = true return end
+        d.friendPlatesByFlow = name
         ns:Print("friendly nameplates on while you're at this quest, so Flow can mark the NPCs (off again after).")
-    elseif not needed and d.friendPlatesByFlow then
+    else
         d.friendPlatesByFlow = nil
-        if on then pcall(SetCVar, "nameplateShowFriends", "0") end
+        if by and by == name and F.On("people") then F.Set("people", false) end
     end
 end
 
