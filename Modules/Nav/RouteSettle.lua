@@ -139,11 +139,25 @@ for _, ev in ipairs({ "GOSSIP_CLOSED", "QUEST_FINISHED", "MERCHANT_CLOSED" }) do
     ns:On(ev, function() if not RS.ui.taxi then RS.ui.talking = nil end end)
 end
 
+-- (26.53.157) A step you do where you stand isn't one to stand at (RouteWatch.lua RW.InPlace), but while you're casting it, it stays.
+ns:On("UNIT_SPELLCAST_START", function(unit, _, spellID)
+    if unit == "player" then RS.ui.casting = ns.api.SpellInfo and ns.api.SpellInfo(ns.api.Safe(spellID) or 0) or nil end
+end)
+ns:On("UNIT_SPELLCAST_STOP", function(unit) if unit == "player" then RS.ui.casting = nil end end)
+-- Pure: is this spell what the step is done with?
+function RS.CastsIt(goal, spell)
+    if not spell then return false end
+    local c = goal.cast
+    if type(c) == "table" then return spell == (c.kind == "hearth" and "Hearthstone" or c.spell) end
+    return goal.recipe == spell
+end
+
 -- Pure: why the step first now can't change, or nil. goal, point: the step and its spot; p: you
--- ({ cont, wx, wy }); ui: { taxi, talking }.
+-- ({ cont, wx, wy }); ui: { taxi, talking, casting }.
 function RS.Frozen(goal, point, p, ui)
     if type(goal) ~= "table" then return nil end
     ui = ui or {}
+    if RS.CastsIt(goal, ui.casting) then return "you're casting it" end
     local travel = (ns.planner and ns.planner.LeadsTo(goal) ~= nil) or goal.kind == "flight"
     if travel and ui.taxi and (goal.kind == "flight" or tostring(goal.key or ""):find("^fly:")) then return "the flight map is open" end
     if ui.talking then
@@ -151,7 +165,7 @@ function RS.Frozen(goal, point, p, ui)
             if n == ui.talking then return "you're talking to " .. tostring(n) end
         end
     end
-    if travel and type(p) == "table" and type(point) == "table" and p.wx and point.wx and p.cont == point.cont
+    if travel and not ns.routeWatch.InPlace(goal) and type(p) == "table" and type(point) == "table" and p.wx and point.wx and p.cont == point.cont
         and dist(p.wx, p.wy, point.wx, point.wy) <= RS.FREEZE_YARDS then
         return RS.AT_IT
     end

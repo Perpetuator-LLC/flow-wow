@@ -6075,6 +6075,9 @@ function N:Options(sel, rests)
             if picks.n == 1 then lead = nil end
         end
     end
+    -- (26.53.157) A mode or an order that's off again: the step that led before it leads (ModeBack.lua).
+    local okB, again = pcall(ns.modeBack.Look, main and present, self:PlayerPos())
+    if not okB then ns:Log("nav", "mode back: " .. tostring(again)); again = nil end
     -- Just undone (PK.Undo): the step that led before leads again by the usual rules; nothing holds the pick's.
     local back = main and N.keepBack or nil
     local function may(key) return tour == nil or tour[key] == true end   -- (no rule below goes ahead of what you put first)
@@ -6147,6 +6150,7 @@ function N:Options(sel, rests)
         local okS, key = pcall(ns.routeWatch.Settled, present, time())
         if okS and key and may(key) then first, by = key, "settling" end
     end
+    if not first and again and may(again) then first, by = again, "settling" end
     -- (26.53.9) A trip there and back that's worth it goes first, or right after what the rules above put first or you're
     -- on your way to (RoundTrip.lua).
     if ns.roundTrip.on then

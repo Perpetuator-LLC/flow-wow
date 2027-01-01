@@ -1186,6 +1186,13 @@ yet: [UI.md](UI.md). A new shared part goes in `Modules/UI/`; `tools/lint.ps1` c
   (`RW.Theme`), counted for good in `ns.db.nav.promises`, the diagnostics' "broken promises" section, and
   a problem entry. A zeppelin or boat taken for a step holds it first when you land (`C.ride`, `C.RideState`,
   `goal.landFor`, Crossings.lua `C.Tick` -> `N.Commit(key, "zeppelin" | "crossing")`).
+  (26.53.157) A step done where you stand (`RW.InPlace`: `goal.anywhere`, `goal.cast`) is never arrived at; a source of such steps
+  sets one of the two. While you're casting it, it's frozen (`RS.CastsIt`). `RW.Landed` notes what a crossing was for as you land, and
+  `RW.SentAway` counts a crossing away with half of it still to do as a broken promise (theme `crossing`).
+- A mode or an order switched on and off (`Modules/Nav/ModeBack.lua`, `ns.modeBack`, 26.53.157): `MB.Look`, at the top of `N:Options`, compares
+  what you chose for the route (`LP.Choice` without your picks) with the last plan's. Left: the step that leads is noted with that choice
+  (`nav.modeBefore`, kept over a reload). Back at it: what led meanwhile is let go, and that step leads again (`MB.Noted` ends it), or is
+  the one to keep when you're over `RW.FAR` from where you were. A new mode needs nothing but its `choice` (RouteMode.lua).
 - Steps beside you (`Modules/Nav/Beside.lua`, `ns.beside`, 26.52.17): the last pass of `P:Plan`, on the route's own plan
   only (`OPT.beside`, from `B.Opts` in `N:Options`). When the plan's first far step (`B.FAR`) has steps within `B.NEAR`
   yards of you after it, those go before it if the unweighted walk is `B.SAVE` yards shorter (`B.Order`, pure). Under way

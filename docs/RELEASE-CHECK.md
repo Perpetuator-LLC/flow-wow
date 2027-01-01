@@ -27,7 +27,8 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.156; unchecked)
+; unchecked)
+- [ ] (26.53.157) With a quest first on the route and a hearthstone or travel spell ready that crosses the sea, turn professions mode on, wait until the route shows it, and turn it off. **See:** within a second or two the same quest is first again; the cast isn't. `/reload`: still. The same with Focus, and with another order. In the diagnostics, "--- route changes" says "right after you stopped professions mode", and "--- broken promises" has nothing new. **(unchecked)**
 - [ ] (26.53.156) `/reload`, `/flow frames`, tick Casting. **See:** every cast bar grows evenly, without jumps, the seconds ten times a second. Then the same on a real enemy that casts, outdoors and on a boss in a dungeon; "--- nameplates" in the diagnostics says under "cast bars" which way each ran. **(unchecked)**
 - [ ] (26.53.156) In the same window, nothing clicked. **See,** in the third column: a soft dark patch behind the signs on the green sample, a round picture with the dragon round it, a big one with its words in the bars, and a big boss with the amount over the bar and the percent in it. None lies over the next. **(unchecked)**
 - [ ] (26.53.156) Click Auto, Amount, Percent, Both and Split at Health as, in a slim size and in Big; then fight something in a dungeon with Percent. **See:** the numbers change on every sample that has them; in the dungeon a percent, or the amount if the game won't give one. **(unchecked)**

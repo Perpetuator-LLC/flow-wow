@@ -902,6 +902,7 @@ function C.Tick()
     end
     -- (26.53.9) On a trip there and back: its own step stays first (RoundTrip.lua), not one of those that wait over there.
     if ns.roundTrip.Now(p) == "out" then return end
+    ns.routeWatch.Landed(C.last, p.cont, time())   -- (26.53.157: sent away again before you've done what you came for is a broken promise)
     -- To another continent: the step nearest where the crossing lands stays first (0.35.775).
     for _, g in ipairs(C.last or {}) do
         if g.toCont == p.cont and g.landFor and N.Commit then N.Commit(g.landFor, g.cast and "hearthstone" or "crossing", time()) break end

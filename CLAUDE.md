@@ -237,6 +237,7 @@ by its 5-second countdown, a setting doing what it says: counted, not a problem)
    you've gone for goes on being made until it's taken, given up or clearly beaten (`Modules/Nav/TravelPromise.lua`, 26.53.72);
    once the keep-first rule has answered, whoever leads keeps the place through the rest of the plan ("finish this area first" made the
    order anew after it), and every change of first step carries the rule's answer (`P.KeepWords`, 26.53.97).
+   a step done where you stand (a cast, `goal.anywhere`) is never arrived at (`RW.InPlace`), and a mode or an order switched on and off gives back the step that led before it (`Modules/Nav/ModeBack.lua`, 26.53.157).
    Theme `pass`: a later part of the plan put another step first (`P.led`, `P.PASSES`): that part's own "are you on your way to it?" is the rule to look at.
    Theme `gone`: the step wasn't there any more, and the record says why; its source has to keep it, not the planner.
 2. Theme `other` means the record can't tell the cause: add what would tell it (a field in

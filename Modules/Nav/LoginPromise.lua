@@ -84,6 +84,7 @@ LP.CAUSES = {
     hold = "its hold had run out",
     rule = "a rule of the route",
     done = "done, or no longer a step",
+    here = "it's done where you stand: no place to stay at",   -- (26.53.157)
 }
 
 -- What you chose for the route now: { order, custom, pick } (custom: your custom route's lines, "" when off).
@@ -185,6 +186,8 @@ function LP.Line(e, clock)
     elseif e.state == "gone" then
         return string.format("%s  at logout %s%s: not on the route after the login [%s]%s", clock(e.t or 0), from, away,
             tostring(LP.CAUSES[e.cause or ""] or LP.CAUSES.done), e.because and (", because " .. e.because) or "")
+    elseif e.state == "free" then
+        return string.format("%s  at logout %s%s: not held any more [%s]", clock(e.t or 0), from, away, tostring(LP.CAUSES[e.cause or ""] or e.cause))
     end
     return string.format("%s  at logout %s%s: %s", clock(e.t or 0), from, away, tostring(e.state))
 end
@@ -312,7 +315,7 @@ function LP.KeepNow(goals, now)
     local L = LP.login
     if not (L and (L.state == "waiting" or L.state == "settling")) or not mine() then return nil end
     local present = {}
-    for _, g in ipairs(goals or {}) do if g.key then present[g.key] = true end end
+    for _, g in ipairs(goals or {}) do if g.key then present[g.key] = g end end
     -- You changed the route since logout (the order, your custom route, a pick): your choice rules, the promise is let go.
     local yours = LP.ChoiceWords(L.rec.choice, LP.Choice())
     if yours then
@@ -328,6 +331,16 @@ function LP.KeepNow(goals, now)
         else LP.Finish(L, "gone", nil, nil, now, "done") end
     end
     if not key then return nil end
+    -- (26.53.157) A step you do where you stand, "arrived" at by a version before this one: no promise. Any other such step is kept
+    -- as a plain one: nothing has been spent on it yet.
+    if ns.routeWatch.InPlace(present[key]) then
+        if key == L.rec.key and L.rec.why == "arrived" then
+            L.keepKey = nil
+            LP.Finish(L, "free", nil, nil, now, "here")
+            return nil
+        end
+        return key, LP.COSTLY[L.rec.why or ""]
+    end
     return key, LP.Costly(L.rec)
 end
 

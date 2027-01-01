@@ -62,16 +62,34 @@ function RW.Restored(saved, present, p, now, loaded)
     return saved.key
 end
 RW.loadedAt = time and time() or 0
+-- (26.53.157) "Flow told me to come to Stranglethorn Vale ... and now it's telling me to cast Teleport: Moonglade." A step
+-- you can do wherever you are has your own spot for its place, so you were "within 450 yd of it" wherever you went, and the
+-- hold never let go. No such step is arrived at: a cast, your hearthstone, a thing to use or make where you stand.
+-- Pure: is it one? goal: the step
+function RW.InPlace(goal) return type(goal) == "table" and (goal.anywhere or goal.cast) and true or false end
+-- The route's step of that key, or nil
+local function stepOf(key)
+    for _, g in ipairs(key and ns.nav and ns.nav:Goals() or {}) do if g.key == key then return g end end
+    return nil
+end
 local function saveHold(key, text, point)
     if not (ns.db and ns.db.nav) then return end
     local had = ns.db.nav.arrivedHold
     if key and type(had) == "table" and had.key == key then
         had.at = time()   -- (still held: only when)
     elseif key and point then
-        ns.db.nav.arrivedHold = { key = key, text = text, cont = point.cont, wx = point.wx, wy = point.wy, at = time() }
+        ns.db.nav.arrivedHold = { key = key, text = text, cont = point.cont, wx = point.wx, wy = point.wy, at = time(), placed = true }
     elseif not key then
         ns.db.nav.arrivedHold = nil
     end
+end
+
+-- (26.53.157) A hold that began right after you changed a mode or the order, kept for the diagnostics: that's how the cast stuck.
+RW.MODE_HOLDS = 6
+function RW.NoteModeHold(text, mode, now)
+    RW.modeHolds = RW.modeHolds or {}
+    RW.modeHolds[#RW.modeHolds + 1] = { t = now, text = text, mode = mode }
+    while #RW.modeHolds > RW.MODE_HOLDS do table.remove(RW.modeHolds, 1) end
 end
 
 -- Called from N:Options with the step first now (N.current) and you: the key to keep first, or nil.
@@ -85,8 +103,17 @@ function RW.Arrived(present, p)
         saveHold(nil)
     end
     local c = N and N.current
-    -- Just reloaded: the step held before it, once it's back (see above).
     local saved = ns.db and ns.db.nav and ns.db.nav.arrivedHold
+    -- (26.53.157) One done where you stand (it may have had a place until now: the boat, before your hearthstone was ready).
+    for _, key in ipairs({ RW.held or false, saved and saved.key or false }) do
+        if key and RW.InPlace(stepOf(key)) then
+            ns:Log("nav", string.format("arrived: %s no longer held (it's done where you stand)", tostring(RW.heldText or saved and saved.text or key)))
+            RW.held, RW.heldText, saved = nil, nil, nil
+            saveHold(nil)
+            break
+        end
+    end
+    -- Just reloaded: the step held before it, once it's back (see above).
     if not RW.held and saved then
         local back = RW.Restored(saved, present, p, time(), RW.loadedAt)
         if back then
@@ -105,12 +132,15 @@ function RW.Arrived(present, p)
     local after = cur and ns.needsFirst.After(cur.key, present, p) or nil
     local text, point = c and c.goal and c.goal.text, c and c.point
     if after then cur, text, point = after, after.text, after end
+    if cur and RW.InPlace(stepOf(cur.key) or not after and c.goal) then cur = nil end
     local key = RW.Hold(cur, RW.held, present, p)
     if key and key == RW.held and point then saveHold(key, RW.heldText, point) end
     if key ~= RW.held then
         if key then
-            ns:Log("nav", string.format("arrived: %s stays first until it's done (you're within %d yd of it)",
-                tostring(text or key), RW.NEAR))
+            local mode = ns.modeBack.Since(time())
+            ns:Log("nav", string.format("arrived: %s stays first until it's done (you're within %d yd of it)%s",
+                tostring(text or key), RW.NEAR, mode and ("; right after " .. mode) or ""))
+            if mode then RW.NoteModeHold(text or key, mode, time()) end
         elseif RW.held then
             ns:Log("nav", string.format("arrived: %s no longer held (done, picked over, or you're over %d yd away)",
                 tostring(RW.heldText or RW.held), RW.FAR))
@@ -165,6 +195,7 @@ function RW.NotePlan(result)
     local added, removed = RW.Diff(RW.planKeys, now)
     if #added > 0 or #removed > 0 then RW.lastDiff = { added = added, removed = removed } end
     RW.planKeys = now
+    if RW.Mine() then ns.modeBack.Noted(result); RW.SentAway(result, time()) end   -- (26.53.157)
 end
 -- From N:Options: the step it put first and why ("you picked it", "trip", "urgent", "arrived", "settling").
 -- (26.52.101) What you put first was undone (Picks.lua): none of those steps is held any longer. keys: { [key] = any }
@@ -219,9 +250,14 @@ ns:OnLoad(function(saved)
     -- (0.35.825) Asked-for first steps recorded by the self-tests' own clocks (time 100, 5000: 1970) were
     -- kept as the player's until 0.35.825 stopped the tests making them: dropped.
     RW.DropTestIgnored(saved.nav.firstIgnored)
+    -- (26.53.157) A hold on a crossing from before it was known whether that's a place or a cast: dropped. The step first at logout
+    -- is still weighed first (LoginPromise.lua).
+    local hold = saved.nav.arrivedHold
+    if type(hold) == "table" and not hold.placed and (tostring(hold.key):find("^cross:") or tostring(hold.key):find("^tour:")) then saved.nav.arrivedHold = nil end
 end)
 -- (0.35.862) The step you'd arrived at, kept over a reload: one character's (RW.Restored).
 ns:PerCharacter("nav.arrivedHold")
+ns:PerCharacter("nav.sentOver")   -- (26.53.157: what the last crossing was for, RW.Landed)
 -- Pure: drop the records whose time is a test's made-up clock (before 2001). -> how many dropped
 function RW.DropTestIgnored(list)
     local n = 0
@@ -328,7 +364,7 @@ end
 -- That is the route carrying on, not going back and forth.
 function RW.IsFlip(history, e, secs)
     local prev = history and history[#history]
-    if not (prev and e and prev.to and e.to) or e.fromGone then return false end
+    if not (prev and e and prev.to and e.to) or e.fromGone or e.mode then return false end   -- (e.mode: you changed the mode or the order)
     return e.to == prev.from and e.from == prev.to and (e.t or 0) - (prev.t or 0) <= (secs or RW.FLAP_SECS)
 end
 
@@ -348,6 +384,7 @@ function RW.MoreLine(e)
     if e.added and #e.added > 0 then parts[#parts + 1] = "came in: " .. list(e.added) end
     if e.removed and #e.removed > 0 then parts[#parts + 1] = "went: " .. list(e.removed) end
     if e.kept then parts[#parts + 1] = "keep-first rule: " .. e.kept end   -- (26.53.97: P.KeepWords, always there)
+    if e.mode then parts[#parts + 1] = "right after " .. e.mode end   -- (26.53.157)
     if e.took then parts[#parts + 1] = "a quicker way, taken by " .. (e.took == "countdown" and "the countdown" or "your click") end
     if e.forced then
         parts[#parts + 1] = (e.ignored and "ASKED FOR ANOTHER FIRST: " or "asked first: ") .. tostring(e.forced) .. " (" .. tostring(e.forcedBy) .. ")"
@@ -502,7 +539,7 @@ function RW.CheckPromise(old, new, e)
                 -- (26.52.95) One done on the way to the fixed steps isn't turned from: it goes on as you walk (Spread.lua).
                 onTheWay = wayTo or (ns.spread and ns.spread.IsAlong(old.key)) or RW.PutOff(ns.planner and ns.planner.beside, old.key, new.key)
                     or (ns.roundTrip and ns.roundTrip.PutOff(old.key, new.key))   -- (26.53.15: a town's steps before the way home)
-                    or (old.leads ~= nil and new.key == old.leads) or (not old.travel and RW.OnTheWay(new.yards, old.newToOld, old.yards)),
+                    or (old.leads ~= nil and new.key == old.leads) or (not old.travel and not RW.Leaves(new.key) and RW.OnTheWay(new.yards, old.newToOld, old.yards)),
                 -- (0.35.945: Take it, clicked on the quicker-way bar, is your pick too.)
                 picked = e.why == "you picked it" or e.forcedBy == "you picked it" or e.took == "click" or RW.ChoiceChanged(start),
                 atTravel = old.travel and old.yards <= RW.AT_TRAVEL or nil, login = old.login }
@@ -539,6 +576,11 @@ function RW.CheckPromise(old, new, e)
     if e.added and #e.added > 0 then more[#more + 1] = "came in: " .. table.concat(e.added, "; ", 1, math.min(3, #e.added)) end
     local p = { t = e.t, theme = theme, fromText = old.text, toText = new.text, progress = c.progress, elapsed = c.elapsed,
                 left = old.yards, zone = e.zone, more = #more > 0 and table.concat(more, " | ") or nil }
+    return RW.NotePromise(p)
+end
+-- Keeps one: this session's list, the saved record, the log and the problems list. p: RW.PromiseLine's
+function RW.NotePromise(p)
+    local theme = p.theme
     RW.promisesNow[#RW.promisesNow + 1] = p
     while #RW.promisesNow > RW.PROMISE_KEEP do table.remove(RW.promisesNow, 1) end
     if ns.db and ns.db.nav then
@@ -552,6 +594,72 @@ function RW.CheckPromise(old, new, e)
     end
     return p
 end
+-- (26.53.157) A step that's a cast over the sea is 0 yd from you and as far from the old step as you are: "on the way" to
+-- anything. It takes you away.
+function RW.Leaves(key)
+    local g = stepOf(key)
+    return g ~= nil and g.cast ~= nil
+end
+
+-- (26.53.157) Sent over the sea and sent away again. The player had crossed to Grom'gol for the quests in Stranglethorn, and 96 s
+-- later the first step was the way back, with 28 of them left: no broken promise, for the step that led then was 373 yd off
+-- and hardly begun. The promise was the crossing's: what it was for. So the steps of the zone it went for are noted
+-- as you land, and a crossing away that leads with half of them still to do is a broken promise of theme "crossing".
+RW.SENT_LEARN = 60    -- seconds after landing in which the steps there are counted (they come in a few at a time)
+RW.SENT_KEEP = 7200   -- and this long it counts
+RW.SENT_LEFT = 0.5    -- the share of them still to do
+-- From Crossings.lua C.Tick, as you come to another continent. steps: the crossings on the route
+function RW.Landed(steps, cont, now)
+    local nav = ns.db and ns.db.nav
+    if not (nav and RW.Mine()) then return nil end
+    nav.sentOver = nil
+    local last = RW.history[#RW.history]
+    for _, g in ipairs(steps or {}) do
+        -- (Only one the route had put first: elsewhere you went by yourself.)
+        if g.toCont == cont and (RW.sinceKey == g.key or last and (last.from == g.key or last.to == g.key)) then
+            nav.sentOver = { cont = cont, zone = g.forZone, t = now, choice = ns.modeBack.Key(), keys = {}, n = 0 }
+            break
+        end
+    end
+    return nav.sentOver
+end
+-- From RW.NotePlan, with each plan of the route. -> the broken promise, or nil
+function RW.SentAway(result, now)
+    local nav = ns.db and ns.db.nav
+    local s, first = nav and nav.sentOver, result and result[1] and result[1].goal
+    if not (type(s) == "table" and first) then return nil end
+    if now - s.t > RW.SENT_KEEP then nav.sentOver = nil return nil end
+    if s.choice ~= ns.modeBack.Key() then return nil end   -- (another mode or order: yours)
+    local N = ns.nav
+    if first.toCont == nil or first.toCont == s.cont then
+        if now - s.t > RW.SENT_LEARN then return nil end
+        for _, r in ipairs(result) do
+            local key, pt = r.goal and tostring(r.goal.key) or "", r.point
+            if pt and pt.cont == s.cont and not s.keys[key] and (key:find("^%d+:") or key:find("^pickup:"))
+                and (not s.zone or pt.map and N.ZoneOf(pt.map) == s.zone) then
+                s.keys[key], s.n = true, s.n + 1
+            end
+        end
+        return nil
+    end
+    local left, near, me = 0, nil, N:PlayerPos()
+    for _, r in ipairs(result) do
+        if r.goal and s.keys[r.goal.key] then
+            left = left + 1
+            local pt = r.point
+            local d = me and me.wx and pt and pt.wx and pt.cont == me.cont and dist(me.wx, me.wy, pt.wx, pt.wy)
+            if d and (not near or d < near) then near = d end
+        end
+    end
+    local by = RW.forced and RW.forced.by
+    if s.n == 0 or left < s.n * RW.SENT_LEFT or by == "you picked it" or ns.picks.Is(first.key) then return nil end
+    nav.sentOver = nil   -- (said once)
+    local mode = ns.modeBack.Since(now)
+    return RW.NotePromise({ t = now, theme = "crossing", fromText = string.format("what it had crossed the sea for, %d of %d step(s) still to do", left, s.n),
+        toText = first.text or first.key, progress = 0, elapsed = now - s.t, left = near or 0, zone = GetZoneText and GetZoneText() or nil,
+        more = (by and ("asked first: " .. tostring(by)) or "nothing asked first") .. (mode and (" | right after " .. mode) or "") })
+end
+
 function RW.PromiseLines()
     local rec = ns.db and ns.db.nav and ns.db.nav.promises or {}
     local out = { string.format("Flow: broken promises (the route turned away from a step you'd travelled toward, before it was done): %d this session", #RW.promisesNow) }
@@ -599,6 +707,7 @@ function RW.Changed(old, new, steps, why, now)
                 level = level, steps = steps, why = why, zone = zone, yards = new.yards and math.floor(new.yards + 0.5) }
     -- (0.35.938) The step before isn't on the route any more (Nav.lua N.NoteFirst looks for it): it was done.
     if old and old.gone then e.fromGone = true end
+    e.mode = ns.modeBack.Since(e.t)   -- (26.53.157: you'd just changed the mode or the order)
     -- (0.35.945) A quicker way was just taken over this step: by your click or by the countdown.
     local took = RW.TookHow(RW.took, old and old.key, e.t)
     if took then
@@ -664,7 +773,7 @@ function RW.Changed(old, new, steps, why, now)
     -- (0.35.931) With what you chose for the route then: a change you make later (your custom route, the order,
     -- a pick) is yours, not a broken promise (LoginPromise.lua LP.Choice).
     local LPm = ns.loginPromise
-    RW.trip0 = { key = new.key, yards = new.yards, t = e.t, choice = LPm and LPm.ChoiceKey(LPm.Choice()) or nil }
+    RW.trip0 = ns.modeBack.Trip(new.key) or { key = new.key, yards = new.yards, t = e.t, choice = LPm and LPm.ChoiceKey(LPm.Choice()) or nil }
     return e
 end
 
@@ -682,6 +791,9 @@ function RW.Lines()
         out[#out + 1] = "  " .. (e.flip and "FLIP " or "") .. RW.Line(e)
         local more = RW.MoreLine(e)
         if more then out[#out + 1] = "      " .. more end
+    end
+    for _, h in ipairs(RW.modeHolds or {}) do
+        out[#out + 1] = string.format("  HELD RIGHT AFTER A MODE CHANGED: %s  %s (arrived), right after %s", date and date("%H:%M:%S", h.t) or tostring(h.t), tostring(h.text), h.mode)
     end
     local ign = ns.db and ns.db.nav and ns.db.nav.firstIgnored
     if ign and #ign > 0 then

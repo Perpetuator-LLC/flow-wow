@@ -1,5 +1,14 @@
 # Changelog
 
+## 26.53.157
+
+Not checked in game yet:
+
+- **Fixed: Flow had you cross the sea for a zone's quests, then told you to cast Teleport: Moonglade.** A few seconds of professions mode took the quests off the route, the way back over the sea led for that moment, and then it stayed first, over a `/reload` too. Flow keeps the step you've arrived at first until it's done, and a cast is done where you stand, so you had always "arrived" at it.
+- **A step you can do anywhere is no longer one you arrive at:** a cast, your hearthstone, something to make or use where you stand. It still stays first while you're casting it, and a trip you've used your hearthstone for is kept as before. If an older version kept such a step for you, that's dropped at the first `/reload`.
+- **Switching a mode or an order on and off gives back the route you had:** professions mode, Focus, only this quest, a custom route, the order. The step that led before leads again if it's still there, and nothing that came first meanwhile is held. If you've gone far from where you were, it's weighed first like any other step.
+- **For reports:** being sent over the sea for a zone's quests and sent away again with half of them or more still to do is now counted under "--- broken promises" (crossing), and "--- route changes" says when a step was held right after a mode or the order changed.
+
 ## 26.53.156
 
 Not checked in game yet:
