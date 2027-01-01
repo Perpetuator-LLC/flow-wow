@@ -154,7 +154,7 @@ ns:Register("test", "hitches: Flow Banker looks at your bags in two later frames
     local steps, asked, lists = {}, 0, 0
     local ok, err = pcall(function()
         with(B, "List", function() lists = lists + 1 return {} end, function()
-        with(B, "Stacks", function() return 4 end, function()
+        with(B, "TripStacks", function() return 4 end, function()
         with(B, "TakeOut", function() return { { id = 1, action = "sell" } } end, function()
         with(ns.nav, "RequestCollect", function() asked = asked + 1 end, function()
             L.busy, L.stacks = false, nil   -- (no look yet: this one has news)

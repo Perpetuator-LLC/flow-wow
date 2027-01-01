@@ -172,7 +172,8 @@ function BI.FoodScore(gain, class, role)
     return score
 end
 
--- Pure: which of two Well Fed foods goes first: the higher score (one whose
+-- Pure: which of two Well Fed foods goes first: one that gives XP while you level
+-- (it.xp, 26.53.190: BI.Rescore sets it), then the higher score (one whose
 -- tooltip doesn't say counts a little, below any known one), then the higher
 -- rank, then the lower item ID, so the same bags always give the same pick
 -- (on the self button, the Flow key and in /flow rot why alike).
@@ -182,6 +183,7 @@ local function valueOf(it)
     return it.score
 end
 function BI.FoodBefore(a, b)
+    if (a.xp ~= nil) ~= (b.xp ~= nil) then return a.xp ~= nil end
     local sa, sb = valueOf(a), valueOf(b)
     if sa ~= sb then return sa > sb end
     local ra, rb = a.rank or 0, b.rank or 0
@@ -190,11 +192,11 @@ function BI.FoodBefore(a, b)
 end
 
 -- Pure: the best Well Fed food of `foods` for a fight (BI.FoodBefore); one
--- worth nothing to you is never picked. ready(id) -> bool (nil: all count).
+-- worth nothing to you is never picked (XP is worth something). ready(id) -> bool (nil: all count).
 function BI.BestBuffFood(foods, ready)
     local best
     for _, it in ipairs(foods or {}) do
-        if valueOf(it) > 0 and (not ready or ready(it.id)) and (not best or BI.FoodBefore(it, best)) then
+        if (it.xp or valueOf(it) > 0) and (not ready or ready(it.id)) and (not best or BI.FoodBefore(it, best)) then
             best = it
         end
     end
@@ -230,8 +232,10 @@ local carriedForWhy   -- (carried(), set below: for BI.FoodWhy)
 -- bags changed: "still giving me the wrong food".
 function BI.Rescore(items)
     local class, role = BI.FoodFor()
+    local levelling = ns.xpFood.Levelling()
     for _, it in ipairs(items or {}) do
         if it.gain then it.score = BI.FoodScore(it.gain, class, role) end
+        it.xp = levelling and it.gives or nil
     end
     return items or {}
 end
@@ -261,7 +265,8 @@ function BI.FoodWhyText(foods, class, role, fed)
     local best = BI.BestBuffFood(sorted)
     local out = {}
     for _, it in ipairs(sorted) do
-        local note = it == best and "" or (it.score == 0 and "; does nothing for you: never suggested" or "")
+        local note = it == best and "" or (it.score == 0 and not it.xp and "; does nothing for you: never suggested" or "")
+        if it.xp then note = "; " .. ns.xpFood.Words(it.xp) .. ": before food that only gives stats" .. note end
         out[#out + 1] = string.format("%s%s (%s; score %s%s)", it == best and "*" or "", it.name or ns.itemName.Diag(it.id),
             gainText(it.gain), it.score and string.format("%.1f", it.score) or "unknown, counts a little", note)
     end
@@ -462,6 +467,7 @@ local function carried()
                 if sub and (not A.IsUsableItem or A.IsUsableItem(id)) then
                     local gain = sub == FOOD_SUB and BI.WellFedGain(tipLines(id)) or nil
                     out[#out + 1] = { id = id, sub = sub, name = name, spell = itemSpell(id), gain = gain, minutes = minutes,
+                                      gives = gain and ns.xpFood.Read(tipLines(id)) or nil,
                                       rank = gain and rankOf(id) or nil }
                 end
             end
@@ -482,7 +488,7 @@ function BI.FoodPick()
 end
 ns:Register("routeKeep", "eatButton", { wants = function()
     local best = BI.FoodPick()
-    if not (best and best.id) then return nil end
+    if not (best and best.id) or best.xp then return nil end   -- (26.53.190: food that gives XP is kept by its own rule, all of it)
     local RK = ns.routeKeep
     return { { id = best.id, count = RK and RK.FOOD or 20, reason = "the Well Fed food Flow's buttons offer you to eat" } }
 end })
@@ -579,7 +585,15 @@ ns:On("PLAYER_DEAD", function() BI.itemBuffs.used = {} end)   -- (dying takes th
 -- -> the item or nil, why in words
 BI.TOGETHER = 180
 BI.STILL_ON = 1800
+-- (26.53.190) Food that gives XP comes first while you level, whatever you used last: an elixir still on, or the last
+-- bite of another dish, kept it from being offered for up to half an hour after Well Fed was gone.
 function BI.Suggest(items, used, now, active, weaponSub, enchanted)
+    if not active(WELL_FED) then
+        local foods = {}
+        for _, it in ipairs(items) do if it.sub == FOOD_SUB and it.xp then foods[#foods + 1] = it end end
+        local food = BI.BestBuffFood(foods)
+        if food then return food, "it gives XP, and you aren't Well Fed" end
+    end
     local newest
     for _, at in pairs(used or {}) do if not newest or at > newest then newest = at end end
     -- (No use of yours to go by. One on already is enough: never through the elixirs, scrolls and stones in a row.)
@@ -727,7 +741,7 @@ function BI.ItemStep(ctx, preview)
                  ns.rotation and (ns.rotation.hurt or 0) >= ns.rotation.HURT.outStart)),
              label = (weapon and "Put on your weapon: " or food and "Eat: " or "Use: ") .. (it.name or "buff item"),
              reason = weapon and (why .. ": your weapon has no stone or oil on it")
-                 or food and (why .. ": you aren't Well Fed")
+                 or food and (why .. ": you aren't Well Fed" .. (it.xp and " (" .. ns.xpFood.Words(it.xp) .. ")" or ""))
                  or (why .. ": that buff isn't on") }
 end
 
@@ -1171,7 +1185,7 @@ local function healItems()
         local kind, buff = BI.HealKind(name, classID, subID, lines, spell)
         if kind then
             out[#out + 1] = { id = id, kind = kind, name = name, rank = rankOf(id), buff = buff or nil,
-                              gain = buff and BI.WellFedGain(lines) or nil }
+                              gain = buff and BI.WellFedGain(lines) or nil, gives = buff and ns.xpFood.Read(lines) or nil }
         end
     end)
     if complete then healCache = out end
@@ -1353,16 +1367,21 @@ end
 -- you Well Fed only when there's no plain food and buffFood allows it.
 -- preferBuff: you're about to fight a lot and aren't Well Fed, so food that
 -- heals AND makes you Well Fed comes first: one meal does both.
+-- (26.53.190) Food that gives XP (it.xp) is the last eaten only to heal.
 function BI.PickFood(items, buffFood, ready, preferBuff)
-    local plain, buff = {}, {}
+    local plain, buff, stats = {}, {}, {}
     for _, it in ipairs(items or {}) do
-        if it.kind == "food" then local t = it.buff and buff or plain; t[#t + 1] = it end
+        if it.kind == "food" then
+            local t = it.buff and buff or plain; t[#t + 1] = it
+            if it.buff and not it.xp then stats[#stats + 1] = it end
+        end
     end
     if buffFood and preferBuff then
         local b = BI.BestBuffFood(buff, ready)
         if b then return b end
     end
-    return BI.PickKind(plain, "food", false, ready) or (buffFood and BI.PickKind(buff, "food", false, ready)) or nil
+    return BI.PickKind(plain, "food", false, ready)
+        or (buffFood and (BI.PickKind(stats, "food", false, ready) or BI.PickKind(buff, "food", false, ready))) or nil
 end
 
 function BI.FoodStep(buffFood, preferBuff)

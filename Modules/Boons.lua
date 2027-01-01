@@ -240,7 +240,7 @@ local function itemLines(id)
     return ok and tipText(data) or {}
 end
 
--- Consumables in your bags whose tooltip speaks of experience or of being well fed: { { id, name, n, line } }.
+-- Consumables in your bags whose tooltip speaks of experience or of being well fed: { { id, name, n, line, xp, fed } }.
 function BN.BagItems()
     local out, seen = {}, {}
     local C = C_Container
@@ -258,12 +258,11 @@ function BN.BagItems()
                 end
                 if class == 0 then
                     local lines = itemLines(id)
-                    local line = BN.SaysXP(lines)
-                    if not line then
-                        for _, l in ipairs(lines) do if l:lower():find("well fed", 1, true) then line = l break end end
-                    end
+                    local line, fed = BN.SaysXP(lines), nil
+                    for _, l in ipairs(lines) do if l:lower():find("well fed", 1, true) then fed = l break end end
+                    line = line or fed
                     if line then
-                        out[#out + 1] = { id = id, name = lines[1], n = A.Count and A.Count(id) or 0, line = line, xp = BN.SaysXP(lines) ~= nil }
+                        out[#out + 1] = { id = id, name = lines[1], n = A.Count and A.Count(id) or 0, line = line, xp = BN.SaysXP(lines) ~= nil, fed = fed ~= nil }
                     end
                 end
             end

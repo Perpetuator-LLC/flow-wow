@@ -24,6 +24,7 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Food that gives XP is kept while you level** (26.53.190, not checked in game yet): Flow reads it in the food's own tooltip and never sells it. A stack stays with you, the rest goes to the bank, and it's offered before a fight when Well Fed has run out.
 - **Buy what the steps ahead ask for, before you leave town** (26.53.189, not checked in game yet): in a town with an auction house, before a flight to a quest that wants eggs and cheese, the route says "Buy 3 things for Clamlette Surprise (about 95s)" first.
   One switch in the Flow Router's menu: "Buy what my route needs".
 - **Flow's nameplates for everyone** (26.53.188, not checked in game yet): friends, other players, the people of a town and pets have the same clean look as your enemies, each with only what fits them. "Enemies only" in `/flow frames` gives the others the game's own back.
@@ -316,6 +317,7 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
 - **Bags that stay clean** (26.52.11, not checked in game yet): Flow keeps a stack of your best potion of each kind,
   your best bandage (a stack with you, a stack in the bank), one food (26.53.11) and your best drink, and lets the weaker ones go;
+  food that gives XP is kept while you level, whatever else you carry (26.53.190);
   quest items no quest of yours needs, spare quest starters and reagents nothing of yours uses go too, and library
   books become a step to the librarian. Nothing you can buy again is kept for a quest your route won't send you to (26.53.70). Each is a tick under Loot and selling; your own keep or sell choice still wins.
 

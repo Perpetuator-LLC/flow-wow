@@ -14,6 +14,8 @@
 --   * a Well Fed dish stays beside the food that heals when nothing does both and Get my XP bonuses is on (the route
 --     would have you make the dish the bags had just let go), or when you've told Flow not to heal with Well Fed food;
 --   * every other food goes.
+--   * (26.53.190) Food that gives XP is none of these while you level: it's kept apart, by its own rule (XpFood.lua), so
+--     it never takes the healing food's place and never goes for it. Only when you hold no other is it the pick too.
 -- What asks: the bags (BagSweep.lua), the Eat button (BuffItems.lua BI.Agreed) and the XP bonuses (XpBonuses.lua).
 -- Drinks aren't part of it. A hunter's food isn't either: a pet eats what its master wouldn't. Your own keep choice,
 -- a quest's or a profession's food and what a step of your route just had you make are kept by their own rules.
@@ -34,22 +36,28 @@ function OF.Feeds(e, xp)
     return e.fed and (xp or (e.score or OF.UNKNOWN) > 0) and true or false
 end
 
+-- Pure: is it food that gives XP, while you have XP to gain? Kept apart from the one food.
+function OF.Apart(e, o) return e.gives ~= nil and o.xp == true end
+
 -- Pure: which foods you keep.
---   foods: { { id, name, power (what it heals; nil: not read), level, count, fed, score, noSale } }
+--   foods: { { id, name, power (what it heals; nil: not read), level, count, fed, score, noSale, gives (XpFood.lua) } }
 --   o: { level = yours, xp = Well Fed gives you XP (below the top level), dish = Get my XP bonuses is on,
 --        apart = you don't want Well Fed food eaten just to heal (its own setting) }
 -- -> { pick, backup (the pick is nearly out), dish } (entries or nil)
 function OF.Choose(foods, o)
     o = o or {}
-    local list, top = {}, 0
+    local list, xpFood, top = {}, {}, 0
     for _, e in ipairs(foods or {}) do
         -- (A few of something no vendor buys, a holiday's fruitcake: a treat to eat, not the food you live on.)
         local treat = e.noSale and (e.count or 0) < OF.NEARLY_OUT
         if (e.count or 0) > 0 and not treat and BS.Usable(e, o.level) then
-            list[#list + 1] = e
-            top = math.max(top, e.power or 0)
+            local l = OF.Apart(e, o) and xpFood or list
+            l[#l + 1] = e
         end
     end
+    local held = #xpFood > 0   -- (there's food for Well Fed: no dish is kept beside the pick for it)
+    if #list == 0 then list = xpFood end
+    for _, e in ipairs(list) do top = math.max(top, e.power or 0) end
     if #list == 0 then return {} end
     local function close(e) return (e.power or 0) >= top * OF.CLOSE end
     local function feeds(e) return OF.Feeds(e, o.xp) end
@@ -80,8 +88,8 @@ function OF.Choose(foods, o)
     end
     local function plain(e) return not feeds(e) end
     local c = { pick = o.apart and best(false, nil, plain) or best(false) }
-    if (c.pick.count or 0) < OF.NEARLY_OUT then c.backup = best(o.dish and not o.apart, c.pick, o.apart and plain or nil) end
-    if (o.dish or o.apart) and not feeds(c.pick) and not (c.backup and feeds(c.backup)) then c.dish = best(true, c.pick, feeds) end
+    if (c.pick.count or 0) < OF.NEARLY_OUT then c.backup = best(o.dish and not o.apart and not held, c.pick, o.apart and plain or nil) end
+    if (o.dish or o.apart) and not held and not feeds(c.pick) and not (c.backup and feeds(c.backup)) then c.dish = best(true, c.pick, feeds) end
     return c
 end
 
@@ -107,6 +115,7 @@ end
 function OF.Say(e, c, o)
     o = o or {}
     if not (e and c and c.pick) then return nil end
+    if OF.Apart(e, o) then return "keep", ns.xpFood.Words(e.gives) end
     local role, p = OF.Keeps(c, e.id), c.pick
     local pick = tostring(p.name or "your food")
     if role == "pick" then

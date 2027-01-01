@@ -147,11 +147,23 @@ function XB.Foods()
     local out = {}
     for _, it in ipairs(BN.BagItems()) do
         -- (26.53.11: not one the bags let go, OneFood.lua: they'd be kept for this, or counted and then gone.)
-        if type(it.line) == "string" and it.line:lower():find("well fed", 1, true) and not ns.oneFood.Goes(it.id) then
+        if it.fed and not ns.oneFood.Goes(it.id) then
             out[#out + 1] = { id = it.id, name = it.name, n = it.n }
         end
     end
     return out
+end
+
+-- Pure: that food in words, for the diagnostics, those the bags let go too (26.53.190: "none" was said while 83 dishes
+-- were on their way to the vendor). items: BN.BagItems'; goes(id) -> is it on its way out?
+function XB.FoodWords(items, goes)
+    local out = {}
+    for _, it in ipairs(items or {}) do
+        if it.fed then
+            out[#out + 1] = string.format("%d x %s%s%s", it.n or 0, tostring(it.name), it.xp and " (its tooltip says XP)" or "", goes(it.id) and " (on its way out: one food is enough)" or "")
+        end
+    end
+    return #out > 0 and table.concat(out, ", ") or "none"
 end
 
 -- Your Cooking recipes: { { name, item, can, fed, reagents, where } }. where (26.51.28): what of the materials
@@ -457,7 +469,12 @@ ns:Register("navGoal", "xpbonus", {
 local function choiceOld() return not XB.lastChoice or GetTime() - (XB.lastChoiceAt or -999) > 60 end
 local function keepWants()
     local RK = ns.routeKeep
-    return XB.KeepWants(XB.lastChoice, BN.EffectNow("wellFed"), RK and RK.FOOD or 20)
+    local out = {}
+    -- (26.53.190: a dish that gives XP is kept by its own rule, all of it: XpFood.lua.)
+    for _, w in ipairs(XB.KeepWants(XB.lastChoice, BN.EffectNow("wellFed"), RK and RK.FOOD or 20)) do
+        if not ns.xpFood.Counts(w.id) then out[#out + 1] = w end
+    end
+    return out
 end
 ns:Register("routeKeep", "xpbonus", {
     wants = function()
@@ -579,9 +596,7 @@ function XB.Lines()
     if n == 0 then out[#out + 1] = "    chain quests still to do: none (done, or Questie hasn't the chain)" end
     local okC, choice = pcall(XB.Choice)
     if okC then
-        local foods = {}
-        for _, f in ipairs(XB.Foods()) do foods[#foods + 1] = string.format("%d x %s", f.n or 0, tostring(f.name)) end
-        out[#out + 1] = "    Well Fed food in your bags: " .. (#foods > 0 and table.concat(foods, ", ") or "none")
+        out[#out + 1] = "    Well Fed food in your bags: " .. XB.FoodWords(BN.BagItems(), ns.oneFood.Goes)
         local recipes = {}
         for _, r in ipairs(XB.Recipes()) do
             -- (26.51.28: and where its materials are: "can make 1 (the Raw Brilliant Smallfish is in your bank)")

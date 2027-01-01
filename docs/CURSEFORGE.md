@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **Food that gives XP is kept while you level:** Flow reads it in the food's own tooltip and never sells it. A stack stays with you, the rest goes to the bank, and Flow offers it before a fight when Well Fed has run out (not checked in game yet).
 - **Buy what the steps ahead ask for, before you leave town:** a quest across the map wants eggs and cheese? Flow has you buy them at the auction house here, in one stop, and then fly (not checked in game yet).
 - **Flow's nameplates for everyone:** friends in their class's colour or green with the healing on its way to them, players you can fight with a red name, the people of a town as a quiet level and name. Or choose "Enemies only" in `/flow frames` (not checked in game yet).
 - **Crafting stops at your training cap:** when your skill can't rise any more, Flow stops the run you started with its Make button, so nothing is wasted, and says what to train next and where (not checked in game yet).

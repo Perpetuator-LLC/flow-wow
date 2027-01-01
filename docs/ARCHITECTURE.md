@@ -2111,6 +2111,14 @@ recipe for your skill is never skipped. `BR.For` names the recipe in the `profes
 `bestTier` rule asks `OF.Verdict` for food, the Eat button `BI.Agreed` (`OF.Goes`), the XP bonuses `XB.Foods`: ask it, never pick a food
 apart, or one part sells what another has you make. What a step made is safe while `ns.db.routeKeep.made` has it.
 
+`Modules/Items/XpFood.lua` (`ns.xpFood`, 26.53.190): food that gives XP, by its own tooltip (`XF.Read`, kept as `gives` in `BS.Static`), never
+a list. While you level (`XF.Levelling`) the `xpFood` rule (order 8.5) keeps all of it, for every class, before every rule that lets food go;
+your own choice comes first. `XF.Counts(id)` is the one question to ask. `OF.Choose` leaves it out (`OF.Apart`), so it neither takes the healing
+food's place nor goes for it. `XF.Stay` (pure) says which kind keeps a stack in the bags (share of XP, then `BI.FoodScore`); `B.Pick` puts the
+rest away (`XF.PutAway`), marked `noTrip`, which `B.TripStacks` leaves out: it's put away at a bank and never makes a step there. `it.xp`
+(`BI.Rescore`) has the buttons offer it first when Well Fed is off and eat it last to heal. A tooltip that isn't whole yet keeps the food till it is.
+"XP food" under "bag sweep" in the diagnostics names each kind, how many in bags and bank, and why.
+
 `Modules/Crafting/HeldMats.lua` (`ns.heldMats`, 0.35.952): what your professions can do with the materials you
 hold. Pure: `H.Index` (every recipe by the material it takes: your recipes, the account's book, the shared one),
 `H.Can` (crafts the held materials allow; what a vendor sells never limits), `H.LearnState` (a recipe you don't

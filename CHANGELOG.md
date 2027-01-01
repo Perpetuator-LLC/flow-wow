@@ -1,5 +1,15 @@
 # Changelog
 
+## 26.53.190
+
+Not checked in game yet:
+
+- **Food that gives XP is kept while you level.** Flow Seller let go of Roast Raptor and Curiously Tasty Omelet because another food in the bags heals more. Their tooltip says that experience from kills is increased by 5%, and Flow now reads that. Until you're at the top level such food is never sold or posted by Flow, however many you have, whatever your class, with "Get my XP bonuses" on or off. Point at it: "gives +5% XP from kills for 15 min".
+- **One stack stays in your bags, the rest goes to the bank** when you're there next; Flow never sends you to a bank just for that. With several kinds, the one whose other bonus suits your spec best stays with you.
+- **It's for before a fight, not for healing.** Flow's buttons offer it when Well Fed has run out, where they offer buff food anyway, before food that only gives stats. To heal, you eat your plain food first.
+- The food you heal with is picked as before. So is Well Fed food that says nothing of experience. At the top level food that gives XP is food like any other.
+- If you chose to sell or keep a food yourself, that still decides. What was sold before this update you can buy back at a vendor while it's still in the list.
+
 ## 26.53.189
 
 Not checked in game yet:

@@ -119,7 +119,8 @@ function B.BestBandage(rows)
     return best
 end
 -- Pure: how many stacks of a row are spare, and why.
-function B.Spare(row, needed, rules, bestBandage)
+-- away (26.53.190): { [itemID] = why }: XP food of which none has to stay with you (XpFood.lua XF.PutAway).
+function B.Spare(row, needed, rules, bestBandage, away)
     if type(row) ~= "table" or row.action ~= "keep" or not row.id then return 0 end
     local kind = row.kind or ""
     if not kind:find("^Consumable") then return 0 end
@@ -127,6 +128,7 @@ function B.Spare(row, needed, rules, bestBandage)
     if needed and needed[row.id] then return 0 end         -- a step on your route uses it
     local stacks = row.stacks or 1
     if kind == B.BANDAGES and bestBandage and row.id ~= bestBandage then return stacks, B.LESSER_WHY end
+    if away and away[row.id] then return stacks, away[row.id] end
     local spare = math.max(0, stacks - B.KEEP_STACKS)
     return spare, spare > 0 and B.SPARE_WHY or nil
 end
@@ -151,7 +153,7 @@ end
 -- (the sentence) and .waitShort (for the line; shorts: QG.WaitWhys' second answer).
 function B.Pick(rows, needed, rules, waits, whys, shorts)
     local out = {}
-    local best = B.BestBandage(rows)
+    local best, away = B.BestBandage(rows), ns.xpFood.PutAway(rows)
     for _, r in ipairs(rows or {}) do
         local banks, bankWhy, forQuest = B.Banks(r, needed, rules, waits, whys)
         if banks and forQuest then
@@ -161,14 +163,14 @@ function B.Pick(rows, needed, rules, waits, whys, shorts)
             out[#out + 1] = c
         elseif banks then out[#out + 1] = r
         else
-            local n, why = B.Spare(r, needed, rules, best)
+            local n, why = B.Spare(r, needed, rules, best, away)
             if n > 0 then
                 local c = {}
                 for k, v in pairs(r) do c[k] = v end
                 local each = (r.count or 1) / math.max(1, r.stacks or 1)
                 c.spare, c.keepStacks, c.stacks = true, (r.stacks or 1) - n, n
                 c.count = math.max(1, math.floor(each * n + 0.5))
-                c.reason = why
+                c.reason, c.noTrip = why, ns.xpFood.Counts(r.id) or nil
                 out[#out + 1] = c
             end
         end
@@ -182,6 +184,12 @@ end
 function B.Stacks(rows)
     local n = 0
     for _, r in ipairs(rows or {}) do n = n + (r.stacks or 1) end
+    return n
+end
+-- Pure (26.53.190): those worth going to a bank for: spare XP food goes in when you're there, never makes the trip.
+function B.TripStacks(rows)
+    local n = 0
+    for _, r in ipairs(rows or {}) do if not r.noTrip then n = n + (r.stacks or 1) end end
     return n
 end
 
@@ -2321,7 +2329,7 @@ function B.BagLookStart(after)
         ns.turns.Next(function() B.WhenSure(part) end, B.lookCost)
     end
     after(function()
-        local okS, stacks = pcall(function() return B.Stacks(B.List()) end)
+        local okS, stacks = pcall(function() return B.TripStacks(B.List()) end)
         local okF, free = pcall(function() return ns.export and ns.export.BagsFree and ns.export.BagsFree() or nil end)
         free = okF and free or nil
         after(function()

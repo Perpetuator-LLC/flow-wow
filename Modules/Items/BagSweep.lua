@@ -73,7 +73,7 @@ if ns.settings and ns.settings.AddCheck then
     check("food", "Keep only your best food and drink",
         "One food and one drink, a stack of each: the food that heals about as well as your best and gives a Well Fed bonus, "
             .. "else the one that heals most, and the drink that gives most mana back. Nearly out of it, another food stays to be "
-            .. "eaten up. The rest is sold, or posted when the auction house pays.")
+            .. "eaten up. The rest is sold, or posted when the auction house pays. Food that gives XP is kept as long as you level.")
     check("questItems", "Let go of quest items no quest on your route needs",
         "Ticked: a quest item whose quest isn't in your log, isn't on your route and isn't a repeatable you do is sold, posted, "
             .. "or marked to drop when you need the room. Unticked: Flow keeps it when it can't tell (as before 26.52.11).")
@@ -199,8 +199,8 @@ end
 -------------------------------------------------------------------------------
 local function tipLines(id)
     local G = ns.gear
-    local ok, out = pcall(function() return G and G.TooltipLines and G:TooltipLines("item:" .. id) end)
-    return ok and type(out) == "table" and out or nil
+    local ok, out, whole = pcall(function() if G and G.TooltipLines then return G:TooltipLines("item:" .. id) end end)
+    return ok and type(out) == "table" and out or nil, whole
 end
 local function bankCount(id)
     local items = ns.db and ns.db.bank and ns.db.bank.items
@@ -229,12 +229,14 @@ function BS.Static(id)
     if classID ~= 0 then statics[id] = false return nil end
     local kind = BS.KindOf(subclassID, subclassID == 5 and D.ConsumableKind and D.ConsumableKind(id) or nil)
     if not kind then statics[id] = false return nil end
-    local lines = tipLines(id)
+    local lines, whole = tipLines(id)
     s = { id = id, name = name, kind = kind, level = tonumber(minLevel) or 0, stack = tonumber(maxStack) or 1 }
     if kind == "food" or kind == "drink" then
         s.group, s.power = kind, D.RestoreOf and D.RestoreOf(lines, kind) or nil
         s.percent = not s.power and D.RestorePercent(lines, kind) or nil   -- (26.53.11: a share of your health: BS.Entry)
         s.noSale = (tonumber(sellPrice) or 0) <= 0
+        s.gives = lines and ns.xpFood.Read(lines) or nil   -- (26.53.190: experience: XpFood.lua)
+        s.half = (not lines or whole == false) or nil
         if kind == "food" and lines then
             local BI, text = ns.buffItems, {}
             for _, l in ipairs(lines) do text[#text + 1] = type(l) == "table" and l.left or l end
@@ -249,7 +251,7 @@ function BS.Static(id)
         if kind == "bandage" then s.need = BS.SkillNeed(lines, "First Aid") end
     end
     -- (A tooltip the game hasn't sent yet: judged as before, read again next time.)
-    if lines then statics[id] = s end
+    if lines and not s.half then statics[id] = s end
     return s
 end
 function BS.Entry(id)
@@ -304,6 +306,7 @@ function BS.Check(i)
     local groups, byId = BS.Groups()
     local e = byId[i.id]
     if not e or not BS.On(BS.SETTING[e.kind] or "") then return nil end
+    if e.gives and ns.xpFood.Levelling() then return nil end   -- (26.53.190: kept by its own rule, xpFood)
     -- (A hunter's pet eats what its master wouldn't: food is left to the other rules.)
     if e.kind == "food" and select(2, UnitClass("player")) == "HUNTER" then return nil end
     -- (26.53.11) One food, the one the Eat button and the XP bonuses go by too (OneFood.lua).
@@ -470,7 +473,10 @@ function BS.Lines()
             parts[#parts + 1] = string.format("%s [%d] x%d (%s, level %d%s)", tostring(e.name), e.id, e.count or 0, tostring(e.power or "?"),
                 e.level or 0, e.need and (", First Aid " .. e.need) or "")
         end
-        if k == "food" then out[#out + 1] = ns.oneFood.Line() end
+        if k == "food" then
+            out[#out + 1] = ns.oneFood.Line()
+            for _, l in ipairs(ns.xpFood.Lines()) do out[#out + 1] = l end
+        end
         out[#out + 1] = string.format("  %s: %s %s; %s", k, k == "food" and "heals most" or "best", best and tostring(best.name) or "none", table.concat(parts, "; "))
     end
     -- (26.52.15) What vendors wouldn't take (D.NoteRefused): never offered to one again.

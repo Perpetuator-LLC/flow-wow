@@ -167,6 +167,7 @@ BP.WORDS = {
 ns:Register("disposition", "consumablePurpose", { order = 29.9, check = function(i)
     if i.classID ~= 0 or not i.id then return nil end
     local kind = BP.ConsumableKind(i.subclassID, D.ConsumableKind and D.ConsumableKind(i.id) or nil)
+    if (kind == "food" or kind == "drink") and ns.xpFood.Counts(i.id) then return nil end   -- (26.53.190: not for healing; its own rule says why)
     if kind then return { action = "keep", reason = BP.WORDS[kind], icon = BP.ICON[kind] } end
     local use = BP.UseText(lines(i))
     if use then return { action = "keep", reason = "use it (right-click): " .. use } end

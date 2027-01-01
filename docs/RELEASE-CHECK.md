@@ -27,7 +27,11 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.189; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.190; unchecked)
+- [ ] (26.53.190) Below the top level, with food that gives XP in your bags (Roast Raptor, Curiously Tasty Omelet: "experience gained from kills is increased by 5%") and a food that heals more: `/reload`, point at it, then open a vendor. **See:** "gives +5% XP from kills for 15 min", no mark to sell, and the Flow Seller leaves it; your healing food is kept as before and weaker plain food goes. If you once chose to sell it, that choice stands: Flow Seller, Overrides. **(unchecked)**
+- [ ] (26.53.190) With more than a stack of it, or two kinds, at a bank: open Flow Banker. **See:** one stack of the kind that suits your spec stays with you, the rest is on the put-away list, "XP food for later" or a stack being enough. Away from a bank, no step sends you there for it. **(unchecked)**
+- [ ] (26.53.190) Out questing with Well Fed run out and nobody near, then hurt with a plain food in your bags. **See:** Flow's buttons offer the XP food before the next fight, once; hurt, the Eat button takes the plain food. **(unchecked)**
+- [ ] (26.53.190) Read the diagnostics after a `/reload`. **See:** "XP food" under "--- bag sweep" names each kind, how many in bags and bank, and KEEP with its reason; "Well Fed food in your bags" lists it. **(unchecked)**
 - [ ] (26.53.189) Professions mode on Cooking with buying on, Cooking 225 of 225, Questie on, in Thunder Bluff or another town with an auction house whose prices Flow has read. **See:** the first step is "Buy 3 things for Clamlette Surprise (about ...)", then the flight to Gadgetzan, then the cook; its tooltip lists the three things and who asks for them. Flow Auctions lists the same three with the right numbers. **(unchecked)**
 - [ ] (26.53.189) Buy one of them. **See:** the step asks for the other two; with all bought it becomes "Take ... out of your mailbox", then the flight. None of it is in Flow Seller's or Flow Banker's list. **(unchecked)**
 - [ ] (26.53.189) Another time, fly off without buying and come back. **See:** no buying step for it in that town again. **(unchecked)**
