@@ -1283,8 +1283,8 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   yellow to green (close), and blue once you're in its area (`/flow nav arrowcolor route` gives
   it the route's colour instead). Right-click it to pick Modern, 3D (pillars) or Flat lines
   (`/flow nav arrow modern|3d|flat`). It turns with your character. (The game doesn't tell
-  add-ons where the camera points, so it can't follow the camera.) The login intro spins the
-  arrow around a gold FLOW with the version underneath (`/flow splash`).
+  add-ons where the camera points, so it can't follow the camera.) After a login or a `/reload`
+  there's no arrow until your first step is known, only a line saying what Flow is waiting for.
 - **Corpse arrow**: when you die the arrow turns red and points to your corpse.
 - **Milestones**: class training and your mount always make the route and fit around the
   quests on the way. Flow tells you to start saving for your mount 5 levels early: what's left, and
@@ -1802,7 +1802,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   Bindings window doesn't show those).
 - **Colour-blind palette** for the route (in `/flow settings`).
 - **Tooltips with room**: a tooltip Flow opens is wide enough for its sentences.
-- A short intro on the arrow at login (version and status), `/flow help`, `/flow settings`, chat timestamps, and Ctrl-drag to move
+- `/flow help`, `/flow settings`, chat timestamps, and Ctrl-drag to move
   any Flow element.
 - **Problems Flow notices by itself**: `/flow problems` lists Lua errors in Flow, blocked actions,
   frames off the screen and screen changes, each once with how many times; the diagnostics carry it.
@@ -1852,8 +1852,7 @@ Most have a place to click as well; [docs/FEATURES.md](docs/FEATURES.md) says wh
   `/flow tracker`, `/flow way` (`repair`, `vendor`, `flight`, `inn`, `bank`, `auction`, `mail`,
   `clear`; `/way` too), `/flow zones`, `/flow where`, `/flow hearth`, `/flow nearfirst`, `/flow hop`,
   `/flow areas`, `/flow overlap`, `/flow legs`, `/flow gates`, `/flow crossings`, `/flow rides`,
-  `/flow focus` (your custom route), `/flow look`, `/flow follow`, `/flow tracking`, `/flow gamepin`,
-  `/flow splash` (also `/flow hello`, `/flow intro`).
+  `/flow focus` (your custom route), `/flow look`, `/flow follow`, `/flow tracking`, `/flow gamepin`.
 - **The map:** `/flow map` (`on|off`, `opacity`, `move`), `/flow paths`, `/flow cleanmap`,
   `/flow nodes seen`.
 - **Quests:** `/flow questlog` (`left`, `zones`), `/flow questline <quest number>`, `/flow accept`,

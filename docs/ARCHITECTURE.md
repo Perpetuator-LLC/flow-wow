@@ -1233,6 +1233,10 @@ yet: [UI.md](UI.md). A new shared part goes in `Modules/UI/`; `tools/lint.ps1` c
   (`N.TripBegins`, `trip.begun`), a flight map's trip included (the TakeTaxiNode hook made its trip on the
   ground, so before 0.35.880 no flight from a flight master held its step); and the arrow's way isn't
   counted as flipping on a flight (`RW.HowCounts`).
+- The first seconds after a load (`Modules/Nav/FirstWay.lua`, `ns.firstWay`, 26.53.151): no arrow and no plan until Questie can be read, the
+  steps have been gathered once with it and the step first at logout is among them (`W.LATE` after that gathering at most; `W.MOST` in all). The
+  arrow's two lines say what it waits for. `W.Waits()` is asked before `choose()`, `W.Say` after it; once the first step leads, `W.over` ends it
+  until the next load. Your corpse, a waypoint and who you follow don't wait. It took the place of the intro on the arrow (Splash.lua).
 - Over a logout (`Modules/Nav/LoginPromise.lua`, `ns.loginPromise`, 0.35.927): holds count only time in game. At
   `PLAYER_LOGOUT` (and a /reload) `LP.SaveLogout` keeps the time (`nav.outAt`) and the plan's first step with why
   it's held (`N.HeldWhy`: the trip, arrived, your pick, frozen, what `N:Options` forced) in `nav.atLogout`; at load

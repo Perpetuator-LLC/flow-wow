@@ -27,7 +27,9 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.150; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.151; unchecked)
+- [ ] (26.53.151) `/reload` outside with quests in your log, then log out and in. **See:** no FLOW, no dark patch and nothing spinning over the arrow; "Flow" and a grey line where its text stands, then, within a few seconds, the arrow on the step you were on, without swinging round or showing another step first. "--- logout and login" says "kept first". **(unchecked)**
+- [ ] (26.53.151) `/reload` inside a dungeon, and once as a ghost. **See:** the dungeon panel in the arrow's place at once; as a ghost, the red arrow to your corpse at once. **(unchecked)**
 - [ ] (26.53.150) `/reload`, open Flow Quest Log. **See:** the zone being finished on top, "Also on your route" and "Ready to hand in" if there are any, then "Later: N", folded; not a heading for each zone. Click Later: each quest says its zone, then why. The Quest header, "Where you do them next (grouped)", brings the old grouping back, and it's still so after a `/reload`. **(unchecked)**
 - [ ] (26.53.150) With a quest too high or in a zone you haven't ticked: press Drop for now at the bottom of Flow Quest Log. **See:** Flow Drop for Now, two lines a quest, nothing cut off or over something else; one with progress unticked, with what you'd lose; your class's quest grey, with why it stays. Tick two that you don't mind losing and press the button, out of a fight. **See:** both leave the log with the one click, no "blocked" message, and a line in chat two seconds later; they stand under Dropped for now with what they wait for. **(unchecked)**
 - [ ] (26.53.150) Tick the zone of one of them. **See:** within ten seconds "time for what you dropped", and a step to pick it up where it's given; taken again, it's gone from Dropped for now. Right-click the other: Take it again now, then Forget it. **See:** the step comes, then the row goes. **(unchecked)**

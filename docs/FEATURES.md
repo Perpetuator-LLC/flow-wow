@@ -119,6 +119,7 @@ list to walk through.
 
 ## The route and the arrow
 
+- **26.53.151** After a login or a `/reload` the arrow comes as soon as your first step is known, with nothing playing over it; until then a line says what Flow waits for (not checked in game yet). *Just happens*
 - **26.53.137** A quest's things come out of the bank at the last bank on the way to where they're needed; the step says why and for whom, and once skipped nothing asks again (not checked in game yet). *Right-click the quest in Flow Quest Log: "Take its things out of the bank again"*
 - **26.53.126** "Finish the selected zones first" does one zone at a time, what you started before new quests, and says how many are left and what comes next; a line in chat when you leave quests behind (not checked in game yet). *Flow menu, Order: "Finish selected zones"; Zones to tick them; `/flow zones`*
 - **26.53.112** "Skip this step" in place of three "hide" entries, with a pull-out: Until cleared, For 30 minutes, For 2 levels (not checked in game yet). *Right-click a step (map, Flow Router, Flow Tracker, the arrow)*
@@ -237,7 +238,6 @@ list to walk through.
 - **0.35.50** The nearest repair, vendor, flight master, inn, bank, auction house or mailbox. *`/flow way repair|vendor|flight|inn|bank|auction|mail`*
 - **26.52.65** Saving for your mount: 100g with the first mount in it (your riding trainer's own price once you've opened its window), what's left, and the zone that paid you best this week (not checked in game). *Flow Improvements, from 5 levels before riding*
 - **0.35.45** Mount, riding, weapon skill and class trainer steps, each with its price. *The route menu: "Trainers"*
-- **0.35.32** The login intro on the arrow. *`/flow splash [on|off]`*
 - **0.35.19** The arrow: points to the next step, with its name, distance and time; Modern, 3D or Flat. *`/flow nav arrow modern|3d|flat`, `/flow nav arrowcolor`; Flow Settings, Finding your way*
 - **0.33.1** Flow Router: the route as a list beside the world map, with the route menu. *The square button by the map's quest log button*
 - **0.26.0** Most XP first, or the shortest path. *`/flow nav xp on|off`, `/flow nav sort <key>`*
@@ -766,6 +766,5 @@ Found while indexing; nothing was changed. For the maintainer to decide.
   steps by a rule of their own.
 - **Accepting quests**: `/flow accept`, the two ticks on the quest giver's window and two rows
   in Flow Settings set the same two values (one job, three places: probably wanted).
-- **`/flow splash`, `/flow hello`, `/flow intro`**: three names for the login intro.
 - **Flow Look and the "target button for a named kill"** were two (pull request 48) and are one
   since 0.35.854; listed here because the setting's name still reads like a second feature.

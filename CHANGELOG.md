@@ -1,5 +1,13 @@
 # Changelog
 
+## 26.53.151
+
+Not checked in game yet:
+
+- **Nothing plays over the arrow when you log in or `/reload` any more.** The word FLOW on its dark patch and the spinning ring are gone, and so is the time they held the arrow back: it points the way as soon as your first step is known.
+- **Until then there's no arrow,** only "Flow" and a line saying what it waits for: Questie starting up, your quests being looked through, the step you were on, the route being planned. It never points at a step of a half-read quest log, and it waits ten seconds at most. Your corpse, your own waypoint and someone you follow are pointed at straight away.
+- `/flow splash`, `/flow hello`, `/flow intro` and "Intro on the arrow when you log in" in Flow Settings went with it.
+
 ## 26.53.150
 
 Not checked in game yet:

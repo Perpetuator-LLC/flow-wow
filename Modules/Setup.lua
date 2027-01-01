@@ -445,7 +445,7 @@ end
 -- First run, or once when an update adds a suggestion you haven't seen.
 ns:On("PLAYER_ENTERING_WORLD", function()
     if ns.db.setup.done and #S:Unseen() == 0 then return end
-    C_Timer.After(30, function()  -- well after the splash, so new players aren't swamped
+    C_Timer.After(30, function()  -- well after the login, so new players aren't swamped
         if InCombatLockdown() then return end
         -- New to Flow: not until the rest is on screen (Reveal.lua); next login.
         if ns.reveal and not ns.reveal:Shown("advice") then return end

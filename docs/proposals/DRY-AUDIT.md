@@ -511,7 +511,7 @@ adapter. **Saves** about 15. **Risk:** low if the order is copied exactly. **Tes
 | World-map `canvas()` | 3 | `Nav/HearthPin.lua:70`, `MapOverlay.lua:53`, `Quests/QuestPlaces.lua:29` |
 | Auction cut `P.Cut` / `T.Cut` / `D.Cut` | 3 | **merged, 26.51.39**: `Items/Posting.lua:34`, `Trader.lua:47`, `Disposition.lua:953` |
 | `money(c)` = `ns.Money(c)` | 3 | **merged, 26.51.39**: `Items/Posting.lua:691`, `PriceChart.lua:186`, `PriceExperiments.lua:28` |
-| Table size `count(t)` | 3 | `Nav/Dungeons.lua:84`, `Splash.lua:21`, `Nav/Escorts.lua:318` (= `QD.Count`, `Quests/QuestDump.lua:23`) |
+| Table size `count(t)` | 2 | `Nav/Dungeons.lua:84`, `Nav/Escorts.lua:318` (= `QD.Count`, `Quests/QuestDump.lua:23`) |
 | `safe(v)` = `Safe(v)`, or `v` with no API | 2 | `RollWindow.lua:103`, `UnitFrames.lua:82` |
 | Spell or item tooltip for a step | 3 | **merged, 26.52.46**: `BT.Own` (`Rotation/ButtonTip.lua`), for `ExtraButton.lua` and `Display.lua` too |
 | `note()` | 2 | `Items/OwnedAuctions.lua:31`, `Posting.lua:535` |

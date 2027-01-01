@@ -2938,15 +2938,6 @@ ns:Register("test", "step card: drag by the title, opens where you left it", fun
     ns.db.nav.cardPoint = saved
 end)
 
-ns:Register("test", "intro: the arrow spins up and lands pointing up", function(t)
-    local I = ns.intro
-    t:near(I.SpinAngle(0), 0, 0.001, "starts still")
-    t:near(I.SpinAngle(I.SPIN), I.TURNS * 2 * math.pi, 0.001, "whole turns: ends where it started")
-    t:ok(I.SpinAngle(0.3) - I.SpinAngle(0) > I.SpinAngle(I.SPIN) - I.SpinAngle(I.SPIN - 0.3), "fast first, easing out")
-    t:ok(I.Status():find("spells", 1, true) ~= nil, "status line says what Flow works with")
-    t:ok(_G.FlowSplash == nil, "the old title card is gone")
-end)
-
 ns:Register("test", "actions: an enemy targeted with the pole on: weapon back first", function(t)
     local a = ns:Get("action", "arm:enemy")
     t:ok(a and a.order < 10, "comes before the fishing steps")
@@ -3115,8 +3106,6 @@ ns:Register("test", "arrow 3D: pillars on the ring and a sphere when you arrive"
     t:ok(not a.ballBody:IsShown(), "no sphere while pointing")
     a:SetArrived(true)
     t:ok(a.ballBody:IsShown() and a.ballHi:IsShown(), "sphere with a highlight when you arrive")
-    a:SetRingSpin(math.pi / 2)
-    t:ok(a.ringAngle == math.pi / 2, "the ring can spin")
     a:Hide()
 end)
 
@@ -3174,13 +3163,13 @@ end)
 ns:Register("test", "modern arrow: turns, colours, ring and beam when you arrive", function(t)
     local a = ns.nav:MakeArrowModern(UIParent)
     t:ok(a.body and a.shine and a.shadow and a.halo and a.beam, "body, highlights, shadow, ring and beam")
-    t:eq(a.SetRingSpin, nil, "no pillars: the login intro spins the arrow itself")
-    a.spinning = true
+    a.atOnce = true   -- (shown for the first time after a load: FirstWay.lua)
     a:SetRotation(math.pi / 2)
-    t:eq(a.cell, 32, "spinning: the picture follows at once")
+    t:eq(a.cell, 32, "shown for the first time: the picture is there at once")
     a:SetVertexColor(0.2, 0.4, 0.6)
-    t:ok(a.cr == 0.2 and a.cg == 0.4 and a.cb == 0.6, "spinning: the colour follows at once")
-    a.spinning = nil
+    t:ok(a.cr == 0.2 and a.cg == 0.4 and a.cb == 0.6, "and the colour")
+    a:GetScript("OnUpdate")(a, 0.05)
+    t:eq(a.atOnce, nil, "from its next frame on it turns as ever")
     a:SetVertexColor(1, 0, 0)
     t:ok(a.r == 1 and a.cr == 0.2, "pointing: the colour eases there")
     a:GetScript("OnUpdate")(a, 0.05)
@@ -3230,7 +3219,7 @@ ns:Register("test", "click: arrow style and colour in the menu and on the settin
         t:ok(flat and col, "menu: the styles and the colour switch")
         if flat then pcall(flat.func) end
         t:eq(N:ArrowStyle(), "flat", "menu: flat arrow")
-        t:ok(N.arrowFrame.arrow.halo == nil and N.arrowFrame.arrow.SetRingSpin == nil, "rebuilt as the flat arrow")
+        t:ok(N.arrowFrame.arrow.halo == nil and N.arrowFrame.arrow.ballBody == nil, "rebuilt as the flat arrow")
         t:ok(not N.arrowFrame.prof or N.arrowFrame.prof.arrow.halo == nil, "the faint profession arrow rebuilt as flat too")
         if col then pcall(col.func) end
         t:eq(N:ArrowColorMode(), colour == "route" and "distance" or "route", "menu: colour switched")
@@ -3468,14 +3457,6 @@ ns:Register("test", "tooltips: opening a Flow window hides the hover tooltip", f
     ns.nav:ShowStop({ key = "test:tip", text = "Test step", points = {} })
     t:ok(not GameTooltip:IsShown(), "step card replaced the tooltip")
     if _G.FlowStopCard then _G.FlowStopCard:Hide() end
-end)
-
-ns:Register("test", "intro: FLOW sits above the pillars", function(t)
-    local f = ns.nav.arrowFrame
-    if not (f and f.arrow) then t:ok(true, "(no arrow)") return end
-    -- The text layer is built on first play; build it now if needed by playing nothing.
-    t:ok(f.arrow:GetFrameLevel() >= 0, "arrow has a frame level")
-    if f.introText then t:ok(true, "intro text exists") end
 end)
 
 ns:Register("test", "gear: upgrades are things you can use (never a gun for a paladin)", function(t)
@@ -4283,18 +4264,6 @@ ns:Register("test", "brand: the modern skin is opt-in and repaints live", functi
     t:eq(th.skin, "classic", "an unknown skin word falls back to classic")
     th:UseSkin(was)
     if not (MerchantFrame and MerchantFrame:IsShown()) then seller:Hide() end
-end)
-
-ns:Register("test", "intro: FLOW's dark backing fades out to its edges", function(t)
-    local B = ns.intro.BACKING
-    local middle = 1 - (1 - B.alpha) ^ B.layers   -- every oval overlaps at the centre
-    t:near(middle, 0.5, 0.05, "about half dark in the middle")
-    t:ok(B.alpha <= 0.15, "the outer rim is only faintly dark")
-    t:ok(B.to[1] > B.from[1] and B.to[2] > B.from[2], "each oval bigger than the last")
-    -- The player asked: FLOW at half strength, so the arrow shows through.
-    t:eq(ns.intro.TEXT_ALPHA, 0.5, "FLOW at 50%")
-    local it = ns.nav.arrowFrame and ns.nav.arrowFrame.introText
-    if it and it.host then t:near(it.host:GetAlpha(), 0.5, 0.01, "drawn at 50%") end
 end)
 
 ns:Register("test", "pickups: a brand-new character gets quests to accept where they stand", function(t)
@@ -10732,23 +10701,6 @@ ns:Register("test", "click: pointing at the Flow Improvements button lists one l
         pcall(b:GetScript("OnLeave"), b)
         t:ok(not GameTooltip:IsShown(), "put away again")
     end)
-end)
-
--------------------------------------------------------------------------------
--- 0.35.181: the login intro doesn't say "no quest database" while Questie
--- is still starting up.
--------------------------------------------------------------------------------
-
-ns:Register("test", "intro: Questie still starting up isn't \"no quest database\"", function(t)
-    local I = ns.intro
-    t:eq(I.QuestWords(true, true), "Questie linked", "readable now: linked")
-    t:eq(I.QuestWords(false, true), "Questie starting up", "installed but not ready yet: says so")
-    t:eq(I.QuestWords(nil, false), "no quest database", "not installed: none")
-    local ok, yes = pcall(I.QuestieInstalled)
-    t:ok(ok and type(yes) == "boolean", "asking the game whether Questie is loaded works")
-    local okS, line = pcall(I.Status)
-    t:ok(okS and type(line) == "string" and line:find("spells", 1, true) ~= nil, "the status line builds: " .. tostring(line))
-    if okS and ok and yes then t:ok(not line:find("no quest database", 1, true), "with Questie loaded it never says there's none") end
 end)
 
 -------------------------------------------------------------------------------

@@ -95,9 +95,9 @@ function IV.Tip(o)
 end
 
 -- Pure: does it stand there? inside: in a dungeon or a raid; the rest: the arrow's setting, the panel's, the arrow's first
--- showing to a new player, the login picture playing.
-function IV.Wanted(inside, arrow, panel, revealed, intro)
-    return (inside and arrow ~= false and panel ~= false and revealed and not intro) and true or false
+-- showing to a new player.
+function IV.Wanted(inside, arrow, panel, revealed)
+    return (inside and arrow ~= false and panel ~= false and revealed) and true or false
 end
 
 -- Pure: what stands under the button when there's no answer yet. -> words, or nil
@@ -481,7 +481,7 @@ function IV.Refresh()
     for _, x in ipairs({ "ans", "job" }) do if IV[x] and IV[x].name ~= here then IV[x] = nil end end
     if not here then IV.failed, IV.asked = nil, nil end
     local nav = ns.db.nav
-    if not (IV.Wanted(name ~= nil, nav.enabled, nav.insidePanel, ns.reveal:Shown("arrow"), ns.nav.intro) and ns.nav.arrowFrame) then
+    if not (IV.Wanted(name ~= nil, nav.enabled, nav.insidePanel, ns.reveal:Shown("arrow")) and ns.nav.arrowFrame) then
         if panel then panel:Hide() end
         return false
     end

@@ -21,7 +21,7 @@
 --   Loot and selling
 --   New spells and professions
 --   On your screen Flow's windows, the quest trackers, Flow's buttons on the
---                  game's windows, tooltips, the intro.
+--                  game's windows, tooltips.
 --   Just for fun   Bonus mode.
 --
 -- BY SUBJECT (pull request 48, YourBIMpossible: Z-Flow's topics, its
@@ -524,7 +524,6 @@ S.SYNONYMS = {
     ["Profession reminders"] = { "trainer" },
     -- General and Appearance; Advanced and Diagnostics
     ["Tooltips where WoW shows them"] = { "step card", "hover" },
-    ["Intro on the arrow when you log in"] = { "splash", "login", "welcome" },
     ["Keep what you typed in chat over a reload"] = { "history", "remember" },
     ["Your whispers back in chat after a reload"] = { "history", "remember", "tells" },
     ["Restart WoW's sound when your speakers change"] = { "audio", "headphones", "volume" },
@@ -1656,7 +1655,7 @@ local function build(parent, filing, only, into)   -- (into: the table a main pa
 
     -- On your screen: Flow's windows (registry "window"), then what other
     -- files add (the trackers, Flow's buttons on the game's windows), then
-    -- the tooltips and the intro.
+    -- the tooltips.
     addRow("screen", "general.windows", function()
         local wins = {}
         for _, w in ns:Each("window") do wins[#wins + 1] = w end
@@ -1673,10 +1672,6 @@ local function build(parent, filing, only, into)   -- (into: the table a main pa
             "Flow's tooltips and its step card open where WoW shows its own tooltips (the spot you set in Edit Mode or the interface options). Off: next to what you hover or click. A step card you dragged somewhere stays there. (The arrow's drawer opens beside the arrow, or where you Ctrl-dragged it.)",
             function() return ns.TipsAtGameSpot() end,
             function(on) ns.db.settings.tipsBeside = not on end)
-        _, y = check(f, y, "Intro on the arrow when you log in", "(/flow splash replays it)",
-            "After logging in or /reload the arrow spins, shows FLOW in its ring, and the version and status underneath.",
-            function() return ns.db.splash.enabled ~= false end,
-            function(on) ns.db.splash.enabled = on end)
     end, true)
 
     -- Just for fun: Bonus mode and its extras. (By subject it has no topic

@@ -183,10 +183,10 @@ ns:Register("test", "inside view: the panel's words, when it stands, and out of 
     local f = IV.Facts("D", { wing = "W", beaten = 1, all = 2, last = "a", ahead = { { name = "b" } }, left = { two[1] }, mine = {
         { complete = true, objectives = {} }, { objectives = { { text = "3/6" } } }, { failed = true, objectives = {} }, { objectives = { { text = "1/2", elsewhere = "the Armory" } } } } })
     t:ok(f.done == 1 and f.quests == 2 and f.boss == "b" and f.place == "D, W", "a failed quest, or one whose rest is in another wing, isn't one to do here")
-    t:ok(IV.Wanted(true, nil, nil, true, nil), "in a dungeon")
-    t:ok(not IV.Wanted(false, nil, nil, true, nil), "not outside")
-    t:ok(not IV.Wanted(true, false, nil, true, nil), "not with the arrow hidden")
-    t:ok(not IV.Wanted(true, nil, false, true, nil), "nor with its own tick off")
+    t:ok(IV.Wanted(true, nil, nil, true), "in a dungeon")
+    t:ok(not IV.Wanted(false, nil, nil, true), "not outside")
+    t:ok(not IV.Wanted(true, false, nil, true), "not with the arrow hidden")
+    t:ok(not IV.Wanted(true, nil, false, true), "nor with its own tick off")
     t:eq(IV.Aside("TOP", 500, 900, 135, { l = 480, r = 520, b = 780, t = 820 }), -124, "hangs from under the button")
     t:eq(IV.Aside("BOTTOM", 500, 100, 135, { l = 480, r = 520, b = 180, t = 220 }), 124, "stands on top of it")
     t:eq(IV.Aside("TOP", 500, 900, 135, { l = 800, r = 840, b = 780, t = 820 }), 0, "beside it: stays")
@@ -215,7 +215,7 @@ local function inside(fn)
     swaps({ { DL, "cur", visit }, { ns.dungeonMoments, "Facts", facts },
         { D, "Indexing", function() return false end }, { ns, "InFight", function() return calls.fight == true end },
         { DL, "Ghost", function() return false end },   -- (26.53.43: reloaded as a ghost, you're "in there" until you're back in your body)
-        { IV, "Spot", function() return at, true end }, { N, "litePending", nil }, { ns.reveal, "Shown", function() return true end }, { N, "intro", nil },
+        { IV, "Spot", function() return at, true end }, { N, "litePending", nil }, { ns.reveal, "Shown", function() return true end },
         { ns.db.nav, "enabled", true }, { ns.db.nav, "insidePanel", nil }, { ns.quests, "LogEntries", function() return calls.log end },
         { N, "Gatherer", function() local n = 0 return function() n = n + 1; calls.at = N.standAt; return n == 3, {} end end },
         { N, "Collect", function() calls.gathered = calls.gathered + 1 end },

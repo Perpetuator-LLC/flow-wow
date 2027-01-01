@@ -3380,8 +3380,7 @@ function N:MakeArrow3D(parent)
     -- The ring on the ground: a circle of pillars standing on it (short while
     -- pointing the way, tall and glowing when you've arrived). Each pillar is
     -- a stem with a lit cap; the ones at the back sit behind the arrow, the
-    -- ones in front of it in front. a.ringAngle turns the ring (the login
-    -- intro spins it).
+    -- ones in front of it in front.
     local CIRCLE = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
     a.ring = {}
     for i = 1, RING_DOTS do
@@ -3393,14 +3392,12 @@ function N:MakeArrow3D(parent)
         p.cap:SetSize(3, 2)
         a.ring[i] = p
     end
-    a.ringAngle = 0
     -- Pillar height: small (3.5) while pointing, only a little taller (5)
     -- once you've arrived, with a quick bounce up as the change happens
-    -- (POP for half a second); tall (12) while the login intro spins them.
+    -- (POP for half a second).
     a.hStart, a.hFrom = 0, 3.5
     local POP, POP_SECS = 11, 0.5
     function a:PillarHeight()
-        if self.spinning then return 12 end
         local base = self.arrived and 5 or 3.5
         local u = (GetTime() - (self.hStart or 0)) / POP_SECS
         if u >= 1 then return base end
@@ -3418,7 +3415,7 @@ function N:MakeArrow3D(parent)
         self.needDraw = true   -- (draw is defined further down: the frame update redraws)
     end
     function a:Wave(i)
-        if not (self.wave and self.arrived) or self.spinning then return 0 end
+        if not (self.wave and self.arrived) then return 0 end
         local phase = (i - 1) / RING_DOTS * WAVE_CRESTS * 2 * math.pi
         return WAVE_AMP * (0.5 + 0.5 * math.sin(GetTime() * WAVE_SPEED - phase))
     end
@@ -3463,7 +3460,6 @@ function N:MakeArrow3D(parent)
         self:ShowBall(self.arrived)
     end
     function a:ShowBall(on)
-        on = on and not self.noBall
         local icon = on and self.iconTex ~= nil
         self.icon:SetShown(icon)
         self.ballShadow:SetShown(on)
@@ -3530,10 +3526,10 @@ function N:MakeArrow3D(parent)
         end
         for i = a.n + 1, #a.lines do a.lines[i]:Hide() end
         -- The ring lies on the ground (an ellipse); its pillars stand up from it.
-        local tall = a.arrived or a.spinning
+        local tall = a.arrived
         local hgt = a:PillarHeight()
         for i, p in ipairs(a.ring) do
-            local t = (i - 1) / RING_DOTS * 2 * math.pi + a.ringAngle
+            local t = (i - 1) / RING_DOTS * 2 * math.pi
             local x, y, k = N.Project3D(RING_R * math.sin(t), RING_R * math.cos(t), 0)
             local h = (hgt + a:Wave(i)) * k
             local front = math.cos(t) < 0      -- near you: in front of the arrow
@@ -3549,9 +3545,9 @@ function N:MakeArrow3D(parent)
         a:Light(a.arrived and a.pulse or 1)
     end
     -- Colours of the pillars: faint white while pointing; in the route colour
-    -- (pulsing) when arrived or spinning, darker at the back, caps brightest.
+    -- (pulsing) when arrived, darker at the back, caps brightest.
     function a:Light(pulse)
-        local tall = self.arrived or self.spinning
+        local tall = self.arrived
         pulse = pulse or 1
         for i, p in ipairs(self.ring) do
             if tall then
@@ -3568,11 +3564,6 @@ function N:MakeArrow3D(parent)
         self.ballBody:SetVertexColor(math.min(1, r * 0.9 + 0.1), math.min(1, g * 0.9 + 0.1), math.min(1, b * 0.9 + 0.1), 1)
         self.ballHi:SetVertexColor(1, 1, 1, 0.85)
         self.ballShadow:SetVertexColor(0, 0, 0, 0.45)
-    end
-    -- Turn the ring (the intro spins it fast; otherwise it stays put).
-    function a:SetRingSpin(angle)
-        self.ringAngle = angle or 0
-        draw()
     end
     function a:SetRotation(r)
         r = r or 0
@@ -3745,8 +3736,8 @@ function N:MakeArrowModern(parent)
     for _, t in ipairs({ a.halo, a.ripple, a.beam, a.beamDown, a.disc, a.icon }) do t:Hide() end
 
     -- a.r/g/b and a.angle are where the arrow is heading; a.cr/cg/cb and
-    -- a.at are what's on screen, easing towards them (snapping while the
-    -- login intro spins it).
+    -- a.at are what's on screen, easing towards them. a.atOnce: there at once, until its next
+    -- frame (shown for the first time: it mustn't swing round from straight up).
     a.angle, a.at, a.cell = 0, 0, -1
     a.r, a.g, a.b = 1, 0.62, 0
     a.cr, a.cg, a.cb = a.r, a.g, a.b
@@ -3776,17 +3767,17 @@ function N:MakeArrowModern(parent)
         a.shadow:SetAlpha(on * 0.75); a.pool:SetAlpha(0.35 * on)
         local arrived = a.fade > 0.01
         a.halo:SetShown(arrived); a.ripple:SetShown(arrived); a.beam:SetShown(arrived); a.beamDown:SetShown(arrived)
-        local icon = a.arrived and not a.noBall and a.iconTex ~= nil
+        local icon = a.arrived and a.iconTex ~= nil
         a.icon:SetShown(icon); a.disc:SetShown(icon)
     end
 
     function a:SetRotation(r)
         self.angle = r or 0
-        if self.spinning then self.at = self.angle; paintCell() end
+        if self.atOnce then self.at = self.angle; paintCell() end
     end
     function a:SetVertexColor(r, g, b)
         self.r, self.g, self.b = r, g, b
-        if self.spinning then self.cr, self.cg, self.cb = r, g, b; paintColor() end
+        if self.atOnce then self.cr, self.cg, self.cb = r, g, b; paintColor() end
     end
     function a:SetArrived(on)
         on = on and true or false
@@ -3807,6 +3798,7 @@ function N:MakeArrowModern(parent)
     ns.perf.SetOnUpdate(a, function(me, elapsed)
         local dt = math.min(elapsed or 0, 0.1)
         local now = GetTime()
+        me.atOnce = nil
         -- Turn the shortest way round, quickly but without snapping.
         local diff = (me.angle - me.at + math.pi) % (2 * math.pi) - math.pi
         if math.abs(diff) > 0.001 then
@@ -9035,9 +9027,9 @@ function N.ProfMini(h)
     N.ScaleArrow(a, N.PROF_SIDE.scale)   -- (N.PlaceProf sets it each time: the echo is full size)
     local c = ns.theme.profSide
     -- (Its colour at once: the modern arrow otherwise eases from orange over a second.)
-    a.spinning = true
+    a.atOnce = true
     pcall(a.SetVertexColor, a, c[1], c[2], c[3])
-    a.spinning = nil
+    a.atOnce = nil
     a:Hide()
     h.mini = a
     return a
@@ -9196,7 +9188,6 @@ local function update()
     end
     -- New to Flow: no arrow until you start walking (Reveal.lua).
     if ns.reveal and not ns.reveal:Shown("arrow") then frame:Hide(); if ns.minimapPin then ns.minimapPin:Hide() end return end
-    if N.intro then return end   -- the login intro is playing on the arrow (Splash.lua)
     if ns.Paused() then   -- (its place is InsideView.lua's in there: it draws itself, by the dungeon's own events)
         frame:Hide()
         if ns.minimapPin then ns.minimapPin:Hide() end
@@ -9233,7 +9224,9 @@ local function update()
         return
     end
 
-    local routed = choose(p)          -- (keeps the route planned, waypoint or not)
+    -- (26.53.151) Just logged in or reloaded: no step before the first ones are in (FirstWay.lua).
+    local wait = ns.firstWay.Waits()
+    local routed = not wait and choose(p) or nil   -- (keeps the route planned, waypoint or not)
     -- A party member you follow (Follow.lua), else your own waypoint, else the route.
     local choice = (ns.follow and ns.follow.Choice(p)) or N.WaypointChoice(p) or routed
     current = choice
@@ -9243,6 +9236,7 @@ local function update()
     if ns.minimapPin and not choice then pcall(ns.minimapPin.Update, ns.minimapPin, p, nil, nil) end
     -- Flow's (o) over the nameplates of the step's people and mobs: always the route's own names (RouteMarks.lua).
     if ns.routeMarks then pcall(ns.routeMarks.Check, choice) end
+    if ns.firstWay.Say(frame, choice, wait) then return end
     if not choice then
         -- Nothing on this continent, but the dungeon run's steps are on the
         -- other one: say where, and how to get there (Dungeons.lua).
@@ -9792,6 +9786,7 @@ ns:OnLoad(function(saved)
     N.selection = ns.picks.Load(saved.nav)   -- (26.52.101: everything you put first)
     ns.theme:UpdateRoute()
     frame = buildArrow()
+    frame:Hide()   -- (until its first look: as it's built, it points straight up)
     local acc, collectAcc, aimAcc = 0, 0, 0
     local dirtyLooked, resting = false, false
     local timedUpdate = ns.perf.Wrap(N.ARROW_ROW, update)
@@ -9803,7 +9798,7 @@ ns:OnLoad(function(saved)
         -- (26.53.32) In a dungeon or a raid: one look, which puts the arrow away, and then nothing until you're out.
         if not ns.Paused() then resting = false
         elseif resting then return
-        else resting, N.poked = not N.intro, true end
+        else resting, N.poked = true, true end
         -- Quiet refresh: events (quests, items, level, skills) already
         -- re-plan at once; this only catches what has no event. Every
         -- N.QUIET_GATHER s, and never in a fight or lite mode (0.35.796).
