@@ -22,8 +22,8 @@
 -- Each dungeon on the left has its whole count ("2 of 4 quests done · 1 in log
 -- · 2 to get": DW.WholeCounts, its quests for you). The picked one says its
 -- whole count on the top line and this trip's run on a line of its own
--- (DW.RunText, D.Counts). The counts are a few dungeons a pass (DW.COUNT_PASS),
--- never in a fight, kept until the runs are worked out again (D.gen).
+-- (DW.RunText, D.Counts). The counts are read a few ms a frame (DW.CatchUp, 26.53.220),
+-- never in a fight, each row filled as its own is there, and counted again when the runs were worked out again (D.gen).
 --
 -- (26.53.7) "Up at the top left of that, we might want 2 different check marks to like show only my quest or the ones I
 -- have selected, and then one to show all that are my level ... if those 2 filters are off, then we show everything. I
@@ -373,7 +373,8 @@ end
 -- opens Flow Quest Line with (26.53.9; it set your waypoint on the giver, which that window's button does now). Done
 -- quests aren't rows (see above).
 DW.CLICK_LINE = "|cff66dd66Click: its quest line: who gives each part, what to do now and the way there.|r"
-function DW.RowsFor(run)
+-- wing (26.53.220): the one the picture shows: its quests are `here`. breathe: called after each quest (P.Spread's).
+function DW.RowsFor(run, wing, breathe)
     local D, DQ = ns.dungeons, ns.dungeonQuests
     if not (D and DQ and run) then return {} end
     local level = UnitLevel("player")
@@ -400,10 +401,11 @@ function DW.RowsFor(run)
                 icon = DQ.ICONS[kind], wing = away and parts.giver and parts.giver.wing or e.wing, elsewhere = away,
                 giver = who.giver, zone = who.zone, item = who.item,
                 chain = D.ChainOf(e.id), note = DW.NoteOf(e), lines = lines, details = details, first = first }
-            for w in tostring(row.wing or ""):gmatch("[^,]+") do if run.wingShown and w:match("^%s*(.-)%s*$") == run.wingShown then row.here = true end end
+            for w in tostring(row.wing or ""):gmatch("[^,]+") do if wing and w:match("^%s*(.-)%s*$") == wing then row.here = true end end
             row.sub = DW.SubLine(row)
             rows[#rows + 1] = row
         end
+        if breathe then breathe() end
     end
     return rows
 end
@@ -423,11 +425,11 @@ DW.RIGHT_X = 0         -- where the quests start in their part of the window
 DW.LEFT_ROW_H = 32     -- name and levels, then the counts
 DW.FIT_H = 13          -- a third line, where a dungeon isn't about your level or has nothing left (26.53.9)
 DW.HEAD_H = 20         -- "My dungeons", "At my level"
-DW.COUNT_PASS = 6      -- dungeons counted a pass (D:QuestList each), so opening the window doesn't hitch
+DW.PERF = "Flow Dungeon Map: its quests"   -- what it reads a few ms a frame, in /flow perf (DW.CatchUp)
 DW.LIST_Y = 100        -- where the list starts, under the search box and the two filters
 DW.BOX = 18            -- a row's tick box
 DW.kept = {}           -- [dungeon key] = true: unticked here, and still listed under "My dungeons" for now
-DW.counts = {}         -- [dungeon key] = { gen, c }: the left list's counts, until the runs are worked out again
+DW.counts = {}         -- [dungeon key] = { gen, c }: the left list's counts, as of when the runs were worked out (D.gen)
 -- The two filters over the list, this character's (nil: off).
 ns:PerCharacter("nav.dungeonListMine")
 ns:PerCharacter("nav.dungeonListLevel")
@@ -550,27 +552,30 @@ function DW.Attach(f)
         acc = acc + dt
         if acc < 1 then return end
         acc = 0
-        if DW:Signature() ~= DW.shownGen then DW:Refresh() end
+        DW.Tick()
     end)
 end
 
--- What the window's contents turn on: the runs' generation, the dirty
--- flag, what's prepared (*: in your custom route), and the pick. Redraw when it moves.
+-- What the window's contents turn on: what's prepared (*: in your custom route), the pick, and how often the runs were
+-- worked out. Look again when it moves (DW.CatchUp). (26.53.220: not that your log has changed, D.dirty: nothing shown is
+-- different until the runs are worked out again, and the whole window was painted for it each time.)
 function DW:Signature()
     local D = ns.dungeons
     if not D then return "" end
+    return DW.Switches() .. "|" .. (D.gen or 0) .. "|" .. (D.lowMade or 0)
+end
+function DW.Switches()
+    local D = ns.dungeons
     local keys = ""
     local ok, list = pcall(D.PreparedKeys, D)
     for _, key in ipairs(ok and list or {}) do
         keys = keys .. key .. (ns.focus.HasDungeon(key) and "*" or "") .. ","
     end
-    local dirty = ""
-    if D.dirty then dirty = "!" end
     -- (A boss beaten this visit: its line names it at the next look, within a second.)
     local V = ns.dungeonVisit
     local beaten = V and V.Beaten and V.Beaten() or 0
     local nxt = ns.leanLog.Next()   -- (the run that's next: the others say "after" it)
-    return tostring(nxt and nxt.key) .. tostring(ns.leanLog.OwnRuns()) .. "|" .. tostring(ns.focus.WaitText()) .. "|" .. UnitLevel("player") .. "|" .. (D.gen or 0) .. "|" .. dirty .. "|" .. keys .. "|" .. tostring(DW.selected) .. "|" .. beaten
+    return tostring(nxt and nxt.key) .. tostring(ns.leanLog.OwnRuns()) .. "|" .. tostring(ns.focus.WaitText()) .. "|" .. UnitLevel("player") .. "|" .. keys .. "|" .. tostring(DW.selected) .. "|" .. beaten
 end
 
 local function leftRow(f, i)
@@ -788,9 +793,9 @@ end
 function DW.RouteChanged()
     if DW.redrawPending or not (frame and frame:IsShown()) then return end
     DW.redrawPending = true
-    C_Timer.After(0, function()
+    ns.perf.Soon("Flow Dungeon Map: your ticks", function()
         DW.redrawPending = nil
-        if frame:IsShown() then DW:Refresh() end
+        if frame:IsShown() then DW:Refresh(true) end
     end)
 end
 
@@ -836,19 +841,15 @@ end
 -- Your log's finished quests: { [id] = true }.
 local function finishedInLog() return (ns.questHeld.Finished()) end
 
--- (0.35.933) A dungeon's whole count for the left list, kept until the runs are worked out again (D.gen), or nil
--- when it isn't counted yet. count: count it now (D:QuestList) if it isn't.
-local function countOf(key, fin, level, count)
-    local D = ns.dungeons
-    local gen = D.gen or 0
+-- (0.35.933) A dungeon's whole count for the left list, as last counted (nil: never), and is it one to count (again)?
+-- (26.53.220) The last one stands until the new one is there, so the list doesn't go back to "counting..." with every quest.
+-- While your log has changed and the runs aren't worked out yet, only one never counted is counted: the rest would be twice.
+local function countOf(key)
     local k = DW.counts[key]
-    if k and k.gen == gen then return k.c end
-    if not count then return nil end
-    local list = D:QuestList(key)
-    if not list then return nil end
-    local c = DW.WholeCounts(list.list, fin, level)
-    DW.counts[key] = { gen = gen, c = c }
-    return c
+    return k and k.c, not k or (k.gen ~= (ns.dungeons.gen or 0) and not ns.dungeons.dirty)
+end
+local function keepCount(key, gen, list)
+    DW.counts[key] = { gen = gen, c = DW.WholeCounts(list, finishedInLog(), UnitLevel("player")) }
 end
 
 -- The dungeons at your level: { [dungeon key] = true }, by the Dungeons menu's own list (D:AtLevel); nil: not worked out yet.
@@ -860,14 +861,94 @@ local function atLevel()
     return out
 end
 
--- More dungeons to count: another pass shortly, while the window is open and you're not in a fight.
-local function countLater()
-    if DW.countPending or not (C_Timer and C_Timer.After) then return end
-    DW.countPending = true
-    ns.perf.Later(0.1, function()
-        DW.countPending = nil
-        if frame and frame:IsShown() and not InCombatLockdown() then DW:Refresh() end
+-- (26.53.220) A row's count and its third line (b.left: what the last paint had for it). -> is it as high as it was?
+local function fillCount(b)
+    local l, was = b.left, b.high
+    local c = countOf(l.d.key)
+    b.c = c
+    local line, short = "counting...", nil
+    if c then line, short = DW.LeftLine(c) end
+    putFit(b.counts, line, short)
+    local fit, shortFit = DW.FitLine(l.words, l.on ~= nil, c, l.after)
+    b.fitText = fit
+    putFit(b.fit, fit, shortFit)
+    b.high = DW.LEFT_ROW_H + (fit and DW.FIT_H or 0)
+    b:SetHeight(b.high)
+    return b.high == was
+end
+-- The rows and the headings one under the other.
+local function placeRows(f)
+    local y, nHeads = f.listTop, 0
+    for i = 1, f.listCount do
+        local b = f.listRows[i]
+        if b.left.head then
+            nHeads = nHeads + 1
+            local h = listHead(f, nHeads)
+            h:ClearAllPoints()
+            h:SetPoint("TOPLEFT", 4, -y - 4)
+            h:SetText(b.left.head)
+            h:Show()
+            y = y + DW.HEAD_H
+        end
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", 0, -y)
+        y = y + b.high
+    end
+    for i = nHeads + 1, #f.listHeads do f.listHeads[i]:Hide() end
+    f.listChild:SetSize(DW.LEFT_W, math.max(y, 100))
+end
+-- The first row still to count, but for those tried already. -> it
+local function toCount(f, tried)
+    for i = 1, f.listCount or 0 do
+        local b = f.listRows[i]
+        if not (tried and tried[b.key]) and select(2, countOf(b.key)) then return b end
+    end
+end
+
+-- (26.53.220) What the open window still has to read, a few ms a frame (P.Spread), one job at a time: the picked dungeon's
+-- quests when the runs were worked out again, then the counts at the left, a dungeon at a time and only its own row filled.
+-- (It was 6 dungeons a pass and the whole window painted after each: up to 122 ms in one frame.)
+function DW.CatchUp()
+    if DW.job and not DW.job.over then return DW.job end
+    DW.job = ns.perf.Spread(DW.PERF, function(breathe)
+        local D, f = ns.dungeons, frame
+        if not (f and f:IsShown()) then return end
+        if DW:Signature() ~= DW.shownGen then
+            local gen = D.gen
+            local run = DW.selected and D:QuestList(DW.selected, breathe)
+            local rows = run and DW.RowsFor(run, f.wing, breathe)
+            if not f:IsShown() or D.gen ~= gen then return end   -- (worked out again meanwhile: the next look reads that)
+            DW:Refresh(true, run and { run = run, rows = rows, wing = f.wing } or nil)
+            breathe()
+        end
+        local tried = {}
+        while f:IsShown() and not InCombatLockdown() do
+            local b = toCount(f, tried)
+            if not b then return end
+            local key, gen = b.key, D.gen or 0
+            tried[key] = true
+            local list = D:QuestList(key, breathe)
+            if list then
+                keepCount(key, gen, list.list)
+                -- (The rows may have moved since: a search, a filter.)
+                for i = 1, f.listCount do
+                    if f.listRows[i].key == key and not fillCount(f.listRows[i]) then placeRows(f) end
+                end
+            end
+            breathe()
+        end
+    end, function(ok)
+        if not ok then DW.shownGen = DW:Signature(); DW.broke = DW.shownGen end   -- (not the same error every second)
     end)
+    return DW.job
+end
+-- Once a second while it's open: is there something to read? In a fight only what moves what it shows (a boss beaten).
+function DW.Tick()
+    local D = ns.dungeons
+    if D and D.dirty and D:Available() then D:Runs() end   -- (your log changed: the runs are worked out again, spread)
+    local now = DW:Signature()
+    if now ~= DW.shownGen then return DW.CatchUp() end
+    if now ~= DW.broke and not InCombatLockdown() and toCount(frame) then return DW.CatchUp() end
 end
 
 -- The picked dungeon's tick and its custom route button. on: its runs on your route (nil: none); runs: those it has
@@ -884,8 +965,11 @@ end
 
 -- (26.52.74) The dungeon the map shows, for the list and the quests: DungeonMap.lua calls it after each draw. name: its
 -- name (nil: none). A dungeon with no quests isn't in the list: then none is picked, and it says so.
+-- (26.53.220) The same dungeon and wing, and nothing moved since: what stands there is right. Pointing at a boss turns the
+-- picture to his floor, and each turn read and painted the whole window.
 function DW.Follow(name)
-    DW.follow = name or false
+    if frame and frame:IsShown() and DW.followed == (name or false) and DW.shownWing == frame.wing and DW:Signature() == DW.shownGen then return end
+    DW.follow, DW.followed = name or false, name or false
     DW:Refresh()
 end
 local function following(catalog)
@@ -898,12 +982,30 @@ local function following(catalog)
     DW.selected, DW.missing = nil, name
 end
 
-function DW:Refresh()
+-- Pure but for DW.Switches: every word the window shows or says when pointed at, in one text, without the counts at the left.
+function DW.Face(lefts, note, rows, right)
+    local out = { DW.Switches(), tostring(note), right.summary, right.tally, right.runLine, right.visit, tostring(right.why) }
+    local function add(...) for i = 1, select("#", ...) do out[#out + 1] = tostring((select(i, ...))) end end
+    for _, l in ipairs(lefts) do
+        add(l.d.key, l.d.name, l.range, l.words, l.after, l.head, l.on ~= nil, l.can)
+        for _, t in ipairs(l.tip) do add(t) end
+    end
+    for _, r in ipairs(rows) do
+        add(r.id, r.kind, r.name, r.level, r.sub, r.here)
+        for _, t in ipairs(r.lines or {}) do add(t) end
+    end
+    return table.concat(out, "\n")
+end
+
+-- Reads what the window shows, and paints it. soft (26.53.220): nothing was clicked, something may have changed: painted only
+-- when what it shows is different (f.face: all of its words, as last painted). ready: { run, rows, wing }: the picked dungeon's,
+-- read already (DW.CatchUp). The counts at the left come after, a row at a time.
+function DW:Refresh(soft, ready)
     local f = frame
     if not f then return end   -- (not opened yet: Flow Dungeon Map builds it)
     local D, DQ = ns.dungeons, ns.dungeonQuests
-    DW.shownGen = DW:Signature()
-    f.runLine:SetText("")
+    local was = f.face
+    f.face, DW.shownGen, DW.shownWing = nil, DW:Signature(), f.wing
     local nav = ns.db.nav
     for i, def in ipairs(DW.FILTERS) do f.filters[i]:Put(def.text, def.width, nav[def.field] == true, def.tip) end
     if not (D and D.Available and D:Available()) then
@@ -911,6 +1013,8 @@ function DW:Refresh()
         f.tally:SetText("Install or enable the Questie add-on and the quests will appear here.")
         for _, b in ipairs(f.listRows) do b:Hide() end
         for _, h in ipairs(f.listHeads) do h:Hide() end
+        f.listCount = 0
+        f.runLine:SetText("")
         for _, b in ipairs(f.headers) do b:Hide() end
         for _, b in ipairs(f.rows) do b:Hide() end
         f.listNote:SetText("")
@@ -920,6 +1024,7 @@ function DW:Refresh()
     end
     local catalog = D:Catalog()
     if not catalog then
+        f.runLine:SetText("")
         f.summary:SetText("Reading Questie's dungeons...")
         f.tally:SetText("")
         showVisit(f, "")
@@ -940,95 +1045,90 @@ function DW:Refresh()
     if picked then DW.selected = picked.key end
 
     -- The left list, as filtered (DW.Listed). The picked dungeon stays picked when its row isn't in it.
-    -- (0.35.933) Each with its whole count, a few dungeons counted a pass (the rest say "counting..." until then).
-    local level, fin, routed, by = UnitLevel("player"), finishedInLog(), DW.OnRoute(), DW.RunsBy()
+    -- (0.35.933) Each with its whole count, as last counted ("counting..." until the first: DW.CatchUp).
+    local level, routed, by = UnitLevel("player"), DW.OnRoute(), DW.RunsBy()
     local list, note, outside, heads = DW.Listed(catalog, { mine = nav.dungeonListMine, level = nav.dungeonListLevel, on = routed,
         near = nav.dungeonListLevel and atLevel() or nil, kept = DW.kept, text = DW.searchText })
-    f.listNote:SetText(note or "")
-    local budget = InCombatLockdown() and 0 or DW.COUNT_PASS
-    local uncounted = false
-    local y = note and outside and math.ceil((f.listNote:GetStringHeight() or 0) + 8) or 0
-    local nHeads = 0
+    local lefts = {}
     for i, d in ipairs(list) do
-        if heads and heads[i] then
-            nHeads = nHeads + 1
-            local h = listHead(f, nHeads)
-            h:ClearAllPoints()
-            h:SetPoint("TOPLEFT", 4, -y - 4)
-            h:SetText(heads[i])
-            h:Show()
-            y = y + DW.HEAD_H
-        end
-        local b = leftRow(f, i)
-        b.key, b.dungeonName = d.key, d.name
-        b:ClearAllPoints()
-        b:SetPoint("TOPLEFT", 0, -y)
         local on, runs = routed[d.key], by[d.key] or {}
         local why = #runs == 0 and DW.WhyNoRun(d, level, D.LEVEL_ABOVE) or nil
-        b.box:Put("", DW.BOX, on ~= nil, DW.BoxTip(d.name, on, runs, why), on ~= nil or not why)
-        b.name:SetText(d.name)
-        local range = DW.RangeText(d)
-        if range then b.range:SetText(range) else b.range:SetText("") end
-        local had = DW.counts[d.key] and DW.counts[d.key].gen == (D.gen or 0)
-        local c = countOf(d.key, fin, level, budget > 0 or (picked ~= nil and d.key == picked.key))
-        if c == nil then uncounted = true elseif not had then budget = budget - 1 end
-        b.c = c
-        local line, short = "counting...", nil
-        if c then line, short = DW.LeftLine(c) end
-        putFit(b.counts, line, short)
-        local fit, shortFit = DW.FitLine(DW.LevelWords(d, level), on ~= nil, c, DW.AfterText(on))
-        b.fitText = fit
-        putFit(b.fit, fit, shortFit)
-        local h = DW.LEFT_ROW_H + (fit and DW.FIT_H or 0)
-        b:SetHeight(h)
-        if picked and d.key == picked.key then b.sel:Show() else b.sel:Hide() end
-        b:Show()
-        y = y + h
+        lefts[i] = { d = d, on = on, can = on ~= nil or not why, tip = DW.BoxTip(d.name, on, runs, why), range = DW.RangeText(d) or "",
+            words = DW.LevelWords(d, level), after = DW.AfterText(on), head = heads and heads[i] or nil }
     end
-    for i = nHeads + 1, #f.listHeads do f.listHeads[i]:Hide() end
-    for i = #list + 1, #f.listRows do f.listRows[i]:Hide() end
-    f.listChild:SetSize(DW.LEFT_W, math.max(y, 100))
-    if uncounted then countLater() end
+    -- The picked one's quests, and its words.
+    local run, rows, runs, right = nil, {}, picked and by[picked.key] or {}, nil
+    if picked then
+        local gen = D.gen or 0
+        run = ready and ready.run.dungeon == picked.key and ready.run or D:QuestList(picked.key)
+        if run then
+            keepCount(picked.key, gen, run.list)
+            rows = ready and ready.run == run and ready.wing == f.wing and ready.rows or DW.RowsFor(run, f.wing)   -- (its quests first, their wing in gold)
+            -- (0.35.933) The whole dungeon's count on the top line, this trip's run on its own line under the tally.
+            local ok, dqRows = pcall(DQ.Rows, run)
+            local after = DW.AfterText(routed[picked.key])
+            -- (26.53.9) Your custom route has this dungeon and waits: why, where you clicked it.
+            local waits
+            for _, r in ipairs(runs) do waits = waits or ns.focus.WaitText(r.key) end
+            local visit = DW.VisitTextFor(picked.key, run.name or picked.name)
+            if waits then visit = ns.theme:ModeText("custom", waits) .. (visit ~= "" and ("\n" .. visit) or "") end
+            right = { summary = DW.SummaryText(run.name, DQ.Levels(run.list), DW.counts[picked.key].c), tally = ok and DQ.Tally(dqRows) or "",
+                runLine = DW.RunText(runs) .. (after and (", " .. after) or ""), visit = visit,
+                why = #runs == 0 and DW.WhyNoRun(picked, level, D.LEVEL_ABOVE) or nil }
+        end
+    end
+    DW.shownGen = DW:Signature()   -- (as of now: picking one and working out the runs move it)
+    DW.run = run or nil
+    if right then
+        f.face = DW.Face(lefts, note, rows, right)
+        showRoute(f, routed[picked.key], runs, right.why)   -- (its button holds the run itself: the newest, painted or not)
+        if soft and f.face == was then
+            if toCount(f) then DW.CatchUp() end
+            return
+        end
+    end
+    DW.paints = (DW.paints or 0) + 1
+
+    f.listNote:SetText(note or "")
+    f.listTop = note and outside and math.ceil((f.listNote:GetStringHeight() or 0) + 8) or 0
+    f.listCount = #lefts
+    for i, l in ipairs(lefts) do
+        local b = leftRow(f, i)
+        b.key, b.dungeonName, b.left = l.d.key, l.d.name, l
+        b.box:Put("", DW.BOX, l.on ~= nil, l.tip, l.can)
+        b.name:SetText(l.d.name)
+        b.range:SetText(l.range)
+        fillCount(b)
+        if picked and l.d.key == picked.key then b.sel:Show() else b.sel:Hide() end
+        b:Show()
+    end
+    for i = #lefts + 1, #f.listRows do f.listRows[i]:Hide() end
+    placeRows(f)
+    if toCount(f) then DW.CatchUp() end
     if not picked then
         f.summary:SetText(none and none ~= "" and none or "No dungeon picked.")
         f.tally:SetText(none and none ~= "" and "Flow knows no quests here." or "Pick a dungeon on the left.")
+        f.runLine:SetText("")
         for _, b in ipairs(f.headers) do b:Hide() end
         for _, b in ipairs(f.rows) do b:Hide() end
-        DW.run = nil
         f.showMap:Disable()
         showRoute(f, nil, nil)
         showVisit(f, "")
         return
     end
-
-    local run = D:QuestList(picked.key)
     if not run then
         f.summary:SetText("Reading " .. picked.name .. "...")
         f.tally:SetText("")
+        f.runLine:SetText("")
         showVisit(f, "")
         f.showMap:Disable()
         showRoute(f, nil, nil, "Flow is still reading it.")
         return
     end
-    DW.run = run
-    run.wingShown = f.wing   -- (its quests first, their wing in gold)
-    local rows = DW.RowsFor(run)
-    -- (0.35.933) The whole dungeon's count on the top line, this trip's run on its own line under the tally.
-    f.summary:SetText(DW.SummaryText(run.name, DQ and DQ.Levels(run.list), DW.WholeCounts(run.list, fin, level)))
-    local tally = ""
-    local ok, dqRows = pcall(DQ.Rows, run)
-    if ok then tally = DQ.Tally(dqRows) end
-    f.tally:SetText(tally)
-    local runs = by[picked.key] or {}
-    local after = DW.AfterText(routed[picked.key])
-    f.runLine:SetText(DW.RunText(runs) .. (after and (", " .. after) or ""))
-    showRoute(f, routed[picked.key], runs, #runs == 0 and DW.WhyNoRun(picked, level, D.LEVEL_ABOVE) or nil)
-    -- (26.53.9) Your custom route has this dungeon and waits: why, where you clicked it.
-    local waits
-    for _, r in ipairs(runs) do waits = waits or ns.focus.WaitText(r.key) end
-    local visit = DW.VisitTextFor(picked.key, run.name or picked.name)
-    if waits then visit = ns.theme:ModeText("custom", waits) .. (visit ~= "" and ("\n" .. visit) or "") end
-    showVisit(f, visit)
+    f.summary:SetText(right.summary)
+    f.tally:SetText(right.tally)
+    f.runLine:SetText(right.runLine)
+    showVisit(f, right.visit)
 
     -- The quests, group by group.
     local groups = DW.GroupRows(rows)

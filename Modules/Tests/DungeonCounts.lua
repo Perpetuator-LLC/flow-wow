@@ -242,6 +242,81 @@ ns:Register("test", "click: the dungeon list's two filters, My dungeons and My l
     end)
 end)
 
+-- (26.53.220) "after DungeonWindow.lua:867", 122 ms in one frame as Flow Dungeon Map opened: six dungeons counted a pass, and the
+-- whole window read and painted after each.
+ns:Register("test", "dungeons: the counts at the left are read a dungeon at a time, each fills its own row, and the window is painted once", function(t)
+    local DW, D = ns.dungeonWindow, ns.dungeons
+    scene(t, function(f)
+        if DW.job then DW.job.Stop() end
+        ns.dungeons.dirty = false   -- (the scene puts it back: your own log may just have changed)
+        for _, d in ipairs(CATALOG) do DW.counts[d.key] = nil end
+        local read, sliced, whole = {}, 0, D.QuestList
+        with(D, "QuestList", function(self, key, breathe)
+            read[#read + 1] = key
+            if breathe then sliced = sliced + 1; breathe() end
+            return whole(self, key)
+        end, function()
+            DW:Refresh()
+            t:eq(#read, 1, "painting the window reads the picked dungeon, no other")
+            local by = rowsOf(f)
+            t:ok(by[B].counts:GetText():find("quest", 1, true), "its row has its count: " .. tostring(by[B].counts:GetText()))
+            t:eq(by[A].counts:GetText(), "counting...", "another's is still to come")
+            local paints, h = DW.paints, DW.job
+            t:ok(h and not h.over, "a job reads the rest, a few ms a frame")
+            h.Rush()
+            t:ok(#read == 4 and sliced == 3, "one dungeon after the other, each in steps of its own: " .. #read .. " read, " .. sliced .. " in steps")
+            t:eq(DW.paints, paints, "and the window isn't painted for it")
+            for _, k in ipairs({ A, C, E }) do t:ok(by[k].counts:GetText():find("quest", 1, true) and by[k].c, "counted: " .. tostring(by[k].counts:GetText())) end
+            noGap(t, f, "once counted")
+            t:eq(DW.Tick(), nil, "nothing moved: nothing to do")
+
+            -- Your log changed and the runs were worked out again, with nothing different in the window.
+            with(D, "gen", (D.gen or 0) + 1, function()
+                t:ok(by[A].counts:GetText() ~= "counting...", "the last counts stand meanwhile")
+                read = {}
+                DW.Tick().Rush()
+                t:ok(#read >= 4, "all of them counted again: " .. #read)
+                t:eq(DW.paints, paints, "the same words: not painted again")
+                t:eq(DW.Tick(), nil, "and that was all")
+            end)
+            -- And with something different: painted, once.
+            DW.Tick().Rush()
+            with(D, "gen", (D.gen or 0) + 2, function()
+                with(DW, "VisitTextFor", function() return "Beaten this visit: Test Boss" end, function() DW.Tick().Rush() end)
+                t:eq(DW.paints, paints + 1, "a new line: painted once")
+                t:ok(f.visit:GetText():find("Test Boss", 1, true), "with it")
+            end)
+        end)
+    end)
+end)
+
+ns:Register("test", "dungeons: turning the picture to another floor of the same dungeon leaves the lists alone", function(t)
+    local DW = ns.dungeonWindow
+    scene(t, function(f)
+        f:Show()
+        DW.Follow("Test Burrow")
+        local paints = DW.paints
+        DW.Follow("Test Burrow")
+        t:eq(DW.paints, paints, "the same dungeon, nothing moved: not painted")
+        with(f, "wing", "North", function() DW.Follow("Test Burrow") end)
+        t:eq(DW.paints, paints + 1, "another wing: its quests go first, so painted")
+        DW.Follow("Test Crypt")
+        t:ok(DW.paints == paints + 2 and DW.selected == C, "another dungeon: painted, on that one")
+    end)
+end)
+
+ns:Register("test", "dungeons: a dungeon's quests can be read a few ms a frame, with a stop after each", function(t)
+    local D = ns.dungeons
+    local least
+    for _, d in ipairs(D:Catalog() or {}) do if d.quests > 1 and not (least and least.quests <= d.quests) then least = d end end
+    if not least then return end   -- (no Questie here, or it's still being read)
+    local stops = 0
+    with(D, "dirty", true, function() with(D, "Runs", function() end, function()
+        D:QuestList(least.key, function() stops = stops + 1 end)
+    end) end)
+    t:eq(stops, least.quests, least.name .. ": a stop after each of its quests")
+end)
+
 ns:Register("test", "click: a dungeon's row has the box that puts it on your route; the rest of the row picks it", function(t)
     local DW, D, DM = ns.dungeonWindow, ns.dungeons, ns.dungeonMap
     scene(t, function(f, _, gathered)

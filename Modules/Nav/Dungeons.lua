@@ -1686,12 +1686,13 @@ function D:LowRuns(wait)
             runSpread(true, function(r)
                 local first = lowRuns == nil
                 lowRuns, lowGen = r, gen
+                D.lowMade = (D.lowMade or 0) + 1   -- (the open window looks again: DW:Signature)
                 if first and #D:PreparedKeys() > 0 and ns.nav.RequestCollect then ns.nav.RequestCollect("dungeon list ready") end
             end)
             return lowRuns
         end
         local ok, r = pcall(compute, true)
-        if ok then lowRuns, lowGen = r, D.gen
+        if ok then lowRuns, lowGen = r, D.gen; D.lowMade = (D.lowMade or 0) + 1
         else ns:Log("quests", "lower level dungeon runs failed: " .. tostring(r)) end
     end
     return lowRuns
@@ -1828,12 +1829,12 @@ end
 -- whole dungeon — the quests above and below you too.) Reading only: the
 -- states are D.State's, worked out with the same ctx compute() builds;
 -- nothing here decides what a quest is. Returns a run-shaped table
---   { dungeon, name, list = { every quest entry }, done, entrance,
---     runKeys = { the keys of its runs on the usual lists } }
+--   { dungeon, name, list = { every quest entry }, done, entrance }
 -- or nil while Questie or the index isn't ready. Cached until the runs
 -- are worked out again (D.gen moves, or the log changes: D.dirty).
+-- breathe (26.53.220): called after each quest, for a job that reads it a few ms a frame (P.Spread's).
 local questLists = {}
-function D:QuestList(key)
+function D:QuestList(key, breathe)
     if not self:Available() then return nil end
     if indexState == "none" then buildIndex() end
     if indexState ~= "ready" then return nil end
@@ -1841,6 +1842,7 @@ function D:QuestList(key)
     if not d then return nil end
     local cached = questLists[key]
     if cached and cached.gen == (D.gen or 0) and not D.dirty then return cached.run end
+    local gen = D.gen or 0
     local level = UnitLevel("player")
     local Q = ns.quests
     local done = setmetatable({}, { __index = function(_, id) return Q:IsCompleted(id) end })
@@ -1867,30 +1869,15 @@ function D:QuestList(key)
                 if st == "done" then doneCount = doneCount + 1 end
             end
         end
+        if breathe then breathe() end
     end
     local here = ns.nav and ns.nav:PlayerPos()
     local from
     if here then from = { cont = here.cont, wx = here.wx, wy = here.wy } end
     local run = { dungeon = key, name = d.name, list = list, done = doneCount,
-                  entrance = entranceOf({ dungeon = key }, from), runKeys = {} }
-    -- Its runs on the usual lists (this trip's, the lower level ones, the
-    -- finished ones): "Plan the run" prepares those, by their own keys.
-    local main = D:Runs()
-    if main then
-        local seen = {}
-        local function take(runs)
-            for _, r in ipairs(runs or {}) do
-                if r.dungeon == key and not seen[r.key] then
-                    seen[r.key] = true
-                    run.runKeys[#run.runKeys + 1] = r.key
-                end
-            end
-        end
-        take(main)
-        take(D:LowRuns())
-        take(D:Finished())
-        questLists[key] = { gen = D.gen or 0, run = run }
-    end
+                  entrance = entranceOf({ dungeon = key }, from) }
+    -- (Kept as of when it was begun: what changed since asks for it again.)
+    if D:Runs() then questLists[key] = { gen = gen, run = run } end
     return run
 end
 

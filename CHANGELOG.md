@@ -1,5 +1,13 @@
 # Changelog
 
+## 26.53.220
+
+Not checked in game yet:
+
+- **Flow Dungeon Map opens without a stutter.** Counting the quests of every dungeon in the list at the left was done six dungeons at a time, with the whole window drawn again after each round: up to an eighth of a second in which the game stood still. Now they're read a little each frame, and each dungeon's line fills in by itself.
+- **Its list keeps its counts while Flow counts again.** With each change of your quest log every line went back to "counting...". The last count now stands until the new one is there.
+- **The window is drawn again only when something in it is different**, and pointing at a boss on another floor turns the picture without working out the dungeon list and the quests again.
+
 ## 26.53.219
 
 Not checked in game yet:

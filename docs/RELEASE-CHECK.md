@@ -27,7 +27,10 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.219; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.220; unchecked)
+- [ ] (26.53.220) `/reload`, wait half a minute, open Flow Dungeon Map. **See:** no stutter; the lines at the left fill in from the top within a second or two ("counting..." before that), and a third line that comes in pushes the rows under it down. Scroll and search while it counts. **See:** every line by its own dungeon. Then `/reload` and read the diagnostics: "Flow Dungeon Map: its quests" under /flow perf takes a few ms a run at most, and "--- pauses" has none of Flow's as the window opened. **(unchecked)**
+- [ ] (26.53.220) Leave it open and kill something for a quest, take a quest, hand one in. **See:** the list keeps its counts and doesn't flash; within about five seconds the dungeon's quests and its line are right. Tick and untick a dungeon. **See:** its box, its heading and the button at the right follow at once. **(unchecked)**
+- [ ] (26.53.220) Point at bosses on different floors (Scarlet Monastery), leave, click one. **See:** the picture turns and goes back; on the Quests side the shown wing's quests stand first. **(unchecked)**
 - [ ] (26.53.219) Type `/flow hud`, go through the five tabs, then "Move them" at the foot. **See:** one window, the same size on every tab (Buttons may be higher), nothing outside it or on top of something else; Flow Edit Mode starts on the tab you're on, and "Done", the X and Escape each end both. **(unchecked)**
 - [ ] (26.53.219) In Flow Edit Mode click a button, the cooldown row, a buff, your target frame, the Flow Tracker, and drag each. **See:** its tab at once, the button's own tab for a button, a short page with its size for the tracker. Your buttons' set-up is as you know it. **(unchecked)**
 - [ ] (26.53.219) Tabs Cooldowns and Buffs: change Grow, Line up, Look, Icon size, Collapse. **See:** the sample changes at once, as the real one on your screen does. **(unchecked)**
