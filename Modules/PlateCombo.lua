@@ -149,6 +149,19 @@ local function hostileTarget()
     return Yes(UnitExists("target"), false) and Yes(UnitCanAttack("player", "target"), false) and not Yes(UnitIsDead("target"), false)
 end
 
+PC.Hostile = hostileTarget
+-- How many you have now. (The nameplates and the unit frames ask: Frames/Extra.lua.) -> points, how many there can be, is a finisher ready
+-- (The game says every bit of energy: the rules are asked at a new point, else at most every PC.READY_SECS.)
+function PC.Now()
+    local points, max = PC.Fill(A.ComboPoints(), maxPoints())
+    local now = GetTime()
+    if points ~= PC.readyFor or not PC.readyAt or now - PC.readyAt >= PC.READY_SECS or now < PC.readyAt then
+        PC.readyFor, PC.readyAt, PC.readyNow = points, now, PC.Ready(points)
+        if PC.readyNow then PC.readySeen = (PC.readySeen or 0) + 1 end
+    end
+    return points, max, PC.readyNow
+end
+
 -- A row of dots; the threat bar's samples have one too. parent: what it's on.
 function PC.New(parent)
     local f = CreateFrame("Frame", nil, parent)
@@ -349,13 +362,7 @@ function PC.Update()
         if not wanted then stop() end
         return false
     end
-    local points, max = PC.Fill(A.ComboPoints(), maxPoints())
-    -- (The game says every bit of energy: the rules are asked at a new point, else at most every PC.READY_SECS.)
-    local now = GetTime()
-    if points ~= PC.readyFor or not PC.readyAt or now - PC.readyAt >= PC.READY_SECS or now < PC.readyAt then
-        PC.readyFor, PC.readyAt, PC.readyNow = points, now, PC.Ready(points)
-        if PC.readyNow then PC.readySeen = (PC.readySeen or 0) + 1 end
-    end
+    local points, max = PC.Now()
     local own = ns.plateOwn and ns.plateOwn.Of(plate) or nil
     PC.OnOwn(own, points, max, PC.readyNow)
     if own then

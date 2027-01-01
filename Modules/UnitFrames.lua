@@ -72,8 +72,8 @@ UF.STOCK_OF = { player = { "PlayerFrame" }, target = { "TargetFrame" }, targetta
     raid = { "CompactRaidFrameContainer" },          -- (its strip at the screen's side is a tick of its own: Frames/Hide.lua)
     partypet = {},                                    -- (the game's party frames have them, and go with those)
     boss = { "BossTargetFrameContainer" } }
--- What sits in those and Flow has nothing for yet: it stays (combo points round the target's portrait, totems,
--- a druid's mana in a form, how happy the pet is).
+-- What sits in those and isn't a part of what Flow's stand for: it stays (combo points round the target's portrait, totems, a druid's mana
+-- in a form, how happy the pet is). Two of them go too, while Flow's own of each shows: Frames/Extra.lua.
 UF.EXTRAS = { "ComboFrame", "ComboPointPlayerFrame", "TotemFrame", "AlternatePowerBar", "PetFrameHappiness" }
 UF.HIDE_LABEL = "Hide the game's own player and target frames"
 UF.HIDE_GROUP = "Hide the game's own party and raid frames"
@@ -147,8 +147,9 @@ function UF.EditingNow()
 end
 -- Pure: which of the game's frames go and which stay. stands: kind -> true when Flow's own frame of that kind
 -- stands. A frame goes only for one of Flow's: nobody is left without any. The rest are named too, since one may
--- sit in a frame that goes (the target's target in the target's, the pet in yours). hides: your ticks, { units, group } (nil: both). -> go, stay
-function UF.StockPlan(stands, hides)
+-- sit in a frame that goes (the target's target in the target's, the pet in yours). hides: your ticks, { units, group } (nil: both).
+-- takes: those of UF.EXTRAS that Flow shows itself (nil: none). -> go, stay
+function UF.StockPlan(stands, hides, takes)
     local go, stay = {}, {}
     for _, k in ipairs(C.KINDS) do
         for _, name in ipairs(UF.STOCK_OF[k.key]) do
@@ -156,7 +157,10 @@ function UF.StockPlan(stands, hides)
             list[#list + 1] = name
         end
     end
-    for _, name in ipairs(UF.EXTRAS) do stay[#stay + 1] = name end
+    for _, name in ipairs(UF.EXTRAS) do
+        local list = takes and takes[name] and (not hides or hides.units) and go or stay
+        list[#list + 1] = name
+    end
     return go, stay
 end
 -- Pure: what turning Flow Unit Frames on says: the first time, where WoW's own went and how to have them back;
@@ -304,6 +308,25 @@ local function fillBar(bar, rawCur, rawMax)
     end
 end
 
+UF.FillBar = fillBar
+-- Its power in numbers, where it has room and you want them. One without any (a beast) has none.
+function UF.PowerText(p, unit, cur, max)
+    local what = p.powered
+    if not p.layout or not what or what == "" then return end
+    if safe(max) == 0 then p.pows.health:SetText(""); p.pows.percent:SetText("") return end
+    ns.barParts.Health(p.pows, what, unit, cur, max, true)
+end
+-- (For every frame: one that had its own goes along, as with health's: UF.SetText.)
+function UF.PowerMode() return C.First("player", "powerText") end
+function UF.SetPower(mode)
+    if not C.Has(C.NUMBERS, mode) then return false end
+    db().unitFramePower = mode
+    for _, look in pairs(type(db().unitFrameLook) == "table" and db().unitFrameLook or {}) do look.powerText = nil end
+    C.Forget()
+    UF.Apply()
+    return true
+end
+
 -- One drawing of a kind, real or a sample, on `parent` (which is never anchored to it). Its room: UF.Extent.
 -- (Where it stands follows the square's size, in a fight too: p.moved.)
 function UF.Hang(p)
@@ -410,12 +433,15 @@ local function updateWho(f)
     updateSquare(f)
 end
 
+function UF.Power(unit) return UnitPower(unit), UnitPowerMax(unit) end
 local function updatePower(f)
     local unit, bar = f.unit, f.draw.power
     if f.draw.layout and not f.draw.lay.power then return end
-    if not there(unit) then bar:SetMinMaxValues(0, 1); bar:SetValue(0) return end
+    if not there(unit) then bar:SetMinMaxValues(0, 1); bar:SetValue(0); UF.PowerText(f.draw, unit, 0, 0) return end
     local ptype = UnitPowerType and safe((UnitPowerType(unit))) or 0
-    fillBar(bar, UnitPower(unit), UnitPowerMax(unit))
+    local cur, max = UF.Power(unit)
+    fillBar(bar, cur, max)
+    UF.PowerText(f.draw, unit, cur, max)
     bar:SetStatusBarColor(UF.PowerColor(ptype))
 end
 
@@ -491,7 +517,7 @@ local function updateAll(f)
         updateWho(f); updateHealth(f); updatePower(f); updateAuras(f); updateRange(f); updatePicture(f)
         if not f.draw.made then updateCast(f) end
     end
-    if posed then step(pose, f) end
+    if posed then step(pose, f) else ns.frameExtra.Draw(f) end
 end
 
 -- What all of it took, for the diagnostics.
@@ -614,7 +640,7 @@ function UF.Furnish(f, kind, unit)
     f.square = {}
     f.draw = UF.Draw(f, kind)
     f:SetSize(UF.Extent(f.draw))
-    f.draw.tell = function() if there(f.unit) then run(f, updateHealth) end end
+    f.draw.tell = function() if there(f.unit) then run(f, updateHealth); run(f, updatePower) end end
     f.draw.slip = function(err) UF.Slip(f, err) end          -- (the shared drawing, drawing it again by itself)
     f.reading = S.NewCast(function() return f.unit end)
     f.reading.slip = f.draw.slip
@@ -770,7 +796,7 @@ local function stock(on, stands)
     -- (The game's raid frames go out of a raid too, where nobody is in them: its own edit mode shows them there. In one they go as Flow's
     -- stand, or while Flow's are being made, which takes a moment: UF.RaidCheck sees to a fight that starts before they're done.)
     if on and not stands.raid and stand("raid") and (not ns.raidFrames.InRaid() or ns.raidFrames.Coming()) then stands.raid = true end
-    local go, stay = UF.StockPlan(hide and stands or {}, hides)
+    local go, stay = UF.StockPlan(hide and stands or {}, hides, hide and ns.frameExtra.Takes(stands))
     if strip then for _, name in ipairs(HD.What("strip").names) do go[#go + 1] = name end end
     UF.FadeGame(go, hide, stay)
 end
@@ -791,8 +817,11 @@ function UF.GiveBack(kind)
     local names = UF.STOCK_OF[kind]
     if not asked or #names == 0 then return false end
     UF.FadeBack(names)
+    local extras = ns.frameExtra.Names(kind)               -- (what sat on it: combo points, a druid's mana)
+    if #extras > 0 then UF.FadeBack(extras) end
     return true
 end
+function UF.Of(unit) return frames[unit] end
 
 -- One frame's part of UF.Apply. An error in it gives that kind back to the game and the rest goes on: until 26.52.19 an error in any one
 -- frame ended UF.Apply before it reached the game's frames, which then stayed.
@@ -1074,7 +1103,7 @@ function UF.OpenMenu(unit)
 end
 
 -- Each character keeps its own (adopting what the account had before, the first time).
-UF.PER_CHAR = { "screen.unitFramePlaces", "screen.unitFrameScale", "screen.unitFrameText", "screen.unitFrameShow",
+UF.PER_CHAR = { "screen.unitFramePlaces", "screen.unitFrameScale", "screen.unitFrameText", "screen.unitFramePower", "screen.unitFrameShow",
     "screen.unitFrameLocked", "screen.unitFrameHideGame", "screen.unitFrameHide" }
 for _, path in ipairs(UF.PER_CHAR) do ns:PerCharacter(path, { adopt = function(old) return old end }) end
 
@@ -1322,6 +1351,7 @@ function UF.Lines()
     say("PlayerCastingBarFrame")
     if #none > 0 then out[#out + 1] = "  not on this client: " .. table.concat(none, ", ") end
     for _, line in ipairs(ns.frameHide.Lines()) do out[#out + 1] = "  " .. line end
+    for _, line in ipairs(ns.frameExtra.Lines()) do out[#out + 1] = "  " .. line end
     out[#out + 1] = "  " .. ns.frameMenu.Line()
     for _, line in ipairs(ns.ties.Lines()) do out[#out + 1] = "  " .. line end
     return out

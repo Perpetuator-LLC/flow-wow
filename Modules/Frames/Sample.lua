@@ -25,8 +25,9 @@ local GROUP = {
     { name = "Druid", level = 39, hp = { 0, 2100 }, mp = { 0, 2100 }, power = 0, role = "DRUID", friend = true, state = "Dead", signs = { false }, ill = false },
 }
 SM.PEOPLE = {
-    player = { name = "You", you = true, hp = { 1902, 2010 }, mp = { 1450, 1900 }, power = 0, friend = true },
-    target = { name = "Ogre Warlord", level = 42, class = "elite", hp = { 1249, 2010 }, mp = { 30, 100 }, power = 1, reaction = 2 },
+    player = { name = "You", you = true, hp = { 1902, 2010 }, mp = { 1450, 1900 }, power = 0, friend = true, combo = 3,
+        mana = { 1450, 1900 }, form = { mp = { 80, 100 }, power = 3 } },          -- (a druid in a form, where their mana has a line of its own)
+    target = { name = "Ogre Warlord", combo = 3, level = 42, class = "elite", hp = { 1249, 2010 }, mp = { 30, 100 }, power = 1, reaction = 2 },
     targettarget = { name = "Its target", hp = { 1880, 1880 }, mp = { 620, 1200 }, power = 0, reaction = 5, friend = true },
     focus = { name = "Dark Caster", level = 41, hp = { 1500, 1920 }, mp = { 900, 1400 }, power = 0, reaction = 2 },
     focustarget = { name = "Its target", hp = { 980, 2010 }, mp = { 620, 1200 }, power = 0, reaction = 5, friend = true },
@@ -95,20 +96,24 @@ function SM.Show(p, areas, row)
     local role = ns.style.Colour() == "class" and (row.role or row.you and select(2, UnitClass("player"))) or nil
     p.health:SetStatusBarColor(UF.NameColor(role ~= nil, role, row.reaction or 5))
     p.health:SetMinMaxValues(0, row.hp[2]); p.health:SetValue(row.hp[1])
-    p.power:SetStatusBarColor(UF.PowerColor(row.power))
-    p.power:SetMinMaxValues(0, row.mp[2]); p.power:SetValue(row.mp[1])
+    local has = SM.Power(p, row)
+    p.power:SetStatusBarColor(UF.PowerColor(has.power))
+    p.power:SetMinMaxValues(0, has.mp[2]); p.power:SetValue(has.mp[1])
     SM.Fill(areas, row)
+    ns.frameExtra.Sample(p, row)
     S.PlaceWords(p)
     p.told = nil
     UF.Numbers(p, nil, row.hp[1], row.hp[2], row.state)
+    UF.PowerText(p, nil, has.mp[1], has.mp[2])
 end
+function SM.Power(p, row) return row.form and ns.frameExtra.Has(p.kind, "mana") and row.form or row end
 function SM.New(parent, kind, i)
     local UF, row = ns.unitFrames, SM.Row(kind, i)
     local h = CreateFrame("Frame", nil, parent)
     h.unit, h.row = false, row
     h.draw = UF.Draw(h, kind, 1, false)
     h.areas = { AR.New(h, true, true), AR.New(h, false, true) }
-    h.draw.tell = function(q) UF.Numbers(q, nil, row.hp[1], row.hp[2], row.state) end
+    h.draw.tell = function(q) UF.Numbers(q, nil, row.hp[1], row.hp[2], row.state); UF.PowerText(q, nil, unpack(SM.Power(q, row).mp)) end
     return h
 end
 function SM.Put(h, scale, whole)

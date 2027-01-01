@@ -1,5 +1,14 @@
 # Changelog
 
+## 26.53.245
+
+From playing with the unit frames. Not checked in game yet:
+
+- **Your combo points are on Flow's target frame.** WoW's own stood where its old frame had been. Now they're a line inside Flow's, dashes or dots as on the nameplates, green when a finisher is ready, and WoW's own are hidden while Flow's show. "Combo points" (Flow HUD, Unit frames, Target or You) says on which: your target at first. The frame never changes size for them.
+- **Your mana in numbers.** "Power as" stands right under "Health as": Amount, Total and Percent, for mana, rage and energy. At first your own frame says "1.45K/1.9K" and your target's the percent. Both lines of ticks are on every frame's page at once, no longer under More.
+- **A druid's mana in a form** is a thin line under rage or energy, in place of WoW's own bar.
+- If one of these has an error, WoW's own comes back at once and the rest of the frame goes on.
+
 ## 26.53.244
 
 Not checked in game yet:

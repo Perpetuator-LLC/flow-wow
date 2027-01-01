@@ -187,15 +187,15 @@ end
 -- texts: { health, percent }, two texts. what: "health" 1.24K/2.01K, "amount" 1.24K, "percent" 62%, "both" 1.24K (62%), "full" 1.24K/2.01K (62%);
 -- "ends": 1.24K/2.01K in the one, the percent in the other; "apart": 1.24K and the percent. Where the game gives no percent for a health it
 -- hides, the amount stands there.
--- -> true when an amount stands in the place of a percent
-function BP.Health(texts, what, unit, cur, max)
+-- power: it's mana, rage or energy, not health. -> true when an amount stands in the place of a percent
+function BP.Health(texts, what, unit, cur, max, power)
     local NU = ns.numbers
     if what == "health" or what == "ends" then NU.Health(texts.health, cur, max)
-    elseif what == "both" then NU.Both(texts.health, unit, cur, max)
-    elseif what == "full" then NU.Both(texts.health, unit, cur, max, true)
+    elseif what == "both" then NU.Both(texts.health, unit, cur, max, false, power)
+    elseif what == "full" then NU.Both(texts.health, unit, cur, max, true, power)
     elseif what == "amount" or what == "apart" then NU.Health(texts.health, cur) end
     if what ~= "percent" and what ~= "ends" and what ~= "apart" then return false end
-    if NU.Percent(texts.percent, unit, cur, max) or not (NU.Hidden(cur) or NU.Hidden(max)) then return false end
+    if NU.Percent(texts.percent, unit, cur, max, power) or not (NU.Hidden(cur) or NU.Hidden(max)) then return false end
     NU.NoPercent()
     if what ~= "percent" then return false end                          -- (the amount is there already, in the other)
     return NU.Health(texts.percent, cur)

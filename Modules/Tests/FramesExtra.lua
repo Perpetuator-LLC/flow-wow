@@ -1,0 +1,258 @@
+-- Self-tests for combo points, a druid's mana in a form and the numbers of power on Flow's unit frames (Modules/Frames/Extra.lua, Draw.lua,
+-- UnitFrames.lua). Same harness as Modules/Tests.lua, in the world of Tests/FramesBack.lua: no secure frame is made and nothing of the
+-- game's is touched. Your class, form and points are stood in for.
+
+local _, ns = ...
+local with = ns.tests.With
+local UF, C, FD, FX = ns.unitFrames, ns.frameChoices, ns.frameDraw, ns.frameExtra
+local world = ns.tests.FrameWorld
+
+-- fn(w, me) as somebody of that class. me: { form, hostile, points, ready, mana = { now, most } }: change them as you go.
+local function as(class, fn)
+    local me = { points = 0, hostile = true }
+    local nest = {
+        { C, "Class", function() return class end },
+        { FX, "Class", function() return class, me.form end },
+        { FX, "Hostile", function() return me.hostile end },
+        { FX, "Points", function() return me.points, 5, me.ready or false end },
+        { FX, "Mana", function() if me.mana then return me.mana[1], me.mana[2] end end },
+    }
+    local function go(i)
+        local s = nest[i]
+        if s then with(s[1], s[2], s[3], function() go(i + 1) end) else world(function(w) fn(w, me) end) end
+    end
+    go(1)
+    C.Forget()
+end
+local function see(f) f.posed = nil; FX.Draw(f) end
+
+ns:Register("test", "frames extra: who has combo points, and where (26.53.245)", function(t)
+    t:ok(FX.Wanted("target", "ROGUE", nil, true) and not FX.Wanted("target", "ROGUE", nil, false), "on a target you can fight")
+    t:ok(FX.Wanted("player", "ROGUE", nil, false), "on you, always")
+    t:ok(FX.Wanted("target", "DRUID", "Cat Form", true) and not FX.Wanted("target", "DRUID", "Bear Form", true) and not FX.Wanted("player", "DRUID", nil, true), "a druid: in Cat Form only")
+    t:ok(not FX.Wanted("player", "MAGE", nil, true), "nobody else")
+    as("ROGUE", function()
+        t:ok(C.Get("target", "combo") == true and C.Get("player", "combo") == false, "on your target at first")
+        t:ok(C.Used("target", C.Field("combo")) and not C.Used("player", C.Field("mana")) and not C.Used("party", C.Field("combo")), "a rogue is asked about them, and not about mana in a form")
+    end)
+    as("MAGE", function()
+        t:ok(not C.Used("target", C.Field("combo")) and C.Spec("target").combo == false, "a mage isn't asked, and has no line for them")
+    end)
+end)
+
+ns:Register("test", "frames extra: the frame stays as high, whatever line comes or goes, in whole pixels (26.53.245)", function(t)
+    for _, k in ipairs({ 1, 1.5, 2.13 }) do
+        for _, high in ipairs({ 12, 16, 26, 40 }) do
+            for _, edge in ipairs({ 0, 1 / k }) do
+                local spec = { width = 210, high = high, picture = "none", words = "above", power = true, combo = true, mana = true, powerText = "total" }
+                local function lay(now) return FD.Lay(spec, k, "clear", nil, edge, now) end
+                local none = lay({})
+                local said = string.format("%s high at %s, line %.2f: ", high, k, edge)
+                for _, now in ipairs({ { combo = true }, { mana = true }, { combo = true, mana = true }, { combo = true, dots = true } }) do
+                    local L = lay(now)
+                    if not now.dots then
+                        t:near(L.high, none.high, 0.001, said .. "as high as without")
+                        t:near(L.letters, none.letters, 0.001, said .. "its words as large")
+                    end
+                    t:ok(L.health >= FD.LEAST - 1 and L.letters <= L.health + 0.001, said .. "health keeps enough")
+                    local foot = L.healthY + L.health
+                    for _, line in ipairs({ "power", now.mana and "mana" or false, now.combo and "combo" or false }) do
+                        if line then
+                            t:near(L[line .. "Y"], foot + L.gap, 0.001, said .. line .. " right under what's over it")
+                            foot = L[line .. "Y"] + L[line]
+                            t:near(L[line .. "Y"] * k, math.floor(L[line .. "Y"] * k + 0.5), 0.001, said .. line .. " on a whole pixel")
+                        end
+                    end
+                    t:near(foot + edge, L.high, 0.001, said .. "and the last ends it")
+                end
+            end
+        end
+    end
+    local plain = FD.Lay({ width = 210, high = 26, picture = "none", words = "above", power = true }, 1, "clear")
+    t:ok(plain.health == 26 and plain.power == 10 and plain.letters == 26, "no class for them, no numbers: as it was")
+    t:eq(FD.Lay({ width = 210, high = 12, picture = "none", words = "above", power = true, powerText = "amount" }, 1, "clear").power, FD.WORDED, "with numbers a power bar is high enough for them")
+end)
+
+ns:Register("test", "frames extra: 0 to 5 points on your target's frame, green when a finisher is ready, and gone with Cat Form (26.53.245)", function(t)
+    as("DRUID", function(w, me)
+        me.form = "Cat Form"
+        UF.Apply()
+        local f = w.frames.target
+        local p = f.draw
+        local high = select(2, UF.Extent(p))
+        for n = 0, 5 do
+            me.points, me.ready = n, n >= 4
+            see(f)
+            t:ok(p.points == n and p.max == 5 and p.ready == (n >= 4) and p.has.combo and p.dots:IsShown(), n .. " points")
+        end
+        t:near(select(2, UF.Extent(p)), high, 0.01, "the frame as high as before")
+        t:ok(p.lay.comboY > p.lay.powerY, "under its power")
+        me.hostile = false
+        see(f)
+        t:ok(p.points == nil and not p.has.combo, "a friend: none")
+        me.hostile, me.form = true, "Bear Form"
+        see(f)
+        t:ok(p.points == nil, "a bear: none")
+        me.form = "Cat Form"
+        see(f)
+        t:ok(p.points == 5, "and back")
+        t:ok(w.frames.player.draw.points == nil, "not on you, until you tick it")
+        C.Set("player", "combo", true)
+        UF.Apply()
+        see(w.frames.player)
+        t:eq(w.frames.player.draw.points, 5, "ticked: on you too")
+        FX.Away("combo")
+    end)
+end)
+
+ns:Register("test", "frames extra: a druid's mana in a form, hidden or not (26.53.245)", function(t)
+    as("DRUID", function(w, me)
+        UF.Apply()
+        local f = w.frames.player
+        local p = f.draw
+        see(f)
+        t:ok(not p.has.mana, "no form: the power bar is the mana")
+        me.mana = { 900, 1900 }
+        see(f)
+        t:ok(p.has.mana and p.mana:IsShown() and p.mana:GetValue() == 900 and select(2, p.mana:GetMinMaxValues()) == 1900, "in a form: a line of its own")
+        local given = {}
+        with(UF, "FillBar", function(_, cur, most) given = { cur, most } end, function()
+            me.mana = { "hidden", "hidden too" }
+            see(f)
+        end)
+        t:ok(given[1] == "hidden" and given[2] == "hidden too", "handed on as it came, never looked at")
+        me.mana = nil
+        see(f)
+        t:ok(not p.has.mana and not p.mana:IsShown(), "out of it: gone")
+        C.Set("player", "look", "slim")
+        t:ok(not FX.Has("player", "mana") and not FX.Takes({ player = true }).AlternatePowerBar, "a slim one has no line for it: the game's stays")
+    end)
+end)
+
+ns:Register("test", "frames extra: the game's combo points go only while Flow's stand in for them (26.53.245)", function(t)
+    as("ROGUE", function(w)
+        UF.Apply()
+        t:ok(w.away.ComboFrame and w.away.TargetFrame, "Flow's on your target: the game's go")
+        t:ok(not w.away.AlternatePowerBar and not w.away.TotemFrame, "what Flow hasn't got stays")
+        C.Set("target", "combo", false)
+        UF.Apply()
+        t:ok(not w.away.ComboFrame and w.away.TargetFrame, "unticked: the game's are back")
+        C.Set("target", "combo", true)
+        UF.SetShows("target", false)
+        t:ok(not w.away.ComboFrame and not w.away.TargetFrame, "no frame of Flow's for your target: the game's, whole")
+        UF.SetShows("target", true)
+        t:ok(w.away.ComboFrame, "and again")
+        with(ns.frameHide, "On", function(key) return key ~= "units" end, UF.Apply)
+        t:ok(not w.away.ComboFrame, "the game's unit frames not hidden: nor these")
+    end)
+    as("DRUID", function(w)
+        UF.Apply()
+        t:ok(w.away.ComboFrame and w.away.AlternatePowerBar, "a druid: both")
+    end)
+    as("MAGE", function(w)
+        UF.Apply()
+        t:ok(not w.away.ComboFrame and not w.away.AlternatePowerBar, "a mage: neither is ever touched")
+    end)
+end)
+
+ns:Register("test", "frames extra: an error in the combo points brings the game's back, in a fight too, and the frame stays (26.53.245)", function(t)
+    as("ROGUE", function(w, me)
+        UF.Apply()
+        local f = w.frames.target
+        me.points = 3
+        see(f)
+        t:ok(w.away.ComboFrame and f.draw.points == 3, "Flow's stand")
+        w.fight = true
+        ns.fallBack.OnPurpose(function() ns.fallBack.Fail("combo points", "broken on purpose") end)
+        t:ok(not w.away.ComboFrame and w.away.TargetFrame, "the game's points in sight, its frame not")
+        t:ok(f.draw.points == nil and not f.plain and ns.frameBack.off.target == nil, "Flow's are off, and the frame goes on")
+        t:eq(w.later, 1, "the rest of it after")
+        see(f)
+        t:eq(f.draw.points, nil, "and they don't come again")
+        w.fight = false
+        UF.Apply()
+        t:ok(not w.away.ComboFrame and w.away.TargetFrame, "the same after the fight")
+    end)
+    as("ROGUE", function(w)
+        UF.Apply()
+        UF.GiveBack("target")
+        t:ok(not w.away.ComboFrame and not w.away.TargetFrame, "the whole frame broke: its combo points come back with it")
+    end)
+end)
+
+ns:Register("test", "frames extra: mana, rage and energy in numbers, as chosen, beside health's (26.53.245)", function(t)
+    as("WARRIOR", function(w)
+        UF.Apply()
+        t:ok(C.Get("player", "powerText") == "total" and C.Get("target", "powerText") == "percent" and C.Get("pet", "powerText") == "none", "at first: amount and total on you, percent on your target")
+        local p = w.frames.player.draw
+        local function says(cur, most)
+            UF.PowerText(p, "player", cur, most)
+            return (p.pows.health:IsShown() and p.pows.health:GetText() or "") .. "|" .. (p.pows.percent:IsShown() and p.pows.percent:GetText() or "")
+        end
+        t:eq(says(1450, 1900), "1.45K/1.9K|", "mana")
+        t:eq(says(30, 100), "30/100|", "rage")
+        t:eq(says(0, 0), "|", "nobody's power: nothing")
+        t:ok(p.lay.power >= FD.WORDED - 0.5, "its bar has the height for them")
+        for mode, want in pairs({ full = "80/100|80%", amount = "80|", percent = "|80%", pair = "80|80%", none = "" }) do
+            C.Set("player", "powerText", mode)
+            UF.Apply()
+            if mode == "none" then t:ok(p.powered == "" and not p.pows.health:IsShown() and not p.pows.percent:IsShown(), "none")
+            else t:eq(says(80, 100), want, mode) end
+        end
+        UF.SetPower("amount")
+        t:ok(C.Get("player", "powerText") == "amount" and C.Get("target", "powerText") == "amount" and C.Get("party", "powerText") == "amount", "said on the page All: every frame")
+        C.Set("target", "powerText", "percent")
+        t:ok(C.Get("target", "powerText") == "percent" and C.Get("player", "powerText") == "amount", "and one of them by itself")
+        -- (Name in the bar: health's numbers went into the power bar where there were two. Never both there.)
+        C.Set("player", "words", "in"); C.Set("player", "numbers", "full")
+        UF.Apply()
+        t:ok(select(2, FD.Says("full", false, false, false)) == "right" and p.nums.health:GetPoint(1) == "RIGHT" and select(2, p.nums.health:GetPoint(1)) == p.health, "power has its own numbers: health's stay in health")
+        C.Set("player", "look", "slim")
+        UF.Apply()
+        t:ok(not p.pows.health:IsShown() and p.power:IsShown(), "slim: the line alone")
+    end)
+end)
+
+ns:Register("test", "frames extra: power the game hides is written by the game (26.53.245)", function(t)
+    local NU, secret = ns.numbers, {}
+    local text = { SetText = function(self, v) self.got = v end, SetFormattedText = function(self, form, v) self.got = form:format(v) end }
+    local asked
+    with(NU, "Hidden", function(v) return v == secret end, function()
+        with(NU, "GamePercent", function() asked = "health" return 1 end, function()
+            with(NU, "GamePower", function() asked = "power" return 64 end, function()
+                if not NU.Percent(text, "target", secret, secret, true) then t:eq(text.got, "", "a client without curves: nothing") return end
+                t:ok(asked == "power" and text.got == "64%", "its power's percent, not its health's")
+                NU.Percent(text, "target", secret, secret)
+                t:eq(asked, "health", "and health's as before")
+            end)
+        end)
+    end)
+end)
+
+ns:Register("test", "click: Power as and Combo points, on your page of Flow Unit Frames (26.53.245)", function(t)
+    local back = ns.tests.HudWas()
+    local PG = ns.framePage
+    as("ROGUE", function()
+        local ok, err = pcall(function()
+            PG.Open("player")
+            local L = PG.page.lines
+            local function click(key)
+                local c = L:Find(key)
+                t:ok(c ~= nil, key .. " is there")
+                if c then t:runs(key, c:GetScript("OnClick"), c, "LeftButton") end
+            end
+            click("combo")
+            t:eq(C.Get("player", "combo"), true, "combo points on you")
+            t:eq(PG.page.samples.player.draw.points, 3, "and on the sample")
+            click("combo")
+            t:ok(C.Get("player", "combo") == false and PG.page.samples.player.draw.points == nil, "off again")
+            local behind
+            for _, row in ipairs(PG.Rows()) do if row.key == "numbers" or row.key == "powerText" then behind = (behind or "") .. row.key .. " " end end
+            t:eq(behind, "numbers powerText ", "health's and power's ticks, one under the other, without More")
+        end)
+        PG.Open("player")
+        if not ok then error(err, 0) end
+    end)
+    ns.editPanes.Close()
+    back()
+end)

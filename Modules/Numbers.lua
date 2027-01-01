@@ -49,6 +49,7 @@ function NU.Hidden(v) return issecretvalue ~= nil and issecretvalue(v) and true 
 function NU.Game(n, opts) return AbbreviateNumbers(n, opts) end
 function NU.GameConfig(data) return CreateAbbreviateConfig(data) end
 function NU.GamePercent(unit, curve) return UnitHealthPercent(unit, true, curve) end
+function NU.GamePower(unit, curve) return UnitPowerPercent(unit, nil, true, curve) end       -- (mana, rage or energy, whichever it has)
 
 -- What the game is told: from each number up, how it's cut, and the letter. Largest first.
 function NU.Points()
@@ -132,11 +133,12 @@ local function shares()
     if ok and made then curve = made end
     return curve or nil
 end
-function NU.Percent(text, unit, cur, max)
+-- power: of its power, not its health.
+function NU.Percent(text, unit, cur, max, power)
     if NU.Hidden(cur) or NU.Hidden(max) then
         local cv = shares()
         if not cv then text:SetText("") return false end
-        local ok, err = pcall(function() text:SetFormattedText("%d%%", NU.GamePercent(unit, cv)) end)
+        local ok, err = pcall(function() text:SetFormattedText("%d%%", (power and NU.GamePower or NU.GamePercent)(unit, cv)) end)
         if not ok then text:SetText("") return refused(err) end
         NU.stats.written = NU.stats.written + 1
         return true
@@ -149,14 +151,15 @@ end
 
 -- (26.53.156) "820 (23%)" in one text, with the total (26.53.223) "820/3.5K (23%)"; without the percent where the game gives none for a
 -- health it hides. -> written?
-function NU.Both(text, unit, cur, max, total)
+function NU.Both(text, unit, cur, max, total, power)
     if NU.Hidden(cur) or NU.Hidden(max) then
         local cv = ready() and shares()
         if cv then
+            local share = power and NU.GamePower or NU.GamePercent
             local ok, err = pcall(function()
                 local function short(v) if NU.Hidden(v) then return NU.Game(v, opts) end return NU.Short(v) end
-                if total then text:SetFormattedText("%s/%s (%d%%)", short(cur), short(max), NU.GamePercent(unit, cv))
-                else text:SetFormattedText("%s (%d%%)", short(cur), NU.GamePercent(unit, cv)) end
+                if total then text:SetFormattedText("%s/%s (%d%%)", short(cur), short(max), share(unit, cv))
+                else text:SetFormattedText("%s (%d%%)", short(cur), share(unit, cv)) end
             end)
             if ok then NU.stats.written = NU.stats.written + 1 return true end
             NU.why = tostring(err)

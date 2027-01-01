@@ -73,7 +73,7 @@ end
 -- The cards of the page (ns.ui.ChoiceLines' Cards), and which of them each choice is in.
 C.CARDS = { { key = "size", title = "Size and place", col = 1 }, { key = "picture", title = "Picture", col = 1 }, { key = "words", title = "Name and numbers", col = 1 },
     { key = "auras", title = "Buffs and debuffs", col = 2 }, { key = "bars", title = "Bars and casting", col = 2 } }
-local CARD = { look = "size", width = "size", high = "size", groups = "size", picture = "picture", side = "picture", words = "words", numbers = "words", level = "words" }
+local CARD = { look = "size", width = "size", high = "size", groups = "size", picture = "picture", side = "picture", words = "words", numbers = "words", powerText = "words", level = "words" }
 function C.CardOf(f) return f.card or CARD[f.key] or (f.area or f.key == "buffs" or f.key == "debuffs") and "auras" or "bars" end
 C.FIELDS = {
     { key = "look", label = "Look", options = {
@@ -88,6 +88,8 @@ C.FIELDS = {
     { key = "words", label = "Name", full = true, options = {
         { "above", "Over the bars", "The level and the name have a line of their own." },
         { "in", "In the bar", "In the health bar, and the numbers at its end." } } },
+    { key = "numbers", label = "Health as", options = C.NUMBERS },
+    { key = "powerText", label = "Power as", full = true, tip = "Mana, rage or energy, in its bar.", options = C.NUMBERS },
     { key = "debuffs", label = "Debuffs", options = C.WHERE },
     { key = "debuffWhich", label = "Which", area = "debuffs", more = true, front = GROUP, options = {
         { "all", "All" }, { "mine", "Mine", "Only the ones from you or your pet." },
@@ -102,7 +104,10 @@ C.FIELDS = {
 
     { key = "groups", label = "Groups", only = { raid = true }, options = { { "across", "Side by side", "Each group of five under one another, the groups side by side." },
         { "down", "In rows", "Each group of five side by side, the groups under one another." } } },
-    { key = "numbers", label = "Health as", more = true, options = C.NUMBERS },
+    { key = "combo", label = "Combo points", only = { player = true, target = true }, class = { ROGUE = true, DRUID = true }, options = C.ON,
+        tip = "Dashes or dots, as on the nameplates, in a line of their own in the frame. They turn green when a finisher is ready. WoW's own go while these show." },
+    { key = "mana", label = "Mana in a form", full = true, only = { player = true }, class = { DRUID = true }, options = C.ON,
+        tip = "A thin line of your mana while you have energy or rage. WoW's own goes while this shows." },
     { key = "level", label = "Level", full = true, more = true, options = C.ON },
     { key = "side", label = "Picture at", full = true, more = true, options = { { "left", "Left" }, { "right", "Right" } } },
     { key = "power", label = "Power", full = true, more = true, tip = "Mana, rage or energy.", options = C.ON },
@@ -116,10 +121,10 @@ function C.Field(key) return fields[key] end
 -- What each has until you choose: for all, and for one kind over that. (You: Flow Buffs has your buffs; what hurts you is big, and off while
 -- Flow Buffs lists it: C.First.)
 C.FIRST = {
-    all = { look = "full", width = 180, high = 20, picture = "none", words = "above", side = "left", numbers = "full", level = true, power = true, cast = true, range = true, groups = "across",
+    all = { look = "full", width = 180, high = 20, picture = "none", words = "above", side = "left", numbers = "full", level = true, power = true, cast = true, range = true, groups = "across", powerText = "none", combo = false, mana = true,
         debuffs = "off", debuffSize = 22, debuffWhich = "all", debuffCount = 8, buffs = "off", buffSize = 22, buffWhich = "all", buffCount = 8 },
-    player = { width = 210, high = 26, picture = "still", debuffs = "top", debuffSize = 30 },
-    target = { width = 210, high = 26, picture = "still", side = "right", debuffs = "top", debuffSize = 30, buffs = "bottom", buffCount = 16 },
+    player = { width = 210, high = 26, powerText = "total", picture = "still", debuffs = "top", debuffSize = 30 },
+    target = { width = 210, high = 26, powerText = "percent", combo = true, picture = "still", side = "right", debuffs = "top", debuffSize = 30, buffs = "bottom", buffCount = 16 },
     focus = { width = 180, picture = "still", side = "right", debuffs = "top" },
     targettarget = { width = 120, high = 16, words = "in", numbers = "percent" },
     focustarget = { width = 120, high = 16, words = "in", numbers = "percent" },
@@ -166,6 +171,9 @@ function C.First(kind, key)
     if key == "numbers" and own == nil then
         return ns.unitFrames.TextMode()
     end
+    -- (So has its power's now: every frame's, on the page All.)
+    local every = key == "powerText" and ns.db and ns.db.screen and ns.db.screen.unitFramePower or nil
+    if every and C.Has(C.NUMBERS, every) then return every end
     if own == nil then own = C.FIRST.all[key] end
     return own
 end
@@ -176,9 +184,13 @@ function C.Get(kind, key)
     if own ~= nil and C.Has(fields[key].options, own) then return own end
     return C.First(kind, key)
 end
+-- Is this choice one for this kind, and for your class?
+function C.Class() return (select(2, UnitClass("player"))) end          -- (the self-tests stand in for it)
+function C.For(kind, f) return not (f.only and not f.only[kind] or f.class and not f.class[C.Class()]) end
 -- Does this choice do anything for this kind, as it is now? (A slim one has no height of its own; no debuffs, no size of them.)
 function C.Used(kind, f)
-    if f.only and not f.only[kind] then return false end
+    if not C.For(kind, f) then return false end
+    if f.key == "powerText" and not C.Get(kind, "power") then return false end
     if f.full and C.Get(kind, "look") ~= "full" then return false end
     if f.key == "side" and C.Get(kind, "picture") == "none" then return false end
     if f.area and C.Get(kind, f.area) == "off" then return false end
@@ -193,7 +205,7 @@ function C.Spec(kind)
     if not s then
         s = { kind = kind }
         for _, f in ipairs(C.FIELDS) do
-            if not (f.only and not f.only[kind]) then s[f.key] = C.Get(kind, f.key) else s[f.key] = false end
+            if C.For(kind, f) then s[f.key] = C.Get(kind, f.key) else s[f.key] = false end
         end
         specs[kind] = s
     end

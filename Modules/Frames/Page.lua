@@ -112,6 +112,7 @@ function PG.Rows()
         end
         local UF, which = ns.unitFrames, {}
         out[#out + 1] = { key = "text", label = "Health as", ticks = ns.barParts.NumberTicks(UF.TextMode, UF.SetText), card = "words" }
+        out[#out + 1] = { key = "powerText", label = "Power as", ticks = ns.barParts.NumberTicks(UF.PowerMode, UF.SetPower), card = "words" }
         for i, k in ipairs(C.KINDS) do which[i] = PG.ShowTick(k.key, k.label) end
         out[#out + 1] = { label = "Frames", ticks = which, card = "frames", said = true }
         for _, row in ipairs(PG.GameRows()) do row.card, row.said = "game", true; out[#out + 1] = row end
@@ -161,7 +162,8 @@ end
 -- What of the numbers you ticked a sample has no room for.
 function PG.Less()
     for _, h in pairs(page and page.samples or {}) do
-        if h:IsShown() and h.draw.less then return "Too narrow here for " .. h.draw.less .. "." end
+        local less = h.draw.less or h.draw.lacks
+        if h:IsShown() and less then return "Too narrow here for " .. less .. (h.draw.less and "." or " of its power.") end
     end
 end
 function PG.Note()

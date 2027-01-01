@@ -27,7 +27,7 @@ local U = ns.ui
 U.CHOICE_ROW, U.CHOICE_LABEL = 20, 90
 -- Cards: from the page's edge and between two; inside one at the left, over and under; its heading's line; the labels' room; what a round choice
 -- and a tick take besides their words.
-U.CARD = { edge = 12, gap = 8, pad = 8, top = 5, foot = 5, head = 18, label = 84, round = 29, tick = 34 }
+U.CARD = { edge = 12, gap = 8, pad = 8, top = 5, foot = 5, head = 18, label = 84, round = 28, tick = 34 }
 
 -- Pure: a row of these widths, each in its place: onto the next line where there's no room left. -> { { x, line } }, how many lines
 function U.ChoiceFlow(widths, from, room)
