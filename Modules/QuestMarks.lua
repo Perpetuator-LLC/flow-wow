@@ -255,7 +255,24 @@ local function noteObjective(quest, n, text, kind, finished)
     local l = parseObjective(text):lower()
     if l ~= "" and not (killOf[l] and not killOf[l].done) then killOf[l] = { quest = quest, n = n, done = finished and true or false } end
 end
+-- (26.53.166) What's to be got for a hand-in that calls up a quest's mob (HandFirst.lua): your count, on the mobs that drop it.
+local handHave = {}   -- [item] = how many you had when it was read
+local function addHand(quest)
+    for _, e in ipairs(ns.handFirst.ToFind(quest)) do
+        handHave[e.id] = e.have
+        if e.short then
+            local lname = e.name:lower()
+            items[lname], itemKey[lname] = e.want and e.sure and (e.have .. "/" .. e.want) or tostring(e.have), quest.Id .. ":item:" .. e.id
+            for _, mob in ipairs(e.from) do
+                local key = mob:lower()
+                dropsBy[key] = dropsBy[key] or {}
+                dropsBy[key][lname] = true
+            end
+        end
+    end
+end
 local function readQuests()
+    wipe(handHave)
     wipe(stepDone); wipe(killOf)
     wipe(kills); wipe(uses); wipe(items); wipe(itemKey); wipe(texts); wipe(dropsBy); wipe(banked); wipe(bankedId)
     if C_QuestLog and C_QuestLog.GetInfo and C_QuestLog.GetNumQuestLogEntries then
@@ -271,6 +288,7 @@ local function readQuests()
                     finished[j] = o.finished and true or false
                 end
                 addMarked(quest, finished)
+                addHand(quest)
             end
         end
     elseif GetNumQuestLogEntries then
@@ -287,6 +305,7 @@ local function readQuests()
                     done[j] = finished and true or false
                 end
                 addMarked(quest, done)
+                addHand(quest)
             end
         end
     end
@@ -641,12 +660,16 @@ local function platesNote()
     ns:Print("your enemy nameplates are off, so Flow can't mark quest mobs (what to do with them and your count sit on nameplates). Press V to turn them on, or type /flow quest plates.")
 end
 local function logMarks() readQuests(); pcall(readDrops); updateAll(); pcall(platesNote) end
-ns:On("QUEST_LOG_UPDATE", function() ns.perf.Soon("quest marks: your log changed", logMarks) end)
+function ns.questMarks.Again() ns.perf.Soon("quest marks: your log changed", logMarks) end
+ns:On("QUEST_LOG_UPDATE", function() ns.questMarks.Again() end)
 ns:On("PLAYER_LEVEL_UP", function() ns.perf.Later(5, function() pcall(readDrops); updateAll() end) end)
 ns:On("PLAYER_ENTERING_WORLD", function() readQuests(); updateAll() end)
 ns:On("LOOT_OPENED", onLoot)
 -- (Looted some Kodo Meat: the profession mobs' counts follow.)
-ns:On("BAG_UPDATE_DELAYED", function() if next(profMobs) then profAt = -10; updateAll() end end)
+ns:On("BAG_UPDATE_DELAYED", function()
+    for id, had in pairs(handHave) do if ns.needsFirst.Have(id) ~= had then ns.questMarks.Again() break end end
+    if next(profMobs) then profAt = -10; updateAll() end
+end)
 
 -- What /flow quest prints (and the diagnostics keep): your open objectives,
 -- who drops what, and each nameplate in view with the marks it got.

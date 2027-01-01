@@ -690,6 +690,7 @@ local function questGoals(db, q, goals, opts)
     -- Stalk With The Earthmother wants a Raw Brilliant Smallfish to fillet, and
     -- 32 of them were in the bank): fetched at the same step.
     local bankKey
+    local handFromBank = false
     local sourceFromBank = false   -- (0.35.783) a thing it needs first comes out of the bank: its steps wait for that
     if not opts.who then
         for _, itemId in ipairs(ns.quests.BankSourceItems(quest, ns.quests.Unfinished(q.objectives))) do
@@ -699,11 +700,13 @@ local function questGoals(db, q, goals, opts)
             local carried = ns.api.Count and ns.api.Count(itemId) or 0
             local banked = (ns.skillPlan and ns.skillPlan.BankCount and ns.skillPlan.BankCount(itemId)) or 0   -- (26.51.45: the one reader)
             local take = ns.quests.SourceFromBank(ns.quests.Unfinished(q.objectives), carried, banked)
+            local n, _, hand = ns.handFirst.Want(quest, itemId)   -- (26.53.166: what a hand-in takes, by its own number)
+            if n then take = ns.quests.SourceFromBank(n, carried, banked) end
             local listed = false   -- (already there as what an objective asks for)
             for _, b in ipairs(inBank) do listed = listed or b.id == itemId end
             if take > 0 and not listed then
                 local it = call(db, "GetItem", itemId)
-                inBank[#inBank + 1] = { id = itemId, name = it and it.name or "what it needs first", n = take, source = true }
+                inBank[#inBank + 1] = { id = itemId, name = it and it.name or "what it needs first", n = take, source = true, hand = hand ~= nil }
             end
         end
     end
@@ -755,7 +758,9 @@ local function questGoals(db, q, goals, opts)
             fetch[b.id] = b.n
             words[#words + 1] = string.format("%d %s", b.n, b.name)
             -- (A thing needed first isn't an objective: the hand-in doesn't count it.)
-            if not b.source then table.insert(turnIn.deps, key) else sourceFromBank = true end
+            if not b.source then table.insert(turnIn.deps, key)
+            elseif b.hand then handFromBank = true   -- (only that step waits for it)
+            else sourceFromBank = true end
         end
         if not skip(key) then
             -- (26.53.137) Why, and for whom: "I should leave the encrusted tail fins? why does flow keep thinking I should
@@ -764,7 +769,7 @@ local function questGoals(db, q, goals, opts)
             goals[#goals + 1] = {
                 key = key, points = pts, npcs = #names > 0 and names or nil, title = title, level = quest.level, kind = "merchant",
                 fetch = fetch, toHand = true,
-                text = ns.bankFetch.Text({ things = ns.quests.AndList(words), title = title, first = sourceFromBank,
+                text = ns.bankFetch.Text({ things = ns.quests.AndList(words), title = title, first = sourceFromBank or handFromBank,
                     finished = asked == ns.quests.Unfinished(q.objectives), who = who, place = at and ns.questBags.MapName(at.map) or nil }),
                 details = { "Quest: " .. (title or "?"), ns.bankFetch.WHEN,
                     asked == 0 and "What this quest needs before the rest can be done is in your bank. Take it out first: the quest's other steps wait for this one."
@@ -786,6 +791,7 @@ local function questGoals(db, q, goals, opts)
     local openFirst          -- something in your bags that holds one of them (its item number)
     local noSpotNeeds = {}   -- what it needs first that Questie can't place either (names)
     local needKeys, needPoints = {}, {}   -- the steps getting what it needs first, and where they are (0.35.595)
+    local handKeys = {}   -- (26.53.166) of those, the ones for a hand-in that calls up its mob: only that waits for them (HandFirst.lua)
     if not opts.who then
         local unplacedNeeds = {}   -- { itemId, name, key, holder } Questie has no spot for
         for _, itemId in ipairs(ns.quests.SourceItems(quest)) do
@@ -794,8 +800,11 @@ local function questGoals(db, q, goals, opts)
             -- chapter ("Bind Chapter 3"); a page whose use the game hasn't sent yet stays a step.
             -- (26.53.56: as many as the quest's words say, on the keyring too, and not one just used up: NeedsFirst.lua)
             local item = call(db, "GetItem", itemId)
+            local want, _, hand = ns.handFirst.Want(quest, itemId)
+            want = want or 1
+            if hand then handKeys[prefix .. q.id .. ":item:" .. itemId] = true end
             if ns.needsFirst.ToGet(quest, q, itemId, item and item.name, function(kind, id) return call(db, kind, id) end)
-                and ns.questHeld.InBank(itemId) == 0
+                and (ns.questHeld.InBank(itemId) == 0 or hand and ns.needsFirst.Have(itemId) + ns.questHeld.InBank(itemId) < want)
                 and not ns.quests.ForDoneObjective(itemUse(itemId), q.objectives) then
                 -- (0.35.648) Questie says it has too many sources to show: its few spots aren't where it
                 -- drops. "I have been out here farming for probably 20 minutes ... Are we sure?" Page 6 drops
@@ -900,7 +909,7 @@ local function questGoals(db, q, goals, opts)
             for _, other in ipairs(goals) do
                 if type(other.key) == "string" and other.key:sub(1, #mine) == mine and not other.key:find(":item:", 1, true) then
                     other.deps = other.deps or {}
-                    for _, k in ipairs(needKeys) do table.insert(other.deps, k) end
+                    for _, k in ipairs(needKeys) do if not handKeys[k] then table.insert(other.deps, k) end end
                 end
             end
         end
@@ -1751,6 +1760,11 @@ do
         if not ok and opts.unplaced then
             opts.unplaced[#opts.unplaced + 1] = { id = q.id, title = q.title, why = "what it needs first couldn't be read: " .. tostring(err) }
         end
+        -- (26.53.166) And a mob that only comes once you've handed something in: that step, before it (HandFirst.lua).
+        ok, err = pcall(ns.handFirst.Apply, goals, from, quest, q, function(tables) return (pointsFrom(tables)) end)
+        if not ok and opts.unplaced then
+            opts.unplaced[#opts.unplaced + 1] = { id = q.id, title = q.title, why = "who calls up its mob couldn't be read: " .. tostring(err) }
+        end
     end
 end
 ns.quests.QuestGoals = questGoals   -- (Party.lua, tests)
@@ -1972,7 +1986,7 @@ do
         local ordinary, repeats = list or {}, {}
         if RP then
             local okS, o, r = pcall(RP.Split, list, RP.Is, RP.Takes)
-            if okS then ordinary, repeats = o, r end
+            if okS then ordinary, repeats = o, ns.handFirst.Others(r) end   -- (26.53.166: not one a quest of yours has a step for)
         end
         -- (0.35.821) Quests you'll grow into: one level past the limit, when
         -- you'll reach the limit before you leave this zone (Projection.lua; off as it comes).

@@ -87,7 +87,7 @@ function QD.Quest(id)
             out[#out + 1] = string.format("    npc %d %s: spawns in %d zone(s), waypoints in %d", n, tostring(npc and npc.name), QD.Count(npc and npc.spawns), QD.Count(npc and npc.waypoints))
         end
     end
-    for _, field in ipairs({ "requiredSourceItems", "sourceItemId", "triggerEnd", "extraObjectives", "objectives", "preQuestSingle", "preQuestGroup", "questFlags", "specialFlags" }) do
+    for _, field in ipairs({ "requiredSourceItems", "sourceItemId", "triggerEnd", "extraObjectives", "objectives", "preQuestSingle", "preQuestGroup", "questFlags", "specialFlags", "parentQuest", "childQuests" }) do
         local v = quest[field]
         if v ~= nil and not (type(v) == "table" and next(v) == nil) and v ~= 0 then out[#out + 1] = string.format("  %s: %s", field, QD.Short(v)) end
     end

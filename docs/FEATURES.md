@@ -281,6 +281,7 @@ list to walk through.
 
 ## Quests
 
+- **26.53.166** A quest's mob that only comes once you've handed something in (Mokk, for Gorilla Fangs) is planned in order: get the things, hand them in, kill it; your bags keep the things for it (not checked in game yet). *Just happens; the steps' details say why*
 - **26.53.150** Drop a quest for now: one that's too high, for a group, or for a dungeon or zone you haven't ticked leaves your log, and Flow puts it back on your route when it's time; the window says what you'd lose and who gives it again (not checked in game yet). *Drop for now at the bottom of Flow Quest Log, a quest's right-click menu there, the link in chat when a zone is done, or `/flow fornow`*
 - **26.53.152** Flow Quest Log by zone, each zone a block of its own shade with a bracket round each continent, or one plain list in the order your route goes (not checked in game yet). *The tick By zone at the top of Flow Quest Log; the Quest header has the other orders*
 - **26.53.150** Flow Quest Log opens on what you're working on: the zone being finished, what else you could do now and what's ready to hand in, and the rest folded under Later and Dropped for now (not checked in game yet). *Flow Quest Log*

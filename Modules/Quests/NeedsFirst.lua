@@ -88,9 +88,9 @@ function NF.Left(objectives)
 end
 
 -- "Get Cozzle's Key from Foreman Cozzle, then open Cozzle's Footlocker", the longest that fits a row.
---   o: { name, title, from = { names }, have, want, opens = the thing it opens }
+--   o: { name, title, from = { names }, have, want, about (26.53.166: how many isn't known for sure), opens = the thing it opens }
 function NF.GetText(o)
-    local count = (o.want or 1) > 1 and string.format(" %d/%d", o.have or 0, o.want) or ""
+    local count = (o.want or 1) > 1 and string.format(o.about and " (%d of about %d)" or " %d/%d", o.have or 0, o.want) or ""
     local who = #o.from > 0 and #o.from <= 2 and (" from " .. ns.quests.OrList(o.from)) or ""
     local get = "Get " .. o.name .. count
     local title = o.title and (o.title .. ": ") or ""
@@ -121,8 +121,11 @@ function NF.Have(id)
     if n > 0 then return n end
     return ns.howTo.OnKeyring(id) and 1 or 0
 end
-function NF.WantOf(quest, name)
+-- id: the item's number (26.53.166: a hand-in that calls up the quest's mob says how many it takes, HandFirst.lua)
+function NF.WantOf(quest, name, id)
     if type(quest) ~= "table" then return 1 end
+    local n = id and ns.handFirst.Want(quest, id)
+    if n then return n end
     return NF.Want(ns.questGivers.Text(quest), name)
 end
 -- It was used up a moment ago, and no more than one thing is left to do with it: nothing to get again.
@@ -149,7 +152,7 @@ function NF.Passed(quest, itemId, get)
 end
 -- Still to get? get(kind, id): the quest data's record.
 function NF.ToGet(quest, q, itemId, name, get)
-    if NF.Have(itemId) >= NF.WantOf(quest, name) then return false end
+    if NF.Have(itemId) >= NF.WantOf(quest, name, itemId) then return false end
     return not NF.UsedUp(q.id, itemId, q.objectives) and not NF.Passed(quest, itemId, get)
 end
 
@@ -174,7 +177,10 @@ function NF.Apply(goals, from, quest, q, get)
     for _, id in ipairs(ns.quests.SourceItems(quest)) do
         local rec = get("GetItem", id)
         if rec and rec.name then
-            local n = { id = id, name = rec.name, want = NF.WantOf(quest, rec.name), have = NF.Have(id), rec = rec }
+            local n = { id = id, name = rec.name, want = NF.WantOf(quest, rec.name, id), have = NF.Have(id), rec = rec }
+            local about, sure
+            about, sure, n.link = ns.handFirst.Want(quest, id)   -- (for a hand-in first: HandFirst.lua says it)
+            n.about = about ~= nil and not sure
             needs[#needs + 1] = n
             if NF.IsKey(rec.name) then keys[#keys + 1] = n end
         end
@@ -237,8 +243,8 @@ function NF.Apply(goals, from, quest, q, get)
         if not goal.how and #needs <= 3 then
             goal.details = goal.details or {}
             for _, n in ipairs(needs) do
-                local where = H.WhereIs(n.id)
-                if where or getting[n.id] then goal.details[#goal.details + 1] = H.NeedLine(n.name, where, getting[n.id] and getting[n.id].npcs) end
+                local where = not n.link and H.WhereIs(n.id)
+                if where or not n.link and getting[n.id] then goal.details[#goal.details + 1] = H.NeedLine(n.name, where, getting[n.id] and getting[n.id].npcs) end
             end
         end
     end
@@ -260,7 +266,7 @@ function NF.Apply(goals, from, quest, q, get)
                     names = unique(names)
                     if #names > 0 and names[1]:find(n.name, 1, true) == 1 then names = {} end   -- (it lies there itself)
                 end
-                goal.text = NF.GetText({ name = n.name, title = goal.title, from = names, have = n.have, want = n.want, opens = opens[n.id] })
+                goal.text = NF.GetText({ name = n.name, title = goal.title, from = names, have = n.have, want = n.want, about = n.about, opens = opens[n.id] })
             end
             local first
             for _, s in ipairs(steps) do first = first or s.goal end
@@ -274,11 +280,13 @@ end
 -- The moment it changes
 -------------------------------------------------------------------------------
 -- You stood at the one who has it, and have it now: what it was for goes on being the first step (RouteWatch.lua).
+-- (26.53.166) And at whoever calls up the mob, when you've handed in: the mob.
 -- key: the step first until now; present: the route's keys -> { key, text, cont, wx, wy }, or nil
 function NF.After(key, present, p)
     local id = type(key) == "string" and tonumber(key:match(":item:(%d+)$"))
-    local nextKey = id and NF.after[key]
-    if not nextKey or present[key] or not present[nextKey] or NF.Have(id) == 0 or not (p and p.wx) then return nil end
+    local hand = type(key) == "string" and key:find("^%d+:hand:%d+$") ~= nil
+    local nextKey = (id or hand) and NF.after[key]
+    if not nextKey or present[key] or not present[nextKey] or id and NF.Have(id) == 0 or not (p and p.wx) then return nil end
     for _, g in ipairs(ns.nav:Goals() or {}) do
         if g.key == nextKey then
             local best, bestD

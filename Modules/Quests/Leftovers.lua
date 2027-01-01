@@ -61,6 +61,7 @@ function L.AddQuest(ids, raw)
     end
     add(raw.sourceItemId)
     add(raw.requiredSourceItems)
+    add(ns.handFirst.Kept(raw))   -- (26.53.166: what calls up its mob, HandFirst.lua)
     for _, od in ipairs(type(raw.ObjectiveData) == "table" and raw.ObjectiveData or {}) do
         if type(od) == "table" and od.Type == "item" then add(od.Id) end
     end

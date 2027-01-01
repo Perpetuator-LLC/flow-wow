@@ -24,6 +24,7 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Mobs that somebody has to call up first** (26.53.166, not checked in game yet): Mokk only comes when Witch Doctor Unbagwa gets his Gorilla Fangs. Flow plans that in order now: get them, hand them in, kill it.
 - **Tab finishes every word of a `/flow` command** (26.53.163, not checked in game yet): type `/flow plates`, a space and Tab, and Flow lists what can follow. Nameplates and unit frames have `config` there, the window to choose sizes and looks.
 - **One route over both continents** (26.53.154, not checked in game yet): a zeppelin, boat or hearthstone is travel that costs time, and nothing more. The route finishes the zone you're in, then goes to the one you can be done
   with soonest, on either side of the sea, and the Flow Router shows the whole way in order. One setting, "Finish each zone before leaving it", where there were three.
@@ -1176,6 +1177,9 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   left to your custom route; `/flow questline <quest number>`). A quest on its own has no badge.
 - **Battlegrounds in Route**: battleground quests (in your log and to pick up) are a tick
   of their own, off until you want them. Hover any quest step for the XP it gives at your level.
+- **A mob that only comes once you've handed something in** (26.53.166, not checked in game yet): Flow reads in the quest data which repeatable
+  hand-in calls it up, and makes the steps in order: get the things, hand them in, kill it. The kill waits with "(after it's called up)", unless the
+  mob is in sight. If it gets away, the steps start again. Your bags keep the things for the quest. You do the hand-in yourself.
 - **Repeatable hand-ins in Route**: the one step for an NPC's repeatable hand-ins
   (Mangletooth's Blood Shard blessings) is a tick of its own, on until you untick it.
 - **A dungeon's quests, one by one**: a dungeon's menu (Flow menu, Dungeons) lists every quest Flow

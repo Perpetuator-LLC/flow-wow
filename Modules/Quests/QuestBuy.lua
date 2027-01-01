@@ -136,7 +136,7 @@ function QB.Log()
                 local use = QB.ItemUse(sid)
                 local forDone = Q.ForDoneObjective and Q.ForDoneObjective(use, QB.Objectives(objs)) or false
                 local item = Q:QuestieGet("GetItem", sid)
-                local want = ns.needsFirst.WantOf(raw, item and item.name)   -- (26.53.56: "5 Intact Elemental Bracers")
+                local want = ns.needsFirst.WantOf(raw, item and item.name, sid)   -- (26.53.56: "5 Intact Elemental Bracers")
                 if have < want and not forDone and not ns.needsFirst.UsedUp(id, sid, QB.Objectives(objs)) then
                     q.objectives[#q.objectives + 1] = { i = "src" .. sid, itemId = sid, name = item and item.name, left = want - have }
                 end

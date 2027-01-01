@@ -1,5 +1,17 @@
 # Changelog
 
+## 26.53.166
+
+Not checked in game yet:
+
+- **A quest's mob that only comes when somebody calls it up is planned that way.** For Stranglethorn Fever the arrow led to Mokk's empty cave and said "Kill Mokk the Savage". Now there are three steps: get the Gorilla Fangs you're missing, hand them in to Witch Doctor Unbagwa, then kill Mokk. The kill says "(after it's called up)", and its details say what comes first.
+- **Flow works it out for every quest of this kind:** Mokk, Eliza's grave, Lillith's dinner table, the Seal of the Earth (Blacklash and Hematus) and Negolash's lifeboat.
+- **If the mob is there already,** because you see it or target it, go ahead: the kill comes first at once. The same when you've handed in. If it gets away or somebody else has it, the steps start again.
+- **How many it takes** comes from the game or from the hand-in's own page. Until one of them has said, Flow writes "about" or gives no number.
+- **Your bags keep those things for the quest** while it needs them, out of the bank if they lie there, and the mobs that drop them have a sign. Gorilla Fangs were "for no quest in your log".
+- You do the hand-in yourself: Flow never does, as it costs you the items.
+- **Fixed: a repeatable hand-in counted as "not offered" while its own page was open,** and was skipped for ten minutes.
+
 ## 26.53.165
 
 Not checked in game yet:

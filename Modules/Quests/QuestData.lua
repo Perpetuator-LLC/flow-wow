@@ -591,7 +591,16 @@ ns:On("QUEST_TURNED_IN", function() lastQuestChange = GetTime() end)
 -- does a quest window the NPC opened straight away (`direct`: they have that
 -- one quest and no list): the NPC who gives nothing new never showed a list
 -- of quests on offer, so Flow kept sending you back to them.
-function Q.OfferedNow(event, direct)
+-- (26.53.166) A repeatable hand-in stands among the quests to hand in, though it isn't in your log: it's on offer.
+-- active: the window's, { { questID } }
+function Q.HandInsOffered(offered, active)
+    for _, info in ipairs(active or {}) do
+        if type(info.questID) == "number" and info.questID > 0 and not Q:InLog(info.questID) then offered[info.questID] = true end
+    end
+    return active ~= nil and #active > 0
+end
+-- page: the quest whose hand-in page is open (nil: the game says; tests)
+function Q.OfferedNow(event, direct, page)
     local offered, any = {}, false
     if event == "GOSSIP_SHOW" and C_GossipInfo and C_GossipInfo.GetAvailableQuests then
         for _, info in ipairs(C_GossipInfo.GetAvailableQuests() or {}) do
@@ -599,7 +608,7 @@ function Q.OfferedNow(event, direct)
             if info.title then offered[info.title] = true end
             any = true
         end
-        if C_GossipInfo.GetActiveQuests and #(C_GossipInfo.GetActiveQuests() or {}) > 0 then any = true end
+        if C_GossipInfo.GetActiveQuests and Q.HandInsOffered(offered, C_GossipInfo.GetActiveQuests()) then any = true end
     elseif event == "QUEST_GREETING" and GetNumAvailableQuests and GetAvailableTitle then
         for i = 1, GetNumAvailableQuests() do
             local title = GetAvailableTitle(i)
@@ -613,6 +622,9 @@ function Q.OfferedNow(event, direct)
         if title and title ~= "" then offered[title] = true; any = true end
     elseif direct and (event == "QUEST_PROGRESS" or event == "QUEST_COMPLETE") then
         any = true   -- handing one in, nothing new
+        -- (26.53.166) One that isn't in your log is a repeatable, open at its own page: that one is on offer. "Not offered by
+        -- Witch Doctor Unbagwa: Stranglethorn Fever, skipped for ten minutes", with its page on the screen.
+        Q.HandInsOffered(offered, { { questID = page or GetQuestID and ns.api.Safe(GetQuestID()) or nil } })
     end
     return any and offered or nil
 end
@@ -732,7 +744,8 @@ local function checkOffers(event)
     local now, changed = time(), false
     for _, id in ipairs(npc.questStarts) do
         local qd = Q:QuestieGet("GetQuest", id)
-        if qd and not completed[id] and not inLog[id] and Q.Expected(qd, id) then
+        -- (26.53.166: nor a hand-in a quest of yours needs, which isn't shown while you're short of what it takes.)
+        if qd and not completed[id] and not inLog[id] and Q.Expected(qd, id) and not ns.handFirst.Uses(id) then
             local name = qd.name
             local on = offered[id] or (name and offered[name]) or false
             local escort = Q.IsEscortQuest and Q.IsEscortQuest(qd) or nil
@@ -953,12 +966,18 @@ function Q.ChainStep(teach, get, isDone, isInLog, mine)
 end
 
 -- Pure: the items a quest needs you to bring that aren't objectives (the
--- quest data's "required source items"): a list of item ids.
+-- quest data's "required source items"): a list of item ids. (26.53.166) And what a hand-in takes that calls up one of its
+-- mobs (HandFirst.lua), while that's still to do.
 function Q.SourceItems(raw)
     local out, seen = {}, {}
     local list = type(raw) == "table" and raw.requiredSourceItems or nil
+    local paid = ns.handFirst.Paid(raw)   -- (handed in, and the mob is up: none to get)
     for _, id in ipairs(type(list) == "table" and list or {}) do
+        if paid[id] then seen[id] = true end
         if type(id) == "number" and id > 0 and not seen[id] then seen[id] = true; out[#out + 1] = id end
+    end
+    for _, id in ipairs(ns.handFirst.Items(raw)) do
+        if not seen[id] then seen[id] = true; out[#out + 1] = id end
     end
     return out
 end
@@ -1642,7 +1661,13 @@ end
 local function addLog(map)
     for id in pairs(inLog) do
         local q = Q:QuestieGet("GetQuest", id)
-        if q then addItems(map, q, id, true) end
+        if q then
+            addItems(map, q, id, true)
+            -- (26.53.166) What a hand-in takes that calls up one of its mobs (HandFirst.lua).
+            local asks = {}
+            for i, item in ipairs(ns.handFirst.Kept(q)) do asks[i] = { Type = "item", Id = item } end
+            if #asks > 0 then addItems(map, { name = q.name, level = q.level, ObjectiveData = asks }, id, true) end
+        end
     end
 end
 
@@ -1775,6 +1800,13 @@ function Q:CountInLog(itemId)
         if raw and raw.ObjectiveData then
             local ok, objs = pcall(C_QuestLog.GetQuestObjectives, id)
             quests[#quests + 1] = { data = raw.ObjectiveData, objs = ok and objs or nil }
+        end
+        -- (26.53.166: for a hand-in that calls up its mob. Not sure how many it takes: all of it is kept.)
+        for _, item in ipairs(ns.handFirst.Kept(raw)) do
+            if item == itemId then
+                local n, sure = ns.handFirst.Want(raw, item)
+                quests[#quests + 1] = { data = { { Type = "item", Id = item } }, objs = { { numRequired = sure and n or nil } } }
+            end
         end
     end
     return Q.CountAsked(itemId, quests)

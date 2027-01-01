@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **Mobs that somebody has to call up first:** some quest mobs only come once you hand something in, as Mokk for Gorilla Fangs. Flow plans it in order: get the things, hand them in, kill it.
 - **One route over both continents:** the route finishes the zone you're in, then goes to the one you can be done with soonest, on either side of the sea. A zeppelin, boat or hearthstone is just travel that costs time, and the Flow Router shows the whole way in order (not checked in game yet).
 - **Nameplates that say what you want of a mob:** the level as a plain number, the game's own dragon for an elite, the raid mark, and a small sign to kill, loot, talk to or use it, with your count and Flow's (o) when it's for the step you're on. A big size with the words in the bars, for all or for elites and bosses. Health as an amount, a percent, or both, and casts that grow smoothly. `/flow frames` has every choice, with a sample of each look (not checked in game yet).
 - **A small quest log:** drop the quests you can't do yet, and Flow remembers them and puts each back on your route when you have the level or tick its dungeon or zone. A window says what you'd lose and who gives each again, and Flow Quest Log opens on what you're working on, by zone or as one list in your route's order, with the rest folded (not checked in game yet).
