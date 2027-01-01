@@ -2893,7 +2893,7 @@ or replaces something of the game's, or takes a key (`Modules/FallBack.lua`, `ns
 Ready to use: **keys** (`feature = key` on the `ns.binds.Owner`, and `ns.binds.LetGo(key)` as the step: they're the player's again, and nothing binds them),
 **frames out of sight** (`ns.fade.Give(key)`, or `Give(key, { names })` for some of them, with `fight = true`: in sight at once, their mouse after the fight), **the keyboard** (`ns.ui.CatchKeys` does it by itself; `letGo` closes your window).
 The chat says it once, `ns.problems` has the error with file and line, and "--- fallen back" in the diagnostics what was given back. While nothing is wrong it costs one protected call.
-Nameplates have their own (`O.Slip`, by the plate). What was looked at, and what was left as it is: [proposals/FALL-BACK.md](proposals/FALL-BACK.md).
+Nameplates have their own (`O.Slip`, by the plate), for the name and the health only. **Everything else on them is an extra** (26.53.249, `O.EXTRAS`): `room`, `click`, `front`, `line`, `picture`, `signs`, `cast`, `heals`, each a `fallBack` of its own (`"nameplates, room"`), run through `O.Extra(what, fn, ...)`, or `f.extra` from `PlateSlim.lua`. One error and that one is off until a `/reload`; `off` takes away what there is of it, `parts` are the game's that show again. A new one on a nameplate goes there too, with its break in `BREAKS` (`Modules/Tests/PlateApart.lua`), whose made-up nameplates refuse to be measured, as the game's do. What was looked at, and what was left as it is: [proposals/FALL-BACK.md](proposals/FALL-BACK.md).
 
 ## What starts when: a login, a reload, a reload in a fight (26.53.54)
 

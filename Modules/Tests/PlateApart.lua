@@ -23,6 +23,12 @@ local function stood(tbl, over, fn)
     over[key] = nil
     with(tbl, key, value, function() stood(tbl, over, fn) end)
 end
+-- As on a nameplate in the game: nothing of it, nor of what hangs on it, can be measured. (26.53.249: GetHitTestPoints is one of those, and
+-- took all of Flow's nameplates down.)
+local MEASURES = { "GetHitTestPoints", "GetPoint", "GetRect", "GetSize", "GetWidth", "GetHeight", "GetCenter", "GetLeft", "GetRight", "GetTop", "GetBottom", "IsMouseOver" }
+local function sealed(x)
+    for _, key in ipairs(MEASURES) do x[key] = function() error("Can't measure restricted regions: " .. key, 0) end end
+end
 -- A nameplate that notes what's asked of it.
 local function plateOf()
     local plate = CreateFrame("Frame", nil, UIParent)
@@ -36,8 +42,10 @@ local function plateOf()
     local said = { bounds = 0, clicks = {}, may = true }
     plate.SetStackingBoundsFrame = function(_, box) said.bounds, said.box = said.bounds + 1, box end
     plate.CanChangeHitTestPoints = function() return said.may end
-    plate.GetHitTestPoints = function() return { { point = "TOPLEFT", mine = false } } end
     plate.SetHitTestPoints = function(_, p) said.clicks[#said.clicks + 1] = p end
+    uf.UpdateHitTestArea = function() plate:SetHitTestPoints({ { point = "TOPLEFT", mine = false } }) end
+    sealed(plate); sealed(uf)
+    for _, part in pairs(uf) do if type(part) == "table" and part.GetPoint then sealed(part) end end
     return plate, said
 end
 local function on(plate, fn)
@@ -65,6 +73,7 @@ ns:Register("test", "plates apart: when the game's setting is switched, and when
     t:eq(plan(false, true, false, false, { was = true, set = false }), "true - false", "which is now")
     t:eq(plan(false, false, nil, true, flow, true), "nil - false", "switched off in the game's options while you play: your choice from now on")
     t:eq(plan(false, false, nil, true, flow, false), "true false>true nil", "forgotten by the game between two logins: done again")
+    t:ok(AP.Bit("\2", 1) == false, "its letters left out: none of it, as this client has it")
     t:ok(AP.Bit("\1\1", 1) == true and AP.Bit("\1\2", 1) == false and AP.Bit("\1\3", 2) == true and AP.Bit("", 1) == nil and AP.Bit(nil, 1) == nil, "one bit of it, as the game writes it down")
 end)
 
@@ -146,6 +155,74 @@ ns:Register("test", "plates apart: each nameplate says its room and where a clic
             O.Give(plate)
         end)
     end)
+end)
+
+ns:Register("test", "plates apart: a nameplate that won't be measured is drawn all the same, and nothing of it is off", function(t)
+    kept(function()
+        local plate = plateOf()
+        AP.stand = { on = true, default = true }
+        on(plate, function()
+            O.Take("player")
+            local rec = O._mine[plate]
+            t:ok(rec ~= nil, "drawn")
+            -- (Flow's own lines hang on it, so they can't be measured either.)
+            local f = rec.f
+            sealed(f)
+            for _, x in pairs(f) do if type(x) == "table" and x.GetObjectType and x ~= f then sealed(x) end end
+            O.Give(plate)
+            O.Take("player")
+            S.Target(f, true); S.Place(f); AP.All()
+            t:ok(O.Of(plate) == f and O.stats.slips == 0, "and again with Flow's lines on it, as your target too: " .. tostring(O.stats.lastSlip))
+            for what in pairs(O.EXTRAS) do t:ok(not O.Down(what), what .. " is still on") end
+            O.Give(plate)
+            t:eq(O.stats.slips, 0, "given back, no slip")
+        end)
+    end)
+end)
+
+-- What is broken on purpose for each extra: in what, which function, and what of the game's shows again.
+local BREAKS = {
+    room = { function() return AP, "Fit" end }, click = { function(plate) return plate, "SetHitTestPoints" end, soft = true },
+    front = { function() return ns.plateFront, "Put" end }, line = { function() return ns.barParts, "Behind" end },
+    signs = { function() return ns.plateSquare, "Put" end, back = "LevelFrame" }, picture = { function() return ns.plateSquare, "Picture" end },
+    cast = { function() return S, "CastNow" end, back = "CastBarsContainer" }, heals = { function() return S, "Coming" end },
+}
+ns:Register("test", "plates apart: an error in an extra switches off that extra, never Flow's nameplates", function(t)
+    for what in pairs(O.EXTRAS) do t:ok(BREAKS[what] ~= nil, what .. ": has its break here") end
+    for what, b in pairs(BREAKS) do
+        kept(function(db)
+            db.picture = "still"
+            local plate = plateOf()
+            AP.stand = { on = false, default = false }
+            with(ns, "Print", function() end, function() AP.Again() end)
+            local tbl, key = b[1](plate)
+            local kind = what == "heals" and { attack = false, player = true } or { attack = true }
+            ns.fallBack.OnPurpose(function()
+                with(O, "PlateOf", function() return plate end, function() with(O, "Facts", function() return kind end, function() with(O, "CastNow", function() return what == "cast" end, function() with(O, "Online", function() return true end, function()
+                    with(tbl, key, function() error("made up by a self-test", 0) end, function()
+                        O.Take("player")
+                        local f = O.Of(plate)
+                        if f then S.Target(f, true); S.Picture(f) end
+                        AP.All()
+                    end)
+                    local f = O.Of(plate)
+                    t:ok(f ~= nil and f:IsShown() and O.broken == nil and O.stats.slips == 0, what .. " broke: the nameplate is Flow's still (" .. tostring(O.stats.lastSlip) .. ")")
+                    t:ok(b.soft and AP.refused.click ~= nil or O.Down(what), what .. ": off")
+                    for other in pairs(O.EXTRAS) do t:ok(other == what or not O.Down(other), what .. " broke, and " .. other .. " goes on") end
+                    if b.back then t:near(plate.UnitFrame[b.back]:GetAlpha(), 1, 0.01, what .. ": the game's own shows") end
+                    t:near(plate.UnitFrame.name:GetAlpha(), 0, 0.01, what .. ": its name doesn't, Flow's is there")
+                    if what == "room" then t:ok(AP.stand.on == false, "the game's setting as it was") end
+                    O.Give(plate)
+                    O.Take("player")
+                    t:ok(O.Of(plate) == f and O.stats.slips == 0, what .. " off: the next mob's is drawn as well")
+                    if b.back then t:near(plate.UnitFrame[b.back]:GetAlpha(), 1, 0.01, what .. ": and has the game's own there") end
+                    O.Give(plate)
+                end) end) end) end)
+            end)
+            plate:Hide()
+            wipe(ns.fallBack.down); wipe(AP.refused)
+        end)
+    end
 end)
 
 ns:Register("test", "click: nameplates, keep apart", function(t)

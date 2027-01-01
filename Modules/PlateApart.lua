@@ -12,6 +12,10 @@
 --   plate:SetHitTestPoints        where a click counts: the same, without your target's picture. In a fight the game takes it only in the
 --                                 moment a nameplate comes up, so it's said then
 --
+-- NOTHING IS MEASURED. Asking a nameplate for its hit test points (GetHitTestPoints) is refused as measuring is, and took all of Flow's
+-- nameplates down in 26.53.238. What it had is never read: the game says it again itself (UpdateHitTestArea). And all of this is an extra
+-- (O.EXTRAS, PlateOwn.lua): an error here switches off keeping apart, or the click's area, never the nameplates.
+--
 -- C_NamePlate.SetNamePlateSize isn't used: it's one size for every nameplate, the game's own too.
 --
 -- YOUR SETTING STAYS YOURS. Flow switches it only while its own nameplates are on, says so once in the chat, never in a fight, and keeps
@@ -46,7 +50,7 @@ local function bit1() local e = _G.Enum; e = e and e.NamePlateStackType; return 
 -- Pure: one bit of such a setting as the game writes it down: a first letter, then six bits a letter.
 function AP.Bit(raw, index)
     local c = type(raw) == "string" and raw:byte(2 + math.floor((index - 1) / 6)) or nil
-    if not c then return nil end
+    if not c then if type(raw) == "string" and raw ~= "" then return false end return nil end       -- (bits that are all off at the end aren't written: "\2" alone is none of them)
     return math.floor(c / 2 ^ ((index - 1) % 6)) % 2 == 1
 end
 -- A setting as the game has it, or nil: none by that name. -> value, default, kept for the account, for the character, secure, read only
@@ -113,12 +117,14 @@ function AP.Plan(now, default, choice, on, was, live)
     if was and want == was.was then return want, nil, choice end
     return want, { was = now, set = want }, choice
 end
+-- Flow's nameplates are on, and this hasn't failed.
+local function on() return O.On() and not O.Down("room") end
 -- Does it again what has to be done now: after a login, a choice, Flow's nameplates on or off, a change in the game's options.
 -- live: as for AP.Plan. -> true: it waits for the end of this fight
 function AP.Again(live)
     local db, key = cfg(), note()
     if not ns.db then return end
-    local set, was, choice = AP.Plan(AP.Now(), AP.Default(), db.apart, O.On(), db[key], live)
+    local set, was, choice = AP.Plan(AP.Now(), AP.Default(), db.apart, on(), db[key], live)
     db.apart = choice
     if set == nil then
         db[key] = was
@@ -130,7 +136,7 @@ function AP.Again(live)
     return ns.AfterCombat("nameplates apart", function()
         local d = cfg()
         -- (Asked again: a fight may have gone by.)
-        local to, left = AP.Plan(AP.Now(), AP.Default(), d.apart, O.On(), d[key])
+        local to, left = AP.Plan(AP.Now(), AP.Default(), d.apart, on(), d[key])
         if to ~= nil then
             local before = d[key]
             d[key] = left
@@ -152,7 +158,7 @@ end
 function AP.On()
     local now = AP.Now()
     if now == nil then return false end
-    local to = AP.Plan(now, AP.Default(), cfg().apart, O.On(), cfg()[note()])
+    local to = AP.Plan(now, AP.Default(), cfg().apart, on(), cfg()[note()])
     if to ~= nil then return to end
     return now
 end
@@ -195,7 +201,7 @@ end
 local function free(box) return not (box.IsProtected and box:IsProtected() and ns.afterCombat.Locked()) end
 
 -- Is Flow to say how large they are? Only while they push each other away, and for those you fight.
-function AP.Kept(rec) return (rec.kind == "mob" or rec.kind == "foe") and AP.Now() == true and cfg().apart ~= false end
+function AP.Kept(rec) return (rec.kind == "mob" or rec.kind == "foe") and AP.Now() == true and cfg().apart ~= false and not O.Down("room") end
 
 -- Its room, said to the game once; then only its size changes, and only when what stands beside it does.
 function AP.Fit(rec)
@@ -211,19 +217,19 @@ function AP.Fit(rec)
     b:SetPoint("TOPLEFT", on, "TOP", -half - left, hung + up)
     b:SetPoint("BOTTOMRIGHT", on, "TOP", half + right, hung - down - AP.BETWEEN)
 end
--- Where a click on it counts. The game says this anew for each mob that gets the nameplate, just before Flow hears of it.
+-- Where a click on it counts. The game says this anew for each mob that gets the nameplate, just before Flow hears of it. (What it was is
+-- never asked: see the top.)
 function AP.Click(rec)
     local plate = rec.plate
     if not plate.SetHitTestPoints or AP.refused.click then return end
     if plate.CanChangeHitTestPoints and not plate:CanChangeHitTestPoints() then AP.stats.clickLate = AP.stats.clickLate + 1 return end
-    local was = not rec.clickWas and plate.GetHitTestPoints and plate:GetHitTestPoints() or rec.clickWas
     local up, down, left, right = room(rec, true)
     local half, on, hung = rec.f.wide / 2, rec.uf.HealthBarsContainer, rec.hung or 0
     if ask("click", plate.SetHitTestPoints, plate, {
         { point = "TOPLEFT", relativeTo = on, relativePoint = "TOP", offsetX = -half - left, offsetY = hung + up },
         { point = "BOTTOMRIGHT", relativeTo = on, relativePoint = "TOP", offsetX = half + right, offsetY = hung - down - AP.BETWEEN },
     }) then
-        rec.clickWas = was
+        rec.clicked = true
         AP.stats.clicks = AP.stats.clicks + 1
     end
 end
@@ -240,39 +246,41 @@ function AP.Hold(rec)
             if ask("room", plate.SetStackingBoundsFrame, plate, rec.box) then AP.stats.bounds = AP.stats.bounds + 1 else rec.roomy = nil end
         end
     end
-    AP.Click(rec)
+    O.Extra("click", AP.Click, rec)
 end
 -- As the game has it: the room is the nameplate's own again, and so is where a click counts (after the fight, if it's locked now).
-AP.owed = {}                    -- [plate] = { its frame then, what it was }: still to be given back
+AP.owed = {}                    -- [plate] = its frame then: still to be given back
 local function giveClicks()
-    for plate, d in pairs(AP.owed) do
-        if plate.UnitFrame ~= d[1] or not d[2][1] then AP.owed[plate] = nil               -- (the next mob has it: said anew by the game)
+    for plate, uf in pairs(AP.owed) do
+        if plate.UnitFrame ~= uf or not uf.UpdateHitTestArea then AP.owed[plate] = nil               -- (the next mob has it: said anew by the game)
         elseif not plate.CanChangeHitTestPoints or plate:CanChangeHitTestPoints() then
             AP.owed[plate] = nil
-            ask("click back", plate.SetHitTestPoints, plate, d[2])
+            ask("click back", uf.UpdateHitTestArea, uf, _G.NamePlateSetupOptions)        -- (the game's own way of saying it)
         end
     end
 end
 function AP.LetGo(rec)
-    local b, was = rec.box, rec.clickWas
-    rec.roomy, rec.clickWas = nil, nil
+    local b, clicked = rec.box, rec.clicked
+    rec.roomy, rec.clicked = nil, nil
     if b and b.on then
         if free(b) then b.on = nil; b:ClearAllPoints(); b:SetAllPoints(rec.plate)
         else AP.stats.locked = AP.stats.locked + 1 end
     end
-    if not was then return end
-    AP.owed[rec.plate] = { rec.wasUf or rec.uf, was }
+    if not clicked then return end
+    AP.owed[rec.plate] = rec.wasUf or rec.uf
     giveClicks()
     if next(AP.owed) then ns.AfterCombat("nameplates' clicks", giveClicks) end
 end
 -- Every nameplate on the screen, after anything of it changed.
-function AP.All() for _, rec in pairs(O._mine) do O.Run(rec, AP.Hold) end end
+function AP.All() for _, rec in pairs(O._mine) do O.Extra("room", AP.Hold, rec) end end
 
 S.OnChange(AP.All)
+-- The setting as it should be now, and never an error for whoever asks.
+function AP.Safely(live) ns.fallBack.Try(O.EXTRAS.room.key, AP.Again, live == true) end
 ns:On("PLAYER_ENTERING_WORLD", function(isLogin, isReload)
-    if isLogin or isReload then ns.startUp.Queue("nameplates apart", "see", function() AP.Again() end, 4) end
+    if isLogin or isReload then ns.startUp.Queue("nameplates apart", "see", AP.Safely, 4) end
 end)
-ns:On("CVAR_UPDATE", function(cvar) if (cvar == AP.CVAR or cvar == AP.OLD) and not AP.stand then AP.Again(true) end end)
+ns:On("CVAR_UPDATE", function(cvar) if (cvar == AP.CVAR or cvar == AP.OLD) and not AP.stand then AP.Safely(true) end end)
 ns:Register("testAside", "nameplates apart", {
     of = function() return AP end, keep = { "stand", "stats", "refused", "owed" },
     start = function(t) t.stand, t.refused, t.owed, t.stats = {}, {}, {}, { bounds = 0, clicks = 0, clickLate = 0, locked = 0, no = 0 } end,

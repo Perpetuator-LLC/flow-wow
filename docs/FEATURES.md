@@ -571,6 +571,7 @@ list to walk through.
 
 ## Fights, meters and nameplates
 
+- **26.53.249** An error in an extra of Flow's nameplates (keeping apart, the click, the line, the signs, a picture, casts) switches off that extra alone, and the nameplates stay (not checked in game yet). *By itself*
 - **26.53.247** Flow Buffs stands still: the longest at the fixed end, short ones come and go at the end that grows, or soonest first, or the game's order (not checked in game yet). *Right-click a buff: "Order"; or `/flow hud`, Buffs*
 - **26.53.247** Debuffs beside your buffs, at the right or the left, in a size and look of their own; they change sides at the edge of the screen (not checked in game yet). *Right-click a buff: "Debuffs", "Debuffs' size", "Debuffs' look"; or `/flow hud`, Buffs*
 - **26.53.243** A cast has a bar of its own on every nameplate, with the spell and its seconds in it, and that nameplate comes forward: your target on top, then whoever casts, then the one under your mouse. The name keeps its room before the numbers do (not checked in game yet). *By itself, with Flow's nameplates*

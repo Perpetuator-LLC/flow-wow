@@ -25,7 +25,7 @@ code of 26.53.160, and what came after it up to 26.53.169. The way back is one f
 
 | What | Where it stands |
 |---|---|
-| Nameplates | Mended in 26.53.160 in their own way (`O.Slip`, `O.Failed` in `Modules/PlateOwn.lua`): each plate by itself, all off after three slips in a minute. What they move of the game's (an enemy's buffs, and since 26.53.161 a stun or a sheep) is put back one by one. They don't say so in chat yet; `ns.fallBack.Tell` would |
+| Nameplates | Mended in 26.53.160 in their own way (`O.Slip`, `O.Failed` in `Modules/PlateOwn.lua`): each plate by itself, all off after three slips in a minute. What they move of the game's (an enemy's buffs, and since 26.53.161 a stun or a sheep) is put back one by one. They don't say so in chat yet; `ns.fallBack.Tell` would. Since 26.53.249 that's for the name and the health only: every other part is a `fallBack` of its own (`O.EXTRAS`) |
 | Unit frames (a branch of their own) | They hide the game's through `ns.fade` under the key `unitFrames`: a `fallBack` registration with `ns.fade.Give("unitFrames")` first is all they need |
 
 ## Nothing lost, or little: left as it is

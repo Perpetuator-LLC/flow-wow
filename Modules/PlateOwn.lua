@@ -197,6 +197,48 @@ local function show(part)
     if not ok then return tostring(err) end
     hid[part] = nil
 end
+-------------------------------------------------------------------------------
+-- THE EXTRAS (26.53.249). "An extra must never take the whole down": keeping apart did, in 26.53.238. Only the drawing itself, the name and
+-- the health, is what the game's nameplates come back for (O.Slip). Each of these fails alone: one error, and that one is off until a
+-- /reload, is on the problems list by its name and said once, and Flow's nameplates stay.
+--   off(rec)   takes away what there is of it      parts   what the game has in its place, which shows again
+-------------------------------------------------------------------------------
+O.EXTRAS = {
+    room = { name = "Keeping nameplates apart", off = function(rec) ns.plateApart.LetGo(rec) end, back = function() ns.plateApart.Again() end },
+    click = { name = "Clicking anywhere on a nameplate" },
+    front = { name = "Which nameplate lies on top", off = function(rec) ns.plateFront.Back(rec) end },
+    line = { name = "The line round nameplates", off = function(rec) rec.f.black:Hide() end },
+    picture = { name = "Your target's picture on its nameplate", off = function(rec) if rec.f.picture then rec.f.picture:Hide() end end },
+    signs = { name = "The signs beside nameplates", off = function(rec) rec.f.square:Hide() end, parts = { "LevelFrame", "PlayerLevelDiffFrame", "ClassificationFrame", "RaidTargetFrame" } },
+    cast = { name = "Casts on nameplates", off = function(rec) S.CastOver(rec.f) end, parts = { "CastBarsContainer" } },
+    heals = { name = "Healing on its way on nameplates", off = function(rec) S.Coming(rec.f) end },
+}
+local partOf = {}        -- [the game's part] = the extra that's in its place
+local function without(d)
+    for _, rec in pairs(mine) do
+        if d.off then ns.fallBack.Try(d.key, d.off, rec) end
+        for _, key in ipairs(d.parts or {}) do
+            for i = #rec.parts, 1, -1 do
+                if rec.parts[i] == rec.uf[key] then show(table.remove(rec.parts, i)) end
+            end
+        end
+    end
+end
+for what, d in pairs(O.EXTRAS) do
+    d.key = "nameplates, " .. what
+    for _, part in ipairs(d.parts or {}) do partOf[part] = what end
+    ns:Register("fallBack", d.key, {
+        name = d.name,
+        words = d.name .. " had an error, so that's off until a /reload" .. (d.parts and ", and the game's own shows" or "") .. ". Flow's nameplates stay.",
+        back = { { "what it did on each nameplate", function() without(d) end, fight = true }, d.back and { "the game's setting", d.back, fight = true } or nil },
+    })
+end
+function O.Down(what) return ns.fallBack.IsDown(O.EXTRAS[what].key) end
+-- -> did it run without an error, and what fn says
+function O.Extra(what, fn, ...) return ns.fallBack.Must(O.EXTRAS[what].key, fn, ...) end
+-- Put away: whether it's off or not, and an error is only noted.
+local function off(what, rec) ns.fallBack.Try(O.EXTRAS[what].key, O.EXTRAS[what].off, rec) end
+
 -- rec.uf, rec.parts: the frame, and what was touched of it. -> true, or false and why nothing was done
 function O.Clear(rec, uf)
     if type(uf) ~= "table" then return false, "it has no frame where Flow looks" end
@@ -215,7 +257,7 @@ function O.Clear(rec, uf)
     local dim = false
     local player = rec.kind == "foe" or rec.kind == "friend"
     for _, key in ipairs(O.PARTS) do
-        local part = uf[key]
+        local part = not (partOf[key] and O.Down(partOf[key])) and uf[key] or nil
         -- (Who carries the flag is told there, in a battleground: on a player it stays, and is put beyond the signs.)
         if O.May(part) and not (player and key == "ClassificationFrame") then
             if hid[part] then dim = true else hid[part] = tonumber(A.Safe(part:GetAlpha())) or 1 end
@@ -435,7 +477,7 @@ local function theirs(rec, on)
     rec.theirs = on
     rec.mark:SetAlpha(on and rec.markWas or 0)
 end
-local function square(rec)
+local function signs(rec)
     local s, st = rec.square, O.stats
     s.level, s.class = O.Kind(rec.unit)
     s.mine = A.Safe((LevelOf("player")))
@@ -461,6 +503,7 @@ local function square(rec)
     if hid then st.marksHidden = st.marksHidden + 1 end
     if left then st.marksLeft = st.marksLeft + 1 end
 end
+local function square(rec) O.Extra("signs", signs, rec) end
 -- Somebody took the flag, or lost it: whether the game shows its sign for that is known once it has heard the same.
 local function crests() each(function(rec) if rec.kind == "foe" or rec.kind == "friend" then square(rec) end end) end
 local function sorted(rec)
@@ -499,16 +542,16 @@ local function health(rec)
 end
 -- What's on its way to a friend: as the game's own nameplate of it has that.
 local function coming(rec)
-    if rec.f.ally and not rec.only then S.Coming(rec.f, (UnitHealthMax(rec.unit)), O.Incoming(rec.unit)) end
+    if rec.f.ally and not rec.only then O.Extra("heals", S.Coming, rec.f, (UnitHealthMax(rec.unit)), O.Incoming(rec.unit)) end
 end
 local function most(rec) rec.f.health:SetMinMaxValues(0, (UnitHealthMax(rec.unit))); health(rec); coming(rec) end
 local function target(rec)
     S.Target(rec.f, ns.rotation.Yes(UnitIsUnit(rec.unit, "target"), false))
-    ns.plateApart.Fit(rec)
-    ns.plateFront.Put(rec)
+    O.Extra("room", ns.plateApart.Fit, rec)
+    O.Extra("front", ns.plateFront.Put, rec)
 end
 
-local function cast(rec)
+local function casts(rec)
     if rec.only then return end                             -- (the game shows none there either)
     if not S.CastNow(rec.f, rec.cast, rec.unit) then return end
     local st = O.stats
@@ -518,6 +561,8 @@ local function cast(rec)
         if rec.cast.noSecs then st.noSecs = st.noSecs + 1 end
     end
 end
+
+local function cast(rec) O.Extra("cast", casts, rec) end
 
 -------------------------------------------------------------------------------
 -- Taking one, giving it back
@@ -536,12 +581,12 @@ local ALL = { PLAYER_TARGET_CHANGED = target, UPDATE_MOUSEOVER_UNIT = false, RAI
 -- Flow's own drawing put away, a step at a time: one that fails doesn't keep the others from being done.
 local PUT_AWAY = {
     function(rec) rec.ev:UnregisterAllEvents() end,
-    function(rec) ns.plateApart.LetGo(rec) end,
-    function(rec) ns.plateFront.Back(rec) end,
-    function(rec) S.CastOver(rec.f) end,
+    function(rec) off("room", rec) end,
+    function(rec) off("front", rec) end,
+    function(rec) off("cast", rec) end,
     function(rec) S.Threat(rec.f, nil) end,
     function(rec) S.Combo(rec.f, nil) end,
-    function(rec) S.Coming(rec.f) end,
+    function(rec) off("heals", rec) end,
     function(rec) rec.f.unit = nil; S.Marks(rec.f, nil, nil) end,
     function(rec) if rec.f.picture then S.Picture(rec.f) end end,
     function(rec) rec.f:Hide() end,
@@ -600,7 +645,7 @@ function O.Failed(err)
     wipe(by)
     for part in pairs(hid) do show(part) end         -- (whatever is still see-through, whosever it was)
     ns:Log("plates", "Flow's own nameplates are off until a reload: " .. O.broken)
-    ns.fallBack.Try("nameplates apart", ns.plateApart.Again)      -- (the game's setting for keeping them apart, as it was)
+    ns.plateApart.Safely()      -- (the game's setting for keeping them apart, as it was)
 end
 
 local function heard(rec, event)
@@ -624,11 +669,11 @@ end
 local function record(plate)
     local rec = kept[plate]
     if rec then return rec end
-    rec = { plate = plate, f = S.New(plate, 6), ev = CreateFrame("Frame") }
+    rec = { plate = plate, f = S.New(plate, 6, { extra = O.Extra }), ev = CreateFrame("Frame") }
     if rec.f.bar.SetIgnoreParentAlpha then rec.f.bar:SetIgnoreParentAlpha(true) end     -- (its layers would show through each other: B.Alpha)
     rec.cast, rec.square = S.NewCast(function() return rec.unit end), {}
     rec.f.hung = function() if mine[plate] == rec then hang(rec) end end
-    rec.f.front = function() if mine[plate] == rec then ns.plateFront.Put(rec) end end
+    rec.f.front = function() if mine[plate] == rec then O.Extra("front", ns.plateFront.Put, rec) end end
     rec.f.tell = function() if mine[plate] == rec then O.Tell(rec, GetTime()) end end
     rec.ev:SetScript("OnEvent", function(_, event) run(rec, heard, event) end)
     rec.f:Hide()
@@ -653,6 +698,7 @@ local function draw(rec, uf)
     local f = rec.f
     f.wide = wide()
     rec.only = kind == "friend" and O.Setting(O.NAME_ONLY) == "1"
+    f.square:SetShown(not O.Down("signs"))
     S.Who(f, kind, rec.only)
     S.Place(f)
     hang(rec)
@@ -668,7 +714,7 @@ local function draw(rec, uf)
     f:Show()
     if O.CastNow(unit) then cast(rec) end
     O.Told(plate, unit)
-    ns.plateApart.Hold(rec)                              -- (last: it goes by what stands beside the bars)
+    O.Extra("room", ns.plateApart.Hold, rec)                              -- (last: it goes by what stands beside the bars)
 end
 -- Draws this unit's plate, or leaves it to the game. Again for one that's drawn: is it still one of Flow's, and its colour.
 -- (It may be somebody else now: no mob, whose colour is all there is to it.)
@@ -754,7 +800,7 @@ function O.Set(on)
     ns.db.plateOwn.on = on and true or false
     if on then O.broken, O.slipAt = nil, {} end
     O.All()
-    ns.plateApart.Again()
+    ns.plateApart.Safely()
     for _, fn in ipairs(S.heard) do fn() end
 end
 -- key: one of O.WHOSE's.

@@ -381,7 +381,7 @@ function S.New(parent, up, opts)
     if not opts.power then f.cast.ground = ground; ground:SetColorTexture(1, 1, 1, 1) end     -- (a dark shade of the cast's own colour)
     f.cast:Hide()
     f.has, f.lay, f.wide, f.what = {}, { edge = 0 }, S.WIDTH, ""
-    f.casts = false
+    f.casts, f.extra = false, opts.extra or false
     f.reach, f.room, f.low, f.framed, f.size, f.sized, f.words, f.all, f.notchAt, f.own = 0, 0, false, false, false, false, false, false, false, false
     f.font, f.worded, f.barred = S.FONT, false, false
     f.past = 0
@@ -601,9 +601,13 @@ local function placeLeft(f)
     end
 end
 function edges(f) placeLeft(f); placeRight(f) end
+-- (26.53.249) One thing a nameplate can do without: an error in it switches off that alone (f.extra, O.Extra). -> ok, and what fn says
+local function extra(f, what, fn, ...)
+    if f.extra then return f.extra(what, fn, ...) end
+    return true, fn(...)
+end
 -- What stands at both sides, put again. -> false: a mark Flow can't draw
-local function putSigns(f)
-    if f.layout then return f.layout.Signs(f) end
+local function signs(f)
     local s = f.put or {}
     f.put = s
     local p = f.picture
@@ -618,6 +622,12 @@ local function putSigns(f)
     local drew = Q.Put(f.square, s)
     placeLeft(f); placeRight(f)
     return drew
+end
+
+local function putSigns(f)
+    if f.layout then return f.layout.Signs(f) end
+    local ok, drew = extra(f, "signs", signs, f)
+    return ok and drew
 end
 
 -- Every line in its place (after a change of size, scale, or of what shows).
@@ -657,17 +667,17 @@ function S.Place(f)
         else line(f, L.comboY, L.combo, d) end
     end
     -- (Behind all of them: what shows of it is only what's between.)
-    BP.Behind(f.black, f, f.has.casting and L.castY or 0, L.bars, bare and "clear" or between, L.edge)
+    extra(f, "line", BP.Behind, f.black, f, f.has.casting and L.castY or 0, L.bars, bare and "clear" or between, L.edge)
     if f.coming then f.coming:SetWidth(f.wide); f.shield:SetWidth(f.wide) end
     if f.notchAt then BP.Notch(f.notch, f.health, f.notchAt, f.wide, L.health, k) end
     local q = f.square
     -- (The signs at the right are in line with the name, over the share of threat; with words in the bars, where that's in its own, in line
     -- with the health bar.)
-    local again = Q.Set(q, L.side, S.Has(f, "level"), f.low, big and L.foot - L.health / 2 or nil)
-    if f.picture then Q.PictureSize(f.picture, L.side, k) end
+    local _, again = extra(f, "signs", Q.Set, q, L.side, S.Has(f, "level"), f.low, big and L.foot - L.health / 2 or nil)
+    if f.picture then extra(f, "picture", Q.PictureSize, f.picture, L.side, k) end
     if again or f.placedAt ~= L.foot then
         f.placedAt = L.foot
-        hangSigns(f)
+        extra(f, "signs", hangSigns, f)
         putSigns(f)
     end
     placeWords(f)
@@ -705,7 +715,7 @@ function S.Who(f, who, only)
     f.bare = false
     if f.ally then S.Notch(f, false) end
     S.Tint(f, nil)
-    S.Coming(f)
+    extra(f, "heals", S.Coming, f)
     S.Place(f)
 end
 -- Its name alone, as long as it doesn't cast. -> true: it wasn't so before
@@ -776,7 +786,7 @@ function S.PictureOf(f)
     if f.layout then return f.pic or "none", f.unit or nil end
     return S.Has(f, "picture"), f.target and f.unit or nil
 end
-function S.Picture(f)
+local function picture(f)
     local kind, unit = S.PictureOf(f)
     if not f.picture then
         if kind == "none" or not unit then return end
@@ -786,6 +796,7 @@ function S.Picture(f)
     Q.Picture(f.picture, kind, unit)
     putSigns(f)
 end
+function S.Picture(f) extra(f, "picture", picture, f) end
 function nameColor(f)
     local c, t = (f.target or f.bright) and 1 or 0.8, f.tint
     if f.all and not f.has.bare then f.name:SetTextColor(1, 1, 1)           -- (in the bar, which has the colour)

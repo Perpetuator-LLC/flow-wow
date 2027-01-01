@@ -61,6 +61,6 @@ end
 ns:On("UPDATE_MOUSEOVER_UNIT", function()
     if next(O._mine) == nil then return end
     local plate = O.PlateOf("mouseover")
-    FR.Mouse(plate and O._mine[plate] or nil)
+    O.Extra("front", FR.Mouse, plate and O._mine[plate] or nil)
 end)
 ns:Register("testAside", "nameplates in front", { of = function() return FR end, keep = { "over", "turn" }, start = function(t) t.over, t.turn = nil, 0 end })

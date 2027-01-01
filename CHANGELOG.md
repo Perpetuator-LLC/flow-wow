@@ -1,5 +1,10 @@
 # Changelog
 
+## 26.53.249
+
+- **Flow's nameplates are back.** Since 26.53.238 they gave way to the game's after the third enemy. The cause: to let a click count on all of a nameplate, Flow asked the game where clicks counted before, and on a nameplate the game refuses that question. It's never asked now. Not checked in game yet.
+- **Nothing extra can take the nameplates down any more.** Keeping them apart, where a click counts, which one lies on top, the line round them, your target's picture, the signs, casts and healing on its way each fail alone: that one is off until a `/reload`, the chat says so once, and where the game has its own for it, that shows. Only an error in the name or the health itself still brings the game's nameplates back.
+
 ## 26.53.248
 
 Not checked in game yet:

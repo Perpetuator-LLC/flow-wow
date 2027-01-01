@@ -27,7 +27,8 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.248; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.249; unchecked)
+- [ ] (26.53.249) Fight five enemies or more, one after another and two at once. **See:** Flow's nameplates on every one of them, to the last. `/reload`, "--- nameplates" in the diagnostics: "on", slips 0, "room said" and "clicks said" both above 0, nothing "refused". "fallen back to the game" names no nameplate extra. **(unchecked)**
 - [ ] (26.53.248) `/flow hud`, Cooldowns, "Move them": drag the row from the left half of your screen to the right half. **See:** "By its place (right)" becomes "By its place (left)" as it crosses, with Grow on By its place and with Up chosen too. Then Buffs, from the top half to the bottom half: "(down)" becomes "(up)". Right-click each bar. **See:** the same word in its menu.
 - [ ] (26.53.247) With Flow Buffs on, long buffs on you, cast a heal over time on yourself a few times. **See:** it fades in at the end that grows (the top, in a list growing up) and goes again, and no other row moves; cast again before it ends, it keeps its place. The same in a fight. **(unchecked)**
 - [ ] (26.53.247) Right-click a buff, Debuffs, "At the right", and get a few debuffs. **See:** bigger icons beside your buffs, level with the end that's fixed, the time under each and none reaching into the next; your buffs come and go without moving them. Get one in a fight: same place, size and look, and no "blocked" message. **(unchecked)**
