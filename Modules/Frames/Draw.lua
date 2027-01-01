@@ -1,0 +1,223 @@
+-------------------------------------------------------------------------------
+-- Flow - Frames/Draw.lua
+-- (Flow Unit Frames, stage a) The full look of a unit frame: "you're making my unit frames look just like nameplates. That's not
+-- the mission at all." High bars, the level and name over them, the amount and the share of health in them, power under it, a
+-- cast bar, and a round picture at one side that carries the game's own elite dragon.
+--
+-- It is a nameplate's drawing (PlateSlim.lua S.New) with a layout of its own (f.layout): health, cast, numbers, level, raid mark and
+-- picture are one code for both, and only where they stand differs. So FD says where, and S and Q draw.
+--
+--   FD.Lay(spec, k, out)   pure: where everything stands. spec: Frames/Choices.lua's C.Spec(kind)
+--   FD.Use(f, spec)        this drawing looks like that now; nil: like a nameplate (slim)
+-- Nothing here is secure, and nothing secure hangs on it: it may all change in a fight.
+-------------------------------------------------------------------------------
+
+local _, ns = ...
+local S, Q = ns.plateSlim, ns.plateSquare
+local FD = {}
+ns.frameDraw = FD
+
+FD.NAME = 13             -- the line of the name over the bars
+FD.APART = 4             -- between the picture and the bars
+FD.INSET = 4             -- a word in a bar, from its end
+FD.SIGNS = 20            -- the signs' size, as Q.Plan counts: about 13 high
+FD.POWER, FD.CAST = 0.4, 0.55      -- how high power and the cast bar are, of health
+FD.CAST_LEAST = 11       -- a cast bar has words in it
+FD.SPEC = { look = "full", width = 180, high = 20, picture = "none", side = "left", words = "above", power = true, cast = false }
+
+-- Pure: the letters for a bar this high.
+function FD.Letters(high) return math.max(8, math.min(14, math.floor(high * 0.55 + 0.5))) end
+
+-- Pure. k: how many pixels one unit is; between: the gap's key. All from the frame's top left corner, down and right.
+-- -> { x, w (the bars'), healthY, health, powerY, power (false: none), castY, cast, nameY (false: in the bar), high (all of it, without
+--      the cast), room (the cast bar's, under it), side (the picture's size), pictureX }
+function FD.Lay(spec, k, between, out)
+    out = out or {}
+    local one = S.Px(1, k)
+    local gap = between == "none" and 0 or one
+    local above = spec.words == "above"
+    local y = above and S.Px(FD.NAME, k) + one or 0
+    out.nameY = above and 0 or false
+    out.healthY, out.health = y, S.Px(spec.high, k)
+    y = y + out.health
+    out.power = spec.power and S.Px(math.max(3, spec.high * FD.POWER), k) or false
+    if out.power then out.powerY = y + gap; y = out.powerY + out.power end
+    out.high = y
+    out.cast = S.Px(math.max(FD.CAST_LEAST, spec.high * FD.CAST), k)
+    out.castY = y + gap
+    out.room = spec.cast and gap + out.cast or 0
+    out.gap, out.width = gap, spec.width
+    -- (A picture is as high as the frame, and never takes the half of a narrow one.)
+    out.side = math.min(y, spec.width * 0.4)
+    local has = spec.picture ~= "none"
+    local taken = has and out.side + FD.APART or 0
+    out.right = spec.side == "right"
+    out.x, out.w = out.right and 0 or taken, spec.width - taken
+    out.pictureX = out.right and spec.width - out.side or 0
+    out.pictureY = (y - out.side) / 2
+    return out
+end
+
+-- Pure: which numbers stand where. numbers: the choice; state: "Dead" and the like, said instead; above: the name has its own line;
+-- power: there's a power bar. -> S.Health's word ("health", "percent", "ends", ""), and where the amount goes ("left", "right", "power")
+function FD.Says(numbers, state, above, power)
+    if state then return "health", above and "left" or "right" end
+    if numbers == "none" then return "" end
+    if numbers == "percent" then return "percent" end
+    if numbers == "current" then return "health", above and "left" or "right" end
+    if above then return "ends", "left" end
+    if power then return "ends", "power" end
+    return "percent"
+end
+
+local OWN = {}
+FD.OWN = OWN
+local function line(f, region, x, y, w, h)
+    region:ClearAllPoints()
+    region:SetPoint("TOPLEFT", f, "TOPLEFT", x, -y)
+    region:SetSize(w, h)
+end
+local function word(t, size, justify, high)
+    ns.style.Letters(t, size)
+    t:SetJustifyH(justify)
+    t:SetHeight(high)
+    t:ClearAllPoints()
+end
+
+function OWN.Place(f, k)
+    local spec = f.spec or FD.SPEC
+    local L = FD.Lay(spec, k, S.Gap(), f.lay)
+    f.words, f.split, f.dressed = true, false, true               -- (the cast's words stand in its bar: white)
+    f.wide = L.w
+    f:SetSize(L.width, L.high)
+    line(f, f.health, L.x, L.healthY, L.w, L.health)
+    line(f, f.cast, L.x, L.castY, L.w, L.cast)
+    if f.power then
+        f.power:SetShown(L.power and true or false)
+        if L.power then line(f, f.power, L.x, L.powerY, L.w, L.power) end
+    end
+    local black = S.Gap() == "black"
+    f.black:SetShown(black)
+    if black then line(f, f.black, L.x, L.healthY, L.w, (f.has.casting and L.castY + L.cast or L.high) - L.healthY) end
+    if f.notchAt then ns.barParts.Notch(f.notch, f.health, f.notchAt, L.w, L.health, k) end
+    Q.Set(f.square, FD.SIGNS, "name", false)
+    OWN.Words(f)                                  -- (and the signs with them)
+end
+
+-- The signs and the level, wherever Q has put them: in the name's line.
+local function signs(f)
+    local L, q = f.lay, f.square
+    local top, high = L.nameY or L.healthY, L.nameY and FD.NAME or L.health
+    local mid = -(top + high / 2)
+    local x = L.x + (L.nameY and 0 or FD.INSET)
+    for _, region in ipairs({ q.level, q.skull }) do
+        region:ClearAllPoints()
+        region:SetPoint("LEFT", f, "TOPLEFT", x, mid)
+    end
+    -- At the other end of the name's line; with the name in the bar, on the bar's upper edge, clear of the numbers.
+    local from = L.nameY and L.x + L.w or L.x + L.w * 0.5 + 8
+    if not L.nameY then mid = -L.healthY end
+    local taken = 0
+    local function put(region, wide)
+        region:ClearAllPoints()
+        region:SetPoint("RIGHT", f, "TOPLEFT", from - taken, mid)
+        return wide
+    end
+    if q.has.mark then
+        local wide = q.plan.mark.size
+        put(q.mark, wide); put(q.cell, wide)
+        taken = wide + 2
+    end
+    if q.has.sign then
+        put(q.sign.pic); put(q.sign.word)
+        taken = taken + q.plan.sign.size + 2
+    end
+    f.taken = taken
+end
+
+function OWN.Words(f)
+    local spec, L, q = f.spec or FD.SPEC, f.lay, f.square
+    local above, size = L.nameY ~= false, FD.Letters(L.health)
+    local casting = f.has.casting or false
+    local what, at = FD.Says(f.numbers and f.numbers(f) or spec.numbers, f.state, above, L.power)
+    f.what, f.told = what, nil
+    local amount, percent = f.nums.health, f.nums.percent
+    amount:SetShown(what == "health" or what == "ends")
+    percent:SetShown(what == "percent" or what == "ends")
+    f.share:SetShown(false)
+    f.name:SetShown(true)
+    f.spell:SetShown(casting); f.right:SetShown(casting)
+    percent:SetTextColor(1, 1, 1)
+    local half = L.w - 2 * FD.INSET
+    -- The health's numbers.
+    local low = at == "power" and L.power
+    word(amount, low and math.max(7, math.min(size, math.floor(L.power + 0.5))) or size, at == "left" and "LEFT" or "RIGHT", low or L.health)
+    if at == "left" then amount:SetPoint("LEFT", f.health, "LEFT", FD.INSET, 0) else amount:SetPoint("RIGHT", low and f.power or f.health, "RIGHT", -FD.INSET, 0) end
+    amount:SetWidth(half)
+    word(percent, size, "RIGHT", L.health)
+    percent:SetPoint("RIGHT", f.health, "RIGHT", -FD.INSET, 0)
+    percent:SetWidth(half)
+    -- The cast's.
+    local letters = FD.Letters(L.cast + 3)
+    local secs = math.ceil(letters * 2.4)
+    word(f.spell, letters, "LEFT", L.cast)
+    f.spell:SetPoint("LEFT", f.cast, "LEFT", FD.INSET, 0)
+    f.spell:SetWidth(math.max(20, half - secs - 2))
+    word(f.right, letters, "RIGHT", L.cast)
+    f.right:SetPoint("RIGHT", f.cast, "RIGHT", -FD.INSET, 0)
+    f.right:SetWidth(secs)
+    -- The level, then the name in what's left of its line.
+    local named = above and 11 or size
+    if (q.text or "") ~= "" and q.text ~= "skull" then ns.style.Letters(q.level, named) end
+    signs(f)
+    local lead = (q.text or "") == "" and 0 or (q.text == "skull" and 11 or Q.Wide(q.text, named)) + 3
+    local x = L.x + (above and 0 or FD.INSET) + lead
+    local room
+    if above then room = L.w - lead - f.taken
+    else
+        -- (In the bar: what its numbers don't take.)
+        local number = what == "" and 0 or (what == "health" and math.ceil(size * 2.6) or math.ceil(size * 2.5))
+        room = half - lead - number - 2
+    end
+    word(f.name, named, "LEFT", above and FD.NAME or L.health)
+    f.name:SetPoint("LEFT", f, "TOPLEFT", x, -((L.nameY or L.healthY) + (above and FD.NAME or L.health) / 2))
+    f.name:SetWidth(math.max(16, room))
+end
+
+-- Its level, kind, raid mark and picture. -> false: a mark Flow can't draw
+function OWN.Signs(f)
+    local s, L, p = f.put, f.lay, f.picture
+    if p and p.shows then
+        Q.PictureSize(p, L.side)
+        p:ClearAllPoints()
+        p:SetPoint("TOPLEFT", f, "TOPLEFT", L.pictureX, -L.pictureY)
+    end
+    if not s then return true end
+    f.framed = p and p.shows and Q.Ring(p, s.class, L.right) or false
+    -- (Its own places for all of it, so Q.Put isn't told of the picture; only of its thin ring, for the level's colour.)
+    s.framed, s.todo, s.now = f.framed or nil, nil, nil
+    s.picture, s.over, s.edge = nil, nil, p and p.shows and p.edge or nil
+    Q.Set(f.square, FD.SIGNS, "name", false)
+    local drew = Q.Put(f.square, s)
+    OWN.Words(f)
+    return drew
+end
+
+-- f: a drawing made by S.New with { power = true }. Out of a fight or in one.
+function FD.Use(f, spec)
+    local full = spec and spec.look == "full" or false
+    local other = (f.layout ~= false) ~= full
+    f.spec, f.layout = spec, full and OWN or false
+    f.pic = spec and spec.picture or "none"
+    if other then
+        f.dressed, f.placedAt, f.square.sig = false, nil, nil
+        if f.power then f.power:Show() end
+        if not full and f.picture then Q.Picture(f.picture, nil) end
+        f.framed = false
+        f.square:ClearAllPoints()
+        f.square:SetPoint("CENTER", f, "TOPLEFT", 0, 0)
+    end
+end
+-- How high the cast bar under it reaches, that other things keep clear of it. (A slim one's is over its bars.)
+function FD.Under(f) return f.layout and f.lay.room or 0 end
+function FD.Over(f) return not f.layout and f.spec and f.spec.cast and -f.lay.castY or 0 end

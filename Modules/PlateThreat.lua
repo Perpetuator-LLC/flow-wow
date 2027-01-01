@@ -724,7 +724,7 @@ ns.commands.threat = function(arg)
     local solo = arg:match("^solo%s+(o[nf]f?)$")
     if solo == "on" or solo == "off" then P.SetAlways(solo == "on") end
     if arg == "badge" or arg == "bar" then P.SetBadge(arg == "badge") end
-    if arg == "config" or arg == "sample" then P.sample.Toggle() return end   -- (sample: its name until 26.53.163)
+    if arg == "config" or arg == "sample" then P.sample.Toggle("plates") return end   -- (sample: its name until 26.53.163)
     for i, l in ipairs(P.Lines()) do if i == 1 then ns:Print(l) else print(l) end end
     print("  /flow threat on|off   /flow threat config (see each bar, and choose)   /flow threat bar|badge   /flow threat solo on|off (on your own too: " .. (P.Always() and "on" or "off") .. ")")
 end

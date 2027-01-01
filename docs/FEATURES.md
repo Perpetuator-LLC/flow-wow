@@ -543,6 +543,8 @@ list to walk through.
 
 ## Fights, meters and nameplates
 
+- **26.53.174** Flow Unit Frames as full unit frames, for your focus and its target too: higher bars, a round picture, a cast bar, and two areas for buffs and debuffs on each (not checked in game yet). *`/flow frames`, Unit frames: pick one at the top*
+- **26.53.174** One style for nameplates and unit frames: letters, health by class or green, amounts as 1.24K/2.01K or 1.24K, the gap and the bars' look (not checked in game yet). *`/flow frames`, Unit frames, All*
 - **26.53.165** A small badge on your target's picture: its raid mark, or Flow's (o) for the step you're on; the moving picture is round too, in the same ring or dragon (not checked in game yet). *`/flow frames`, Picture: Still or Moving*
 - **26.53.164** The thin ring round your target's picture has the colour of its level: how hard it is for you (not checked in game yet). *`/flow frames`, Picture: Still*
 - **26.53.161** Flow's nameplates say who it is at the left (level, dragon or star, raid mark, or your target's picture with the level in a round bubble) and what your quests want of it at the right (not checked in game yet). *`/flow frames`, Picture*
@@ -744,7 +746,7 @@ Every Flow window, with the quickest way to open it.
 | Flow Setup | `/flow setup` | 0.18.0 |
 | Flow Edit Mode | `/flow edit` | 0.35.714 |
 | Flow Top Bar | on screen, once ticked in Flow Settings; `/flow infobar on` | 0.35.979 |
-| Flow Unit Frames | the window with samples and choices, the nameplates' too: `/flow frames` (also `/flow threat config`, Flow Edit Mode); the frames themselves on screen once ticked there or in Flow Settings, or `/flow frames on` | 0.35.980 |
+| Flow Unit Frames | the window, a page for the nameplates and one for the frames: `/flow frames` (also `/flow threat config`, Flow Edit Mode); the frames themselves on screen once ticked there or in Flow Settings, or `/flow frames on` | 0.35.980 |
 | Flow Buffs | on screen under your player frame, once ticked in Flow Settings; `/flow buffs on`; right-click a buff for its options (26.52.2) | 0.35.974 |
 | Flow Cooldowns | on screen, on unless turned off in Flow Settings, Easy keys ("Cooldowns in a row" until 0.35.996); `/flow cooldowns` says what it watches; right-click an icon for its options (26.52.75) | 0.35.847 |
 | Flow Chat | `/si` | 0.35.82 |

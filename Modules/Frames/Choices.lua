@@ -1,0 +1,203 @@
+-------------------------------------------------------------------------------
+-- Flow - Frames/Choices.lua
+-- (Flow Unit Frames, stage a) Every choice there is for a unit frame, its first value for each kind of frame, and the ones you
+-- made. What all frames share (the bars' picture, letters, gap, colours) is ns.style's (UI/Style.lua), not here.
+--
+--   ns.frameChoices.KINDS             the frames: { key, label, tab, units, off (not on at first) }
+--   ns.frameChoices.FIELDS            the choices: { key, label, options = { { key, words, tip }, ... } or fn(kind), more, only, tip }
+--   C.Get(kind, field) -> its value: yours, else the first one for that kind, else the first one for all
+--   C.Set(kind, field, value)         a value that is the first one is saved as none
+--   C.Spec(kind) -> all of them in one table, for whoever draws (made again after a change)
+--   C.Reset(kind)
+--   C.OnChange(fn(kind))
+--
+-- more: behind "More" on the page (few choices in sight). only = { kind = true }: this one is for those kinds only.
+-- Saved for each character: ns.db.screen.unitFrameLook[kind][field].
+-------------------------------------------------------------------------------
+
+local _, ns = ...
+local C = {}
+ns.frameChoices = C
+
+C.KINDS = {
+    { key = "player", label = "You", tab = "You", units = { "player" } },
+    { key = "target", label = "Your target", tab = "Target", units = { "target" } },
+    { key = "targettarget", label = "Target's target", tab = "Its target", units = { "targettarget" } },
+    { key = "focus", label = "Your focus", tab = "Focus", units = { "focus" } },
+    { key = "focustarget", label = "Focus's target", tab = "Focus's target", units = { "focustarget" }, off = true },
+    { key = "pet", label = "Your pet", tab = "Pet", units = { "pet" } },
+    { key = "party", label = "Your party", tab = "Party", units = { "party1", "party2", "party3", "party4" } },
+}
+local byKey, ofUnit = {}, {}
+for _, k in ipairs(C.KINDS) do
+    byKey[k.key] = k
+    for _, u in ipairs(k.units) do ofUnit[u] = k.key end
+end
+function C.Kind(key) return byKey[key] end
+-- "party3" -> "party"; one Flow has no frame for is its own.
+function C.KindOf(unit) return ofUnit[unit] or unit end
+
+-------------------------------------------------------------------------------
+-- The choices
+-------------------------------------------------------------------------------
+local function numbers(list)
+    local out = {}
+    for i, n in ipairs(list) do out[i] = { n, tostring(n) } end
+    return out
+end
+C.ON = { { true, "On" }, { false, "Off" } }
+C.WHERE = {
+    { "off", "Off", "None on this frame." },
+    { "top", "Above", "Over the frame, the next ones upward." },
+    { "bottom", "Below", "Under the frame, clear of its cast bar." },
+    { "left", "Left", "Beside the frame, at its left." },
+    { "right", "Right", "Beside the frame, at its right." },
+}
+C.SIZES = { { 16, "Small" }, { 22, "Medium" }, { 30, "Big" }, { 40, "Huge" } }
+C.COUNTS = numbers({ 4, 8, 12, 16 })
+C.FIELDS = {
+    { key = "look", label = "Look", options = {
+        { "full", "Full", "High bars with the words in and over them, and a round picture." },
+        { "slim", "Slim", "Thin lines, drawn as Flow's nameplates are." } } },
+    { key = "width", label = "Width", full = true, options = numbers({ 90, 120, 150, 180, 210, 240 }) },
+    { key = "high", label = "Height", full = true, tip = "How high its health is.", options = numbers({ 12, 16, 20, 26, 32 }) },
+    { key = "picture", label = "Picture", full = true, options = {
+        { "none", "None", "No picture." },
+        { "still", "Still", "Round, in the game's own dragon frame for an elite, gold, or a rare one, silver." },
+        { "moving", "Moving", "The person itself, moving. It can't be cut round. In dungeons the game may keep it from add-ons: then it's the still one." } } },
+    { key = "words", label = "Name", full = true, options = {
+        { "above", "Over the bars", "The level and the name have a line of their own." },
+        { "in", "In the bar", "In the health bar, and the numbers at its end." } } },
+    { key = "debuffs", label = "Debuffs", options = C.WHERE },
+    { key = "debuffSize", label = "Their size", area = "debuffs", options = C.SIZES },
+    { key = "buffs", label = "Buffs", options = C.WHERE },
+    { key = "buffSize", label = "Their size", area = "buffs", options = C.SIZES },
+
+    { key = "numbers", label = "Health", more = true, options = {
+        { "both", "1.24K/2.01K, 62%", "The amount and the share. A small frame has room for the share only." },
+        { "percent", "62%" }, { "current", "1.24K" }, { "none", "None" } } },
+    { key = "side", label = "Picture at", full = true, more = true, options = { { "left", "Left" }, { "right", "Right" } } },
+    { key = "power", label = "Power", full = true, more = true, tip = "Mana, rage or energy.", options = C.ON },
+    { key = "cast", label = "Cast bar", more = true, only = { player = true, target = true, focus = true }, options = C.ON },
+    { key = "range", label = "Fade far away", more = true, only = { party = true }, tip = "Fainter while your spells don't reach them.", options = C.ON },
+    { key = "debuffWhich", label = "Debuffs", area = "debuffs", more = true, options = {
+        { "all", "All" }, { "mine", "Mine", "Only the ones from you or your pet." },
+        { "remove", "I can remove", "Only the kinds your own spells take off: curses, poisons, diseases or magic." } } },
+    { key = "debuffCount", label = "At most", area = "debuffs", more = true, options = C.COUNTS },
+    { key = "buffWhich", label = "Buffs", area = "buffs", more = true, options = { { "all", "All" }, { "mine", "Mine", "Only the ones from you or your pet." } } },
+    { key = "buffCount", label = "At most", area = "buffs", more = true, options = C.COUNTS },
+}
+local fields = {}
+for _, f in ipairs(C.FIELDS) do fields[f.key] = f end
+function C.Field(key) return fields[key] end
+
+-- What each has until you choose: for all, and for one kind over that. (You: Flow Buffs has your buffs; what hurts you is big.)
+C.FIRST = {
+    all = { look = "full", width = 180, high = 20, picture = "none", words = "above", side = "left", numbers = "both", power = true, cast = true, range = true,
+        debuffs = "off", debuffSize = 22, debuffWhich = "all", debuffCount = 8, buffs = "off", buffSize = 22, buffWhich = "all", buffCount = 8 },
+    player = { width = 210, high = 26, picture = "still", debuffs = "top", debuffSize = 30 },
+    target = { width = 210, high = 26, picture = "still", side = "right", debuffs = "top", debuffSize = 30, buffs = "bottom", buffCount = 16 },
+    focus = { width = 180, picture = "still", side = "right", debuffs = "top" },
+    targettarget = { width = 120, high = 16, words = "in", numbers = "percent" },
+    focustarget = { width = 120, high = 16, words = "in", numbers = "percent" },
+    pet = { width = 120, high = 16, words = "in", numbers = "percent" },
+    party = { width = 150, debuffs = "right", debuffWhich = "remove", debuffSize = 30, debuffCount = 4 },
+}
+
+-------------------------------------------------------------------------------
+-- Yours
+-------------------------------------------------------------------------------
+local function saved(make)
+    local d = ns.db and ns.db.screen
+    if not d then
+        if not (make and ns.db) then return nil end
+        d = {}
+        ns.db.screen = d
+    end
+    if type(d.unitFrameLook) ~= "table" then
+        if not make then return nil end
+        d.unitFrameLook = {}
+    end
+    return d.unitFrameLook
+end
+-- Pure: has a list of options this one?
+function C.Has(options, value)
+    for _, o in ipairs(options) do if o[1] == value then return true end end
+    return false
+end
+function C.First(kind, key)
+    local own = C.FIRST[kind] and C.FIRST[kind][key]
+    -- (The numbers had one choice for all frames until now: /flow frames text. It's still the first one of the large ones.)
+    if key == "numbers" and own == nil then
+        local all = ns.db and ns.db.screen and ns.db.screen.unitFrameText
+        if all and C.Has(fields.numbers.options, all) then return all end
+    end
+    if own == nil then own = C.FIRST.all[key] end
+    return own
+end
+function C.Get(kind, key)
+    local look = saved()
+    local own = look and look[kind] and look[kind][key]
+    if own ~= nil and C.Has(fields[key].options, own) then return own end
+    return C.First(kind, key)
+end
+-- Does this choice do anything for this kind, as it is now? (A slim one has no height of its own; no debuffs, no size of them.)
+function C.Used(kind, f)
+    if f.only and not f.only[kind] then return false end
+    if f.full and C.Get(kind, "look") ~= "full" then return false end
+    if f.key == "side" and C.Get(kind, "picture") == "none" then return false end
+    if f.area and C.Get(kind, f.area) == "off" then return false end
+    return true
+end
+local specs = {}
+function C.Spec(kind)
+    local s = specs[kind]
+    if not s then
+        s = { kind = kind }
+        for _, f in ipairs(C.FIELDS) do
+            if not (f.only and not f.only[kind]) then s[f.key] = C.Get(kind, f.key) else s[f.key] = false end
+        end
+        specs[kind] = s
+    end
+    return s
+end
+C.heard = {}
+function C.OnChange(fn) C.heard[#C.heard + 1] = fn end
+function C.Changed(kind)
+    wipe(specs)
+    for _, fn in ipairs(C.heard) do fn(kind) end
+end
+function C.Forget() wipe(specs) end          -- (the saved choices are others now: a login, a test)
+function C.Set(kind, key, value)
+    local f = fields[key]
+    if not (f and byKey[kind] and C.Has(f.options, value)) then return false end
+    local look = saved(true)
+    local own = look[kind] or {}
+    look[kind] = own
+    own[key] = nil
+    if C.First(kind, key) ~= value then own[key] = value end
+    if next(own) == nil then look[kind] = nil end
+    C.Changed(kind)
+    return true
+end
+function C.Reset(kind)
+    local look = saved()
+    if look then look[kind] = nil end
+    C.Changed(kind)
+end
+ns:PerCharacter("screen.unitFrameLook", { adopt = function(old) return old end })
+ns:OnLoad(function() C.Forget() end)
+-- (A self-test starts with none of yours.)
+ns:Register("testAside", "unit frame choices", {
+    take = function()
+        local d = ns.db.screen or {}
+        local that = { d, d.unitFrameLook }
+        d.unitFrameLook = nil
+        C.Forget()
+        return that
+    end,
+    back = function(that)
+        that[1].unitFrameLook = that[2]
+        C.Forget()
+    end,
+})

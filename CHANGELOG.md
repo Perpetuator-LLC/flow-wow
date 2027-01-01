@@ -1,5 +1,18 @@
 # Changelog
 
+## 26.53.174
+
+Not checked in game yet:
+
+- **Flow Unit Frames are real unit frames now, not nameplates.** Higher bars with the amount and percent in them, the level and name above, a power bar, a cast bar of its own, and a round picture that wears the game's dragon for an elite. Flat colours, no borders. The thin lines of before are still there: Look, Slim.
+- **Two more frames: your focus and your focus's target.** The focus frame comes with the others; its target is off until you tick it.
+- **Buffs and debuffs are two areas on each frame.** Each can be off, above, below, left or right, in four sizes, with as many as you like: all, only yours, or only what your class can remove. Yours starts with big debuffs above it and no buffs. The game fills them itself, so they keep working in a fight.
+- **A page for it all.** `/flow frames` has two pages, Nameplates and Unit frames. Pick a frame at the top, see it as it will be, change it below: a few choices in sight, the rest under More. "As it came" puts one frame back.
+- **All: one style for everything.** The bars' look, the gap, the letters (three to choose from), colours by class or green, and amounts as 1.24K/2.01K or 1.24K are chosen once, for nameplates and unit frames together.
+- **A party member out of range fades in a fight too,** where the game doesn't tell an add-on who is in range: Flow lets the game do the fading.
+- The frames stay off until you tick "Use these unit frames", and the game's own go only where Flow's stands in for it. Places you chose stay; each frame's size on the screen is new, so look at them once in Flow Edit Mode.
+- **For reports:** "unit frames" in the diagnostics says how long all the frames took to draw, whether the game fills the buffs and debuffs, and what it tells add-ons about them in a fight.
+
 ## 26.53.173
 
 Not checked in game yet:

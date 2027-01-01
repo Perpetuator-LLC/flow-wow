@@ -36,6 +36,7 @@ protected. They have their own rules: "Blocked actions" and "WoW: Forever quirks
 | A button on one of the game's windows | `ns:Register("gameButton", ...)` | `Modules/GameButtons.lua` |
 | A tick, or one of a few choices, with its words | `ns.ui.Check(parent, opts)`; a setting: `ns.settings:AddCheck` | `Modules/UI/Check.lua` |
 | A bar (health, a cast, time left) | `ns.ui.Bar(parent, { name, area })`: a status bar in the style the player picked. A plain texture whose length Flow sets: `ns.bars.Fill(texture, r, g, b, a)`. Never give either a picture of its own | `Modules/UI/Bar.lua` |
+| Letters on a bar, in the font the player picked | `ns.style.Letters(text, size)`; colours by class or green: `ns.style.Colour()` | `Modules/UI/Style.lua` |
 | A row of tabs with icons, one line tall, that always fits | `ns.ui.Tabs(parent, opts)` | `Modules/UI/Tabs.lua` |
 | The + or - of a heading that folds | `ns.ui.FoldSign(texture, folded)`: a picture, never a typed "+" or "-" before the words | `Modules/UI/Drawer.lua` |
 | A heading that opens like a drawer: a bar, and a light panel round what belongs to it | `ns.ui.Drawer(parent, { left, right, edge, faint })`, `d:Put(top, lid, bottom)`: see [below](#a-drawer-under-a-heading) | `Modules/UI/Drawer.lua` |

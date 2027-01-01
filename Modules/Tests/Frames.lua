@@ -1,0 +1,321 @@
+-- Self-tests for the look, the choices and the areas of Flow Unit Frames (Modules/Frames/, UI/Style.lua).
+-- Same harness as Modules/Tests.lua. Nothing here makes or changes a secure frame: the drawings stand on plain frames, UF.Apply is
+-- stood in for, and so is the game's aura container (AR.NewBox). Your choices are put aside for every test (testAside in Choices.lua).
+
+local _, ns = ...
+local with = ns.tests.With
+local C, FD, AR, S, Q, ST, PG = ns.frameChoices, ns.frameDraw, ns.auraArea, ns.plateSlim, ns.plateSquare, ns.style, ns.framePage
+
+local function quiet(fn) with(ns.unitFrames, "Apply", function() end, function() with(ns, "Print", function() end, fn) end) end
+-- One drawing of a kind on a plain frame, put away after.
+local function drawn(kind, fn)
+    local f = CreateFrame("Frame", nil, UIParent)
+    f:SetPoint("CENTER")
+    local p = ns.unitFrames.Draw(f, kind)
+    local ok, err = pcall(fn, p, f)
+    S.CastOver(p)
+    S.all[p] = nil
+    f:Hide()
+    if not ok then error(err, 0) end
+end
+
+ns:Register("test", "frames: a choice is yours, else the first one for that frame, else the one for all", function(t)
+    quiet(function()
+        t:ok(C.Get("player", "debuffs") == "top" and C.Get("player", "buffs") == "off" and C.Get("player", "debuffSize") == 30, "you, at first: debuffs big and above, no buffs")
+        t:eq(C.Get("pet", "look"), C.FIRST.all.look, "none of its own: the one for all")
+        t:ok(C.Set("player", "debuffSize", 40) and C.Get("player", "debuffSize") == 40 and C.Spec("player").debuffSize == 40, "chosen")
+        t:eq(C.Get("target", "debuffSize"), 30, "another frame keeps its own")
+        t:ok(not C.Set("player", "debuffSize", 41) and C.Get("player", "debuffSize") == 40, "one that isn't offered changes nothing")
+        t:ok(not C.Set("nobody", "width", 180) and not C.Set("player", "nothing", 1), "nor for a frame or a choice there isn't")
+        ns.db.screen.unitFrameLook.player.width = "damaged"
+        C.Forget()
+        t:eq(C.Get("player", "width"), C.FIRST.player.width, "a damaged one is as none")
+        C.Set("player", "width", C.FIRST.player.width)
+        C.Set("player", "debuffSize", 30)
+        t:eq(ns.db.screen.unitFrameLook.player, nil, "all as it came: nothing saved")
+    end)
+    for _, k in ipairs(C.KINDS) do
+        for _, f in ipairs(C.FIELDS) do
+            t:ok(C.Has(f.options, C.First(k.key, f.key)), k.key .. " " .. f.key .. ": its first value is one that's offered")
+        end
+        t:ok(PG.SAMPLES[k.key] and PG.ICONS[k.key], k.key .. ": a sample and an icon")
+    end
+end)
+
+ns:Register("test", "frames: only choices that do something are shown", function(t)
+    quiet(function()
+        t:ok(C.Used("player", C.Field("width")) and not C.Used("player", C.Field("buffSize")), "a full one has a width; no buffs, no size of them")
+        t:ok(not C.Used("pet", C.Field("cast")) and not C.Used("player", C.Field("range")), "a pet has no cast bar, you're never out of range")
+        t:ok(not C.Used("pet", C.Field("side")) and C.Used("target", C.Field("side")), "no picture: no side for it")
+        C.Set("player", "look", "slim")
+        t:ok(not C.Used("player", C.Field("high")) and C.Used("player", C.Field("debuffSize")), "a slim one has no height of its own, and its debuffs all the same")
+    end)
+end)
+
+ns:Register("test", "frames: where everything of the full look stands", function(t)
+    local L = FD.Lay({ width = 200, high = 20, picture = "still", side = "left", words = "above", power = true, cast = true }, 1, "clear")
+    t:ok(L.nameY == 0 and L.healthY == 14 and L.health == 20 and L.powerY == 35 and L.power == 8 and L.high == 43, "name, health, a gap, power")
+    t:ok(L.castY == 44 and L.room == 12 and L.cast == 11, "the cast bar hangs under it")
+    t:ok(L.side == 43 and L.pictureX == 0 and L.x == 47 and L.w == 153, "a picture as high as the frame, the bars beside it")
+    L = FD.Lay({ width = 200, high = 20, picture = "still", side = "right", words = "in", power = false, cast = false }, 1, "none", L)
+    t:ok(L.nameY == false and L.healthY == 0 and L.high == 20 and L.room == 0 and L.power == false, "the name in the bar, no power, no cast bar")
+    t:ok(L.right and L.x == 0 and L.w == 176 and L.pictureX == 180, "the picture at the right")
+    L = FD.Lay({ width = 90, high = 32, picture = "still", side = "left", words = "above", power = true }, 1, "clear", L)
+    t:ok(L.side <= 36 and L.w >= 50, "a narrow one: the picture leaves the bars their room")
+    local a, b = FD.Says("both", false, true, true)
+    t:ok(a == "ends" and b == "left", "the amount left, the percent right")
+    a, b = FD.Says("both", false, false, true)
+    t:ok(a == "ends" and b == "power", "the name in the bar: the amount is in the power's")
+    t:eq((FD.Says("both", false, false, false)), "percent", "with no power either: only the percent")
+    a, b = FD.Says("none", "Dead", false, true)
+    t:ok(a == "health" and b == "right", "dead is said whatever you chose")
+end)
+
+ns:Register("test", "frames: the full look, drawn: its words, a cast, and slim again", function(t)
+    quiet(function()
+        drawn("player", function(p)
+            t:ok(p.layout == FD.OWN and p.words, "full at first")
+            local w, h = ns.unitFrames.Extent(p)
+            t:near(w, 210, 0.01, "as wide as chosen")
+            t:near(h, p.lay.high, 0.01, "and as high as its bars")
+            S.Name(p, "Somebody")
+            S.Square(p, { level = 40, mine = 40, range = 8, class = "normal", friend = true })
+            ns.unitFrames.Numbers(p, nil, 1249, 2010)
+            t:ok(p.nums.health:GetText() == "1.24K/2.01K" and p.nums.percent:GetText() == "62%" and p.nums.percent:IsShown(), "the amount and the percent")
+            t:ok(p.square.level:GetText() == "40" and p.square.look == "name", "its level, before the name")
+            ns.unitFrames.Numbers(p, nil, 0, 2010, "Dead")
+            t:ok(p.nums.health:GetText() == "Dead" and not p.nums.percent:IsShown(), "dead says so, alone")
+            ns.unitFrames.Numbers(p, nil, 1249, 2010)
+            t:eq(p.nums.health:GetText(), "1.24K/2.01K", "and its health again")
+            local now = GetTime() * 1000
+            S.Cast(p, { name = "Healing Wave", start = now, finish = now + 2000, locked = false })
+            t:ok(p.cast:IsShown() and p.spell:IsShown() and p.name:IsShown() and p.nums.health:IsShown(), "a cast has a bar of its own: nothing makes room for it")
+            local _, high = ns.unitFrames.Extent(p)
+            t:near(high, h, 0.01, "and its button stays as it is")
+            S.CastOver(p)
+            t:ok(not p.cast:IsShown() and not p.spell:IsShown(), "and is gone")
+            C.Set("player", "power", false)
+            ns.unitFrames.Dress(p, "player", 1)
+            t:ok(not p.power:IsShown() and p.lay.high < h, "no power: lower")
+            C.Set("player", "look", "slim")
+            ns.unitFrames.Dress(p, "player", 1)
+            t:ok(p.layout == false and p.power:IsShown() and p.lay.side ~= nil and p.lay.threat ~= nil, "slim: a nameplate's drawing, with its power")
+            C.Set("player", "look", "full")
+            ns.unitFrames.Dress(p, "player", 1)
+            t:ok(p.layout == FD.OWN and not p.power:IsShown(), "and back")
+        end)
+    end)
+end)
+
+ns:Register("test", "frames: the ring round a picture has the level's colour, and the level and mark keep their own places (26.53.174)", function(t)
+    local Q = ns.plateSquare
+    quiet(function()
+        drawn("target", function(p)
+            p.unit = "player"
+            S.Square(p, { level = 50, mine = 40, range = 8, class = "normal", mark = 3 })
+            S.Picture(p)
+            if not t:ok(p.picture and p.picture.shows and p.picture.edge:IsShown(), "a picture in its thin ring") then return end
+            local r, g, b = p.picture.edge:GetVertexColor()
+            local x, y, z = Q.Color("red")
+            t:ok(math.abs(r - x) + math.abs(g - y) + math.abs(b - z) < 0.05, "ten levels over yours: red")
+            t:ok(not p.square.disc:IsShown() and p.square.level:IsShown(), "the level by the name, in no bubble on the picture")
+            t:ok(p.square.mark:IsShown() and select(2, p.square.mark:GetPoint(1)) == p, "the raid mark in the name's line")
+        end)
+    end)
+end)
+
+ns:Register("test", "frames: hidden health is handed on, never looked into", function(t)
+    local HID = setmetatable({}, { __lt = function() error("compared") end, __le = function() error("compared") end, __add = function() error("added") end, __div = function() error("divided") end })
+    local got = {}
+    drawn("target", function(p)
+        with(ns.plateThreat.bar, "Hidden", function(v) return rawequal(v, HID) end, function()
+            with(ns.numbers, "Health", function(_, cur, max) got.cur, got.max = cur, max end, function()
+                with(ns.numbers, "Percent", function(_, unit, cur) got.unit, got.share = unit, cur return true end, function()
+                    t:runs("full", ns.unitFrames.Numbers, p, "target", HID, HID)
+                    t:ok(rawequal(got.cur, HID) and rawequal(got.max, HID) and rawequal(got.share, HID) and got.unit == "target", "both to whoever writes them")
+                    ns.db.bars.amount = "left"
+                    p.told = nil
+                    t:runs("only what's left", ns.unitFrames.Numbers, p, "target", HID, HID)
+                    ns.db.bars.amount = nil
+                    t:ok(got.max == nil and rawequal(got.share, HID), "without the most, and the percent as before")
+                end)
+            end)
+        end)
+    end)
+end)
+
+ns:Register("test", "frames: where an area of auras stands, and how it grows", function(t)
+    local P = AR.Plan({ where = "top", size = 30, count = 8 }, 210, 50, 0, 12)
+    t:ok(P.point == "BOTTOMLEFT" and P.rel == "TOPLEFT" and P.y == AR.GAP and P.right and not P.down, "above: from the left, upward")
+    t:ok(P.line == 6 and P.deep == 62, "as many side by side as the frame is wide, in two lines")
+    local Q2 = AR.Plan({ where = "top", size = 22, count = 8 }, 210, 50, 0, 12, P)
+    t:eq(Q2.y, AR.GAP + 62 + AR.GAP, "a second area above goes over the first, however many that has")
+    P = AR.Plan({ where = "bottom", size = 22, count = 16 }, 210, 50, 0, 12)
+    t:ok(P.point == "TOPLEFT" and P.y == -(AR.GAP + 12) and P.down, "below: clear of the cast bar, downward")
+    P = AR.Plan({ where = "right", size = 22, count = 8 }, 150, 46, 0, 0)
+    t:ok(P.point == "TOPLEFT" and P.rel == "TOPRIGHT" and P.line == 4 and P.right, "at the right: two lines fit beside it")
+    P = AR.Plan({ where = "left", size = 30, count = 4 }, 150, 42, 0, 0)
+    t:ok(P.point == "TOPRIGHT" and not P.right and P.line == 4 and P.y == -6, "at the left: one line, in the middle, outward")
+end)
+
+ns:Register("test", "frames: which auras are asked for", function(t)
+    local f, others = AR.Ask(true, "all")
+    t:ok(f == "HARMFUL" and others == nil, "all debuffs")
+    t:eq((AR.Ask(false, "mine")), "HELPFUL|PLAYER", "my buffs")
+    local removes = { Curse = true, Poison = true }
+    f, others = AR.Ask(true, "remove", removes, 2)
+    t:ok(f == "HARMFUL" and others.includeDispelTypes == removes, "the kinds I take off")
+    t:eq(AR.Ask(true, "remove", {}, 0), nil, "I take off none: none, never all of them")
+    local list = { { icon = 1, kind = "Curse" }, { icon = 2, kind = "Magic", mine = true }, { icon = 3 } }
+    local picked = AR.Pick(list, 5, "remove", removes)
+    t:ok(#picked == 1 and picked[1].icon == 1, "drawn by Flow itself: the same rule")
+    t:eq(#AR.Pick(list, 5, "mine"), 1, "and mine only")
+end)
+
+ns:Register("test", "frames: the kinds of debuff you remove are your class's, by the spells you know", function(t)
+    local AC = ns.frameActs
+    local druid = AC.Of("DRUID").dispels
+    local function knows(...) local has = {}; for _, s in ipairs({ ... }) do has[s] = true end; return function(s) return has[s] == true end end
+    local kinds, n = AC.Kinds(druid, knows("Remove Curse"))
+    t:ok(n == 1 and kinds.Curse, "a druid with Remove Curse: curses")
+    kinds, n = AC.Kinds(druid, knows("Remove Curse", "Cure Poison", "Abolish Poison"))
+    t:ok(n == 2 and kinds.Poison, "and poison, counted once")
+    kinds, n = AC.Kinds(druid, knows())
+    t:ok(n == 0 and next(kinds) == nil, "none known: none")
+    t:eq(select(2, AC.Kinds(nil, knows())), 0, "a class with no list: none")
+end)
+
+-- The game's container, stood in for: it notes what it's told.
+local function box(told, refuse)
+    return setmetatable({}, { __index = function(_, method)
+        if method == refuse then return function() error("refused") end end
+        return function(_, ...) told[#told + 1] = method; told[method] = { ... } end
+    end })
+end
+ns:Register("test", "frames: the game fills an area; what it refuses is noted and Flow draws instead", function(t)
+    local was, stats = AR.can, AR.stats
+    AR.can, AR.stats = nil, { made = 0, refused = 0 }
+    local told = {}
+    local f = CreateFrame("Frame", nil, UIParent)
+    f.unit = "target"
+    local ok, err = pcall(function()
+        with(AR, "NewBox", function() return box(told) end, function()
+            local a = AR.New(f, true)
+            AR.Dress(a, { debuffs = "top", debuffSize = 30, debuffCount = 4, debuffWhich = "mine" }, 210, 50, 0, 12)
+            local opts = told.AddAuraGroup[3]
+            t:ok(told.AddAuraGroup[2] == "HARMFUL|PLAYER" and opts.maxFrameCount == 4 and type(opts.initializeFrame) == "function", "told which, how many and how one looks")
+            t:near(told.SetScale[1], 30 / AR.BASE, 0.001, "the size is the container's scale")
+            t:eq(told.SetUnit[1], "target", "and whose")
+            t:ok(AR.can and AR.stats.made == 1 and AR.stats.refused == 0, "one made, nothing refused. " .. tostring(AR.stats.why))
+            AR.Dress(a, { debuffs = "bottom", debuffSize = 30, debuffCount = 8, debuffWhich = "all" }, 210, 50, 0, 12)
+            t:ok(AR.stats.made == 1 and told.SetAuraGroupFilterString[2] == "HARMFUL" and told.SetAuraGroupMaxFrameCount[2] == 8, "changed: the same one, told again")
+            AR.Again(a)
+            t:ok(told.UpdateAllAuras ~= nil, "somebody else: the game looks again")
+            AR.Dress(a, { debuffs = "off" }, 210, 50, 0, 12)
+            t:ok(told.SetAuraGroupEnabled[2] == false and told.Hide and not a.on, "off: nothing of it is filled")
+        end)
+        with(AR, "NewBox", function() return box({}, "AddAuraGroup") end, function()
+            local a = AR.New(f, false)
+            AR.Dress(a, { buffs = "top", buffSize = 22, buffCount = 4, buffWhich = "all" }, 210, 50, 0, 0)
+            t:ok(AR.can == false and a.box == nil and a.on and AR.stats.why:find("AddAuraGroup", 1, true), "refused: noted, and Flow draws that one")
+            t:ok(table.concat(AR.Lines(), " "):find("filled by the game: no", 1, true), "the diagnostics say so")
+        end)
+    end)
+    AR.can, AR.stats = was, stats
+    f:Hide()
+    if not ok then error(err, 0) end
+end)
+
+ns:Register("test", "frames: letters, colours and amounts are one choice for every bar", function(t)
+    local heard = 0
+    with(ST, "heard", { function() heard = heard + 1 end }, function()
+        t:ok(ST.FontKey() == "game" and ST.Colour() == "class" and ST.Amount() == "full", "Flow's own at first")
+        t:ok(ST.Set("font", "narrow") and ST.FontKey() == "narrow" and heard == 1, "other letters, and everybody hears")
+        ns.db.bars.font = "gone"
+        t:eq(ST.FontKey(), "game", "letters there aren't any more: the game's")
+        ST.Set("font", "game")
+        t:eq(ns.db.bars.font, nil, "the first ones are saved as none")
+        t:ok(not ST.Set("nothing", "x"), "there's no such choice")
+        ST.Set("colour", "green"); ST.Set("amount", "left")
+        t:ok(ST.Colour() == "green" and ST.Amount() == "left", "chosen")
+    end)
+    for _, d in ipairs(ST.CHOICES) do
+        local now, has = d.get(), false
+        for _, o in ipairs(d.options()) do has = has or o[1] == now end
+        t:ok(has and #d.options() >= 2, d.key .. ": what's chosen is among what's offered")
+    end
+end)
+
+ns:Register("test", "click: every choice on the unit frames' page does what it says", function(t)
+    local UF, X = ns.unitFrames, ns.plateThreat.sample
+    local was, tab, picked, more = X.Shown(), X.tab, PG.picked, PG.more
+    local screen = ns.db.screen or {}
+    ns.db.screen = screen
+    local saved = { screen.unitFrames, screen.unitFrameHideGame, screen.unitFrameShow }
+    screen.unitFrames, screen.unitFrameHideGame, screen.unitFrameShow = nil, nil, nil
+    local own = { Q.Portrait, Q.Model }
+    Q.Portrait, Q.Model = function() end, function() return true end
+    local ok, err = pcall(quiet, function()
+        PG.Open("target")
+        t:ok(X.Shown() and X.tab == "units" and PG.Shown() and not X.frame.sheet:IsShown(), "opened at the unit frames, the nameplates away")
+        local function click(pool, match, what)
+            for i = 1, pool.n do
+                if match(pool[i]) then t:runs("a click on " .. what, pool[i]:GetScript("OnClick"), pool[i]) return end
+            end
+            t:ok(false, "not there: " .. what)
+        end
+        local function tick(key) click(PG.page.ticks, function(c) return c.def.key == key end, key) end
+        local function choose(key, v) click(PG.page.radios, function(c) return c.def.key == key and c.option[1] == v end, key .. " " .. tostring(v)) end
+        tick("frames")
+        t:ok(UF.Enabled(), "Use these unit frames")
+        tick("hidegame")
+        t:ok(not UF.StockHidden(), "Hide the game's own: off")
+        tick("show")
+        t:ok(not UF.Shows("target"), "this frame: off")
+        choose("width", 150)
+        t:near(PG.page.samples.target:GetWidth(), 150, 0.01, "Width: on the sample at once")
+        choose("debuffs", "off")
+        t:ok(not PG.page.samples.target.areas[1].on, "no debuffs")
+        choose("debuffs", "left")
+        t:ok(PG.page.samples.target.areas[1].on and PG.page.samples.target.areas[1].icons[1]:IsShown(), "debuffs at the left, made-up ones")
+        choose("words", "in")
+        t:eq(PG.page.samples.target.draw.lay.nameY, false, "the name in the bar")
+        local few = #PG.Rows()
+        t:runs("More", PG.page.moreButton:GetScript("OnClick"), PG.page.moreButton)
+        t:ok(#PG.Rows() > few, "More: the rest of them")
+        tick("power")
+        t:eq(C.Get("target", "power"), false, "Power: off")
+        tick("casting")
+        t:ok(S.Casting(PG.page.samples.target.draw), "the sample casts")
+        t:runs("As it came", PG.page.reset:GetScript("OnClick"), PG.page.reset)
+        t:ok(C.Get("target", "width") == C.FIRST.target.width and C.Get("target", "power") == true, "all of it as it came")
+        local tabs = PG.page.tabs.tabs
+        t:ok(tabs.all and tabs.focus and tabs.party, "a tab for each, and one for all")
+        t:runs("the tab You", tabs.player:GetScript("OnClick"), tabs.player, "LeftButton")
+        t:ok(PG.picked == "player" and PG.page.samples.player:IsShown() and not PG.page.samples.target:IsShown(), "your own")
+        PG.Pick("all")
+        t:ok(PG.page.samples.player:IsShown() and PG.page.samples.target:IsShown() and not PG.page.reset:IsShown(), "All: you and your target")
+        choose("colour", "green")
+        t:eq(ST.Colour(), "green", "what every bar shares")
+        t:runs("the tab Nameplates", X.frame.tabs.tabs.plates:GetScript("OnClick"), X.frame.tabs.tabs.plates, "LeftButton")
+        t:ok(X.tab == "plates" and X.frame.sheet:IsShown() and not X.frame.page:IsShown(), "the other page")
+        t:ok(not S.Casting(PG.page.samples.target.draw) and not S.Casting(PG.page.samples.player.draw), "nothing goes on running")
+    end)
+    Q.Portrait, Q.Model = own[1], own[2]
+    screen.unitFrames, screen.unitFrameHideGame, screen.unitFrameShow = saved[1], saved[2], saved[3]
+    PG.picked, PG.more, PG.casting = picked, more, false
+    X.Show(false)
+    X.tab = tab
+    if was then X.Show(true, tab) end
+    if not ok then error(err, 0) end
+end)
+
+ns:Register("test", "frames: the diagnostics say what the frames cost and what add-ons are told (26.53.154)", function(t)
+    local told = AR.told
+    AR.told = {}
+    t:runs("asking", AR.Tell, false)
+    local ok, lines = pcall(ns.unitFrames.Lines)
+    AR.told = told
+    local all = ok and table.concat(lines, "\n") or ""
+    t:ok(ok and all:find("Flow's frames drawn", 1, true) and all:find("filled by the game", 1, true) and all:find("told in a fight", 1, true), "the lines are there: " .. tostring(ok or lines))
+end)

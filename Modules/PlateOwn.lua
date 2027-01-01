@@ -629,7 +629,7 @@ function O.Lines()
 end
 ns.commands.plates = function(arg)
     arg = (arg or ""):lower()
-    if arg == "config" or arg == "sample" then ns.plateThreat.sample.Toggle() return end   -- (sample: its name until 26.53.163)
+    if arg == "config" or arg == "sample" then ns.plateThreat.sample.Toggle("plates") return end   -- (sample: its name until 26.53.163)
     local which = arg:match("^numbers%s+(%a+)$")
     if which then
         S.Choose("numbers", which == "target" and "mine" or which)

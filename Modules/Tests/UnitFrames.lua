@@ -9,7 +9,7 @@ local _, ns = ...
 local with = ns.tests.With
 
 local KEYS = { "unitFrames", "unitFrameHideGame", "unitFrameText", "unitFrameScale", "unitFramePlaces", "unitFrameShow",
-    "unitFrameLocked", "unitFrameTold" }
+    "unitFrameLocked", "unitFrameTold", "unitFrameLook" }
 local function withScreen(fn)
     local had = ns.db.screen
     ns.db.screen = had or {}
@@ -19,6 +19,7 @@ local function withScreen(fn)
     local ok, err = pcall(fn, screen)
     for _, k in ipairs(KEYS) do screen[k] = saved[k] end
     ns.db.screen = had
+    ns.frameChoices.Forget()
     if not ok then error(err, 0) end
 end
 -- fn(screen, applied) with UF.Apply and Flow's chat line stood in for: applied() is how often Apply was asked.
@@ -43,7 +44,7 @@ ns:Register("test", "unitframes: what stands at the end of the name's line", fun
     t:ok(UF.Says("both", false, nil, true) == "ends" and UF.Says("both", true, nil, true) == "ends", "a tall one: the amount and the percent, at the two ends of its bar")
     t:ok(UF.Says("percent", false, nil, true) == "percent" and UF.Says("current", false, nil, true) == "health", "or the one you chose")
     t:ok(UF.Tall(1.3) and UF.Tall(UF.TALL) and (not UF.Tall(1) or S.Size().words), "tall from there on")
-    t:ok(UF.ScaleFor(nil, 1, "target") == 1.3 and UF.ScaleFor(nil, 1, "player") == 1 and UF.ScaleFor({ scale = 0.9 }, 1, "target") == 0.9, "your target starts larger; what you chose stays")
+    t:ok(UF.ScaleFor(nil, 1, "target") == 1 and UF.ScaleFor({ scale = 0.9 }, 1, "target") == 0.9, "each as large as the rest; what you chose stays")
     t:ok(UF.Says("none", false) == "" and UF.Says("none", true) == "" and UF.Says("none", false, nil, true) == "", "none: nothing")
     t:eq(UF.Says("none", false, "Dead"), "health", "a state is said all the same")
     t:eq(UF.Says("both", false, "Dead", true), "health", "in a tall one too")
@@ -81,9 +82,9 @@ ns:Register("test", "unitframes: colours by class, by reaction, by power", funct
     t:ok(r and g and b, "a power it doesn't know still has a colour")
     r, g, b = UF.PowerColor(nil)
     t:ok(r and g and b, "a power the game hides still has a colour")
-    local mr, _, mb = UF.DebuffColor("Magic")
+    local mr, _, mb = ns.auraArea.Color("Magic")
     t:ok(mb > mr, "magic is blue")
-    local dr, dg = UF.DebuffColor(nil)
+    local dr, dg = ns.auraArea.Color(nil)
     t:ok(dr > dg, "a debuff with no kind: red")
 end)
 
@@ -93,11 +94,11 @@ ns:Register("test", "unitframes: which auras are drawn, and where each frame sta
         { icon = 1, mine = false }, { icon = 2, mine = true }, { icon = nil, mine = true },
         { icon = 4, mine = false }, { icon = 5, mine = true },
     }
-    local picked = UF.PickAuras(list, 3)
+    local picked = ns.auraArea.Pick(list, 3)
     t:eq(#picked, 3, "at most the room there is")
     t:eq(picked[1].icon .. "," .. picked[2].icon .. "," .. picked[3].icon, "2,5,1", "yours first, then the game's order; none without an icon")
-    t:eq(#UF.PickAuras(nil, 3), 0, "no list: none")
-    t:eq(#UF.PickAuras({}, 3), 0, "an empty list: none")
+    t:eq(#ns.auraArea.Pick(nil, 3), 0, "no list: none")
+    t:eq(#ns.auraArea.Pick({}, 3), 0, "an empty list: none")
     local p = UF.Place("player", nil)
     t:eq(p[1], "CENTER", "a frame with nothing saved: its first place")
     t:eq(p[3], UF.DEFAULTS.player[2], "its first x")
@@ -114,10 +115,8 @@ ns:Register("test", "unitframes: which auras are drawn, and where each frame sta
     t:eq(UF.ScaleFor({ scale = 0.8 }, 1.5), 0.8, "its own size (the wheel) comes first")
     t:eq(UF.ScaleFor({ scale = 9 }, 1), 2, "kept in range")
     t:eq(UF.ScaleFor({ scale = "x" }, 1), 1, "a damaged size: the one for all")
-    t:eq(UF.SizeKey("party3"), "party", "party members share a size")
-    t:eq(UF.SizeKey("target"), "target", "the others each have their own")
     for _, unit in ipairs(UF.UNITS) do
-        t:ok(UF.SHAPE[UF.SizeKey(unit)] ~= nil, unit .. ": has a shape")
+        t:ok(UF.SHAPE[ns.frameChoices.KindOf(unit)] ~= nil, unit .. ": has a shape")
         t:ok(UF.Place(unit, nil) ~= nil, unit .. ": has a first place")
         t:ok(UF.LABELS[unit] ~= nil, unit .. ": has a name for its handle")
     end
@@ -138,7 +137,7 @@ ns:Register("test", "unitframes: each frame listens for its own unit only", func
     t:ok(has(UF.EventsFor("target", true), "UNIT_AURA", "target", "auras"), "aura rows: the aura event")
     t:ok(has(UF.EventsFor("pet", false), "UNIT_PET", "player", "all"), "the pet: all of it when you get another")
     local tot = UF.EventsFor("targettarget", false)
-    t:ok(has(UF.EventsFor("target", true, true), "UNIT_SPELLCAST_START", "target", "cast") and has(UF.EventsFor("target", true), "UNIT_PORTRAIT_UPDATE", "target", "picture"), "your target: its casts and its picture")
+    t:ok(has(UF.EventsFor("target", true, true), "UNIT_SPELLCAST_START", "target", "cast") and has(UF.EventsFor("target", true, true, true), "UNIT_PORTRAIT_UPDATE", "target", "picture"), "your target: its casts and its picture")
     t:ok(has(player, "UNIT_LEVEL", "player", "who") and not has(player, "UNIT_SPELLCAST_START", "player", "cast"), "a level: the square; no casts unless asked")
     t:eq(#tot, 1, "the target's target: one event")
     t:ok(has(tot, "UNIT_TARGET", "target", "all"), "when your target picks another")
@@ -328,7 +327,8 @@ local function has(list, name) for _, n in ipairs(list) do if n == name then ret
 
 ns:Register("test", "unitframes: the game's frame goes only where Flow's own stands; what Flow has none of stays", function(t)
     local UF = ns.unitFrames
-    local all = { player = true, target = true, targettarget = true, pet = true, party = true }
+    local all = {}
+    for _, k in ipairs(ns.frameChoices.KINDS) do all[k.key] = true end
     local go, stay = UF.StockPlan(all)
     for _, name in ipairs({ "PlayerFrame", "TargetFrame", "TargetFrameToT", "PetFrame", "PartyFrame", "CompactPartyFrame" }) do
         t:ok(has(go, name) and not has(stay, name), "all of Flow's up: " .. name .. " goes")
@@ -596,10 +596,10 @@ end)
 
 ns:Register("test", "unitframes: which frames stand, numbers or percent, size, lock", function(t)
     local UF = ns.unitFrames
-    t:ok(UF.ShowsIn(nil, "party2") and UF.ShowsIn({}, "target"), "nothing saved: every frame stands")
+    t:ok(UF.ShowsIn(nil, "party2") and UF.ShowsIn({}, "target") and not UF.ShowsIn(nil, "focustarget") and UF.ShowsIn({ focustarget = true }, "focustarget"), "nothing saved: every frame stands but the focus's target")
     t:ok(not UF.ShowsIn({ party = false }, "party3") and UF.ShowsIn({ party = false }, "player"), "the party off: every party frame, no other")
-    t:eq(UF.KindOf("party4"), "party", "party4 is the party")
-    t:eq(UF.KindOf("targettarget"), "targettarget", "the others are their own kind")
+    t:eq(ns.frameChoices.KindOf("party4"), "party", "party4 is the party")
+    t:eq(ns.frameChoices.KindOf("targettarget"), "targettarget", "the others are their own kind")
     t:near(UF.Stepped({ scale = 1 }, 1, 0.1), 1.1, 0.01, "bigger by a tenth")
     t:near(UF.Stepped(nil, 1.2, -0.1), 1.1, 0.01, "from the size for all when it has none of its own")
     t:ok(UF.Stepped({ scale = 0.5 }, 1, -0.5) >= 0.5, "never below the smallest")
@@ -627,9 +627,9 @@ ns:Register("test", "click: Flow Unit Frames' menu: which frames, numbers or per
         t:ok(applied() > before, "and the frames follow")
         t:ok(party and pcall(party.func) and UF.Shows("party1") and screen.unitFrameShow == nil, "on again, nothing left saved")
         local pct = row("text", "mode", "percent")
-        t:ok(pct and pcall(pct.func) and UF.TextMode() == "percent", "Percent")
+        t:ok(pct and pcall(pct.func) and ns.frameChoices.Get("party", "numbers") == "percent" and ns.frameChoices.Get("player", "numbers") == "both", "Percent, on the party's only")
         local num = row("text", "mode", "current")
-        t:ok(num and pcall(num.func) and UF.TextMode() == "current", "Numbers")
+        t:ok(num and pcall(num.func) and ns.frameChoices.Get("party", "numbers") == "current", "Numbers")
         local big = row("bigger")
         t:ok(big and pcall(big.func), "Bigger is no error")
         local own = screen.unitFramePlaces and screen.unitFramePlaces.party2
@@ -681,10 +681,11 @@ local function plain(fn)
     if not ok then error(err, 0) end
 end
 
-ns:Register("test", "unitframes: each is a nameplate's drawing, with a line for power and the level (26.53.148)", function(t)
+ns:Register("test", "unitframes: the slim look is a nameplate's drawing, with a line for power and the level (26.53.148)", function(t)
     local UF, S = ns.unitFrames, ns.plateSlim
     plain(function(_, screen)
         screen.unitFrameText = nil
+        ns.frameChoices.Set("player", "look", "slim")
         local f = CreateFrame("Frame", nil, UIParent)
         f:SetPoint("CENTER")
         local p = UF.Draw(f, "player")
@@ -751,50 +752,3 @@ ns:Register("test", "unitframes: a raid mark the game hides is drawn only where 
     if not ok then error(err, 0) end
 end)
 
-ns:Register("test", "click: the unit frames' samples, ticks and numbers in Flow Unit Frames (26.53.148)", function(t)
-    local UF, X = ns.unitFrames, ns.plateThreat.sample
-    local was = X.Shown()
-    local hints = ns.db.screen and ns.db.screen.unitFrameShow
-    with(UF, "Apply", function() end, function() with(ns, "Print", function() end, function() plain(function(_, screen)
-        screen.unitFrames, screen.unitFrameHideGame, screen.unitFrameShow, screen.unitFrameText = nil, nil, nil, nil
-        X.Show(true)
-        local f = X.frame
-        t:eq(X.TITLE, "Flow Unit Frames", "one window, by that name")
-        t:eq(#f.units, #UF.KINDS, "a sample of each kind")
-        local by = {}
-        for _, p in ipairs(f.units) do by[p.row.kind] = p end
-        local function tick(key)
-            for _, c in ipairs(f.ticks) do if c.tick.key == key then t:runs("a click on " .. key, c:GetScript("OnClick"), c) return c end end
-            t:ok(false, "no such tick: " .. key)
-        end
-        t:ok(not UF.Enabled(), "off at first")
-        local c = tick("frames")
-        t:ok(UF.Enabled() and c and c:GetChecked(), "Use these unit frames: on")
-        tick("frames")
-        t:ok(not UF.Enabled(), "and off")
-        tick("hidegame")
-        t:ok(not UF.StockHidden(), "Hide the game's own: off")
-        tick("show pet")
-        t:ok(not UF.Shows("pet") and not by.pet:IsShown() and by.party:IsShown(), "Pet: off, its sample too")
-        tick("show pet")
-        t:ok(UF.Shows("pet") and by.pet:IsShown(), "and on")
-        for _, o in ipairs({ { "percent", "62%" }, { "current", "1.24K" }, { "both", "1.24K/2.01K" } }) do          -- (your target's is tall: its amount at the left of the bar)
-            for _, b in ipairs(f.choices) do
-                if b.choice.key == "unittext" and b.option[1] == o[1] then t:runs("a click on " .. o[1], b:GetScript("OnClick"), b) end
-            end
-            local text = by.target.nums[by.target.what == "ends" and "health" or by.target.what]
-            t:eq(text and text:GetText(), o[2], o[1] .. ": as its button says it")
-        end
-        t:ok(by.target.square.class == "elite" and by.party.square.mark:IsShown(), "an elite, and a raid mark")
-        t:ok(by.target.words and by.target.nums.percent:IsShown() and (ns.plateSlim.Size().words or not by.player.words), "your target's is taller, with its words in the bars")
-        tick("casting")
-        t:ok(ns.plateSlim.Casting(by.player) and ns.plateSlim.Casting(by.target) and not ns.plateSlim.Casting(by.pet), "you and your target cast")
-        X.Show(false)
-        t:ok(not ns.plateSlim.Casting(by.player), "closed: nothing goes on running")
-        local row
-        for _, r in ipairs(UF.MenuRows("player")) do if r.kind == "samples" then row = r end end
-        t:ok(row and pcall(row.func) and X.Shown(), "a frame's menu opens it")
-    end) end) end)
-    if ns.db.screen then ns.db.screen.unitFrameShow = hints end
-    X.Show(was)
-end)

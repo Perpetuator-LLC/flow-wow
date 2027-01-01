@@ -246,7 +246,7 @@ ns:Register("test", "click: every choice on Flow Unit Frames, and the nameplates
     local X = ns.plateThreat.sample
     local shown = X.Shown()
     kept(function(db)
-        X.Show(true)
+        X.Show(true, "plates")
         local f = X.frame
         local function click(list, key, option)
             for _, c in ipairs(list) do
@@ -905,7 +905,7 @@ local function samples(t, fn)
     kept(function(db)
         with(Q, { Portrait = function() end, Model = function() return true end, Seen = function() return true end, Info = function() return 32, 32 end }, function()
             Q.Forget()
-            X.Show(true)
+            X.Show(true, "plates")
             fn(X.frame, db, function(key, option)
                 for _, c in ipairs(X.frame.choices) do
                     if c.choice.key == key and c.option[1] == option then t:runs("a click on " .. key .. " " .. option, c:GetScript("OnClick"), c) return end
@@ -961,11 +961,11 @@ ns:Register("test", "click: Level and Gap show on every sample at once (26.53.15
     samples(t, function(f, _, click)
         for _, d in ipairs(S.LEVELS) do
             click("level", d.key)
-            t:ok(f.plates[1].square.look == d.key and f.plates[14].square.look == d.key and f.units[1].square.look == d.key, d.label .. ": on the nameplates and the unit frames")
+            t:ok(f.plates[1].square.look == d.key and f.plates[14].square.look == d.key, d.label .. ": on every one")
         end
         for _, d in ipairs(S.GAPS) do
             click("gap", d.key)
-            t:ok(f.plates[1].black:IsShown() == (d.key ~= "clear") and f.units[1].black:IsShown() == (d.key ~= "clear"), d.label .. ": on both")
+            t:ok(f.plates[1].black:IsShown() == (d.key ~= "clear"), d.label .. ": on every one")
         end
     end)
 end)

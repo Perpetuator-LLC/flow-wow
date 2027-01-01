@@ -140,7 +140,7 @@ ns:Register("help", "more", { order = 95, title = "More commands", lines = {
     "Gold: /flow gold (a plan, and what makes you the most an hour), /flow ah (watch <item>, scan), /flow market, /flow posts, /flow pricing (what it has learned to ask), /flow buylog (what Flow did buying at the auction house), /flow book <item>, /flow farming, /flow money on|off",
     "Fights: /flow threat on|off (config to see each bar, bar or badge, solo on|off), /flow combo on|off, /flow invites on|off",
     "Flow's own slim nameplates: /flow plates on|off, /flow plates config (the window to choose sizes and looks), /flow plates numbers none, target or all",
-    "Flow Unit Frames: /flow frames (samples of them and of the nameplates, with every size and look), /flow frames on|off",
+    "Flow Unit Frames: /flow frames (a sample of each, and every choice; the nameplates' too), /flow frames on|off",
     "Screen: /flow screen fix, /flow reveal all or reset, /flow errorband on|off, /flow bonus on|off",
     "Professions: /flow professions (the same as /flow prof), /flow professions remind",
     "Professions mode (your route is only your professions, no quests, until you stop it): /flow prof focus fishing (or several, or all), /flow prof focus buy, /flow prof focus off",

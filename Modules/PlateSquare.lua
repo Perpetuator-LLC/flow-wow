@@ -269,7 +269,7 @@ function Q.Wide(text, size)
         f:Hide()
         ruler = f:CreateFontString(nil, "OVERLAY")
     end
-    ruler:SetFont(STANDARD_TEXT_FONT, size, "OUTLINE")
+    ns.style.Letters(ruler, size)
     ruler:SetText(text)
     w = math.ceil(tonumber(A.Safe(ruler:GetStringWidth())) or size * 0.6 * #text)
     if kept >= 400 then wipe(measured); kept = 0 end          -- (names and counts come and go)
@@ -291,7 +291,7 @@ local function texture(q, layer, sub, file)
 end
 local function words(q)
     local t = q:CreateFontString(nil, "OVERLAY")
-    t:SetFont(STANDARD_TEXT_FONT, 10, "OUTLINE")
+    ns.style.Letters(t, 10)
     t:SetWordWrap(false)
     return t
 end
@@ -348,7 +348,7 @@ local function sign(q, key, p)
         s.pic:SetSize(Q.Fit(have[1], have[2], p.size))
         at(q, s.pic, p)
     else
-        s.word:SetFont(STANDARD_TEXT_FONT, math.max(6, math.floor(p.size * 0.8 + 0.5)), "OUTLINE")
+        ns.style.Letters(s.word, math.max(6, math.floor(p.size * 0.8 + 0.5)))
         s.word:SetTextColor(d.color[1], d.color[2], d.color[3])
         at(q, s.word, p)
     end
@@ -403,7 +403,7 @@ local function level(q, text, tone, size)
     end
     q.skull:Hide()
     if text ~= "" then
-        q.level:SetFont(STANDARD_TEXT_FONT, math.floor(size + 0.5), "OUTLINE")
+        ns.style.Letters(q.level, math.floor(size + 0.5))
         q.level:SetTextColor(Q.Color(tone))
     end
     q.level:SetText(text)
@@ -465,7 +465,7 @@ function Q.Put(q, s)
         q.todo:SetSize(P.todo.size, P.todo.size)
         at(q.right, q.todo, P.todo)
         if P.count then
-            q.count:SetFont(STANDARD_TEXT_FONT, letters, "OUTLINE")
+            ns.style.Letters(q.count, letters)
             q.count:SetTextColor(c[1], c[2], c[3])
             at(q.right, q.count, P.count)
         end
@@ -552,8 +552,9 @@ local function moving(p, unit)
     return Q.Model(p.model, unit)
 end
 -- The dragon round it, or the thin ring. The game's looks out to the right; this one stands at the left, so it's turned round.
+-- right: the picture stands at the right (a unit frame), where the game's own looks out.
 -- The same for the still one and the moving one. p.over: how far the dragon reaches past the picture. -> does it say what kind it is?
-function Q.Ring(p, class)
+function Q.Ring(p, class, right)
     local d = p.shows and Q.RINGS[class] or nil
     local have = d and info(d.atlas)
     p.ring:SetShown(have and true or false)
@@ -566,8 +567,13 @@ function Q.Ring(p, class)
     p.ring:ClearAllPoints()
     if have[3] and have[4] and have[7] then
         p.ring:SetTexture(have[3])
-        p.ring:SetTexCoord(have[5], have[4], have[6], have[7])
-        p.ring:SetPoint("TOPLEFT", p, "CENTER", -x, y)
+        if right then
+            p.ring:SetTexCoord(have[4], have[5], have[6], have[7])
+            p.ring:SetPoint("TOPRIGHT", p, "CENTER", x, y)
+        else
+            p.ring:SetTexCoord(have[5], have[4], have[6], have[7])
+            p.ring:SetPoint("TOPLEFT", p, "CENTER", -x, y)
+        end
         p.over = math.max(0, x - p.side / 2)
     else
         p.ring:SetAtlas(d.atlas)

@@ -211,9 +211,9 @@ ns:Register("test", "hover: a buff in Flow Buffs shows its tooltip, as a list an
 end)
 
 ns:Register("test", "hover: an aura icon of Flow Unit Frames says what it shows; its unit isn't a unit frame's", function(t)
-    local UF, T = ns.unitFrames, ns.auraTip
-    t:eq(UF.AuraOf({ auraUnit = "target" }), nil, "an icon with no aura: no tooltip")
-    local a = UF.AuraOf({ auraUnit = "player", aura = { name = "Renew", inst = 4, spell = 139, expires = 0, harm = true } })
+    local T = ns.auraTip
+    t:eq(ns.auraArea.AuraOf({ auraUnit = "target" }), nil, "an icon with no aura: no tooltip")
+    local a = ns.auraArea.AuraOf({ auraUnit = "player", aura = { name = "Renew", inst = 4, spell = 139, expires = 0, harm = true } })
     t:ok(a.unit == "player" and a.inst == 4 and a.spell == 139 and a.harm == true and a.at == math.huge, "whose, which, and one with no end")
     t:ok(T.Key(a) ~= T.Key({ unit = "player", inst = 4, harm = true, who = "another" }), "another target's aura with the same number is another aura")
     t:ok(T.Key({ unit = "player", inst = 4 }) ~= T.Key({ unit = "player", inst = 5 }), "two auras of one unit are told apart")

@@ -1436,7 +1436,7 @@ IB.BELOW = { "MainMenuBar", "MultiBarBottomLeft", "MultiBarBottomRight" }
 IB.FIT_EVERY = 5    -- seconds between re-checks while the bar ticks
 -- Flow frames that must never lie over the minimap.
 IB.OWN = { "FlowInfoBar", "FlowUnitFrame_player", "FlowUnitFrame_target", "FlowUnitFrame_targettarget",
-    "FlowUnitFrame_pet" }
+    "FlowUnitFrame_focus", "FlowUnitFrame_focustarget", "FlowUnitFrame_pet" }
 
 -- Pure: do two rects { left, right, bottom, top } overlap (by more than a pixel)?
 function IB.Overlap(a, b)

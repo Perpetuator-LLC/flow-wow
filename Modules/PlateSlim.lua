@@ -213,7 +213,7 @@ end
 S.all = setmetatable({}, { __mode = "k" })       -- every one made
 local function words(f, justify, size)
     local t = f:CreateFontString(nil, "OVERLAY")
-    t:SetFont(STANDARD_TEXT_FONT, size or S.FONT, "OUTLINE")
+    ns.style.Letters(t, size or S.FONT)
     t:SetJustifyH(justify)
     t:SetWordWrap(false)
     t:SetHeight(S.NAME)
@@ -263,6 +263,7 @@ function S.New(parent, up, opts)
     f.reach, f.room, f.low, f.framed, f.size, f.big, f.words, f.split, f.notchAt, f.own = 0, 0, false, false, false, false, false, false, false, false
     f.past = 0
     f.ending, f.bright, f.power = opts.ending or false, opts.bright or false, false
+    f.layout = false                              -- (one of its own: Frames/Draw.lua, { Place(f, k), Words(f), Signs(f) }. The rest is the same.)
     if opts.power then
         f.power = ns.ui.Bar(f, { area = "plates" })
         f.power:SetFrameLevel(f:GetFrameLevel() + 1)
@@ -293,7 +294,8 @@ ns:On("DISPLAY_SIZE_CHANGED", function() high = nil end)
 S.IN_BAR = { health = 10, percent = 10, share = 8, spell = 9, secs = 9 }
 local function dress(f, big, split)
     local own = S.IN_BAR
-    local function set(t, size, justify) t:SetFont(STANDARD_TEXT_FONT, size, "OUTLINE"); t:SetJustifyH(justify) end
+    local function set(t, size, justify) ns.style.Letters(t, size); t:SetJustifyH(justify); t:SetHeight(S.NAME) end
+    set(f.name, S.FONT, "LEFT")
     set(f.nums.health, big and not split and own.health or S.FONT, "RIGHT")
     set(f.nums.percent, big and own.percent or S.SMALL, "RIGHT")
     set(f.share, big and own.share or S.FONT, big and "RIGHT" or "LEFT")
@@ -321,6 +323,7 @@ local function placeRight(f)
 end
 -- The words, in the room they have now.
 local function placeWords(f)
+    if f.layout then return f.layout.Words(f) end
     local y, casting, big, q = -f.lay.nameY, f.has.casting or false, f.words, f.square
     local what, share
     if f.ending then what, share = f.ending(f, big), false else what, share = S.Words(S.Numbers(), f.target, big, S.Has(f, "written")) end
@@ -400,6 +403,7 @@ local function placeLeft(f)
 end
 -- What stands at both sides, put again. -> false: a mark Flow can't draw
 local function putSigns(f)
+    if f.layout then return f.layout.Signs(f) end
     local s = f.put or {}
     f.put = s
     local p = f.picture
@@ -419,6 +423,7 @@ end
 function S.Place(f)
     local k = pixels(f)
     f.k = k
+    if f.layout then return f.layout.Place(f, k) end
     f.has.dots = S.Look() == "dots"
     local size, between = S.SizeOf(f), S.Has(f, "gap")
     local big = size.words or false
@@ -532,9 +537,13 @@ function S.Marks(f, todo, now)
     putSigns(f)
 end
 -- Your target's picture. f.unit: whose it is (nil: nobody's).
+-- (A unit frame has its own choice: f.pic.)
+function S.PictureOf(f)
+    if f.layout then return f.pic or "none", f.unit or nil end
+    return S.Has(f, "picture"), f.target and f.unit or nil
+end
 function S.Picture(f)
-    local kind = S.Has(f, "picture")
-    local unit = f.target and f.unit or nil
+    local kind, unit = S.PictureOf(f)
     if not f.picture then
         if kind == "none" or not unit then return end
         f.picture = Q.NewPicture(f)
@@ -569,7 +578,9 @@ function S.Health(f, unit, cur, max)
         if f.told == what and f.toldCur == now and (what == "percent" or f.toldMax == max) then return end
         f.told, f.toldCur, f.toldMax = what, now, max
     end
-    local short = BP.Health(f.nums, what, unit, cur, max)
+    -- (Only what's left, if you chose that for every bar: UI/Style.lua.)
+    local how = ns.style.Amount() == "left" and (what == "health" and "amount" or what == "ends" and "split") or what
+    local short = BP.Health(f.nums, how, unit, cur, max)
     if (f.short or false) ~= short then f.short = short; placeWords(f) end      -- (an amount there wants more room than a percent)
 end
 function S.Color(f, c)
@@ -721,7 +732,7 @@ function S.Again()
         S.Place(f)
         if points then S.Combo(f, points, max, ready) end
         if S.Numbers() == "none" then S.Write(f, nil) end
-        if f.picture or S.Has(f, "picture") ~= "none" then S.Picture(f) end
+        if f.picture or S.PictureOf(f) ~= "none" then S.Picture(f) end
         if f.tell then f.tell(f) end
     end
 end
@@ -731,6 +742,13 @@ local function changed()
     S.Again()
     for _, fn in ipairs(S.heard) do fn() end
 end
+-- (Other letters, or amounts: every word again, and how wide they are.)
+ns.style.OnChange(function()
+    Q.Forget()
+    columns = nil
+    for f in pairs(S.all) do f.dressed = false end
+    changed()
+end)
 -- what: a key of S.LISTS.
 function S.Choose(what, value)
     ns.db.plateOwn[what] = S.Of(S.LISTS[what], value).key

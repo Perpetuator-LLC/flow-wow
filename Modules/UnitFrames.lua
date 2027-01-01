@@ -1,28 +1,21 @@
 -------------------------------------------------------------------------------
 -- Flow - UnitFrames.lua
--- "Flow Unit Frames": your player, target, target's target, pet and party as
--- plain frames of Flow's own. Off until switched on (Flow Settings, On your
--- screen, or /flow frames on), and not checked in game yet. While it is off this
--- file makes no frame, listens to no unit event and touches nothing of the game's.
+-- "Flow Unit Frames": you, your target, its target, your focus, its target, your pet and your party as frames of Flow's own, in place
+-- of the game's. Off until switched on (Flow Settings, On your screen, or /flow frames on), and not checked in game yet. While it is
+-- off this file makes no frame, listens to no unit event and touches nothing of the game's.
 --
--- (26.53.148) Each is drawn as Flow's own nameplates are, by the same code (Modules/PlateSlim.lua, PlateSquare.lua), a little
--- larger: thin flat lines, no borders. A change there is a change here. Each frame is one click-to-target button (the game's
--- secure unit button, so left-click targets and right-click opens the unit's menu, in a fight too) with that drawing on it:
---   - at the left the level, and what there is beside it: a skull, elite or rare, the raid mark; your target's picture, if you
---     chose one, round, in the game's own dragon frame for an elite or a rare one;
---   - the name, with the health in numbers at the end of its line;
---   - (26.53.153) each has its own size (the wheel in edit mode), and the taller it is, the more is written in it: from UF.TALL on
---     its bars are high enough for words, and health has its amount and its percent inside. Your target is as tall as that at first;
---   - a line for health, coloured by class (players) or by how the unit feels about you, and one for power;
---   - a cast of yours or your target's in the name's line, as on a nameplate;
---   - the target's buffs above and debuffs below, and the party's debuffs at
---     the right, yours first; point at one for the game's own tooltip of it (AuraTip.lua, 26.52.18).
+-- Each frame is one click-to-target button (the game's secure unit button, so left-click targets and right-click opens the unit's
+-- menu, in a fight too) with a drawing on it. This file makes the buttons, places them, listens, and hides the game's own; the rest:
+--   Frames/Choices.lua   what can be chosen for each kind of frame, and its first value
+--   Frames/Draw.lua      the full look; the slim one is a nameplate's drawing (PlateSlim.lua), which the full one uses too
+--   Frames/Auras.lua     the two areas, buffs and debuffs, which the game itself fills in a fight
+--   Frames/Page.lua      the page in the window Flow Unit Frames
 -- The button is secure: made, placed, sized and shown out of a fight only. The drawing isn't: nothing secure hangs on it, so
 -- it may change in one.
 -- Dead, ghost and offline say so. A party member out of range fades.
 --
 -- Written fresh, copied from no other add-on. Look only: nothing here casts or
--- changes the game; the frames only read health, power, auras and casts.
+-- changes the game; the frames only read health, power and casts.
 --
 -- Secure frames can't be made, moved, resized or shown by add-on code in a
 -- fight: all of that waits for the fight to end (UF.pending); which frames
@@ -41,35 +34,40 @@
 -------------------------------------------------------------------------------
 
 local _, ns = ...
-local S, Q = ns.plateSlim, ns.plateSquare
+local S, Q, C, FD, AR = ns.plateSlim, ns.plateSquare, ns.frameChoices, ns.frameDraw, ns.auraArea
 local UF = {}
 ns.unitFrames = UF
 
-UF.UNITS = { "player", "target", "targettarget", "pet", "party1", "party2", "party3", "party4" }
--- How each kind is drawn: how wide its lines are, in a nameplate's units, and how much larger than a nameplate.
+UF.UNITS = {}
+UF.LABELS = {}          -- what each frame is called on its handle and while its unit isn't there (edit mode)
+for _, k in ipairs(C.KINDS) do
+    for i, unit in ipairs(k.units) do
+        UF.UNITS[#UF.UNITS + 1] = unit
+        UF.LABELS[unit] = #k.units > 1 and k.tab .. " " .. i or k.label
+    end
+end
+-- The slim look: how wide each kind's lines are, in a nameplate's units, and how much larger than a nameplate.
 -- tall: the same for the big size, which is about as wide on the screen, with more height.
-UF.SHAPE = { player = { wide = 140, k = 1.5, tall = { wide = 190, k = 1.1 } }, target = { wide = 140, k = 1.5, tall = { wide = 190, k = 1.1 } },
-    targettarget = { wide = 84, k = 1.1, tall = { wide = 104, k = 1 } }, pet = { wide = 84, k = 1.1, tall = { wide = 104, k = 1 } },
-    party = { wide = 124, k = 1.25, tall = { wide = 155, k = 1 } } }
-UF.TALL = 1.25          -- from this size on, a frame has its words in its bars
-UF.START = { target = 1.3 }     -- how large one is beside the others until you size it yourself
-UF.REACH = 3            -- a click this far above or under a frame is still on it: they're thin
-UF.MAX_AURAS = 8        -- icons in a row
-UF.ICON = 16            -- an aura icon's size
+local LARGE = { wide = 140, k = 1.5, tall = { wide = 190, k = 1.1 } }
+local SMALL = { wide = 84, k = 1.1, tall = { wide = 104, k = 1 } }
+UF.SHAPE = { player = LARGE, target = LARGE, focus = { wide = 124, k = 1.25, tall = { wide = 155, k = 1 } }, targettarget = SMALL, focustarget = SMALL,
+    pet = SMALL, party = { wide = 124, k = 1.25, tall = { wide = 155, k = 1 } } }
+UF.TALL = 1.25          -- from this size on, a slim frame has its words in its bars
+UF.START = { target = 1.3 }     -- how large a slim one is beside the others until you size it yourself
+UF.REACH = 3            -- a click this far above or under a frame is still on it: slim ones are thin
 UF.EVERY = 0.25         -- seconds between looks at whether an edit mode came or went
-UF.SLOW = 2             -- every this many of those: the range, and the target's target (the game sends no events for it)
+UF.SLOW = 2             -- every this many of those: the range, and somebody's target (the game sends no events for it)
+UF.FAR = 0.5            -- how faint one out of range is
 UF.TEXT_MODES = { "both", "percent", "current", "none" }
 -- The game's own frames that these stand in for, by Flow's kind. Not every client has every one: Forever's party
 -- is PartyFrame, with CompactPartyFrame in it (its "raid-style" look); the numbered ones are older clients'.
 UF.STOCK_OF = { player = { "PlayerFrame" }, target = { "TargetFrame" }, targettarget = { "TargetFrameToT" }, pet = { "PetFrame" },
+    focus = { "FocusFrame" }, focustarget = { "FocusFrameToT" },
     party = { "PartyFrame", "CompactPartyFrame", "PartyMemberFrame1", "PartyMemberFrame2", "PartyMemberFrame3", "PartyMemberFrame4" } }
 -- What sits in those and Flow has nothing for yet: it stays (combo points round the target's portrait, totems,
 -- a druid's mana in a form, how happy the pet is).
 UF.EXTRAS = { "ComboFrame", "ComboPointPlayerFrame", "TotemFrame", "AlternatePowerBar", "PetFrameHappiness" }
 UF.HIDE_LABEL = "Hide the game's own player and target frames"
--- What each frame is called on its handle and while its unit isn't there (edit mode).
-UF.LABELS = { player = "You", target = "Your target", targettarget = "Target's target", pet = "Your pet",
-    party1 = "Party 1", party2 = "Party 2", party3 = "Party 3", party4 = "Party 4" }
 -- The unit events each part is drawn again on (asked of the game for that one unit only).
 UF.HEALTH_EVENTS = { "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_CONNECTION", "UNIT_FLAGS" }
 UF.WHO_EVENTS = { "UNIT_NAME_UPDATE", "UNIT_LEVEL", "UNIT_CLASSIFICATION_CHANGED", "UNIT_FACTION" }
@@ -78,25 +76,21 @@ UF.CAST_EVENTS = { "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAS
     "UNIT_SPELLCAST_NOT_INTERRUPTIBLE" }
 UF.PICTURE_EVENTS = { "UNIT_PORTRAIT_UPDATE", "UNIT_MODEL_CHANGED" }
 UF.POWER_EVENTS = { "UNIT_POWER_UPDATE", "UNIT_MAXPOWER", "UNIT_DISPLAYPOWER" }
+-- Whose target each of these is: the game sends nothing for them itself.
+UF.OF = { targettarget = "target", focustarget = "focus" }
 -- Where each frame goes at first: { point, x, y } from the screen's centre / corner.
 UF.DEFAULTS = {
-    player = { "CENTER", -260, -140 }, target = { "CENTER", 260, -140 },
-    targettarget = { "CENTER", 260, -200 }, pet = { "CENTER", -260, -200 },
+    player = { "CENTER", -300, -140 }, target = { "CENTER", 300, -140 },
+    targettarget = { "CENTER", 480, -140 }, pet = { "CENTER", -480, -140 },
+    focus = { "CENTER", -300, 60 }, focustarget = { "CENTER", -120, 60 },
     party1 = { "TOPLEFT", 30, -200 }, party2 = { "TOPLEFT", 30, -262 },
     party3 = { "TOPLEFT", 30, -324 }, party4 = { "TOPLEFT", 30, -386 },
 }
--- Which aura rows a frame has: "top", "bottom" or "right" for each of buffs and debuffs.
-UF.AURAS = { target = { helpful = "top", harmful = "bottom" } }
-for i = 1, 4 do UF.AURAS["party" .. i] = { harmful = "right" } end
-UF.CASTERS = { player = true, target = true }
--- Power, debuff kind and reaction wear the game's usual colours (what every unit frame uses), so they
+-- Power wears the game's usual colours (what every unit frame uses), so they
 -- are kept here; what is Flow's own (an empty frame) takes its colour from ns.theme.
 UF.POWER_COLORS = {
     [0] = { 0.2, 0.4, 1 }, [1] = { 0.9, 0.15, 0.15 }, [2] = { 1, 0.5, 0.25 }, [3] = { 1, 0.9, 0.2 },
     [4] = { 0.9, 0.9, 0.9 }, [6] = { 0, 0.8, 0.9 },
-}
-UF.DEBUFF_COLORS = {
-    Magic = { 0.2, 0.6, 1 }, Curse = { 0.6, 0, 1 }, Disease = { 0.6, 0.4, 0 }, Poison = { 0, 0.6, 0 },
 }
 
 local function finite(v) return type(v) == "number" and v == v and v ~= math.huge and v ~= -math.huge end
@@ -128,9 +122,9 @@ end
 -- sit in a frame that goes (the target's target in the target's, the pet in yours). -> go, stay
 function UF.StockPlan(stands)
     local go, stay = {}, {}
-    for _, k in ipairs(UF.KINDS) do
-        for _, name in ipairs(UF.STOCK_OF[k[1]]) do
-            local list = stands[k[1]] and go or stay
+    for _, k in ipairs(C.KINDS) do
+        for _, name in ipairs(UF.STOCK_OF[k.key]) do
+            local list = stands[k.key] and go or stay
             list[#list + 1] = name
         end
     end
@@ -160,23 +154,26 @@ function UF.Scale()
     local v = ns.db and ns.db.screen and ns.db.screen.unitFrameScale
     return ns.ClampScale and ns.ClampScale(v) or 1
 end
--- Pure: one frame's size: its own (the wheel in edit mode) or the one for all (/flow frames scale).
+-- One frame's size: its own (the wheel in edit mode) or the one for all (/flow frames scale).
 -- unit: whose (UF.START; nil: as the rest).
 function UF.ScaleFor(saved, all, unit)
     local own = type(saved) == "table" and saved.scale or nil
-    if not finite(own) then own = (finite(all) and all or 1) * (unit and UF.START[UF.SizeKey(unit)] or 1) end
+    if not finite(own) then
+        local kind = unit and C.KindOf(unit)
+        own = (finite(all) and all or 1) * (kind and C.Get(kind, "look") == "slim" and UF.START[kind] or 1)
+    end
     return ns.ClampScale and ns.ClampScale(own) or 1
 end
 -- Pure but for the size you chose: is one of this size tall enough for words in its bars?
 function UF.Tall(scale) return (scale or 1) >= UF.TALL - 0.001 or S.Size().words == true end
 function UF.Label(unit) return UF.LABELS[unit] or tostring(unit) end
 -- Pure: the events one frame listens to: { { event, unit, part } }, part "health", "who", "power", "auras", "cast", "picture" or "all".
--- The target's target gets none of its own from the game: it is drawn again when the target picks another
+-- Somebody's target gets none of its own from the game: it is drawn again when they pick another
 -- (and looked at a couple of times a second, UF.SLOW).
-function UF.EventsFor(unit, auras, casts)
+function UF.EventsFor(unit, auras, casts, picture)
     local out = {}
-    if unit == "targettarget" then
-        out[1] = { "UNIT_TARGET", "target", "all" }
+    if UF.OF[unit] then
+        out[1] = { "UNIT_TARGET", UF.OF[unit], "all" }
         return out
     end
     for _, ev in ipairs(UF.HEALTH_EVENTS) do out[#out + 1] = { ev, unit, "health" } end
@@ -184,7 +181,7 @@ function UF.EventsFor(unit, auras, casts)
     for _, ev in ipairs(UF.POWER_EVENTS) do out[#out + 1] = { ev, unit, "power" } end
     if auras then out[#out + 1] = { "UNIT_AURA", unit, "auras" } end
     if casts then for _, ev in ipairs(UF.CAST_EVENTS) do out[#out + 1] = { ev, unit, "cast" } end end
-    if unit == "target" then for _, ev in ipairs(UF.PICTURE_EVENTS) do out[#out + 1] = { ev, unit, "picture" } end end
+    if picture then for _, ev in ipairs(UF.PICTURE_EVENTS) do out[#out + 1] = { ev, unit, "picture" } end end
     if unit == "pet" then out[#out + 1] = { "UNIT_PET", "player", "all" } end
     return out
 end
@@ -228,26 +225,6 @@ function UF.PowerColor(powerType)
     local c = UF.POWER_COLORS[powerType] or { 0.5, 0.5, 0.6 }
     return c[1], c[2], c[3]
 end
-function UF.DebuffColor(kind)
-    local c = UF.DEBUFF_COLORS[kind] or { 0.8, 0.1, 0.1 }
-    return c[1], c[2], c[3]
-end
-
--- Pure: the auras to draw, at most `max`, your own first (then in the game's order).
--- list: { { icon, mine, ... } }; an aura with no icon is left out.
-function UF.PickAuras(list, max)
-    local own, others = {}, {}
-    for _, a in ipairs(list or {}) do
-        if type(a) == "table" and a.icon then
-            if a.mine then own[#own + 1] = a else others[#others + 1] = a end
-        end
-    end
-    local out = {}
-    for _, a in ipairs(own) do if #out < max then out[#out + 1] = a end end
-    for _, a in ipairs(others) do if #out < max then out[#out + 1] = a end end
-    return out
-end
-
 -- Pure: where a frame goes: { point, relPoint, x, y } from what was saved, else its default.
 -- saved: { point = { point, relPoint, x, y }, scale = n }, as ns:MoveHandle keeps it (or the bare four, as
 -- this file first kept them).
@@ -261,43 +238,12 @@ function UF.Place(unit, saved)
     return { d[1], d[1], d[2], d[3] }
 end
 
--- Pure: "party3" -> "party"; every other unit is its own size.
-function UF.SizeKey(unit) return unit:find("^party") and "party" or unit end
 
 -------------------------------------------------------------------------------
 -- The game read
 -------------------------------------------------------------------------------
 -- Is there such a unit now? (Unwrapped first: a value the game hides is never tested.)
 local function there(unit) return safe(UnitExists(unit)) and true or false end
-
--- Every aura of one kind on a unit (filter "HELPFUL" or "HARMFUL"). Empty when the game won't say.
-local function readAuras(unit, filter)
-    local out = {}
-    for i = 1, 40 do
-        local name, icon, count, kind, duration, expires, caster, inst, spell
-        if C_UnitAuras and C_UnitAuras.GetAuraDataByIndex then
-            local ok, a = pcall(C_UnitAuras.GetAuraDataByIndex, unit, i, filter)
-            if not ok or type(a) ~= "table" then break end
-            name, icon, count = safe(a.name), safe(a.icon), safe(a.applications)
-            kind, duration, expires, caster = safe(a.dispelName), safe(a.duration), safe(a.expirationTime), safe(a.sourceUnit)
-            inst, spell = safe(a.auraInstanceID), safe(a.spellId)
-        elseif UnitAura then
-            local ok, n, ic, c, k, d, e, src, _, _, id = pcall(UnitAura, unit, i, filter)
-            n = ok and safe(n) or nil
-            if not n then break end
-            name, icon, count, kind, duration, expires, caster = n, safe(ic), safe(c), safe(k), safe(d), safe(e), safe(src)
-            spell = safe(id)
-        else
-            break
-        end
-        if icon then
-            out[#out + 1] = { name = name, icon = icon, count = finite(count) and count or 0, kind = kind,
-                duration = finite(duration) and duration or 0, expires = finite(expires) and expires or 0,
-                mine = caster == "player" or caster == "pet", inst = inst, spell = spell, harm = filter == "HARMFUL" or nil }
-        end
-    end
-    return out
-end
 
 -------------------------------------------------------------------------------
 -- The frames
@@ -317,78 +263,10 @@ local function themed(key, r, g, b)
     return r, g, b
 end
 
-local function newText(parent, font, justify)
-    local t = parent:CreateFontString(nil, "OVERLAY", font or "GameFontHighlightSmall")
-    t:SetJustifyH(justify or "LEFT")
-    t:SetWordWrap(false)
-    t:SetShadowOffset(1, -1)
-    t:SetShadowColor(0, 0, 0, 1)
-    return t
-end
-
--- What an icon shows, for its tooltip (AuraTip.lua). who: a target can be another one the next moment.
-function UF.AuraOf(ic)
-    local a = ic.aura
-    if not a then return nil end
-    return { unit = ic.auraUnit, who = UnitGUID and safe(UnitGUID(ic.auraUnit)) or nil, name = a.name, harm = a.harm, inst = a.inst,
-        spell = a.spell, at = a.expires > 0 and a.expires or math.huge, view = "Flow Unit Frames (" .. tostring(ic.auraUnit) .. ")" }
-end
-
-local function newIcon(parent)
-    local b = CreateFrame("Frame", nil, parent)
-    b.auraUnit = parent.unit   -- (not .unit: a frame with that is a unit frame to click-casting and Flow's click card)
-    b:SetSize(UF.ICON, UF.ICON)
-    b.border = b:CreateTexture(nil, "BACKGROUND")
-    b.border:SetAllPoints(b)
-    b.border:SetColorTexture(0, 0, 0, 1)
-    b.tex = b:CreateTexture(nil, "ARTWORK")
-    b.tex:SetPoint("TOPLEFT", 1, -1)
-    b.tex:SetPoint("BOTTOMRIGHT", -1, 1)
-    b.tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    b.count = newText(b, "NumberFontNormalSmall", "RIGHT")
-    b.count:SetPoint("BOTTOMRIGHT", 0, 1)
-    local ok, cd = pcall(CreateFrame, "Cooldown", nil, b, "CooldownFrameTemplate")
-    if ok and cd then
-        b.cd = cd
-        cd:SetAllPoints(b.tex)
-        cd:EnableMouse(false)
-    end
-    -- (26.52.18) Pointing at it shows its tooltip; a click goes through, as it did when it took no mouse.
-    ns.auraTip.Attach(b, UF.AuraOf)
-    b:Hide()
-    return b
-end
-
--- Where a row starts. The one at the top is clear of the name, which goes up by the cast bar while it casts.
-local function hangRow(f, row)
-    if row.where ~= "top" then return end
-    local above = f.reading and math.ceil(-f.draw.lay.castY * f.draw:GetScale()) or 0
-    if row.above == above then return end
-    row.above = above
-    row.icons[1]:ClearAllPoints()
-    row.icons[1]:SetPoint("BOTTOMLEFT", f, "TOPLEFT", 0, 2 + above)
-end
--- A row of aura icons that grows from `where` of the frame: "top" and "bottom" run to the right, "right" too.
-local function newRow(f, where)
-    local row = { icons = {}, where = where }
-    for i = 1, UF.MAX_AURAS do
-        local ic = newIcon(f)
-        if i == 1 then
-            if where == "bottom" then ic:SetPoint("TOPLEFT", f, "BOTTOMLEFT", 0, -2)
-            else ic:SetPoint("LEFT", f, "RIGHT", 4, 0) end
-        else
-            ic:SetPoint("LEFT", row.icons[i - 1], "RIGHT", 1, 0)
-        end
-        row.icons[i] = ic
-    end
-    hangRow(f, row)
-    return row
-end
-
 local function colorFor(unit)
     local isPlayer = safe(UnitIsPlayer and UnitIsPlayer(unit)) == true
     local class
-    if isPlayer and UnitClass then local _, token = UnitClass(unit); class = safe(token) end
+    if isPlayer and UnitClass and ns.style.Colour() == "class" then local _, token = UnitClass(unit); class = safe(token) end
     if not isPlayer and UnitIsTapDenied and ns.rotation.Yes(UnitIsTapDenied(unit), false) then return unpack(S.TAPPED) end
     local reaction = UnitReaction and safe(UnitReaction(unit, "player")) or nil
     return UF.NameColor(isPlayer, class, reaction)
@@ -410,31 +288,42 @@ end
 -- (Where it stands follows the square's size, in a fight too: p.moved.)
 function UF.Hang(p)
     p:ClearAllPoints()
+    if p.layout then p:SetPoint("TOPLEFT", p:GetParent(), "TOPLEFT", 0, 0) return end
     p:SetPoint("TOPLEFT", p:GetParent(), "TOPLEFT", S.Room(p), -p.lay.above)
 end
--- Its shape for the size it has. scale: the frame's own (the wheel); whole: nothing above it has that scale, so the drawing takes it.
+-- Its shape for what's chosen and the size it has. scale: the frame's own (the wheel); whole: nothing above it has that scale, so the
+-- drawing takes it.
 function UF.Dress(p, kind, scale, whole)
-    local shape = UF.SHAPE[kind]
-    local tall = UF.Tall(scale)
-    if tall then shape = shape.tall end
-    p.size = tall and S.BIG or false
-    p:SetScale(shape.k * (whole and scale or 1))
-    p.wide = shape.wide
+    local spec = C.Spec(kind)
+    FD.Use(p, spec)
+    if p.layout then
+        p.size = false
+        p:SetScale(whole and scale or 1)
+    else
+        local shape = UF.SHAPE[kind]
+        local tall = UF.Tall(scale)
+        if tall then shape = shape.tall end
+        p.size = tall and S.BIG or false
+        p:SetScale(shape.k * (whole and scale or 1))
+        p.wide = shape.wide
+    end
     S.Place(p)
     S.DashesAgain(p)
 end
 function UF.Draw(parent, kind, scale, whole)
-    local compact = kind == "targettarget" or kind == "pet"
-    local p = S.New(parent, 1, { power = true, bright = true, ending = function(f, big) return UF.Says(UF.TextMode(), compact, f.state, big) end })
-    p.moved, p.state, p.unit = UF.Hang, false, false
+    local small = UF.SHAPE[kind] == SMALL
+    local function mode() return C.Get(kind, "numbers") end
+    local p = S.New(parent, 1, { power = true, bright = true, ending = function(f, big) return UF.Says(mode(), small, f.state, big) end })
+    p.moved, p.state, p.unit, p.kind, p.numbers = UF.Hang, false, false, kind, mode
     UF.Dress(p, kind, scale or 1, whole)
     UF.Hang(p)
     return p
 end
--- How wide and high the whole of it is, in its parent's units. (What isn't always there hangs out at the left: an elite's sign, a
--- raid mark, your target's picture.)
+-- How wide and high the whole of it is, in its parent's units. (What isn't always there hangs out of it: a slim one's signs and picture
+-- at the left, a full one's cast bar under it.)
 function UF.Extent(p)
     local k = p:GetScale()
+    if p.layout then return p.lay.width * k, p.lay.high * k end
     return (S.Room(p) + p.wide) * k, p.lay.side * k
 end
 -- Its health at the end of the name's line; cur and max may be hidden. state: "Dead" and the like, instead.
@@ -445,7 +334,7 @@ function UF.Numbers(p, unit, cur, max, state)
         S.PlaceWords(p)
     end
     if state then p.nums.health:SetText(state) return end
-    if UF.TextMode() == "current" and p.what == "health" then max = nil end
+    if p.what == "health" and C.Get(p.kind, "numbers") == "current" then max = nil end
     S.Health(p, unit, cur, max)
 end
 -- Whether a mark the game hides is there at all is told by the unit's nameplate. -> the mark (may be hidden), or nil
@@ -502,57 +391,43 @@ end
 
 local function updatePower(f)
     local unit, bar = f.unit, f.draw.power
+    if f.draw.layout and not f.draw.lay.power then return end
     if not there(unit) then bar:SetMinMaxValues(0, 1); bar:SetValue(0) return end
     local ptype = UnitPowerType and safe((UnitPowerType(unit))) or 0
     fillBar(bar, UnitPower(unit), UnitPowerMax(unit))
     bar:SetStatusBarColor(UF.PowerColor(ptype))
 end
 
--- Your target's picture, if you chose one: again for each new target.
-local function updatePicture(f) if f.draw.unit then S.Picture(f.draw) end end
-
-local function drawRow(row, list)
-    if not row then return end
-    local picked = UF.PickAuras(list, UF.MAX_AURAS)
-    for i, ic in ipairs(row.icons) do
-        local a = picked[i]
-        ic.aura = a
-        if a then
-            ic.tex:SetTexture(a.icon)
-            ic.count:SetText(a.count > 1 and tostring(a.count) or "")
-            if row.harmful then ic.border:SetColorTexture(UF.DebuffColor(a.kind)) else ic.border:SetColorTexture(0, 0, 0, 1) end
-            if ic.cd then
-                if a.duration > 0 and a.expires > 0 then pcall(ic.cd.SetCooldown, ic.cd, a.expires - a.duration, a.duration)
-                else pcall(ic.cd.Clear, ic.cd) end
-            end
-            ic:Show()
-        else
-            ic:Hide()
-        end
-        ns.auraTip.Changed(ic)
-    end
+-- Its picture, if you chose one: again for each new one.
+local function updatePicture(f)
+    local p = f.draw
+    p.unit = there(f.unit) and f.unit or false
+    if p.picture or S.PictureOf(p) ~= "none" then S.Picture(p) end
 end
 
+-- (Only where the game doesn't fill the areas itself.)
 local function updateAuras(f)
-    if not f.auras then return end
-    if not there(f.unit) then
-        drawRow(f.auras.helpful, {}); drawRow(f.auras.harmful, {})
-        return
-    end
-    if f.auras.helpful then drawRow(f.auras.helpful, readAuras(f.unit, "HELPFUL")) end
-    if f.auras.harmful then drawRow(f.auras.harmful, readAuras(f.unit, "HARMFUL")) end
+    local here = there(f.unit)
+    for _, a in ipairs(f.areas) do AR.Update(a, here) end
 end
+local function aurasAgain(f) for _, a in ipairs(f.areas) do AR.Again(a) end end
 
 local function updateCast(f)
-    if not f.reading then return end
-    if there(f.unit) then S.CastNow(f.draw, f.reading, f.unit) else S.CastOver(f.draw) end
+    if f.casts and there(f.unit) then S.CastNow(f.draw, f.reading, f.unit) else S.CastOver(f.draw) end
 end
 
+-- Whether somebody is in range may be hidden: then the game sets how faint the frame is from its own answer.
+-- (The drawing fades, never the secure button itself.)
 local function updateRange(f)
+    local p = f.draw
     if not f.party then return end
     local inRange, checked
-    if UnitInRange and there(f.unit) then inRange, checked = UnitInRange(f.unit) end
-    f:SetAlpha((safe(inRange) == false and safe(checked) ~= false) and 0.5 or 1)
+    if C.Get(f.kind, "range") and UnitInRange and there(f.unit) then inRange, checked = UnitInRange(f.unit) end
+    if Q.Hidden(inRange) then
+        if p.SetAlphaFromBoolean then pcall(p.SetAlphaFromBoolean, p, inRange, 1, UF.FAR) end
+        return
+    end
+    p:SetAlpha((inRange == false and safe(checked) ~= false) and UF.FAR or 1)
 end
 
 local function updateAll(f)
@@ -560,8 +435,22 @@ local function updateAll(f)
     updateWho(f); updateHealth(f); updatePower(f); updateAuras(f); updateCast(f); updateRange(f); updatePicture(f)
 end
 
+-- What all of it took, for the diagnostics.
+UF.cost = { n = 0, ms = 0, most = 0 }
+local clock = debugprofilestop
+local function timed(fn, f)
+    local t = clock and clock() or 0
+    fn(f)
+    local c = UF.cost
+    t = (clock and clock() or 0) - t
+    c.n, c.ms = c.n + 1, c.ms + t
+    if t > c.most then c.most = t end
+end
+local function draw(f) timed(updateAll, f) end
+
 -- Every UF.EVERY seconds while the frames are on: edit mode coming or going (every frame stands in it, to be moved).
--- Every UF.SLOW-th time: the range of the party, and the target's target.
+-- Every UF.SLOW-th time: the range of the party, and somebody's target.
+local function target(f) updateWho(f); updateHealth(f); updatePower(f) end
 local function tick(_, dt)
     ticker = (ticker or 0) + dt
     if ticker < UF.EVERY then return end
@@ -570,8 +459,8 @@ local function tick(_, dt)
     if slow == 0 then
         for _, f in pairs(frames) do
             if f:IsShown() then
-                if f.party then updateRange(f) end
-                if f.unit == "targettarget" then updateWho(f); updateHealth(f); updatePower(f) end
+                if f.party then timed(updateRange, f) end
+                if UF.OF[f.unit] then timed(target, f) end
             end
         end
     end
@@ -586,7 +475,8 @@ local function heard(l, ev, unit)
     local part = l.parts[ev]
     if not part or not f:IsShown() then return end
     if l.plain and unit ~= l.units[ev] then return end   -- (a client without RegisterUnitEvent: every unit's comes)
-    PARTS[part](f)
+    timed(PARTS[part], f)
+    if part == "all" then aurasAgain(f) end
 end
 -- Listen for this frame's unit (on), or for nothing (off). A plain frame of its own listens, not the
 -- secure button, and only for that one unit: a health change of some other unit costs nothing.
@@ -595,15 +485,16 @@ local function listen(f, on)
     if not l then
         if not on then return end
         l = CreateFrame("Frame")
-        l.owner, l.parts, l.units = f, {}, {}
         l:SetScript("OnEvent", heard)
         f.listen = l
     end
-    if l.on == on then return end
-    l.on = on
+    local wants = on and table.concat({ "on", AR.Fills() and "" or "auras", f.casts and "casts" or "", f.draw.pic ~= "none" and "picture" or "" }, " ") or false
+    if l.on == wants then return end
+    l.on = wants
     l:UnregisterAllEvents()
+    l.owner, l.parts, l.units = f, {}, {}
     if not on then return end
-    for _, e in ipairs(UF.EventsFor(f.unit, f.auras ~= nil, f.reading ~= nil)) do
+    for _, e in ipairs(UF.EventsFor(f.unit, not AR.Fills(), f.casts, f.draw.pic ~= "none")) do
         l.parts[e[1]], l.units[e[1]] = e[3], e[2]
         if l.RegisterUnitEvent then
             pcall(l.RegisterUnitEvent, l, e[1], e[2])
@@ -615,10 +506,10 @@ local function listen(f, on)
 end
 
 local function build(unit)
-    local key = UF.SizeKey(unit)
+    local kind = C.KindOf(unit)
     local f = CreateFrame("Button", "FlowUnitFrame_" .. unit, UIParent, "SecureUnitButtonTemplate")
-    f.unit = unit
-    f.party = key == "party"
+    f.unit, f.kind = unit, kind
+    f.party = kind == "party"
     f:SetHitRectInsets(0, 0, -UF.REACH, -UF.REACH)
     f:SetFrameStrata("LOW")
     f:SetClampedToScreen(true)
@@ -629,21 +520,11 @@ local function build(unit)
     f:RegisterForClicks("AnyUp")
 
     f.square = {}
-    f.draw = UF.Draw(f, key)
+    f.draw = UF.Draw(f, kind)
     f:SetSize(UF.Extent(f.draw))
     f.draw.tell = function() if there(unit) then updateHealth(f) end end
-    if unit == "target" then f.draw.unit, f.draw.target = unit, true end      -- (the one with a picture)
-    if UF.CASTERS[unit] then f.reading = S.NewCast(function() return unit end) end
-
-    local rows = UF.AURAS[unit]
-    if rows then
-        f.auras = {}
-        if rows.helpful then f.auras.helpful = newRow(f, rows.helpful) end
-        if rows.harmful then
-            f.auras.harmful = newRow(f, rows.harmful)
-            f.auras.harmful.harmful = true
-        end
-    end
+    f.reading = S.NewCast(function() return unit end)
+    f.areas = { AR.New(f, true), AR.New(f, false) }
 
     f:SetScript("OnEnter", function(self)
         if not there(self.unit) then return end
@@ -652,7 +533,7 @@ local function build(unit)
         GameTooltip:Show()
     end)
     f:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    f:SetScript("OnShow", function(self) updateAll(self) end)
+    f:SetScript("OnShow", draw)
     f:SetScript("OnHide", function(self) S.CastOver(self.draw) end)      -- (nothing of it goes on running)
     f:Hide()
     return f
@@ -677,14 +558,23 @@ local function savedFor(unit, make)
     return type(t) == "table" and t or nil
 end
 
+-- Both areas of a frame, real or a sample's, as chosen. w, h: the frame's.
+function UF.DressAreas(areas, p, w, h)
+    local spec, k = C.Spec(p.kind), p:GetScale()
+    local over, under = FD.Over(p) * k, FD.Under(p) * k
+    AR.Dress(areas[1], spec, w, h, over, under)
+    AR.Dress(areas[2], spec, w, h, over, under, areas[1].plan)
+end
 local function place(unit, f)
     local saved = savedFor(unit)
     local scale = UF.ScaleFor(saved, UF.Scale(), unit)
     f:SetScale(scale)
-    UF.Dress(f.draw, UF.SizeKey(unit), scale)                     -- (whole pixels at the size it has now, and its words where they go)
-    for _, row in pairs(f.auras or {}) do hangRow(f, row) end
+    UF.Dress(f.draw, f.kind, scale)                     -- (whole pixels at the size it has now, and its words where they go)
     UF.Hang(f.draw)
-    f:SetSize(UF.Extent(f.draw))
+    local w, h = UF.Extent(f.draw)
+    f:SetSize(w, h)
+    f.casts = C.Spec(f.kind).cast
+    UF.DressAreas(f.areas, f.draw, w, h)
     local p = UF.Place(unit, saved)
     if not p then return end
     f:ClearAllPoints()
@@ -746,9 +636,9 @@ function UF.Apply(noEdit)
             local f = frames[unit]
             if not f then return end
             local show = on and UF.Shows(unit)   -- (a kind you switched off stands nowhere, edit mode too)
+            if show then place(unit, f) end
             listen(f, show)
             if show then
-                place(unit, f)
                 if editing then
                     -- Edit mode: every frame stands, its unit there or not, so each can be put where it goes.
                     UnregisterUnitWatch(f)
@@ -757,8 +647,8 @@ function UF.Apply(noEdit)
                     -- The game shows and hides it with its unit, in a fight too.
                     RegisterUnitWatch(f)
                 end
-                stands[UF.SizeKey(unit)] = true
-                updateAll(f)
+                stands[C.KindOf(unit)] = true
+                draw(f)
             else
                 UnregisterUnitWatch(f)
                 f:Hide()
@@ -776,6 +666,7 @@ function UF.Apply(noEdit)
     stock(on and UF.StockHidden(), stands)
     ns.plateThreat.sample.Follow()
 end
+C.OnChange(function() if built then UF.Apply() end end)
 -- (Other sizes chosen: the buttons follow, after the fight if there is one. The drawings have already.)
 S.OnChange(function() if built and UF.Enabled() then UF.Apply() end end)
 
@@ -787,28 +678,32 @@ S.OnChange(function() if built and UF.Enabled() then UF.Apply() end end)
 -- all where they are, and back to the first places. The frame itself keeps the game's right-click
 -- (the unit's own menu). All of it is kept per character (UF.PER_CHAR): each has its own screen.
 -------------------------------------------------------------------------------
-UF.KINDS = { { "player", "You" }, { "target", "Your target" }, { "targettarget", "Target's target" },
-    { "pet", "Your pet" }, { "party", "Your party" } }
 UF.TEXT_NAMES = { both = "1.24K/2.01K", percent = "62%", current = "1.24K", none = "None" }
 UF.LOCK_LABEL = "Lock Flow Unit Frames"
--- Pure: a frame's kind: "party3" -> "party", the rest their own.
-function UF.KindOf(unit) return UF.SizeKey(tostring(unit)) end
--- Pure: does a unit's frame stand, by the saved choices (kind -> false: off; anything else: on)?
+-- Pure: does a unit's frame stand, by the saved choices (kind -> true or false; nothing saved: as that kind starts)?
 function UF.ShowsIn(show, unit)
-    return not (type(show) == "table" and show[UF.KindOf(unit)] == false)
+    local kind = C.KindOf(unit)
+    if type(show) == "table" and type(show[kind]) == "boolean" then return show[kind] end
+    local k = C.Kind(kind)
+    return k ~= nil and not k.off
 end
 function UF.Shows(unit) return UF.ShowsIn(ns.db and ns.db.screen and ns.db.screen.unitFrameShow, unit) end
 function UF.Locked() return ns.db ~= nil and ns.db.screen ~= nil and ns.db.screen.unitFrameLocked == true end
 function UF.SetShows(kind, on)
     local d = db()
     d.unitFrameShow = type(d.unitFrameShow) == "table" and d.unitFrameShow or {}
-    if on then d.unitFrameShow[kind] = nil else d.unitFrameShow[kind] = false end
+    on = on and true or false
+    d.unitFrameShow[kind] = nil
+    if UF.ShowsIn(d.unitFrameShow, kind) ~= on then d.unitFrameShow[kind] = on end
     if next(d.unitFrameShow) == nil then d.unitFrameShow = nil end
     UF.Apply()
 end
+-- (For every frame: one that had its own goes along. One frame's: C.Set(kind, "numbers", mode).)
 function UF.SetText(mode)
     if not UF.TEXT_NAMES[mode] then return false end
     db().unitFrameText = mode
+    for _, look in pairs(type(db().unitFrameLook) == "table" and db().unitFrameLook or {}) do look.numbers = nil end
+    C.Forget()
     UF.Apply()
     return true
 end
@@ -829,11 +724,11 @@ function UF.MenuRows(unit)
     local parts = {}
     local function add(fn) parts[#parts + 1] = fn end
     add(function() return { title = true, text = "Flow Unit Frames" .. (unit and (": " .. UF.Label(unit)) or "") } end)
-    for _, k in ipairs(UF.KINDS) do
+    for _, k in ipairs(C.KINDS) do
         add(function()
-            return { kind = "show", unitKind = k[1], text = k[2], stay = true, checked = UF.Shows(k[1]),
-                refresh = function(it) it.checked = UF.Shows(k[1]) end,
-                func = function() UF.SetShows(k[1], not UF.Shows(k[1])) end }
+            return { kind = "show", unitKind = k.key, text = k.label, stay = true, checked = UF.Shows(k.key),
+                refresh = function(it) it.checked = UF.Shows(k.key) end,
+                func = function() UF.SetShows(k.key, not UF.Shows(k.key)) end }
         end)
     end
     -- (26.52.19: here too, not only in Flow Settings; Flow Edit Mode's options window draws these same rows.)
@@ -843,12 +738,15 @@ function UF.MenuRows(unit)
             tip = "WoW's own frames go only for the ones ticked above; the others stay. Unticked, all of them are back as they were.",
             func = function() UF.SetStockHidden(not UF.StockHidden()) end }
     end)
+    -- (A frame's own; with no frame, for all of them.)
+    local kind = unit and C.KindOf(unit)
+    local function text() return kind and C.Get(kind, "numbers") or not kind and UF.TextMode() end
     add(function() return { title = true, text = "Health shows" } end)
     for _, m in ipairs(UF.TEXT_MODES) do
         add(function()
-            return { kind = "text", mode = m, text = UF.TEXT_NAMES[m], radio = true, stay = true, checked = UF.TextMode() == m,
-                refresh = function(it) it.checked = UF.TextMode() == m end,
-                func = function() UF.SetText(m) end }
+            return { kind = "text", mode = m, text = UF.TEXT_NAMES[m], radio = true, stay = true, checked = text() == m,
+                refresh = function(it) it.checked = text() == m end,
+                func = function() if kind then C.Set(kind, "numbers", m) else UF.SetText(m) end end }
         end)
     end
     -- (26.53.93) The same choice as in Flow Settings and in the window with the samples.
@@ -867,7 +765,9 @@ function UF.MenuRows(unit)
             tip = "No handles in edit mode; untick here, in Flow Settings (" .. UF.LOCK_LABEL .. ") or /flow frames unlock.",
             func = function() UF.SetLocked(not UF.Locked()) end }
     end)
-    add(function() return { kind = "samples", text = "Samples, sizes and looks", func = function() ns.plateThreat.sample.Show(true) end } end)
+    add(function()
+        return { kind = "samples", text = unit and "Every choice for " .. UF.Label(unit) or "Samples and every choice", func = function() ns.framePage.Open(unit and C.KindOf(unit)) end }
+    end)
     add(function() return { kind = "reset", text = "Back to their first places and size", func = function() UF.Reset() end } end)
     add(function() return { kind = "settings", text = "Settings (Flow Settings, at Flow Unit Frames')", func = function() ns.settings:OpenFor("unitframes") end } end)
     local rows = {}
@@ -897,11 +797,11 @@ end
 local function refreshUnit(unit)
     if not built or not UF.Enabled() then return end
     local f = frames[unit]
-    if f and f:IsShown() then updateAll(f) end
+    if f and f:IsShown() then draw(f); aurasAgain(f) end
 end
 local function refreshAll()
     if not built or not UF.Enabled() then return end
-    for _, f in pairs(frames) do if f:IsShown() then updateAll(f) end end
+    for _, f in pairs(frames) do if f:IsShown() then draw(f); aurasAgain(f) end end
 end
 
 -------------------------------------------------------------------------------
@@ -911,6 +811,9 @@ end
 -- are for everyone and rare; each does nothing while the frames are off.
 ns:On("PLAYER_TARGET_CHANGED", function()
     refreshUnit("target"); refreshUnit("targettarget")
+end)
+ns:On("PLAYER_FOCUS_CHANGED", function()
+    refreshUnit("focus"); refreshUnit("focustarget")
 end)
 ns:On("GROUP_ROSTER_UPDATE", refreshAll)
 ns:On("RAID_TARGET_UPDATE", function()
@@ -932,7 +835,7 @@ ns:On("PLAYER_REGEN_DISABLED", function() if built and UF.editing then UF.Apply(
 -------------------------------------------------------------------------------
 -- /flow frames and Flow Settings
 -------------------------------------------------------------------------------
-UF.HELP = "/flow frames config (samples and choices) | on | off | reset | menu | lock | unlock | show|hide <player|target|targettarget|pet|party> | scale <0.5-2> | text <both|percent|current|none> | game hide|show. "
+UF.HELP = "/flow frames config (samples and choices) | on | off | reset | menu | lock | unlock | show|hide <player|target|targettarget|focus|focustarget|pet|party> | scale <0.5-2> | text <both|percent|current|none> | game hide|show. "
     .. "To move one: Flow Edit Mode, then drag its handle (mouse wheel: its size; right-click: its options)."
 ns.commands.frames = function(arg)
     arg = (arg or ""):lower()
@@ -967,19 +870,17 @@ ns.commands.frames = function(arg)
         UF.SetLocked(word == "lock")
         say = "Flow Unit Frames " .. (word == "lock" and "locked where they are" or "unlocked: Flow Edit Mode moves them")
     elseif (word == "show" or word == "hide") and rest ~= "" then
-        for _, k in ipairs(UF.KINDS) do
-            if rest == k[1] then
-                d.unitFrameShow = type(d.unitFrameShow) == "table" and d.unitFrameShow or {}
-                if word == "show" then d.unitFrameShow[k[1]] = nil else d.unitFrameShow[k[1]] = false end
-                say = "Flow Unit Frames: " .. k[2] .. " " .. (word == "show" and "shown" or "hidden")
-            end
+        local k = C.Kind(rest)
+        if k then
+            UF.SetShows(rest, word == "show")
+            say = "Flow Unit Frames: " .. k.label .. " " .. (word == "show" and "shown" or "hidden")
         end
     elseif word == "menu" then
         UF.OpenMenu()
         return
     end
     if word == "" or word == "config" or word == "sample" then   -- (sample: its name until 26.53.163)
-        ns.plateThreat.sample.Toggle()
+        ns.plateThreat.sample.Toggle("units")
         if word ~= "" then return end
     end
     if not say then
@@ -998,14 +899,14 @@ if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
         group = "screen", topic = "general.windows", label = "Flow Unit Frames", synonyms = SYN,
         note = "(not checked in game yet)",
-        tip = "Flow's own frames for you, your target, its target, your pet and your party, drawn as its nameplates are: a thin line for health and one for power, the level, elite or raid mark in the square at the left, your casts and your target's in the name's line, the target's buffs and debuffs. Click one to target it. /flow frames shows samples, with the sizes and looks. The game's own player and target frames go while these are on (the next tick). To move one: right-click a Flow button, Flow Edit Mode, then drag it (mouse wheel: its size). Off until you switch it on; not checked in game yet.",
+        tip = "Flow's own frames for you, your target, its target, your pet and your party, in place of the game's. Health, power, name, level, a picture, a cast bar, and buffs and debuffs where you want them: every choice is in the window /flow frames, on the page Unit frames. Left-click targets, right-click opens the menu, and your click casts work on them. Move and size them in Flow Edit Mode. Off until you tick it; not checked in game yet.",
         get = function() return UF.Enabled() end,
         set = function(on) UF.SetEnabled(on) end,
     })
     ns.settings:AddCheck({
         group = "screen", topic = "general.windows", label = UF.HIDE_LABEL, synonyms = SYN,
         note = "(not checked in game yet)",
-        tip = "While Flow Unit Frames are on, the game's own player, target, target's target, pet and party frames are out of sight and not clickable, each only while Flow's own stands in for it. Combo points, totems, a druid's mana in a form and the pet's happiness stay: Flow has none of its own. Untick, or switch Flow Unit Frames off, and they are back as they were. In a fight it waits for the fight to end. On at first; not checked in game yet.",
+        tip = "While Flow Unit Frames are on, the game's own player, target, focus, pet and party frames and their targets' are out of sight and not clickable, each only while Flow's own stands in for it. Combo points, totems, a druid's mana in a form and the pet's happiness stay: Flow has none of its own. Untick, or switch Flow Unit Frames off, and they are back as they were. In a fight it waits for the fight to end. On at first; not checked in game yet.",
         get = function() return UF.StockHidden() end,
         set = function(on) UF.SetStockHidden(on) end,
     })
@@ -1038,7 +939,7 @@ end
 -- The Flow menu, Windows (0.35.987: Modules/MenuWindows.lua). In a fight too (26.51.47): the tick is saved
 -- at once and the frames, secure, follow as the fight ends (UF.Apply waits).
 ns:Register("menuWindow", "unitframes", { label = "Unit Frames", title = "Flow Unit Frames", kind = "bar", order = 60,
-    tip = "Flow Unit Frames: your own frames for you, your target, its target, your pet and your party. Not checked in game yet.",
+    tip = "Flow Unit Frames: your own frames for you, your target, your focus, their targets, your pet and your party. Not checked in game yet.",
     get = function() return UF.Enabled() end, set = function(on) UF.SetEnabled(on) end })
 -- The second tick: saved (false only when unticked: on at first), then the game's frames follow (after a fight).
 function UF.SetStockHidden(on)
@@ -1050,7 +951,7 @@ function UF.SetStockHidden(on)
 end
 -- Every one of the game's frames these may hide, in order.
 UF.STOCK = {}
-for _, k in ipairs(UF.KINDS) do for _, name in ipairs(UF.STOCK_OF[k[1]]) do UF.STOCK[#UF.STOCK + 1] = name end end
+for _, k in ipairs(C.KINDS) do for _, name in ipairs(UF.STOCK_OF[k.key]) do UF.STOCK[#UF.STOCK + 1] = name end end
 -- For the taint test: the game's unit frames Flow has out of sight now, by name.
 function UF.StockChanged()
     local mine, out = {}, {}
@@ -1064,6 +965,9 @@ end
 function UF.Lines()
     local out = { string.format("game's unit frames: hide %s, Flow's made %s, waiting for a fight to end %s",
         tostring(UF.StockHidden()), tostring(UF.Built()), tostring(UF.pending)) }
+    local c = UF.cost
+    out[#out + 1] = string.format("  Flow's frames drawn %d times: %.1f ms in all, %.2f the longest", c.n, c.ms, c.most)
+    for _, line in ipairs(AR.Lines()) do out[#out + 1] = "  " .. line end
     local none = {}
     local function say(name)
         if type(_G[name]) == "table" then out[#out + 1] = "  " .. ns.fade.Say(name) else none[#none + 1] = name end

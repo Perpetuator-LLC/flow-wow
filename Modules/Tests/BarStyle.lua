@@ -85,7 +85,7 @@ ns:Register("test", "click: the bar style, in Flow Settings' rows, the unit fram
 
         local X = ns.plateThreat.sample
         local was = X.Shown()
-        X.Show(true)
+        X.Show(true, "plates")
         for _, want in ipairs({ "shaded", "flat" }) do
             for _, c in ipairs(X.frame.choices) do
                 if c.choice.key == "style" and c.option[1] == want then
