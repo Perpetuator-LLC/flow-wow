@@ -1,5 +1,12 @@
 # Changelog
 
+## 26.53.261
+
+Not checked in game yet:
+
+- **Your party's frames have a cast bar.** It comes in at the foot of their frame while they cast, with the spell's name, and health and power make room for it. Flow HUD, Unit frames, Party, "Cast bar": In the frame, Below it, or Off. What you chose for your own frame stays: if you took its cast bar out, it stays out.
+- A party frame is a little higher for it, all the time, so nothing moves when somebody casts. Where the party stands at first, there's the room for that; frames you placed yourself stay where you put them.
+
 ## 26.53.260
 
 Not checked in game yet:

@@ -52,8 +52,8 @@ local function numbers(list)
 end
 C.ON = { { true, "On" }, { false, "Off" } }
 C.CASTS = {
-    { "in", "Inside", "Health and power make room for it while somebody casts. The frame is as high either way." },
-    { "under", "Under the frame", "It hangs under the frame, and its room is kept free." },
+    { "in", "In the frame", "Health and power make room for it while somebody casts. The frame is as high either way." },
+    { "under", "Below it", "It hangs under the frame, and its room is kept free." },
     { false, "Off" },
 }
 C.CASTS_SLIM = { { "in", "On", "Over the bars." }, { false, "Off" } }      -- (one way only there)
@@ -119,7 +119,7 @@ C.FIELDS = {
         tip = "A small crest of their side by a player's name. Nothing for anybody else." },
     { key = "side", label = "Picture at", full = true, more = true, options = { { "left", "Left" }, { "right", "Right" } } },
     { key = "power", label = "Power", full = true, more = true, tip = "Mana, rage or energy.", options = C.ON },
-    { key = "cast", label = "Cast bar", only = { player = true, target = true, focus = true, boss = true }, options = C.CASTS, slim = C.CASTS_SLIM },
+    { key = "cast", label = "Cast bar", only = { player = true, target = true, focus = true, boss = true, party = true }, options = C.CASTS, slim = C.CASTS_SLIM },
     { key = "range", label = "Fade far away", more = true, only = { party = true, raid = true }, tip = "Fainter while your spells don't reach them.", options = C.ON },
 }
 local fields = {}

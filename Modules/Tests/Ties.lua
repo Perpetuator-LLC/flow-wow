@@ -389,7 +389,7 @@ ns:Register("test", "ties: a new size leaves a frame where it is: a free one rou
         UF.Apply()
         for _, unit in ipairs({ "target", "focus", "player", "party1", "boss1" }) do
             local was = at(f[unit])
-            for _, size in ipairs({ 1.25, 0.7, 1.15 }) do     -- (any bigger and the first of the party would be off the screen, and is put back on it)
+            for _, size in ipairs({ unit == "party1" and 1.1 or 1.25, 0.7, 1.1 }) do     -- (any bigger and the first of the party would be off the screen, and is put back on it)
                 UF.SizeTo(unit, size)
                 local now = at(f[unit])
                 t:near(f[unit]:GetScale(), size, 0.001, unit .. ": the size")

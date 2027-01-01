@@ -98,9 +98,9 @@ UF.DEFAULTS = {
     player = { "CENTER", -300, -148 }, target = { "CENTER", 300, -148 },
     targettarget = { "CENTER", 480, -148 }, pet = { "CENTER", -131, -148 },
     focus = { "CENTER", -300, -17 }, focustarget = { "CENTER", -146, -17 },
-    party1 = { "TOPLEFT", 30, -64 }, party2 = { "TOPLEFT", 30, -129 }, party3 = { "TOPLEFT", 30, -194 }, party4 = { "TOPLEFT", 30, -259 },
+    party1 = { "TOPLEFT", 12, -40 }, party2 = { "TOPLEFT", 12, -117 }, party3 = { "TOPLEFT", 12, -194 }, party4 = { "TOPLEFT", 12, -271 },
     raid = { "TOPLEFT", 410, -30 },
-    partypet1 = { "TOPLEFT", 314, -80 }, partypet2 = { "TOPLEFT", 314, -145 }, partypet3 = { "TOPLEFT", 314, -210 }, partypet4 = { "TOPLEFT", 314, -275 },
+    partypet1 = { "TOPLEFT", 296, -56 }, partypet2 = { "TOPLEFT", 296, -133 }, partypet3 = { "TOPLEFT", 296, -210 }, partypet4 = { "TOPLEFT", 296, -287 },
     boss1 = { "TOPRIGHT", -260, -176 }, boss2 = { "TOPRIGHT", -260, -226 }, boss3 = { "TOPRIGHT", -260, -276 }, boss4 = { "TOPRIGHT", -260, -326 }, boss5 = { "TOPRIGHT", -260, -376 },
 }
 -- Where they went at first before that. A click on one in Flow Edit Mode kept its place as if you had put it there: UF.Unmoved.

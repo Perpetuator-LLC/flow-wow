@@ -496,3 +496,54 @@ ns:Register("test", "frames extras: the frame's own drawing is still what brings
         t:ok(ns.frameBack.off.player ~= nil and not w.away.PlayerFrame and w.away.TargetFrame, "health: the game's frame of you, and only that")
     end)
 end)
+
+-- (26.53.261) "I need to see that on the targets, and I want to see that for my party members."
+ns:Register("test", "frames cast: your party casts in its frames, yours stays as you chose it, and below the frame its room is kept (26.53.261)", function(t)
+    local S = ns.plateSlim
+    world(function(w)
+        C.Set("player", "cast", false)                         -- (taken out of your own)
+        UF.Apply()
+        t:eq(C.Get("party", "cast"), "in", "on at first, in the frame")
+        t:ok(C.Spec("player").cast == false and not w.frames.player.casts, "yours has none, as you chose")
+        for _, kind in ipairs({ "pet", "partypet", "raid" }) do t:ok(not C.Spec(kind).cast, kind .. ": none") end
+        local f = w.frames.party2
+        t:ok(f.listen.parts.UNIT_SPELLCAST_START == "cast" and f.listen.units.UNIT_SPELLCAST_START == "party2", "it hears that one's casts")
+        t:ok(w.frames.player.listen.parts.UNIT_SPELLCAST_START == nil, "and nobody asks for yours")
+        local p = f.draw
+        local high, now = p:GetHeight(), GetTime() * 1000
+        S.Cast(p, { name = "Healing Wave", start = now, finish = now + 2000, locked = false })
+        SQ.Settle(p)
+        t:ok(p.cast:IsShown() and p.spell:GetText() == "Healing Wave" and p.spell:GetWidth() > 60, "what they cast, with room for its name: " .. math.floor(p.spell:GetWidth()))
+        t:near(p:GetHeight(), high, 0.01, "as high as ever")
+        t:near(p.lay.cast, FD.CAST_LEAST, 0.5, "and no thicker than its words need")
+        S.CastOver(p)
+        local _, _, _, before = UF.Room(f)
+        C.Set("party", "cast", "under")
+        UF.Apply()
+        local _, _, _, after = UF.Room(f)
+        t:ok(p.lay.room > 0 and after >= p.lay.room * p:GetScale() - 0.01 and after > before, "below it: the room for what's locked under it grows by the bar: " .. before .. ", " .. after)
+        C.Set("party", "cast", false)
+        UF.Apply()
+        t:ok(f.listen.parts.UNIT_SPELLCAST_START == nil and not f.casts, "off: not even asked for")
+    end)
+end)
+
+ns:Register("test", "click: Cast bar on the party's page of Flow Unit Frames (26.53.261)", function(t)
+    local back = ns.tests.HudWas()
+    local PG = ns.framePage
+    world(function()
+        local ok, err = pcall(function()
+            PG.Open("party")
+            local row
+            for _, r in ipairs(PG.Rows()) do if r.key == "cast" then row = r end end
+            t:ok(row ~= nil and row.more == nil, "the choice is there, without More")
+            local casting = 0
+            for _, h in pairs(PG.page.samples) do if h.kind == "party" and h:IsShown() and ns.plateSlim.Casting(h.draw) then casting = casting + 1 end end
+            t:ok(casting <= 1, "one of the samples casts at most")
+        end)
+        PG.Open("player")
+        if not ok then error(err, 0) end
+    end)
+    ns.editPanes.Close()
+    back()
+end)
