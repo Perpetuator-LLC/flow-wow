@@ -136,6 +136,8 @@ local function samples(on, scale)
         h:Show()
     end
 end
+-- (The ticks for what samples show were changed.)
+function RF.Pose() for _, h in ipairs(RF.samples) do if h:IsShown() then SM.Show(h.draw, h.areas, h.row) end end end
 function RF.Rooms(areas)
     local l, r, t, b = AR.Room(areas)
     return l, r, t, b, C.Get("raid", "groups") == "down"

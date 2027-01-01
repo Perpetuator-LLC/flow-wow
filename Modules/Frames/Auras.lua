@@ -16,7 +16,8 @@
 --                                                    under it (a cast bar); after: an area at the same side that comes first
 --   AR.Again(a)                                      somebody else is that unit now
 --   AR.Whose(a)                                      the frame has another unit (a raid's), in a fight too
---   AR.Sample(a, n, looks)                           made-up ones; looks: for the buffs you give (Frames/Signs.lua)
+--   AR.Sample(a, n, looks, unit)                     n made-up ones, never more than there may be; unit: after that one's own;
+--                                                    looks: for the buffs you give (Frames/Signs.lua). On a real frame until the next AR.Dress
 -------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -216,7 +217,7 @@ end
 -- What an icon shows, for its tooltip (AuraTip.lua). who: a target can be another one the next moment.
 function AR.AuraOf(ic)
     local a = ic.aura
-    if not a then return nil end
+    if not a or a.sample then return nil end
     return { unit = ic.auraUnit, who = UnitGUID and safe(UnitGUID(ic.auraUnit)) or nil, name = a.name, harm = a.harm, inst = a.inst,
         spell = a.spell, at = a.expires > 0 and a.expires or math.huge, view = "Flow Unit Frames (" .. tostring(ic.auraUnit) .. ")" }
 end
@@ -336,7 +337,10 @@ function AR.Dress(a, from, w, h, over, under, after)
     if watch and #ns.frameActs.Gives() == 0 then a.on = false end
     if watch then ns.groupSigns.Dress(a) elseif a.spots then ns.groupSigns.Away(a) end
     if a.on and not watch then filter, others = AR.Ask(a.harm, spec.which, removes, n) end
-    if a.made then return end
+    if a.made then
+        if not filter and not watch then a.on = false end
+        return
+    end
     if filter and AR.Fills() then fill(a, filter, others) end
     if not filter then
         if a.box then ask(a, "SetAuraGroupEnabled", "all", false); a.box:Hide() end
@@ -354,16 +358,22 @@ function AR.Again(a)
     if a.box and a.on and not a.spots then ask(a, "UpdateAllAuras") end
     if a.slots and a.spots then AR.Do(a.slots, "UpdateAllAuras") end
 end
-local NAMES = { "Curse", "Poison", "Magic" }
-function AR.Sample(a, n, looks)
-    if a.spots then return ns.groupSigns.Sample(a, looks) end
-    local list = {}
-    local icons = a.harm and AR.SAMPLES or AR.GOOD
-    for i = 1, a.on and math.min(n, a.spec.count) or 0 do
-        local kind = a.harm and NAMES[i] or nil
-        if a.spec.which ~= "remove" or a.removes[kind or ""] then
-            list[#list + 1] = { icon = icons[(i - 1) % #icons + 1], count = i == 2 and 3 or 0, kind = kind, duration = 0, expires = 0 }
-        end
+local NAMES = { "Curse", "Poison", "Magic", "Disease" }
+function AR.Sample(a, n, looks, unit)
+    if a.spots then
+        if unit then return ns.groupSigns.Look(a) end
+        return ns.groupSigns.Sample(a, looks)
+    end
+    if a.box then a.box:Hide() end                                     -- (the game's own, till the area is dressed again)
+    local most = a.on and a.spec.count or 0
+    local list = unit and a.on and AR.Pick(AR.Read(unit, a.harm), most, a.spec.which, a.removes) or {}
+    local icons, kinds = a.harm and AR.SAMPLES or AR.GOOD, {}
+    for _, kind in ipairs(a.harm and NAMES or {}) do
+        if a.spec.which ~= "remove" or a.removes[kind] then kinds[#kinds + 1] = kind end
+    end
+    for i = #list + 1, math.min(n, most) do
+        list[i] = { sample = true, icon = icons[(i - 1) % #icons + 1], count = i == 2 and 3 or 0, duration = 0, expires = 0,
+            kind = a.spec.which == "remove" and kinds[(i - 1) % #kinds + 1] or kinds[i] }
     end
     AR.Draw(a, list)
 end

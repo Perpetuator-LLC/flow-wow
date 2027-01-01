@@ -54,6 +54,8 @@ end
 -- opts.edit (0.35.858): moved in edit mode only (ns.ButtonsEditing), not with Ctrl; drawn all through it.
 -- opts.menu (0.35.858): fn opening the button's right-click menu, for a right-click on the handle.
 -- opts.pane, opts.paneAt (0.35.1020, 26.52.57): the pane of Flow Edit Mode a click on it shows, and where in it (a button's tab).
+-- opts.title (26.53.205): what it is, as its tooltip's first line. opts.light: what's under it stays easy to see (a frame drawn as it will
+--   be): no colour over it, a thin outline, a bold one with the mouse on it. opts.tag: fn -> a name that stands over it all the time, or nil.
 -- Pure: does a handle show?
 function ns.HandleWanted(keyDown, inCombat, shown, off)
     return (keyDown and not inCombat and shown and not off) and true or false
@@ -245,8 +247,12 @@ function ns:MoveHandle(target, opts)
     end
     function h:Paint(hot)
         -- (0.35.1018) A quiet outline until the mouse is on it: in Flow Edit Mode every element stands at once.
-        self.bg:SetColorTexture(o[1], o[2], o[3], hot and 0.35 or 0.08)
-        for _, t in ipairs(self.edge) do t:SetColorTexture(o[1], o[2], o[3], hot and 1 or 0.45) end
+        -- (26.53.205) A light one (opts.light) lets what's under it be seen: "readable", and the one under the mouse told by its bold outline.
+        self.bg:SetColorTexture(o[1], o[2], o[3], opts.light and (hot and 0.12 or 0) or hot and 0.35 or 0.08)
+        for i, t in ipairs(self.edge) do
+            t:SetColorTexture(o[1], o[2], o[3], hot and 1 or opts.light and 0.3 or 0.45)
+            if opts.light then if i <= 2 then t:SetHeight(hot and 3 or 1) else t:SetWidth(hot and 3 or 1) end end
+        end
         self:Notes()
         -- (Faint until the mouse is over the handle: then it's what you're doing.)
         self.text:SetTextColor(hot and 1 or 0.7, hot and 1 or 0.7, hot and 1 or 0.7)
@@ -257,6 +263,15 @@ function ns:MoveHandle(target, opts)
         -- (0.35.602: the size is on each button now; the note says how.)
         self.text:SetText("drag to move · Ctrl + wheel to resize")
         self.size:SetText(pct .. "%")
+    end
+    -- (26.53.205) Its name over it, where what's under it doesn't say it itself.
+    function h:Tag()
+        local words = opts.tag and opts.tag() or nil
+        if words and not self.tag then
+            self.tag = self:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+            self.tag:SetPoint("BOTTOMLEFT", self, "TOPLEFT", 0, 3)
+        end
+        if self.tag then self.tag:SetText(words or ""); self.tag:SetShown(words ~= nil) end
     end
     -- Show while Ctrl is held (out of combat, button on screen).
     function h:Refresh()
@@ -270,6 +285,7 @@ function ns:MoveHandle(target, opts)
             self.text:SetPoint("TOP", under, "BOTTOM", 0, -(ns.MOVE_NOTE_DROP))
             self:Notes()
             self:Label()
+            self:Tag()
             if not self:IsShown() then stats.shown = stats.shown + 1; stats.lastShown = (opts.name or "?") .. " at " .. date("%H:%M:%S") end
             self:Show()
             self:SetAlpha((ns.MoveLit() or (opts.edit and ns.ButtonsEditing()) or (opts.editAlso and opts.editAlso())) and 1 or 0)   -- (0.35.608: drawn only with the mouse over a Flow button; 0.35.858: all through edit mode)
@@ -373,6 +389,10 @@ function ns:MoveHandle(target, opts)
             GameTooltip:AddLine("Drag: move it · mouse wheel: resize it", 0.6, 0.6, 0.6)
             if opts.pair then GameTooltip:AddLine(ns.PullTip(opts.pair.docked()), 0.6, 0.6, 0.6) end
             if opts.spawn and opts.spawn.ready() then GameTooltip:AddLine(ns.SPAWN_TIP, 0.6, 0.6, 0.6) end
+        elseif opts.title then
+            GameTooltip:AddLine(opts.title, 1, 1, 1)
+            GameTooltip:AddLine("Drag: move it · Ctrl + wheel: resize it", 0.7, 0.7, 0.7)
+            if opts.pane then GameTooltip:AddLine("Click: its choices" .. (opts.menu and " · right-click: its menu" or ""), 0.7, 0.7, 0.7) end
         else
             GameTooltip:AddLine("Move or resize " .. (opts.name or "this button"), 1, 1, 1)
             GameTooltip:AddLine("Ctrl: drag to move, mouse wheel to resize.", 0.7, 0.7, 0.7)

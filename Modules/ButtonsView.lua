@@ -622,7 +622,8 @@ function V:Fill()
     elseif at == "all" then y = drawAll(V.TOP)
     else y = drawButton(at, V.TOP) end
     endDrawing()
-    setHeight(f, math.max(V.MIN_H, -y + V.FOOT))
+    V.high = math.max(V.MIN_H, -y + V.FOOT)
+    if not ns.editPanes.Over() then setHeight(f, V.high) end
     V.FillCells()
     if C_Timer and C_Timer.After then C_Timer.After(0.1, function() pcall(V.MeasureFit) end) end
 end

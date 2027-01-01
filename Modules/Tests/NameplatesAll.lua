@@ -337,11 +337,11 @@ ns:Register("test", "click: Everyone or Enemies only changes the nameplates at o
         local ok, err = pcall(function()
             X.Show(true, "plates")
             local function click(key)
-                for _, c in ipairs(X.frame.ticks) do
+                for _, c in ipairs(X.body.ticks) do
                     if c.tick.key == key then t:runs("a click on " .. key, c:GetScript("OnClick"), c) end
                 end
                 local lit = {}
-                for _, c in ipairs(X.frame.ticks) do if c.tick.radio then lit[c.tick.key] = c:GetChecked() and true or false end end
+                for _, c in ipairs(X.body.ticks) do if c.tick.radio then lit[c.tick.key] = c:GetChecked() and true or false end end
                 t:ok(lit[key] and not lit[key == "all" and "enemies" or "all"], key .. ": that one is lit, the other isn't")
             end
             O.Take("player")
@@ -358,8 +358,8 @@ ns:Register("test", "click: Everyone or Enemies only changes the nameplates at o
             ns.Print = say
             t:ok(few == "enemies" and db.whose == nil, "typed: the same choice")
             local has = {}
-            for i, row in ipairs(X.ROWS) do if row.who then has[row.who] = X.frame.plates[i] end end
-            t:ok(has.friend and has.foe and has.calm and has.foe.who == "foe" and red(has.foe), "a sample of each")
+            for i, row in ipairs(X.ROWS) do if row.who then has[row.who] = X.body.plates[i] end end
+            t:ok(has.friend and has.friend.who == "friend" and has.friend.ally, "a sample of a friend")
         end)
         units.player = had
         X.Show(shown)

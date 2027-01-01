@@ -583,7 +583,7 @@ ns:Register("test", "fade: the diagnostics say what put a frame back", function(
     t:ok(K.Say("Bar"):find("last with no SetAlpha call seen", 1, true) ~= nil, "none: that is said. " .. K.Say("Bar"))
 end)
 
-ns:Register("test", "click: Flow Unit Frames say once where WoW's own went; the hide tick is in their menu and Flow Edit Mode", function(t)
+ns:Register("test", "click: Flow Unit Frames say once where WoW's own went; the hide tick is on their page, under All", function(t)
     local UF = ns.unitFrames
     t:eq(UF.OnWords(false, false, true), nil, "said before, no fight: nothing")
     t:eq(UF.OnWords(true, false, false), nil, "WoW's own aren't hidden: nothing to say")
@@ -601,21 +601,19 @@ ns:Register("test", "click: Flow Unit Frames say once where WoW's own went; the 
                 t:ok(screen.unitFrameTold == true, "and remembered")
             end)
         end)
-        local row
-        local ok, rows = pcall(UF.MenuRows, "player")
-        for _, r in ipairs(ok and rows or {}) do if r.kind == "hidegame" then row = r end end
-        t:ok(row ~= nil and row.checked == true and row.text == UF.HIDE_LABEL, "the right-click menu has the tick, on at first")
-        if row then
+        local PG, d = ns.framePage, nil
+        local picked = PG.picked
+        PG.picked = PG.ALL
+        for _, r in ipairs(PG.Rows()) do for _, x in ipairs(r.ticks or {}) do if x.key == "hidegame" then d = x end end end
+        PG.picked = picked
+        t:ok(d and d.get() == true, "the page has the tick, on at first")
+        if d then
             local before = applied()
-            t:ok(pcall(row.func) and screen.unitFrameHideGame == false and not UF.StockHidden(), "clicked: WoW's own stay")
-            row.refresh(row)
-            t:ok(not row.checked and applied() == before + 1, "the tick says so, and the frames follow")
-            t:ok(pcall(row.func) and UF.StockHidden(), "clicked again: hidden")
+            d.set(false)
+            t:ok(screen.unitFrameHideGame == false and not UF.StockHidden() and applied() == before + 1, "off: WoW's own stay, and the frames follow")
+            d.set(true)
+            t:ok(UF.StockHidden(), "on again: hidden")
         end
-        local pane, found = ns:Get("editPane", "unitframes"), false
-        local okP, items = pcall(pane.rows)
-        for _, r in ipairs(okP and items or {}) do if r.kind == "hidegame" then found = true end end
-        t:ok(found, "Flow Edit Mode's options window has it too")
     end)
     local okL, lines = pcall(UF.Lines)
     t:ok(okL and type(lines) == "table" and #lines >= 2, "the diagnostics' lines build: " .. tostring(okL and #lines or lines))
@@ -688,11 +686,11 @@ ns:Register("test", "unitframes: which frames stand, numbers or percent, size, l
     end
 end)
 
-ns:Register("test", "click: Flow Unit Frames' menu: which frames, numbers or percent, size, lock, reset", function(t)
+ns:Register("test", "click: a unit frame's own menu is short: show it, its size, its first place, and the way to its choices (26.53.205)", function(t)
     local UF = ns.unitFrames
     quietly(function(screen, applied)
         local ok, rows = pcall(UF.MenuRows, "party2")
-        t:ok(ok and type(rows) == "table" and #rows > 10, "the menu builds")
+        t:ok(ok and type(rows) == "table" and #rows == 8 and rows[1].text == "Party 2", "eight rows, and whose it is at the top")
         rows = ok and rows or {}
         local function row(kind, key, val)
             for _, r in ipairs(rows) do if r.kind == kind and (not key or r[key] == val) then return r end end
@@ -704,27 +702,24 @@ ns:Register("test", "click: Flow Unit Frames' menu: which frames, numbers or per
         t:ok(screen.unitFrameShow and screen.unitFrameShow.party == false and not UF.Shows("party1"), "the party frames are off")
         t:ok(applied() > before, "and the frames follow")
         t:ok(party and pcall(party.func) and UF.Shows("party1") and screen.unitFrameShow == nil, "on again, nothing left saved")
-        local pct = row("text", "mode", "percent")
-        t:ok(pct and pcall(pct.func) and ns.frameChoices.Get("party", "numbers") == "percent" and ns.frameChoices.Get("player", "numbers") == "both", "Percent, on the party's only")
-        local num = row("text", "mode", "current")
-        t:ok(num and pcall(num.func) and ns.frameChoices.Get("party", "numbers") == "current", "Numbers")
+
         local big = row("bigger")
         t:ok(big and pcall(big.func), "Bigger is no error")
         local own = screen.unitFramePlaces and screen.unitFramePlaces.party2
         t:ok(own and own.scale and own.scale > UF.Scale(), "this frame alone is bigger")
         local same = row("samesize")
         t:ok(same and pcall(same.func) and own.scale == nil, "the size of the others again")
-        local lock = row("lock")
-        t:ok(lock and not lock.checked and pcall(lock.func) and UF.Locked(), "locked")
-        t:ok(pcall(lock.func) and not UF.Locked(), "unlocked")
-        local reset = row("reset")
-        screen.unitFramePlaces = { player = { point = { "CENTER", "CENTER", 1, 2 } } }
-        with(UF, "Reset", function() screen.unitFramePlaces = nil end, function()
-            t:ok(reset and pcall(reset.func) and screen.unitFramePlaces == nil, "back to the first places")
+        local place = { "CENTER", "CENTER", 1, 2 }
+        screen.unitFramePlaces = { player = { point = place }, party2 = { point = place, scale = 1.2 } }
+        local home = row("home")
+        t:ok(home and pcall(home.func) and screen.unitFramePlaces.party2.point == nil and screen.unitFramePlaces.party2.scale == 1.2 and screen.unitFramePlaces.player.point == place,
+            "its first place: this one's only, its size stays")
+        local asked
+        with(ns.framePage, "Open", function(kind) asked = kind end, function()
+            local all = row("samples")
+            t:ok(all and pcall(all.func) and asked == "party", "every choice: the page, at the party's")
+            t:ok(pcall(ns.commands.frames, "menu target") and asked == "target", "/flow frames menu target: the page, at your target's")
         end)
-        local okNo, rowsNo = pcall(UF.MenuRows, nil)
-        t:ok(okNo and not (function() for _, r in ipairs(rowsNo) do if r.kind == "bigger" then return true end end end)(),
-            "from /flow frames menu (no frame): no size rows")
     end)
 end)
 

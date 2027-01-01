@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **Unit frames you can see while you place them:** in Flow Edit Mode each of Flow's frames is drawn as it will look, with its name on it. Click one for its choices (not checked in game yet).
 - **A trainer's step goes once you've been there:** it names the recipes to ask about, and it's gone the moment the trainer's window opens (not checked in game yet).
 - **A dot on a profession you can move on right here:** on Flow Top Bar, when its next rank's trainer or quest is close by. Point at it for what and where, right-click to go there first, or ignore it and it goes when you leave (not checked in game yet).
 - **A quest that starts at once leads your route:** take an escort, or people to save, and it goes first until it's done or failed. Its step says what to use on whom, and if it fails beside its giver, taking it again comes first (not checked in game yet).
@@ -147,7 +148,6 @@ each marked "not checked in game yet": reports are very welcome.
 - **Your area before the boat:** a zeppelin, boat or cast to another continent waits for the steps near you and in the zones you picked, and quests given close by for dungeons over there are taken before you go (not checked in game yet).
 - **Your quests by where you do them next:** Flow Quest Log puts each quest under the continent and zone of its next step, not where you took it, with a count on each heading; click one to fold it (not checked in game yet).
 - **Prices that learn:** Flow Auctions asks what has earned you most, by what sold and what came back, and tries a few of each stack a little dearer to find out if buyers pay it (not checked in game yet).
-- **The route and Flow Auctions agree on what to buy:** everything your route sends you to the auction house for is on its list by name and number, and once it's bought the step sends you to the mailbox (not checked in game yet).
 
 The full list, with where to click: [every feature](https://github.com/Perpetuator-LLC/flow-wow/blob/main/docs/FEATURES.md).
 

@@ -8,7 +8,7 @@ local with = ns.tests.With
 local UF, FB, C, S, RF, AR = ns.unitFrames, ns.frameBack, ns.frameChoices, ns.plateSlim, ns.raidFrames, ns.auraArea
 
 -- fn(w) with Flow Unit Frames on, in a world of its own. w: away (the game's names hidden now), back (given back, in order), said, noted,
--- how (button -> how it's shown), frames, fight (set it).
+-- how (button -> how it's shown), frames, fight and edit (set them: in a fight, in edit mode). Tests/FramesEdit.lua has it too.
 local function world(fn)
     local w = { away = {}, back = {}, said = {}, noted = {}, how = {}, fight = false, later = 0 }
     local all, screen = {}, ns.db.screen
@@ -28,7 +28,7 @@ local function world(fn)
         { UF, "Watch", function(f, how) w.how[f.unit] = how; f:SetShown(how ~= "gone") end },
         { UF, "Handle", function() end }, { UF, "Ticks", function() end }, { UF, "Later", function() w.later = w.later + 1 end },
         { UF, "Fight", function() return w.fight end },
-        { UF, "EditingNow", function() return false end },
+        { UF, "EditingNow", function() return w.edit == true end },
         { UF, "FadeGame", function(go, on) w.away = {}; for _, n in ipairs(go) do w.away[n] = on or nil end end },
         { UF, "FadeBack", function(names) for _, n in ipairs(names) do w.away[n] = nil; w.back[#w.back + 1] = n end end },
         { RF, "Base", function() end }, { RF, "Apply", function(on) w.raid = on; return on end }, { RF, "Away", function() w.raid = false end },
@@ -54,6 +54,7 @@ local function world(fn)
     C.Forget()
     if not ok then error(err, 0) end
 end
+ns.tests.FrameWorld = world
 -- What stands now, in words: for each kind, whose frame you see.
 local function whose(w, unit, stock)
     return (w.how[unit] ~= nil and w.how[unit] ~= "gone" and "Flow's" or "") .. (w.away[stock] and "" or "the game's")

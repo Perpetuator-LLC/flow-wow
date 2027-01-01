@@ -9,7 +9,8 @@
 --   Frames/Choices.lua   what can be chosen for each kind of frame, and its first value
 --   Frames/Draw.lua      the full look; the slim one is a nameplate's drawing (PlateSlim.lua), which the full one uses too
 --   Frames/Auras.lua     the two areas, buffs and debuffs, which the game itself fills in a fight
---   Frames/Page.lua      the page in the window Flow Unit Frames
+--   Frames/Page.lua      the page Flow Unit Frames, in its own window and in Flow Edit Mode's
+--   Frames/Sample.lua    the made-up people: on the page, and in Flow Edit Mode on every frame where nobody is there
 --   Frames/Back.lua      an error in one of them: the game's own comes back. So nothing here draws, places or listens unguarded: timed()
 --                        and run() for one frame, guarded() for its part of UF.Apply, step() for what no frame hangs on
 -- The button is secure: made, placed, sized and shown out of a fight only. The drawing isn't: nothing secure hangs on it, so
@@ -41,11 +42,11 @@ local UF = {}
 ns.unitFrames = UF
 
 UF.UNITS = {}
-UF.LABELS = {}          -- what each frame is called on its handle and while its unit isn't there (edit mode)
+UF.LABELS = {}          -- what each frame is called, and has for its name in edit mode
 for _, k in ipairs(C.KINDS) do
     for i, unit in ipairs(k.units) do
         UF.UNITS[#UF.UNITS + 1] = unit
-        UF.LABELS[unit] = #k.units > 1 and k.tab .. " " .. i or k.label
+        UF.LABELS[unit] = k.one and k.one .. " " .. i or k.label
     end
     if k.many then UF.LABELS[k.key] = k.label end       -- (all of them are one to place)
 end
@@ -150,7 +151,7 @@ function UF.OnWords(first, fight, hides)
     local out = {}
     if first and hides then
         out[1] = "Flow Unit Frames are on, so WoW's own are hidden. To have those back too, untick \"" .. UF.HIDE_LABEL
-            .. "\": Flow Settings, or right-click a frame's handle in Flow Edit Mode."
+            .. "\": Flow Settings, or /flow frames, under All."
     end
     if fight then
         out[#out + 1] = hides and "You're in a fight: Flow's frames come, and WoW's go, when it's over."
@@ -268,12 +269,6 @@ UF.pending = false       -- something waits for the fight to end
 UF.editing = false       -- every frame stands now, its unit there or not, to be moved (edit mode)
 function UF.Built() return built end
 
--- One of Flow's colours (Theme.lua), or the one given when the theme hasn't it.
-local function themed(key, r, g, b)
-    local c = ns.theme and ns.theme[key]
-    if type(c) == "table" and c[1] then return c[1], c[2], c[3] end
-    return r, g, b
-end
 
 local function colorFor(unit)
     local isPlayer = safe(UnitIsPlayer and UnitIsPlayer(unit)) == true
@@ -389,15 +384,12 @@ end
 
 local function updateWho(f)
     local unit, p = f.unit, f.draw
+    S.Tint(p, nil)
     if there(unit) then
         S.Name(p, (UnitName(unit)))
         p.health:SetStatusBarColor(colorFor(unit))
     else
-        -- Nobody there (the frame stands only to be moved, in edit mode): what it is for, in grey.
-        local r, g, b = themed("muted", 0.7, 0.7, 0.7)
-        p.health:SetMinMaxValues(0, 1); p.health:SetValue(1)
-        p.health:SetStatusBarColor(r * 0.6, g * 0.6, b * 0.6)
-        S.Name(p, UF.Label(unit))
+        S.Name(p, UF.Label(unit))               -- (nobody: it isn't to be seen)
         UF.Numbers(p, unit, nil, nil, "")
     end
     updateSquare(f)
@@ -447,9 +439,44 @@ local function updateRange(f)
     p:SetAlpha((inRange == false and safe(checked) ~= false) and UF.FAR or 1)
 end
 
+-- (26.53.205) In edit mode a frame is drawn as it will look: "I wish you would have just done it with the name and kept the image and all the
+-- other parts of it." Where nobody is there, somebody made up, whole; on somebody who is, made-up buffs and debuffs after their own, to the
+-- most there may be. And what the frame is for stands where the name goes: "is this target, is this me?" (A raid's stand as one: UF.Handle.)
+UF.NAMED = { 1, 0.82, 0 }
+local function posing(f) return UF.editing and f.kind ~= "raid" end
+local function pose(f)
+    local SM, p, unit = ns.frameSample, f.draw, f.unit
+    local row = SM.Row(f.kind, f.many or 1)
+    if there(unit) then SM.Fill(f.areas, row, unit)
+    else
+        p.unit = "player"                       -- (for its picture, whichever it is for)
+        SM.Show(p, f.areas, row)
+        p:SetAlpha(1)
+        if p.picture or S.PictureOf(p) ~= "none" then S.Picture(p) end
+    end
+    SM.Casts(p, f.casts)
+    S.Name(p, UF.Label(unit))
+    S.Tint(p, UF.NAMED)
+end
+-- What no frame hangs on: noted, and the rest goes on. -> did it work?
+local function step(fn, ...)
+    local ok, err = pcall(fn, ...)
+    if not ok then pcall(ns.fallBack.Note, "unit frames", err) end
+    return ok
+end
 local function updateAll(f)
     if not f then return end
-    updateWho(f); updateHealth(f); updatePower(f); updateAuras(f); updateCast(f); updateRange(f); updatePicture(f)
+    local posed = posing(f)
+    if posed then f.posed = true
+    elseif f.posed then
+        f.posed, f.draw.made = nil, nil
+        S.CastOver(f.draw)
+    end
+    if not posed or there(f.unit) then
+        updateWho(f); updateHealth(f); updatePower(f); updateAuras(f); updateRange(f); updatePicture(f)
+        if not f.draw.made then updateCast(f) end
+    end
+    if posed then step(pose, f) end
 end
 
 -- What all of it took, for the diagnostics.
@@ -473,19 +500,27 @@ local function run(f, fn)
 end
 -- An error on one button: that kind is the game's again.
 function UF.Slip(f, err) FB.Broke(f.kind, err, f) end
--- What no frame hangs on: noted, and the rest goes on. -> did it work?
-local function step(fn, ...)
-    local ok, err = pcall(fn, ...)
-    if not ok then pcall(ns.fallBack.Note, "unit frames", err) end
-    return ok
-end
+
 -- (The one place that asks whether a fight keeps the buttons from being changed.)
 function UF.Fight() return InCombatLockdown and InCombatLockdown() and true or false end
 local function draw(f) timed(updateAll, f) end
 
+-- Edit mode: the ticks for what the samples show were changed on the page.
+ns.frameSample.OnChange(function()
+    if not UF.editing then return end
+    for _, f in pairs(frames) do if posing(f) and f:IsVisible() then draw(f) end end
+    step(ns.raidFrames.Pose)
+end)
+
 -- Every UF.EVERY seconds while the frames are on: edit mode coming or going (every frame stands in it, to be moved).
 -- Every UF.SLOW-th time: the range of the party, and somebody's target.
-local function target(f) updateWho(f); updateHealth(f); updatePower(f) end
+local function target(f)
+    if posing(f) then
+        if there(f.unit) then updateAll(f) end
+        return
+    end
+    updateWho(f); updateHealth(f); updatePower(f)
+end
 local function tick(_, dt)
     ticker = (ticker or 0) + dt
     if ticker < UF.EVERY then return end
@@ -516,6 +551,7 @@ local function heard(l, ev, unit)
     local part = l.parts[ev]
     if not part or not f:IsVisible() then return end
     if l.plain and unit ~= l.units[ev] then return end   -- (a client without RegisterUnitEvent: every unit's comes)
+    if posing(f) then draw(f) return end
     timed(PARTS[part], f)
     if part == "all" then run(f, aurasAgain) end
 end
@@ -707,12 +743,18 @@ end
 -- Its handle in either edit mode: what a frame (or all of a raid's) is moved and sized by.
 function UF.Handle(unit, f)
     if not ns.MoveHandle then return end
-    movers[unit] = ns:MoveHandle(f, { name = "Flow Unit Frames: " .. UF.Label(unit), edit = true, pane = "unitframes",
+    movers[unit] = ns:MoveHandle(f, { name = "Flow Unit Frames: " .. UF.Label(unit), edit = true, pane = "unitframes", paneAt = unit,
+        title = UF.Label(unit), light = true, tag = function() return UF.Tag(unit, f) end,
         editAlso = function() return ns.editMode ~= nil and ns.editMode.active == true end,
         off = function() return UF.Locked() end,
         menu = function() return UF.OpenMenu(unit) end,
         onDone = function() UF.Sized(unit) end,
         save = function() return savedFor(unit, true) end })
+end
+-- What stands over a frame in edit mode: its name where the drawing has no room to say it (a raid's, where each has somebody's own; a slim one that casts).
+function UF.Tag(unit, f)
+    if C.KindOf(unit) == "raid" or f.draw and not f.draw.name:IsShown() then return UF.Label(unit) end
+    return nil
 end
 -- One unit's button, made the first time it's shown. One that can't be made isn't tried again until the next /reload.
 local tried = {}
@@ -764,6 +806,7 @@ local function apply(noEdit)
     local stands = {}
     if built then
         local editing = (on and not noEdit and UF.EditingNow()) and true or false
+        if UF.editing and not editing then ns.frameSample.casting = false end
         UF.editing = editing
         step(function()
             ns.frameActs.Forget()
@@ -782,7 +825,6 @@ local function apply(noEdit)
                 watch(f, editing and "stands" or UF.OFGROUP[f.kind] and stands.raid and UF.PARTY:format(unit) or "unit")
                 stands[C.KindOf(unit)] = true
                 draw(f)
-                if editing and f.many and not there(unit) then step(function() ns.frameSample.Show(f.draw, f.areas, ns.frameSample.Row(f.kind, f.many)) end) end
             end
             if not (show and stand(unit)) then watch(f, "gone") end
         end) end
@@ -806,9 +848,9 @@ S.OnChange(function() if built and UF.Enabled() then UF.Apply() end end)
 -------------------------------------------------------------------------------
 -- What a player controls (0.35.1004: "I need to be able to control and edit these unit frames as
 -- well"). In Flow Edit Mode (or Edit buttons) each frame's handle drags it and its wheel sizes it;
--- a right-click on the handle opens this menu: which frames stand (you, your target, its target,
--- your pet, the party), the health as numbers or percent, this frame bigger or smaller, lock them
--- all where they are, and back to the first places. The frame itself keeps the game's right-click
+-- a click on the handle shows that frame's choices on the page (Frames/Page.lua), which also has what
+-- they all share: which ones stand, health as numbers or percent, lock them, back to the first places;
+-- a right-click on the handle is that frame's own short menu. The frame itself keeps the game's right-click
 -- (the unit's own menu). All of it is kept per character (UF.PER_CHAR): each has its own screen.
 -------------------------------------------------------------------------------
 UF.TEXT_NAMES = { both = "1.24K/2.01K", percent = "62%", current = "1.24K", none = "None" }
@@ -853,57 +895,29 @@ function UF.Resize(unit, by)
     UF.Apply()
 end
 
--- The menu's rows (each built in a pcall: one that fails is left out and the menu still opens).
+-- One frame back to where it began. Its size stays.
+function UF.Home(unit)
+    local t = savedFor(unit)
+    if t then t.point = nil end
+    UF.Apply()
+end
+-- A frame's own menu (26.53.205): short, what you do to this one where it stands, and the way to the page, which has every choice.
+-- (Each row built in a pcall: one that fails is left out and the menu still opens.)
 function UF.MenuRows(unit)
-    local parts = {}
+    local kind, parts = C.KindOf(unit), {}
     local function add(fn) parts[#parts + 1] = fn end
-    add(function() return { title = true, text = "Flow Unit Frames" .. (unit and (": " .. UF.Label(unit)) or "") } end)
-    for _, k in ipairs(C.KINDS) do
-        add(function()
-            return { kind = "show", unitKind = k.key, text = k.label, stay = true, checked = UF.Shows(k.key),
-                refresh = function(it) it.checked = UF.Shows(k.key) end,
-                func = function() UF.SetShows(k.key, not UF.Shows(k.key)) end }
-        end)
-    end
-    -- (26.52.19: here too, not only in Flow Settings; Flow Edit Mode's options window draws these same rows.)
+    add(function() return { title = true, text = UF.Label(unit) } end)
     add(function()
-        return { kind = "hidegame", text = UF.HIDE_LABEL, stay = true, checked = UF.StockHidden(),
-            refresh = function(it) it.checked = UF.StockHidden() end,
-            tip = "WoW's own frames go only for the ones ticked above; the others stay. Unticked, all of them are back as they were.",
-            func = function() UF.SetStockHidden(not UF.StockHidden()) end }
+        return { kind = "show", unitKind = kind, text = (C.Kind(kind).one or C.Kind(kind).many) and "Show " .. C.Kind(kind).label:lower() or "Show this frame", stay = true, checked = UF.Shows(kind),
+            refresh = function(it) it.checked = UF.Shows(kind) end,
+            func = function() UF.SetShows(kind, not UF.Shows(kind)) end }
     end)
-    -- (A frame's own; with no frame, for all of them.)
-    local kind = unit and C.KindOf(unit)
-    local function text() return kind and C.Get(kind, "numbers") or not kind and UF.TextMode() end
-    add(function() return { title = true, text = "Health shows" } end)
-    for _, m in ipairs(UF.TEXT_MODES) do
-        add(function()
-            return { kind = "text", mode = m, text = UF.TEXT_NAMES[m], radio = true, stay = true, checked = text() == m,
-                refresh = function(it) it.checked = text() == m end,
-                func = function() if kind then C.Set(kind, "numbers", m) else UF.SetText(m) end end }
-        end)
-    end
-    -- (26.53.93) The same choice as in Flow Settings and in the window with the samples.
-    add(function() return { title = true, text = ns.bars.CHOICE .. " (every bar of Flow's)" } end)
-    for i = 1, #ns.bars.Rows() do add(function() return ns.bars.Rows()[i] end) end
-    if unit then
-        add(function() return { title = true, text = "Size of " .. UF.Label(unit) } end)
-        add(function() return { kind = "bigger", text = "Bigger", stay = true, func = function() UF.Resize(unit, 0.1) end } end)
-        add(function() return { kind = "smaller", text = "Smaller", stay = true, func = function() UF.Resize(unit, -0.1) end } end)
-        add(function() return { kind = "samesize", text = "Its first size", func = function() UF.Resize(unit, nil) end } end)
-    end
+    add(function() return { kind = "bigger", text = "Bigger", stay = true, func = function() UF.Resize(unit, 0.1) end } end)
+    add(function() return { kind = "smaller", text = "Smaller", stay = true, func = function() UF.Resize(unit, -0.1) end } end)
+    add(function() return { kind = "samesize", text = "Its first size", func = function() UF.Resize(unit, nil) end } end)
+    add(function() return { kind = "home", text = "Its first place", func = function() UF.Home(unit) end } end)
     add(function() return { sep = true } end)
-    add(function()
-        return { kind = "lock", text = "Lock them where they are", stay = true, checked = UF.Locked(),
-            refresh = function(it) it.checked = UF.Locked() end,
-            tip = "No handles in edit mode; untick here, in Flow Settings (" .. UF.LOCK_LABEL .. ") or /flow frames unlock.",
-            func = function() UF.SetLocked(not UF.Locked()) end }
-    end)
-    add(function()
-        return { kind = "samples", text = unit and "Every choice for " .. UF.Label(unit) or "Samples and every choice", func = function() ns.framePage.Open(unit and C.KindOf(unit)) end }
-    end)
-    add(function() return { kind = "reset", text = "Back to their first places and size", func = function() UF.Reset() end } end)
-    add(function() return { kind = "settings", text = "Settings (Flow Settings, at Flow Unit Frames')", func = function() ns.settings:OpenFor("unitframes") end } end)
+    add(function() return { kind = "samples", text = "Every choice for it", func = function() ns.framePage.Open(kind) end } end)
     local rows = {}
     for _, fn in ipairs(parts) do
         local ok, row = pcall(fn)
@@ -1041,7 +1055,7 @@ ns.commands.frames = function(arg)
             say = "Flow Unit Frames: " .. k.label .. " " .. (word == "show" and "shown" or "hidden")
         end
     elseif word == "menu" then
-        UF.OpenMenu()
+        ns.framePage.Open(C.KindOf(rest))           -- (menu player: that one's. The menu of one frame is on its handle, in Flow Edit Mode.)
         return
     end
     if word == "" or word == "config" or word == "sample" then   -- (sample: its name until 26.53.163)

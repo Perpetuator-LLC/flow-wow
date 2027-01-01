@@ -68,7 +68,7 @@ ns:Register("test", "bar style: Flow's bars all follow it", function(t)
     host:Hide()
 end)
 
-ns:Register("test", "click: the bar style, in Flow Settings' rows, the unit frames' menu and on Flow Unit Frames", function(t)
+ns:Register("test", "click: the bar style, in Flow Settings' rows and on Flow Unit Frames", function(t)
     kept(t, function()
         BS.Set("flat")
         local function press(rows, words)
@@ -80,20 +80,19 @@ ns:Register("test", "click: the bar style, in Flow Settings' rows, the unit fram
         t:eq(BS.Style(), "shaded", "and it's the style")
         local runs = ns.settings.ChoiceRuns(BS.Rows())
         t:ok(#runs == 1 and #runs[1].options >= 2, "one line of buttons there")
-        t:eq(press(ns.unitFrames.MenuRows("player"), "Flat"), true, "the unit frames' menu")
-        t:eq(BS.Style(), "flat", "changes the same one")
+        BS.Set("flat")
 
         local X = ns.plateThreat.sample
         local was = X.Shown()
         X.Show(true, "plates")
         for _, want in ipairs({ "shaded", "flat" }) do
-            for _, c in ipairs(X.frame.choices) do
+            for _, c in ipairs(X.body.choices) do
                 if c.choice.key == "style" and c.option[1] == want then
                     t:runs("a click on " .. want, c:GetScript("OnClick"), c)
                 end
             end
             t:eq(BS.Style(), want, "Flow Unit Frames: " .. want)
-            for _, c in ipairs(X.frame.choices) do
+            for _, c in ipairs(X.body.choices) do
                 if c.choice.key == "style" then t:eq(c:GetChecked() and true or false, c.option[1] == want, c.option[1] .. ": lit only when it's the one") end
             end
         end

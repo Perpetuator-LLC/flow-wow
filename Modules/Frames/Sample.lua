@@ -1,13 +1,14 @@
 -------------------------------------------------------------------------------
 -- Flow - Frames/Sample.lua
--- (Flow Unit Frames, stage b) Made-up people on a unit frame: for the page in the window Flow Unit Frames, and for your party and raid in
--- Flow Edit Mode while nobody is there. The drawing and the areas are the real ones.
+-- (Flow Unit Frames, stage b) Made-up people on a unit frame: on the page Flow Unit Frames, and on every frame in Flow Edit Mode where nobody
+-- is there. The drawing and the areas are the real ones.
 --
 --   SM.PEOPLE[kind]                a row, or a list of them: { name, level, hp, mp, power, role, reaction, signs, ill, state }
 --                                  signs: the buffs you give ("there", "missing", "unknown"); ill: false for no debuffs
 --   SM.New(parent, kind, i) -> h   a plain frame with the i-th of them
 --   SM.Put(h, whole)               drawn as chosen now, in its own size (whole: nothing over it has the frame's scale)
 --   SM.Show(p, areas, row)         the same people on a drawing that's somebody's own
+--   SM.casting, SM.full            what all samples show now; SM.SetCasting, SM.SetFull; SM.OnChange(fn)
 -------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -43,13 +44,50 @@ SM.PEOPLE = {
     raid = GROUP,
 }
 SM.LEVEL, SM.RANGE = 40, 8
-SM.BARS = { 4, 4 }       -- debuffs and buffs at most
+SM.USUAL = 4             -- buffs and debuffs on one, when they aren't asked for full
 function SM.Row(kind, i)
     local p = SM.PEOPLE[kind]
     return p[1] and p[((i or 1) - 1) % #p + 1] or p
 end
 function SM.Many(kind) local p = SM.PEOPLE[kind] return p[1] and #p or 1 end
 
+-------------------------------------------------------------------------------
+-- What they show (26.53.205): "It'd be nice if we could toggle ... they're casting, everyone's just casting, so you can see how that lays
+-- out." One answer for every sample: the nameplates', the page's, and the frames on the screen in Flow Edit Mode.
+-------------------------------------------------------------------------------
+SM.casting = false       -- they all cast, again and again; over when nobody looks any more
+SM.full = true           -- as many buffs and debuffs as there may be: what you leave room for
+SM.CAST_SECS = 3
+SM.heard = {}
+function SM.OnChange(fn) SM.heard[#SM.heard + 1] = fn end
+local function changed() for _, fn in ipairs(SM.heard) do fn() end end
+function SM.SetCasting(on) SM.casting = on and true or false; changed() end
+function SM.SetFull(on) SM.full = on and true or false; changed() end
+-- Nobody looks at the page now. (In Flow Edit Mode the frames on the screen go on: they're what you look at.)
+function SM.Rest() if not ns.unitFrames.editing then SM.casting = false end end
+
+local function again(p)
+    local now = GetTime() * 1000
+    S.Cast(p, { name = "Healing Wave", start = now, finish = now + SM.CAST_SECS * 1000, channel = false, locked = false,
+        after = function(g) if SM.casting and g:IsVisible() then again(g) else g.made = nil end end })
+    p.made = true
+end
+-- A drawing casts while that's asked for. can: it has a cast bar. -> true: a made-up cast is on it
+function SM.Casts(p, can)
+    if SM.casting and can then
+        if not (p.made and S.Casting(p)) then again(p) end
+    elseif p.made then
+        p.made = nil
+        S.CastOver(p)
+    end
+    return p.made or false
+end
+
+-- Its buffs and debuffs. unit: whose own come first (nil: all of them made up).
+function SM.Fill(areas, row, unit)
+    AR.Sample(areas[1], SM.full and math.huge or row.ill == false and 0 or SM.USUAL, row.signs, unit)
+    AR.Sample(areas[2], SM.full and math.huge or SM.USUAL, row.signs, unit)
+end
 function SM.Show(p, areas, row)
     local UF = ns.unitFrames
     S.Name(p, row.name)
@@ -59,8 +97,7 @@ function SM.Show(p, areas, row)
     p.health:SetMinMaxValues(0, row.hp[2]); p.health:SetValue(row.hp[1])
     p.power:SetStatusBarColor(UF.PowerColor(row.power))
     p.power:SetMinMaxValues(0, row.mp[2]); p.power:SetValue(row.mp[1])
-    AR.Sample(areas[1], row.ill == false and 0 or SM.BARS[1], row.signs)
-    AR.Sample(areas[2], SM.BARS[2], row.signs)
+    SM.Fill(areas, row)
     S.PlaceWords(p)
     p.told = nil
     UF.Numbers(p, nil, row.hp[1], row.hp[2], row.state)

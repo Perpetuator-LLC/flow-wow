@@ -1,5 +1,16 @@
 # Changelog
 
+## 26.53.205
+
+Not checked in game yet:
+
+- **One page for Flow's unit frames and nameplates, wherever you open it.** Flow Edit Mode had a long list of its own for the unit frames, and it ran out of the window's bottom. Now it shows the same page as `/flow frames`: the tabs Nameplates and Unit frames, with the samples. What only the list had is under All: which frames there are, "Hide the game's own", "Lock them where they are", First places and Flow Settings.
+- **Click a frame in Flow Edit Mode for its choices.** The right-click menu on a frame is short now: show it or not, its size, its first place, and the way to its choices. "Move them" in `/flow frames` opens Flow Edit Mode.
+- **In Flow Edit Mode you see what you're moving.** No more grey boxes. Every frame is drawn as it will look: picture, level, health, power, cast bar, and as many buffs and debuffs as it may show. Each has its name on it all the time ("Your target", "Party 2"). Somebody who is really there is drawn as they are. The one under the mouse has a bold outline.
+- **Two ticks for the samples**: "Casting", and "Full of buffs and debuffs". In Flow Edit Mode they work on the frames on your screen too.
+- **Fewer samples on Nameplates**: eight instead of nearly thirty. Tanking and not tanking, each fine, close and lost; your target with its picture; an elite that casts; a friend. Everything else shows when you choose it.
+- **Nothing runs out of Flow Edit Mode's window.** It grows with what's in it, a long list goes on in a second column, and if something ever did stick out, Flow puts it on its own problems list.
+
 ## 26.53.204
 
 Not checked in game yet:

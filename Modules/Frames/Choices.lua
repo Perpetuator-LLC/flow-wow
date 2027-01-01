@@ -3,7 +3,7 @@
 -- (Flow Unit Frames) Every choice there is for a unit frame, its first value for each kind of frame, and the ones you
 -- made. What all frames share (the bars' picture, letters, gap, colours) is ns.style's (UI/Style.lua), not here.
 --
---   ns.frameChoices.KINDS             the frames: { key, label, tab, units, off (not on at first) }
+--   ns.frameChoices.KINDS             the frames: { key, label, one (what each of several is called, with its number), tab, units, off (not on at first) }
 --   ns.frameChoices.FIELDS            the choices: { key, label, options = { { key, words, tip }, ... } or fn(kind), more, only, tip }
 --   C.Get(kind, field) -> its value: yours, else the first one for that kind, else the first one for all
 --   C.Set(kind, field, value)         a value that is the first one is saved as none
@@ -27,10 +27,10 @@ C.KINDS = {
     { key = "focus", label = "Your focus", tab = "Focus", units = { "focus" } },
     { key = "focustarget", label = "Focus's target", tab = "Focus target", units = { "focustarget" }, off = true },
     { key = "pet", label = "Your pet", tab = "Pet", units = { "pet" } },
-    { key = "party", label = "Your party", tab = "Party", units = { "party1", "party2", "party3", "party4" } },
-    { key = "partypet", label = "Your party's pets", tab = "Party pets", units = { "partypet1", "partypet2", "partypet3", "partypet4" }, off = true },
+    { key = "party", label = "Your party", one = "Party", tab = "Party", units = { "party1", "party2", "party3", "party4" } },
+    { key = "partypet", label = "Your party's pets", one = "Party pet", tab = "Party pets", units = { "partypet1", "partypet2", "partypet3", "partypet4" }, off = true },
     { key = "raid", label = "Your raid", tab = "Raid", units = {}, many = 40 },        -- (the game gives each button its unit: Frames/Raid.lua)
-    { key = "boss", label = "Bosses", tab = "Bosses", units = { "boss1", "boss2", "boss3", "boss4", "boss5" } },
+    { key = "boss", label = "Bosses", one = "Boss", tab = "Bosses", units = { "boss1", "boss2", "boss3", "boss4", "boss5" } },
 }
 local byKey, ofUnit = {}, {}
 for _, k in ipairs(C.KINDS) do

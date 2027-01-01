@@ -247,7 +247,7 @@ ns:Register("test", "click: every choice on Flow Unit Frames, and the nameplates
     local shown = X.Shown()
     kept(function(db)
         X.Show(true, "plates")
-        local f = X.frame
+        local f = X.body
         local function click(list, key, option)
             for _, c in ipairs(list) do
                 local d = c.choice or c.tick
@@ -265,17 +265,17 @@ ns:Register("test", "click: every choice on Flow Unit Frames, and the nameplates
         end
         for _, d in ipairs(S.LOOKS) do
             click(f.choices, "combo", d.key)
-            t:ok(S.Look() == d.key and f.plates[8].look == d.key and f.plates[8].dots:IsShown(), d.label .. ": on the samples")
+            t:ok(S.Look() == d.key and f.plates[5].look == d.key and f.plates[5].dots:IsShown(), d.label .. ": on the samples")
         end
         click(f.choices, "size", "432")
-        local mine, other = f.plates[3], f.plates[12]
+        local mine, other = f.plates[5], f.plates[7]
         click(f.choices, "numbers", "mine")
-        t:ok(mine.nums.health:GetText() == "1.24K/2.01K" and mine.nums.health:IsShown() and mine.share:GetText() == "82%", "your target: its health and the threat")
+        t:ok(mine.nums.health:GetText() == "1.24K/2.01K" and mine.nums.health:IsShown() and mine.share:GetText() == "35%", "your target: its health and the threat")
         t:ok(not other.nums.percent:IsShown() and not other.nums.health:IsShown() and not other.share:IsShown(), "nothing on another")
         click(f.choices, "numbers", "all")
         t:ok(other.nums.percent:GetText() == "5%" and other.nums.percent:IsShown() and mine.nums.health:IsShown(), "all: the others in percent")
         click(f.ticks, "casting")
-        t:ok(X.casting and S.Casting(f.plates[1]) and S.Casting(f.plates[12]), "every sample casts")
+        t:ok(ns.frameSample.casting and S.Casting(f.plates[1]) and S.Casting(f.plates[7]), "every sample casts")
         t:ok(mine.right:IsShown() and mine.nums.health:IsShown() and mine.share:IsShown() and other.nums.percent:IsShown(), "the seconds, and the health where it was")
         click(f.ticks, "casting")
         t:ok(mine.nums.health:IsShown() and mine.nums.health:GetText() == "1.24K/2.01K", "its health again")
@@ -283,7 +283,7 @@ ns:Register("test", "click: every choice on Flow Unit Frames, and the nameplates
         t:ok(not mine.nums.health:IsShown() and (mine.share:GetText() or "") == "", "none: none")
         local rows = ns:Get("settingsSection", "plateNumbers").build()
         t:ok(#rows == 3 and pcall(ns.commands.plates, "numbers all") and S.Numbers() == "all", "three in Flow Settings, and /flow plates numbers all")
-        t:ok(not X.casting and not S.Casting(f.plates[1]) and f.plates[1].name:GetText() == "Sample enemy", "and stops")
+        t:ok(not ns.frameSample.casting and not S.Casting(f.plates[1]) and f.plates[1].name:GetText() == "Sample enemy", "and stops")
         click(f.ticks, "use")
         t:ok(db.on == true and O.On(), "Use these nameplates: on")
         click(f.ticks, "use")
@@ -299,7 +299,7 @@ ns:Register("test", "click: every choice on Flow Unit Frames, and the nameplates
         t:ok(pcall(ns.commands.plates, ""), "/flow plates says how it stands")
         click(f.ticks, "casting")
         X.Show(false)
-        t:ok(not X.casting and not S.Casting(f.plates[1]), "closed: nothing goes on running")
+        t:ok(not ns.frameSample.casting and not S.Casting(f.plates[1]), "closed: nothing goes on running")
     end)
     X.Show(shown)
 end)
@@ -933,8 +933,8 @@ local function samples(t, fn)
         with(Q, { Portrait = function() end, Model = function() return true end, Seen = function() return true end, Info = function() return 32, 32 end }, function()
             Q.Forget()
             X.Show(true, "plates")
-            fn(X.frame, db, function(key, option)
-                for _, c in ipairs(X.frame.choices) do
+            fn(X.body, db, function(key, option)
+                for _, c in ipairs(X.body.choices) do
                     if c.choice.key == key and c.option[1] == option then t:runs("a click on " .. key .. " " .. option, c:GetScript("OnClick"), c) return end
                 end
                 t:ok(false, "no such choice: " .. key .. " " .. option)
@@ -945,50 +945,36 @@ local function samples(t, fn)
     Q.Forget()
     X.Show(shown)
 end
-local function yours(f)
-    local target, always
-    for _, p in ipairs(f.plates) do if p.unit then target = p elseif p.size then always = p end end
-    return target, always
-end
+local function yours(f) for _, p in ipairs(f.plates) do if p.unit then return p end end end
 
-ns:Register("test", "nameplates: the window has a sample of each thing that can stand beside one (26.53.153)", function(t)
-    local target, always
+ns:Register("test", "nameplates: eight samples: threat fine, close and lost, your target with its picture, an elite, a cast, a friend (26.53.205)", function(t)
+    local cast
     samples(t, function(f)
-        local has = {}
-        for i, row in ipairs(ns.plateThreat.sample.ROWS) do
-            local p = f.plates[i]
-            local q = p.square
-            if row.left then has[q.text .. " " .. (q.key or "-") .. " " .. (q.index or "-") .. " " .. (p.todo and p.todo.kind or "-") .. " " .. (p.now and "o" or "-")] = true end
-        end
-        for _, want in ipairs({ "37 - - - -", "42 dragon - - -", "39 star - item -", "43 silver - - -", "skull dragon - - -", "42 dragon 8 - -", "45 - - kill o", "42 dragon 7 kill o" }) do
-            t:ok(has[want], "a sample: " .. want)
-        end
-        target, always = yours(f)
-        t:ok(target.notch:IsShown() and S.Casting(target) and target.nums.health:IsShown(), "your target casts at low health, and the number is still there")
-        t:ok(always.words and not f.plates[1].words, "one is always in the big size")
-        t:ok(always.what == "split" and always.nums.health:GetText() == "98K" and always.nums.percent:GetText() == "49%" and f.plates[22].nums.health:GetText() == "3.9K (63%)", "Split and Both, each with a sample of its own")
-        t:ok(S.Level() ~= "soft" and f.plates[18].square.look == "soft", "a soft circle before you choose it")
-        t:ok(target.picture and target.picture.shows == "still", "and the picture with the dragon round it")
-        t:ok(not f.plates[13].square.badge.ring and f.plates[19].square.badge.ring:IsShown(), "an (o) on the picture of the one for your step only")
-        for i, tone in pairs({ [13] = "green", [19] = "red" }) do
-            local p = f.plates[i]
-            t:ok(p.square.tone == tone and p.picture and p.picture.edge:IsShown(), "a ring in " .. tone)
-            t:near((p.picture.edge:GetVertexColor()), (Q.Color(tone)), 0.01, "which is its colour")
-        end
-        t:ok(target.square.disc:IsShown() and target.square.todo:IsShown() and target.square.badge.ring:IsShown(), "its level and the (o) on it, and what a quest wants of it at the other side")
+        local X = ns.plateThreat.sample
+        t:eq(#f.plates, 8, "no more than eight")
+        local modes = {}
         for i, p in ipairs(f.plates) do
+            local row = X.ROWS[i]
+            modes[row.mode or row.who or "none"] = (modes[row.mode or row.who or "none"] or 0) + 1
+            t:ok((select(3, X.At(i)) ~= nil) == (X.HEADS[i] ~= nil), "a heading where there's room for one: sample " .. i)
             local _, on, _, x = p.says:GetPoint(1)
-            t:ok(on == p and x > S.Past(p), "its words past all that: sample " .. i)
+            t:ok(on == p and x > S.Past(p), "its words past all that stands beside it: sample " .. i)
         end
+        t:ok(modes.hold == 2 and modes.lost == 1 and modes.pull == 2 and modes.onyou == 1 and modes.friend == 1, "tanking and not: fine, close, lost; and a friend")
+        local target = yours(f)
+        t:ok(target.target and target.picture and target.picture.shows == "still" and target.notch:IsShown() and target.dots:IsShown(), "your target: its picture, a finisher ready, where a finishing blow starts")
+        cast = f.plates[4]
+        t:ok(S.Casting(cast) and cast.square.key == "dragon" and cast.square.index == 8 and cast.todo.kind == "kill" and cast.now, "an elite casts all the time, with a raid mark and a quest's sign")
+        t:ok(not S.Casting(target), "nobody else does")
     end)
-    t:ok(not S.Casting(target) and not S.Casting(always), "closed: nothing goes on running")
+    t:ok(not S.Casting(cast), "closed: nothing goes on running")
 end)
 
 ns:Register("test", "click: Level and Gap show on every sample at once (26.53.153)", function(t)
     samples(t, function(f, _, click)
         for _, d in ipairs(S.LEVELS) do
             click("level", d.key)
-            t:ok(f.plates[1].square.look == d.key and f.plates[14].square.look == d.key, d.label .. ": on every one")
+            t:ok(f.plates[1].square.look == d.key and f.plates[6].square.look == d.key, d.label .. ": on every one")
         end
         for _, d in ipairs(S.GAPS) do
             click("gap", d.key)
@@ -999,7 +985,7 @@ end)
 
 ns:Register("test", "click: Health as shows on every sample that has numbers, its words where they fit (26.53.156)", function(t)
     samples(t, function(f, db, click)
-        local mine, other = f.plates[3], f.plates[12]
+        local mine, other = f.plates[5], f.plates[7]
         local function says(p) return (p.nums.health:IsShown() and p.nums.health:GetText() or "") .. "|" .. (p.nums.percent:IsShown() and p.nums.percent:GetText() or "") end
         for _, d in ipairs({ { "amount", "1.24K|", "95|" }, { "percent", "|62%", "|5%" }, { "both", "1.24K (62%)|", "95 (5%)|" }, { "split", "1.24K (62%)|", "95 (5%)|" }, { "auto", "1.24K/2.01K|", "|5%" } }) do
             click("written", d[1])
@@ -1019,12 +1005,12 @@ ns:Register("test", "click: Picture, the big size and Bigger for elites and boss
             t:ok(target.picture.square == (kind == "moving") and target.picture.ring:IsShown() == (kind ~= "moving") and target.square.sign.pic:IsShown() == (kind == "moving"), kind .. ": square with the small sign, or round in the dragon")
         end
         click("size", "big")
-        t:ok(f.plates[1].words and f.plates[13].words, "Big: all of them")
+        t:ok(f.plates[1].words and f.plates[6].words, "Big: all of them")
         click("size", "432")
         for _, c in ipairs(f.ticks) do
             if c.tick.key == "bigger" then
                 t:runs("a click on the tick", c:GetScript("OnClick"), c)
-                t:ok(S.Bigger() and c:GetChecked() and f.plates[14].words and not f.plates[13].words, "the elite, not the one beside it")
+                t:ok(S.Bigger() and c:GetChecked() and f.plates[6].words and not f.plates[7].words, "the elite, not the one beside it")
             end
         end
     end)

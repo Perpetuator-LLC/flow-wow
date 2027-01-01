@@ -13,10 +13,14 @@
 --
 -- Registry "editPane": ns:Register("editPane", key, { name = "Flow Cooldowns", short = "Cooldowns", order,
 --   grow = { get = fn, set = fn(dir), choice = "Grow" }   -- a "Grow: up / down / left / right" row (choice: what `rows` calls it)
+--   page = fn(parent) -> frame, w, h    -- (26.53.205) a page made elsewhere that stands in the window whole, in its own size; nothing else
+--                                          is drawn then. at = fn(at): which part of it, before it's shown (an element's opts.paneAt)
 --   rows = fn -> menu items            -- the rest, a menu's items (title, text, checked, func): a tick each, and (26.52.75)
 --                                         a run of radio rows with the same `choice` as one row of buttons, as in Flow
 --                                         Settings; menuOnly rows, its own name and a choice `grow` draws are left out
 --   note = "..." })
+-- The window is as high as what's in it, its right end and its top staying where they are (so the switcher stays under the mouse), and a
+-- list longer than the screen goes on in another column: nothing runs out of it (P.Size, P.Outside).
 -- An element with a handle but no pane of its own (Flow Tracker, the arrow, Flow Meters: EditFrames.lua) gets
 -- a plain one: its name, its size and Reset size.
 -------------------------------------------------------------------------------
@@ -27,6 +31,8 @@ ns.editPanes = P
 
 P.TAB_W, P.TAB_GAP = 74, 2
 P.ROW = 22
+P.FOOT = 36             -- Done, and the room round it
+P.COL = 300             -- a second column of ticks, when one is longer than the screen
 
 ns:Register("editPane", "buttons", { name = "Flow Buttons", short = "Buttons", order = 1 })
 ns:Register("editPane", "cooldowns", { name = "Flow Cooldowns", short = "Cooldowns", order = 2,
@@ -48,12 +54,18 @@ ns:Register("editPane", "buffs", { name = "Flow Buffs", short = "Buffs", order =
         return out
     end })
 ns:Register("editPane", "unitframes", { name = "Flow Unit Frames", short = "Unit Frames", order = 4,
-    note = "Drag a frame to move it; Ctrl + wheel sizes it.",
-    rows = function()
-        local UF = ns.unitFrames
-        if not (UF and UF.MenuRows) then return {} end
-        local ok, items = pcall(UF.MenuRows)
-        return ok and items or {}
+    page = function(parent)
+        local X = ns.plateThreat.sample
+        local b, w, h = X.Host(parent, 4)
+        X.Turn(X.tab)
+        return b, w, h
+    end,
+    -- at: "plates" or "units", or whose frame was clicked (nil: the unit frames).
+    at = function(at)
+        local X, PG = ns.plateThreat.sample, ns.framePage
+        X.tab = at == "plates" and at or "units"
+        local kind = at and ns.frameChoices.KindOf(at)
+        if kind and ns.frameChoices.Kind(kind) then PG.picked = kind end
     end })
 
 -- The panes in order (the switcher's buttons).
@@ -101,11 +113,11 @@ end
 
 -- (26.52.75) Flow Edit Mode with one element's options in its window, and the menu row that goes there: one for
 -- every bar's right-click menu.
-function P.Open(key)
+function P.Open(key, at)
     local E = ns.buttonEdit
     if not E then return false end
     if not E.active then E.Enter() end
-    pcall(P.Select, key)
+    pcall(P.Select, key, at)
     return true
 end
 function P.MoveRow(key)
@@ -116,6 +128,71 @@ end
 local function window() return ns.buttonsView and ns.buttonsView._Frame and ns.buttonsView._Frame() or nil end
 
 local function small(parent, text, w) return ns.theme.PanelButton(parent, text, w, 20) end
+
+-------------------------------------------------------------------------------
+-- The window's size
+-------------------------------------------------------------------------------
+-- Pure: the window's new left and top, from its right end and top as they are: both stay, moved only as far as it takes to be on the screen.
+function P.Spot(right, top, w, h, screenW, screenH)
+    return math.max(0, math.min(screenW - w, right - w)), ns.buttonsView.TopFor(top, h, screenH)
+end
+function P.Size(f, w, h)
+    if math.abs((f:GetWidth() or 0) - w) < 0.5 and math.abs((f:GetHeight() or 0) - h) < 0.5 then return end
+    local right, top = f:GetRight(), f:GetTop()
+    f:SetSize(w, h)
+    if not (right and top) then return end
+    local x, y = P.Spot(right, top, w, h, UIParent:GetWidth(), UIParent:GetHeight())
+    f:ClearAllPoints()
+    f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x, y)
+end
+-- Is another pane than Buttons over the window? (ButtonsView.lua leaves its size alone then.)
+function P.Over()
+    local f = window()
+    return f ~= nil and f.pane ~= nil and f.pane:IsShown()
+end
+-- What's on the window and reaches out of it: { { what, how far } }. (A title bar's own close button does a little, all over Flow.)
+P.SLACK = 6
+local function named(r)
+    local words = r.GetText and ns.api.Safe(r:GetText()) or r.label and ns.api.Safe(r.label:GetText())
+    return type(words) == "string" and words ~= "" and words:sub(1, 40) or r.GetName and r:GetName() or r:GetObjectType()
+end
+function P.Outside(f)
+    local out, l, b, w, h = {}, f:GetRect()
+    if not l then return out end
+    local e = f:GetEffectiveScale()
+    l, b, w, h = l * e, b * e, w * e, h * e
+    local function look(r)
+        local rl, rb, rw, rh = r:GetRect()
+        if not rl then return end
+        local k = r.GetEffectiveScale and r:GetEffectiveScale() or r:GetParent():GetEffectiveScale()
+        local far = math.max(l - rl * k, rl * k + rw * k - l - w, b - rb * k, rb * k + rh * k - b - h) / e
+        if far > P.SLACK then out[#out + 1] = { named(r), far } end
+    end
+    local function walk(x)
+        for _, r in ipairs({ x:GetRegions() }) do if r:IsShown() then look(r) end end
+        for _, c in ipairs({ x:GetChildren() }) do
+            if c:IsShown() and not (c.IsForbidden and c:IsForbidden()) then
+                look(c)
+                if not (c.DoesClipChildren and c:DoesClipChildren()) then walk(c) end
+            end
+        end
+    end
+    walk(f)
+    return out
+end
+-- (Once a session for each pane, a little after it's drawn: on the problems list, so that the next one is seen without a report.)
+local looked = {}
+local function check(key)
+    if looked[key] or ns.tests and ns.tests.running then return end
+    looked[key] = true
+    ns.perf.Later(0.5, function()
+        local f = window()
+        if not (f and f:IsShown() and P.selected == key) then return end
+        for _, o in ipairs(P.Outside(f)) do
+            ns.problems.Note("screen", "Flow Edit Mode: " .. key, string.format("\"%s\" runs %d out of the window", o[1], o[2]))
+        end
+    end)
+end
 
 -- The switcher on the window's title bar, and the pane that lies over the buttons' own controls.
 function P.Attach()
@@ -166,7 +243,7 @@ function P.Attach()
     o.reset:SetScript("OnClick", function() P.ResetSize() end)
     o.rows, o.picks = {}, {}
     o.done = small(o, "Done", 80)
-    o.done:SetPoint("BOTTOMRIGHT", -12, 8)
+    o.done:SetPoint("BOTTOMRIGHT", -12, 10)
     o.done:SetScript("OnClick", function() if ns.buttonEdit then ns.buttonEdit.Leave() end end)
     o:Hide()
     f.pane = o
@@ -186,17 +263,17 @@ local function tickRow(o, i)
 end
 
 -- (26.52.75) A choice of a few: its name and a button for each, the one in use lit, as Grow is.
-local function pickRow(o, i, y, run)
+local function pickRow(o, i, x0, y, run)
     local r = o.picks[i]
     if not r then
         r = { buttons = {}, label = o:CreateFontString(nil, "OVERLAY", "GameFontNormal") }
         o.picks[i] = r
     end
     r.label:ClearAllPoints()
-    r.label:SetPoint("TOPLEFT", o, "TOPLEFT", 12, y - 4)
+    r.label:SetPoint("TOPLEFT", o, "TOPLEFT", x0 + 12, y - 4)
     r.label:SetText(run.choice)
     r.label:Show()
-    local x = math.max(70, 12 + math.ceil(r.label:GetStringWidth() or 0) + 10)   -- (26.52.111: a long name, and long words, get their room)
+    local x = x0 + math.max(70, 12 + math.ceil(r.label:GetStringWidth() or 0) + 10)   -- (26.52.111: a long name, and long words, get their room)
     for n, it in ipairs(run.items) do
         local b = r.buttons[n]
         if not b then
@@ -220,6 +297,7 @@ local function pickRow(o, i, y, run)
         x = x + w + 4
     end
     for n = #run.items + 1, #r.buttons do r.buttons[n]:Hide() end
+    return x - x0 + 8                       -- (the room it takes)
 end
 
 -- Draw the selected pane (nothing to draw for Buttons: the window's own controls show).
@@ -231,9 +309,27 @@ function P.Fill()
     for k, b in pairs(f.switch) do
         if k == key then b:LockHighlight() else b:UnlockHighlight() end
     end
-    local o = f.pane
-    if key == "buttons" then o:Hide() return end
+    local o, V = f.pane, ns.buttonsView
+    if key == "buttons" then
+        o:Hide()
+        P.Size(f, V.WIDTH, V.high or V.MIN_H)
+        return
+    end
     local def = ns:Get("editPane", key)
+    local whole = def and def.page
+    for _, r in ipairs({ o.note, o.growLabel, o.growAuto, o.size, o.reset }) do r:SetShown(not whole) end
+    for _, r in ipairs(o.grows) do r:SetShown(not whole) end
+    for _, r in ipairs(o.rows) do r:Hide(); r.title:Hide() end
+    for _, r in ipairs(o.picks) do r.label:Hide(); for _, b in ipairs(r.buttons) do b:Hide() end end
+    if o.page and not whole then o.page:Hide() end
+    if whole then
+        o:Show()
+        local page, w, h = whole(o)
+        o.page = page
+        P.Size(f, w, ns.theme.TITLE_H + h)
+        check(key)
+        return
+    end
     o.note:SetText(def and def.note or (nameOf(key) .. ": drag it to move it; Ctrl + wheel sizes it. Its other choices are on its own right-click."))
     local grow = def and def.grow
     o.growLabel:SetShown(grow ~= nil)
@@ -255,30 +351,34 @@ function P.Fill()
         local s = h and h.target and h.target:GetScale() or 1
         o.size:SetText(string.format("Size: %d%%", math.floor(s * 100 + 0.5)))
     end
-    for _, r in ipairs(o.rows) do r:Hide(); r.title:Hide() end
-    for _, r in ipairs(o.picks) do r.label:Hide(); for _, b in ipairs(r.buttons) do b:Hide() end end
     -- (26.52.19: a menu's divider is no row here; it was drawn as a tick that said "nil")
-    local y, picks = (grow or plain) and -76 or -46, 0
+    local top, picks = (grow or plain) and -76 or -46, 0
+    local x, y, low, across = 0, top, top, 0
+    local longest = math.min(V.MAX_H, UIParent:GetHeight()) - ns.theme.TITLE_H - P.FOOT
     for i, run in ipairs(P.PaneRows(def and def.rows and def.rows() or {}, nameOf(key), grow and grow.choice)) do
         local r, it = tickRow(o, i), run.item
         r.item = it
         r:ClearAllPoints()
+        if y - P.ROW < -longest then x, y = x + math.max(P.COL, across), top; across = 0 end       -- (longer than the screen: another column)
         if run.choice then
             picks = picks + 1
-            pickRow(o, picks, y, run)
+            across = math.max(across, pickRow(o, picks, x, y, run))
         elseif run.title then
             r.title:ClearAllPoints()
-            r.title:SetPoint("TOPLEFT", o, "TOPLEFT", 12, y - 4)
+            r.title:SetPoint("TOPLEFT", o, "TOPLEFT", x + 12, y - 4)
             r.title:SetText(run.title)
             r.title:Show()
         else
-            r:SetPoint("TOPLEFT", o, "TOPLEFT", 10, y)
-            r:Put(tostring(it.text), (f:GetWidth() or 610) - 24, it.checked, it.tip)
+            r:SetPoint("TOPLEFT", o, "TOPLEFT", x + 10, y)
+            r:Put(tostring(it.text), x > 0 and P.COL - 20 or V.WIDTH - 24, it.checked, it.tip)
             r:Show()
         end
         y = y - P.ROW
+        low = math.min(low, y)
     end
     o:Show()
+    P.Size(f, math.max(V.WIDTH, x + math.max(across, x > 0 and P.COL or 0)), math.max(V.MIN_H, ns.theme.TITLE_H - low + P.FOOT))
+    check(key)
 end
 
 -- (26.52.111) An option of an element changed somewhere else (its right-click menu, the wheel): its pane, when it's the
@@ -295,6 +395,8 @@ function P.Select(key, at)
     local f = P.Attach()
     if not f then return false end
     if key == "buttons" and at then ns.buttonsView.SetTab(at) end
+    local def = ns:Get("editPane", key)
+    if def and def.at then def.at(at) end
     P.Fill()
     return true
 end

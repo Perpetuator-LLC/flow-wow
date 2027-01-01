@@ -253,7 +253,16 @@ local function alone(fn)
     P.bar.Off(f)
 end
 
-ns:Register("test", "threat bar: each sample is drawn as it says (26.53.87)", function(t)
+-- Each thing it can say. (The window shows a few of them: PlateThreatSample.lua.)
+local SAID = {
+    { mode = "hold", back = 0.80, vals = { 20, 12 }, says = "yours, well ahead" }, { mode = "hold", back = 0.15, vals = { 30 }, says = "yours, barely hit" },
+    { mode = "hold", back = 0.55, vals = { 82, 35 }, says = "someone close" }, { mode = "hold", back = 0.55, vals = { 95, 60 }, says = "about to lose it" },
+    { mode = "lost", back = 0.55, vals = { 60 }, says = "on someone else" }, { mode = "lost", back = 0.30, vals = {}, says = "on someone else, not hit by you" },
+    { mode = "pull", back = 0.80, vals = { 35 }, says = "the tank has plenty" }, { mode = "pull", back = 0.15, vals = { 40 }, says = "the tank has little" },
+    { mode = "pull", back = 0.55, vals = { 82 }, says = "careful" }, { mode = "pull", back = 0.55, vals = { 94 }, says = "about to turn on you" },
+    { mode = "loose", vals = {}, says = "the tank hasn't touched it" }, { mode = "onyou", back = 0.55, vals = { 60 }, says = "on you" },
+}
+ns:Register("test", "threat bar: each thing it can say is drawn so (26.53.87)", function(t)
     local P = ns.plateThreat
     local B, X = P.bar, P.sample
     local want = { -- behind, its colour, in front, its colour, the rest of the track
@@ -262,10 +271,10 @@ ns:Register("test", "threat bar: each sample is drawn as it says (26.53.87)", fu
         { 0.80, "blue", 0.35, "green", "none" }, { 0.15, "blue", 0.40, "green", "none" }, { 0.55, "blue", 0.82, "orange", "warn" }, { 0.55, "blue", 0.94, "red", "alert" },
         { 0, "none", 0, "none", "none" }, { 0.55, "taken", 0.60, "blue", "none" },
     }
-    t:eq(2 * X.LINES, #want, "a sample for each thing it can say")
+    t:eq(#SAID, #want, "one for each thing it can say")
     alone(function(f)
         for i, w in ipairs(want) do
-            local row = X.ROWS[i]
+            local row = SAID[i]
             t:eq(B.Paint(f, X.Made(row), true), row.mode, row.says .. " drawn")
             local back, backKey, far, key, tinted = seen(f)
             t:ok(math.abs(back - w[1]) < 0.01 and backKey == w[2], string.format("%s: behind %s at %.2f, wanted %s", row.says, backKey, back, w[2]))
@@ -413,13 +422,13 @@ ns:Register("test", "click: Flow Unit Frames shows every sample; its X, /flow th
     X.Show(false)
     ns.db.plateThreat.off = nil
     t:ok(pcall(ns.commands.threat, "config"), "/flow threat config runs")
-    t:ok(X.Shown() and #X.frame.plates == #X.ROWS, "all samples show")
+    t:ok(X.Shown() and #X.body.plates == #X.ROWS, "all samples show")
     local dots = 0
-    for i, p in ipairs(X.frame.plates) do
+    for i, p in ipairs(X.body.plates) do
         t:eq(p.bar:IsShown() and true or false, X.ROWS[i].mode ~= nil, "drawn: " .. tostring(p.says:GetText()))
         if p.dots and p.dots:IsShown() then dots = dots + 1 end
     end
-    t:eq(dots, 2, "combo points on two of them")
+    t:eq(dots, 1, "combo points on your target")
     t:ok(pcall(X.frame.close:GetScript("OnClick"), X.frame.close) and not X.Shown(), "the X closes it")
     local e = ns:Get("editEntry", "threatbars")
     t:ok(e and e.sample and pcall(e.set, true) and e.get() == true, "Flow Edit Mode shows it")

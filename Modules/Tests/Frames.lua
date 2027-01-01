@@ -295,13 +295,13 @@ ns:Register("test", "click: every choice on the unit frames' page does what it s
     local was, tab, picked, more = X.Shown(), X.tab, PG.picked, PG.more
     local screen = ns.db.screen or {}
     ns.db.screen = screen
-    local saved = { screen.unitFrames, screen.unitFrameHideGame, screen.unitFrameShow }
-    screen.unitFrames, screen.unitFrameHideGame, screen.unitFrameShow = nil, nil, nil
+    local KEPT, saved = { "unitFrames", "unitFrameHideGame", "unitFrameShow", "unitFrameText", "unitFrameLocked", "unitFramePlaces" }, {}
+    for _, k in ipairs(KEPT) do saved[k], screen[k] = screen[k], nil end
     local own = { Q.Portrait, Q.Model }
     Q.Portrait, Q.Model = function() end, function() return true end
     local ok, err = pcall(quiet, function()
         PG.Open("target")
-        t:ok(X.Shown() and X.tab == "units" and PG.Shown() and not X.frame.sheet:IsShown(), "opened at the unit frames, the nameplates away")
+        t:ok(X.Shown() and X.tab == "units" and PG.Shown() and not X.body.sheet:IsShown(), "opened at the unit frames, the nameplates away")
         local function click(pool, match, what)
             for i = 1, pool.n do
                 if match(pool[i]) then t:runs("a click on " .. what, pool[i]:GetScript("OnClick"), pool[i]) return end
@@ -312,8 +312,6 @@ ns:Register("test", "click: every choice on the unit frames' page does what it s
         local function choose(key, v) click(PG.page.radios, function(c) return c.def.key == key and c.option[1] == v end, key .. " " .. tostring(v)) end
         tick("frames")
         t:ok(UF.Enabled(), "Use these unit frames")
-        tick("hidegame")
-        t:ok(not UF.StockHidden(), "Hide the game's own: off")
         tick("show")
         t:ok(not UF.Shows("target"), "this frame: off")
         choose("width", 150)
@@ -346,13 +344,28 @@ ns:Register("test", "click: every choice on the unit frames' page does what it s
         t:ok(PG.page.samples.player:IsShown() and PG.page.samples.target:IsShown() and not PG.page.reset:IsShown(), "All: you and your target")
         choose("colour", "green")
         t:eq(ST.Colour(), "green", "what every bar shares")
-        t:runs("the tab Nameplates", X.frame.tabs.tabs.plates:GetScript("OnClick"), X.frame.tabs.tabs.plates, "LeftButton")
-        t:ok(X.tab == "plates" and X.frame.sheet:IsShown() and not X.frame.page:IsShown(), "the other page")
+        tick("hidegame")
+        t:ok(not UF.StockHidden(), "Hide the game's own: off")
+        choose("text", "percent")
+        t:ok(C.Get("player", "numbers") == "percent" and C.Get("party", "numbers") == "percent", "Health: for every frame")
+        click(PG.page.ticks, function(c) return c.def.of == "party" end, "Your party")
+        t:ok(not UF.Shows("party") and UF.Shows("pet") and PG.page.tabs.tabs.party.item.dim, "which frames stand: a tick each, and the tab of one that doesn't is grey")
+        tick("lock")
+        t:ok(UF.Locked(), "Lock them")
+        local rows
+        ns.tests.With(ns.menu, "Open", function(_, list) rows = list end, function() t:runs("First places", PG.page.first:GetScript("OnClick"), PG.page.first) end)
+        screen.unitFramePlaces = { player = { scale = 1.3 } }
+        t:ok(rows and #rows == 2 and screen.unitFramePlaces, "it asks first")
+        if rows then rows[2].func() end
+        t:eq(screen.unitFramePlaces, nil, "and then all are back")
+        t:runs("the tab Nameplates", X.body.tabs.tabs.plates:GetScript("OnClick"), X.body.tabs.tabs.plates, "LeftButton")
+        t:ok(X.tab == "plates" and X.body.sheet:IsShown() and not X.body.page:IsShown(), "the other page")
         t:ok(not S.Casting(PG.page.samples.target.draw) and not S.Casting(PG.page.samples.player.draw), "nothing goes on running")
     end)
     Q.Portrait, Q.Model = own[1], own[2]
-    screen.unitFrames, screen.unitFrameHideGame, screen.unitFrameShow = saved[1], saved[2], saved[3]
-    PG.picked, PG.more, PG.casting = picked, more, false
+    for _, k in ipairs(KEPT) do screen[k] = saved[k] end
+    C.Forget()
+    PG.picked, PG.more = picked, more
     X.Show(false)
     X.tab = tab
     if was then X.Show(true, tab) end
