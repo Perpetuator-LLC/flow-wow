@@ -723,6 +723,13 @@ local function questGoals(db, q, goals, opts)
         local parked = ns.db.banker and ns.db.banker.parked
         local pos = ns.nav and ns.nav.PlayerPos and ns.nav:PlayerPos()
         local cont = (pos and pos.cont) or ns.questBags.lastCont
+        -- (26.53.217: only while what needs it is over there, by the steps just made. A hand-in on this side led the route
+        -- with its item in the bank and no step to take it out.)
+        if not opts.who then
+            local hand, steps = { ns.questBags.Step(turnIn) }, {}
+            for k = firstGoal, #goals do steps[#steps + 1] = ns.questBags.Step(goals[k]) end
+            ns.questBags.Unpark(inBank, title, function(b) return ns.questBags.StillAway(b.source and steps or hand, pos and pos.cont) end)
+        end
         local kept, away
         kept, heldAway, away = ns.quests.SplitParked(inBank, function(id) return ns.questBags.ParkedAway(parked, id, cont) end)
         inBank = kept
@@ -771,7 +778,7 @@ local function questGoals(db, q, goals, opts)
             local at = turnIn.points[1]
             goals[#goals + 1] = {
                 key = key, points = pts, npcs = #names > 0 and names or nil, title = title, level = quest.level, kind = "merchant",
-                fetch = fetch, toHand = true,
+                fetch = fetch, toHand = true, serves = { [turnIn.key] = true },   -- (26.53.217: the way to the hand-in, RouteWatch.lua)
                 text = ns.bankFetch.Text({ things = ns.quests.AndList(words), title = title, first = sourceFromBank or handFromBank,
                     finished = asked == ns.quests.Unfinished(q.objectives), who = who, place = at and ns.questBags.MapName(at.map) or nil }),
                 details = { "Quest: " .. (title or "?"), ns.bankFetch.WHEN,

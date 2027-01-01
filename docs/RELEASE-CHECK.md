@@ -27,7 +27,10 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.216; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.217; unchecked)
+- [ ] (26.53.217) With a quest whose item is in your bank (A Quick Grocery Run), stand in the zone where it's handed in, no bank near, Focus on. **See:** the hand-in isn't the first step; Flow Quest Log says "its item is in your bank: <town> is the nearest", once. Go to a town with a bank. **See:** a step to take it out, then the hand-in after it. The same with Focus off. **(unchecked)**
+- [ ] (26.53.217) The same quest: right-click it, "Do this first". **See:** the route goes to a bank first, then to the hand-in, and doesn't turn round on the way. Undo it halfway. **See:** it still goes to the bank. **(unchecked)**
+- [ ] (26.53.217) With a finished quest handed in across the sea, let Flow Banker put its item in the bank. **See:** no step asks for it back on this side, the crossing stays on the route, and over there a bank comes before the hand-in. **(unchecked)**
 - [ ] (26.53.216) Turn Focus on in a zone where you still have quests, open the Flow menu, Zones. **See:** "Flow is picking: <zone> now" on top, that zone first, gold with an arrow and not ticked, every row with its counts, "Let Flow pick the zone" lit and no "Select all zones". It's the zone you're in unless another is worth far more. **(unchecked)**
 - [ ] (26.53.216) There tick three zones, this one among them. **See:** all three stay ticked, the line says "Flow works through your 3 zones", the arrow doesn't move while the menu is open. Close it. **See:** the first step changes at most once, and the Focus line ends in "then 2 more zones". Do it again without the zone you're in. **See:** Flow starts at the one with the lowest quests. `/reload`. **See:** the same ticks. **(unchecked)**
 - [ ] (26.53.216) Tick a zone far below you as well, close the menu. **See:** within half a minute one line in chat says it's done for now and ticked no longer; its row says "done for now"; the arrow stays where it was. Finish a ticked zone. **See:** Flow names the next of yours and why; after the last, "No zone of yours is left, so Flow picks". **(unchecked)**

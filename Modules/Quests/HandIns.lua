@@ -162,6 +162,8 @@ function H.Now(id, planned, cont, myCont, had)
                 return ns.bankFetch.Skipped(id) and "you" or g.blockedShort == ns.questHeld.WORDS.mail and "wait" or "none", (g.blockedBy:gsub("%.%s*$", ""))
             end
         end
+        local waits = ns.bankFetch.WaitWhy(done)   -- (26.53.217)
+        if waits then return "wait", waits end
         local cut = ns.whyOff.cut[done]
         if cut and cut.stage == "zones" then return "you", ns.whyOff.STAGES.zones end
         if cut then return H.Stand({ off = cut, mode = ns.whyOff.ProfMode(cut.stage, cut.goal) }) end

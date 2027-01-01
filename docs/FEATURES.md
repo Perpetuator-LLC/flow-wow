@@ -119,6 +119,7 @@ list to walk through.
 
 ## The route and the arrow
 
+- **26.53.217** A hand-in or objective whose item is in your bank never leads before the bank step; with no bank near your way it waits and names the nearest bank (not checked in game yet). *Flow Quest Log; `/flow nav why`*
 - **26.53.214** Only this quest is a custom route (its orange, its name on the bar, "x back" to the route you had, an earlier custom route too), and every quest and step has the same menu: Open it (Ctrl: in WoW's quest log), Only this quest, Do this first or Add to my custom route, the same for its quest line (not checked in game yet). *Right-click a quest or a step: Flow Router, Flow Tracker, map, arrow, Flow Quest Log, Flow Quest Line, Flow Plan; Ctrl on anything that adds*
 - **26.53.204** The Flow Tracker's title bar names what leads your route ("Professions mode: Cooking", Focus, your custom route), also while it's folded (not checked in game yet). *The Flow Tracker*
 - **26.53.197** Each zone says how many upgrades and recipes its quests give you, the best two in its tooltip, all with Ctrl; they decide between two zones about as good (not checked in game yet). *The Flow Router's Zones list; `/flow where`*

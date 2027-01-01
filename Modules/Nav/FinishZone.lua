@@ -100,7 +100,7 @@ function FZ.Tally(list, known, held, o)
         local r = ready[g]
         if r ~= nil then return r end
         ready[g] = true   -- (two that wait for each other)
-        r = true
+        r = not ns.bankFetch.waiting[g.key]   -- (26.53.217: what it needs is in a bank too far away for now)
         for _, key in ipairs(not g.finished and g.deps or NONE) do
             if not (g.softDeps and g.softDeps[key]) then
                 local d = on[key]

@@ -66,9 +66,15 @@ end
 -- Is a quest's next step on another continent? steps: that quest's steps,
 -- { { key, deps = { key }, conts = { [continent] = true } } }; cont: yours.
 -- A step that waits for another of the quest's steps isn't the next one.
+-- (26.53.217) Nor does a quest go on at a bank: with a step to take its things out (bank = true) it waits for nothing across
+-- the sea, whichever bank that step has. A druid left Gadgetzan with one on the route; for a moment after the crossing it
+-- still had Gadgetzan's bankers, so the quest "went on in Kalimdor", and all its things were marked as waiting for Kalimdor.
 function QG.Away(steps, cont)
     local keys = {}
-    for _, g in ipairs(steps or {}) do keys[g.key] = true end
+    for _, g in ipairs(steps or {}) do
+        if g.bank then return false, nil end
+        keys[g.key] = true
+    end
     local any, here, other = false, false, nil
     for _, g in ipairs(steps or {}) do
         local waits = false
@@ -156,6 +162,31 @@ function QG.Park(parked, quests, states, awayCont, cont)
         end
     end
     return parked
+end
+
+-- (26.53.217) And one the quest itself contradicts: its next step is on your continent, so what it needs comes out here. A
+-- mark was only dropped on the continent it named. "A Quick Grocery Run" was marked for Kalimdor and handed in in Arathi
+-- Highlands: no step took its haunch out, and the route led to the hand-in without it.
+-- Pure: is what needs the thing still across the sea, by the quest's steps as they were just made? steps: as for QG.Away
+-- (the hand-in, for a thing the quest asks for); nothing placed, or your continent not known: yes, as it was
+function QG.StillAway(steps, cont)
+    if cont == nil then return true end
+    local placed = false
+    for _, g in ipairs(steps or {}) do placed = placed or next(g.conts or {}) ~= nil end
+    return not placed or (QG.Away(steps, cont))
+end
+-- Takes the mark off each of these items ({ { id } }: Goals.lua, as it makes the quest's steps) that isn't away any more.
+function QG.Unpark(items, title, away)
+    local parked = ns.db.banker and ns.db.banker.parked
+    if not parked then return end
+    for _, b in ipairs(items or {}) do
+        if parked[b.id] and not away(b) then
+            ns:Log("bank", string.format("%s: %s comes out on this side (it was held for continent %s)",
+                tostring(title), tostring(b.name or b.id), tostring(parked[b.id].cont)))
+            parked[b.id] = nil
+            QG.Forget()
+        end
+    end
 end
 
 -- Pure: is a thing parked in the bank for a quest that goes on on another
@@ -413,6 +444,22 @@ function QG.YardsTo(goal)
     return best or (math.huge)
 end
 
+-- A step as QG.Away reads it.
+function QG.Step(g)
+    local N, conts = ns.nav, {}
+    for _, pt in ipairs(g.points or {}) do
+        local cont = pt.cont
+        if cont == nil and pt.map and N.ToWorld then
+            local ok, c = pcall(N.ToWorld, N, pt.map, pt.x, pt.y)
+            cont = ok and c or nil
+        end
+        if cont ~= nil then conts[cont] = true end
+    end
+    local pt1 = g.points and g.points[1]
+    return { key = g.key, deps = g.deps, conts = conts, placed = next(conts) ~= nil, item = g.item, bank = g.toHand,
+             who = g.key:find(":done$") and g.npcs and g.npcs[1] or nil, map = pt1 and pt1.map }
+end
+
 -- Where each quest stands on your route: its steps by quest ID.
 local function stepsByQuest()
     local N, by = ns.nav, {}
@@ -421,19 +468,8 @@ local function stepsByQuest()
         for _, g in ipairs(list) do
             local qid = type(g.key) == "string" and tonumber(g.key:match("^(%d+):"))
             if qid then
-                local conts = {}
-                for _, pt in ipairs(g.points or {}) do
-                    local cont = pt.cont
-                    if cont == nil and pt.map and N.ToWorld then
-                        local ok, c = pcall(N.ToWorld, N, pt.map, pt.x, pt.y)
-                        cont = ok and c or nil
-                    end
-                    if cont ~= nil then conts[cont] = true end
-                end
                 by[qid] = by[qid] or {}
-                local pt1 = g.points and g.points[1]
-                table.insert(by[qid], { key = g.key, deps = g.deps, conts = conts, placed = next(conts) ~= nil, item = g.item,
-                                        who = g.key:find(":done$") and g.npcs and g.npcs[1] or nil, map = pt1 and pt1.map })
+                table.insert(by[qid], QG.Step(g))
             end
         end
     end
@@ -443,6 +479,7 @@ end
 -- Everything, as it stands now: the plan, free slots, slots in all, and the
 -- items whose quest is on another continent ({ [itemID] = quest title }).
 local nowAt, nowIs = -100, nil
+function QG.Forget() nowIs = nil end
 function QG.Now(fresh)
     local t = GetTime()
     if not fresh and nowIs and t - nowAt < 3 then return nowIs end

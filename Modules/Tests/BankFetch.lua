@@ -266,3 +266,137 @@ ns:Register("test", "quest things in the bank: Flow Quest Log files the quest wh
     ns.db.nav.hidden[KEY] = nil
     t:ok(f.stand == "you" and f.stepMap == THERE and tostring(f.standWhy):find(BF.SKIPPED, 1, true) ~= nil, "the bank step skipped: there too, and it says so: " .. tostring(f.standWhy))
 end)
+
+-------------------------------------------------------------------------------
+-- 26.53.217: what needs them never leads before a step that takes them out. "Hand in A Quick Grocery Run", its haunch in the
+-- bank of another zone, led the route with no step for the bank at all.
+-------------------------------------------------------------------------------
+ns:Register("test", "quest things in the bank: a bank step from across the sea doesn't make its quest one that waits over there", function(t)
+    local QG = ns.questBags
+    -- Just landed in the Eastern Kingdoms: the route's bank step still has Kalimdor's bankers.
+    local stale = { { key = KEY, conts = { [1] = true }, placed = true, bank = true }, { key = DONE, deps = { KEY }, conts = { [0] = true }, placed = true } }
+    t:eq(QG.Away(stale, 0), false, "a bank isn't where a quest goes on")
+    t:ok(QG.Away({ { key = QID .. ":1", conts = { [1] = true } }, { key = DONE, deps = { QID .. ":1" }, conts = { [0] = true } } }, 0), "an objective over there is")
+    t:ok(not QG.StillAway({ stale[2] }, 0) and QG.StillAway({ stale[2] }, 1), "the hand-in says which side needs the thing")
+    t:ok(QG.StillAway({ { key = DONE, conts = {} } }, 0) and QG.StillAway({ stale[2] }, nil), "no place, or yours not known: as it was")
+end)
+
+ns:Register("test", "quest things in the bank: a thing marked for the wrong side of the sea comes out at a bank here, and the hand-in waits for it", function(t)
+    local Q, N = ns.quests, ns.nav
+    local db = {
+        GetQuest = function(id) return id == QID and { name = TITLE, level = 35, Finisher = { NPC = { TAKER } }, ObjectiveData = { { Type = "item", Id = ITEM } } } or nil end,
+        GetNPC = function(id) return id == TAKER and { name = "Test Skonk" } or nil end,
+        GetItem = function(id) return id == ITEM and { name = FIN } or nil end,
+    }
+    local q = { id = QID, title = TITLE, complete = false, objectives = { { text = FIN .. ": 0/1", have = 0, need = 1, finished = false } } }
+    local parked = { [ITEM] = { quest = QID, title = TITLE, cont = 1 } }
+    local function build(cont)
+        local goals, by = {}, {}
+        with(ns.db, "bank", { items = { [ITEM] = 1 } }, function() with(ns.db.banker, "parked", parked, function()
+            with(ns.skillPlan, "BankerPoints", function() return { BANKER }, { "Test Banker" } end, function() with(ns.questBags, "MapName", function() return "Test Highlands" end, function()
+                with(N, "PlayerPos", function() return { cont = cont } end, function() with(N, "ToWorld", function() return 0, 10, 10 end, function()
+                    with(ns.learnedSpots, "Points", function() return { { map = 990145, x = 0.78, y = 0.77 } } end, function() Q.QuestGoals(db, q, goals, { level = 43 }) end)
+                end) end)
+            end) end)
+        end) end)
+        for _, g in ipairs(goals) do by[g.key] = g end
+        return by
+    end
+    parked[ITEM].cont = 0
+    local by = build(1)
+    t:ok(by[KEY] == nil and by[DONE] and by[DONE].parkedFor == 1 and #by[DONE].deps == 0, "handed in across the sea: no bank step here, and the hand-in stays planned, so the crossing comes")
+    t:ok(parked[ITEM] ~= nil, "and the mark stays")
+    parked[ITEM].cont = 1
+    by = build(0)
+    t:ok(by[KEY] ~= nil and by[KEY].fetch[ITEM] == 1, "handed in on this side, whatever the mark says: a step takes it out")
+    t:ok(waits(by[DONE], KEY) and by[DONE].parkedFor == nil, "and the hand-in waits for that step")
+    t:eq(parked[ITEM], nil, "the wrong mark is gone")
+end)
+
+local function keysOf(plan) local out = {} for i, e in ipairs(plan or {}) do out[i] = e.goal.key end return table.concat(out, " ") end
+-- A plan of these steps with the route's own rules for the bank; main: what it remembers is kept.
+local function planOf(list, o)
+    local goals = {}
+    for i, e in ipairs(list) do goals[i] = e.goal or e end
+    o = o or {}
+    o.areaFirst = false
+    return ns.planner:Plan(o.me or at(0), goals, o)
+end
+
+ns:Register("test", "quest things in the bank: no bank on the way: the hand-in waits, says so, and never leads", function(t)
+    local BF, P = ns.bankFetch, ns.planner
+    local hand = step(DONE, 1160, HAND)
+    -- (Nothing you can do in its zone, for "finish each zone": FinishZone.lua.)
+    local zone = { zoneOf = function() return 990145 end }
+    local one = { { key = DONE, provider = "questie", points = { { map = 990145, x = 0.5, y = 0.5 } } } }
+    t:eq(ns.finishZone.Tally(one, nil, nil, zone)[990145].n, 1, "a hand-in to do there")
+    with(BF, "waiting", { [DONE] = true }, function() t:eq(ns.finishZone.Tally(one, nil, nil, zone)[990145], nil, "not while it waits for a bank") end)
+    with(ns.questBags, "MapName", function() return "Test City" end, function()
+        local plan = planOf({ bankStep(-9000), hand, step("a", 2500) }, { main = true })
+        t:eq(keysOf(plan), "a", "the rest of the route")
+        t:eq(ns.whyOff.Words(plan.left[DONE], {}), "its item is in your bank: Test City is the nearest", "the hand-in says why")
+        t:ok(tostring(ns.whyOff.Words(plan.left[KEY], {})):find("no bank is on your way: Test City", 1, true) ~= nil, "the bank step too")
+        t:ok(BF.waiting[DONE] and not BF.on[KEY], "noted for the zone being finished")
+        t:eq(ns.whyOff.Words({ code = "bank", wait = true, n = 2 }, {}), "its items are in your bank", "two things, no bank known")
+        -- First until now, or put first by a rule of Flow's (beside you, urgent, arrived at): the same.
+        plan = planOf({ bankStep(-9000), hand, step("a", 2500) }, { keep = DONE })
+        t:eq(keysOf(plan), "a", "it led until now: no more")
+        t:ok(P.keepWhy and P.keepWhy.key == DONE and P.keepWhy.text:find("its item is in your bank", 1, true) ~= nil, "and the record says why")
+        plan = planOf({ bankStep(-9000), step(DONE, 20, HAND), step("a", 2500) }, { first = DONE })
+        t:eq(keysOf(plan), "a", "beside you: it waits all the same")
+        t:eq(P.firstRefused and P.firstRefused.key, DONE, "the record says it was refused")
+        -- What waits for the hand-in waits with it; an objective that needs the thing does as well.
+        plan = planOf({ bankStep(-9000), hand, step("next", 1200, { deps = { DONE } }), step(QID .. ":1", 900, HAND), step("a", 2500) })
+        t:eq(keysOf(plan), "a", "nothing that hangs on it goes")
+        t:eq(plan.left["next"].key, DONE, "with what it waits for")
+    end)
+end)
+
+ns:Register("test", "quest things in the bank: with a bank near the way, one you were sent to, your own pick, or nothing else to do, the bank comes first", function(t)
+    local BF = ns.bankFetch
+    local hand = step(DONE, 1160, HAND)
+    t:eq(keysOf(planOf({ bankStep(600), hand, step("a", 2500) })), KEY .. " " .. DONE .. " a", "a bank on the way")
+    t:eq(keysOf(planOf({ bankStep(-9000), hand, step("a", 2500) }, { picks = { [DONE] = true }, first = DONE })):match(KEY .. ".*" .. DONE) ~= nil, true, "you picked the hand-in: the bank, then it")
+    t:eq(keysOf(planOf({ bankStep(-9000), hand })), KEY .. " " .. DONE, "nothing else to do on this side: worth the way")
+    t:eq(keysOf(planOf({ bankStep(-9000), hand, step("rider", 50, { optional = true }) })):match("^.*" .. KEY .. ".* " .. DONE) ~= nil, true, "something on the way isn't something else to do")
+    -- Sent there once: a new quest doesn't turn you round.
+    planOf({ bankStep(-5000), hand }, { main = true })
+    t:ok(BF.sent[KEY], "it led: you were sent there")
+    local plan = planOf({ bankStep(-5000), hand, step("new", 2500) }, { main = true, me = at(-2000), keep = KEY })
+    t:eq(plan[1].goal.key, KEY, "halfway there, and something else comes up: still the bank")
+    t:eq(keysOf(plan):match(KEY .. ".*" .. DONE) ~= nil, true, "before the hand-in")
+    -- A bank the route passes on its way to something else: the step comes there, and the hand-in once it's done.
+    BF.sent = {}
+    plan = planOf({ bankStep(9000), hand, step("a", 2500), step("b", 9100) })
+    t:eq(keysOf(plan), "a " .. KEY .. " b", "the route goes near one later: there")
+    t:ok(ns.whyOff.Words(plan.left[DONE], {}):find("once you've taken it out", 1, true) ~= nil, "and the hand-in says so")
+    -- Across the sea: as it was, so that the crossing comes.
+    local there = step(DONE, 100, { deps = { KEY } })
+    there.goal.points[1].cont = 0
+    t:eq(BF.Hold({ bankStep(-9000) }, { there.goal, step("a", 50).goal }, at(0), { far = far }), nil, "handed in across the sea: not held for a bank here")
+end)
+
+ns:Register("test", "quest things in the bank: a cut that keeps the hand-in keeps the bank step, in every mode", function(t)
+    local BF = ns.bankFetch
+    local bank, hand, other = bankStep(-9000), step(DONE, 1160, HAND).goal, step("a", 50).goal
+    local out = BF.Bring({ hand, other }, { bank, hand, other })
+    t:ok(#out == 3 and out[3] == bank, "brought back")
+    local list = { other }
+    t:ok(BF.Bring(list, { bank, hand, other }) == list, "not for a hand-in that was cut too")
+    list = { bank, hand }
+    t:ok(BF.Bring(list, { bank, hand, other }) == list, "nothing missing: the list as it was")
+    t:ok(BF.Ready(hand, { [KEY] = bank }) and not BF.Ready({ deps = { KEY, "1:1" } }, { [KEY] = bank }) and not BF.Ready(other, {}), "ready but for the bank")
+end)
+
+ns:Register("test", "quest things in the bank: Flow Quest Log says once that its item is in the bank, and which is the nearest", function(t)
+    local N, QR = ns.nav, ns.questReview
+    local state, why
+    with(N, "plan", { left = { [DONE] = { code = "bank", wait = true, n = 1, at = "Undercity" } } }, function()
+        with(N, "blockedGoals", {}, function() state, why = ns.handIns.Now(QID, {}, 0, 0, "bank") end)
+    end)
+    t:ok(state == "wait" and why == "its item is in your bank: Undercity is the nearest", tostring(why))
+    local row = { id = QID, title = TITLE, inLog = true, had = "bank", handTo = "Test Skonk", level = 35, stand = state, standWhy = why }
+    t:eq(select(2, tostring(ns.questGroups.Reason(row)):gsub("in your bank", "")), 1, "the row: " .. tostring(ns.questGroups.Reason(row)))
+    local _, verdict = QR.Verdict({ id = QID, had = "bank", level = 35, myLevel = 43, stand = state, standWhy = why })
+    t:eq(select(2, tostring(verdict):gsub("in your bank", "")), 1, "its reason: " .. tostring(verdict))
+end)

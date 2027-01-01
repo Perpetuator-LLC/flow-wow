@@ -1200,6 +1200,7 @@ function N:Collect(gathered, rest)
         end
         list = PK.Keep(list, whole, PK.WithDeps(PK.Keys(whole), whole))
     end
+    list = ns.bankFetch.Bring(list, whole)   -- (26.53.217: a hand-in kept keeps the bank step it waits for)
     left("custom", list)
     -- (0.35.769) goal.before = key: this step comes before that one (the Grom'gol zeppelin before the
     -- step it's the way to, Crossings.lua).
@@ -1384,6 +1385,7 @@ function N:Collect(gathered, rest)
         if okC then shown, N.cityLeftOut = keptC, outC end
     end
     shown = ns.forNow.Keep(PK.Keep(shown, unhidden, picked), unhidden)   -- (and one you dropped for now that it's time for)
+    shown = ns.bankFetch.Bring(shown, unhidden)
     left("zones", shown)
     -- New quests that wait: your log is nearly full, or their dungeon isn't the next one (LeanLog.lua). Listed last of what's held.
     local leanHeld = {}

@@ -150,7 +150,8 @@ function GR.Reason(r)
     end
     if GR.KindOf(r) == "hand" then
         if r.handTo then parts[#parts + 1] = "to " .. r.handTo end
-        if r.had or r.parked then parts[#parts + 1] = "its item is " .. ns.questHeld.WORDS[r.had or "bank"] end
+        local said = r.standWhy and r.standWhy:find("^its items? .- in your bank") and not (r.onRoute or r.eventOver or r.modeWhy or r.aside)   -- (BankFetch.lua BF.WaitWords)
+        if (r.had or r.parked) and not said then parts[#parts + 1] = "its item is " .. ns.questHeld.WORDS[r.had or "bank"] end
         if r.onRoute then parts[#parts + 1] = "on your route"
         elseif r.eventOver then parts[#parts + 1] = tostring(r.eventOver) .. " is over: who takes it in is gone until it's on again"
         elseif r.modeWhy then parts[#parts + 1] = r.modeWhy   -- (26.52.85: Focus)

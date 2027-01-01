@@ -830,7 +830,13 @@ planned behind the crossing that gets no row back is noted by `WW.NoteOff` (`pla
 `goal.toHand`): its words (`BF.Text`), its place and what a skip of it means. It wraps `P.Plan` (last, after LookAhead): the plan is made without such steps
 (`BF.Take`; one you picked or that's asked for first is a step like any other), then each goes in before the first step that waits for it, at the last place and
 the nearest bank within `BF.MORE` yards of the cheapest (`BF.Place`, `BF.Put`). The bank you're already sent to is kept by the same margin, and says so in
-`P.keepWhy`. With nothing on the route that waits for it, it's off the route (`plan.left`, code "bank"). `BF.Due` says whether it's the bank you're at now or
+`P.keepWhy`. With nothing on the route that waits for it, it's off the route (`plan.left`, code "bank").
+(26.53.217) **What needs a thing from the bank never leads before the step that takes it out.** `BF.Hold` runs before the plan is made: when the nearest bank is more than
+`BF.WAY` yards out of the way (`BF.Detour`), the steps that wait for it, and what waits for those (`BF.Chain`), are left out of the plan, whatever put them first
+(`o.first`, `o.keep`), with `plan.left` code "bank", `wait = true` (`BF.WaitWords`). Such a bank step is placed by `BF.Pass` where the route passes a bank. Not held: your own
+pick, a bank step that has led the route (`BF.sent`), one needed across the sea, or when nothing else real is left on this continent. `BF.Bring` (in `N:Collect`, after the mode's
+cut and after the zones') puts back a bank step that a cut took away from its hand-in. `QG.Away` never reads a bank step as where a quest goes on, and
+`QG.Unpark` (from `Goals.lua`) drops a "held for across the sea" mark when what needs the thing is on your side. `BF.Due` says whether it's the bank you're at now or
 next: Flow Banker's Withdraw (`B.RouteFetch`, `QG.NeededHere`) goes by it, and `BF.StayWhy` is why a thing stays in. `BF.Stand(quest)` is "skip", "later" or
 "due". A skip is `nav.hidden["<quest>:bank"]`, nothing else: Withdraw, Tidy, `QuestHeld.Line`, `HandIns.Now` and Flow Quest Log's reason all read
 `BF.Skipped`, and `BF.MenuItem` clears it. "--- zones" lists them. Why the hand-in waits is said once, by what holds it (`N.HoldForHidden`, `N.HoldForDropped`,

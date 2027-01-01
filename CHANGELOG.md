@@ -1,5 +1,14 @@
 # Changelog
 
+## 26.53.217
+
+Not checked in game yet:
+
+- **The route no longer sends you to hand in a quest whose item is still in your bank.** "A Quick Grocery Run" came first, its item in the bank, and no step to fetch it. A bank step now always comes before whatever needs the thing: a hand-in, or an objective that uses it. That holds in every mode, and for a step that's urgent, right beside you or first until now.
+- **With no bank near your way, the hand-in waits and says so**: "its item is in your bank: Undercity is the nearest", in Flow Quest Log and `/flow nav why`. The bank step comes up when your route passes a bank. Flow goes there specially only when you picked that quest yourself or nothing else is left to do on this continent. Once it has sent you to a bank, it sticks with it.
+- **What went wrong:** just after a crossing, Flow took the bank on the other side for the place where the quest goes on, and kept its item in the bank "for over there", on every later visit too. Items held back by mistake are released by themselves at the next look.
+- Focus and your zone ticks judged a bank step by the zone the bank is in, dropped it, and kept the hand-in. The two now stay together.
+
 ## 26.53.216
 
 Not checked in game yet:

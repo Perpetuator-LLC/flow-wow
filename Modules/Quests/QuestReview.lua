@@ -114,6 +114,7 @@ function QR.FinishedVerdict(i)
     -- Banker): the game calls it unfinished, but it's ready to hand in, and the reason says where it is.
     -- (26.52.122) i.had: the same for a thing in the bank for any reason, or in your mail (QuestHeld.lua).
     local banked = (i.had and " (its item is " .. ns.questHeld.WORDS[i.had] .. ")") or (i.parked and " (its item is in your bank)") or ""
+    if i.standWhy and i.standWhy:find("^its items? .- in your bank") and not (i.onRoute or i.eventOver or i.modeWhy or i.aside) then banked = "" end   -- (said there)
     if i.onRoute then return "now", "ready to hand in: on your route" .. banked .. QR.ToWords(i) end
     if i.eventOver then
         return "later", "finished, but " .. tostring(i.eventOver) .. " is over: who takes it in is gone until it's on again" .. banked .. QR.ToWords(i)

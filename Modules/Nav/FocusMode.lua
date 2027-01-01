@@ -164,7 +164,7 @@ local function context()
 end
 
 -- One quest step's place on the route: FK.Judge's answer, and the facts it had.
-local function judge(g, id, c)
+local function judge(g, id, c, ready)
     local N, D = ns.nav, ns.dungeons
     local zone, cont = placeOf(g, c)
     if c.myCont ~= nil then
@@ -174,7 +174,7 @@ local function judge(g, id, c)
     local pickup, level = tostring(g.key):find("^pickup:") ~= nil, tonumber(g.level)
     -- (What it's for is only asked when that decides: a zone has a hundred quests to pick up.)
     local plain = (pickup and c.zones[zone] and not FK.Low(level, c.level, true))
-    local s = { pickup = pickup, finished = g.finished and true or false, level = level, mine = c.level,
+    local s = { pickup = pickup, finished = (g.finished or ready) and true or false, level = level, mine = c.level,
         zone = zone, city = N.IsCity(zone), cont = cont, myCont = c.myCont, purpose = not plain and QP.For(id) or nil,
         unpicked = not g.finished and D:Unpicked(id) and true or nil,
         battleground = ns.quests.GoalIsBattleground(g) and true or nil }
@@ -274,7 +274,7 @@ function FM.Filter(list)
         local id = questOf(key)
         if key == c.pick then how[key] = "pick"
         elseif g.helping or key:find("^party:") or g.provider == "dungeon" then how[key] = "other"
-        elseif id then
+        elseif id and not g.toHand then   -- (26.53.217: wherever its bank is, such a step goes with what needs its things: below)
             if not g.finished and key:find(":done$") then waiting[#waiting + 1] = g
             else
                 local h, why, s = judge(g, id, c)
@@ -293,13 +293,20 @@ function FM.Filter(list)
     for _, g in ipairs(waiting) do
         local id = questOf(g.key)
         local q = quests[id]
-        local h, why, s = judge(g, id, c)
+        local h, why, s = judge(g, id, c, ns.bankFetch.Ready(g, all))
         if q and q.any then
             -- (Its hand-in elsewhere is made on the way, as it will be once it's done.)
             how[g.key] = q.open and ((h == "zone" or h == "area" or h == "need") and h or "way") or nil
         else
             how[g.key] = h
             if not h then aside[id] = { why = why, zone = s.zone, cont = s.cont, level = s.level, purpose = s.purpose } end
+        end
+    end
+    for _, b in ipairs(list) do
+        if b.toHand and not how[b.key] then
+            for _, g in ipairs(list) do
+                if how[g.key] then for _, dep in ipairs(g.deps or {}) do if dep == b.key then how[b.key] = "other" end end end
+            end
         end
     end
     -- A step you picked brings what comes before it, parked or not.
@@ -339,7 +346,7 @@ function FM.Filter(list)
         local h = how[g.key]
         if h == "way" then
             g = asRider(g, FM.HAND_YARDS)
-            if not hidden[g.key] and g.finished and not g.blockedBy then riders[#riders + 1] = g end
+            if not hidden[g.key] and (g.finished or ns.bankFetch.Ready(g, all)) and not g.blockedBy then riders[#riders + 1] = g end
         elseif h == "errand" then
             g = asRider(g, FM.ERRAND_YARDS)
             errands[#errands + 1] = g
@@ -357,7 +364,7 @@ function FM.Filter(list)
     for _, g in ipairs(kept) do on[g.key] = g end
     for _, g in ipairs(kept) do
         local id = questOf(g.key)
-        if id and not g.optional and not g.blockedBy and not hidden[g.key] and how[g.key] ~= "way" then
+        if id and not g.optional and not g.blockedBy and not hidden[g.key] and not g.toHand and how[g.key] ~= "way" then
             local zone = placeOf(g, c)
             local elsewhere = false
             for _, dep in ipairs(g.deps or {}) do

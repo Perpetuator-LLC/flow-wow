@@ -291,6 +291,33 @@ ns:Register("test", "focus: the cut keeps what's worth doing, sources' steps are
     end)
 end)
 
+ns:Register("test", "focus: a hand-in whose item is in the bank keeps its bank step, wherever that bank is", function(t)
+    lead(function()
+        local N, kept = ns.nav, nil
+        local function at(key, map, o)
+            local g = step(key, map, o)
+            g.points[1].cont, g.points[1].wx, g.points[1].wy, g.provider = 0, 0, 0, "questie"
+            return g
+        end
+        local list = { at("10:bank", 1458, { level = 36, toHand = true }), at("10:done", 1417, { level = 36, deps = { "10:bank" } }),
+            at("11:bank", 1458, { level = 36, toHand = true }), at("11:done", 1418, { level = 36, deps = { "11:bank" } }),
+            at("12:bank", 1458, { level = 36, toHand = true }), at("12:1", 1418, { level = 36 }), at("12:done", 1418, { level = 36, deps = { "12:1", "12:bank" } }) }
+        with(ns.questPurpose, "For", function() return nil end, function()
+        with(ns.dungeons, "Unpicked", function() return nil end, function()
+        with(ns.quests, "GoalIsBattleground", function() return false end, function()
+        with(N, "PlayerPos", function() return { cont = 0, wx = 0, wy = 0, map = 1417 } end, function()
+        with(N, "AwayCont", function() return nil end, function()
+        with(N, "ZoneOf", function(map) return map end, function()
+        with(FM, "Level", function() return 37 end, function() kept = FM.Filter(list) end) end) end) end) end) end) end)
+        local on = {}
+        for _, g in ipairs(kept) do on[g.key] = g end
+        t:ok(on["10:bank"] and on["10:done"], "handed in where Focus works: both, though the bank is in another zone")
+        t:ok(on["11:bank"] and on["11:done"] and on["11:done"].optional, "all that's left is in the bank: as a finished one elsewhere, when you pass")
+        t:ok(not (on["12:bank"] or on["12:1"] or on["12:done"]), "one with work left elsewhere: none of it")
+        t:eq(FM.left[1458], nil, "a bank step is nothing left to do in the bank's zone")
+    end)
+end)
+
 ns:Register("test", "focus: Flow Quest Log: parked with its reason, safe to drop, a finished one never", function(t)
     local QR = ns.questReview
     local word, why = QR.Verdict({ level = 36, myLevel = 37, modeWhy = "parked: Focus is on Arathi Highlands" })
