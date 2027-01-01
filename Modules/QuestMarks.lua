@@ -499,17 +499,29 @@ local function markerFor(plate)
     return m
 end
 
+-- What to do with somebody, and whether it's for your step: for whoever draws them in Flow's own way, a nameplate or a unit frame (26.53.253).
+-- -> the one mark or nil, who wears the (o) (targetOf) or nil, then all of its marks and the keys of its steps
+function ns.questMarks.For(unit)
+    if not ns.db.quests.enabled then return nil, nil, {}, nil end
+    local marks, tgt = classify(unit), targetOf(unit)
+    local name = tgt and ns.api.Safe(UnitName(unit)) or nil
+    local keys = type(name) == "string" and routeKeys[name:lower()] or nil
+    return ns.questMarks.One(marks, keys, stepDone), tgt, marks, keys
+end
+-- Does a quest of yours count killing it? By its name; unit: anybody's.
+function ns.questMarks.Kills(unit)
+    local name = ns.api.Safe(UnitName(unit))
+    local of = type(name) == "string" and killOf[name:lower()]
+    return of and not of.done or false
+end
+ns.questMarks.heard = {}           -- (called when any of it may have changed: your quests, the route)
 function ns.questMarks.PlateOf(unit) return C_NamePlate and C_NamePlate.GetNamePlateForUnit(unit) or nil end
 local function updateUnit(unit)
     local plate = ns.questMarks.PlateOf(unit)
     if not plate then return end
-    local on = ns.db.quests.enabled
-    local marks = on and classify(unit) or {}
-    local tgt = on and targetOf(unit) or nil
-    local name = tgt and ns.api.Safe(UnitName(unit)) or nil
-    local keys = type(name) == "string" and routeKeys[name:lower()] or nil
+    local one, tgt, marks, keys = ns.questMarks.For(unit)
     local own = ns.plateOwn and ns.plateOwn.Of(plate) or nil
-    if own then ns.plateSlim.Marks(own, ns.questMarks.One(marks, keys, stepDone), tgt) end
+    if own then ns.plateSlim.Marks(own, one, tgt) end
     if own or (#marks == 0 and not tgt) then
         if plate.FlowQuestMark then plate.FlowQuestMark:Hide() end
         return
@@ -565,6 +577,7 @@ end
 local safeUpdate
 local function updateAll()
     for unit in pairs(plates) do safeUpdate(unit) end
+    for _, fn in ipairs(ns.questMarks.heard) do fn() end
 end
 
 -- Learn which mobs drop which quest items.

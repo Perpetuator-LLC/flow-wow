@@ -571,6 +571,9 @@ list to walk through.
 
 ## Fights, meters and nameplates
 
+- **26.53.253** Each sign has its own corner round the picture, on nameplates and unit frames: (o) upper right, raid mark upper left, Horde or Alliance lower left, level lower right; mirrored where the picture is at the right (not checked in game yet). *By itself, with Flow's nameplates and unit frames*
+- **26.53.253** Your target's and your focus' frame show the (o) and what a quest wants of them, with your count (not checked in game yet). *By itself, with Flow's unit frames*
+- **26.53.253** An enemy that sneaks gets a health bar, not only its name, as far as the game gives it a nameplate (not checked in game yet). *By itself, with Flow's nameplates*
 - **26.53.249** An error in an extra of Flow's nameplates (keeping apart, the click, the line, the signs, a picture, casts) switches off that extra alone, and the nameplates stay (not checked in game yet). *By itself*
 - **26.53.247** Flow Buffs stands still: the longest at the fixed end, short ones come and go at the end that grows, or soonest first, or the game's order (not checked in game yet). *Right-click a buff: "Order"; or `/flow hud`, Buffs*
 - **26.53.247** Debuffs beside your buffs, at the right or the left, in a size and look of their own; they change sides at the edge of the screen (not checked in game yet). *Right-click a buff: "Debuffs", "Debuffs' size", "Debuffs' look"; or `/flow hud`, Buffs*

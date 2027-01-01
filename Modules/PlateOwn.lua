@@ -40,6 +40,9 @@
 --   foe      a player you may attack: health by class or red, the name in red; no raid mark, as the game shows none there
 --   friend   a player you may not: health by class or green, numbers only as your target. By name alone if that's your setting of the game's
 --   calm     the people of a town, pets and totems of your side: level and name alone, and a health bar once they're hurt
+-- CALM NEEDS A CLEAR ANSWER (26.53.253). A mob that sneaks had only its name until the fight began. Whoever is hostile to you, whoever a quest of yours
+-- wants killed, and whoever the game won't tell of is an enemy, whatever "can you attack it?" says at that moment; and it's asked again when you target it
+-- and when what's on it changes. The other reading is that the game makes no nameplate for it: O.noBar keeps your last targets without one.
 -- It can change while the nameplate is up (a duel, a mind control, PvP switched on): the game says so, and it's given back and drawn anew.
 -- The game keeps: plates it won't let an add-on touch ("forbidden": friends in dungeons), those that are only a widget, your own, and things.
 -- Who shows a nameplate at all is the game's setting, and Flow never changes it.
@@ -119,9 +122,12 @@ function O.PlateOf(unit) return C_NamePlate and C_NamePlate.GetNamePlateForUnit(
 local facts = {}
 function O.Facts(unit)
     local Yes = ns.rotation.Yes
-    facts.attack, facts.player = Yes(UnitCanAttack("player", unit), false), Yes(UnitIsPlayer(unit), true)
+    facts.attack, facts.player = Yes(UnitCanAttack("player", unit), nil), Yes(UnitIsPlayer(unit), true)        -- (attack: nil, the game won't say)
+    facts.feels = tonumber(O.Feels(unit))
+    facts.owned = not facts.player and Yes(UnitPlayerControlled(unit), false)
+    facts.wanted = not facts.player and not facts.attack and ns.questMarks.Kills(unit)
     facts.widget = UnitNameplateShowsWidgetsOnly and Yes(UnitNameplateShowsWidgetsOnly(unit), false) or false
-    facts.pet = facts.attack and not facts.player and Yes(UnitPlayerControlled(unit), false)
+    facts.pet = facts.attack and facts.owned
     facts.me = not facts.attack and Yes(UnitIsUnit(unit, "player"), false)
     facts.thing = not facts.attack and UnitIsGameObject ~= nil and Yes(UnitIsGameObject(unit), false)
     return facts
@@ -162,15 +168,21 @@ O.WHOSE = {
     { key = "enemies", label = "Enemies only", tip = "Only the enemies that aren't players, and every other nameplate is the game's own." },
 }
 function O.Everyone() return cfg().whose ~= "enemies" end
+-- Pure: is it an enemy, though the game doesn't say that you can attack it? feels: 1 to 8, its reaction to you (3 and less: hostile); nil: hidden.
+function O.Hostile(k)
+    if k.attack or k.player or k.owned or k.me or k.thing then return false end
+    if k.feels and k.feels <= 3 then return true end
+    return (k.attack == nil or k.wanted) and (k.feels or 4) <= 4 or false
+end
 -- Pure: does Flow draw it? all: everybody's, else enemies' only. -> its kind, or false and whose it stays.
 function O.Whose(k, all)
     if k.widget then return false, "only a widget" end
-    local mob = k.attack and not k.player
+    local mob = k.attack and not k.player or O.Hostile(k)
     if not all and (not mob or k.pet) then return false, "not an enemy's, and you chose Enemies only" end
     if mob then return "mob" end
     if k.me then return false, "your own" end
     if k.thing then return false, "a thing's, nobody's" end
-    if k.player then return k.attack and "foe" or "friend" end
+    if k.player then return (k.attack or k.attack == nil and (k.feels or 5) <= 3) and "foe" or "friend" end
     return "calm"
 end
 
@@ -575,8 +587,14 @@ local EVENTS = {
     UNIT_SPELLCAST_INTERRUPTED = cast, UNIT_SPELLCAST_CHANNEL_START = cast, UNIT_SPELLCAST_CHANNEL_UPDATE = cast,
     UNIT_SPELLCAST_CHANNEL_STOP = cast, UNIT_SPELLCAST_INTERRUPTIBLE = cast, UNIT_SPELLCAST_NOT_INTERRUPTIBLE = cast,
 }
+local CALM = { UNIT_AURA = "again" }                         -- (somebody of the town only: does it still sneak?)
 local OTHERS = { UNIT_CONNECTION = color, UNIT_HEAL_PREDICTION = coming, UNIT_ABSORB_AMOUNT_CHANGED = coming }      -- (not for a mob)
-local ALL = { PLAYER_TARGET_CHANGED = target, UPDATE_MOUSEOVER_UNIT = false, RAID_TARGET_UPDATE = square }
+-- (Your target now, and only a name: asked once more whose it is.)
+local function targeted(rec)
+    target(rec)
+    if rec.kind == "calm" and rec.f.target then O.Take(rec.unit) end
+end
+local ALL = { PLAYER_TARGET_CHANGED = targeted, UPDATE_MOUSEOVER_UNIT = false, RAID_TARGET_UPDATE = square }
 
 -- Flow's own drawing put away, a step at a time: one that fails doesn't keep the others from being done.
 local PUT_AWAY = {
@@ -653,7 +671,7 @@ local function heard(rec, event)
     if rec.name then rec.name:SetAlpha(0) end        -- (the game has just coloured it again, or may have)
     local what = EVENTS[event]
     if what == nil then what = ALL[event] end
-    if what == nil then what = OTHERS[event] end
+    if what == nil then what = OTHERS[event] or CALM[event] end
     if what == "again" then O.Take(rec.unit)
     elseif what then what(rec) end
 end
@@ -674,6 +692,7 @@ local function record(plate)
     rec.cast, rec.square = S.NewCast(function() return rec.unit end), {}
     rec.f.hung = function() if mine[plate] == rec then hang(rec) end end
     rec.f.front = function() if mine[plate] == rec then O.Extra("front", ns.plateFront.Put, rec) end end
+    rec.f.spread = function() if mine[plate] == rec then O.Extra("room", ns.plateApart.Fit, rec) end end
     rec.f.tell = function() if mine[plate] == rec then O.Tell(rec, GetTime()) end end
     rec.ev:SetScript("OnEvent", function(_, event) run(rec, heard, event) end)
     rec.f:Hide()
@@ -711,6 +730,7 @@ local function draw(rec, uf)
     for event in pairs(EVENTS) do pcall(rec.ev.RegisterUnitEvent, rec.ev, event, unit) end
     for event in pairs(ALL) do rec.ev:RegisterEvent(event) end
     if kind ~= "mob" then for event in pairs(OTHERS) do pcall(rec.ev.RegisterUnitEvent, rec.ev, event, unit) end end
+    if kind == "calm" then for event in pairs(CALM) do pcall(rec.ev.RegisterUnitEvent, rec.ev, event, unit) end end
     f:Show()
     if O.CastNow(unit) then cast(rec) end
     O.Told(plate, unit)
@@ -765,6 +785,7 @@ ns:On("NAME_PLATE_UNIT_ADDED", function(unit)
     units[unit] = true
     if not O.On() then return end
     safely(O.Take, unit)
+    safely(O.Came, unit)
     ns.perf.Soon("nameplates still see-through", check)
 end)
 ns:On("NAME_PLATE_UNIT_REMOVED", function(unit)
@@ -772,6 +793,49 @@ ns:On("NAME_PLATE_UNIT_REMOVED", function(unit)
     local rec = by[unit]
     if rec then safely(O.Give, rec.plate) end
 end)
+
+-------------------------------------------------------------------------------
+-- Your target has no health bar over it: why? (26.53.253) The last O.NO_BAR of them are kept with your settings, for the diagnostics.
+-------------------------------------------------------------------------------
+O.NO_BAR = 10
+-- Pure: one in words. e: { at, name, plate (it has one), kind or why (whose Flow took it for, or why the game's shows), attack, feels, wanted, fight, came }
+function O.NoBarWords(e)
+    local function says(v) if v == nil then return "hidden" end return v and "yes" or "no" end
+    return string.format("%s %s: %s; can you attack it: %s, its reaction to you: %s, a quest of yours wants it killed: %s, in a fight: %s%s", tostring(e.at), tostring(e.name),
+        not e.plate and "the game gives it no nameplate" or e.kind and "Flow took it for " .. e.kind .. ", so its name alone" or "the game's own nameplate: " .. tostring(e.why),
+        says(e.attack), e.feels and tostring(e.feels) or "hidden", says(e.wanted or false), says(e.fight or false), e.came and string.format("; a nameplate came %.0f s later", e.came) or "")
+end
+function O.Fights(unit) return ns.rotation.Yes(UnitAffectingCombat(unit), false) end
+function O.Alive(unit) return ns.rotation.Yes(UnitExists(unit), false) and not ns.rotation.Yes(UnitIsDead(unit), false) end
+local noBar, noBarAt        -- the last one, while it's your target, and when that was
+function O.Targeted()
+    noBar = nil
+    if not O.On() or not O.Alive("target") then return end
+    local plate = O.PlateOf("target")
+    local rec = plate and mine[plate] or nil
+    if plate and not rec then                               -- (one the game's is on: asked once more)
+        for unit in pairs(units) do if not by[unit] and O.PlateOf(unit) == plate then O.Take(unit) end end
+        rec = mine[plate]
+    end
+    if rec and not rec.f.has.bare then return end
+    local k = O.Facts("target")
+    if k.player or k.owned then return end                  -- (never a player's name)
+    local kind, why = O.Whose(k, O.Everyone())
+    if kind == "calm" and (k.feels or 0) >= 5 then return end        -- (somebody of the town: as it should be)
+    local list = ns.db.plateOwn.noBar or {}
+    ns.db.plateOwn.noBar = list
+    noBar = { at = date and date("%d %b %H:%M:%S") or "?", name = A.Safe(O.NameOf("target")) or "a name the game hides", plate = plate and true or false, kind = rec and rec.kind or nil,
+        why = not rec and why or nil, attack = k.attack, feels = k.feels, wanted = k.wanted or nil, fight = O.Fights("target") or nil }
+    table.insert(list, 1, noBar)
+    list[O.NO_BAR + 1] = nil
+    noBarAt = GetTime()
+end
+ns:On("PLAYER_TARGET_CHANGED", function() safely(O.Targeted) end)
+-- It has one now.
+function O.Came(unit)
+    if not noBar or noBar.came or noBar.plate or not ns.rotation.Yes(UnitIsUnit(unit, "target"), false) then return end
+    noBar.came = GetTime() - noBarAt
+end
 
 -- (One the game won't even name to an add-on: only counted.)
 ns:On("FORBIDDEN_NAME_PLATE_UNIT_ADDED", function() if O.On() then stays(O.FORBIDDEN) end end)
@@ -852,6 +916,9 @@ function O.Lines()
         S.refused and ("; the game refused one: " .. S.refused) or "")
     out[#out + 1] = string.format("  raid marks: %d, which one hidden %d, left to the game %d; enemies' own buffs put beyond the signs %d%s", st.marks, st.marksHidden, st.marksLeft, st.beside,
         O.stuck and ("; not any more, so the signs stand under the plate: " .. O.stuck) or "")
+    local list = cfg().noBar or {}
+    out[#out + 1] = "  your last targets without a health bar: " .. (#list == 0 and "none" or "")
+    for _, e in ipairs(list) do out[#out + 1] = "    " .. O.NoBarWords(e) end
     for _, l in ipairs(ns.plateApart.Lines()) do out[#out + 1] = l end
     for _, l in ipairs(ns.castLine.Lines()) do out[#out + 1] = l end
     for _, l in ipairs(Q.Lines()) do out[#out + 1] = l end

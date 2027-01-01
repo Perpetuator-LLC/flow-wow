@@ -21,7 +21,7 @@ FD.NAME = 13             -- the line of the name over the bars
 FD.APART = 4             -- between the picture and the bars
 FD.INSET = 4             -- a word in a bar, from its end
 FD.SIGNS = 20            -- the signs' size, as Q.Plan counts: about 13 high
-FD.SIGN, FD.SIGN_LEAST, FD.SIGN_MOST = 0.3, 12, 16       -- an elite's on the corner of a square picture: of its width, and between these
+FD.TODO = 110            -- what to do with your target, and how many, stands in the name's line of a frame at least this wide
 FD.POWER, FD.CAST = 0.4, 0.55      -- how high power and the cast bar are, of health
 FD.CAST_LEAST = 11       -- a cast bar has words in it
 FD.WORDED = 11           -- so has a power bar with numbers: never lower than this
@@ -161,10 +161,10 @@ function OWN.Place(f, k)
     if f.notchAt then ns.barParts.Notch(f.notch, f.health, f.notchAt, L.w, L.health, k) end
     if f.picture then Q.PictureSize(f.picture, L.side, k) end
     Q.Set(f.square, FD.SIGNS, "name", false)
-    OWN.Words(f)                                  -- (and the signs with them)
+    if f.put then OWN.Signs(f) else OWN.Words(f) end                 -- (and the signs with them: round the picture, where that stands now)
 end
 
--- The signs and the level, wherever Q has put them: in the name's line.
+-- The signs and the level: round its picture as on a nameplate (Q.Spot, 26.53.253), and what's left of them in the name's line.
 local function signs(f)
     local L, q = f.lay, f.square
     local top, high = L.nameY or L.healthY, L.nameY and FD.NAME or L.text
@@ -183,24 +183,26 @@ local function signs(f)
         region:SetPoint("RIGHT", f, "TOPLEFT", from - taken, mid)
         return wide
     end
-    if q.has.mark then
-        local wide = q.plan.mark.size
-        put(q.mark, wide); put(q.cell, wide)
+    local round, now, todo = q.has.picture, q.has.now, q.has.todo
+    -- (Without a picture from the line's end inwards, each in its turn: (o), raid mark, sign, what to do.)
+    if now and not round then
+        local wide = q.plan.now.size
+        Q.NowAt(q, f, from - wide / 2, mid)
         taken = wide + 2
     end
-    local p = f.picture
-    if q.has.sign and p and p.shows and p.square then
-        -- (On its upper corner away from the bars, a little outside: clear of the face, and as far from the level as can be.)
-        local side, out = L.right and "TOPRIGHT" or "TOPLEFT", L.right and Q.OUT or -Q.OUT
-        Q.SignSize(q, math.max(FD.SIGN_LEAST, math.min(FD.SIGN_MOST, FD.SIGN * p.side)))
-        for _, region in ipairs({ q.sign.pic, q.sign.word }) do
-            region:ClearAllPoints()
-            region:SetPoint(side, p, side, out, 0)
-        end
-    elseif q.has.sign then
+    if q.has.mark and not round then
+        local wide = q.plan.mark.size
+        put(q.mark, wide); put(q.cell, wide)
+        taken = taken + wide + 2
+    end
+    if q.has.sign and not round then
         put(q.sign.pic); put(q.sign.word)
-        Q.SignSize(q, q.plan.sign.size)
         taken = taken + q.plan.sign.size + 2
+    end
+    if todo then
+        q.right:ClearAllPoints()
+        q.right:SetPoint("CENTER", f, "TOPLEFT", from - taken - q.plan.far, mid - q.plan.todo.y)
+        taken = taken + q.plan.far + 3
     end
     f.taken = taken
 end
@@ -293,10 +295,17 @@ function OWN.Signs(f)
     end
     if not s then return true end
     f.framed = p and p.shows and Q.Ring(p, s.class, L.right) or false
-    -- (Its own places for all of it, so Q.Put isn't told of the picture; only of its ring or line, for the level's colour.)
-    s.framed, s.todo, s.now = f.framed or nil, nil, nil
+    local shows = p and p.shows or nil
+    s.framed, s.now = f.framed or nil, f.now
+    -- (What to do with it: where the name has a line of its own, and there's the room.)
+    s.todo = L.nameY and L.w >= FD.TODO and f.todo or nil
     s.k = f.k
-    s.picture, s.over, s.edge = nil, nil, p and p.shows and p.edge or nil
+    s.picture, s.over, s.edge, s.square = shows and L.side, shows and p.over, shows and p.edge, shows and p.square
+    if shows then
+        -- (Q counts up, the frame down. Its level stands in the name.)
+        s.at = s.at or {}
+        s.at.x, s.at.y, s.at.mirror = L.pictureX + L.side / 2, -(L.pictureY + L.side / 2), L.right
+    else s.at = nil end
     Q.Set(f.square, FD.SIGNS, "name", false)
     -- (Without the level: nothing else about it changes, the sign of an elite stays.)
     local level = s.level

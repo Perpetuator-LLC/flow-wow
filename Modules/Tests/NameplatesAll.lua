@@ -305,6 +305,67 @@ ns:Register("test", "nameplates: something breaks on a friend's, a player's or o
     end
 end)
 
+ns:Register("test", "nameplates: an enemy that sneaks is never taken for one of the town (26.53.253)", function(t)
+    local function whose(k) return (O.Whose(k, true)) end
+    t:eq(whose({ attack = false, feels = 2 }), "mob", "hostile, though the game says you can't attack it now")
+    t:eq(whose({ attack = false, feels = 4, wanted = true }), "mob", "neutral, and a quest of yours wants it killed")
+    t:eq(whose({ feels = 2 }), "mob", "hostile, whether you can attack it hidden")
+    t:eq(whose({}), "mob", "all of it hidden: an enemy")
+    t:eq(whose({ feels = 5 }), "calm", "friendly, the rest hidden: one of the town")
+    t:eq(whose({ attack = false, feels = 4 }), "calm", "neutral and not to be attacked, as the goblins of Booty Bay: one of the town")
+    t:eq(whose({ attack = false, feels = 5, wanted = true }), "calm", "friendly, whatever a quest counts: one of the town")
+    t:eq(whose({ attack = false, feels = 2, owned = true }), "calm", "a pet of the other side you can't attack: as before")
+    t:eq(whose({ attack = false, feels = 2, player = true }), "friend", "a player of the other side you can't attack: as before")
+    t:eq(whose({ feels = 2, player = true }), "foe", "one of whom the game hides that: a foe")
+    t:ok(O.Whose({ attack = false, feels = 2 }, false) == "mob", "under Enemies only too")
+    stage(function(is, a)
+        is.player = { attack = false, feels = 4 }
+        O.Take("player")
+        local rec = O._mine[a]
+        t:eq(rec.kind, "calm", "taken for one of the town")
+        is.player = { attack = true, feels = 2 }
+        rec.ev:GetScript("OnEvent")(rec.ev, "UNIT_AURA", "player")
+        t:eq(O._mine[a] and O._mine[a].kind, "mob", "what's on it changed: asked again, and an enemy")
+        is.player = { attack = false, feels = 4 }
+        O.Give(a); O.Take("player")
+        is.player = { attack = false, feels = 4, wanted = true }
+        rec = O._mine[a]
+        rec.f.target = true; rec.kind = "calm"
+        with(S, { Target = function() end }, function() rec.ev:GetScript("OnEvent")(rec.ev, "PLAYER_TARGET_CHANGED") end)
+        t:eq(O._mine[a] and O._mine[a].kind, "mob", "targeted: asked again")
+    end)
+end)
+
+ns:Register("test", "nameplates: why your target has no health bar is kept, the last ten, never a player (26.53.253)", function(t)
+    stage(function(is, a)
+        local list = function() return ns.db.plateOwn.noBar or {} end
+        local who, has = { attack = false, feels = 4 }, false
+        local of = O.PlateOf
+        with(O, { Alive = function() return true end, Fights = function() return false end, NameOf = function() return "Syndicate Prowler" end, Facts = function() return who end,
+            PlateOf = function(unit) if unit == "target" then return has and a or nil end return of(unit) end }, function()
+            who = { attack = true, feels = 2, wanted = true }
+            O.Targeted()
+            t:ok(#list() == 1 and O.NoBarWords(list()[1]):find("the game gives it no nameplate", 1, true) and O.NoBarWords(list()[1]):find("wants it killed: yes", 1, true), "no nameplate: said so")
+            who = { feels = 2 }
+            O.Targeted()
+            t:ok(O.NoBarWords(list()[1]):find("attack it: hidden", 1, true), "what the game hides: said so")
+            who = { attack = true, player = true }
+            O.Targeted()
+            t:eq(#list(), 2, "a player: never")
+            who = { attack = false, feels = 6 }
+            O.Targeted()
+            t:eq(#list(), 2, "somebody of the town: as it should be")
+            who, has, is.player = { attack = true, feels = 2 }, true, { attack = true }
+            O.Take("player"); O.Targeted()
+            t:eq(#list(), 2, "one with its health bar: nothing to say")
+            has = false
+            for _ = 1, 15 do O.Targeted() end
+            t:eq(#list(), O.NO_BAR, "the last ten")
+            t:ok(table.concat(O.Lines(), "\n"):find("Syndicate Prowler", 1, true), "in the diagnostics")
+        end)
+    end)
+end)
+
 ns:Register("test", "nameplates: a step after the next has a smaller, fainter (o) on a name too (26.53.188)", function(t)
     stage(function(is, a)
         is.player = WHO.calm

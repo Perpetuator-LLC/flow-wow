@@ -27,7 +27,8 @@ local GROUP = {
 SM.PEOPLE = {
     player = { name = "You", you = true, hp = { 1902, 2010 }, mp = { 1450, 1900 }, power = 0, friend = true, combo = 3,
         mana = { 1450, 1900 }, form = { mp = { 80, 100 }, power = 3 } },          -- (a druid in a form, where their mana has a line of its own)
-    target = { name = "Ogre Warlord", combo = 3, level = 42, class = "elite", hp = { 1249, 2010 }, mp = { 30, 100 }, power = 1, reaction = 2 },
+    target = { name = "Ogre Warlord", combo = 3, level = 42, class = "elite", hp = { 1249, 2010 }, mp = { 30, 100 }, power = 1, reaction = 2,
+        mark = 1, todo = { kind = "kill", label = "3/10" }, now = "route" },
     targettarget = { name = "Its target", hp = { 1880, 1880 }, mp = { 620, 1200 }, power = 0, reaction = 5, friend = true },
     focus = { name = "Dark Caster", level = 41, hp = { 1500, 1920 }, mp = { 900, 1400 }, power = 0, reaction = 2 },
     focustarget = { name = "Its target", hp = { 980, 2010 }, mp = { 620, 1200 }, power = 0, reaction = 5, friend = true },
@@ -94,6 +95,7 @@ function SM.Show(p, areas, row)
     row = SM.Sided(p, row)
     S.Name(p, row.name)
     S.Square(p, { level = row.level or SM.LEVEL, mine = SM.LEVEL, range = SM.RANGE, class = row.class or "normal", mark = row.mark, friend = row.friend })
+    S.Marks(p, row.todo, row.now)
     local role = ns.style.Colour() == "class" and (row.role or row.you and select(2, UnitClass("player"))) or nil
     p.health:SetStatusBarColor(UF.NameColor(role ~= nil, role, row.reaction or 5))
     p.health:SetMinMaxValues(0, row.hp[2]); p.health:SetValue(row.hp[1])

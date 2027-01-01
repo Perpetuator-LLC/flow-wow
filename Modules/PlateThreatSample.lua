@@ -27,12 +27,12 @@ X.LINES = 3                                 -- how many stand under each other b
 -- by: beside that sample, to its right; left: so much further left (it has only its dragon there).
 -- The first column's, top to bottom, then the second's.
 X.ROWS = {
-    { mode = "hold", back = 0.80, vals = { 20, 12 }, hp = { 2010, 2010 }, mark = 8, todo = { kind = "kill", label = "3/10" }, now = "route", says = "Yours, well ahead. With a raid mark and a quest's sign." },
+    { mode = "hold", back = 0.80, vals = { 20, 12 }, hp = { 2010, 2010 }, mark = 8, todo = { kind = "kill", label = "3/10" }, now = "route", says = "Yours, well ahead. With a raid mark, the (o) and a quest's count." },
     { mode = "hold", back = 0.55, vals = { 95, 60 }, hp = { 1249, 2010 }, says = "Somebody is about to take it: hit this one." },
     { mode = "lost", back = 0.55, vals = { 60 }, hp = { 640, 1880 }, says = "On somebody else. Blue fills the red: yours again." },
-    { level = 42, class = "elite", always = true, vals = {}, hp = { 3900, 6100 }, left = 24 },
-    { mode = "pull", back = 0.80, vals = { 35 }, dots = { 5, true }, target = true, unit = "player", level = 42, class = "elite", notch = 0.20, hp = { 1249, 2010 },
-      own = { picture = function() return X.Pictured() end }, says = "Your target, an elite, safe to hit. Green points: a finisher is ready. Thin line: a finishing blow works from there." },
+    { level = 42, always = true, vals = {}, hp = { 1700, 2010 }, left = 30 },
+    { mode = "pull", back = 0.80, vals = { 35 }, dots = { 5, true }, target = true, unit = "player", level = 42, class = "elite", notch = 0.20, hp = { 1249, 2010 }, mark = 1, todo = { kind = "item", label = "2/6" }, now = "route",
+      own = { picture = function() return X.Pictured() end }, says = "Your target, an elite, safe to hit. (o): it's for your step. Green points: a finisher is ready. Thin line: a finishing blow works from there." },
     { mode = "pull", back = 0.55, vals = { 94 }, level = 42, class = "elite", hp = { 4100, 6100 }, says = "About to turn on you: stop." },
     { mode = "onyou", back = 0.55, vals = { 60 }, hp = { 95, 1880 }, says = "It's on you. Blue fills the red: the tank has it back." },
     { who = "friend", name = "Sample friend", role = "PRIEST", vals = {}, hp = { 1180, 2010 }, heal = 420, says = "A friend. Lighter: the healing on its way." },

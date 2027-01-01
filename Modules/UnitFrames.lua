@@ -412,6 +412,16 @@ local function updateSquare(f)
     if unit == "target" then S.Notch(f.draw, s.friend == false and there(unit)) end
 end
 
+-- (26.53.253) Your target's and your focus' say what a nameplate says: the (o) when it's for your step, what to do with them and how many. "The flow
+-- target icon doesn't show on the unit frame of my target and I'd expect it to." One that sneaks may have no nameplate at all.
+UF.MARKED = { target = true, focus = true }
+function UF.Marks(f)
+    if not UF.MARKED[f.unit] then return end
+    local todo, now
+    if there(f.unit) then todo, now = ns.questMarks.For(f.unit) end
+    S.Marks(f.draw, todo, now)
+end
+
 -- (The one place that reads it. Either may be hidden: handed on, never compared, and never read back from a bar.)
 function UF.Health(unit) return UnitHealth(unit), UnitHealthMax(unit) end
 local function updateHealth(f)
@@ -438,6 +448,7 @@ local function updateWho(f)
         UF.Numbers(p, unit, nil, nil, "")
     end
     updateSquare(f)
+    ns.fallBack.Try("unit frames, signs", UF.Marks, f)
 end
 
 function UF.Power(unit) return UnitPower(unit), UnitPowerMax(unit) end
@@ -1164,6 +1175,14 @@ ns:On("RAID_TARGET_UPDATE", function()
     if not built or not UF.Enabled() then return end
     for _, f in pairs(frames) do if f:IsVisible() then run(f, updateSquare) end end
 end)
+-- Your quests or the route changed: their (o) and counts.
+ns.questMarks.heard[#ns.questMarks.heard + 1] = function()
+    if not built or not UF.Enabled() then return end
+    for unit in pairs(UF.MARKED) do
+        local f = frames[unit]
+        if f and f:IsVisible() and not posing(f) then ns.fallBack.Try("unit frames, signs", UF.Marks, f) end
+    end
+end
 ns:On("PLAYER_LEVEL_UP", function()                                                        -- (every level has another colour)
     if not built then return end
     for _, f in pairs(frames) do f.guid = nil end

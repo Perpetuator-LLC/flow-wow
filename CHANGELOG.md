@@ -1,5 +1,15 @@
 # Changelog
 
+## 26.53.253
+
+Not checked in game yet:
+
+- **Every sign has its corner.** Round the picture, on nameplates and unit frames alike: the (o) for your step at the upper right, the raid mark at the upper left, Horde or Alliance at the lower left, the level at the lower right. With the picture at the right of the bars, as on your target's frame, it's the same mirrored. All are one size, and none moves because another comes or goes. Without a picture the same four stand in a block at the left of a nameplate's bars. At the far right there's only what to do and how many.
+- **Your target's frame says what your quests want of it.** The (o) at the corner of its picture, and "3/10" with its sign at the end of the name's line. Your focus' too.
+- **An enemy that sneaks is never taken for somebody of the town.** One that's hostile, one a quest of yours wants killed, or one the game won't tell of gets a health bar; it's asked again when you target it. If your target still has none, Flow keeps why, for the last ten.
+- **Nameplates side by side keep clear of each other's signs too,** the count at the right included, not only the bars.
+- A self-test about health in numbers no longer fails because of the nameplates round you.
+
 ## 26.53.252
 
 Not checked in game yet:

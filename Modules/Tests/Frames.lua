@@ -114,19 +114,21 @@ ns:Register("test", "frames: the full look, drawn: its words, a cast, and slim a
     end)
 end)
 
-ns:Register("test", "frames: the ring round a picture has the level's colour, and the level and mark keep their own places (26.53.174)", function(t)
+ns:Register("test", "frames: the ring round a picture has the level's colour, the level stands by the name and the mark on its corner (26.53.174)", function(t)
     local Q = ns.plateSquare
     quiet(function()
         drawn("target", function(p)
             p.unit = "player"
             S.Square(p, { level = 50, mine = 40, range = 8, class = "normal", mark = 3 })
             S.Picture(p)
-            if not t:ok(p.picture and p.picture.shows and p.picture.edge:IsShown(), "a picture in its thin ring") then return end
+            local there = p.picture and p.picture.shows and p.picture.edge:IsShown()
+            t:ok(there, "a picture in its thin ring")
+            if not there then return end
             local r, g, b = p.picture.edge:GetVertexColor()
             local x, y, z = Q.Color("red")
             t:ok(math.abs(r - x) + math.abs(g - y) + math.abs(b - z) < 0.05, "ten levels over yours: red")
             t:ok(not p.square.disc:IsShown() and p.square.level:IsShown(), "the level by the name, in no bubble on the picture")
-            t:ok(p.square.mark:IsShown() and select(2, p.square.mark:GetPoint(1)) == p, "the raid mark in the name's line")
+            t:ok(p.square.mark:IsShown() and p.square.plan.mark.y > p.square.plan.picture.y, "the raid mark at its picture's upper corner")
         end)
     end)
 end)
@@ -166,6 +168,68 @@ ns:Register("test", "frames: the ring round a picture is whole pixels, two at le
     f:Hide()
 end)
 
+ns:Register("test", "frames: your target's has the (o) and the raid mark at its picture's corners, and what to do with it in the name's line (26.53.253)", function(t)
+    local UF, S, Q, FD = ns.unitFrames, ns.plateSlim, ns.plateSquare, ns.frameDraw
+    local with = ns.tests.With
+    with(Q, "Portrait", function() end, function() with(Q, "Seen", function() return true end, function()
+        local p = UF.Draw(UIParent, "target", 1)
+        local q = p.square
+        local function use(side, picture, width, words)
+            FD.Use(p, { look = "full", width = width or 180, high = 20, picture = picture, side = side, words = words or "above", power = true, cast = false })
+            p.unit = "player"
+            S.Place(p); S.Picture(p)
+        end
+        local function put(mark, todo, now)
+            S.Square(p, { level = 50, mine = 40, range = 8, class = "normal", mark = mark })
+            S.Marks(p, todo, now)
+        end
+        local KILL = { kind = "kill", label = "3/10" }
+        local function spot(r) local _, on, _, x, y = r:GetPoint(1); return on, x, y end
+        for _, side in ipairs({ "left", "right" }) do
+            use(side, "still")
+            put(3, KILL, "route")
+            local middle = p.lay.pictureX + p.lay.side / 2
+            local _, x, y = spot(q.now.ring)
+            local _, mx, my = spot(q.mark)
+            local bars = side == "left" and 1 or -1
+            t:ok(q.now.ring:IsShown() and (x - middle) * bars > 0 and y > -p.lay.side / 2, side .. ": the (o) at the upper corner next to the bars")
+            t:ok(q.mark:IsShown() and (mx - middle) * bars < 0 and math.abs(my - y) < 0.01, side .. ": the raid mark at the other")
+            put(nil, KILL, "route")
+            t:ok(select(2, spot(q.now.ring)) == x, side .. ": no mark: the (o) stays")
+            t:ok(q.todo:IsShown() and q.count:GetText() == "3/10", side .. ": what to do with it, and how many")
+            local _, rx = spot(q.right)
+            t:near(rx + q.plan.far, p.lay.x + p.lay.w, 0.01, side .. ": at the end of the name's line")
+            t:ok(p.name:GetWidth() <= p.lay.w - q.plan.far, side .. ": the name makes room for that")
+            put(nil, nil, nil)
+            t:ok(not q.now.ring:IsShown() and not q.todo:IsShown() and not q.mark:IsShown(), side .. ": nothing wanted: none")
+        end
+        use("left", "none")
+        put(3, KILL, "route")
+        local _, x = spot(q.now.ring)
+        local _, mx = spot(q.mark)
+        t:ok(x > mx and x < p.lay.x + p.lay.w and q.todo:IsShown(), "no picture: in the name's line, the (o) at its end")
+        use("left", "none", 90)
+        put(nil, KILL, "route")
+        t:ok(q.now.ring:IsShown() and not q.todo:IsShown(), "a narrow one: the (o) alone")
+        S.all[p] = nil
+        p:Hide()
+    end) end)
+end)
+
+ns:Register("test", "frames: only your target's and your focus' say what your quests want of them (26.53.253)", function(t)
+    local UF, S, QM = ns.unitFrames, ns.plateSlim, ns.questMarks
+    local with = ns.tests.With
+    t:ok(UF.MARKED.target and UF.MARKED.focus and not UF.MARKED.party1 and not UF.MARKED.player, "those two")
+    local said
+    with(S, "Marks", function(_, todo, now) said = { todo, now } end, function() with(QM, "For", function() return "a mark", "route" end, function()
+        UF.Marks({ unit = "party1", draw = {} })
+        t:eq(said, nil, "one of your party: never asked")
+        with(UF.MARKED, "nobody", true, function() UF.Marks({ unit = "nobody", draw = {} }) end)
+        t:ok(said and said[1] == nil and said[2] == nil, "nobody there: none")
+    end) end)
+    t:ok(#QM.heard > 0, "and again when your quests or the route change")
+end)
+
 ns:Register("test", "frames: a moving picture is square, an elite's sign on its corner, and the bars stay (26.53.202)", function(t)
     local may = true
     local function stood(fn)
@@ -192,14 +256,14 @@ ns:Register("test", "frames: a moving picture is square, an elite's sign on its 
                 t:ok(pic.square and pic.ground:IsShown() and pic.edge:IsShown() and not pic.ring:IsShown(), msg .. ": a square with a thin line, no dragon")
                 t:near(pic:GetWidth(), p.lay.side, 0.01, msg .. ": as large as the round one")
                 t:near((pic.edge:GetVertexColor()), (Q.Color("red")), 0.02, msg .. ": the line has the level's colour")
-                local at, on, _, x = q.sign.pic:GetPoint(1)
-                t:ok(q.sign.pic:IsShown() and on == pic and at == "TOPRIGHT" and x <= Q.OUT, msg .. ": an elite's small sign on the upper corner away from the bars")
+                local _, on, _, x = q.sign.pic:GetPoint(1)
+                t:ok(q.sign.pic:IsShown() and on == q and x > q.plan.picture.x, msg .. ": an elite's small sign on the side away from the bars")
                 t:ok(q.sign.pic:GetWidth() < 0.5 * pic:GetWidth(), msg .. ": small")
                 t:ok(select(2, q.level:GetPoint(1)) == p and not q.disc:IsShown(), msg .. ": the level stays by the name")
                 t:eq(rest(), was, msg .. ": bars and picture stand where they did")
             end
             C.Set("target", "side", "left"); choose("moving")
-            t:eq((q.sign.pic:GetPoint(1)), "TOPLEFT", "the picture at the left: the other corner")
+            t:ok(select(4, q.sign.pic:GetPoint(1)) < q.plan.picture.x, "the picture at the left: the other side")
             choose("none")
             t:ok(not pic:IsShown() and q.sign.pic:IsShown() and select(2, q.sign.pic:GetPoint(1)) == p, "no picture: the sign in the name's line")
             t:near(q.sign.pic:GetWidth(), (Q.Fit(80, 79, q.plan.sign.size)), 0.01, "in the size it has there")

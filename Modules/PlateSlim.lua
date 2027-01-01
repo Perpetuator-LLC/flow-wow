@@ -622,7 +622,9 @@ local function signs(f)
     s.k = f.k
     s.picture, s.over, s.edge, s.square = shows and p.side or nil, shows and p.over or nil, p and p.edge or nil, shows and p.square or nil
     local drew = Q.Put(f.square, s)
+    local reach, past = f.reach, f.past
     placeLeft(f); placeRight(f)
+    if f.spread and (f.reach ~= reach or f.past ~= past) then f.spread(f) end         -- (whoever keeps room for it: PlateOwn.lua)
     return drew
 end
 

@@ -330,37 +330,66 @@ ns:Register("test", "nameplates: what stands at the left says how strong and wha
     t:ok(w == 10 and h == 5 and Q.Fit(nil, nil, 7) == 7, "a picture keeps its shape")
 end)
 
-ns:Register("test", "nameplates: each sign has a place of its own, and only the level's room is always kept (26.53.153)", function(t)
+ns:Register("test", "nameplates: each sign has a corner of its own, and only the level's room is always kept (26.53.253)", function(t)
     local function plan(has, high, named, low) return Q.Plan(has, high or 22, named, low, {}) end
     local one = plan({})
     t:ok(one.level and not (one.sign or one.mark or one.todo or one.now) and one.wide == one.room, "a level alone: its own room")
     local all = { sign = true, mark = true, todo = true, count = 20, now = true }
-    for _, high in ipairs({ 18, 22, 27, 45 }) do
-        local P = plan(all, high)
-        t:eq(P.room, plan({}, high).room, "the same room kept, whatever there is")
-        t:ok(P.level.x == plan({}, high).level.x and P.level.y == plan({}, high).level.y, "the level never moves")
-        t:ok(P.sign.y - P.sign.size / 2 >= P.level.size - 0.01, "the sign is over the level, not on it")
-        t:ok(P.mark.x + P.mark.size / 2 <= math.min(P.sign.x - P.sign.size / 2, P.level.x - P.level.size / 2), "the mark left of both")
-        t:near(P.wide, -(P.mark.x - P.mark.size / 2), 0.01, "and nothing beyond that")
-        t:near(P.todo.x - P.todo.size / 2, 0, 0.01, "what to do with it begins at the other side")
-        t:ok(P.count.x - P.count.size / 2 > P.todo.x + P.todo.size / 2 and P.now.x - P.now.size / 2 > P.count.x + P.count.size / 2, "then its count, then the (o)")
-        t:ok(P.todo.y == P.count.y and P.now.y == P.todo.y and math.abs(P.far - (P.now.x + P.now.size / 2)) < 0.01, "in one line, all of it counted")
-        t:ok(P.todo.y + P.todo.size / 2 <= high + 0.01 and P.todo.y - P.todo.size / 2 >= 0, "within the plate's height")
-        t:near(P.mark.y - P.mark.size / 2, 0, 0.01, "the mark's foot is on the foot of the bars")
-        t:ok(P.mark.size > P.todo.size, "the raid mark a little larger")
-        t:ok(plan({ sign = true, mark = true }, high).wide == P.wide and plan({ todo = true, count = 20, now = true }, high).far == P.far, "neither side knows of the other")
-        t:eq(plan({ todo = true }, high).todo.x, P.todo.x, "the sign stays when its count and the (o) come")
+    for _, high in ipairs({ 21, 22, 27, 45 }) do
+        for _, named in ipairs({ false, true }) do
+            local msg = high .. (named and ", the level in the name: " or ": ")
+            local P = plan(all, high, named)
+            t:eq(P.room, plan({}, high, named).room, msg .. "the same room kept, whatever there is")
+            -- Two by two: (o) upper right, mark upper left, the level lower right, the sign lower left.
+            t:ok(P.mark.x < P.now.x and P.mark.y == P.now.y and P.sign.y < P.mark.y, msg .. "the (o) at the upper right, the mark at the upper left, the sign under them")
+            if named then t:ok(not P.level and P.room == 0 and P.sign.x == P.now.x, msg .. "the sign in the level's place, which is free")
+            else t:ok(P.level.x == P.now.x and P.level.y < P.now.y and P.sign.x == P.mark.x, msg .. "the level at the lower right, the sign at the lower left") end
+            t:ok(P.mark.size == P.now.size and P.sign.size == P.now.size, msg .. "all one size")
+            t:ok(P.now.x + P.now.size / 2 <= 0.01 and P.mark.x + P.mark.size / 2 <= P.now.x - P.now.size / 2 and P.mark.y - P.mark.size / 2 >= P.sign.y + P.sign.size / 2 - 0.01, msg .. "none on another, none on the bars")
+            t:near(P.wide, -(P.mark.x - P.mark.size / 2), 0.01, msg .. "and nothing beyond that")
+            -- Nothing moves because another comes or goes.
+            for _, what in ipairs({ "sign", "mark", "now" }) do
+                local alone = plan({ [what] = true }, high, named)
+                t:ok(alone[what].x == P[what].x and alone[what].y == P[what].y and (named or alone.level.x == P.level.x and alone.level.y == P.level.y), msg .. what .. ": in the same place alone")
+            end
+            t:near(P.todo.x - P.todo.size / 2, 0, 0.01, msg .. "what to do with it begins at the other side")
+            t:ok(P.count.x - P.count.size / 2 > P.todo.x + P.todo.size / 2 and P.todo.y == P.count.y, msg .. "then its count, in one line")
+            t:near(P.far, P.count.x + P.count.size / 2, 0.01, msg .. "and nothing after it")
+            t:ok(P.todo.y + P.todo.size / 2 <= high + 0.01 and P.todo.y - P.todo.size / 2 >= 0, msg .. "within the plate's height")
+            t:ok(plan({ sign = true, mark = true, now = true }, high, named).wide == P.wide and plan({ todo = true, count = 20 }, high, named).far == P.far, msg .. "neither side knows of the other")
+        end
     end
-    t:ok(plan({}).far == 0 and plan({ now = true }).now.x == plan({ todo = true }).todo.x, "an (o) alone: in the first place; nothing wanted: nothing")
+    t:ok(plan({}).far == 0 and plan({ now = true }).far == 0, "an (o) alone: nothing at the right")
     t:eq(plan({ todo = true, line = 9 }).todo.y, 9, "a line of its own, where it's given one")
-    local named = plan(all, 22, true)
-    t:ok(not named.level and named.room == 0 and named.sign.y == named.sign.size / 2, "the level in the name: no room kept, the sign at the foot")
+    local flat = plan(all, 12, true)
+    t:ok(flat.now.y == 6 and flat.sign.y == 6 and flat.mark.y == 6 and flat.sign.x < flat.now.x and flat.mark.x < flat.sign.x, "a name alone: in one row with it")
     local low, x = plan(all, 22, false, true), -1
-    for _, what in ipairs({ "level", "sign", "mark", "todo", "count", "now" }) do
+    for _, what in ipairs({ "level", "sign", "mark", "now", "todo", "count" }) do
         t:ok(low[what].y == 0 and low[what].x > x, "under the plate, in one row: " .. what)
         x = low[what].x
     end
     t:ok(low.room == 0 and low.wide == 0 and low.far == 0, "and nothing at either side")
+end)
+
+ns:Register("test", "signs: eight places round a picture, none on another, the same at its other side (26.53.253)", function(t)
+    for _, side in ipairs({ 24, 30, 40, 52 }) do
+        local size, at = Q.Box(side), {}
+        for what in pairs(Q.CORNERS) do at[#at + 1] = { what, Q.Spot(what, side, size) } end
+        for i in ipairs(Q.MIDDLES) do at[#at + 1] = { i, Q.Spot(i, side, size) } end
+        t:eq(#at, 8, "four corners, four between them")
+        for i, a in ipairs(at) do
+            for j = i + 1, #at do
+                local b = at[j]
+                t:ok(math.max(math.abs(a[2] - b[2]), math.abs(a[3] - b[3])) >= size - 3, side .. ": " .. a[1] .. " and " .. b[1] .. " lie beside each other")
+            end
+            local x, y = Q.Spot(a[1], side, size, true)
+            t:ok(x == -a[2] and y == a[3], side .. ": " .. a[1] .. ", with the picture at the right of the bars: mirrored")
+        end
+        local x, y = Q.Spot("now", side, size)
+        t:ok(x > 0 and y > 0 and x + size / 2 <= side / 2 + Q.OUT + 0.01, side .. ": the (o) at the upper corner next to the bars")
+        t:ok(select(1, Q.Spot("mark", side, size, false, 8)) + size / 2 <= -side / 2 - 6, side .. ": in a dragon the mark is clear of its head")
+    end
+    t:ok(Q.MIDDLES[1][1] == -1 and Q.MIDDLES[2][2] == 1 and Q.MIDDLES[3][2] == -1 and Q.MIDDLES[4][1] == 1, "left, top, bottom, right")
 end)
 
 ns:Register("test", "nameplates: a picture and its level's bubble stand on whole pixels (26.53.213)", function(t)
@@ -380,40 +409,37 @@ ns:Register("test", "nameplates: a picture has the level in a bubble on its corn
     local function plan(has, high, named, low) return Q.Plan(has, high, named, low, {}) end
     for _, high in ipairs({ 18, 22, 25, 37, 45 }) do
         local bare = plan({}, high)
-        local P = plan({ picture = high, over = 5, mark = true, todo = true, now = true }, high)
+        local P = plan({ picture = high, over = 5, crowned = true, mark = true, todo = true, now = true }, high)
         local pic, lv, b = P.picture, P.level, P.bubble
         t:ok(pic.x + high / 2 <= 0 and math.abs(pic.y - high / 2) < 0.01, high .. ": beside the bars, as high as the plate")
         t:ok(b and b > lv.size and lv.x > pic.x and lv.y < pic.y, high .. ": the level at its lower right corner, in a bubble")
-        t:ok(lv.x + b / 2 <= 0.01 and lv.y - b / 2 >= -0.01 and b < 0.75 * high, high .. ": the bubble not on the bars nor under them, and most of the picture is seen")
-        t:ok(P.badge == "mark" and P.mark.x == pic.x and math.abs(P.mark.y - (pic.y + high / 2)) < 0.01, high .. ": the raid mark in the middle of its upper edge")
-        t:ok(P.now.x > P.todo.x, high .. ": and the (o) at the right, never both on it")
-        t:near(P.wide, -(pic.x - high / 2) + 5, 0.01, high .. ": all of it counted")
-        local O1, right = plan({ picture = high, todo = true, count = 20, now = true }, high), plan({ todo = true, count = 20, now = true }, high)
-        t:ok(O1.badge == "now" and O1.now.x == O1.picture.x and O1.now.size < 0.5 * high + 0.01, high .. ": no mark: the (o) there, and the face is seen")
-        t:ok(O1.todo.x == right.todo.x and O1.count.x == right.count.x and O1.far == right.far, high .. ": the rest at the right as without a picture")
-        local C = plan({ picture = high, over = 5, crowned = true, now = true }, high)
-        t:ok(C.now.x - C.now.size / 2 > C.picture.x - 1 and C.now.x + C.now.size / 2 < 0 and C.now.y > C.picture.y, high .. ": in a dragon at the corner towards the bars, not on them")
-        t:ok(C.now.y - C.now.size / 2 > C.level.y + C.bubble / 2 - 0.5, high .. ": clear of the bubble")
-        t:ok(not plan({ picture = high, todo = true }, high).badge and not right.badge, high .. ": nothing to say, or no picture: no badge")
-        t:ok(P.room == bare.room and P.todo.x == plan({ todo = true }, high).todo.x, high .. ": the room kept and the right side are the same with it")
-        local M = plan({ picture = high, sign = true }, high)
-        t:ok(M.sign.x < M.picture.x and M.sign.y > M.picture.y and M.sign.y + M.sign.size / 2 <= high + 0.01, high .. ": no dragon to put round it on this client: the sign on the upper left corner")
-        t:ok(-(M.sign.x - M.sign.size / 2) <= M.wide + 0.01, high .. ": counted too")
-        t:ok(high < 22 or M.sign.y - M.sign.size / 2 >= M.level.y + M.bubble / 2 - 6, high .. ": clear of the bubble")
-        local U = plan({ picture = high, square = true, sign = true, now = true, todo = true }, high)
-        local left, top = U.picture.x - high / 2, U.picture.y + high / 2
+        t:ok(lv.x + b / 2 <= 0.01 and lv.y - b / 2 >= -Q.OUT - 0.01 and b < 0.75 * high, high .. ": the bubble not on the bars, and most of the picture is seen")
+        t:ok(P.now.x > pic.x and P.now.y > pic.y and P.mark.x < pic.x and P.mark.y == P.now.y and P.now.size == b and P.mark.size == b, high .. ": the (o) at the upper right, the raid mark at the upper left, both there, as large as the bubble")
+        t:near(P.wide, -(P.mark.x - P.mark.size / 2), 0.01, high .. ": all of it counted")
+        local right = plan({ todo = true, count = 20 }, high)
+        for _, has in ipairs({ { now = true }, { mark = true }, { now = true, mark = true }, { now = true, sign = true, small = true } }) do
+            has.picture, has.todo, has.count = high, true, 20
+            local O1 = plan(has, high)
+            for what in pairs(has) do
+                local alone = (what == "now" or what == "mark") and plan({ picture = high, [what] = true }, high)
+                if alone then t:ok(alone[what].x == O1[what].x and alone[what].y == O1[what].y, high .. ": " .. what .. " stays as others come") end
+            end
+            t:ok(O1.level.x == lv.x and O1.level.y == lv.y and O1.todo.x == right.todo.x and O1.count.x == right.count.x and O1.far == right.far, high .. ": the level and the right side too")
+            if has.small then t:ok(O1.sign.x < pic.x and O1.sign.y == lv.y, high .. ": a player's side at the lower left") end
+        end
+        t:ok(P.room == bare.room, high .. ": the room kept is the same with it")
+        local U = plan({ picture = high, square = true, sign = true, now = true, mark = true, todo = true }, high)
         t:ok(U.picture.x == pic.x and U.picture.y == pic.y and U.level.x == lv.x and U.level.y == lv.y, high .. ", a square one: in the same place, its level too")
-        t:near(U.sign.x, left, 0.01, high .. ": an elite's sign on its left edge, half of it outside")
-        t:ok((U.sign.x + U.sign.size / 2 - left) * (top - U.sign.y + U.sign.size / 2) < 0.2 * high * high, high .. ": and the face is seen")
-        t:ok(U.sign.x + U.sign.size / 2 <= U.level.x - U.bubble / 2 + 0.01 and U.sign.x + U.sign.size / 2 <= U.now.x - U.now.size / 2 + 0.01, high .. ": clear of the level and the (o), which have other corners")
-        t:near(U.wide, -(U.sign.x - U.sign.size / 2), 0.01, high .. ": all of it counted")
+        t:ok(U.sign.x < U.picture.x and math.abs(U.sign.y - U.picture.y) < 0.01, high .. ": an elite's sign in the middle of its left side")
+        t:ok(-(U.sign.x - U.sign.size / 2) <= U.wide + 0.01, high .. ": counted too")
         local UL = plan({ picture = high, square = true, sign = true, mark = true }, high, false, true)
-        t:ok(UL.sign.x - UL.sign.size / 2 >= -0.01 and UL.sign.y + UL.sign.size / 2 <= Q.DO / 2 + 0.01, high .. ": under the plate the sign stays in the row")
+        t:ok(UL.sign.x - UL.sign.size / 2 >= -0.01, high .. ": under the plate nothing left of the row's beginning")
         local N = plan({ picture = high }, high, true)
+
         t:ok(N.picture and not N.level and not N.bubble, high .. ": the level in the name: no bubble")
         local L = plan({ picture = high, over = 5, mark = true, todo = true }, high, false, true)
         t:ok(L.picture.x - high / 2 - 5 >= 0 and L.picture.y + high / 2 <= Q.DO / 2 + 0.01, high .. ": under the plate: whole, and its top where the row's is")
-        t:ok(L.mark.x - L.mark.size / 2 > L.level.x + L.bubble / 2 and L.todo.x > L.mark.x, high .. ": the rest of the row past it")
+        t:ok(L.mark.x < L.picture.x and L.mark.x - L.mark.size / 2 >= -0.01 and L.todo.x - L.todo.size / 2 > L.level.x + L.bubble / 2, high .. ": its signs round it, the rest of the row past it")
     end
 end)
 
@@ -702,7 +728,7 @@ ns:Register("test", "nameplates: the raid mark is drawn once, by Flow or by the 
         local its, list = uf.RaidTargetFrame, uf.AurasFrame.BuffListFrame
         local wears, refuse
         with(O, { PlateOf = function() return plate end, Facts = function() return { attack = true } end, CastNow = function() return false end,
-            MarkOf = function() return wears end, Kind = function() return 20, "elite" end }, function()
+            MarkOf = function() return wears end, Kind = function() return 20, "normal" end }, function()
             with(Q, { Hidden = hidden, Cell = function() if refuse then error("not allowed") end end }, function()
                 O.Take("player")
                 local f = O.Of(plate)
@@ -839,7 +865,7 @@ ns:Register("test", "nameplates: the ring round your target's picture has its le
     end) end
 end)
 
-ns:Register("test", "nameplates: a badge on your target's picture, its raid mark or the (o), and nothing else moves (26.53.165)", function(t)
+ns:Register("test", "nameplates: on your target's picture the (o) and the raid mark each keep their corner, and nothing else moves (26.53.253)", function(t)
     kept(function(db)
         db.picture, db.level, db.words, db.numbers, db.written = "still", "name", "numbers", "all", "full"
         with(Q, { Portrait = function() end, Seen = function() return true end, Model = function() return true end, Info = function() return 80, 79, "file", 0, 1, 0, 1 end, Hidden = hidden, Cell = function() end }, function()
@@ -853,26 +879,28 @@ ns:Register("test", "nameplates: a badge on your target's picture, its raid mark
                 local function spot(r) local _, _, _, x, y = r:GetPoint(1); return string.format("%.2f %.2f", x, y) end
                 local function rest() return table.concat({ spot(q.todo), spot(q.count), spot(f.name), spot(f.far), f.lay.side, S.Past(f) }, "|") end
                 put(); S.Marks(f, { kind = "kill", label = "3/10" }, "route")
-                local was = rest()
-                t:ok(q.now.ring:IsShown() and not q.badge.ring, class .. ": not your target: the (o) at the right")
-                S.Target(f, true)
-                t:ok(q.badge.ring:IsShown() and not q.now.ring:IsShown(), class .. ", targeted: on its picture instead")
-                t:eq(rest(), was, class .. ": nothing else moved")
-                local still = spot(q.badge.ring) .. spot(f.picture) .. f.picture:GetWidth()
-                db.picture = "moving"; S.Picture(f)
-                t:ok(f.picture.shows == "moving" and spot(q.badge.ring) .. spot(f.picture) .. f.picture:GetWidth() == still and rest() == was, class .. ": Moving, all as with Still")
-                db.picture = "still"; S.Picture(f)
-                local face = f.reach
+                local was, at = rest(), spot(q.now.ring)
                 put(8)
-                t:ok(q.mark:IsShown() and q.now.ring:IsShown() and not q.badge.ring:IsShown() and rest() == was, class .. ", a raid mark comes: that on the picture, the (o) at the right again")
-                t:eq(f.reach, face, class .. ": and the left reaches no further")
+                t:ok(q.now.ring:IsShown() and q.mark:IsShown() and spot(q.now.ring) == at and rest() == was, class .. ", not your target: a raid mark comes, the (o) stays")
+                put()
+                S.Target(f, true)
+                t:ok(q.now.ring:IsShown() and q.plan.now.x > q.plan.picture.x and q.plan.now.y > q.plan.picture.y, class .. ", targeted: the (o) at its picture's upper right")
+                t:eq(rest(), was, class .. ": nothing else moved")
+                local still = spot(q.now.ring) .. spot(f.picture) .. f.picture:GetWidth()
+                db.picture = "moving"; S.Picture(f)
+                t:ok(f.picture.shows == "moving" and spot(q.now.ring) .. spot(f.picture) .. f.picture:GetWidth() == still and rest() == was, class .. ": Moving, all as with Still")
+                db.picture = "still"; S.Picture(f)
+                put(8)
+                t:ok(q.mark:IsShown() and q.now.ring:IsShown() and spot(q.now.ring) .. spot(f.picture) .. f.picture:GetWidth() == still and rest() == was, class .. ", a raid mark comes: at the other corner, and the (o) stays")
+                t:ok(q.plan.mark.x < q.plan.picture.x and q.plan.mark.y == q.plan.now.y, class .. ": the upper left")
                 put(HID)
-                t:ok(q.cell:IsShown() and not q.mark:IsShown() and not q.badge.ring:IsShown(), class .. ": one whose number is hidden too")
+                t:ok(q.cell:IsShown() and not q.mark:IsShown() and q.now.ring:IsShown(), class .. ": one whose number is hidden too")
                 put(); S.Marks(f, { kind = "item", label = "2/6" }, nil)
-                t:ok(not q.badge.ring:IsShown() and not q.now.ring:IsShown() and not q.mark:IsShown(), class .. ": not for your step, no mark: no badge")
+                t:ok(not q.now.ring:IsShown() and not q.mark:IsShown(), class .. ": not for your step, no mark: neither")
                 S.Marks(f, nil, "route"); S.Target(f, false)
-                t:ok(q.now.ring:IsShown() and not q.badge.ring:IsShown(), class .. ", not your target any more: at the right")
+                t:ok(q.now.ring:IsShown() and spot(q.now.ring) == at, class .. ", not your target any more: where it was")
                 S.all[f] = nil
+
                 f:Hide()
             end
         end)
@@ -895,7 +923,7 @@ ns:Register("test", "nameplates: an elite's sign beside the bars turns into the 
                 local function where(region) local _, _, _, x, y = region:GetPoint(1); return string.format("%.2f %.2f", x, y) end
                 local function rest() return table.concat({ where(q), where(q.right), where(q.todo), where(f.name), where(q.level), f.lay.side, f.lay.foot, f:GetHeight(), f.what, S.Past(f) }, "|") end
                 local sign, was = q.plan.sign, rest()
-                t:ok(q.sign.pic:IsShown() and sign and math.abs(sign.x + sign.size / 2) < 0.01 and sign.y - sign.size / 2 > -0.01, class .. ": its sign right beside the bars, on their foot")
+                t:ok(q.sign.pic:IsShown() and sign and math.abs(sign.x + sign.size / 2) < 0.01 and sign.y - sign.size / 2 > -1.01, class .. ": its sign right beside the bars, on their foot")
                 t:ok(not q.disc:IsShown() and q.level:GetText() == "42", class .. ": no bubble, the level before the name")
                 S.Target(f, true)
                 t:ok(f.picture.ring:IsShown() and not q.sign.pic:IsShown() and not f.picture.edge:IsShown() and not q.disc:IsShown(), class .. ", targeted: the dragon round the picture in its place")
@@ -1055,7 +1083,7 @@ ns:Register("test", "nameplates: the samples: threat fine, close and lost, your 
         t:ok(target.target and target.picture and target.picture.shows == "still" and target.notch:IsShown() and target.dots:IsShown(), "your target: its picture, a finisher ready, where a finishing blow starts")
         cast = f.plates[4]
         local first = f.plates[1]
-        t:ok(S.Casting(cast) and cast.square.key == "dragon", "an elite casts all the time")
+        t:ok(S.Casting(cast) and cast.square.text == "42", "one of the three casts all the time")
         t:ok(first.square.index == 8 and first.todo.kind == "kill" and first.now, "one with a raid mark and a quest's sign")
         t:ok(not S.Casting(target), "nobody else does")
     end)
@@ -1290,7 +1318,8 @@ ns:Register("test", "nameplates: health in numbers four times a second at most, 
             local f = O.Of(plate)
             local rec = O._mine[plate]
             local said = 0
-            with(S, { Health = function() said = said + 1 end }, function()
+            -- (Only this one's: in the game your real nameplates may be waiting too. That's why it failed for a player, 26.53.230.)
+            with(S, { Health = function(g) if g == f then said = said + 1 end end }, function()
                 S.Target(f, not f.target)
                 said, rec.toldAt = 0, GetTime()
                 local heard = rec.ev:GetScript("OnEvent")

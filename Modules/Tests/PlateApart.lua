@@ -37,6 +37,7 @@ local function plateOf()
     local uf = CreateFrame("Frame", nil, plate)
     plate.UnitFrame = uf
     for _, key in ipairs({ "HealthBarsContainer", "CastBarsContainer", "LevelFrame", "AurasFrame", "ClassificationFrame", "RaidTargetFrame" }) do uf[key] = CreateFrame("Frame", nil, uf) end
+    uf.AurasFrame = false                       -- (nothing of the game's beside it to move)
     uf.RaidTargetFrame:Hide()
     uf.name = uf:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     local said = { bounds = 0, clicks = {}, may = true }
@@ -137,6 +138,11 @@ ns:Register("test", "plates apart: each nameplate says its room and where a clic
             local p = said.clicks[1]
             t:ok(p[2].offsetX - p[1].offsetX >= f.wide and p[1].offsetY - p[2].offsetY >= f.lay.above + f.lay.health, "all over the drawing")
             local up, left = box.up, box.left
+            local right = box.right
+            S.Marks(f, { kind = "kill", label = "3/10" }, "route")
+            t:ok(box.right > right and box.right >= S.Past(f) and box.left >= S.Side(f), "a quest's count beside it: room for that too, so one at its side doesn't lie on it")
+            S.Marks(f, nil, nil)
+            t:ok(box.right == right and box.left == left, "gone: as before")
             S.Target(f, true); AP.Fit(O._mine[plate])
             t:ok(box.up == up and box.left >= left, "your target: as high, wider by its picture at most")
             O.Give(plate)
@@ -308,7 +314,7 @@ ns:Register("test", "nameplates: a player's side as a small crest, once, and non
     t:ok(Q.SIGNS.Horde == "horde" and Q.SIGNS.Alliance == "alliance" and Q.PICTURES.horde.small and Q.PICTURES.alliance.small, "one each")
     local big, small = {}, {}
     Q.Plan({ sign = true }, 40, true, false, big); Q.Plan({ sign = true, small = true }, 40, true, false, small)
-    t:ok(small.sign.size < big.sign.size and small.sign.x + small.sign.size / 2 <= 0, "smaller than a dragon, and clear of the bars")
+    t:ok(small.sign.size == big.sign.size and small.sign.x + small.sign.size / 2 <= 0, "as large as every sign, and clear of the bars")
     kept(function(db)
         local plate = plateOf()
         local side, flag = "Horde", false

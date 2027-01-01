@@ -167,12 +167,13 @@ end
 -- The room of one
 -------------------------------------------------------------------------------
 -- Pure: how far what's drawn reaches from the top of its health bar, in whole units. L: its lay (S.Lay); o: { left, right (what stands at its
--- sides), threat (it may get that line), points (it may get combo points) }. The cast's room is always in it, and the threat's, so that it's the
+-- sides), over (its picture's signs: how far above and below it they stand), threat (it may get that line), points (it may get combo points) }. The cast's room is always in it, and the threat's, so that it's the
 -- same from the first second to the last. -> up, down, left, right
 function AP.Room(L, o)
     local up = L.above - L.castY
     local down = L.health + (o.threat and L.gap + L.threat or 0) + L.edge
     if o.points then down = math.max(down, L.foot) end
+    up, down = up + (o.over or 0), math.max(down, o.over and L.foot + o.over or 0)
     return math.ceil(up), math.ceil(down), math.ceil(math.max(o.left, L.edge)) + AP.SIDE, math.ceil(math.max(o.right, L.edge)) + AP.SIDE
 end
 local o = {}
@@ -180,7 +181,9 @@ local o = {}
 local function room(rec, click)
     local f = rec.f
     local pic = not click and f.target and f.picture and f.picture.shows
-    o.left = pic and f.reach or f.room
+    -- (26.53.253) All that stands there now, not only what's always kept: side by side one's signs lay on the other's. So it changes when a sign
+    -- comes or goes (f.spread), which is seldom.
+    o.left, o.over = click and f.room or f.reach, pic and ns.plateSquare.OUT or nil
     o.right = click and 0 or f.past
     o.threat, o.points = not f.ally and ns.plateThreat.On(), f.target and ns.plateCombo.On()
     return AP.Room(f.lay, o)
