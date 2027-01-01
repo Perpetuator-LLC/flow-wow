@@ -37,7 +37,7 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 - **Unit frames that look like the nameplates** (26.53.148, not checked in game yet; off until you tick them): you, your target, its target, your pet and your party in the same thin lines, with the same level and signs at the left and the same numbers.
   One window, `/flow frames`, has samples of both and every size, look and tick.
 - **Level, elite, rare and raid mark on Flow's nameplates** (26.53.147, not checked in game yet): at the left, the level in the game's own colours for how hard it is, a dragon for an elite, a star for a rare one, a skull for a boss.
-  Your target's picture there instead, round or moving, with its level in a small bubble at the corner (26.53.161), if you like. Flow's nameplates are on now unless you switch them off: "Use these nameplates" in `/flow frames`, or `/flow plates off`.
+  Your target's picture there instead, round or moving, with its level in a small bubble at the corner (26.53.161) and a thin ring in the level's colour round the round one (26.53.164), if you like. Flow's nameplates are on now unless you switch them off: "Use these nameplates" in `/flow frames`, or `/flow plates off`.
 - **Point at a quest, see all of it** (26.53.140, not checked in game yet): in the game's quest list, on its objective tracker and before you accept, Flow says where the quest starts, where each objective is or what it costs to buy, and who takes it, where and how far. Ctrl has the rest.
 - **A quest's things stay in the bank until you need them** (26.53.137, not checked in game yet): the step to take them out comes at the last bank on the way to the hand-in and says which quest and who takes it.
   Skip it and neither Flow Banker, the tidy list nor Flow Quest Log asks again; click the quest in Flow Quest Log to bring it back.
@@ -1571,7 +1571,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   enemies: your target's health at the end of its name's line ("1.24K/2.01K") and its threat beside the threat bar; "all" adds the others' health in percent.
   Health as (26.53.156, not checked in game yet) says how: the amount, the percent, both in one, "1.24K (62%)", or, in the big size, split: the amount over the bar and the percent in it.
   At the left (26.53.153, not checked in game yet) the level in the game's own colours for how hard it is for you, a skull for a boss, the game's dragon for an elite or silver star
-  for a rare one, and the raid mark. At the right (26.53.161) what a quest of yours wants of it, with your count. Your target's picture right beside the bars, round in its dragon frame or moving, its level in a bubble at the corner, if you choose one.
+  for a rare one, and the raid mark. At the right (26.53.161) what a quest of yours wants of it, with your count. Your target's picture right beside the bars, round in a ring of its level's colour or its dragon frame, or moving, its level in a bubble at the corner, if you choose one.
   The gaps between the bars clear, black or none; a big size with the words in the bars, for all or for elites and bosses; a thin line on your target's health where Execute or
   Hammer of Wrath starts to work. Your debuffs stay as they are; players and friends keep the game's nameplates. The threat line has a tick of its own.
   Try them in `/flow frames`; `/flow plates on|off`, or Flow Settings, On your screen.

@@ -24,8 +24,9 @@
 -- LOW: where the game keeps something of its own beside the plate and won't let Flow put it aside, all of it stands in one row
 -- under the plate instead (PlateOwn.lua).
 --
--- YOUR TARGET'S PICTURE, if you chose one, stands right beside the bars: round, in a thin ring, or in the game's own dragon, gold
--- for an elite, silver for a rare one. Then there's no sign for that. The moving one can't be cut round (the game cuts pictures,
+-- YOUR TARGET'S PICTURE, if you chose one, stands right beside the bars: round, in a thin ring of the level's colour (26.53.164),
+-- or in the game's own dragon, gold for an elite, silver for a rare one. Then there's no sign for that, and no ring: the dragon
+-- stands where it would be, and the level's number has the colour. The moving one can't be cut round (the game cuts pictures,
 -- not models): it stands there as it is, with its sign over its upper corner.
 --
 -- The dragons, the star and the skull are the game's own pictures, as its nameplates have them, each with letters to fall back on.
@@ -405,12 +406,14 @@ end
 -- s: { level, mine (your level), class, friend (not one you fight), range (nil: asked), mark (1 to 8, may be hidden; nil:
 -- none), todo ({ kind, label, icon }: what to do with it, or nil), now ("route" or "follow": for your step), framed (its picture's
 -- frame says its kind), picture (how large its picture is, nil: none shows; whoever draws it puts it at q.plan.picture), over (how
--- far that frame reaches past it) }. -> false when the mark can't be drawn by Flow.
+-- far that frame or ring reaches past it), edge (that ring, p.edge: it takes the level's colour) }.
+-- -> false when the mark can't be drawn by Flow.
 function Q.Put(q, s)
     local hidden = Q.Hidden(s.mark)
     local index = not hidden and s.mark or nil
     local text, key = Q.What(s.level, s.class, s.framed)
     local tone = (s.friend or not s.level) and "plain" or Q.Tone(s.level, s.mine, s.range or Q.Range(s.mine))
+    if s.edge then s.edge:SetVertexColor(Q.Color(tone)) end         -- (also when nothing else changed: the picture may be new)
     local todo, named = s.todo, q.look == "name"
     local sig = table.concat({ text, key or "-", tone, tostring(index), todo and todo.kind or "-", todo and todo.label or "-", todo and tostring(todo.icon) or "-",
         s.now or "-", q.high, q.look, q.low and "low" or "-", q.line or "-", s.picture or "-", s.picture and s.over or "-" }, "|")
@@ -484,7 +487,7 @@ end
 -------------------------------------------------------------------------------
 Q.KINDS = {
     { key = "none", label = "None", tip = "No picture." },
-    { key = "still", label = "Still", tip = "Your target's picture at the left, round, its level in a small bubble at the corner. In the game's own dragon frame for an elite, gold, or a rare one, silver." },
+    { key = "still", label = "Still", tip = "Your target's picture at the left, round, its level in a small bubble at the corner. The ring round it has the level's colour: how hard it is for you, from grey and green (easy) over yellow to orange and red. An elite stands in the game's gold dragon instead, a rare one in the silver." },
     { key = "moving", label = "Moving", tip = "Your target itself, moving, with the same bubble. It can't be cut round or stand in the dragon frame: Still is the round one. In dungeons the game may keep that from add-ons: then it's the still one." },
 }
 function Q.Portrait(tex, unit) SetPortraitTexture(tex, unit) end           -- (the game cuts it round)
@@ -506,9 +509,8 @@ function Q.NewPicture(parent)
     p.side, p.over = 20, 0
     p.still = p:CreateTexture(nil, "BORDER")
     p.still:SetAllPoints(p)
-    p.edge = texture(p, "BACKGROUND", 0, Q.ROUND)               -- (a thin ring round one without a dragon)
-    p.edge:SetPoint("TOPLEFT", p, "TOPLEFT", -Q.THIN, Q.THIN)
-    p.edge:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", Q.THIN, -Q.THIN)
+    p.edge = texture(p, "BACKGROUND", 0, Q.ROUND)               -- (a thin ring round one without a dragon; Q.Put gives it its colour)
+    p.edge:SetPoint("CENTER", p, "CENTER")
     p.edge:SetVertexColor(Q.RIM[1], Q.RIM[2], Q.RIM[3], 1)
     p.ring = texture(p, "ARTWORK", 1)
     p:Hide()
@@ -523,15 +525,24 @@ local function moving(p, unit)
     p.model:Show()
     return Q.Model(p.model, unit)
 end
--- The dragon round it. The game's looks out to the right; this one stands at the left, so it's turned round.
--- p.over: how far it reaches past the picture. -> does it say what kind it is?
+-- Pure: how thick the ring round a picture `side` wide is: a colour you can tell on the smallest, still a line on the largest.
+Q.RING_LEAST, Q.RING_MOST, Q.RING_SHARE = 1.4, 2, 0.07
+function Q.RingWide(side) return math.max(Q.RING_LEAST, math.min(Q.RING_MOST, side * Q.RING_SHARE)) end
+-- The dragon round it, or the thin ring. The game's looks out to the right; this one stands at the left, so it's turned round.
+-- p.over: how far that reaches past the picture. -> does it say what kind it is?
 function Q.Ring(p, class)
     local d = p.shows == "still" and Q.RINGS[class] or nil
     local have = d and info(d.atlas)
     p.ring:SetShown(have and true or false)
     p.edge:SetShown(p.shows == "still" and not have)
     p.over = 0
-    if not have then return false end
+    if not have then
+        if p.shows == "still" then
+            p.over = Q.RingWide(p.side)
+            p.edge:SetSize(p.side + 2 * p.over, p.side + 2 * p.over)
+        end
+        return false
+    end
     local k = p.side / Q.PORTRAIT
     local x, y = (Q.PORTRAIT_X + d.x) * k, (Q.PORTRAIT_Y + d.y) * k
     p.ring:SetSize(have[1] * k, have[2] * k)

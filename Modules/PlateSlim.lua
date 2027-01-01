@@ -409,7 +409,7 @@ local function putSigns(f)
     end
     local shows = p and p.shows
     s.framed, s.todo, s.now = shows and f.framed or nil, f.todo, f.now
-    s.picture, s.over = shows and p.side or nil, shows and p.over or nil
+    s.picture, s.over, s.edge = shows and p.side or nil, shows and p.over or nil, p and p.edge or nil
     local drew = Q.Put(f.square, s)
     placeLeft(f); placeRight(f)
     return drew

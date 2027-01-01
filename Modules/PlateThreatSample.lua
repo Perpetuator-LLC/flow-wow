@@ -42,16 +42,18 @@ X.ROWS = {
     -- unit: whose picture stands in for your target's; always: it casts whether the others do or not; notch: where a finishing
     -- blow starts; size and own: what it always has, whatever you chose, so that each look can be seen without a click; ground: on a
     -- bit of grass (the dark behind a sign can't be seen on a dark window); drop: this much lower (a big one is higher than its row).
-    { left = true, says = "Your own level: yellow." },
+    { left = true, level = 37, unit = "player", target = true, own = { picture = function() return X.Pictured() end },
+      says = "Your target, an easy one: green, its number and the ring." },
     { left = true, level = 42, class = "elite", says = "Elite: the gold dragon." },
     { left = true, level = 39, class = "rare", todo = { kind = "item", label = "2/6" }, says = "Rare: the silver star. Drops something you need, if it's in your way." },
     { left = true, level = 43, class = "rareelite", says = "Rare elite: the dragon in silver." },
     { left = true, level = -1, class = "worldboss", says = "A boss, or a level the game won't say." },
     { left = true, level = 42, class = "elite", mark = 8, own = { level = "soft" }, ground = true, says = "Level, Soft circle: dark behind each sign, here with a raid mark." },
-    { left = true, level = 41, class = "elite", todo = { kind = "kill", label = "3/10" }, now = "route", says = "Kill it for the step you're on." },
+    { left = true, level = 45, unit = "player", target = true, own = { picture = function() return X.Pictured() end }, todo = { kind = "kill", label = "3/10" }, now = "route",
+      says = "A hard one: red. Kill it for the step you're on." },
     { left = true, level = 42, class = "elite", mark = 7, todo = { kind = "kill", label = "3/10" }, now = "route", says = "All of it at once." },
     { left = true, level = 42, class = "elite", unit = "player", target = true, always = true, notch = 0.20, own = { picture = function() return X.Pictured() end }, todo = { kind = "kill", label = "3/10" }, now = "route",
-      says = "Your target, with Picture. The thin line: Execute." },
+      says = "The same one as your target: the dragon. Thin line: Execute." },
     { left = true, level = 42, class = "elite", target = true, always = true, size = S.BIG, own = { written = "both" }, mode = "pull", back = 0.80, vals = { 35 }, drop = 6,
       says = "Size, Big: the words in the bars. Health as Both." },
     { left = true, level = -1, class = "worldboss", target = true, always = true, size = S.BIG, own = { written = "split" }, mode = "pull", back = 0.55, vals = { 82 }, drop = 16,

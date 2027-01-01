@@ -1,5 +1,13 @@
 # Changelog
 
+## 26.53.164
+
+Not checked in game yet:
+
+- **The thin ring round your target's picture tells you how hard it is for you.** It has the same colour as its level: grey or green for an easy one, yellow, orange, and red for a hard one or a skull. It follows when you go up a level.
+- An elite or a rare one has the game's gold or silver dragon round its picture as before, without the ring; its level has the colour. While it isn't your target, the small dragon or star stands right beside the bars.
+- `/flow frames` shows a green and a red one, and the same elite once as your target and once not. This is with Picture on Still.
+
 ## 26.53.163
 
 Not checked in game yet:

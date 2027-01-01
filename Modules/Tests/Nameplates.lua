@@ -678,6 +678,73 @@ ns:Register("test", "nameplates: your target's picture, still, moving, or the st
     end)
 end)
 
+ns:Register("test", "nameplates: the ring round your target's picture has its level's colour, whatever changes (26.53.164)", function(t)
+    t:ok(Q.RingWide(10) == Q.RING_LEAST and Q.RingWide(24) > Q.RING_LEAST and Q.RingWide(60) == Q.RING_MOST, "a line on a small picture and on a large one")
+    kept(function(db)
+        db.picture = "still"
+        with(Q, { Portrait = function() end, Info = function() return 80, 80, "file", 0, 1, 0, 1 end }, function()
+            Q.Forget()
+            local f = S.New(UIParent)
+            local q = f.square
+            f.unit = "player"
+            local function is(tone, msg)
+                local r, g, b = f.picture.edge:GetVertexColor()
+                local r2, g2, b2 = Q.Color(tone)
+                t:ok(f.picture.edge:IsShown() and math.abs(r - r2) + math.abs(g - g2) + math.abs(b - b2) < 0.02, msg .. ": " .. tone)
+                if q.text ~= "skull" and q.text ~= "" then t:near((select(2, q.level:GetTextColor())), g, 0.01, msg .. ": as its number") end
+            end
+            local function put(level, mine, class) S.Square(f, { level = level, mine = mine, range = 8, class = class or "normal" }) end
+            put(36, 40); S.Target(f, true)
+            is("green", "targeted, with its signs put before there was a picture")
+            put(43, 40); is("orange", "its level changed")
+            put(43, 41); is("yellow", "you went up a level")
+            put(43, 52); is("grey", "and many")
+            put(-1, 40); is("red", "a skull")
+            put(nil, 40); is("plain", "a level the game hides")
+            put(47, 40, "elite")
+            t:ok(f.picture.ring:IsShown() and not f.picture.edge:IsShown(), "an elite: the dragon, and no ring in it")
+            put(47, 40); is("red", "the next target is none")
+            t:near(f.picture.edge:GetWidth(), f.lay.side + 2 * Q.RingWide(f.lay.side), 0.05, "as thick as it should be")
+            S.Target(f, false); put(36, 40); S.Target(f, true)
+            is("green", "another target on the same nameplate")
+            S.all[f] = nil
+            f:Hide()
+        end)
+        Q.Forget()
+    end)
+end)
+
+ns:Register("test", "nameplates: an elite's sign beside the bars turns into the dragon round its picture, and nothing else moves (26.53.164)", function(t)
+    kept(function(db)
+        db.picture, db.level, db.size, db.numbers, db.written, db.bigger = "still", "name", "321", "all", "both", true
+        with(Q, { Portrait = function() end, Info = function() return 80, 79, "file", 0, 1, 0, 1 end }, function()
+            Q.Forget()
+            for _, class in ipairs({ "elite", "rare", "rareelite" }) do
+                local f = S.New(UIParent)
+                local q = f.square
+                f.unit = "player"
+                S.Big(f, O.IsBig(42, class))
+                S.Name(f, "Sample enemy")
+                S.Square(f, { level = 42, mine = 40, range = 8, class = class })
+                S.Marks(f, { kind = "kill", label = "3/10" }, "route")
+                local function where(region) local _, _, _, x, y = region:GetPoint(1); return string.format("%.2f %.2f", x, y) end
+                local function rest() return table.concat({ where(q), where(q.right), where(q.todo), where(f.name), where(q.level), f.lay.side, f.lay.foot, f:GetHeight(), f.what, S.Past(f) }, "|") end
+                local sign, was = q.plan.sign, rest()
+                t:ok(q.sign.pic:IsShown() and sign and math.abs(sign.x + sign.size / 2) < 0.01 and sign.y - sign.size / 2 > -0.01, class .. ": its sign right beside the bars, on their foot")
+                t:ok(not q.disc:IsShown() and q.level:GetText() == "42", class .. ": no bubble, the level before the name")
+                S.Target(f, true)
+                t:ok(f.picture.ring:IsShown() and not q.sign.pic:IsShown() and not f.picture.edge:IsShown() and not q.disc:IsShown(), class .. ", targeted: the dragon round the picture in its place")
+                t:eq(rest(), was, class .. ": the rest stands where it did")
+                S.Target(f, false)
+                t:ok(q.sign.pic:IsShown() and not f.picture:IsShown() and rest() == was, class .. ", not any more: the sign again")
+                S.all[f] = nil
+                f:Hide()
+            end
+        end)
+        Q.Forget()
+    end)
+end)
+
 ns:Register("test", "nameplates: buffs the game won't have moved: the signs make way, and nothing else is lost (26.53.153)", function(t)
     kept(function(db)
         db.on = true
@@ -814,7 +881,7 @@ ns:Register("test", "nameplates: the window has a sample of each thing that can 
             local q = p.square
             if row.left then has[q.text .. " " .. (q.key or "-") .. " " .. (q.index or "-") .. " " .. (p.todo and p.todo.kind or "-") .. " " .. (p.now and "o" or "-")] = true end
         end
-        for _, want in ipairs({ "40 - - - -", "42 dragon - - -", "39 star - item -", "43 silver - - -", "skull dragon - - -", "42 dragon 8 - -", "41 dragon - kill o", "42 dragon 7 kill o" }) do
+        for _, want in ipairs({ "37 - - - -", "42 dragon - - -", "39 star - item -", "43 silver - - -", "skull dragon - - -", "42 dragon 8 - -", "45 - - kill o", "42 dragon 7 kill o" }) do
             t:ok(has[want], "a sample: " .. want)
         end
         target, always = yours(f)
@@ -823,6 +890,11 @@ ns:Register("test", "nameplates: the window has a sample of each thing that can 
         t:ok(always.what == "split" and always.nums.health:GetText() == "98K" and always.nums.percent:GetText() == "49%" and f.plates[22].nums.health:GetText() == "3.9K (63%)", "Split and Both, each with a sample of its own")
         t:ok(S.Level() ~= "soft" and f.plates[18].square.look == "soft", "a soft circle before you choose it")
         t:ok(target.picture and target.picture.shows == "still", "and the picture with the dragon round it")
+        for i, tone in pairs({ [13] = "green", [19] = "red" }) do
+            local p = f.plates[i]
+            t:ok(p.square.tone == tone and p.picture and p.picture.edge:IsShown(), "a ring in " .. tone)
+            t:near((p.picture.edge:GetVertexColor()), (Q.Color(tone)), 0.01, "which is its colour")
+        end
         t:ok(target.square.disc:IsShown() and target.square.todo:IsShown() and target.square.now.ring:IsShown(), "its level on it, and what a quest wants of it at the other side")
         for i, p in ipairs(f.plates) do
             local _, on, _, x = p.says:GetPoint(1)
