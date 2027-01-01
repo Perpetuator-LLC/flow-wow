@@ -23,6 +23,9 @@
 -- hides). Health at the left end, before the name, was drawn too: the names then start at a different place on your target
 -- than on the others, and jump as you change target.
 --
+-- UNIT FRAMES (26.53.148, UnitFrames.lua) are this same drawing, a little larger: S.New(parent, up, { power = true, ... }) has
+-- a line for mana, rage or energy where a plate has its threat, and no room kept for combo points.
+--
 -- Drawn the same way on the samples (PlateThreatSample.lua) and on the real nameplates (PlateOwn.lua). A number the game
 -- may hide is only ever handed on: to a bar's SetValue, a text's SetText.
 -------------------------------------------------------------------------------
@@ -92,7 +95,7 @@ end
 function S.Px(units, k) return math.max(1, math.floor(units * k + 0.5)) / k end
 
 -- Where every line stands. y: how far its top is under the top of the health bar (what's above it is below 0); h: how high.
--- has: { threat, combo, casting, dots }. out: a table to fill again. -> out
+-- has: { threat, combo, casting, dots, power (a unit frame: the second line is its power, and there's no third) }. out: a table to fill again. -> out
 function S.Lay(size, k, has, out)
     out = out or {}
     local gap = S.Px(S.GAP, k)
@@ -108,7 +111,8 @@ function S.Lay(size, k, has, out)
     out.nameY = has.casting and out.castY - gap or -gap       -- the bottom of the name's line
     -- The square: from the top of the name's line (no cast) to the bottom of the last line, if all of them showed.
     out.above = S.Px(S.NAME, k) + gap
-    out.side = out.above + out.health + gap + out.threat + gap + (has.dots and gap or 0) + out.combo
+    out.side = out.above + out.health + gap + out.threat
+    if not has.power then out.side = out.side + gap + (has.dots and gap or 0) + out.combo end
     out.gap = gap
     return out
 end
@@ -194,7 +198,10 @@ local function line(f, y, h, region)
     region:SetHeight(h)
 end
 
-function S.New(parent, up)
+-- opts, for a unit frame: power (it has that line), bright (its name is white, your target or not), ending = fn(f, casting) -> what
+-- stands at the right of the name's line, as S.Words' second answer.
+function S.New(parent, up, opts)
+    opts = opts or {}
     local f = CreateFrame("Frame", nil, parent)
     f:SetFrameLevel((parent:GetFrameLevel() or 0) + (up or 1))
     f:SetSize(S.WIDTH, 3)
@@ -212,11 +219,19 @@ function S.New(parent, up)
     f.cast:SetFrameLevel(f:GetFrameLevel() + 1)
     track(f.cast, f.cast)
     f.cast:Hide()
-    f.bar = B.New(f, 1, true)
-    f.bar:Hide()
-    f.bar.away = true
-    f.share:SetPoint("LEFT", f.bar, "RIGHT", 3, 0)
     f.has, f.lay, f.wide = {}, {}, S.WIDTH
+    f.ending, f.bright, f.power = opts.ending or false, opts.bright or false, false
+    if opts.power then
+        f.power = ns.ui.Bar(f, { area = "plates" })
+        f.power:SetFrameLevel(f:GetFrameLevel() + 1)
+        track(f.power, f.power)
+        f.has.power, f.has.threat = true, true
+    else
+        f.bar = B.New(f, 1, true)
+        f.bar:Hide()
+        f.bar.away = true
+        f.share:SetPoint("LEFT", f.bar, "RIGHT", 3, 0)
+    end
     S.Place(f)
     S.all[f] = true
     return f
@@ -236,7 +251,8 @@ ns:On("DISPLAY_SIZE_CHANGED", function() high = nil end)
 -- The words across the line, in the room they have now.
 local function placeWords(f)
     local y, casting = -f.lay.nameY, f.has.casting
-    local _, what, share = S.Words(casting, S.Numbers(), f.target)
+    local what, share, _
+    if f.ending then what, share = f.ending(f, casting), false else _, what, share = S.Words(casting, S.Numbers(), f.target) end
     local right = S.Column(what)
     f.what = what
     for key, text in pairs(f.nums) do text:SetShown(key == what) end
@@ -253,6 +269,7 @@ local function placeWords(f)
     f.name:SetPoint("BOTTOMLEFT", f, "TOPLEFT", 0, y)
     f.name:SetWidth(math.max(20, f.wide - right))
 end
+S.PlaceWords = placeWords
 -- Every line in its place (after a change of size, scale, or of what shows).
 function S.Place(f)
     local k = pixels(f)
@@ -262,7 +279,7 @@ function S.Place(f)
     f:SetSize(f.wide, math.max(L.health, L.under))
     line(f, 0, L.health, f.health)
     line(f, L.castY, L.cast, f.cast)
-    line(f, L.threatY, L.threat, f.bar)
+    line(f, L.threatY, L.threat, f.power or f.bar)
     if f.dots then
         local d = f.dots
         d:ClearAllPoints()
@@ -328,7 +345,7 @@ function S.Picture(f)
 end
 local function nameColor(f)
     if f.has.casting then return end
-    local c = f.target and 1 or 0.8
+    local c = (f.target or f.bright) and 1 or 0.8
     f.name:SetTextColor(c, c, c)
 end
 -- target: it's your target (its name is white, the others' a little darker; the game itself fades those plates).
@@ -541,6 +558,33 @@ function S.CastOver(f)
     if f.tell then f.tell(f) end        -- (its health has the place again)
 end
 function S.Casting(f) return casts[f] ~= nil end
+-- A cast as the game says it: one table for each drawing, filled again for the next. unitOf() -> whose.
+function S.NewCast(unitOf)
+    local c
+    c = {
+        over = function() return not ns.plateOwn.CastNow(unitOf()) end,
+        left = function()
+            local get = c.channel and UnitChannelDuration or UnitCastingDuration
+            return get(unitOf()):GetRemainingDuration()
+        end,
+    }
+    return c
+end
+local function said(c, channel, ...)
+    if select("#", ...) < 5 then return false end
+    local spell, _, _, start, finish, _, seventh, eighth = ...
+    c.name, c.start, c.finish, c.channel = spell, start, finish, channel
+    if channel then c.locked = seventh else c.locked = eighth end
+    c.tenth, c.noSecs = nil, nil
+    return true
+end
+-- What `unit` casts now, drawn or put away. -> true when a cast begins that wasn't there
+function S.CastNow(f, c, unit)
+    if not (said(c, false, UnitCastingInfo(unit)) or said(c, true, UnitChannelInfo(unit))) then S.CastOver(f) return false end
+    local new = not S.Casting(f)
+    S.Cast(f, c)
+    return new
+end
 function S.CastLook(now)
     for f, c in pairs(casts) do
         if (c.over and c.over()) or (c.readable and now >= c.finish / 1000 + 0.3) then

@@ -3,8 +3,8 @@
 Agreed 2026-12-30. The player, a tank or a cat in five-player dungeons: the plates stood too tall and lay over each other, and "I want to see how much
 threat the tank has on each mob, so I know which one I can hit."
 
-**Step 1 is built (26.53.87), and step 2 (26.53.99; on for everyone since 26.53.147, with the square at the left). Step 3, the unit frames, was approved on
-2026-12-31: the shared style is built (26.53.93), the rest is next.** Step 2 has been used outdoors, not yet in a dungeon.
+**All three are built: step 1 (26.53.87), step 2 (26.53.99; on for everyone since 26.53.147, with the square at the left) and step 3, the unit frames (26.53.148;
+off until ticked).** Step 2 has been used outdoors, not yet in a dungeon; step 3 hasn't been seen in the game.
 
 ## Step 1: slim bars on the game's own plates (built)
 
@@ -46,7 +46,13 @@ itself to the pull: two mobs past a full track look the same, and at the start a
 - Not built: your interrupt's cooldown beside a cast. In a fight the game hides cooldown times: the seconds could be written, but not whether they're fewer than the cast's.
 - Not built: energy and the global cooldown on your target.
 
-## Step 3: unit frames in the same style (the shared style is built, the rest isn't approved)
+## Step 3: unit frames in the same style (built, off until ticked)
 
 - Built (26.53.93): one bar style for every bar of Flow's, flat or shaded, picked once (`Modules/UI/Bar.lua`).
-- You, your target and your party as the same slim bars, the same colours, the same threat picture.
+- Built (26.53.148): you, your target, its target, your pet and your party are the nameplates' own drawing (`S.New` with a line for power), 1.1 to 1.5 times as large, with the same square and your target's picture.
+- The second line is the unit's mana, rage or energy, where a nameplate has its threat. Combo points and threat stay on the nameplates: once each.
+- Health in numbers at the end of the name's line, or percent, or none; the small ones have room for the percent only. "Dead", "Ghost" and "Offline" stand there too.
+- A cast of yours or your target's takes the name's line. The cast bar under the frame is gone.
+- One window for both, Flow Unit Frames (`/flow frames`), which was Flow Threat Bars. Sizes, points, pictures and bar style hold for both.
+- Off until ticked: they stand in for the game's frames, and the look hasn't been seen yet.
+- Not built: the threat picture on the unit frames.

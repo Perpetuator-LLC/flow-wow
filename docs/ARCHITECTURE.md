@@ -937,8 +937,10 @@ yet: [UI.md](UI.md). A new shared part goes in `Modules/UI/`; `tools/lint.ps1` c
   only (`UF.pending` waits for `PLAYER_REGEN_ENABLED`), shown and hidden by `RegisterUnitWatch` (so a fight
   can't block it; at `PLAYER_REGEN_DISABLED` edit mode's placeholders hand back to it). Each frame has its
   own listener, `RegisterUnitEvent` for its one unit (`UF.EventsFor`), registered only while on; the
-  target's target (no unit events) and range are read every 0.5 s, casts every 0.1 s on a timed
-  `ns.perf.SetOnUpdate`. Numbers the game hides are given to the bar as they are (`fillBar`) and never
+  target's target (no unit events) and range are read every 0.5 s on a timed
+  `ns.perf.SetOnUpdate`, casts by their events. (26.53.148) Each is drawn by the nameplates' code: `UF.Draw(parent, kind)` is `S.New` with `{ power, bright, ending }`, in the shape `UF.SHAPE`
+  gives its kind; the square by `S.Square`, a cast by `S.NewCast` and `S.CastNow`, which the nameplates use too. The secure button (`UF.Extent` is its size) is only what's clicked: the drawing hangs on it, never it on
+  the drawing, so a size chosen in a fight changes the drawing at once and the button after it (`S.OnChange`). `UF.Mark`: a raid mark the game hides is drawn only where the unit's nameplate shows one. Numbers the game hides are given to the bar as they are (`fillBar`) and never
   tested. The game's own frames (`UF.STOCK`) are touched only while the frames are on and the second tick, "Hide the game's own player and target frames" (`unitFrameHideGame ~= false`, on at first since 0.35.993), is:
   through `ns.fade` (`UF.FadeGame`), each only for a kind of Flow's that stands (`UF.StockPlan`: go, stay; `UF.STOCK_OF` by kind; `UF.EXTRAS`,
   what Flow has none of, stays). `UF.Lines()` (in the diagnostics' "--- top bar") has a line for each (26.52.19). Moved
@@ -1408,7 +1410,7 @@ What the player agreed to, and the steps after this one: [proposals/NAMEPLATES.m
 - `Modules/PlateSquare.lua` (`ns.plateSquare`, Q; 26.53.147): the square at its left. Pure: `Q.Tone` (the difficulty colour), `Q.What` (what fills it). `Q.Put(q, s)` draws one from `{ level, mine, class, mark, theirs }`;
   `Q.Picture` a target's picture, still or moving, in a second square. The game's calls are `Q.Info`, `Q.Cell`, `Q.Portrait`, `Q.Model`, `Q.Range`.
 - `Modules/PlateOwn.lua` (`ns.plateOwn`, O; 26.53.99): that drawing on the real nameplates. `O.Whose` says which stay the game's. See "Flow's own nameplates" below.
-- `Modules/PlateThreatSample.lua` (`P.sample`): the same drawing from made-up numbers, with every choice at the top (Flow Threat Bars). A new choice is a row in `X.CHOICES` or `X.TICKS`.
+- `Modules/PlateThreatSample.lua` (`P.sample`): the same drawing from made-up numbers, with every choice at the top, and the unit frames' (`X.UNITS`, 26.53.148): the window Flow Unit Frames, which was Flow Threat Bars. A new choice is a row in `X.CHOICES` or `X.TICKS`; `units = <line>` puts it on the unit frames' side.
 
 **Drawing what can't be read.** The amounts are secret values in dungeons: they may go to a widget, never be compared, added or tested. Who a mob is on isn't
 (`UnitThreatSituation` for you and your group), so the mode is read and only the lengths are handed on.

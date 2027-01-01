@@ -24,8 +24,10 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Unit frames that look like the nameplates** (26.53.148, not checked in game yet; off until you tick them): you, your target, its target, your pet and your party in the same thin lines, with the same square at the left and the same numbers.
+  One window, `/flow frames`, has samples of both and every size, look and tick.
 - **Level, elite, rare and raid mark on Flow's nameplates** (26.53.147, not checked in game yet): one square at the left, as tall as the plate: the level in the game's own colours for how hard it is, a dragon for an elite, a star for a rare one, a skull for a boss.
-  A raid mark fills it and the level goes small. Your target's picture beside it, still or moving, if you like. Flow's nameplates are on now unless you switch them off: "Use these nameplates" in `/flow threat sample`, or `/flow plates off`.
+  A raid mark fills it and the level goes small. Your target's picture beside it, still or moving, if you like. Flow's nameplates are on now unless you switch them off: "Use these nameplates" in `/flow frames`, or `/flow plates off`.
 - **Point at a quest, see all of it** (26.53.140, not checked in game yet): in the game's quest list, on its objective tracker and before you accept, Flow says where the quest starts, where each objective is or what it costs to buy, and who takes it, where and how far. Ctrl has the rest.
 - **A quest's things stay in the bank until you need them** (26.53.137, not checked in game yet): the step to take them out comes at the last bank on the way to the hand-in and says which quest and who takes it.
   Skip it and neither Flow Banker, the tidy list nor Flow Quest Log asks again; click the quest in Flow Quest Log to bring it back.
@@ -66,7 +68,7 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
   beside it can be clicked off and on, the swing line shows only when you're in reach, and the crossed swords in a fight are bigger.
 - **Flow's own slim nameplates** (26.53.99, numbers 26.53.101): name, health, threat and combo points as thin lines without borders; a cast takes the name's line, with the seconds left.
   Your target's health ("1.24K/2.01K") and threat in numbers, or none, or every enemy's health in percent.
-  Try the sizes and looks in `/flow threat sample`.
+  Try the sizes and looks in `/flow frames`.
 - **What am I aiming at?** (26.53.98, not checked in game yet): each craft has one aim, "Use what I carry", "Keep pace with my level", "Push to the cap" or "Not now", in every profession menu, on the buttons in
   Flow Professions and in the box under Flow Cooking and Flow First Aid; choose it in one and all show it. "Buy what's missing at the auction house" is a tick beside it.
 - **Where to fish, and whether a lure is worth it** (26.53.96, not checked in game yet): with Fishing in focus its step's card and the Fishing tab of the Flow Router name the best place to level, the best for the
@@ -80,7 +82,7 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 - **Buy 32 of something in one click** (26.53.92, not checked in game yet): at a vendor who sells what a step wants, a button in the vendor's window names the number and the price, and buys 20, then 12.
   Shift-click an item there for any other number. It says before the click when your bags, your money or the vendor's stock allow only part.
 - **Which enemy can I hit?** (26.53.87, not checked in game yet): a thin bar under each enemy's health bar shows how much threat the tank has on it, in blue, to one scale: the longest is
-  the safest. Your own is in front, and where the blue ends the enemy turns on you. Combo points are small dots under it, green when a finisher is ready. `/flow threat sample` shows each picture.
+  the safest. Your own is in front, and where the blue ends the enemy turns on you. Combo points are small dots under it, green when a finisher is ready. `/flow frames` shows each picture.
 - **Better advice for a cat in a group** (26.53.84, not checked in game yet): Rake comes up whenever its bleed is missing, Faerie Fire while your energy comes back, and Flow no longer tells
   you to turn bear because your tank has several enemies on them. If your target turns on you, it says Cower. For every class, "several on you" in a group now means on you.
 - **Who takes care of the curses and poisons?** (26.53.83, not checked in game yet): right-click Flow Meters and tick Dispels for how many curses, poisons, diseases and magic effects each person took off, in a fight,
@@ -1547,7 +1549,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   the tank has most on. In front is yours, or while you tank, the closest player's: green, orange from 75%,
   red-orange from 90%, and where the blue ends the enemy turns. Red behind: it's on someone it shouldn't be on
   (flashing: on you). It works where the game hides threat numbers (dungeons). `/flow threat on|off`,
-  `/flow threat sample` to see each picture, `/flow threat badge` for a small number at the side instead.
+  `/flow frames` to see each picture, `/flow threat badge` for a small number at the side instead.
 - **Flow's own slim nameplates** (on unless you switch them off): each enemy as a few thin lines: name, health, threat, and
   your combo points on your target. While it casts, the spell's name takes the name's line with the seconds left: amber
   you can interrupt, grey you can't. Three sizes, combo points as dashes or dots. Numbers (26.53.101) for none, your target or all
@@ -1555,7 +1557,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   At the left a square as tall as the plate (26.53.147, not checked in game yet): the level in the game's own colours for how hard it is for you, a skull for a boss,
   a dragon for an elite, a star for a rare one; a raid mark fills it and the level goes small. Your target's picture beside it, still or moving, if you choose one.
   Your debuffs and the quest marks stay as they are; players and friends keep the game's nameplates. The threat line has a tick of its own.
-  Try them in `/flow threat sample`; `/flow plates on|off`, or Flow Settings, On your screen.
+  Try them in `/flow frames`; `/flow plates on|off`, or Flow Settings, On your screen.
 - **How many you have**: every item's tooltip says how many you have, split between your bags
   and your bank.
 - **Your buffs on a player's tooltip**: hover a friendly player and see, for each buff you give
@@ -1715,10 +1717,11 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
 
 ### Quality of life
 - **One bar style** (26.53.93, not checked in game yet): flat or shaded, picked once, and every bar of Flow's follows at once. Flow Settings,
-  On your screen, "Bar style"; also at the top of `/flow threat sample` and in the unit frames' right-click menu.
+  On your screen, "Bar style"; also at the top of `/flow frames` and in the unit frames' right-click menu.
 - **Flow Unit Frames** (0.35.980; off until you switch them on: Flow Settings, On your screen, or `/flow frames on`): Flow's own
-  frames for you, your target, its target, your pet and your party: health and power bars, a cast bar, the
-  target's buffs and debuffs. Move and size them in edit mode (right-click a Flow button, Edit buttons: drag,
+  frames for you, your target, its target, your pet and your party. Since 26.53.148 they're drawn as Flow's nameplates are, a little larger: a thin line for health and one
+  for power, the health at the end of the name's line, the level, elite or raid mark in the square at the left, your casts and your target's in the name's line, the
+  target's buffs above and debuffs below. `/flow frames` opens Flow Unit Frames, the window with samples of them and of the nameplates and every choice. Move and size them in edit mode (right-click a Flow button, Edit buttons: drag,
   mouse wheel). The game's own player and target frames go while they're on (0.35.993); untick "Hide the game's own player and target frames" (or `/flow frames game show`) to keep them, or
   switch Flow Unit Frames off: they come back as they were. (26.52.19) Each goes only while Flow's own stands in for it, and is kept away; combo points, totems, a druid's mana in a form and the pet's happiness stay. Flow Edit Mode stands them up to drag too. The click-casting card (hold Shift, Ctrl or Alt) comes up over them as over the game's (0.35.994). Right-click a frame's handle in Flow Edit Mode for which frames show, numbers or percent, its size, lock and reset (`/flow frames menu`; "Lock Flow Unit Frames"); kept per character (0.35.1004). Not checked in game yet.
 - **Flow Top Bar** (0.35.979; off until you tick it: Flow Settings, On your screen, or `/flow infobar on`; not

@@ -1,11 +1,12 @@
 -------------------------------------------------------------------------------
 -- Flow - PlateThreatSample.lua
--- (26.52.88) Flow Threat Bars: each thing the threat bar can say, on sample nameplates, so it can be seen before
+-- Flow Unit Frames: the one window for Flow's nameplates and its unit frames (26.53.148), with samples of both and every choice.
+-- It was Flow Threat Bars (26.52.88): each thing the threat bar can say, on sample nameplates, so it can be seen before
 -- the next dungeon. (26.53.99) The samples are Flow's own slim nameplates, drawn by their own code (PlateSlim.lua) with
 -- made-up numbers, and the window is where you try things: the style of the bars, the sizes, how combo points look, what a
 -- cast looks like, the threat in numbers. Each changes every sample at once, and the real ones when you use them.
 -- (26.53.147) A third column: what can stand in the square at the left (PlateSquare.lua), for a made-up you of level X.MINE.
--- /flow threat sample; shown by Flow Edit Mode too.
+-- /flow frames, /flow plates sample or /flow threat sample; shown by Flow Edit Mode too.
 -------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -14,7 +15,7 @@ local B, S, O, Q = P.bar, ns.plateSlim, ns.plateOwn, ns.plateSquare
 local X = {}
 P.sample = X
 
-X.TITLE = "Flow Threat Bars"
+X.TITLE = "Flow Unit Frames"
 X.COL, X.ROW = 330, 34
 X.W = 14 + 3 * X.COL
 X.ROOM = { 26, 26, 50 }        -- at the left of each column's plates: the square, and in the third your target's picture too
@@ -48,6 +49,16 @@ X.ROWS = {
     { square = true, level = 41, unit = "player", mode = "pull", back = 0.80, vals = { 35 }, dots = { 4, true }, says = "Your target, with its picture if you choose one." },
 }
 X.MINE, X.RANGE = 40, 8
+-- The unit frames' samples. x, y: where in their part of the window; color and power: as UF.NameColor and UF.POWER_COLORS
+-- have them; hp, mp: how much of how much.
+X.UNITS = {
+    { kind = "player", name = "You", x = 0, y = 0, hp = { 1902, 2010 }, mp = { 1450, 1900 }, power = 0, you = true, friend = true },
+    { kind = "target", name = "Your target", x = 300, y = 0, level = 42, class = "elite", hp = { 1249, 2010 }, mp = { 30, 100 }, power = 1, reaction = 2, unit = "player" },
+    { kind = "targettarget", name = "Its target", x = 0, y = 44, hp = { 1880, 1880 }, mp = { 620, 1200 }, power = 0, reaction = 5, friend = true },
+    { kind = "pet", name = "Your pet", x = 150, y = 44, level = 39, hp = { 890, 1420 }, mp = { 80, 100 }, power = 3, reaction = 5, friend = true },
+    { kind = "party", name = "Your party", x = 300, y = 44, level = 41, mark = 1, hp = { 640, 1880 }, mp = { 900, 2400 }, power = 0, role = "PRIEST", friend = true },
+}
+X.UNITS_H = 76          -- how high they stand together
 X.HP = { { 2010, 2010 }, { 1902, 2010 }, { 1249, 2010 }, { 12345, 45600 }, { 640, 1880 }, { 1880, 1880 },
     { 1249, 2010 }, { 187, 2010 }, { 1500, 1920 }, { 123456, 456000 }, { 2010, 2010 }, { 95, 1880 },
     { 1900, 1900 }, { 2610, 2610 }, { 310, 640 }, { 5210, 6100 }, { 1700, 1850 }, { 6800, 6800 }, { 190000, 200000 }, { 1420, 1900 }, { 6100, 6100 }, { 1249, 2010 } }
@@ -64,7 +75,8 @@ X.NOTE = "Blue: the tank's threat, drawn to one scale on every enemy. In front: 
 -------------------------------------------------------------------------------
 -- What you can try: a line for each choice, then the ticks
 -------------------------------------------------------------------------------
--- { key, label, options() = { { key, words, tip, width }, ... }, get(), set(key) }
+-- { key, label, options() = { { key, words, tip, width }, ... }, get(), set(key), units = line (a unit frames' one, at the right) }
+-- The first two are for both.
 local function listed(list, tip)
     return function()
         local out = {}
@@ -87,6 +99,12 @@ X.CHOICES = {
       options = listed(S.NUMBERS) },
     { key = "picture", label = "Target's picture", get = function() return S.PictureKind() end, set = function(k) S.Choose("picture", k) end,
       options = listed(S.PICTURES) },
+    { key = "unittext", label = "Health", units = 3, get = function() return ns.unitFrames.TextMode() end, set = function(k) ns.unitFrames.SetText(k) end,
+      options = function()
+          local out, UF = {}, ns.unitFrames
+          for i, m in ipairs(UF.TEXT_MODES) do out[i] = { m, UF.TEXT_NAMES[m], "Health in numbers on the unit frames. The small ones have room for the percent only." } end
+          return out
+      end },
 }
 X.casting = false       -- the samples cast (only while the window is looked at)
 X.TICKS = {
@@ -95,9 +113,24 @@ X.TICKS = {
     { key = "use", label = "Use these nameplates", width = 170, tip = O.TIP, get = function() return O.Chosen() end, set = function(on) O.Set(on) end },
     { key = "threat", label = "Threat line", width = 120, tip = "The thin line under the health: who has how much threat, in a group and in a fight. Off, the game's own nameplates have none of Flow's either.",
       get = function() return P.On() end, set = function(on) P.Set(on) end },
+    { key = "frames", units = 1, label = "Use these unit frames", width = 190, tip = "Flow's own frames for you, your target, its target, your pet and your party. Click one to target it, right-click for its menu; your click casts work on them. To move them: Flow Edit Mode. In a fight they come, or go, when it's over. Not checked in game yet.",
+      get = function() return ns.unitFrames.Enabled() end, set = function(on) ns.unitFrames.SetEnabled(on) end },
+    { key = "hidegame", units = 1, label = "Hide the game's own", width = 190, tip = "While Flow's are used, the game's own go, each only where Flow's stands in for it. Unticked, or with Flow's off, they're back as they were.",
+      get = function() return ns.unitFrames.StockHidden() end, set = function(on) ns.unitFrames.SetStockHidden(on) end },
 }
+for _, u in ipairs({ { "player", "You", 62 }, { "target", "Target", 76 }, { "targettarget", "Target's target", 116 }, { "pet", "Pet", 60 }, { "party", "Party", 70 } }) do
+    X.TICKS[#X.TICKS + 1] = { key = "show " .. u[1], units = 2, label = u[2], width = u[3], tip = "This one of Flow's unit frames. Unticked, the game's own stays.",
+        get = function() return ns.unitFrames.Shows(u[1]) end, set = function(on) ns.unitFrames.SetShows(u[1], on) end }
+end
 X.CHOICE_H, X.CHOICE_X, X.CHOICE_W, X.TICK_H = 18, 100, 96, 24
-function X.TicksAt() return ns.theme.TITLE_H + 6 + #X.CHOICES * X.CHOICE_H + 2 end
+X.HEAD_H, X.UNITS_X, X.LINE_H = 16, 540, 22         -- over the two halves; where the unit frames' half starts, and how high a line of it
+function X.ChoicesAt() return ns.theme.TITLE_H + 6 + X.HEAD_H end
+function X.TicksAt()
+    local n = 0
+    for _, c in ipairs(X.CHOICES) do if not c.units then n = n + 1 end end
+    return X.ChoicesAt() + n * X.CHOICE_H + 2
+end
+function X.UnitsAt() return X.Top() + 34 + X.LINES * X.ROW + 2 end     -- the unit frames' samples, with their heading
 function X.Top() return X.TicksAt() + X.TICK_H + 6 end                 -- where the samples' headings start
 
 -- Pure: a sample as B.Read would have found it.
@@ -135,6 +168,13 @@ function X.Fill()
         if p.unit and not (p.picture and p.picture.shows) then S.Picture(p) end
         if row.dots then S.Combo(p, row.dots[1], 5, row.dots[2]) end
     end
+    for _, p in ipairs(f.units) do
+        p:SetShown(ns.unitFrames.Shows(p.row.kind))
+        local casts = X.casting and p.index and p:IsShown()
+        if casts and not S.Casting(p) then castAgain(p) elseif not casts then S.CastOver(p) end
+        S.PlaceWords(p); p.tell(p)
+        if p.unit and not (p.picture and p.picture.shows) then S.Picture(p) end
+    end
 end
 
 -------------------------------------------------------------------------------
@@ -165,14 +205,40 @@ local function plate(f, i)
     return p
 end
 
+-- One of the unit frames, drawn by their own code (UnitFrames.lua) on a plain frame. Your party's is a priest's, for the colour.
+local function unitSample(f, row, n)
+    local UF = ns.unitFrames
+    local p = UF.Draw(f, row.kind)
+    p.row = row
+    p.moved = function()
+        p:ClearAllPoints()
+        local k = p:GetScale()
+        p:SetPoint("TOPLEFT", f, "TOPLEFT", (14 + row.x) / k + p.lay.side + S.BESIDE, -(X.UnitsAt() + 26 + row.y) / k - p.lay.above)
+    end
+    p.moved()
+    p.index = n <= 2 and n or false                          -- (you and your target cast)
+    S.Name(p, row.name)
+    S.Square(p, { level = row.level or X.MINE, mine = X.MINE, range = X.RANGE, class = row.class or "normal", mark = row.mark, friend = row.friend })
+    local role = row.role or row.you and select(2, UnitClass("player")) or nil
+    p.health:SetStatusBarColor(UF.NameColor(role ~= nil, role, row.reaction))
+    p.health:SetMinMaxValues(0, row.hp[2]); p.health:SetValue(row.hp[1])
+    p.power:SetStatusBarColor(UF.PowerColor(row.power))
+    p.power:SetMinMaxValues(0, row.mp[2]); p.power:SetValue(row.mp[1])
+    p.tell = function(q) UF.Numbers(q, nil, row.hp[1], row.hp[2]) end
+    if row.unit then p.unit, p.target = row.unit, true end
+    return p
+end
+
 local function choiceRows(f)
     f.choices, f.ticks = {}, {}
-    for n, choice in ipairs(X.CHOICES) do
-        local y = -(ns.theme.TITLE_H + 6 + (n - 1) * X.CHOICE_H)
+    local line = 0
+    for _, choice in ipairs(X.CHOICES) do
+        local y, x = -(X.ChoicesAt() + line * X.CHOICE_H), 14
+        if choice.units then y, x = -(X.ChoicesAt() + (choice.units - 1) * X.LINE_H + 3), X.UNITS_X else line = line + 1 end
         local l = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-        l:SetPoint("TOPLEFT", 14, y - 3)
+        l:SetPoint("TOPLEFT", x, y - 3)
         l:SetText(choice.label)
-        local x = X.CHOICE_X
+        x = x + (choice.units and 50 or X.CHOICE_X - 14)
         for _, o in ipairs(choice.options()) do
             local c = ns.ui.Check(f, { radio = true, onClick = function(self) self.choice.set(self.option[1]); X.Fill() end })
             c.choice, c.option = choice, o
@@ -181,19 +247,21 @@ local function choiceRows(f)
             f.choices[#f.choices + 1] = c
         end
     end
-    local x = 11
+    local xs = {}                      -- (where the next one of each line goes)
     for _, tick in ipairs(X.TICKS) do
+        local at = tick.units or 0
+        local x = xs[at] or (at == 0 and 11 or X.UNITS_X - 3)
         local c = ns.ui.Check(f, { onClick = function(self) self.tick.set(not self.tick.get()); X.Fill() end })
         c.tick = tick
-        c:SetPoint("TOPLEFT", x, -X.TicksAt())
-        x = x + tick.width
+        c:SetPoint("TOPLEFT", x, at == 0 and -X.TicksAt() or -(X.ChoicesAt() + (at - 1) * X.LINE_H))
+        xs[at] = x + tick.width
         f.ticks[#f.ticks + 1] = c
     end
 end
 
 local function build()
     local f = CreateFrame("Frame", "FlowThreatBars", UIParent)
-    f:SetSize(X.W, X.Top() + 34 + X.SQUARES * X.ROW + 4)
+    f:SetSize(X.W, X.UnitsAt() + 26 + X.UNITS_H + 44)
     f:SetPoint("CENTER", 0, 120)
     f:EnableMouse(true)
     f.bg = f:CreateTexture(nil, "BACKGROUND"); f.bg:SetAllPoints()
@@ -206,6 +274,11 @@ local function build()
     f.close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
     f.close:SetPoint("TOPRIGHT", 2, 2)
     f.close:SetScript("OnClick", function() f:Hide() end)
+    for i, words in ipairs({ "Nameplates", "Unit frames", "Unit frames" }) do
+        local h = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        h:SetPoint("TOPLEFT", i == 2 and X.UNITS_X or 14, i == 3 and -X.UnitsAt() - 4 or -(ns.theme.TITLE_H + 6))
+        h:SetText(words)
+    end
     for i, words in ipairs({ "Tanking", "Not tanking", "The square at the left" }) do
         local h = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
         h:SetPoint("TOPLEFT", 14 + (i - 1) * X.COL, -X.Top())
@@ -214,8 +287,10 @@ local function build()
     choiceRows(f)
     f.plates = {}
     for i = 1, #X.ROWS do f.plates[i] = plate(f, i) end
+    f.units = {}
+    for i, row in ipairs(X.UNITS) do f.units[i] = unitSample(f, row, i) end
     f.note = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    f.note:SetPoint("TOPLEFT", 14, -(X.Top() + 34 + X.LINES * X.ROW + 8))
+    f.note:SetPoint("TOPLEFT", 14, -(X.UnitsAt() + 26 + X.UNITS_H + 4))
     f.note:SetWidth(2 * X.COL - 40)
     f.note:SetText(X.NOTE)
     f.note:SetJustifyH("LEFT")
@@ -223,6 +298,10 @@ local function build()
         X.casting = false
         for _, p in ipairs(self.plates) do                                  -- (nothing left pulsing or running)
             B.Off(p.bar); S.CastOver(p)
+            if p.picture then Q.Picture(p.picture, nil) end
+        end
+        for _, p in ipairs(self.units) do
+            S.CastOver(p)
             if p.picture then Q.Picture(p.picture, nil) end
         end
     end)
@@ -249,8 +328,8 @@ X.Follow = follow
 
 -- Flow Edit Mode shows it with everything else, and it's gone when edit mode ends.
 ns:Register("editEntry", "threatbars", {
-    label = "Nameplates and threat bars (samples)", place = "On your screen", frame = "FlowThreatBars", sample = true,
-    tip = "Each thing Flow's bars on an enemy's nameplate can say, tanking and not, and the looks to choose from. Also /flow threat sample.",
+    label = "Nameplates and unit frames (samples)", place = "On your screen", frame = "FlowThreatBars", sample = true,
+    tip = "Flow's nameplates and unit frames as samples: each thing they can say, and the sizes and looks to choose from. Also /flow frames and /flow threat sample.",
     get = function() return X.Shown() end,
     set = function(on) X.Show(on) end,
 })

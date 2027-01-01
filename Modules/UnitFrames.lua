@@ -5,14 +5,17 @@
 -- screen, or /flow frames on), and not checked in game yet. While it is off this
 -- file makes no frame, listens to no unit event and touches nothing of the game's.
 --
--- Each frame is one click-to-target button (the game's secure unit button, so
--- left-click targets and right-click opens the unit's menu, in a fight too):
---   - a health bar coloured by class (players) or by how the unit feels about
---     you (everything else), with the name and the health as text on it;
---   - a thin power bar under it;
---   - a cast bar for you and your target (when the game tells it);
+-- (26.53.148) Each is drawn as Flow's own nameplates are, by the same code (Modules/PlateSlim.lua, PlateSquare.lua), a little
+-- larger: thin flat lines, no borders. A change there is a change here. Each frame is one click-to-target button (the game's
+-- secure unit button, so left-click targets and right-click opens the unit's menu, in a fight too) with that drawing on it:
+--   - the square at the left: level, skull, elite or rare, the raid mark; beside it your target's picture, if you chose one;
+--   - the name, with the health in numbers at the end of its line;
+--   - a line for health, coloured by class (players) or by how the unit feels about you, and one for power;
+--   - a cast of yours or your target's in the name's line, as on a nameplate;
 --   - the target's buffs above and debuffs below, and the party's debuffs at
 --     the right, yours first; point at one for the game's own tooltip of it (AuraTip.lua, 26.52.18).
+-- The button is secure: made, placed, sized and shown out of a fight only. The drawing isn't: nothing secure hangs on it, so
+-- it may change in one.
 -- Dead, ghost and offline say so. A party member out of range fades.
 --
 -- Written fresh, copied from no other add-on. Look only: nothing here casts or
@@ -30,22 +33,24 @@
 -- (Modules/Fade.lua, which says why not Hide()). Only what Flow has a frame
 -- for: the party frames stay while Flow's are off (UF.StockPlan).
 --
--- /flow frames: on | off | reset | scale <0.5-2> |
---   text <both|percent|current|none> | game hide|show
+-- /flow frames: the window with the samples and the choices, the nameplates' too (PlateThreatSample.lua); on | off | reset |
+--   scale <0.5-2> | text <both|percent|current|none> | game hide|show
 -------------------------------------------------------------------------------
 
 local _, ns = ...
+local S, Q = ns.plateSlim, ns.plateSquare
 local UF = {}
 ns.unitFrames = UF
 
 UF.UNITS = { "player", "target", "targettarget", "pet", "party1", "party2", "party3", "party4" }
-UF.SIZE = { player = { 200, 44 }, target = { 200, 44 }, targettarget = { 110, 26 }, pet = { 110, 26 }, party = { 150, 34 } }
-UF.POWER_H = 6          -- the power bar's height
-UF.CAST_H = 10          -- the cast bar's height
+-- How each kind is drawn: how wide its lines are, in a nameplate's units, and how much larger than a nameplate.
+UF.SHAPE = { player = { wide = 140, k = 1.5 }, target = { wide = 140, k = 1.5 }, targettarget = { wide = 84, k = 1.1 }, pet = { wide = 84, k = 1.1 },
+    party = { wide = 124, k = 1.25 } }
+UF.REACH = 3            -- a click this far above or under a frame is still on it: they're thin
 UF.MAX_AURAS = 8        -- icons in a row
 UF.ICON = 16            -- an aura icon's size
-UF.EVERY = 0.1          -- seconds between reads of the cast bars
-UF.SLOW = 5             -- every this many of those: the range, and the target's target (the game sends no events for it)
+UF.EVERY = 0.25         -- seconds between looks at whether an edit mode came or went
+UF.SLOW = 2             -- every this many of those: the range, and the target's target (the game sends no events for it)
 UF.TEXT_MODES = { "both", "percent", "current", "none" }
 -- The game's own frames that these stand in for, by Flow's kind. Not every client has every one: Forever's party
 -- is PartyFrame, with CompactPartyFrame in it (its "raid-style" look); the numbered ones are older clients'.
@@ -59,8 +64,12 @@ UF.HIDE_LABEL = "Hide the game's own player and target frames"
 UF.LABELS = { player = "You", target = "Your target", targettarget = "Target's target", pet = "Your pet",
     party1 = "Party 1", party2 = "Party 2", party3 = "Party 3", party4 = "Party 4" }
 -- The unit events each part is drawn again on (asked of the game for that one unit only).
-UF.HEALTH_EVENTS = { "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_NAME_UPDATE", "UNIT_LEVEL", "UNIT_FACTION",
-    "UNIT_CONNECTION", "UNIT_FLAGS" }
+UF.HEALTH_EVENTS = { "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_CONNECTION", "UNIT_FLAGS" }
+UF.WHO_EVENTS = { "UNIT_NAME_UPDATE", "UNIT_LEVEL", "UNIT_CLASSIFICATION_CHANGED", "UNIT_FACTION" }
+UF.CAST_EVENTS = { "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_DELAYED", "UNIT_SPELLCAST_FAILED", "UNIT_SPELLCAST_INTERRUPTED",
+    "UNIT_SPELLCAST_CHANNEL_START", "UNIT_SPELLCAST_CHANNEL_UPDATE", "UNIT_SPELLCAST_CHANNEL_STOP", "UNIT_SPELLCAST_INTERRUPTIBLE",
+    "UNIT_SPELLCAST_NOT_INTERRUPTIBLE" }
+UF.PICTURE_EVENTS = { "UNIT_PORTRAIT_UPDATE", "UNIT_MODEL_CHANGED" }
 UF.POWER_EVENTS = { "UNIT_POWER_UPDATE", "UNIT_MAXPOWER", "UNIT_DISPLAYPOWER" }
 -- Where each frame goes at first: { point, x, y } from the screen's centre / corner.
 UF.DEFAULTS = {
@@ -74,7 +83,7 @@ UF.AURAS = { target = { helpful = "top", harmful = "bottom" } }
 for i = 1, 4 do UF.AURAS["party" .. i] = { harmful = "right" } end
 UF.CASTERS = { player = true, target = true }
 -- Power, debuff kind and reaction wear the game's usual colours (what every unit frame uses), so they
--- are kept here; what is Flow's own (the cast bar, an empty frame) takes its colour from ns.theme.
+-- are kept here; what is Flow's own (an empty frame) takes its colour from ns.theme.
 UF.POWER_COLORS = {
     [0] = { 0.2, 0.4, 1 }, [1] = { 0.9, 0.15, 0.15 }, [2] = { 1, 0.5, 0.25 }, [3] = { 1, 0.9, 0.2 },
     [4] = { 0.9, 0.9, 0.9 }, [6] = { 0, 0.8, 0.9 },
@@ -151,32 +160,23 @@ function UF.ScaleFor(saved, all)
     return ns.ClampScale and ns.ClampScale(own) or 1
 end
 function UF.Label(unit) return UF.LABELS[unit] or tostring(unit) end
--- Pure: the events one frame listens to: { { event, unit, part } }, part "health", "power", "auras" or "all".
+-- Pure: the events one frame listens to: { { event, unit, part } }, part "health", "who", "power", "auras", "cast", "picture" or "all".
 -- The target's target gets none of its own from the game: it is drawn again when the target picks another
 -- (and looked at a couple of times a second, UF.SLOW).
-function UF.EventsFor(unit, auras)
+function UF.EventsFor(unit, auras, casts)
     local out = {}
     if unit == "targettarget" then
         out[1] = { "UNIT_TARGET", "target", "all" }
         return out
     end
     for _, ev in ipairs(UF.HEALTH_EVENTS) do out[#out + 1] = { ev, unit, "health" } end
+    for _, ev in ipairs(UF.WHO_EVENTS) do out[#out + 1] = { ev, unit, "who" } end
     for _, ev in ipairs(UF.POWER_EVENTS) do out[#out + 1] = { ev, unit, "power" } end
     if auras then out[#out + 1] = { "UNIT_AURA", unit, "auras" } end
+    if casts then for _, ev in ipairs(UF.CAST_EVENTS) do out[#out + 1] = { ev, unit, "cast" } end end
+    if unit == "target" then for _, ev in ipairs(UF.PICTURE_EVENTS) do out[#out + 1] = { ev, unit, "picture" } end end
     if unit == "pet" then out[#out + 1] = { "UNIT_PET", "player", "all" } end
     return out
-end
-
--- 1234 -> "1.23K", 2000 -> "2K" (0.35.987: no ".0"), 25000 -> "25K", 1500000 -> "1.5M" (Numbers.lua); nil for a number the game hides.
-function UF.Short(n)
-    if not finite(n) then return nil end
-    return ns.numbers.Short(n)
-end
-
--- How full: 0 to 1, or nil when either number isn't readable.
-function UF.Frac(cur, max)
-    if not finite(cur) or not finite(max) or max <= 0 then return nil end
-    return math.max(0, math.min(1, cur / max))
 end
 
 -- "Offline", "Ghost", "Dead" or nil.
@@ -187,33 +187,21 @@ function UF.StateText(dead, ghost, offline)
     return nil
 end
 
--- The words on the bar: the state if there is one, else per mode "1.24K / 3.41K", "36%", "1.24K" or nothing.
-function UF.HealthText(cur, max, mode, state)
-    if state then return state end
-    if mode == "none" then return nil end
-    if not UF.Frac(cur, max) then return nil end
-    if mode == "percent" then return string.format("%d%%", ns.numbers.Share(cur, max)) end
-    if mode == "current" then return UF.Short(cur) end
-    return UF.Short(cur) .. " / " .. UF.Short(max)
-end
-
--- The unit's name, with its level in front when it has one ("35 Zen-Tao"; -1, a skull, is "??").
-function UF.NameLine(name, level)
-    if type(name) ~= "string" or name == "" then return "" end
-    if finite(level) then
-        if level < 0 then return "?? " .. name end
-        if level > 0 then return level .. " " .. name end
-    end
-    return name
+-- What stands at the end of the name's line (S.Words' second answer): "secs" while it casts, "health" for the numbers and for
+-- "Dead", "percent", or "" for nothing. compact: a small frame, which has room for the percent only.
+function UF.Says(mode, compact, casting, state)
+    if casting then return "secs" end
+    if state then return "health" end
+    if mode == "none" then return "" end
+    return (compact or mode == "percent") and "percent" or "health"
 end
 
 -- How the unit feels about you (the game's reaction, 1 hostile to 8 exalted) -> r, g, b.
 function UF.ReactionColor(reaction)
     if not finite(reaction) then return 0.7, 0.7, 0.7 end
-    if reaction <= 2 then return 0.85, 0.2, 0.2 end
-    if reaction == 3 then return 0.95, 0.55, 0.15 end
-    if reaction == 4 then return 0.95, 0.85, 0.25 end
-    return 0.3, 0.8, 0.3
+    if reaction > 4 then return 0.3, 0.8, 0.3 end
+    local c = S.Tone(reaction)                  -- (an enemy's: the nameplates' own)
+    return c[1], c[2], c[3]
 end
 
 -- A player is its class's colour; everything else by reaction. -> r, g, b
@@ -311,23 +299,11 @@ UF.pending = false       -- something waits for the fight to end
 UF.editing = false       -- every frame stands now, its unit there or not, to be moved (edit mode)
 function UF.Built() return built end
 
-local BAR_BG = { 0, 0, 0, 0.55 }
-
 -- One of Flow's colours (Theme.lua), or the one given when the theme hasn't it.
 local function themed(key, r, g, b)
     local c = ns.theme and ns.theme[key]
     if type(c) == "table" and c[1] then return c[1], c[2], c[3] end
     return r, g, b
-end
-
-local function newBar(parent)
-    local b = ns.ui.Bar(parent, { area = "unitframes" })
-    b:SetMinMaxValues(0, 1)
-    b:SetValue(1)
-    local bg = b:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints(b)
-    bg:SetColorTexture(BAR_BG[1], BAR_BG[2], BAR_BG[3], BAR_BG[4])
-    return b
 end
 
 local function newText(parent, font, justify)
@@ -373,13 +349,13 @@ local function newIcon(parent)
 end
 
 -- A row of aura icons that grows from `where` of the frame: "top" and "bottom" run to the right, "right" too.
-local function newRow(f, where, below)
+local function newRow(f, where, above)
     local row = { icons = {}, where = where }
     for i = 1, UF.MAX_AURAS do
         local ic = newIcon(f)
         if i == 1 then
-            if where == "top" then ic:SetPoint("BOTTOMLEFT", f, "TOPLEFT", 0, 2)
-            elseif where == "bottom" then ic:SetPoint("TOPLEFT", f, "BOTTOMLEFT", 0, -2 - below)
+            if where == "top" then ic:SetPoint("BOTTOMLEFT", f, "TOPLEFT", 0, 2 + above)
+            elseif where == "bottom" then ic:SetPoint("TOPLEFT", f, "BOTTOMLEFT", 0, -2)
             else ic:SetPoint("LEFT", f, "RIGHT", 4, 0) end
         else
             ic:SetPoint("LEFT", row.icons[i - 1], "RIGHT", 1, 0)
@@ -393,79 +369,117 @@ local function colorFor(unit)
     local isPlayer = safe(UnitIsPlayer and UnitIsPlayer(unit)) == true
     local class
     if isPlayer and UnitClass then local _, token = UnitClass(unit); class = safe(token) end
+    if not isPlayer and UnitIsTapDenied and ns.rotation.Yes(UnitIsTapDenied(unit), false) then return unpack(S.TAPPED) end
     local reaction = UnitReaction and safe(UnitReaction(unit, "player")) or nil
     return UF.NameColor(isPlayer, class, reaction)
 end
 
 -- Fill a bar from two numbers. One the game hides in a fight is handed to the bar as it is
--- (a bar may take it; Flow never tests it), and then there is no text. Returns the readable numbers.
+-- (a bar may take it; Flow never tests it).
 local function fillBar(bar, rawCur, rawMax)
     local cur, max = safe(rawCur), safe(rawMax)
-    if finite(cur) and finite(max) and max > 0 then
-        bar:SetMinMaxValues(0, max)
-        bar:SetValue(cur)
+    if finite(cur) and finite(max) then
+        bar:SetMinMaxValues(0, max > 0 and max or 1)
+        bar:SetValue(max > 0 and cur or 0)       -- (a mob without any power: an empty line)
     else
         pcall(function() bar:SetMinMaxValues(0, rawMax); bar:SetValue(rawCur) end)
     end
-    return cur, max
+end
+
+-- One drawing of a kind, real or a sample, on `parent` (which is never anchored to it). Its room: UF.Extent.
+-- (Where it stands follows the square's size, in a fight too: p.moved.)
+function UF.Hang(p)
+    p:ClearAllPoints()
+    p:SetPoint("TOPLEFT", p:GetParent(), "TOPLEFT", p.lay.side + S.BESIDE, -p.lay.above)
+end
+function UF.Draw(parent, kind)
+    local shape = UF.SHAPE[kind]
+    local compact = kind == "targettarget" or kind == "pet"
+    local p = S.New(parent, 1, { power = true, bright = true, ending = function(f, casting) return UF.Says(UF.TextMode(), compact, casting, f.state) end })
+    p.moved, p.state, p.unit = UF.Hang, false, false
+    p:SetScale(shape.k)
+    p.wide = shape.wide
+    S.Place(p)
+    UF.Hang(p)
+    return p
+end
+-- How wide and high the whole of it is, in its parent's units. (Your target's picture hangs out at the left.)
+function UF.Extent(p)
+    local k = p:GetScale()
+    return (p.lay.side + S.BESIDE + p.wide) * k, p.lay.side * k
+end
+-- Its health at the end of the name's line; cur and max may be hidden. state: "Dead" and the like, instead.
+function UF.Numbers(p, unit, cur, max, state)
+    state = state or false
+    if p.state ~= state then
+        p.state, p.told = state, nil
+        S.PlaceWords(p)
+    end
+    if state then p.nums.health:SetText(state) return end
+    if UF.TextMode() == "current" and p.what == "health" then max = nil end
+    S.Health(p, unit, cur, max)
+end
+-- Whether a mark the game hides is there at all is told by the unit's nameplate. -> the mark (may be hidden), or nil
+function UF.Mark(unit)
+    local O = ns.plateOwn
+    local index = O.MarkOf(unit)
+    if not Q.Hidden(index) then return finite(index) and index > 0 and index or nil end
+    if Q.refused then return nil end
+    local plate = O.PlateOf(unit)
+    local its = plate and not (plate.IsForbidden and plate:IsForbidden()) and plate.UnitFrame and plate.UnitFrame.RaidTargetFrame or nil
+    if its and ns.rotation.Yes(its:IsShown(), false) then return index end
+    return nil
+end
+
+local function updateSquare(f)
+    local unit, s = f.unit, f.square
+    s.level, s.class, s.mark = nil, nil, nil
+    if there(unit) then
+        s.level, s.class = ns.plateOwn.Kind(unit)
+        s.mine = (ns.plateOwn.Kind("player"))
+        s.friend = not (UnitCanAttack and ns.rotation.Yes(UnitCanAttack("player", unit), false))
+        s.mark = UF.Mark(unit)
+    end
+    if not S.Square(f.draw, s) then s.mark = nil; S.Square(f.draw, s) end
 end
 
 local function updateHealth(f)
-    local unit = f.unit
-    local bar = f.health
-    if not there(unit) then
-        -- Nobody there (the frame stands only to be moved, in edit mode): what it is for, in grey.
-        local r, g, b = themed("muted", 0.7, 0.7, 0.7)
-        bar:SetMinMaxValues(0, 1); bar:SetValue(1)
-        bar:SetStatusBarColor(r * 0.6, g * 0.6, b * 0.6)
-        f.name:SetText(UF.Label(unit))
-        f.hpText:SetText("")
-        return
-    end
-    local rawCur, rawMax = UnitHealth(unit), UnitHealthMax(unit)
-    local cur, max = fillBar(bar, rawCur, rawMax)
-    local r, g, b = colorFor(unit)
-    bar:SetStatusBarColor(r, g, b)
-    local level = UnitLevel and safe(UnitLevel(unit)) or nil
-    local rawName = UnitName(unit)
-    local name = safe(rawName)
-    if type(name) == "string" then
-        f.name:SetText(UF.NameLine(name, (f.showLevel and level) or nil))
-    else
-        -- A name the game hides: the text may still take it as it is; Flow never looks at it.
-        pcall(f.name.SetText, f.name, rawName)
-    end
+    local unit, p = f.unit, f.draw
+    if not there(unit) then return end
+    local cur, max = UnitHealth(unit), UnitHealthMax(unit)
+    fillBar(p.health, cur, max)
     local dead = safe(UnitIsDeadOrGhost and UnitIsDeadOrGhost(unit)) == true
     local ghost = safe(UnitIsGhost and UnitIsGhost(unit)) == true
     local offline = safe(UnitIsConnected and UnitIsConnected(unit)) == false
-    local mode = f.compact and (UF.TextMode() == "none" and "none" or "percent") or UF.TextMode()
-    local state = UF.StateText(dead, ghost, offline)
-    if not state and mode ~= "none" and (cur == nil or max == nil) then
-        -- (26.53.101) Hidden: the game writes them itself (Numbers.lua), or there's nothing.
-        if mode == "percent" then ns.numbers.Percent(f.hpText, unit, rawCur, rawMax)
-        else ns.numbers.Health(f.hpText, rawCur, mode ~= "current" and rawMax or nil, " / ") end
-        return
+    UF.Numbers(p, unit, cur, max, UF.StateText(dead, ghost, offline))
+end
+
+local function updateWho(f)
+    local unit, p = f.unit, f.draw
+    if there(unit) then
+        S.Name(p, (UnitName(unit)))
+        p.health:SetStatusBarColor(colorFor(unit))
+    else
+        -- Nobody there (the frame stands only to be moved, in edit mode): what it is for, in grey.
+        local r, g, b = themed("muted", 0.7, 0.7, 0.7)
+        p.health:SetMinMaxValues(0, 1); p.health:SetValue(1)
+        p.health:SetStatusBarColor(r * 0.6, g * 0.6, b * 0.6)
+        S.Name(p, UF.Label(unit))
+        UF.Numbers(p, unit, nil, nil, "")
     end
-    f.hpText:SetText(UF.HealthText(cur, max, mode, state) or "")
+    updateSquare(f)
 end
 
 local function updatePower(f)
-    local unit = f.unit
-    local bar = f.power
+    local unit, bar = f.unit, f.draw.power
+    if not there(unit) then bar:SetMinMaxValues(0, 1); bar:SetValue(0) return end
     local ptype = UnitPowerType and safe((UnitPowerType(unit))) or 0
     fillBar(bar, UnitPower(unit), UnitPowerMax(unit))
     bar:SetStatusBarColor(UF.PowerColor(ptype))
 end
 
-local function updateRaidIcon(f)
-    local idx = GetRaidTargetIndex and safe(GetRaidTargetIndex(f.unit))
-    if finite(idx) and idx > 0 and SetRaidTargetIconTexture then
-        SetRaidTargetIconTexture(f.raid, idx)
-        f.raid:Show()
-    else
-        f.raid:Hide()
-    end
-end
+-- Your target's picture, if you chose one: again for each new target.
+local function updatePicture(f) if f.draw.unit then S.Picture(f.draw) end end
 
 local function drawRow(row, list)
     if not row then return end
@@ -500,28 +514,8 @@ local function updateAuras(f)
 end
 
 local function updateCast(f)
-    local cb = f.cast
-    if not cb then return end
-    local unit = f.unit
-    local name, startMs, endMs, channel
-    if UnitCastingInfo then
-        local ok, n, _, _, s, e = pcall(UnitCastingInfo, unit)
-        if ok then name, startMs, endMs = safe(n), safe(s), safe(e) end
-    end
-    if not name and UnitChannelInfo then
-        local ok, n, _, _, s, e = pcall(UnitChannelInfo, unit)
-        if ok then name, startMs, endMs, channel = safe(n), safe(s), safe(e), true end
-    end
-    if type(name) == "string" and finite(startMs) and finite(endMs) and endMs > startMs then
-        local total = endMs - startMs
-        local gone = math.max(0, math.min(total, GetTime() * 1000 - startMs))
-        cb:SetMinMaxValues(0, total)
-        cb:SetValue(channel and (total - gone) or gone)
-        cb.text:SetText(name)
-        cb:Show()
-    else
-        cb:Hide()
-    end
+    if not f.reading then return end
+    if there(f.unit) then S.CastNow(f.draw, f.reading, f.unit) else S.CastOver(f.draw) end
 end
 
 local function updateRange(f)
@@ -533,22 +527,21 @@ end
 
 local function updateAll(f)
     if not f then return end
-    updateHealth(f); updatePower(f); updateRaidIcon(f); updateAuras(f); updateCast(f); updateRange(f)
+    updateWho(f); updateHealth(f); updatePower(f); updateAuras(f); updateCast(f); updateRange(f); updatePicture(f)
 end
 
--- Ten times a second while the frames are on: the cast bars. Every UF.SLOW-th time: the range of the
--- party, and the target's target. And edit mode coming or going (every frame stands in it, to be moved).
+-- Every UF.EVERY seconds while the frames are on: edit mode coming or going (every frame stands in it, to be moved).
+-- Every UF.SLOW-th time: the range of the party, and the target's target.
 local function tick(_, dt)
     ticker = (ticker or 0) + dt
     if ticker < UF.EVERY then return end
     ticker = 0
     slow = ((slow or 0) + 1) % UF.SLOW
-    for _, f in pairs(frames) do
-        if f:IsShown() then
-            if f.cast then updateCast(f) end
-            if slow == 0 then
+    if slow == 0 then
+        for _, f in pairs(frames) do
+            if f:IsShown() then
                 if f.party then updateRange(f) end
-                if f.unit == "targettarget" then updateHealth(f); updatePower(f) end
+                if f.unit == "targettarget" then updateWho(f); updateHealth(f); updatePower(f) end
             end
         end
     end
@@ -557,7 +550,7 @@ local function tick(_, dt)
 end
 
 -- One part of a frame drawn again, by the event that came for its unit.
-local PARTS = { health = updateHealth, power = updatePower, auras = updateAuras, all = updateAll }
+local PARTS = { health = updateHealth, who = updateWho, power = updatePower, auras = updateAuras, cast = updateCast, picture = updatePicture, all = updateAll }
 local function heard(l, ev, unit)
     local f = l.owner
     local part = l.parts[ev]
@@ -580,7 +573,7 @@ local function listen(f, on)
     l.on = on
     l:UnregisterAllEvents()
     if not on then return end
-    for _, e in ipairs(UF.EventsFor(f.unit, f.auras ~= nil)) do
+    for _, e in ipairs(UF.EventsFor(f.unit, f.auras ~= nil, f.reading ~= nil)) do
         l.parts[e[1]], l.units[e[1]] = e[3], e[2]
         if l.RegisterUnitEvent then
             pcall(l.RegisterUnitEvent, l, e[1], e[2])
@@ -593,14 +586,10 @@ end
 
 local function build(unit)
     local key = UF.SizeKey(unit)
-    local size = UF.SIZE[key]
-    local w, h = size[1], size[2]
     local f = CreateFrame("Button", "FlowUnitFrame_" .. unit, UIParent, "SecureUnitButtonTemplate")
     f.unit = unit
     f.party = key == "party"
-    f.compact = key == "targettarget" or key == "pet"
-    f.showLevel = unit ~= "player" and unit ~= "pet"
-    f:SetSize(w, h)
+    f:SetHitRectInsets(0, 0, -UF.REACH, -UF.REACH)
     f:SetFrameStrata("LOW")
     f:SetClampedToScreen(true)
     f:SetMovable(true)
@@ -609,52 +598,20 @@ local function build(unit)
     f:SetAttribute("*type2", "togglemenu")
     f:RegisterForClicks("AnyUp")
 
-    local edge = f:CreateTexture(nil, "BACKGROUND")
-    edge:SetPoint("TOPLEFT", -1, 1)
-    edge:SetPoint("BOTTOMRIGHT", 1, -1)
-    edge:SetColorTexture(0, 0, 0, 0.9)
-
-    f.health = newBar(f)
-    f.health:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
-    f.health:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, UF.POWER_H + 1)
-    f.power = newBar(f)
-    f.power:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 0, 0)
-    f.power:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0)
-    f.power:SetHeight(UF.POWER_H)
-
-    local top = CreateFrame("Frame", nil, f)
-    top:SetAllPoints(f)
-    top:SetFrameLevel(f:GetFrameLevel() + 5)
-    f.hpText = newText(top, nil, "RIGHT")
-    f.hpText:SetPoint("RIGHT", f.health, "RIGHT", -4, 0)
-    f.name = newText(top, nil, "LEFT")
-    f.name:SetPoint("LEFT", f.health, "LEFT", 4, 0)
-    f.name:SetPoint("RIGHT", f.hpText, "LEFT", -2, 0)
-    f.raid = top:CreateTexture(nil, "OVERLAY")
-    f.raid:SetSize(16, 16)
-    f.raid:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcons")
-    f.raid:SetPoint("CENTER", f, "TOP", 0, 2)
-    f.raid:Hide()
-
-    if UF.CASTERS[unit] then
-        local cb = newBar(f)
-        cb:SetStatusBarColor(themed("arrow", 1, 0.75, 0.2))
-        cb:SetPoint("TOPLEFT", f, "BOTTOMLEFT", 0, -2)
-        cb:SetPoint("TOPRIGHT", f, "BOTTOMRIGHT", 0, -2)
-        cb:SetHeight(UF.CAST_H)
-        cb.text = newText(cb, "GameFontHighlightSmall", "LEFT")
-        cb.text:SetPoint("LEFT", 3, 0)
-        cb:Hide()
-        f.cast = cb
-    end
+    f.square = {}
+    f.draw = UF.Draw(f, key)
+    f:SetSize(UF.Extent(f.draw))
+    f.draw.tell = function() if there(unit) then updateHealth(f) end end
+    if unit == "target" then f.draw.unit, f.draw.target = unit, true end      -- (the one with a picture)
+    if UF.CASTERS[unit] then f.reading = S.NewCast(function() return unit end) end
 
     local rows = UF.AURAS[unit]
     if rows then
         f.auras = {}
-        local below = f.cast and (UF.CAST_H + 2) or 0
-        if rows.helpful then f.auras.helpful = newRow(f, rows.helpful, below) end
+        local above = f.reading and math.ceil((S.CAST + S.GAP) * UF.SHAPE[key].k) or 0      -- (the name goes up by that while it casts)
+        if rows.helpful then f.auras.helpful = newRow(f, rows.helpful, above) end
         if rows.harmful then
-            f.auras.harmful = newRow(f, rows.harmful, below)
+            f.auras.harmful = newRow(f, rows.harmful, above)
             f.auras.harmful.harmful = true
         end
     end
@@ -667,6 +624,7 @@ local function build(unit)
     end)
     f:SetScript("OnLeave", function() GameTooltip:Hide() end)
     f:SetScript("OnShow", function(self) updateAll(self) end)
+    f:SetScript("OnHide", function(self) S.CastOver(self.draw) end)      -- (nothing of it goes on running)
     f:Hide()
     return f
 end
@@ -693,6 +651,9 @@ end
 local function place(unit, f)
     local saved = savedFor(unit)
     f:SetScale(UF.ScaleFor(saved, UF.Scale()))
+    S.Place(f.draw)                     -- (whole pixels at the size it has now)
+    UF.Hang(f.draw)
+    f:SetSize(UF.Extent(f.draw))
     local p = UF.Place(unit, saved)
     if not p then return end
     f:ClearAllPoints()
@@ -777,7 +738,10 @@ function UF.Apply(noEdit)
         if movers.player and ns.RefreshMoveHandles then pcall(ns.RefreshMoveHandles) end
     end
     stock(on and UF.StockHidden(), stands)
+    ns.plateThreat.sample.Follow()
 end
+-- (Other sizes chosen: the buttons follow, after the fight if there is one. The drawings have already.)
+S.OnChange(function() if built and UF.Enabled() then UF.Apply() end end)
 
 -------------------------------------------------------------------------------
 -- What a player controls (0.35.1004: "I need to be able to control and edit these unit frames as
@@ -789,7 +753,7 @@ end
 -------------------------------------------------------------------------------
 UF.KINDS = { { "player", "You" }, { "target", "Your target" }, { "targettarget", "Target's target" },
     { "pet", "Your pet" }, { "party", "Your party" } }
-UF.TEXT_NAMES = { both = "Numbers and percent", percent = "Percent", current = "Numbers", none = "No numbers" }
+UF.TEXT_NAMES = { both = "1.24K/2.01K", percent = "62%", current = "1.24K", none = "None" }
 UF.LOCK_LABEL = "Lock Flow Unit Frames"
 -- Pure: a frame's kind: "party3" -> "party", the rest their own.
 function UF.KindOf(unit) return UF.SizeKey(tostring(unit)) end
@@ -851,7 +815,7 @@ function UF.MenuRows(unit)
                 func = function() UF.SetText(m) end }
         end)
     end
-    -- (26.53.93) The same choice as in Flow Settings and on Flow Threat Bars.
+    -- (26.53.93) The same choice as in Flow Settings and in the window with the samples.
     add(function() return { title = true, text = ns.bars.CHOICE .. " (every bar of Flow's)" } end)
     for i = 1, #ns.bars.Rows() do add(function() return ns.bars.Rows()[i] end) end
     if unit then
@@ -867,6 +831,7 @@ function UF.MenuRows(unit)
             tip = "No handles in edit mode; untick here, in Flow Settings (" .. UF.LOCK_LABEL .. ") or /flow frames unlock.",
             func = function() UF.SetLocked(not UF.Locked()) end }
     end)
+    add(function() return { kind = "samples", text = "Samples, sizes and looks", func = function() ns.plateThreat.sample.Show(true) end } end)
     add(function() return { kind = "reset", text = "Back to their first places and size", func = function() UF.Reset() end } end)
     add(function() return { kind = "settings", text = "Settings (Flow Settings, at Flow Unit Frames')", func = function() ns.settings:OpenFor("unitframes") end } end)
     local rows = {}
@@ -912,7 +877,11 @@ ns:On("PLAYER_TARGET_CHANGED", function()
     refreshUnit("target"); refreshUnit("targettarget")
 end)
 ns:On("GROUP_ROSTER_UPDATE", refreshAll)
-ns:On("RAID_TARGET_UPDATE", refreshAll)
+ns:On("RAID_TARGET_UPDATE", function()
+    if not built or not UF.Enabled() then return end
+    for _, f in pairs(frames) do if f:IsShown() then updateSquare(f) end end
+end)
+ns:On("PLAYER_LEVEL_UP", function() if built then ns.perf.Later(1, refreshAll) end end)      -- (every level has another colour)
 ns:On("PLAYER_ENTERING_WORLD", function() if built or UF.Enabled() then UF.Apply() end end)
 ns:On("PLAYER_REGEN_ENABLED", function() if UF.pending then UF.Apply() end end)
 -- (FirstUp.lua: with them, your click casts on them: they're made known to the game as they're built.)
@@ -927,7 +896,7 @@ ns:On("PLAYER_REGEN_DISABLED", function() if built and UF.editing then UF.Apply(
 -------------------------------------------------------------------------------
 -- /flow frames and Flow Settings
 -------------------------------------------------------------------------------
-UF.HELP = "/flow frames on | off | reset | menu | lock | unlock | show|hide <player|target|targettarget|pet|party> | scale <0.5-2> | text <both|percent|current|none> | game hide|show. "
+UF.HELP = "/flow frames (samples and choices) | on | off | reset | menu | lock | unlock | show|hide <player|target|targettarget|pet|party> | scale <0.5-2> | text <both|percent|current|none> | game hide|show. "
     .. "To move one: Flow Edit Mode, then drag its handle (mouse wheel: its size; right-click: its options)."
 ns.commands.frames = function(arg)
     arg = (arg or ""):lower()
@@ -973,6 +942,10 @@ ns.commands.frames = function(arg)
         UF.OpenMenu()
         return
     end
+    if word == "" or word == "sample" then
+        ns.plateThreat.sample.Toggle()
+        if word ~= "" then return end
+    end
     if not say then
         ns:Print("Flow Unit Frames are " .. (UF.Enabled() and "on" or "off") .. ". " .. UF.HELP)
         return
@@ -984,12 +957,12 @@ ns.commands.frames = function(arg)
 end
 
 if ns.settings and ns.settings.AddCheck then
-    local SYN = { "unit", "frames", "player", "target", "party", "pet", "health", "mana", "portrait" }
+    local SYN = { "unit", "frames", "player", "target", "party", "pet", "health", "mana", "portrait", "threat bars", "nameplates" }
     -- (No `frame =` here: Flow Edit Mode turns on every tick that has one, and this one hasn't been checked in game.)
     ns.settings:AddCheck({
         group = "screen", topic = "general.windows", label = "Flow Unit Frames", synonyms = SYN,
         note = "(not checked in game yet)",
-        tip = "Flow's own frames for you, your target, its target, your pet and your party: a bar for health and one for power, a cast bar, the target's buffs and debuffs. Click one to target it. The game's own player and target frames go while these are on (the next tick). To move one: right-click a Flow button, Flow Edit Mode, then drag it (mouse wheel: its size). Off until you switch it on; not checked in game yet. /flow frames for more.",
+        tip = "Flow's own frames for you, your target, its target, your pet and your party, drawn as its nameplates are: a thin line for health and one for power, the level, elite or raid mark in the square at the left, your casts and your target's in the name's line, the target's buffs and debuffs. Click one to target it. /flow frames shows samples, with the sizes and looks. The game's own player and target frames go while these are on (the next tick). To move one: right-click a Flow button, Flow Edit Mode, then drag it (mouse wheel: its size). Off until you switch it on; not checked in game yet.",
         get = function() return UF.Enabled() end,
         set = function(on) UF.SetEnabled(on) end,
     })

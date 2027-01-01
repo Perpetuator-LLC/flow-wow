@@ -664,7 +664,7 @@ if ns.settings and ns.settings.AddCheck then
             .. "In front, tanking: whoever is closest to taking it from you.\n"
             .. "Green is fine, orange is close (75%), red-orange is about to turn (90%).\n"
             .. "Red behind, with a red edge: it's on someone it shouldn't be on. Flashing: that's you.\n"
-            .. "To see each one: /flow threat sample, or Flow Edit Mode. Enemy nameplates must be on (V).",
+            .. "To see each one: /flow frames, or Flow Edit Mode. Enemy nameplates must be on (V).",
         get = function() return P.On() end,
         set = function(on) P.Set(on) end,
     })
@@ -673,7 +673,7 @@ if ns.settings and ns.settings.AddCheck then
         label = "Show threat on your own too",
         note = "(not only in a group)",
         tip = "Alone, every mob you fight is yours and nobody can take it, so the bar only shows your own threat, in blue. With a pet out it shows anyway. "
-            .. "To see how the bar looks, /flow threat sample.",
+            .. "To see how the bar looks, /flow frames.",
         get = function() return P.Always() end,
         set = function(on) P.SetAlways(on) end,
     })

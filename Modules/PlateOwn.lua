@@ -271,37 +271,14 @@ local function color(rec)
 end
 local function target(rec) S.Target(rec.f, ns.rotation.Yes(UnitIsUnit(rec.unit, "target"), false)) end
 
--- The cast as the game says it, a table a plate kept for the next. (What isn't hidden about times is worked with, the rest handed on.)
-local function said(rec, channel, ...)
-    if select("#", ...) < 5 then return false end
-    local c = rec.cast
-    local spell, _, _, start, finish, _, seventh, eighth = ...
-    c.name, c.start, c.finish, c.channel = spell, start, finish, channel
-    if channel then c.locked = seventh else c.locked = eighth end
-    c.tenth, c.noSecs = nil, nil
-    return true
-end
 local function cast(rec)
-    local unit = rec.unit
-    if not (said(rec, false, UnitCastingInfo(unit)) or said(rec, true, UnitChannelInfo(unit))) then S.CastOver(rec.f) return end
-    local new = not S.Casting(rec.f)
-    S.Cast(rec.f, rec.cast)
-    if not new then return end
+    if not S.CastNow(rec.f, rec.cast, rec.unit) then return end
     local st = O.stats
     st.casts = st.casts + 1
     if not rec.cast.readable then
         st.castsHidden = st.castsHidden + 1
         if rec.cast.noSecs then st.noSecs = st.noSecs + 1 end
     end
-end
-local function newCast(rec)
-    return {
-        over = function() return not O.CastNow(rec.unit) end,
-        left = function()
-            local get = rec.cast.channel and UnitChannelDuration or UnitCastingDuration
-            return get(rec.unit):GetRemainingDuration()
-        end,
-    }
 end
 
 -------------------------------------------------------------------------------
@@ -362,7 +339,7 @@ local function record(plate)
     rec = { plate = plate, f = S.New(plate, 6), ev = CreateFrame("Frame") }
     if rec.f.bar.SetIgnoreParentAlpha then rec.f.bar:SetIgnoreParentAlpha(true) end     -- (its layers would show through each other: B.Alpha)
     rec.ev.rec = rec
-    rec.cast, rec.square = newCast(rec), {}
+    rec.cast, rec.square = S.NewCast(function() return rec.unit end), {}
     rec.f.moved = function() if mine[plate] == rec then beside(rec) end end
     rec.f.tell = function() if mine[plate] == rec then O.Tell(rec, GetTime()) end end
     rec.ev:SetScript("OnEvent", function(ev, event)
@@ -467,7 +444,7 @@ if ns.settings and ns.settings.AddCheck then
         group = "screen", topic = "combat.plates",
         label = O.LABEL, editMode = true,
         note = "(off: the game's own)",
-        tip = O.TIP .. "\nSizes and looks to try: /flow threat sample.",
+        tip = O.TIP .. "\nSizes and looks to try: /flow frames.",
         get = function() return O.Chosen() end,
         set = function(on) O.Set(on) end,
     })

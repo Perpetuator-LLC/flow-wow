@@ -407,7 +407,7 @@ ns:Register("test", "combo dots: green when a finisher of the rotation's could b
     t:near(f:GetWidth(), 5 * PC.HEIGHT + 4 * PC.GAP, 0.1, "small, not as wide as the plate")
 end)
 
-ns:Register("test", "click: Flow Threat Bars shows every sample; its X, /flow threat sample and Flow Edit Mode", function(t)
+ns:Register("test", "click: Flow Unit Frames shows every sample; its X, /flow threat sample and Flow Edit Mode", function(t)
     local X = ns.plateThreat.sample
     local shown, off = X.Shown(), ns.db.plateThreat.off
     X.Show(false)

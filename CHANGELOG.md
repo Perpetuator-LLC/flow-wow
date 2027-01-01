@@ -1,5 +1,15 @@
 # Changelog
 
+## 26.53.148
+
+Not checked in game yet:
+
+- **Flow Unit Frames look like Flow's nameplates.** You, your target, its target, your pet and your party are each a thin line for health and one for mana, rage or energy, with the name over them and the health at the end of its line, a little larger than a nameplate. The same colours, no borders. They share one drawing: a size, a look or a picture you choose changes both.
+- **The same square at the left:** the level, a dragon for an elite, a star for a rare one, a skull for a boss, and a raid mark over all of it. Your target's picture beside it, if you chose one.
+- **Your casts and your target's** take the name's line with the seconds left, as on a nameplate: amber you can interrupt, grey you can't. Your target's buffs stand above it and its debuffs below, as before, and a click, its menu and your click casts work as before.
+- **One window for both, Flow Unit Frames:** samples of every nameplate and of each unit frame, with every choice: which frames, the game's own hidden or not, health in numbers, percent or not at all. `/flow frames` opens it; so do `/flow threat sample`, `/flow plates sample` and "Samples, sizes and looks" in a unit frame's own menu. It was called Flow Threat Bars.
+- **They stay off until you tick "Use these unit frames"** there, or Flow Unit Frames in Flow Settings. If you had them on, they're where you put them, lower than before: have a look in Flow Edit Mode. The small ones, your pet and your target's target, show health in percent only.
+
 ## 26.53.147
 
 Not checked in game yet:

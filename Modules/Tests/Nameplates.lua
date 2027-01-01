@@ -237,7 +237,7 @@ ns:Register("test", "nameplates: threat and combo points go on Flow's own, and n
     end)
 end)
 
-ns:Register("test", "click: every choice on Flow Threat Bars, and the nameplates on and off (26.53.99)", function(t)
+ns:Register("test", "click: every choice on Flow Unit Frames, and the nameplates on and off (26.53.99)", function(t)
     local X = ns.plateThreat.sample
     local shown = X.Shown()
     kept(function(db)

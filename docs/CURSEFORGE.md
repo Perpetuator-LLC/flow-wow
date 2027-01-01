@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **Unit frames that look like the nameplates:** you, your target, its target, your pet and your party in the same thin lines, with the level, elite or raid mark in a square at the left and your casts in the name's line. Off until you tick them; `/flow frames` has samples of them and of the nameplates, with every size and look (not checked in game yet).
 - **Point at a quest, see all of it:** in the game's quest list, on its objective tracker and before you accept, Flow says where the quest starts, where each objective is or what it costs to buy, and who takes it, where and how far (not checked in game yet).
 - **Quest things stay in the bank until you need them:** the step to take them out comes at the last bank on the way to the hand-in, and says which quest and who takes it. Skip it and nothing asks again (not checked in game yet).
 - **A quest's objectives are the route's steps:** click a quest in Flow Quest Log and see, beside the list, which step of your route each objective is or what it waits for, its quest line and its text. A click on an objective shows it on the map (not checked in game yet).

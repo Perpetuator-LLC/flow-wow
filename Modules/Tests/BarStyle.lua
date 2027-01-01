@@ -68,7 +68,7 @@ ns:Register("test", "bar style: Flow's bars all follow it", function(t)
     host:Hide()
 end)
 
-ns:Register("test", "click: the bar style, in Flow Settings' rows, the unit frames' menu and on Flow Threat Bars", function(t)
+ns:Register("test", "click: the bar style, in Flow Settings' rows, the unit frames' menu and on Flow Unit Frames", function(t)
     kept(t, function()
         BS.Set("flat")
         local function press(rows, words)
@@ -92,7 +92,7 @@ ns:Register("test", "click: the bar style, in Flow Settings' rows, the unit fram
                     t:runs("a click on " .. want, c:GetScript("OnClick"), c)
                 end
             end
-            t:eq(BS.Style(), want, "Flow Threat Bars: " .. want)
+            t:eq(BS.Style(), want, "Flow Unit Frames: " .. want)
             for _, c in ipairs(X.frame.choices) do
                 if c.choice.key == "style" then t:eq(c:GetChecked() and true or false, c.option[1] == want, c.option[1] .. ": lit only when it's the one") end
             end
