@@ -1193,7 +1193,8 @@ yet: [UI.md](UI.md). A new shared part goes in `Modules/UI/`; `tools/lint.ps1` c
   `ns.db.screen.ties[key]` (`false`: dragged free; nothing: its first tie, `T.FIRST`, unless it has a place of its own), per character. The
   piece the mouse was over while you dragged makes it (`G.Picked`, `s.pick`), else what it's set against or stands right beside (`T.Would`,
   `T.Dropped`; 26.53.230). One that can be tied lines up with only a few (`G.Few`; `opts.tie.group`, `twin`). A party pet's `level` holds while
-  the one it hangs from stands beside its own of the party (`T.Level`, `T.OWN`). Places are worked out (`T.Hang`, pure, by `T.Box`:
+  the one it hangs from stands beside its own of the party (`T.Level`, `T.OWN`). What's tied at a side goes to the other when the screen ends there (`T.Swings`, `T.swung`, never saved, not in a
+  fight; 26.53.232), a frame's own areas of buffs and debuffs too (`opts.tie.swing`, `UF.Swing`). Places are worked out (`T.Hang`, pure, by `T.Box`:
   the frame and the room it takes at its fullest) and each piece is hung from the screen, never from another: a secure frame anchored to Flow
   Buffs would lock Flow Buffs in a fight. Call `T.Apply()` (or `T.Later()`) after anything that places or sizes a piece or changes how much it
   may show. Secure ones wait for the end of a fight. `ns.db.screen.tieSpots[key]`: where it last hung, for when what it hangs from is off.
@@ -2047,18 +2048,6 @@ doesn't. `SQ.Asked` keeps its steps through every cut (`N.PickedIn`), and `SQ.Ru
 `SQ.Asked` keeps it only for a quest the mode teaches by (`PF.Teaches`). What that mode cuts is worded by `WO.ProfMode` (WhyOff.lua), for `WO.Of` and the hand-ins (`H.Now`).
 **What to use on whom:** an objective done with the quest's thing carries `goal.useOn = { item, who, words, have, need }` (Goals.lua); `SQ.UseWords` (pure) makes the row when the log's words name
 neither, unless `HowTo.lua` has the data's own instruction; `SQ.Order` takes an order only from the quest's own text (every creature named there, and the sentence of the first says so; English).
-**Keep someone alive through waves** (`Modules/Quests/DefendQuest.lua`, `ns.defendQuest`, 26.53.232). `DQ.Read` (pure but for the data) says whom a quest that `SN.Of` calls an "event" has you protect
-(`DQ.Whom`: the quest's "Protect ..." or "Defend ...", English; a name only from who gives it, takes it or is in its instructions, "him" only when that's one person) and what with (HowTo.lua's first
-instruction). `DQ.Apply` runs after `SQ.Apply` in Goals.lua: the row (`DQ.Row`, `DQ.ROW_MAX` letters), `goal.guard = quest`, and the spots: the thing's, and the protected one's while attackers are on them
-(`DQ.On`, latched `DQ.LATCH` seconds) or once the thing is used (`SL.Spent`). `DQ.Changed` asks for a gathering (`N.GotIt`) only when that turns, and repaints the Flow Tracker when `DQ.Tail` (health, wave)
-says something else; `N:FormatStop` adds the tail. `DQ.PageLine` is the part `SN.PageLine` adds before you accept.
-**What happened in it** (`Modules/Quests/StartedLog.lua`, `ns.startedLog`): `SQ.Took` starts a record for every quest that begins at once, `ns.db.nav.startedLog[quest] = { run, the one before }`, this character's, and a
-look once a second while it runs (`SL.Read`: nameplates, target, mouseover, focus and whom those attack; this client keeps the combat log from add-ons). Attackers are those whose like attacks someone of the
-quest's; `SL.Waves` puts them in waves, `SL.GAP` seconds without a new one between two. Uses of the thing: the cast at it, or the right-click with its name in the game's tooltip and what followed (many
-things report no cast). `SL.Over` learns `ns.db.facts.started[quest] = { first, n = { 3, 4 }, gaps = { 46 }, lo, hi, foe, thing, again }` (`SL.Merge`: the most of each wave, the soonest), shared as
-`U|quest|first|3,4|46|lo|hi|attacker|thing|again`. `SL.DecorateFailed` puts why it failed on the `<quest>:failed` step (`goal.failWhy`, only what Flow saw). Diagnostics: "--- started quests".
-**The buttons in it:** `SL.Attacked()` (attackers on the one you protect) stands for an enemy targeted in `BP.Candidates`, buttons 3 and 4's and button 2's; `SL.Around()` is `around` in `ns.fight:Info()`, which makes
-the fight "Several enemies" and nothing else: `attackers` and `onYou` stay yours, so no heal, potion or escape is advised for it.
 **What an NPC offered** is in the trail of "--- auto accept" at every window (`AT.OfferLines`), with "NOT OFFERED" and the NPC's words for a `pickup:` step of theirs that wasn't there. Why a giver
 holds a quest back (Triage while somebody else is at it?) isn't known: those lines are there to settle it, and the player is told nothing meanwhile.
 

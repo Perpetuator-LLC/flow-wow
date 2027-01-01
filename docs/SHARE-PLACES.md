@@ -44,9 +44,6 @@ Since 0.35.220 the same command also lists the **game facts** your Flow has lear
   no player's Flow keeps it back for that one.
 - a quest that starts an escort or a fight as soon as it's accepted, seen when someone in your group started one
   (26.53.31): the quest's number, so no player's Flow accepts it for them.
-- the attackers' waves in a quest that starts at once (26.53.232): the quest's number, how many came in each wave and how many seconds
-  apart, their levels and the name of one, and how soon the thing it has you use (a cannon) could be used again, so every
-  player's Flow can say what's coming before they accept.
 - who sells a recipe, and the spices, books and tools Flow's guides buy (26.53.11): the item's number, the vendor's NPC number
   and name, the map spot, the price and which side can buy there, so a "Buy Recipe" step has a place for every player.
 - recipes a profession trainer's whole list didn't have (0.35.1049): the profession, the recipe and the skill the

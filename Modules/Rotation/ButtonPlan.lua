@@ -845,8 +845,7 @@ function BP.Candidates(fight)
         return nil
     end
     local ctx = E.lastCtx
-    -- (26.53.232: attackers on the one a quest has you protect are a fight near too, whoever is targeted: StartedLog.lua.)
-    local hostile = fight or (ctx and ctx.hostile == true) or ns.startedLog.Attacked()
+    local hostile = fight or (ctx and ctx.hostile == true) or false
     -- (0.35.983) A class whose rotation is off has no reading of the moment: an enemy targeted still makes
     -- its fight spells due (the button they're on shows for them).
     if not hostile and not ctx and ns.fightOrder and ns.fightOrder.Enemy then

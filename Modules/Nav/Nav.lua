@@ -4790,9 +4790,6 @@ function N:FormatStop(i, goal, label, members, onWay)
     elseif goal.areaGroup and (goal.areaSize or 0) > 1 then
         where = where .. string.format(" |cff888888(this area: %d steps)|r", goal.areaSize)
     end
-    -- (26.53.232) Whom you protect: their health and the wave; or why the last try failed (DefendQuest.lua).
-    local live = ns.defendQuest.Tail(goal)
-    if live then where = where .. string.format(" |cff888888(%s)|r", live) end
     return string.format("%s|cff%s%s|r |cff%s%s|r%s", icon, numColor, label or tostring(i),
         textColor, text, where)
 end

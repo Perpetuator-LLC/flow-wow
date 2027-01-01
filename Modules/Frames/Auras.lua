@@ -12,8 +12,10 @@
 -- Nothing may be hung on a container: its size is the game's secret.
 --
 --   AR.New(f, harm) -> an area of frame f (f.unit: whose)
---   AR.Dress(a, spec, w, h, over, under, after)      out of a fight: as chosen now. w, h: the frame's; over, under: what hangs over and
---                                                    under it (a cast bar); after: an area at the same side that comes first
+--   AR.Dress(a, spec, w, h, over, under, after, where)   out of a fight: as chosen now. w, h: the frame's; over, under: what hangs over and
+--                                                    under it (a cast bar); after: an area at the same side that comes first; where: not at
+--                                                    the side you chose but there (no room on the screen)
+--   AR.Sides(areas) -> left, right                   how wide what you chose for each side of the frame is
 --   AR.Again(a)                                      somebody else is that unit now
 --   AR.Whose(a)                                      the frame has another unit (a raid's), in a fight too
 --   AR.Sample(a, n, looks, unit)                     n made-up ones, never more than there may be; unit: after that one's own;
@@ -100,6 +102,14 @@ function AR.Room(areas)
         if P and out[P.where] then out[P.where] = math.max(out[P.where], math.max(math.abs(P.x), math.abs(P.y) * ((P.where == "top" or P.where == "bottom") and 1 or 0)) + P.deep) end
     end
     return out.left, out.right, out.top, out.bottom
+end
+function AR.Sides(areas)
+    local out = { left = 0, right = 0 }
+    for _, a in ipairs(areas) do
+        local where = a.on and a.spec.chosen
+        if out[where] then out[where] = out[where] + AR.BESIDE + a.plan.deep end
+    end
+    return out.left, out.right
 end
 -- The ones to draw, at most `max`, yours first, then as the game has them. list: { { icon, mine, kind, ... } }; one with no icon is left out.
 -- removes: only these kinds (nil: any).
@@ -276,9 +286,10 @@ end
 function AR.New(f, harm, made)
     return { f = f, harm = harm and true or false, made = made and true or false, icons = {}, spec = {}, on = false }
 end
-function AR.Spec(a, from)
+function AR.Spec(a, from, where)
     local s, d = a.spec, a.harm and "debuff" or "buff"
-    s.where, s.size, s.count, s.which = from[d .. "s"], from[d .. "Size"], from[d .. "Count"], from[d .. "Which"] or "all"
+    s.where, s.size, s.count, s.which = where or from[d .. "s"], from[d .. "Size"], from[d .. "Count"], from[d .. "Which"] or "all"
+    s.chosen = from[d .. "s"]
     s.harm = a.harm
     -- (The buffs you give: as many as there are.)
     if s.which == "watch" then s.count = math.max(1, #ns.frameActs.Gives()) end
@@ -325,8 +336,8 @@ local function fill(a, filter, others)
     if a.f.unit then ask(a, "SetUnit", a.f.unit) end
     box:Show()
 end
-function AR.Dress(a, from, w, h, over, under, after)
-    local spec = AR.Spec(a, from)
+function AR.Dress(a, from, w, h, over, under, after, where)
+    local spec = AR.Spec(a, from, where)
     a.on = spec.where ~= nil and spec.where ~= false and spec.where ~= "off"
     a.plan = a.on and AR.Plan(spec, w, h, over, under, after, a.plan) or nil
     local removes, n

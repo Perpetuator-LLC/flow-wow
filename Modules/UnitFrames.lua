@@ -679,12 +679,34 @@ local function savedFor(unit, make)
     return type(t) == "table" and t or nil
 end
 
--- Both areas of a frame, real or a sample's, as chosen. w, h: the frame's.
-function UF.DressAreas(areas, p, w, h)
-    local spec, k = C.Spec(p.kind), p:GetScale()
+-- Both areas of a frame, real or a sample's, as chosen. w, h: the frame's. swing: "left" or "right": what's chosen for there stands at the
+-- other side, outside of what belongs there.
+function UF.DressAreas(areas, p, w, h, swing)
+    local spec, k, other = C.Spec(p.kind), p:GetScale(), ns.ties.OTHER[swing]
     local over, under = FD.Over(p) * k, FD.Under(p) * k
-    AR.Dress(areas[1], spec, w, h, over, under)
-    AR.Dress(areas[2], spec, w, h, over, under, areas[1].plan)
+    local first, second = areas[1], areas[2]
+    if swing and spec.debuffs == swing and spec.buffs ~= swing then first, second = second, first end
+    local function where(a) return swing and spec[a.harm and "debuffs" or "buffs"] == swing and other or nil end
+    AR.Dress(first, spec, w, h, over, under, nil, where(first))
+    AR.Dress(second, spec, w, h, over, under, first.plan, where(second))
+end
+-- (26.53.232; Ties.lua asks, with the frame's box on the screen.) "If it's too close to one of the edges, the buffs or the pets have to swap
+-- sides": its icons at a side go to the other while there's no room for them on the screen. Not in a fight. -> did that change
+function UF.Swing(f, d)
+    if not f.areas or f.plain then return false end
+    local T, l, r = ns.ties, AR.Sides(f.areas)
+    local was = f.swing
+    local k = (d.r - d.l) / math.max(1, f:GetWidth())
+    local left, right = d.l - l * k, (UIParent:GetWidth() or 0) - d.r - r * k
+    local now
+    if r > 0 and T.Swings(right, left - r * k, was == "right") then now = "right"
+    elseif l > 0 and T.Swings(left, right - l * k, was == "left") then now = "left" end
+    if now == was then return false end
+    if UF.Fight() then T.pending = true return false end
+    f.swing = now
+    UF.DressAreas(f.areas, f.draw, f:GetWidth(), f:GetHeight(), now)
+    draw(f)
+    return true
 end
 -- A frame's drawing and areas as chosen, and its own size. scale: what it or what it stands on has. -> width, height
 function UF.Fit(f, scale)
@@ -693,7 +715,7 @@ function UF.Fit(f, scale)
     local w, h = UF.Extent(f.draw)
     f:SetSize(w, h)
     f.casts = C.Spec(f.kind).cast
-    UF.DressAreas(f.areas, f.draw, w, h)
+    UF.DressAreas(f.areas, f.draw, w, h, f.swing)
     return w, h
 end
 -- (26.53.211) Once for each place kept from before: still where it was at first? Then you hadn't put it there, and it goes where that is now.
@@ -807,7 +829,8 @@ function UF.Room(f)
 end
 function UF.Tie(unit)
     local kind = C.KindOf(unit)
-    return { key = unit, group = #C.Kind(kind).units > 1 and kind or nil, twin = unit == "player" and "target" or unit == "target" and "player" or nil, name = (UF.Label(unit):gsub("^Your ", "your ")):gsub("^You$", "your frame"), room = UF.Room,
+    return { key = unit, group = #C.Kind(kind).units > 1 and kind or nil, twin = unit == "player" and "target" or unit == "target" and "player" or nil, name = (UF.Label(unit):gsub("^Your ", "your ")):gsub("^You$", "your frame"),
+        room = UF.Room, swing = unit ~= "raid" and UF.Swing or nil,
         stands = function() if unit == "raid" then return UF.Enabled() and stand(unit) end return UF.Stands(unit) end,
         placed = function() local s = savedFor(unit) return s ~= nil and s.point ~= nil end }
 end

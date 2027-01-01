@@ -65,8 +65,7 @@ ns:On("QUEST_ACCEPTED", function(a, b)
     local id = tonumber(b) or tonumber(a)   -- (questLogIndex, questID) on older clients, (questID) on newer
     if not id then return end
     local title = C_QuestLog and C_QuestLog.GetTitleForQuestID and ns.api.Safe(C_QuestLog.GetTitleForQuestID(id)) or nil
-    -- (What happens in it is kept: StartedLog.lua.)
-    if SQ.Took(id, (ns.startsNow.Kind(id, title))) then ns.startedLog.Start(id, title) end
+    SQ.Took(id, (ns.startsNow.Kind(id, title)))
 end)
 -- It left your log. dropped: not handed in; a failed one is to be taken again now, however long ago it failed.
 function SQ.Gone(id, dropped, now)

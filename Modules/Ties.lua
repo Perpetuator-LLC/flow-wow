@@ -12,6 +12,9 @@
 -- The distance goes by the room a piece takes at its fullest: every row of buffs and debuffs it may show, its cast bar (opts.tie.room). So
 -- nothing overlaps as they come, and nothing moves while you play. More or bigger icons chosen: what hangs there makes room by itself.
 --
+-- (26.53.232) What hangs at a side goes to the other when the screen ends there and there's room at that one, and comes back with the room:
+-- T.swung, never saved. Your choice is the side you put it at. Nothing changes sides in a fight.
+--
 -- No piece is anchored to another: the game would lock Flow Buffs in a fight as soon as a unit frame hung from it. Flow works the places out
 -- and hangs each from the screen. A secure one waits for the end of a fight.
 --
@@ -21,6 +24,7 @@
 --   whole = true         the room is the piece: others line up with its edges, not with the frame's (Flow Buffs' frame is one row)
 --   stands = fn()        is it there at all (switched on; not: is that unit there now)
 --   placed = fn()        have you put it somewhere yourself
+--   swing = fn(f, box)   what stands at a side of the frame itself goes to the other one when there's no room (T.Swings). -> did that change
 --   first = fn()         may it have its first tie now (nil: yes)
 --   group = "party"      several of a kind: for lining up they count as their outer edges and the nearest of them
 --   twin = key           one it may always line up with, however far (your frame and your target's)
@@ -37,6 +41,9 @@ local T = {}
 ns.ties = T
 
 T.pieces = {}            -- key -> its move handle
+T.swung = {}             -- key -> true: at the other side for now
+T.SLACK = 12             -- so much room has to be there before one comes back (or it would flicker at the edge)
+T.OTHER = { left = "right", right = "left" }
 T.FREE = "Free"           -- what the handle says while it would hang from nothing
 T.SIDES = { bottom = "under", top = "over", left = "left of", right = "right of" }
 -- Locked from the start.
@@ -62,12 +69,12 @@ ns:PerCharacter("screen.tieSpots")
 ns:Register("testAside", "pieces locked together", {
     take = function()
         local d = ns.db and ns.db.screen or {}
-        local that = { d, d.ties, d.tieSpots, T.pieces, T.testing }
-        d.ties, d.tieSpots, T.pieces, T.testing = nil, nil, {}, true
+        local that = { d, d.ties, d.tieSpots, T.pieces, T.testing, T.swung }
+        d.ties, d.tieSpots, T.pieces, T.testing, T.swung = nil, nil, {}, true, {}
         return that
     end,
     back = function(that)
-        that[1].ties, that[1].tieSpots, T.pieces, T.testing = that[2], that[3], that[4], that[5]
+        that[1].ties, that[1].tieSpots, T.pieces, T.testing, T.swung = that[2], that[3], that[4], that[5], that[6]
         if T.owed and not T.testing then T.owed = nil; T.Later() end
     end,
 })
@@ -120,6 +127,9 @@ function T.Hang(P, C, tie, L)
     if at == "t" then dy = P.t - C.t elseif at == "b" then dy = P.b - C.b else dy = (P.b + P.t - C.b - C.t) / 2 end
     return dx, dy + off
 end
+-- Does what belongs at one side go to the other? own, other: what's left between it and the edge of the screen there (less than nothing:
+-- it would be over it). swung: it's there now.
+function T.Swings(own, other, swung) return own < (swung and T.SLACK or 0) and other >= 0 end
 -- How C is lined up with P, at that side: the nearest of their edges and middles, and what it's off by. -> at, off (nil: level)
 function T.Align(P, C, side)
     local list
@@ -199,8 +209,11 @@ function T.Kids()
             table.insert(kids[tie.to], { key = key, tie = tie })
         end
     end
+    for _, list in pairs(kids) do table.sort(list, function(a, b) return a.key < b.key end) end      -- (the same order every time)
     return kids
 end
+-- The side it's at now.
+function T.SideNow(key, tie) return T.swung[key] and T.OTHER[tie.side] or tie.side end
 -- All that hangs from it, whatever hangs nearer first.
 function T.Under(key, kids, out)
     kids, out = kids or T.Kids(), out or {}
@@ -228,7 +241,7 @@ function T.Way(frame, shape)
         if upright then return tie.side == "bottom" and "down" or "up" end
         return tie.at == "b" and "up" or tie.at == "t" and "down" or nil
     end
-    if not upright then return tie.side end
+    if not upright then return T.SideNow(key, tie) end
     return tie.at == "l" and "right" or tie.at == "r" and "left" or nil
 end
 
@@ -275,8 +288,49 @@ local function keep(key, point)
 end
 -- What hangs from one piece (live: you're dragging it), each from the one before. boxes: what's known so far. One that stays level with
 -- another that goes along waits for that one's place; if that never comes, it goes without.
+local function refit(h) if h.target.FlowRefit then pcall(h.target.FlowRefit) end end
+-- What stands at a side of the piece itself, now that its place is known.
+local function areas(h, d)
+    local o = h.opts.tie
+    if o.swing and o.swing(h.target, d) then
+        local now = T.Box(h)
+        if now then d.rl, d.rr, d.rt, d.rb = now.rl, now.rr, now.rt, now.rb end
+    end
+end
+-- One that hangs at a side: does it go to the other (T.Swings)? There it stands outside of what hangs there already. d: its box, where it
+-- was. -> how far it goes
+local function swing(kid, P, d, boxes, kids)
+    local key, tie = kid.key, kid.tie
+    local dx, dy = T.Hang(P, d, tie)
+    local wide, other = UIParent:GetWidth() or 0, T.OTHER[tie.side]
+    local function left(side, x) if side == "right" then return wide - (d.r + d.rr + x) end return d.l - d.rl + x end
+    local there = { side = other, at = tie.at, off = tie.off, gap = tie.gap, more = tie.more }
+    local function at()
+        local x = T.Hang(P, d, there)
+        for _, sib in ipairs(kids[tie.to]) do
+            local b = sib ~= kid and boxes[sib.key]
+            if b and T.SideNow(sib.key, sib.tie) == other and d.b - d.rb + dy < b.t + b.rt and b.b - b.rb < d.t + d.rt + dy then
+                if other == "right" then x = math.max(x, b.r + b.rr + ns.guides.TOUCH - (d.l - d.rl)) else x = math.min(x, b.l - b.rl - ns.guides.TOUCH - (d.r + d.rr)) end
+            end
+        end
+        return x
+    end
+    local was = T.swung[key] or false
+    local now = T.Swings(left(tie.side, dx), left(other, at()), was)
+    if now ~= was and T.Fight() then T.pending, now = true, was end
+    if now ~= was then
+        T.swung[key] = now or nil
+        refit(T.pieces[key])                       -- (a row that grows away from what it hangs from)
+        local fresh = T.Box(T.pieces[key])
+        for k, v in pairs(fresh or {}) do d[k] = v end
+        dx, dy = T.Hang(P, d, tie)
+    end
+    if now then dx = at() end
+    return dx, dy
+end
 local function hang(key, boxes, kids, live)
-    local goes, list, n, waited = { [key] = true }, {}, 1, 0
+    local goes, list, n, waited, late = { [key] = true }, {}, 1, 0, {}
+    areas(T.pieces[key], boxes[key])
     for _, other in ipairs(T.Under(key, kids)) do goes[other] = true end
     local function add(of) for _, kid in ipairs(kids[of] or {}) do list[#list + 1] = kid end end
     add(key)
@@ -284,16 +338,23 @@ local function hang(key, boxes, kids, live)
         local kid = list[n]
         local level = T.Level(kid.tie)
         if not goes[level] then level = nil end
+        local side = T.OTHER[kid.tie.side] ~= nil
         if level and not boxes[level] and waited <= #list - n then
             waited, list[#list + 1] = waited + 1, kid
+        elseif side and T.swung[kid.key] and not late[kid] then
+            late[kid], list[#list + 1] = true, kid                    -- (what belongs there has its place first)
         else
             waited = 0
-            local h = T.pieces[kid.key]
-            if not live and h.target.FlowRefit then pcall(h.target.FlowRefit) end
+            local h, P = T.pieces[kid.key], boxes[kid.tie.to]
+            if not live then refit(h) end
             local d = T.Box(h)
             if d then
+                local dx, dy
+                if side then dx, dy = swing(kid, P, d, boxes, kids) else dx, dy = T.Hang(P, d, kid.tie, level and boxes[level]) end
                 d.fromX, d.fromY, d.tied = d.x, d.y, true
-                boxes[kid.key] = T.Shift(d, T.Hang(boxes[kid.tie.to], d, kid.tie, level and boxes[level]))
+                d.free = side or P.free                               -- (it finds its own room, left and right)
+                boxes[kid.key] = T.Shift(d, dx, dy)
+                if not side then areas(h, d) end
                 add(kid.key)
             end
         end
@@ -373,7 +434,7 @@ function T.Grab(h)
     T.driver = T.driver or CreateFrame("Frame")
     local kids = T.Kids()
     h.kids = nil
-    if not kids[h.opts.tie.key] then return end
+    if not (kids[h.opts.tie.key] or h.opts.tie.swing) then return end
     h.kids = kids
     ns.perf.SetOnUpdate(T.driver, function() T.Follow(h) end)
     local boxes = { [h.opts.tie.key] = T.Box(h) }
@@ -382,7 +443,8 @@ function T.Grab(h)
     local me = boxes[h.opts.tie.key]
     local l, r, b, t = 0, 0, 0, 0
     for _, d in pairs(boxes) do
-        if d ~= me then l, r, b, t = math.max(l, me.l - d.l), math.max(r, d.r - me.r), math.max(b, me.b - d.b), math.max(t, d.t - me.t) end
+        if d ~= me and not d.free then l, r = math.max(l, me.l - d.l), math.max(r, d.r - me.r) end
+        if d ~= me then b, t = math.max(b, me.b - d.b), math.max(t, d.t - me.t) end
     end
     local k = (UIParent:GetEffectiveScale() or 1) / (f:GetEffectiveScale() or 1)
     f:SetClampRectInsets(-l * k, r * k, t * k, -b * k)
@@ -450,6 +512,7 @@ function T.Dropped(h, s)
     local to, side = T.Would(h.target, s)
     local all = saved(true)
     if not all then return nil end
+    T.swung[key] = nil                             -- (where you let it go is where it belongs)
     local P, C = to and T.Box(T.pieces[to]), T.Box(h)
     if P and C then
         local at, off = T.Align(P, C, side)
@@ -490,7 +553,8 @@ function T.Tip(h)
     local key = h.opts.tie.key
     local tie, n = T.Held(key), #T.Under(key)
     local out = {}
-    if tie then out[1] = "Locked " .. T.Words(tie.to, tie.side) .. ": drag it away to free it." end
+    if tie then out[1] = "Locked " .. T.Words(tie.to, T.SideNow(key, tie)) .. ": drag it away to free it." end
+    if tie and T.swung[key] then out[2] = "No room at its own side here: it goes back when there is." end
     if n > 0 then out[#out + 1] = n == 1 and "One more moves with it." or n .. " more move with it." end
     return out
 end
@@ -498,7 +562,7 @@ function T.Lines()
     local out, all = {}, saved() or {}
     for key in pairs(T.pieces) do
         local tie = T.Of(key)
-        if tie then out[#out + 1] = key .. " " .. tie.side .. " of " .. tie.to .. (tie.off and " off by " .. tie.off or "") .. (tie.gap and " gap " .. tie.gap or tie.more and " gap +" .. tie.more or "") .. (T.Level(tie) and " level with " .. tie.level or "") .. (all[key] and " (yours)" or "") .. (T.Stands(tie.to) and "" or " (not there)")
+        if tie then out[#out + 1] = key .. " " .. tie.side .. " of " .. tie.to .. (tie.off and " off by " .. tie.off or "") .. (tie.gap and " gap " .. tie.gap or tie.more and " gap +" .. tie.more or "") .. (T.Level(tie) and " level with " .. tie.level or "") .. (T.swung[key] and T.OTHER[tie.side] and " (at the other side: no room)" or "") .. (all[key] and " (yours)" or "") .. (T.Stands(tie.to) and "" or " (not there)")
         elseif all[key] == false then out[#out + 1] = key .. " freed" end
     end
     table.sort(out)

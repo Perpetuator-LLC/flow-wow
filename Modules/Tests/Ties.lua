@@ -253,6 +253,7 @@ ns:Register("test", "ties: the party's pets are one group: level with their own 
         for i = 1, 4 do level(i, "back to its default place") end
         -- Ties of yours from before stay.
         ns.db.screen.ties = { partypet3 = { to = "party3", side = "left", at = "c" } }
+        ns.db.screen.unitFramePlaces = { party1 = { point = { "CENTER", "CENTER", -60, 220 } } }     -- (room at both sides)
         UF.Apply()
         t:ok(at(f.partypet3).r < at(f.party3).l and at(f.partypet2).l > at(f.party2).r, "one you had locked at the other side: still there")
         level(4, "and the next one"); t:near(at(f.partypet4).l, at(f.partypet3).l, 0.3, "under that one")
@@ -365,6 +366,7 @@ ns:Register("test", "ties: locked from the start: the party, its pets, the bosse
         for i = 2, 5 do t:near(f["boss" .. i]:GetLeft(), f.boss1:GetLeft(), 0.2, "boss " .. i .. " in line") end
         t:ok(f.targettarget:GetLeft() > f.target:GetRight() and f.focustarget:GetLeft() > f.focus:GetRight() and f.pet:GetLeft() > f.player:GetRight(), "beside them")
         t:near(select(2, f.partypet3:GetCenter()), select(2, f.party3:GetCenter()), 0.5, "each pet by its own")
+        t:eq(next(T.swung), nil, "and there's room for each at its own side")
         ns.db.screen.unitFramePlaces = { party1 = { point = { "CENTER", "CENTER", 40, 90 } }, party3 = { point = { "CENTER", "CENTER", -200, -50 } } }
         UF.Apply()
         t:near(f.party2:GetLeft(), f.party1:GetLeft(), 0.2, "the first of the party moved: the second goes along")
@@ -541,4 +543,109 @@ ns:Register("test", "ties: Flow Buffs and Flow Cooldowns take the room of all th
     t:ok(u2 + d2 > u + d and u3 + d3 > u2 + d2, "more buffs, or debuffs too: more room")
     local l, r, up, down = CD.Room()
     t:near(l + r + up + down, (CD.MAX_FACES - 1) * (CD.SIZE + CD.GAP), 0.1, "a full row of cooldowns")
+end)
+
+-- No room at its side (26.53.232).
+ns:Register("test", "ties: what hangs at a side goes to the other at the edge of the screen, and comes back with the room (26.53.232)", function(t)
+    t:ok(T.Swings(-1, 5, false) and not T.Swings(1, 5, false), "over the edge, and room at the other: it goes")
+    t:ok(not T.Swings(-1, -1, false) and not T.Swings(-1, -1, true), "room at neither: where you put it")
+    t:ok(T.Swings(T.SLACK - 1, 5, true) and not T.Swings(T.SLACK, 5, true), "it comes back with a little to spare")
+    editing(function(piece)
+        local W = UIParent:GetWidth()
+        local a, ha = piece("first", 200, 40, 800, 500)
+        local b = piece("pet", 90, 20, 900, 200)
+        local c = piece("list", 120, 60, 300, 200)
+        local d = piece("under", 90, 20, 300, 100)
+        ns.db.screen.ties = { pet = { to = "first", side = "right", at = "c" }, list = { to = "first", side = "left", at = "b" }, under = { to = "pet", side = "bottom", at = "l" } }
+        local kept = ns.db.screen.ties.pet
+        T.Apply()
+        t:ok(b:GetLeft() > a:GetRight() and c:GetRight() < a:GetLeft(), "room for both: each at its own side")
+        local function hold(x)        -- (in your hand, there)
+            a:ClearAllPoints()
+            a:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x, 500)
+            T.Follow(ha)
+        end
+        ha:BeginDrag()
+        hold(W - 200)
+        t:near(b:GetLeft() - a:GetRight(), G.TOUCH, 0.2, "100 left at the right: still there")
+        hold(W - 180)
+        t:ok(b:GetRight() < a:GetLeft(), "80 left: at the other side, while you drag")
+        t:near(c:GetLeft() - b:GetRight(), G.TOUCH, 0.2, "outside of what belongs there")
+        t:near(c:GetRight(), a:GetLeft() - G.TOUCH, 0.2, "which stays right beside it")
+        t:near(d:GetTop(), b:GetBottom() - G.TOUCH, 0.2, "and what hangs from it goes along")
+        hold(W - 195)
+        t:ok(b:GetRight() < a:GetLeft(), "a hair more room than it takes: not yet (no flicker)")
+        hold(W - 220)
+        t:ok(b:GetLeft() > a:GetRight(), "and with the room it's back")
+        hold(W - 110)
+        ha:Finish()
+        t:ok(b:GetRight() < a:GetLeft() and T.swung.pet, "let go at the edge: at the other side")
+        t:ok(ns.db.screen.ties.pet == kept and kept.side == "right", "what's saved is the side you chose")
+        t:ok(table.concat(T.Tip(T.pieces.pet), " "):find("left of the first", 1, true), "its tip says where it is now")
+        -- At the left edge the list goes over, outside the pet.
+        drag(ha, 110, 500)
+        t:ok(b:GetLeft() > a:GetRight() and c:GetLeft() > b:GetRight(), "the left edge: the list goes to the right, outside the pet")
+        t:ok(T.swung.list and not T.swung.pet, "only the list")
+        -- Not in a fight.
+        with(T, "Fight", function() return true end, function()
+            a:ClearAllPoints(); a:SetPoint("CENTER", UIParent, "BOTTOMLEFT", 800, 500)
+            T.Apply()
+            t:ok(T.swung.list and T.pending, "a fight: it stays at that side, and waits")
+        end)
+        T.Apply()
+        t:ok(not T.swung.list and c:GetRight() < a:GetLeft(), "after it: back at its own")
+        -- No room anywhere: as you put it.
+        a:SetWidth(W - 20)
+        drag(ha, W / 2, 500)
+        t:ok(not T.swung.pet and not T.swung.list, "no room at either side: each at its own")
+    end)
+end)
+
+ns:Register("test", "ties: a frame's own icons at a side go to the other at the edge of the screen, outside those that belong there (26.53.232)", function(t)
+    frames(function(w)
+        local f = w.frames.target
+        C.Set("target", "debuffs", "right"); C.Set("target", "debuffSize", 30); C.Set("target", "debuffCount", 4)
+        C.Set("target", "buffs", "left"); C.Set("target", "buffSize", 20); C.Set("target", "buffCount", 4)
+        ns.db.screen.ties = { targettarget = false }
+        local function to(x)
+            ns.db.screen.unitFramePlaces = { target = { point = { "CENTER", "BOTTOMLEFT", x, 500 } } }
+            UF.Apply()
+            return f.areas[1].plan, f.areas[2].plan
+        end
+        local W = UIParent:GetWidth()
+        local debuffs, buffs = to(W / 2)
+        t:ok(debuffs.where == "right" and buffs.where == "left" and not f.swing, "room: as you chose")
+        local own = buffs.x
+        debuffs, buffs = to(W - f:GetWidth() / 2 - 10)
+        t:ok(debuffs.where == "left" and buffs.where == "left" and f.swing == "right", "at the right edge: the debuffs at the left too")
+        t:eq(buffs.x, own, "the buffs stay where they were")
+        t:ok(debuffs.x <= buffs.x - buffs.deep, "and the debuffs are outside of them: " .. debuffs.x .. ", " .. buffs.x)
+        t:eq(C.Get("target", "debuffs"), "right", "what you chose is as it was")
+        t:near((UF.Room(f)), -debuffs.x + debuffs.deep, 0.1, "what's locked to it gives them room there")
+        w.fight = true
+        with(T, "Fight", function() return true end, function()
+            f:ClearAllPoints(); f:SetPoint("CENTER", UIParent, "BOTTOMLEFT", W / 2, 500)
+            T.Apply()
+        end)
+        t:ok(f.swing == "right" and T.pending, "nothing changes in a fight")
+        w.fight = false
+        debuffs = to(W / 2)
+        t:ok(debuffs.where == "right" and not f.swing, "room again: back")
+        debuffs, buffs = to(f:GetWidth() / 2 + 10)
+        t:ok(buffs.where == "right" and debuffs.where == "right" and buffs.x >= debuffs.x + debuffs.deep, "at the left edge the buffs go over, outside the debuffs")
+    end)
+end)
+
+ns:Register("test", "ties: the party's pets swap sides with the party at the edge, each still level with its own (26.53.232)", function(t)
+    frames(function(w)
+        local f = w.frames
+        C.Set("party", "debuffs", "top")
+        ns.db.screen.unitFramePlaces = { party1 = { point = { "CENTER", "BOTTOMRIGHT", -90, 700 } } }
+        UF.Apply()
+        for i = 1, 4 do
+            t:ok(at(f["partypet" .. i]).r < at(f["party" .. i]).l, "pet " .. i .. " at the left")
+            t:near(at(f["partypet" .. i]).y, at(f["party" .. i]).y, 0.3, "level with its own")
+        end
+        t:eq(ns.db.screen.ties, nil, "nothing saved for it")
+    end, { partypet = true })
 end)

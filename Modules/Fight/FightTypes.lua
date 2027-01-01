@@ -45,9 +45,6 @@ function F:Info()
         bossFrame = UnitExists("boss1"),
         attackers = math.max(hitYou, fighting),
         onYou = math.max(hitYou, onYou),
-        -- (26.53.232) Those on the one a quest has you protect: none of them is on you, and what hits several is right for them
-        -- all the same (StartedLog.lua). Apart from `attackers`: nobody needs saving from them but the other.
-        around = ns.startedLog.Around(),
         inGroup = IsInGroup and IsInGroup() or (GetNumPartyMembers and GetNumPartyMembers() > 0),
         inInstance = select(2, ns.inside.Where()) ~= "none",
     }
@@ -95,7 +92,7 @@ ns:Register("fightType", "boss", {
 
 ns:Register("fightType", "aoe", {
     order = 20, label = "Several enemies",
-    match = function(i) return i.attackers + (i.around or 0) >= 3 end,
+    match = function(i) return i.attackers >= 3 end,
 })
 
 ns:Register("fightType", "elite", {
