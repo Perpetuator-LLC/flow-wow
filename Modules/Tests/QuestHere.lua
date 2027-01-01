@@ -60,10 +60,10 @@ local function window(t, fn, zone, rows)
         with(db, "folded", db.folded, function() with(QR, "Rows", function() return at.rows end, function()
         with(GR, "Here", function()
             return { cont = 0, zone = type(at.zone) == "number" and "z:" .. at.zone or (at.zone and "d:" .. at.zone) or nil }
-        end, function() with(ZQ, "NameOf", LOOK.nameOf, function() with(QH, "OPENS_HERE", true, function()
+        end, function() with(GR, "Main", function() return {} end, function() with(ZQ, "NameOf", LOOK.nameOf, function() with(QH, "OPENS_HERE", true, function()
             db.folded = nil
             t:runs("ran", function() fn(QR:Show(), at) end)
-        end) end) end) end) end)
+        end) end) end) end) end) end)
         ns.menu:Close()
     end)(t)
 end
@@ -111,10 +111,12 @@ ns:Register("test", "quest log here: which zones a quest counts for", function(t
     t:eq(QH.DropWords(0), "Worth dropping: none", "none to drop")
 end)
 
-ns:Register("test", "click: Flow Quest Log opens on the zone you're in; This zone and the link show all, and the Zone header is the same filter", function(t)
+ns:Register("test", "click: Flow Quest Log opens on every zone, yours first; This zone and the link show all, and the Zone header is the same filter", function(t)
     local QR, QH = ns.questReview, ns.questHere
     window(t, function(f, at)
-        t:ok(f.here:GetChecked() and ids(f.shown) == "1 2 3", "opened: ticked, the zone's three: " .. ids(f.shown))
+        t:ok(not f.here:GetChecked() and #f.shown == 8, "opened: every zone (26.53.150)")
+        click(t, f.here, "This zone")
+        t:ok(f.here:GetChecked() and ids(f.shown) == "1 2 3", "ticked: the zone's three: " .. ids(f.shown))
         t:eq(f.here.label:GetText(), "This zone (Arathi Highlands)", "its words")
         t:eq(f.elsewhere.text:GetText(), "3 here, 5 elsewhere: show all", "what's elsewhere is said")
         t:ok(plain(f.sum:GetText()):find("^8 quests: ") ~= nil, "over the count of them all: " .. tostring(f.sum:GetText()))
@@ -170,7 +172,7 @@ ns:Register("test", "click: Flow Quest Log opens on the zone you're in; This zon
         t:ok(QH.Lines()[1]:find("This zone on (Arathi Highlands, 3 here, 5 elsewhere)", 1, true) ~= nil and QH.Lines()[1]:find("they hide 2 of 3", 1, true) ~= nil, QH.Lines()[1])
         QR.PickFilter("log", "zone", STV); QR.Paint()
         QR:Show()
-        t:ok(QR.hereOn and QR.AllOn(QR.filters.log.zone), "opened again: the zone you're in")
+        t:ok(not QR.hereOn and QR.AllOn(QR.filters.log.zone), "opened again: every zone")
     end)
 end)
 
@@ -178,6 +180,7 @@ ns:Register("test", "click: Worth dropping shows the quests to drop from every z
     local QR, QH = ns.questReview, ns.questHere
     window(t, function(f, at)
         t:eq(f.drops.label:GetText(), "Worth dropping (2)", "the count is on it")
+        QH.SetHere(true)
         click(t, f.drops, "a click ticks it")
         t:ok(f.drops:GetChecked() and ids(f.shown) == "6 7", "those of every zone: " .. ids(f.shown))
         t:ok(f.sum:GetText():find("2 of your 8 quests", 1, true) ~= nil and not f.here:GetChecked(), "said, and This zone is off")
@@ -229,7 +232,7 @@ ns:Register("test", "click: Worth dropping shows the quests to drop from every z
         QH.ShowDrop()
         t:eq(ids(f.shown), "6 7", "asked for from elsewhere")
         QR:Show()
-        t:ok(not QR.dropOn and QR.hereOn and QR.AllOn(QR.filters.log.word), "opened again: off")
+        t:ok(not QR.dropOn and QR.AllOn(QR.filters.log.word), "opened again: off")
     end)
 end)
 
@@ -247,14 +250,14 @@ ns:Register("test", "click: a link to certain quests shows them, in this zone or
         t:eq(#f.shown, 8, "every one")
         -- A step's link.
         QR.Select(1)
-        t:ok(QR.hereOn and ids(f.shown) == "1 2 3", "a quest of this zone: the tick stays")
+        t:ok(#f.shown == 8, "a step's link: with every zone")
         QR.Select(4)
         t:ok(not QR.hereOn and #f.shown == 8, "one of another zone: with every zone")
         local lit
         for _, b in ipairs(f.rows) do if b:IsShown() and b.row and b.row.id == 4 then lit = b.flowPicked:IsShown() end end
         t:ok(lit, "in view and lit")
         QR:Show()
-        t:ok(QR.hereOn and ids(f.shown) == "1 2 3", "opened yourself: this zone again")
+        t:eq(#f.shown, 8, "opened yourself: all of them")
         QH.ShowAll()
         t:eq(#f.shown, 8, "Focus' \"What's parked\": every zone")
     end)
@@ -303,7 +306,7 @@ ns:Register("test", "quest log here: the ticks, the lines under them and the hea
     window(t, function(f)
         if not f.here:GetBottom() then return end   -- (not laid out)
         t:ok(f.here:GetTop() <= f.tabs.log:GetBottom() and f.drops:GetTop() <= f.dungeons:GetBottom(), "under the tabs")
-        t:ok(f.here.label:GetRight() <= f.drops:GetLeft(), "side by side")
+        t:ok(f.here.label:GetRight() <= f.byZone:GetLeft() and f.byZone.label:GetRight() <= f.drops:GetLeft(), "side by side")
         t:ok(f.drops.label:GetRight() <= f:GetRight(), "inside the window")
         t:ok(f.sum:GetTop() <= f.here:GetBottom(), "the count under them")
         t:ok(f.sum:GetTop() - f.sum:GetStringHeight() >= f.elsewhere:GetTop() - 1, "one line, clear of the link")

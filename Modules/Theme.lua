@@ -114,6 +114,10 @@ ns.theme.SKINS = {
 ns.theme.skin = "classic"
 ns.theme.BAR = { 0.11, 0.09, 0.06, 0.92 }   -- the current skin's bar (classic values; UseSkin rewrites)
 
+-- A list in blocks (Flow Quest Log's zones): one shade, then the other, over the panel's ground. And the line that holds blocks together.
+ns.theme.BANDS = { { 0, 0, 0, 0.28 }, { 1, 1, 1, 0.055 } }
+ns.theme.BRACKET = { 0.62, 0.56, 0.42, 0.85 }
+
 -- Weak registries so UseSkin can repaint what is already on screen, the
 -- way UsePalette recolours live references.
 ns.theme._bars = setmetatable({}, { __mode = "k" })

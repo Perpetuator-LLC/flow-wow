@@ -179,8 +179,8 @@ ns:Register("test", "click: Text on a quest's row opens its text, follows the ro
         local f = QR:Show()
         t:ok(not QT.IsOpen(), "Flow Quest Log opens without it until you ask")
         f.list = { { id = 987001, title = "First", word = "now", why = "on your route", level = 30, inLog = true },
-                   { id = 987002, title = "Second", word = "later", why = "far off", level = 31, inLog = true },
-                   { id = 987003, title = "Third", word = "later", why = "to pick up", level = 32 } }
+                   { id = 987002, title = "Second", word = "now", why = "far off", level = 31, inLog = true },
+                   { id = 987003, title = "Third", word = "now", why = "to pick up", level = 32 } }
         QR.offset = 0
         QR.Paint()
         local one, two, three = f.rows[1], f.rows[2], f.rows[3]

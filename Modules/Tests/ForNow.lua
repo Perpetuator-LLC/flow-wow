@@ -1,5 +1,5 @@
 -- Self-tests: quests dropped for now (Quests/ForNow.lua, ForNowWindow.lua), Flow Quest Log by what you're working on
--- (QuestGroups.lua, GR.Focus), and what's left alone at the edge of a zone you haven't ticked.
+-- (QuestGroups.lua), and what's left alone at the edge of a zone you haven't ticked.
 -- What you dropped yourself is put aside by the testAside "for now saved".
 local _, ns = ...
 
@@ -288,44 +288,27 @@ end)
 -------------------------------------------------------------------------------
 -- Flow Quest Log by what you're working on
 -------------------------------------------------------------------------------
-ns:Register("test", "quest groups: the zone being finished, what's ready, and the rest folded (26.53.150)", function(t)
-    local GR = ns.questGroups
-    local o = { key = "z:" .. STV, name = "Stranglethorn Vale", finishing = true, away = { { id = 900107, title = "Test Away", away = true, why = "back at level 46" } } }
-    local groups = GR.Focus(log(), o)
-    local keys = {}
-    for _, g in ipairs(groups) do keys[#keys + 1] = g.key .. "=" .. g.n end
-    t:eq(table.concat(keys, " "), "z:" .. STV .. "=1 g:hand=1 g:later=4 g:away=1", "the zone, hand in, Later, Dropped for now")
-    t:ok(GR.Title(groups[1]):find("being finished", 1, true) ~= nil, "the first says it's being finished")
-    t:eq(GR.Title(groups[3]), "Later: 4", "Later says how many, and no more")
-    local lines = GR.Lines(groups, {})
-    t:eq(#lines, 6, "four headings and two quests: Later and the dropped ones start folded")
-    local folds = {}
-    GR.SetFolded(groups[3], folds, false)
-    t:eq(#GR.Lines(groups, folds), 10, "Later opened")
-    t:eq(GR.Reason(groups[3].rows[1]):find("^" .. tostring(groups[3].rows[1].place.name)), 1, "a quest there says its zone first")
-    t:eq(#GR.Lines(GR.Focus(log(), { key = o.key, name = o.name, open = true }), {}), 9, "looking for something: all open, nothing dropped listed")
-end)
 ns:Register("test", "click: Flow Quest Log's Drop for now, and a dropped quest's menu", ns.tests.QuestLogAside(function(t)
     if InCombatLockdown() then return end
     stand({}, function(FN)
         local QR, GR, W = ns.questReview, ns.questGroups, ns.forNowWindow
         FN.Store().list[900107] = { id = 900107, title = "Test Away", till = 46, zones = { STV }, at = 43, giver = "Test Giver" }
-        standIns({ { QR, "sortBy", { log = "focus", zones = "what" } }, { ns.db.questReview, "folded", {} }, { ns.questHere, "OPENS_HERE", true },
-            { GR, "Main", function() return { key = "z:" .. STV, name = "Stranglethorn Vale", here = true } end } }, function()
+        standIns({ { QR, "sortBy", { log = "place", zones = "what" } }, { GR, "Here", function() return { cont = 0, zone = "z:" .. STV } end }, { ns.db.questReview, "folded", {} }, { ns.questHere, "OPENS_HERE", true },
+            { GR, "Main", function() return { key = "z:" .. STV } end } }, function()
             local f = QR:Show()
             f.list, f.waitN = log(), FN.Fresh(log())
             QR.Paint()
             t:ok(not QR.hereOn, "it opens on everything, its zone first")
-            t:eq(#f.lines, 6, "six lines, where there were four zones")
+            t:eq(#f.lines, 7, "the continent, two zones with a quest each, Later and Dropped for now")
             t:eq(#f.shown, 6, "the dropped one isn't counted among yours")
             t:eq(f.wait:GetText(), "Drop for now (3)", "the button says how many can wait")
             t:runs("the button", f.wait:GetScript("OnClick"), f.wait)
             t:ok(W._Frame() and W._Frame():IsShown(), "Flow Drop for Now opens")
             if W._Frame() then W._Frame():Hide() end
-            local last = f.rows[6]
+            local last = f.rows[7]
             t:ok(last.group and last.group.key == GR.AWAY, "Dropped for now is the last heading")
             t:runs("a click opens it", last:GetScript("OnClick"), last, "LeftButton")
-            local r = f.rows[7] and f.rows[7].row
+            local r = f.rows[8] and f.rows[8].row
             t:ok(r and r.away and r.why == "back at level 46", "the quest, and what it waits for")
             local function item(list, text) for _, it in ipairs(list) do if it.text == text then return it end end end
             local items = r and QR.RowItems(r) or {}

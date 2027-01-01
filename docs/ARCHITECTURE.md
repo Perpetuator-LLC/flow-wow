@@ -2023,7 +2023,7 @@ names a custom route in force: `F.SetAside` (Focus.lua) hands `QR.Facts` every s
 route's cut (`F.all`), so those quests keep their place and reason (`aside`); a quest with no step at all reads
 "Flow can't place it". `QR:Show(only, view, words)` takes the summary line for a subset.
 `Modules/Quests/QuestGroups.lua` (`ns.questGroups`, 26.52.37) groups Your quests by where each is done next (`QR.sortBy.log`
-"place", the default until 26.53.150; the Quest header's other sorts give the flat list). `QR.Facts` notes every step of a quest with its
+"place", the default, the tick By zone; the Quest header's other sorts give a flat list). `QR.Facts` notes every step of a quest with its
 map, continent and number on the route (`stepList`); the deciding is pure: `GR.Steps` puts the next one first (an
 unfinished quest's hand-in last, though Goals.lua lists it first), `GR.Place` says where that is (a dungeon by name with
 its entrance's zone, a finished quest where it's handed in, else `unknown`: never where it was taken), `GR.Build` makes
@@ -2036,10 +2036,12 @@ own. `QR.Select` opens the headings its quest is under (`GR.Reveal`).
 the headings) or flat. In Your quests a row's word is `QR.What`, `GR.KindOf`'s kinds as the headings count them ("Hand
 in"), and `GR.TotalWords` says the line at the top from the same counts; `row.word` stays `QR.Verdict`'s (Tidy, the Zones
 view). `GR.Reason` is the reason less what the headings say; the details keep it whole.
-(26.53.150) The default sort is "focus" (`GR.Focus`, pure; kept in `ns.db.questReview.sort`): the zone being finished (`GR.Main`: `FZ.now`, else where
-you are), "Also on your route", "Ready to hand in", "Later" and "Dropped for now" (`FN.Rows()`, rows with `away`, in `f.lines` but never in
-`f.shown` or a count). A group with `shut` starts folded and keeps "opened" (`folds["+" .. key]`): ask `GR.Folded`, never `folds[key]`. Any filter or
-tick opens them all and leaves the dropped ones out. This zone isn't ticked over it (`QH.Viewed`); the Zones view still starts with it.
+(26.53.152) `GR.Working` (pure) says which quests you're working on: to hand in, to do now, or to do in the zone the list is about (`GR.Main`: `FZ.now`, else where
+you are). By zone they're `GR.Tree` (`GR.Build`, the zone being finished first), in any other order `GR.Flat`; either way "Later" holds the rest (by zone: with
+zones of its own, keys `l:` and the zone's) and "Dropped for now" stands last (`FN.Rows()`, rows with `away`, in `f.lines` but never in `f.shown` or a count).
+The sort is one choice, `QR.SetSort`, kept per character (`questReview.sort`); the tick By zone is `"place"` or not. `GR.Bands` gives each line its shade
+(`ns.theme.BANDS`) and `GR.Brackets` the continents' brackets on screen, both pure and worked out over the whole list. A group with `shut` starts folded and keeps "opened" (`folds["+" .. key]`): ask `GR.Folded`, never `folds[key]`. Any filter or
+tick that picks quests (`GR.Narrow`) lists them with neither. This zone isn't ticked over it (`QH.Viewed`); the Zones view still starts with it.
 `Modules/Quests/ForNow.lua` (`ns.forNow`, 26.53.150): quests dropped for now. `FN.Why` (pure) says why a quest in the log can't be done now, `FN.Bar` why
 it's kept all the same, `FN.Waits` what a dropped one waits for; `FN.Now` reads both from the game for the window (`ForNowWindow.lua`), the button and the
 diagnostics. Kept in `ns.db.quests.forNow`, per character. Three questions for everyone else: `FN.Waiting(id)` (it waits: no step, not new, not accepted:

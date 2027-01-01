@@ -1,6 +1,7 @@
 -------------------------------------------------------------------------------
 -- Flow - Quests/QuestHere.lua
--- The two ticks at the top of Flow Quest Log: "This zone" and "Worth dropping" (26.52.91).
+-- The ticks at the top of Flow Quest Log: "This zone" and "Worth dropping" (26.52.91), and "By zone" between them in Your quests
+-- (26.53.152: the headings on or off, one choice with the Quest header's sorts: QuestGroups.lua).
 --
 -- "It would be really nice if there was a checkbox to just filter to see the ones that need to be dropped. And
 -- then ... I'm over in Arathi Highlands, and I just want to see those ... when it first opens, it just defaults
@@ -37,7 +38,7 @@ QR.dropOn = false        -- "Worth dropping" is ticked
 QR.dropWas = nil         -- what it put aside: { hereOn, logZone, zoneState, logWord, zonesWord, only, onlyWords }
 QH.OPENS_HERE = true     -- the window opens on the zone you're in (the tests of other things turn it off)
 QH.NAMED = 40            -- quests named in the diagnostics
-QH.TICK_Y, QH.HERE_W, QH.DROP_W = -53, 500, 220
+QH.TICK_Y, QH.HERE_W, QH.ZONE_W, QH.DROP_W = -53, 500, 110, 220
 
 -------------------------------------------------------------------------------
 -- Pure parts
@@ -118,6 +119,7 @@ end
 QH.HERE_TIP = "Ticked: only the quests of the zone you're in, and it follows you into the next. A quest counts when one of its steps is here, it's handed in here, or its dungeon's entrance is here; one Flow can't place counts where you took it. "
 QH.HERE_ALL = { log = "Unticked: your quests in every zone. The Zone header picks others.",
     zones = "Unticked: every quest of your questing zones and this one (every quest in the game would be thousands). The Zone header picks others." }
+QH.ZONE_TIP = "Ticked: your quests under their continents and zones. Unticked: one list, in the order your route goes to them. The Quest header has other orders."
 QH.DROP_TIP = "Only the quests Flow would drop, whatever zone they're in: each says why, and has its Drop button, which asks first. Untick it: the list is as it was."
 QH.DROP_NONE = "None of your quests is one Flow would drop now."
 
@@ -168,6 +170,8 @@ function QH.SetHere(on)
     QR.offset = 0
     pcall(QR.Refresh)
 end
+-- By zone on or off: off, the order your route goes.
+function QH.SetByZone(on) QR.SetSort("log", on and "place" or "route") end
 -- A zone picked in the header, or its Show all: This zone unticks.
 function QH.Picked() QR.hereOn = false end
 
@@ -203,11 +207,11 @@ function QH.Opened(only)
     QH.auto = only == nil
     QR.filters.log.zone, QR.zoneState = nil, nil
 end
--- (26.53.150) The list by what you're working on has its zone at the top: This zone isn't ticked over it until you tick it. The
+-- (26.53.150) Your quests have the zone you're working in at the top: This zone isn't ticked over them until you tick it. The
 -- Zones view starts on the zone you're in, as it did.
 QH.auto = false
 function QH.Viewed(view)
-    if QH.auto and ns.questGroups.Focused() then QR.hereOn = view == "zones" and QH.OPENS_HERE end
+    if QH.auto then QR.hereOn = view == "zones" and QH.OPENS_HERE end
 end
 -- Flow Quest Log on the quests to drop, and on all of them.
 function QH.ShowDrop()
@@ -249,6 +253,9 @@ function QH.Build(f)
     f.here = ns.ui.Check(f, { onClick = function() QH.SetHere(not QR.hereOn) end })
     f.here:SetPoint("TOPLEFT", 8, QH.TICK_Y)
     says(f.here, function(self) return { "|cffffffff" .. tostring(self.label:GetText()) .. "|r", QH.HERE_TIP .. (QH.HERE_ALL[QR.view] or QH.HERE_ALL.log) } end)
+    f.byZone = ns.ui.Check(f, { onClick = function() QH.SetByZone(not ns.questGroups.ByZone()) end })
+    f.byZone:SetPoint("TOPLEFT", 8 + QH.HERE_W - QH.ZONE_W, QH.TICK_Y)
+    says(f.byZone, function() return { "|cffffffffBy zone|r", QH.ZONE_TIP } end)
     f.drops = ns.ui.Check(f, { onClick = function() QH.SetDrop(not QR.dropOn) end })
     f.drops:SetPoint("TOPLEFT", 8 + QH.HERE_W + 4, QH.TICK_Y)
     says(f.drops, function(self) return { "|cffffffff" .. tostring(self.label:GetText()) .. "|r", (f.dropN or 0) > 0 and QH.DROP_TIP or QH.DROP_NONE } end)
@@ -276,7 +283,9 @@ function QH.Paint(f, split, shown)
     if zones and QR.hereOn then why = select(2, QH.Zones()) end
     f.hereKey = here and here.key
     f.here:Put(QH.TickWords({ name = here and here.name, on = QR.hereOn, why = why, view = view,
-        picked = not QR.AllOn(QR.zoneState), drop = QR.dropOn }), QH.HERE_W, QR.hereOn)
+        picked = not QR.AllOn(QR.zoneState), drop = QR.dropOn }), view == "log" and QH.HERE_W - QH.ZONE_W - 4 or QH.HERE_W, QR.hereOn)
+    f.byZone:SetShown(view == "log")
+    f.byZone:Put("By zone", QH.ZONE_W, ns.questGroups.ByZone(), nil, not ns.questSearch.On())
     local n = f.dropN or 0
     f.drops:Put(QH.DropWords(n), QH.DROP_W, QR.dropOn, nil, n > 0)
     local link = QH.LinkWords(split)
@@ -315,11 +324,11 @@ end
 function QH.Lines()
     local f, out, l = QR._Frame(), {}, QH.last
     if l then
-        out[1] = string.format("Flow Quest Log: %s, on %s; This zone %s (%s%s); Worth dropping %s; headers: %s; they hide %d of %d row(s)",
+        out[1] = string.format("Flow Quest Log: %s, on %s; This zone %s (%s%s); Worth dropping %s; sorted by %s; headers: %s; they hide %d of %d row(s)",
             f and f:IsShown() and "open" or "closed (as last seen)", l.view == "zones" and "Zones" or "Your quests", l.hereOn and "on" or "off",
             tostring(l.name or "not known"), (l.why and ", " .. (l.why == "none" and "nothing here: all shown" or "not known: all shown"))
                 or (l.n and string.format(", %d here, %d elsewhere", l.n, l.away or 0)) or "",
-            l.dropOn and "on" or "off", QH.FilterWords(QR.filters[l.view]), l.of - l.shown, l.of)
+            l.dropOn and "on" or "off", tostring(QR.sortBy[l.view]), QH.FilterWords(QR.filters[l.view]), l.of - l.shown, l.of)
     else
         out[1] = "Flow Quest Log: not opened this session"
     end

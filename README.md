@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Your quests by zone, or one plain list** (26.53.152, not checked in game yet): the tick By zone at the top of Flow Quest Log. On: each zone a block of its own shade, and a bracket round each continent. Off: one list
+  in the order your route goes. What can't be done now is folded under Later either way.
 - **A small quest log: drop quests for now** (26.53.150, not checked in game yet): a quest that's too high, needs a group, or is for a dungeon or zone you haven't ticked can leave your log. Flow remembers it
   and puts it back on your route when it's time. Flow Drop for Now lists them, with what you'd lose and who gives each again; one click drops the ticked ones (`/flow fornow`). Flow Quest Log opens on what
   you're working on, the rest folded, and a quest that leads you to a new zone no longer starts that zone: tick it when you want to.
@@ -1098,7 +1100,8 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
 - **Flow Quest Log**: **Find** at its top (26.53.117, not checked in game yet) finds a quest by two letters or more of anything in it: its name,
   objectives, text, items, people, mobs or zone. Your quests come first, then the others Flow knows of, each with where it matched; your
   filters are set aside until the box is empty ("With my filters" keeps them on). It opens on what you're working on (26.53.150, not checked in game yet): the zone being
-  finished, what else is on your route, what's ready to hand in, then **Later** and **Dropped for now**, folded; the Quest header has your quests by zone and the flat lists. **Drop for now (3)** at the bottom opens
+  finished, what else you could do now and what's ready to hand in, then **Later** and **Dropped for now**, folded. **By zone** at the top (26.53.152, not checked in game yet) puts them under their continents and zones, in two shades
+  and with a bracket round each continent; untick it for one list in the order your route goes. The Quest header has the other orders. **Drop for now (3)** at the bottom opens
   Flow Drop for Now: the quests that can wait, which Flow remembers and brings back. **This zone** at the top (the Zones tab opens with it ticked) lists the
   quests with a step here, handed in here, or for a dungeon whose entrance is here, and follows you into the next zone; untick it for
   every zone. A line says how many are elsewhere ("12 here, 18 elsewhere"), and a click on it shows them. With none here (a city) all

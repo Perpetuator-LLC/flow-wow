@@ -587,8 +587,8 @@ QR.DUNGEONS_TIP = "Flow Dungeon Map: the dungeon you're in, else the next one on
 QR.view = "log"                          -- "log": Your quests; "zones": Zones
 QR.filters = { log = {}, zones = {} }    -- [view][column] = { all = bool, set = { [value] = true } }; nil: show all
 QR.zoneState = nil                       -- the zones picked in the Zones view, the same way; nil: all of yours. (Neither counts while QR.hereOn)
-QR.DEFAULT_SORT = { log = "focus", zones = "what" }   -- (26.53.150: what you're working on, QuestGroups.lua)
-QR.sortBy = { log = "focus", zones = "what" }          -- (the log's is kept: questReview.sort)
+QR.DEFAULT_SORT = { log = "place", zones = "what" }   -- (by zone: QuestGroups.lua)
+QR.sortBy = { log = "place", zones = "what" }          -- (the log's is kept for this character: questReview.sort)
 QR.onlyFolds = nil   -- (26.52.37) what's folded while only some quests are shown (GR.Folds)
 QR.WIDTH = 750      -- (26.52.26: 30 more, for the Text link on each row)
 QR.DETAILS_H = 160   -- (0.35.950: a line more, what you hold of the quest; 26.52.37: and its other zones; 26.53.140: its steps)
@@ -598,7 +598,7 @@ QR.HEADS = { word = "What", log = "Log", title = "Quest", zone = "Zone", badge =
 QR.HEAD_TIPS = {
     word = "What to do with each quest. Click: show only some.",
     log = "In log: a quest you have now. Ready: one to hand in. Click: show only some.",
-    title = "Click: group by where you do them next, or sort by what to do, level, name or zone.",
+    title = "Click: by zone, in the order your route goes, or by what to do, level, name or zone.",
     zone = "Where a quest's next step is, or the dungeon it's for. \"from\": only where it was taken is known. \"maybe\": only what the quest data says. Click: show only some zones.",
     badge = "D: a dungeon's quest. 2/10: its place in its quest line: green, the part you're on; white, the next part; grey, done or a later part. Click: show only some.",
     level = "The quest's level. Click: only those below, at or above yours.",
@@ -610,7 +610,7 @@ QR.LINES = { on = "The part you're on", next = "The next part of a quest line", 
 QR.LINE_ORDER = { "on", "next", "later", "done", "alone", "dungeon" }
 QR.LOGS = { ready = "Ready to hand in", log = "In your log, not finished", other = "Not in your log" }
 QR.LOG_ORDER = { "ready", "log", "other" }
-QR.SORTS = { { "focus", "What you're working on", "log" }, { "place", "Where you do them next (grouped)", "log" }, { "what", "What to do" }, { "level", "Level" }, { "name", "Name" }, { "zone", "Zone" } }
+QR.SORTS = { { "place", "By zone (headings)", "log" }, { "route", "The order your route goes", "log" }, { "what", "What to do" }, { "level", "Level" }, { "name", "Name" }, { "zone", "Zone" } }
 QR.MAP_LINK = "Map"
 QR.LINK = { 0.35, 0.7, 1 }   -- a link's colour (Map, Text)
 QR.ZONE_W = 124
@@ -848,6 +848,13 @@ function QR.ZoneItems()
     return items
 end
 
+-- How a view is sorted, from wherever it's chosen: the Quest header, or the tick "By zone" (QuestHere.lua).
+function QR.SetSort(view, key)
+    QR.sortBy[view] = key
+    if view == "log" then ns.db.questReview.sort = key end
+    QR.offset = 0
+    QR.Paint()
+end
 -- The Quest header's menu: how the rows are sorted.
 function QR.SortItems()
     local view = QR.view
@@ -856,12 +863,7 @@ function QR.SortItems()
         local key = s[1]
         if not s[3] or s[3] == view then   -- (s[3]: that view's only)
             items[#items + 1] = { text = s[2], radio = true, stay = true, checked = QR.sortBy[view] == key, sort = key,
-                func = function()
-                    QR.sortBy[view] = key
-                    if view == "log" then ns.db.questReview.sort = key end
-                    QR.offset = 0
-                    QR.Paint()
-                end,
+                func = function() QR.SetSort(view, key) end,
                 refresh = function(it) it.checked = QR.sortBy[view] == key end }
         end
     end
@@ -872,6 +874,7 @@ function QR.SortRows(rows, by)
     if by == "what" or not by then return rows end
     local out = {}
     for i, r in ipairs(rows) do out[i] = r end
+    if by == "route" then table.sort(out, ns.questGroups.RouteBefore) return out end
     table.sort(out, function(a, b)
         local x, y
         if by == "level" then x, y = a.level or 0, b.level or 0
@@ -1212,7 +1215,7 @@ local function build()
         b:SetPoint("TOPLEFT", 8, -TOP_ROWS - (i - 1) * QR.ROW_H)
         b:SetPoint("TOPRIGHT", -8, -TOP_ROWS - (i - 1) * QR.ROW_H)
         ns.hoverList.Cover(b, QR.ROW_H, QR.ROW_H - 1)   -- (no gap between rows to point at: HoverList.lua)
-        b.hl = b:CreateTexture(nil, "HIGHLIGHT"); b.hl:SetAllPoints(); b.hl:SetColorTexture(1, 1, 1, 0.08)
+        b.hl = b:CreateTexture(nil, "HIGHLIGHT"); b.hl:SetAllPoints(); b.hl:SetColorTexture(1, 1, 1, 0.14)   -- (26.53.152: plain to see over the lighter band)
         -- A quest in your log has a faint green ground in Zones: which ones am I on?
         b.mine = b:CreateTexture(nil, "BACKGROUND"); b.mine:SetAllPoints(); b.mine:SetColorTexture(0.3, 0.8, 0.3, 0.1); b.mine:Hide()
         columns(b, function(col, w, point, rel, relPoint, x)
@@ -1355,7 +1358,7 @@ function QR.Paint()
     local lines, groups
     if find then
         lines, rows = QS.List(f, view, my)
-    elseif GR.On() then
+    elseif view == "log" then
         lines, rows, groups = GR.Arrange(rows)
     else
         rows, lines = QR.SortRows(rows, QR.sortBy[view]), {}
@@ -1400,9 +1403,10 @@ function QR.Paint()
     f.wait:SetShown(view == "log" and wait > 0)
     f.wait:SetText(string.format("Drop for now (%d)", wait))
     QR.offset = math.max(0, math.min(QR.offset or 0, #lines - QR.ROWS))
-    f.more:SetText(#lines > QR.ROWS and string.format("%s%d-%d of %d: scroll for more", groups and "Lines " or "", QR.offset + 1,
+    f.more:SetText(#lines > QR.ROWS and string.format("%s%d-%d of %d: scroll for more", groups and #groups > 0 and "Lines " or "", QR.offset + 1,
         math.min(#lines, QR.offset + QR.ROWS), #lines) or "")
-    local tree = groups ~= nil
+    local tree = groups ~= nil and GR.On()
+    GR.PaintBrackets(f, tree and GR.Brackets(lines, QR.offset, QR.ROWS) or {})
     QR.Lay(f.headRow, tree, true)
     for i = 1, QR.ROWS do
         local b, line = f.rows[i], lines[i + QR.offset]
@@ -1477,7 +1481,7 @@ function QR.SetView(view)
     if QR.view == "zones" then QR.only = nil end
     pcall(QR.Refresh)
 end
--- (26.52.91) It opens with This zone ticked (by what you're working on, 26.53.150: unticked, the zone comes first there as it is);
+-- (26.52.91) The Zones view opens with This zone ticked; Your quests without (26.53.150: the zone stands first there as it is);
 -- on certain quests, with it off and no header over them: they're always there.
 -- only: { [questID] = true } to show just those; words: the summary line over them (nil: "the quests you left behind").
 function QR:Show(only, view, words)
@@ -1537,8 +1541,10 @@ end
 
 ns:OnLoad(function(saved)
     saved.questReview = saved.questReview or {}
-    QR.sortBy.log = saved.questReview.sort or QR.DEFAULT_SORT.log
+    local sort = saved.questReview.sort
+    QR.sortBy.log = sort ~= "focus" and sort or QR.DEFAULT_SORT.log   -- ("focus": 26.53.150's, now part of them all)
 end)
+ns:PerCharacter("questReview.sort")
 ns:Register("testAside", "quest log's sort", { of = function() return ns.db and ns.db.questReview end, keep = { "sort" } })
 ns:On("PLAYER_LOGIN", function()
     ns.perf.After(5, function()
@@ -1585,7 +1591,8 @@ end
 ns:Register("help", "questlog", { order = 9, title = "Flow Quest Log", lines = {
     "/flow questlog - every quest in your log: do now, later, for a run, or could drop (the Flow Quest Log tab on the game's quest log too)",
     "It opens on what you're working on: the zone being finished, what's ready to hand in, and the rest folded under Later. Click a heading to open or fold it",
-    "The Quest header has the other orders: by zone, or a flat list. This zone at the top shows only the zone you're in; Worth dropping, only the ones Flow would drop",
+    "By zone at the top: your quests under their continents and zones; untick it for one list in the order your route goes. The Quest header has other orders",
+    "This zone at the top shows only the zone you're in; Worth dropping, only the ones Flow would drop",
     "Type in its box to find a quest by anything in it: name, objective, item, person, zone. /flow findquest <words> does it from chat",
     "/flow questlog left - the quests you left on the last continent that you could drop",
     "On a quest's row there: Text reads the whole quest beside the list, and follows the row you click; Map opens the map on its zone",

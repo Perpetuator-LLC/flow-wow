@@ -1,5 +1,15 @@
 # Changelog
 
+## 26.53.152
+
+Not checked in game yet:
+
+- **By zone, a tick at the top of Flow Quest Log.** On, as it comes: your quests under their continents and zones, the zone being finished first. Off: one plain list in the order your route goes to them, hand-ins where they fall, with the Zone column and no indent. It's kept for each character. The Quest header's sorts are the same choice: sort by level, and the tick is off; tick it, and the zones are back.
+- **Each zone stands out.** With By zone on, a zone's heading and its quests have one shade and the next zone the other, dark and light in turn, folded or not. The plain list has the two shades row by row.
+- **A bracket at the left holds each continent together,** from its heading to its last quest, while your quests are on more than one. Scrolled, it comes in from the top or goes on below.
+- **Later and Dropped for now stay folded at the end,** in every order. With By zone on, Later has its own zones. What you could do now elsewhere and what's ready to hand in stand in their zones, no longer under headings of their own.
+- **A tick or a header that picks some quests lists each where it belongs,** with nothing under Later.
+
 ## 26.53.151
 
 Not checked in game yet:

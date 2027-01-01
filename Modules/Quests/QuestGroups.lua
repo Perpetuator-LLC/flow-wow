@@ -15,7 +15,11 @@
 -- continent, a rival's) starts with everything open and leaves what you folded alone. The Quest header's other
 -- sorts give the flat list.
 --
--- (26.53.150) It opens on what you're working on instead (GR.Focus), and this grouping is one of the Quest header's sorts.
+-- (26.53.150) What you're working on stands first, and the rest under Later, folded.
+-- (26.53.152) "By zone" at the window's top is this grouping on or off, for this character. Off: one plain list in the order your
+-- route goes (GR.Flat). The tick and the Quest header's sorts are one choice (QR.SetSort), so they never disagree. "Each of the rows
+-- has a different coloring, dark light ... but it's the zone. And on the left some kind of bracket that showed that this is all under
+-- continent A": GR.Bands and GR.Brackets, worked out over the whole list, so scrolling changes neither.
 --
 -- Deciding is apart from drawing: GR.Steps, GR.Place, GR.Build and GR.Lines take values and give an answer.
 -- QuestReview.lua (QR.Facts, QR.Paint) asks them.
@@ -141,9 +145,7 @@ end
 -- Pure: a row's reason in the tree: what its word and its headings don't say already. (The whole one is in the details.)
 function GR.Reason(r)
     local p, parts = r.place or {}, {}
-    if r.tell and not p.unknown then
-        parts[1] = r.tell   -- (26.53.150: a group of several zones' quests, GR.Focus)
-    elseif p.unknown and r.zoneName then
+    if p.unknown and r.zoneName then
         parts[1] = (r.zoneBy == "start" and "taken in " or "maybe in ") .. r.zoneName   -- (no Zone column to say it)
     end
     if GR.KindOf(r) == "hand" then
@@ -196,6 +198,7 @@ local function count(g, r)
 end
 local function groupBefore(a, b)
     if a.last ~= b.last then return (a.last or 0) < (b.last or 0) end
+    if a.first ~= b.first then return a.first == true end
     if a.here ~= b.here then return a.here == true end
     if a.at ~= b.at then return a.at < b.at end
     local x, y = (a.count.hand or 0) + (a.count.now or 0), (b.count.hand or 0) + (b.count.now or 0)
@@ -215,10 +218,11 @@ local function rowBefore(a, b)
 end
 
 -- Pure: the rows under their headings. rows: { place (GR.Place's), at (its next step's number on your route), word,
--- complete, parked, level, title }; here: { cont, zone (the key of the zone or dungeon you're in) }; names: { [cont] = name }.
+-- complete, parked, level, title }; here: { cont, zone (the key of the zone or dungeon you're in) }; names: { [cont] = name };
+-- first: the key of the zone being finished, which stands first of all (nil: none).
 -- -> { continent }: { key, name, n, count = { [kind] = n }, here, zones = { zone } } (the rows are in its zones), and
 -- last the quests with no known place: { key = "?", unknown, rows }, which has no zones
-function GR.Build(rows, here, names)
+function GR.Build(rows, here, names, first)
     here, names = here or {}, names or {}
     local zones, order, lost = {}, {}, nil
     for _, r in ipairs(rows or {}) do
@@ -228,11 +232,12 @@ function GR.Build(rows, here, names)
             count(lost, r)
             lost.rows[#lost.rows + 1] = r
         else
-            r.tell = nil
             local z = zones[p.key]
             if not z then
                 z = newGroup(p.key, p.name)
                 z.dungeon, z.where, z.here = p.dungeon, p.where, p.key == here.zone
+                z.first = first ~= nil and p.key == first or nil
+                z.finishing = z.first
                 zones[p.key] = z
                 order[#order + 1] = z
             end
@@ -255,6 +260,7 @@ function GR.Build(rows, here, names)
             out[#out + 1] = c
         end
         c.zones[#c.zones + 1] = z
+        c.first = c.first or z.first
         table.sort(z.rows, rowBefore)
         for _, r in ipairs(z.rows) do count(c, r) end
     end
@@ -268,46 +274,65 @@ function GR.Build(rows, here, names)
     return out
 end
 
--- (26.53.150) What you're working on, and the rest out of the way. "I go into my quest log, I have over 10 of these zones that I
--- can expand. And it's just too much. I want a clean quest log." Five groups, the empty ones left out:
---   the zone being finished (FinishZone.lua), what can be done there now; else the zone or dungeon you're in
---   Also on your route   what else you could do now, elsewhere
---   Ready to hand in
---   Later                the rest, folded
---   Dropped for now      what Flow brings back when it's time (ForNow.lua), folded
--- Pure. rows: as GR.Build's; o: { key, name (the zone's group key and name; nil: none), finishing, here (you're in it), away = { rows }
--- (nil: not listed), open = nothing starts folded }
+-- (26.53.150) What you're working on, and the rest out of the way: "I go into my quest log, I have over 10 of these zones that I
+-- can expand. And it's just too much. I want a clean quest log." Later (what can't be done now, or comes after this zone) and
+-- Dropped for now (ForNow.lua) stand last, folded, by zone (GR.Tree) or not (GR.Flat).
 GR.LATER, GR.AWAY = "g:later", "g:away"
-function GR.Focus(rows, o)
-    local main = newGroup(o.key or "g:none", o.name)
-    local also, hand = newGroup("g:also", "Also on your route"), newGroup("g:hand", "Ready to hand in")
-    local later, away = newGroup(GR.LATER, "Later"), newGroup(GR.AWAY, "Dropped for now")
-    main.here, main.finishing, main.focus = o.here, o.finishing, "main"
-    also.focus, hand.focus, later.focus, away.focus = "also", "hand", "later", "away"
-    later.shut, away.shut = not o.open or nil, not o.open or nil
-    for _, r in ipairs(rows or {}) do
-        local kind, p = GR.KindOf(r), r.place or {}
-        local g = later
-        if kind == "hand" then g = hand
-        elseif o.key and p.key == o.key and (kind == "now" or kind == "later" and not r.heldAt) then g = main
-        elseif kind == "now" then g = also end
-        r.tell = g ~= main and (p.name or r.zoneName) or nil
+-- Pure: is it one you're working on? To hand in, to do now, or to do in the zone the list is about. key: that zone's group key
+function GR.Working(r, key)
+    local kind = GR.KindOf(r)
+    return kind == "hand" or kind == "now" or (kind == "later" and not r.heldAt and key ~= nil and r.place ~= nil and r.place.key == key)
+end
+-- The two headings at the end, when they hold anything. later: the group; away: the dropped quests' rows, in their own order
+local function lastOnes(out, later, away)
+    later.focus, later.shut, later.last = "later", true, 3
+    if later.n > 0 then out[#out + 1] = later end
+    local g = newGroup(GR.AWAY, "Dropped for now")
+    g.focus, g.shut, g.last = "away", true, 4
+    for _, r in ipairs(away or {}) do
         count(g, r)
         g.rows[#g.rows + 1] = r
     end
-    for _, r in ipairs(o.away or {}) do
-        count(away, r)
-        away.rows[#away.rows + 1] = r   -- (in their own order: the next to come back first)
+    if g.n > 0 then out[#out + 1] = g end
+    return out
+end
+-- Pure: by zone: what you're working on under its continents and zones (GR.Build; the zone being finished first), then Later with
+-- its own zones, then Dropped for now. rows, names: as GR.Build's; o: GR.Main's { key, finishing }, and away = { rows }
+function GR.Tree(rows, here, names, o)
+    local work, rest = {}, {}
+    for _, r in ipairs(rows or {}) do
+        local to = GR.Working(r, o.key) and work or rest
+        to[#to + 1] = r
     end
-    local out = {}
-    for _, g in ipairs({ main, also, hand, later }) do
-        if g.n > 0 then
-            table.sort(g.rows, rowBefore)
-            out[#out + 1] = g
+    local out, later = GR.Build(work, here, names, o.finishing and o.key or nil), newGroup(GR.LATER, "Later")
+    later.zones = {}
+    for _, c in ipairs(GR.Build(rest, here, names)) do
+        for _, z in ipairs(c.zones or { c }) do
+            z.key = "l:" .. z.key   -- (folded apart from the same zone's heading above)
+            later.zones[#later.zones + 1] = z
         end
     end
-    if away.n > 0 then out[#out + 1] = away end
-    return out
+    for _, r in ipairs(rest) do count(later, r) end
+    return lastOnes(out, later, o.away)
+end
+-- Pure: one plain list: rows already in order; what you're working on without a heading, then Later and Dropped for now.
+-- -> the rows without a heading, and the groups after them
+function GR.Flat(rows, o)
+    local work, later = {}, newGroup(GR.LATER, "Later")
+    for _, r in ipairs(rows or {}) do
+        if GR.Working(r, o.key) then work[#work + 1] = r
+        else
+            count(later, r)
+            later.rows[#later.rows + 1] = r
+        end
+    end
+    return work, lastOnes({}, later, o.away)
+end
+-- Pure: the order your route goes to them, a hand-in where it falls; then those not on it, as in a zone. (QR.SortRows, "route")
+function GR.RouteBefore(a, b)
+    local x, y = a.at or GR.FAR, b.at or GR.FAR
+    if x ~= y then return x < y end
+    return rowBefore(a, b)
 end
 
 -- Pure: is a heading folded? One that starts folded (shut) is opened by a click, and that's what's kept.
@@ -335,6 +360,45 @@ function GR.Lines(groups, folded)
     end
     for _, g in ipairs(groups or {}) do add(g, 1, true) end
     return lines, rows
+end
+
+-- Pure: each line's shade, line.band = 1 or 2 (nil: none). tree: by zone, where a zone's heading and its quests are one block and the
+-- next zone is the other shade, folded or not; a continent's heading has none. Else row by row, from the first again after a heading.
+function GR.Bands(lines, tree)
+    local band
+    for _, l in ipairs(lines) do
+        if l.group and (l.group.zones or not tree) then
+            l.band = nil
+            if not tree then band = nil end
+        else
+            if l.group or not tree then band = band == 1 and 2 or 1 end
+            l.band = band
+        end
+    end
+    return lines
+end
+
+-- Pure: the brackets to draw at the left of the rows on screen: one a continent, from its heading to its last line.
+-- lines: GR.Lines'; offset: lines above the window; n: rows in it
+-- -> { { from, to (rows on screen), top, bottom (its end is on screen: a foot there) } }; none with one continent only
+function GR.Brackets(lines, offset, n)
+    local all, open = {}, nil
+    for i, l in ipairs(lines) do
+        if l.group and l.depth == 1 then
+            open = l.group.zones and not l.group.focus and { first = i, last = i } or nil
+            all[#all + 1] = open
+        elseif open then open.last = i end
+    end
+    local out = {}
+    if #all < 2 then return out end
+    for _, c in ipairs(all) do
+        local from, to = c.first - offset, c.last - offset
+        -- (Folded, it's its heading alone: nothing to hold together.)
+        if c.last > c.first and to >= 1 and from <= n then
+            out[#out + 1] = { from = math.max(1, from), to = math.min(n, to), top = from >= 1, bottom = to <= n }
+        end
+    end
+    return out
 end
 
 -- Pure: the keys of the headings a quest stands under, outermost first. nil: it isn't there.
@@ -369,7 +433,7 @@ function GR.TotalWords(rows)
 end
 -- Pure: a heading: "Undercity: 3 (2 to hand in, 1 later)", then what else to know of the place.
 function GR.Title(g)
-    if g.focus and g.focus ~= "main" then return string.format("%s: %d", tostring(g.name), g.n) end
+    if g.focus then return string.format("%s: %d", tostring(g.name), g.n) end
     local s = string.format("%s: %d (%s)", tostring(g.name), g.n, GR.CountWords(g))
     local more = {}
     if g.dungeon then more[1] = g.where and ("dungeon, entrance in " .. g.where) or "dungeon" end
@@ -378,9 +442,6 @@ function GR.Title(g)
     return s .. (#more > 0 and ("  |cff999999" .. table.concat(more, "; ") .. "|r") or "")
 end
 GR.FOCUS_SAY = {
-    main = "What you can do here now.",
-    also = "What else you could do now, in other zones.",
-    hand = "Finished: each says who takes it.",
     later = "What can't be done now, or comes after this zone: each says why. Drop for now, at the bottom, clears out those that can wait.",
     away = "Not in your log any more. Flow puts each back on your route when it's time. Right-click one: take it again now, or forget it.",
 }
@@ -444,34 +505,44 @@ function GR.Folds()
 end
 
 -- Is Your quests grouped now (not one of the flat sorts)?
-function GR.On() return QR.view == "log" and (QR.sortBy.log == "place" or GR.Focused()) end
--- Is it by what you're working on (GR.Focus)?
-function GR.Focused() return QR.sortBy.log == "focus" end
--- The zone the list is about: the one being finished, else where you are. -> GR.Focus' o, without away and open
+function GR.On() return QR.view == "log" and GR.ByZone() end
+-- The tick "By zone".
+function GR.ByZone() return QR.sortBy.log == "place" end
+-- The zone the list is about: the one being finished, else where you are. -> { key, finishing }
 function GR.Main()
     local FZ, here = ns.finishZone, GR.Here()
     local now = FZ.On() and FZ.now or nil
-    if now then return { key = "z:" .. tostring(now.zone), name = now.name, finishing = true, here = here.zone == "z:" .. tostring(now.zone) } end
-    local at = here.zone
-    if not at then return {} end
-    local dungeon, zone = at:match("^d:(.+)$"), tonumber(at:match("^z:(%d+)$"))
-    return { key = at, name = dungeon or zone and ns.zoneQuests.NameOf(zone), here = true }
+    if now then return { key = "z:" .. tostring(now.zone), finishing = true } end
+    return { key = here.zone }
 end
 
--- The rows that pass the filters, arranged. -> lines, rows in that order, groups
+-- Looking for something, by a tick or a header: every quest that fits is listed where it stands, with no Later.
+function GR.Narrow()
+    if QR.only ~= nil or QR.hereOn or QR.dropOn then return true end
+    for _, st in pairs(QR.filters.log) do if not QR.AllOn(st) then return true end end
+    return false
+end
+-- The rows that pass the filters, arranged: by zone, or as the Quest header sorts them. -> lines, rows in that order, groups
 function GR.Arrange(rows)
-    local D, groups = ns.dungeons
-    if GR.Focused() then
-        -- (Looking for something, by a tick or a header: nothing starts folded, and only your log is listed.)
-        local narrow = QR.only ~= nil or QR.hereOn or QR.dropOn
-        for _, st in pairs(QR.filters.log) do narrow = narrow or not QR.AllOn(st) end
-        local o = GR.Main()
-        o.open, o.away = narrow, not narrow and ns.forNow.Rows() or nil
-        groups = GR.Focus(rows, o)
+    local D, tree, narrow = ns.dungeons, GR.ByZone(), GR.Narrow()
+    local groups, lines, all
+    local o = GR.Main()
+    if not narrow then o.away = ns.forNow.Rows() end
+    if tree then
+        local names = D and D.CONTINENTS
+        groups = narrow and GR.Build(rows, GR.Here(), names, o.finishing and o.key or nil) or GR.Tree(rows, GR.Here(), names, o)
+        lines, all = GR.Lines(groups, GR.Folds())
     else
-        groups = GR.Build(rows, GR.Here(), D and D.CONTINENTS)
+        local work = QR.SortRows(rows, QR.sortBy.log)
+        groups = {}
+        if not narrow then work, groups = GR.Flat(work, o) end
+        local under, more = GR.Lines(groups, GR.Folds())
+        lines, all = {}, {}
+        for i, r in ipairs(work) do lines[i], all[i] = { row = r }, r end
+        for _, l in ipairs(under) do lines[#lines + 1] = l end
+        for _, r in ipairs(more) do all[#all + 1] = r end
     end
-    local lines, all = GR.Lines(groups, GR.Folds())
+    GR.Bands(lines, tree)
     local mine = {}   -- (the ones in your log)
     for _, r in ipairs(all) do if not r.away then mine[#mine + 1] = r end end
     return lines, mine, groups
@@ -505,6 +576,9 @@ end
 -- A heading, drawn on one of the list's rows
 -------------------------------------------------------------------------------
 function GR.MakeHead(b)
+    -- (Its zone's shade, under everything else. A pixel lower than the row, to the next one: a block has no lines through it.)
+    b.band = b:CreateTexture(nil, "BACKGROUND", nil, -2)
+    b.band:SetPoint("TOPLEFT"); b.band:SetPoint("BOTTOMRIGHT", 0, -1)
     b.headBg = b:CreateTexture(nil, "BACKGROUND"); b.headBg:SetAllPoints()
     b.pm = b:CreateTexture(nil, "ARTWORK"); b.pm:SetSize(GR.PM, GR.PM)
     b.headText = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
@@ -514,8 +588,11 @@ end
 -- line: GR.Lines' entry, or nil (a quest's row, or none).
 function GR.PaintHead(b, line)
     local g = line and line.group or nil
+    local shade = line and line.band and ns.theme.BANDS[line.band]
+    b.band:SetShown(shade ~= nil)
+    if shade then b.band:SetColorTexture(shade[1], shade[2], shade[3], shade[4]) end
     b.group = g
-    b.headBg:SetShown(g ~= nil); b.pm:SetShown(g ~= nil); b.headText:SetShown(g ~= nil)
+    b.headBg:SetShown(g ~= nil and (line.depth == 1 or line.band == nil)); b.pm:SetShown(g ~= nil); b.headText:SetShown(g ~= nil)
     if not g then return end
     local bar = ns.theme.BAR
     b.headBg:SetColorTexture(bar[1], bar[2], bar[3], line.depth == 1 and bar[4] or bar[4] * 0.5)
@@ -530,6 +607,34 @@ function GR.PaintHead(b, line)
     b.pm:SetTexture(GR.Folded(g, GR.Folds()) and "Interface\\Buttons\\UI-PlusButton-Up" or "Interface\\Buttons\\UI-MinusButton-Up")
     b.headText:SetFontObject(line.depth == 1 and GameFontNormal or GameFontNormalSmall)
     b.headText:SetText(GR.Title(g))
+end
+
+-- The brackets, in the margin left of the rows, a line with a foot at each end that's on screen. f: the window; list: GR.Brackets'
+GR.BRACKET_X, GR.FOOT, GR.THIN = -5, 4, 1
+function GR.PaintBrackets(f, list)
+    f.brackets = f.brackets or {}
+    for i = 1, math.max(#list, #f.brackets) do
+        local b, c = f.brackets[i], list[i]
+        if not b then
+            b = {}
+            for _, part in ipairs({ "line", "top", "bottom" }) do b[part] = f:CreateTexture(nil, "ARTWORK") end
+            f.brackets[i] = b
+        end
+        local half = math.floor(QR.ROW_H / 2)
+        b.line:SetShown(c ~= nil)
+        b.top:SetShown(c ~= nil and c.top)
+        b.bottom:SetShown(c ~= nil and c.bottom)
+        if c then
+            local first, last, k = f.rows[c.from], f.rows[c.to], ns.theme.BRACKET
+            for _, part in pairs(b) do part:SetColorTexture(k[1], k[2], k[3], k[4]) end
+            b.line:ClearAllPoints()
+            b.line:SetWidth(GR.THIN)
+            b.line:SetPoint("TOPLEFT", first, "TOPLEFT", GR.BRACKET_X, c.top and -half or 0)
+            b.line:SetPoint("BOTTOMLEFT", last, "BOTTOMLEFT", GR.BRACKET_X, c.bottom and half or -1)
+            b.top:ClearAllPoints(); b.top:SetSize(GR.FOOT, GR.THIN); b.top:SetPoint("TOPLEFT", b.line, "TOPLEFT")
+            b.bottom:ClearAllPoints(); b.bottom:SetSize(GR.FOOT, GR.THIN); b.bottom:SetPoint("BOTTOMLEFT", b.line, "BOTTOMLEFT")
+        end
+    end
 end
 
 ns:PerCharacter("questReview.folded")   -- { [a heading's key] = true, ["+" .. one that starts folded] = true: opened }

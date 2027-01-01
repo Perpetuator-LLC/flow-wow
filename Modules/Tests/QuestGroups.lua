@@ -201,10 +201,10 @@ local function window(t, rows, fn)
         QR.filters, QR.sortBy = { log = {}, zones = {} }, { log = "place", zones = "what" }
         local ok, err
         with(db, "folded", db.folded, function() with(QR, "Rows", function() return rows end, function()
-            with(GR, "Here", function() return { cont = 1, zone = "z:1441" } end, function()
+            with(GR, "Here", function() return { cont = 1, zone = "z:1441" } end, function() with(GR, "Main", function() return { key = "z:1441" } end, function()
                 db.folded = nil
                 ok, err = pcall(function() fn(QR:Show()) end)
-            end)
+            end) end)
         end) end)
         t:ok(ok, "ran: " .. tostring(err or ""))
         if ns.questLine then ns.questLine:Hide() end
@@ -219,7 +219,7 @@ ns:Register("test", "click: Flow Quest Log's headings fold and open, the rows un
     window(t, log(), function(f)
         local kal = head(f, "Kalimdor")
         t:ok(kal and f.rows[1] == kal, "your continent's heading is the first line")
-        t:ok(kal.headText:IsShown() and plain(kal.headText:GetText()):find("^Kalimdor: 3 %(") ~= nil, "with its count: " .. tostring(kal.headText:GetText()))
+        t:ok(kal.headText:IsShown() and plain(kal.headText:GetText()):find("^Kalimdor: 2 %(") ~= nil, "with its count: " .. tostring(kal.headText:GetText()))
         for _, part in ipairs({ "word", "logCol", "text", "zone", "badge", "lv", "textLink", "mapLink", "drop" }) do
             t:ok(not kal[part]:IsShown(), "a heading has no " .. part)
         end
@@ -230,7 +230,7 @@ ns:Register("test", "click: Flow Quest Log's headings fold and open, the rows un
         -- Fold a zone, then its continent, and open them again.
         local before = #f.lines
         head(f, "Desolace"):GetScript("OnClick")(head(f, "Desolace"))
-        t:ok(#f.lines == before - 2 and not rowOf(f, 8), "Desolace clicked: its two quests are away")
+        t:ok(#f.lines == before - 1 and not rowOf(f, 8), "Desolace clicked: its quest is away")
         t:ok(ns.db.questReview.folded["z:1443"], "and kept so")
         t:eq(#f.shown, 10, "they still count")
         t:ok((f.details:GetText() or ""):find("show its quests", 1, true) ~= nil, "the details say a click opens it")
@@ -244,6 +244,8 @@ ns:Register("test", "click: Flow Quest Log's headings fold and open, the rows un
         local asked, line
         with(QR, "ShowText", function(id) line = id end, function() with(ns.questLine, "Show", function() end, function() one:GetScript("OnClick")(one) end) end)
         t:eq(line, 9, "a quest under a heading: that quest beside the list")
+        t:ok(not rowOf(f, 5) and head(f, "Later"), "what can't be done now is under Later, folded")
+        t:runs("Later clicked", head(f, "Later"):GetScript("OnClick"), head(f, "Later"))
         QR.offset = 8
         QR.Paint()
         local drop = rowOf(f, 5)
@@ -324,19 +326,109 @@ ns:Register("test", "click: the Quest header goes from headings to a flat list a
         f.heads.title:GetScript("OnClick")(f.heads.title)
         local by = {}
         for _, it in ipairs(ns.menu.items or {}) do if it.sort then by[it.sort] = it end end
-        t:ok(by.place and by.place.checked and by.level and not by.level.checked, "grouped is the one ticked")
+        t:ok(by.place and by.place.checked and by.route and by.level and not by.level.checked, "grouped is the one ticked")
         if not (by.place and by.level and ns.menu.Click) then return end
         ns.menu.Click(by.level)
-        t:ok(#f.lines == 10 and not f.rows[1].group and f.rows[1].row, "by level: the flat list, no headings")
+        t:eq(listed(f.lines), "Test of Lore, Hemet Nesingway, Martek the Exiled, Ghost-o-plasm Round Up, The Swarm Grows, [Later]", "by level: the flat list, and Later")
+        t:ok(not f.byZone:GetChecked(), "and By zone at the top is off")
         t:ok((f.heads.title.text:GetText() or ""):find("|c", 1, true) ~= nil, "the Quest header is marked")
         ns.menu.Click(by.place)
-        t:ok(f.rows[1].group and #f.lines == 19, "grouped again")
-        t:ok(by.focus ~= nil, "what you're working on is a choice too")
-        if by.focus then ns.menu.Click(by.focus) end
+        t:ok(f.rows[1].group and #f.lines == 13 and f.byZone:GetChecked(), "grouped again, and the tick is on")
         t:ok((f.heads.title.text:GetText() or ""):find("|c", 1, true) == nil, "as it usually is: no mark")
         ns.menu:Close()
         QR.view = "zones"
         for _, it in ipairs(QR.SortItems()) do t:ok(it.sort ~= "place", "the Zones view has no such sort") end
+        QR.view = "log"
+    end)
+end)
+
+-- What's on the list as GR.Bands has it: each line's shade, 0 for none.
+local function shades(lines)
+    local out = {}
+    for i, l in ipairs(lines) do out[i] = l.band or 0 end
+    return table.concat(out)
+end
+local function spans(list)
+    local out = {}
+    for i, b in ipairs(list) do out[i] = (b.top and "[" or "") .. b.from .. "-" .. b.to .. (b.bottom and "]" or "") end
+    return table.concat(out, " ")
+end
+
+ns:Register("test", "quest groups: By zone has what you're working on first, then Later with its zones; the zone being finished leads (26.53.152)", function(t)
+    local GR = ns.questGroups
+    local away = { { id = 900107, title = "Gone", away = true, why = "back at level 46" } }
+    local groups = GR.Tree(log(), { cont = 1, zone = "z:1441" }, NAMES, { key = "z:1434", finishing = true, away = away })
+    t:eq(listed(GR.Lines(groups, {})), "[Eastern Kingdoms], [Stranglethorn Vale], Hemet Nesingway, Goblin Sponsorship, [Badlands], Martek the Exiled, [Undercity], Test of Lore, "
+        .. "[Kalimdor], [Thousand Needles], The Swarm Grows, [Desolace], Ghost-o-plasm Round Up, [Later], [Dropped for now]", "the zone being finished leads, though you're elsewhere")
+    t:ok(plain(GR.Title(groups[1].zones[1])):find("being finished", 1, true) ~= nil, "and says so")
+    t:eq(GR.Title(groups[3]), "Later: 4", "Later says how many, and no more")
+    t:eq(names(groups[3].zones), "Desolace, Scarlet Monastery, Stranglethorn Vale, Place not known", "its zones, by the same rules")
+    local folds = {}
+    GR.SetFolded(groups[3], folds, false)
+    t:eq(#GR.Lines(groups, folds), 15 + 4 + 4, "opened: four zones and four quests more")
+    folds["z:1434"] = true
+    t:ok(listed(GR.Lines(groups, folds)):find("Encrusted Tail Fins", 1, true) ~= nil, "a zone folded above isn't folded in Later")
+    t:eq(table.concat(GR.PathTo(groups, 5), " "), "g:later l:z:1434", "what a quest there stands under")
+end)
+
+ns:Register("test", "quest groups: the plain list goes as your route does, hand-ins where they fall (26.53.152)", function(t)
+    local QR, GR = ns.questReview, ns.questGroups
+    local rows = log()
+    rows[2].at, rows[1].at = 4, 9   -- (Hemet's hand-in between the two to do, the other after them)
+    local work, groups = GR.Flat(QR.SortRows(rows, "route"), { key = "z:1441" })
+    t:eq(titles(work), "Ghost-o-plasm Round Up, Hemet Nesingway, The Swarm Grows, Test of Lore, Martek the Exiled", "3, 4, 5, 9, then the one not on your route")
+    t:ok(#groups == 1 and groups[1].key == GR.LATER and groups[1].n == 5 and not groups[1].zones, "and Later, a plain list too")
+    t:eq(#GR.Flat({}, {}), 0, "no quests")
+end)
+
+ns:Register("test", "quest groups: each zone's block has one shade and the next the other, folded or not (26.53.152)", function(t)
+    local GR = ns.questGroups
+    local groups = GR.Tree(log(), { cont = 1, zone = "z:1441" }, NAMES, { key = "z:1441" })
+    local function by(folds) return shades(GR.Bands((GR.Lines(groups, folds)), true)) end
+    t:eq(by({}), "0112201122110", "two zones in Kalimdor, three in the Eastern Kingdoms; no shade on a continent or on Later")
+    t:eq(by({ ["z:1443"] = true }), "011201122110", "Desolace folded: its heading keeps its shade, and so do all after it")
+    t:eq(by({ ["c:1"] = true }), "001122110", "Kalimdor folded: the next zone begins again")
+    t:eq(by({ ["+g:later"] = true }), "0112201122110" .. "221112211", "Later opened: its zones go on")
+    t:eq(shades(GR.Bands({ { row = {} }, { row = {} }, { row = {} }, { group = {}, depth = 1 }, { row = {} } }, false)), "12101", "the plain list: row by row, from the first after a heading")
+end)
+
+ns:Register("test", "quest groups: where each continent's bracket begins and ends, scrolled too (26.53.152)", function(t)
+    local GR = ns.questGroups
+    local groups = GR.Tree(log(), { cont = 1, zone = "z:1441" }, NAMES, { key = "z:1441" })
+    local function at(offset, n, folds) return spans(GR.Brackets(GR.Lines(groups, folds or {}), offset, n)) end
+    t:eq(at(0, 16), "[1-5] [6-12]", "both whole: a foot at each end, and none for Later")
+    t:eq(at(0, 8), "[1-5] [6-8", "the second goes on below the window")
+    t:eq(at(2, 8), "1-3] [4-8", "scrolled: the first comes in from the top, without a foot")
+    t:eq(at(5, 8), "[1-7]", "its last row gone: only the second")
+    t:eq(at(7, 3), "1-3", "in the middle of one: no foot at all")
+    t:eq(at(0, 16, { ["z:1434"] = true }), "[1-5] [6-11]", "a zone folded: a line shorter")
+    t:eq(at(0, 16, { ["c:1"] = true }), "[2-8]", "a continent folded: nothing under it to hold together")
+    t:eq(at(0, 16, { ["+g:later"] = true }), "[1-5] [6-12]", "Later's zones are in none")
+    t:eq(spans(GR.Brackets(GR.Lines(GR.Build({ log()[8], log()[9] }, {}, NAMES), {}), 0, 16)), "", "one continent: none")
+end)
+
+ns:Register("test", "click: By zone turns the headings off and on, is kept, and goes with the Quest header (26.53.152)", function(t)
+    local QR, GR = ns.questReview, ns.questGroups
+    if InCombatLockdown() then return end
+    window(t, log(), function(f)
+        local c = f.byZone
+        t:ok(c:IsShown() and c:GetChecked() and c.label:GetText() == "By zone", "on at first")
+        t:ok(f.rows[2].band:IsShown() and not f.rows[1].band:IsShown() and f.rows[3].band:IsShown(), "zones are shaded, a continent isn't")
+        t:ok(f.brackets[1].line:IsShown() and f.brackets[1].top:IsShown() and f.brackets[2].bottom:IsShown(), "a bracket for each continent")
+        t:runs("pointing at it", c:GetScript("OnEnter"), c)
+        t:ok((f.details:GetText() or ""):find("in the order your route goes", 1, true) ~= nil, "says what it does")
+        t:runs("unticked", c:GetScript("OnClick"), c)
+        t:eq(listed(f.lines), "Ghost-o-plasm Round Up, The Swarm Grows, Test of Lore, Hemet Nesingway, Martek the Exiled, [Later]", "one list, as your route goes")
+        t:ok(not c:GetChecked() and ns.db.questReview.sort == "route", "off, and kept")
+        t:ok(f.rows[1].zone:IsShown() and f.rows[1].inset == 0, "with its Zone column, and no indent")
+        t:ok(not f.brackets[1].line:IsShown() and not f.brackets[2].bottom:IsShown(), "no brackets")
+        QR.SetSort("log", "name")
+        t:ok(not c:GetChecked(), "sorted by a header: still off")
+        t:runs("ticked", c:GetScript("OnClick"), c)
+        t:ok(c:GetChecked() and GR.On() and f.rows[1].group and ns.db.questReview.sort == "place", "back to the zones")
+        QR.view = "zones"
+        ns.questHere.Paint(f, {}, 0)
+        t:ok(not c:IsShown(), "not in the Zones view")
         QR.view = "log"
     end)
 end)
@@ -347,14 +439,14 @@ ns:Register("test", "click: a quest asked for is unfolded and in view; a look at
     local rows = log()
     for i = 20, 45 do rows[#rows + 1] = quest(i, "More " .. i, "later", { { map = 1418 } }) end
     window(t, rows, function(f)
-        local folded = { ["c:0"] = true, ["z:1434"] = true, ["z:1443"] = true }
+        local folded = { ["c:0"] = true, ["l:z:1434"] = true, ["z:1443"] = true }
         ns.db.questReview.folded = folded
         QR.PickFilter("log", "word", "now")
         QR.Paint()
         t:ok(not rowOf(f, 5), "folded and filtered: not there")
         QR.Select(5)
         t:ok(rowOf(f, 5) ~= nil and rowOf(f, 5).flowPicked:IsShown(), "the step card's link: the quest is in view, and lit")
-        t:ok(not folded["c:0"] and not folded["z:1434"] and folded["z:1443"], "only its own headings opened")
+        t:ok(folded["+g:later"] and not folded["l:z:1434"] and folded["z:1443"] and folded["c:0"], "only its own headings opened")
         QR.Select(45)
         t:ok(rowOf(f, 45) ~= nil and QR.offset > 0, "far down the list: scrolled to")
         -- Tidy up, the quests left behind, a rival's: everything open, your folds untouched.
