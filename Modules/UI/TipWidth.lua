@@ -88,13 +88,15 @@ end
 -------------------------------------------------------------------------------
 -- Reading a tooltip
 -------------------------------------------------------------------------------
--- The screen's size in a tooltip's own units.
-local function screenOf(tooltip)
-    local s = (UIParent:GetEffectiveScale() or 1) / (tooltip and tooltip.GetEffectiveScale and tooltip:GetEffectiveScale() or 1)
+-- The screen's size in a tooltip's own units. (One that doesn't say its scale has the screen's. 26.53.266: it was taken as 1, and
+-- three self-tests' tooltips were narrower at a UI scale of 0.64. Tests stand a screen of their own in here.)
+function TW.Screen(tooltip)
+    local own = tooltip and tooltip.GetEffectiveScale and tooltip:GetEffectiveScale()
+    local s = own and own > 0 and (UIParent:GetEffectiveScale() or 1) / own or 1
     return UIParent:GetWidth() * s, UIParent:GetHeight() * s, s
 end
 -- What a tooltip asks for before its lines are known.
-function TW.Ask(tooltip) return TW.Cap(ns.hands.Ctrl() and ns.TIP_WIDE or ns.TIP_WIDTH, (screenOf(tooltip))) end
+function TW.Ask(tooltip) return TW.Cap(ns.hands.Ctrl() and ns.TIP_WIDE or ns.TIP_WIDTH, (TW.Screen(tooltip))) end
 
 -- fontAt(side, i): a line's font string (the game's, by the tooltip's name, unless a test passes its own).
 local function fontsOf(tooltip, fontAt)
@@ -234,7 +236,7 @@ function TW.Fit(tooltip, fontAt)
     end
     local lines = TW.Measure(tooltip, fontAt)
     if #lines == 0 then return nil end
-    local sw, sh = screenOf(tooltip)
+    local sw, sh = TW.Screen(tooltip)
     local ctrl, seen = ns.hands.Ctrl(), TW.seen
     local width, how = TW.Pick(lines, { ctrl = ctrl, w = sw, h = sh })
     if asked[tooltip] ~= width then
@@ -301,7 +303,7 @@ function TW.Room(tooltip, texts)
     if not (ns.hands.Ctrl() and tooltip and tooltip.SetMinimumWidth) or ns.fallBack.IsDown("tipWidth") then return nil end
     local most = 0
     for _, s in pairs(texts) do most = math.max(most, #ns.stepTip.Plain(s)) end
-    local width = math.min(most * TW.LETTER + TW.PAD, TW.Cap(ns.TIP_WIDE, (screenOf(tooltip))))
+    local width = math.min(most * TW.LETTER + TW.PAD, TW.Cap(ns.TIP_WIDE, (TW.Screen(tooltip))))
     local now = tooltip.GetMinimumWidth and safe(tooltip:GetMinimumWidth()) or 0
     if width <= math.max(now, ns.TIP_WIDTH) then return nil end
     hook(tooltip)

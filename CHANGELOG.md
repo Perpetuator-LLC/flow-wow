@@ -1,5 +1,9 @@
 # Changelog
 
+## 26.53.266
+
+- Three self-tests about wide tooltips no longer fail at a UI scale below 1: their made-up tooltip was measured at another scale than your screen. The tooltips themselves had their full width.
+
 ## 26.53.265
 
 Not checked in game yet:

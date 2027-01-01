@@ -74,11 +74,15 @@ local function open(tt, lines, ctrl, anchor)
     end
     tt:Show()
 end
--- (The fonts of a tooltip without a name: Fit is given them by standing in for Measure's and ReadLines' own way.)
+-- (The fonts of a tooltip without a name: Fit is given them by standing in for Measure's and ReadLines' own way.
+-- And a screen of the tests' own, 26.53.266: how wide a tooltip may be goes by yours.)
+local SCREEN_W, SCREEN_H = 2133, 1200
 local function fitted(tt, fn)
     local measure, read = TW.Measure, ns.TipReadLines
     with(TW, "Measure", function(a, f) return measure(a, f or fonts(tt)) end, function()
-        with(ns, "TipReadLines", function(a, f) return read(a, f or fonts(tt)) end, fn)
+        with(ns, "TipReadLines", function(a, f) return read(a, f or fonts(tt)) end, function()
+            with(TW, "Screen", function() return SCREEN_W, SCREEN_H, 1 end, fn)
+        end)
     end)
 end
 
@@ -107,6 +111,19 @@ ns:Register("test", "tooltip width: as small as its words, room for a sentence, 
     t:eq(pick(900, true, 1, { w = 1024, h = 768 }), 409, "never more than 40% of the screen")
     local big = TW.Pick({ { need = 900, h = 18 } }, { w = 2133, h = 1200 })
     t:eq(big, ns.TIP_WIDTH * 1.5, "bigger letters: as many of them on a line")
+end)
+
+ns:Register("test", "tooltip width: its share of the screen is counted in the tooltip's own units, at any UI scale", function(t)
+    local ui, sw, sh = UIParent:GetEffectiveScale(), UIParent:GetWidth(), UIParent:GetHeight()
+    local function at(scale) return TW.Screen({ GetEffectiveScale = function() return scale end }) end
+    local w, h = at(ui)
+    t:near(w, sw, 0.5, "the screen's own scale: as wide as it says")
+    t:near(h, sh, 0.5, "and as high")
+    t:near((at(ui * 2)), sw / 2, 0.5, "one drawn twice as big: half as much room")
+    t:near((TW.Screen({})), sw, 0.5, "one that doesn't say: the screen's own scale")
+    t:near((TW.Screen(nil)), sw, 0.5, "none yet: the same")
+    with(TW, "Screen", function() return 1024, 768 end, function() t:eq(TW.Ask({}), ns.TIP_WIDTH, "a small screen: a sentence has its room") end)
+    with(TW, "Screen", function() return 800, 600 end, function() t:eq(TW.Ask({}), 320, "a tiny one: 40% of it") end)
 end)
 
 ns:Register("test", "tooltip width: never over the mouse, beside it on the side with room", function(t)
@@ -211,20 +228,22 @@ end)
 
 ns:Register("test", "tooltip width: beside what you point at, on the other side when it gets too wide for this one", function(t)
     local tt = model()
-    local sw = UIParent:GetWidth()
+    local sw, side = SCREEN_W, ns.TipSide
     local s = UIParent:GetEffectiveScale()
     local owner = { GetEffectiveScale = function() return s end }
     function owner:GetLeft() return sw - ns.TIP_WIDTH - 130 end
     function owner:GetRight() return sw - ns.TIP_WIDTH - 30 end
     local anchor
     fitted(tt, function()
-        with(ns, "TipsAtGameSpot", function() return false end, function()
-            ns.Tip(owner, "ANCHOR_RIGHT", tt)
-            tt:AddLine(LONG, 1, 1, 1, true)
-            tt:Show()
-            anchor = tt.anchor
-            ns.hands.stand = { ctrl = true }
-            TW.CtrlChanged()
+        with(ns, "TipSide", function(l, r, _, need, want) return side(l, r, sw, need, want) end, function()
+            with(ns, "TipsAtGameSpot", function() return false end, function()
+                ns.Tip(owner, "ANCHOR_RIGHT", tt)
+                tt:AddLine(LONG, 1, 1, 1, true)
+                tt:Show()
+                anchor = tt.anchor
+                ns.hands.stand = { ctrl = true }
+                TW.CtrlChanged()
+            end)
         end)
     end)
     t:eq(anchor, "ANCHOR_RIGHT", "room on the right: there")
