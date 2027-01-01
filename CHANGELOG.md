@@ -1,5 +1,9 @@
 # Changelog
 
+## 26.53.212
+
+- Nothing changes for you: two of Flow's own checks still looked for options where they stood before 26.53.210. They look on the world map's menu and the Flow Tracker's now, and check that each option is there once.
+
 ## 26.53.211
 
 Not checked in game yet:

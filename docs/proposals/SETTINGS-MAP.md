@@ -19,7 +19,7 @@ Nothing was dead: every row still did something.
 
 "The Flow menu" is the right-click menu of the arrow and the Flow Tracker. A cog beside a window's title and a right-click on its title bar
 open the same menu. "Waits" has two parts: rows that stand under "On their windows", and the keys' and nameplates' rows in the page's own groups.
-Some of the key's rows may stay in the end (what the Flow key casts is the same whichever button it presses); that's for the window to settle.
+The keys' rules ("Start auto attack at the pull" and the like) go in the buttons' window too, in its part for all buttons, not on the page.
 
 Three rows came after this list was made (26.53.207, "Hide the game's own party and raid frames", "... buffs", "... debuffs"): they wait with the unit frames.
 

@@ -1706,7 +1706,7 @@ ns:Register("test", "map trail: dashes, the X, and the number in the disc", func
     ns.nav.arrowColor, ns.nav.arrowWaypoint = savedCol, savedWp
 end)
 
-ns:Register("test", "click: map trail: the Clean trail tick swaps dots and dashes, and shows once in Flow Settings", function(t)
+ns:Register("test", "click: map trail: the Clean trail tick swaps dots and dashes, and is there once, in the map's menu", function(t)
     local MT, M = ns.mapTrail, ns.mapOverlay
     if not (MT and M) then t:ok(false, "map trail loaded") return end
     -- The tick draws the whole map again (pins and discs too), not only the path.
@@ -1742,12 +1742,20 @@ ns:Register("test", "click: map trail: the Clean trail tick swaps dots and dashe
     for i = #legs, 1, -1 do legs[i] = nil end
     for i, l in ipairs(kept) do legs[i] = l end
     if WorldMapFrame:IsShown() then pcall(M.Redraw, M) end
-    -- The row is Flow Settings' own (Settings.lua); MapTrail no longer adds a second copy.
-    local extra = 0
-    for _, row in ipairs(ns.settings.extraChecks or {}) do
-        if type(row.label) == "string" and row.label:find("Clean trail", 1, true) then extra = extra + 1 end
+    -- One option, one place (26.53.212): one tick, whose home is the world map, and one row in the menu of the Flow button on it.
+    -- (The tick was Flow Settings' own row until 26.53.210, and this looked for none of MapTrail's.)
+    local S, ticks, tick = ns.settings, 0, nil
+    for _, def in ipairs(S.extraChecks or {}) do
+        if type(def.label) == "string" and def.label:find("Clean trail", 1, true) then ticks, tick = ticks + 1, def end
     end
-    t:eq(extra, 0, "no second Clean trail row")
+    t:eq(ticks, 1, "one Clean trail tick")
+    t:eq(tick and S.Home(tick), "map", "it lives on the world map")
+    t:eq(tick and S.Shows(tick), false, "and isn't on Flow's page too")
+    local rows = 0
+    for _, it in ipairs(ns.mapButton.AllRows()) do
+        if type(it.text) == "string" and it.text:find("Clean trail", 1, true) then rows = rows + 1 end
+    end
+    t:eq(rows, 1, "one row in the map's menu")
 end)
 
 ns:Register("test", "map: the 0.5 s tick only redraws when something changed", function(t)

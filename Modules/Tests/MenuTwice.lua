@@ -75,12 +75,26 @@ ns:Register("test", "click: a right-click on the Flow Tracker, on a step in it a
     if f and f.header then
         local rows = rightClick(t, "the Flow Tracker's title", f.header)
         t:eq(table.concat(twice(rows), "; "), "", "the Flow Tracker's title")
-        local n, all = 0, 0
-        for _, it in ipairs(rows) do
-            if it.text and it.text:find("^All Flow Tracker settings") then all = all + 1 end
-            if it.text == "Flow Tracker" and it.title then n = n + 1 end
+        -- Its settings are in this menu, so there's no row that leads to them anywhere else (26.53.210: "All Flow Tracker settings
+        -- in Flow Settings" went to the page they have left).
+        local n, all, own = 0, 0, {}
+        local function look(items)
+            for _, it in ipairs(items) do
+                if it.text and it.text:find("^All Flow Tracker settings") then all = all + 1 end
+                if it.text == "Flow Tracker" and it.title then n = n + 1 end
+                if it.text then own[it.text] = (own[it.text] or 0) + 1 end
+                if type(it.sub) == "table" then look(it.sub) end
+            end
         end
-        t:ok(rows[1].title and n == 1 and all == 1, "its title first, and the way to its settings once")
+        look(rows)
+        t:ok(rows[1].title and n == 1, "its title first, once")
+        t:eq(all, 0, "no row to a page its settings aren't on")
+        for _, def in ipairs(ns.settings.HomeChecks("tracker")) do
+            -- (Questie's and WoW's are there only where there's such a tracker.)
+            local there = not (def.label:find("Show Questie", 1, true) and not RT._questieTracker()
+                or def.label:find("Show WoW", 1, true) and not RT._gameTracker())
+            if there then t:eq(own[def.label], 1, "in the menu once: " .. def.label) end
+        end
         -- The two that were there twice are there once wherever there's such a tracker, and a click works.
         if RT._gameTracker() then
             local tick
