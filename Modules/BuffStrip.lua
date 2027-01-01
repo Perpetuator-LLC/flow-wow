@@ -1158,7 +1158,7 @@ function B.MenuRows()
     opts("perRow", B.PER_ROW, "How wide Flow Buffs is as icons (and as a list growing left or right).")
     opts("style", B.STYLES)
     for _, part in ipairs(ns.menu.GrowParts("buffs", C.grow, function() return place().grow end, B.SetGrow,
-        "Up from the bottom half of your screen, down from the top half.")) do parts[#parts + 1] = part end
+        "Up from the bottom half of your screen, down from the top half.", function() return strip and ns.GrowOf(nil, strip, "list") end)) do parts[#parts + 1] = part end
     for _, part in ipairs(B.AlignParts()) do parts[#parts + 1] = part end
     return ns.menu.SafeRows(parts, "buffs")
 end

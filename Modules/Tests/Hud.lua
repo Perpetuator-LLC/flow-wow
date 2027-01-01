@@ -196,6 +196,62 @@ ns:Register("test", "click: the pages Cooldowns and Buffs: a sample that shows e
     end)
 end)
 
+ns:Register("test", "click: \"By its place\" says which way that is now, in Flow HUD and in the right-click menus, and follows a bar you drag (26.53.248)", function(t)
+    t:eq(ns.ByPlaceText("up"), "By its place (up)", "in lower case, in brackets")
+    t:eq(ns.ByPlaceText(nil), "By its place", "no bar to ask: nothing made up")
+    closed(t, function()
+        local CD, B, M, way = ns.cooldowns, ns.buffStrip, ns.menu, "up"
+        local cd, scr = ns.db.cooldowns, ns.db.screen
+        local wasB = B.Shown()
+        if not _G.FlowBuffStrip then B.Set(true) end
+        local function inMenu(rows, choice)
+            for _, it in ipairs(rows) do if it.choice == choice and tostring(it.text):find(ns.BY_PLACE, 1, true) then return it end end
+        end
+        local function onPage(key, text)
+            local pool = P.pages[key].lines.radios
+            for i = 1, pool.n do if pool[i].option[2] == text then return pool[i] end end
+        end
+        local real = ns.GrowOf
+        local ok, err = pcall(with, CD, "First", function() return 66, -160, false end, function() with(ns, "GrowOf", function(chosen) return ns.IsGrow(chosen) and chosen or way end, function()
+            for _, x in ipairs({ { "cooldowns", CD, CD.CHOICES.grow, CD.frame }, { "buffs", B, B.CHOICES.grow, _G.FlowBuffStrip } }) do
+                local key, bar, choice = x[1], x[2], x[3]
+                if x[4] then
+                    for _, chosen in ipairs({ false, "left" }) do
+                        ns.db.cooldowns = setmetatable({ grow = chosen or nil }, { __index = function(_, k) if k ~= "grow" then return cd[k] end end })
+                        ns.db.screen = setmetatable({ buffStripPlace = { grow = chosen or nil } }, { __index = scr })
+                        local what = key .. (chosen and ", Left chosen" or ", nothing chosen")
+                        way = "up"
+                        t:eq(bar.Grow(), chosen or "up", what .. ": the bar")
+                        local it = inMenu(bar.MenuRows(), choice)
+                        t:eq(it and it.text, "By its place (up)", what .. ": the menu")
+                        t:eq(it and it.checked, not chosen, what .. ": ticked only when it's what you chose")
+                        P.Show(key)
+                        t:ok(onPage(key, "By its place (up)") ~= nil, what .. ": its tab")
+                        t:ok(not P.Watch(), what .. ": nothing moved, nothing drawn")
+                        way = "right"
+                        t:ok(P.Watch() and onPage(key, "By its place (right)") ~= nil and not onPage(key, "By its place (up)"), what .. ": dragged to another part of the screen, the tab follows")
+                        t:ok(not P.Watch(), what .. ": once")
+                        if it then it.refresh(it) end
+                        t:eq(it and it.text, "By its place (right)", what .. ": so does a menu that's drawn again")
+                        t:eq(#P.Outside(P.frame), 0, what .. ": the longer word fits")
+                    end
+                end
+            end
+            -- The row where Flow first puts it beside your unit frame goes right, whichever half that is: the word goes by the row's own rule.
+            ns.db.cooldowns = setmetatable({}, { __index = function(_, k) if k ~= "grow" and k ~= "point" then return cd[k] end end })
+            way = "left"
+            if CD.frame then with(CD, "First", function() return 66, -250, true end, function() with(ns.ties, "Way", function() end, function()
+                local it = inMenu(CD.MenuRows(), CD.CHOICES.grow)
+                t:ok(CD.Grow() == "right" and it and it.text == "By its place (right)", "beside the unit frame: right, and it says so")
+            end) end) end
+        end) end)
+        ns.db.cooldowns, ns.db.screen = cd, scr
+        t:ok(ns.GrowOf == real and M.grows.cooldowns ~= nil, "put back")
+        if B.Shown() ~= wasB then B.Set(wasB) end
+        if not ok then error(err, 0) end
+    end)
+end)
+
 ns:Register("test", "click: \"Nameplates...\" on the right-click of Flow's target frame (26.53.219)", function(t)
     closed(t, function(BE)
         local function row(kind)

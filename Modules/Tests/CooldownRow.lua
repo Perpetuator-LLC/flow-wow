@@ -134,7 +134,7 @@ ns:Register("test", "click: right-click a cooldown face opens Flow Cooldowns' op
         for _, d in ipairs(ns.GROWS) do
             pick(C.grow, d:sub(1, 1):upper() .. d:sub(2), function() return ns.db.cooldowns.grow == d and CD.dir == d end, "Grow: " .. d)
         end
-        pick(C.grow, "By its place", function() return ns.db.cooldowns.grow == nil end, "Grow: by its place")
+        pick(C.grow, ns.ByPlaceText(CD.ByPlace()), function() return ns.db.cooldowns.grow == nil end, "Grow: by its place")
         if CD.handle and CD.handle.ScaleTo then
             for _, s in ipairs(CD.SCALES) do
                 local asked

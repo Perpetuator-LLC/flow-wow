@@ -1,5 +1,11 @@
 # Changelog
 
+## 26.53.248
+
+Not checked in game yet:
+
+- **"By its place" says which way that is now:** "By its place (up)", for the way Flow Cooldowns and Flow Buffs grow, on their tabs of Flow HUD and in their right-click menus. Drag the bar to another part of the screen with Flow HUD open and the word follows. With another way chosen it says what it would be.
+
 ## 26.53.247
 
 For Flow Buffs, the list of the buffs on you. Not checked in game yet:

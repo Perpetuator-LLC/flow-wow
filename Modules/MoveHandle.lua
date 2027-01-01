@@ -161,6 +161,10 @@ function ns.GrowOf(chosen, frame, shape)
     if not (x and w and w > 0 and h and h > 0) then return ns.GrowDefault(shape, 0, 1) end
     return ns.GrowDefault(shape, x / w, y / h)
 end
+-- (26.53.248) "When 'By its place' is selected ... it would be nice if in parentheses next to it, it showed what it's currently at."
+-- Pure: the choice's words. way: what it comes to now, by the bar's own rule (nil: there's no bar to ask).
+ns.BY_PLACE = "By its place"
+function ns.ByPlaceText(way) return ns.IsGrow(way) and string.format("%s (%s)", ns.BY_PLACE, way) or ns.BY_PLACE end
 -- Is this handle's move "key" down? (Ctrl, or edit mode for the buttons.)
 function ns.MoveKeyFor(opts)
     -- (0.35.993) editAlso: a function, true while the handle stands anyway (Flow Unit Frames in Flow Edit Mode).

@@ -27,7 +27,8 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.247; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.248; unchecked)
+- [ ] (26.53.248) `/flow hud`, Cooldowns, "Move them": drag the row from the left half of your screen to the right half. **See:** "By its place (right)" becomes "By its place (left)" as it crosses, with Grow on By its place and with Up chosen too. Then Buffs, from the top half to the bottom half: "(down)" becomes "(up)". Right-click each bar. **See:** the same word in its menu.
 - [ ] (26.53.247) With Flow Buffs on, long buffs on you, cast a heal over time on yourself a few times. **See:** it fades in at the end that grows (the top, in a list growing up) and goes again, and no other row moves; cast again before it ends, it keeps its place. The same in a fight. **(unchecked)**
 - [ ] (26.53.247) Right-click a buff, Debuffs, "At the right", and get a few debuffs. **See:** bigger icons beside your buffs, level with the end that's fixed, the time under each and none reaching into the next; your buffs come and go without moving them. Get one in a fight: same place, size and look, and no "blocked" message. **(unchecked)**
 - [ ] (26.53.247) Flow Edit Mode: drag Flow Buffs to the right edge of the screen and back. **See:** "Buffs" and "Debuffs" each over a faint area, moved as one; at the edge the debuffs go to the left, and back when there's room. **(unchecked)**

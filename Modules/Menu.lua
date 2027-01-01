@@ -1072,7 +1072,16 @@ function Menu.Radio(kind, choice, text, isOn, set, tip)
 end
 -- (26.52.75) Which way a bar grows, as parts for Menu.SafeRows: its heading, up, down, left, right, by its place.
 -- get() -> the way you chose, or nil; set(dir or nil); auto: what "By its place" does, in words.
-function Menu.GrowParts(kind, choice, get, set, auto)
+-- (26.53.248) place() -> the way it grows by its place now, chosen or not, by the same rule as the bar: "By its place (up)".
+-- Menu.grows[kind] = { place, said }: what the rows said last, so Flow HUD sees when it's another one (EditPanes.lua, P.Watch).
+Menu.grows = {}
+function Menu.GrowParts(kind, choice, get, set, auto, place)
+    local g = { place = place }
+    Menu.grows[kind] = g
+    local function words()
+        g.said = place and place() or nil
+        return ns.ByPlaceText(g.said)
+    end
     local parts = { function() return { title = true, text = choice } end }
     for _, d in ipairs(ns.GROWS or {}) do
         parts[#parts + 1] = function()
@@ -1081,7 +1090,10 @@ function Menu.GrowParts(kind, choice, get, set, auto)
         end
     end
     parts[#parts + 1] = function()
-        return Menu.Radio(kind, choice, "By its place", function() return not ns.IsGrow(get()) end, function() set(nil) end, auto)
+        local row = Menu.Radio(kind, choice, words(), function() return not ns.IsGrow(get()) end, function() set(nil) end, auto)
+        local tick = row.refresh
+        row.refresh = function(it) tick(it); it.text = words() end
+        return row
     end
     return parts
 end

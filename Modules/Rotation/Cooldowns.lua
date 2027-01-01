@@ -376,10 +376,12 @@ function CD.Home()
     ns.RestorePlace(CD.frame, cfg(), CD.First())
     CD.Layout()
 end
-function CD.Grow()
-    if cfg().grow == nil and cfg().point == nil and select(3, CD.First()) and not ns.ties.Way(CD.frame, "row") then return "right" end
-    return ns.GrowOf(cfg().grow, CD.frame, "row")
+-- By its place: what it is when you haven't chosen, and what the choice says in brackets (26.53.248).
+function CD.ByPlace()
+    if cfg().point == nil and select(3, CD.First()) and not ns.ties.Way(CD.frame, "row") then return "right" end
+    return ns.GrowOf(nil, CD.frame, "row")
 end
+function CD.Grow() return ns.IsGrow(cfg().grow) and cfg().grow or CD.ByPlace() end
 function CD.SetGrow(dir)
     if dir ~= nil and not ns.IsGrow(dir) then return false end
     cfg().grow = dir
@@ -814,7 +816,8 @@ function CD.MenuRows()
         end,
     }
     for _, part in ipairs(ns.menu.GrowParts("cooldowns", C.grow, function() return cfg().grow end, CD.SetGrow,
-        "Away from the nearer side of your screen: right from the left half, left from the right half.")) do parts[#parts + 1] = part end
+        "Away from the nearer side of your screen: right from the left half, left from the right half.",
+        function() return CD.frame and CD.ByPlace() end)) do parts[#parts + 1] = part end
     parts[#parts + 1] = function() return { title = true, text = C.line } end
     for _, l in ipairs({ { false, "From the first" }, { true, "Centered" } }) do
         parts[#parts + 1] = function()

@@ -172,6 +172,8 @@ local function build()
         if editing() then return { "Done", "Flow Edit Mode ends: the empty buttons go, and everything stays where you put it." } end
         return { "Move them", "Starts Flow Edit Mode: drag your buttons, bars and frames where you want them, and click one for its choices here." }
     end)
+    f.watch = CreateFrame("Frame", nil, f)          -- (looks only while the window shows)
+    ns.perf.SetOnUpdate(f.watch, P.Watch, P.WATCH)
     f:Hide()
     f:SetScript("OnHide", function()               -- (after that first Hide: it's made as Flow Edit Mode starts)
         ns.buttonEdit.Off()                        -- (closed any way, Flow Edit Mode ends with it)
@@ -259,6 +261,18 @@ function P.Fill()
 end
 -- An option changed somewhere else (a right-click menu, the wheel): its tab says so when it's the one that shows.
 function P.Again(key) if P.Shown(key) then P.Fill() end end
+-- (26.53.248) "By its place (up)": the bar was dragged, locked to another or put back, and it's another way now: the tab is drawn again.
+-- Looked at, not told: where a bar hangs changes in many places. -> true when it drew
+P.WATCH = 0.1
+function P.Watch()
+    local g = ns.menu.grows[P.selected]
+    if not (g and g.place and P.Shown()) then return false end
+    local way = g.place()
+    if way == g.said then return false end
+    g.said = way   -- (said once, whatever comes of the drawing)
+    P.Fill()
+    return true
+end
 -- A look that several of them have in common changed.
 function P.Follow()
     local def = P.Shown() and ns:Get("editPane", P.selected)

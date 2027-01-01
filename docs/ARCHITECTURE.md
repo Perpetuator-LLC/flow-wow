@@ -1207,7 +1207,8 @@ yet: [UI.md](UI.md). A new shared part goes in `Modules/UI/`; `tools/lint.ps1` c
   (26.52.111) Having a handle makes a frame one the alignment lines (`ns.guides`, `Modules/MoveGuides.lua`) line up with: `ns.MovePieces`,
   no list of names. They go by `ns.BoxOf`, leave out what moves with the dragged one (`G.MovesWith`), and keep `G.TOUCH` where two
   meet, less the empty room a box has inside its edge (`frame.FlowPad = { b = 5 }`). `frame.FlowRefit()` is called while it's
-  dragged, for one whose layout follows its place. A frame that shows more than its own size gives a `FlowBox`; nothing else is needed.
+  dragged, for one whose layout follows its place. The choice "By its place" says what that comes to (`ns.ByPlaceText`; 26.53.248): a bar hands `Menu.GrowParts` its
+  own rule as `place`, and Flow HUD looks at it while it's open (`P.Watch`). A frame that shows more than its own size gives a `FlowBox`; nothing else is needed.
 - `ns.problems.Note(kind, where, text)` (`Modules/Problems.lua`): what went wrong, kept once with a
   count (`ns.db.diag.problems`), in the diagnostics and `/flow problems`; shared as `E^problem`
   records scrubbed by `ns.problems.Safe`. Feed it from any check that finds trouble by itself.

@@ -268,7 +268,7 @@ ns:Register("test", "click: right-click Flow Buffs opens its options, and each e
         for _, d in ipairs(ns.GROWS) do
             pick(C.grow, d:sub(1, 1):upper() .. d:sub(2), function() return ns.db.screen.buffStripPlace.grow == d end, "Grow: " .. d)
         end
-        pick(C.grow, "By its place", function() return ns.db.screen.buffStripPlace.grow == nil end, "Grow: by its place")
+        pick(C.grow, ns.ByPlaceText(ns.GrowOf(nil, strip, "list")), function() return ns.db.screen.buffStripPlace.grow == nil end, "Grow: by its place")
         for _, m in ipairs(B.DEBUFF_MODES) do pick(C.debuffs, m[2], function() return B.Opt("debuffs") == m[1] end, "Debuffs: " .. m[2]) end
         for _, c in ipairs(B.DEBUFF_COUNTS) do
             pick(C.debuffCount, B.CountText(c), function() return B.Opt("debuffCount") == c end, "How many debuffs: " .. B.CountText(c))
