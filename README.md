@@ -519,7 +519,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   in Flow Edit Mode. An error, or switching it off, brings the game's bar back.
 - **A whole batch on one bar** (26.53.290, not checked in game yet): make ten of something and Flow Cast Bar says "Charred Wolf Meat 3/10" and the time left
   for all of them, with a thin line along its foot for how far the whole is. It stays up between two and says "Stopped at 3/10" if you move.
-  With the game's cast bar, or "Whole batch" unticked in its right-click menu, **Flow Crafting Bar** says the same under your cast bar; drag and size it in Flow Edit Mode.
+  Its choices are a tab of Flow HUD (`/flow hud castbar`, 26.53.292), with a sample that runs by itself. With the game's cast bar, or "Whole batch" unticked in its right-click menu, **Flow Crafting Bar** says the same under your cast bar; drag and size it in Flow Edit Mode.
 - **Flow Cooldowns** (on unless you untick it, under Your easy key): your one cooldown display. It
   stands by itself, wherever you drag it, with a face for each of your spells on a cooldown of its own,
   soonest ready first, with the seconds left (`/flow cooldowns`). A spell whose effect is on you (Prowl
@@ -1830,7 +1830,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
 ### Quality of life
 - **One bar style** (26.53.252, not checked in game yet): nine fills, from flat to rounded, in a dropdown that shows each one; point at it and the samples
   show it, click and every bar of Flow's follows. Nameplates and unit frames can have one of their own. Flow HUD, Nameplates, or Unit frames, All: "Bars".
-- **Flow HUD** (26.53.219, not checked in game yet): the one window for your buttons, cooldowns, buffs, unit frames and nameplates, a tab each.
+- **Flow HUD** (26.53.219, not checked in game yet): the one window for your buttons, cooldowns, buffs, cast bar, unit frames and nameplates, a tab each.
   The buttons' set-up is as it was. Cooldowns and Buffs have a sample now, and the rules for what your keys cast are under Buttons, Key rules.
   `/flow hud`, with a tab's name after it if you like.
 - **Flow Unit Frames** (0.35.980; off until you switch them on: Flow HUD, Unit frames, or `/flow frames on`): Flow's own

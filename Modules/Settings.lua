@@ -1605,7 +1605,7 @@ local function build(parent, filing, only, into)   -- (into: the table a main pa
     hudHelp:SetPoint("LEFT", hud, "RIGHT", 10, 0)
     hudHelp:SetWidth(WIDTH - 220)
     hudHelp:SetJustifyH("LEFT")
-    hudHelp:SetText("What your buttons do and cast, and your cooldowns, buffs, unit frames and nameplates.")
+    hudHelp:SetText("What your buttons do and cast, and your cooldowns, buffs, cast bar, unit frames and nameplates.")
     y = y - 32
     -- Every other key: hover-to-bind mode (Modules/BindMode.lua), here so
     -- it's easy to find (also in the arrow's menu and /flow bind).

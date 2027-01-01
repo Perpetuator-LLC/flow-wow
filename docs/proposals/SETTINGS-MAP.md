@@ -227,7 +227,7 @@ Three rows came after this list was made (26.53.207, "Hide the game's own party 
 | Icons up and down | On their windows, Flow Buffs | Moves | Flow HUD, Buffs, or right-click a buff | about Flow Buffs |
 | Debuffs | On their windows, Flow Buffs | Moves | Flow HUD, Buffs, or right-click a buff | about Flow Buffs |
 | How many debuffs | On their windows, Flow Buffs | Moves | Flow HUD, Buffs, or right-click a buff | about Flow Buffs |
-| Flow Cast Bar (26.53.272) | New | New | What Flow shows; also right-click it, and Flow HUD, Unit frames, You, Cast bar | what's off can't be right-clicked |
+| Flow Cast Bar (26.53.272) | New | New | What Flow shows; its choices: Flow HUD, Cast bar (26.53.292), and right-click it | what's off can't be right-clicked |
 | Whole batch; Flow Crafting Bar (26.53.290) | New | New | Right-click Flow Cast Bar or Flow Crafting Bar | it changes what those show |
 | Show the cooldown row | On their windows, Flow Cooldowns | Moves | Flow HUD, Cooldowns, or right-click the row | about Flow Cooldowns |
 | Grow | On their windows, Flow Cooldowns | Moves | Flow HUD, Cooldowns, or right-click the row | about Flow Cooldowns |

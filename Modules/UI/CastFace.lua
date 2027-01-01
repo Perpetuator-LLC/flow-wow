@@ -121,6 +121,19 @@ function CF.Secs(f, words)
     f.secsSaid = words
     f.secs:SetText(words)
 end
+-- The blue end: `long` of `total` from the bar's end back (right: that's its right end), with its line; 0: none. total may be a number the game
+-- hides: it works out itself how wide that is.
+function CF.Ends(f, long, total, right)
+    local shown = long > 0
+    f.stretch:SetMinMaxValues(0, shown and total or 1)
+    f.stretch:SetValue(long)
+    f.stretch:SetReverseFill(right)
+    local fill, side = f.stretch:GetStatusBarTexture(), right and "LEFT" or "RIGHT"
+    f.line:ClearAllPoints()
+    f.line:SetPoint("TOP" .. side, fill, "TOP" .. side)
+    f.line:SetPoint("BOTTOM" .. side, fill, "BOTTOM" .. side)
+    f.line:SetShown(shown)
+end
 function CF.Whole(f, at, of)
     f.whole:SetShown(at ~= nil)
     if at then f.whole:SetMinMaxValues(0, of); f.whole:SetValue(at) end

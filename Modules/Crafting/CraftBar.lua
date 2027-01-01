@@ -43,6 +43,8 @@ end
 function CB.Ticked() return ns.db ~= nil and cfg().on ~= false end
 function CB.Stands() return CB.Ticked() and not ns.castBar.Holds() end
 
+function CB.Scale() return cfg().scale or 1 end
+
 -- Under the bar of the single casts until you move it: Flow Cast Bar while that's the one (26.53.272), else the game's.
 ns.ties.FIRST.craftbar = { to = "castbar", side = "bottom", at = "c" }
 function CB.Place()
@@ -74,7 +76,7 @@ local function build()
     CB.Layout()
     CB.Place()
     ns.Placed(f, CB.Place)
-    f.handle = ns:MoveHandle(f, { name = "the crafting bar", title = CB.NAME, save = cfg, edit = true, pane = "unitframes", paneAt = "player",
+    f.handle = ns:MoveHandle(f, { name = "the crafting bar", title = CB.NAME, save = cfg, edit = true, pane = "castbar",
         off = function() return not CB.Stands() end,
         tie = { key = "craftbar", name = CB.NAME, stands = CB.Stands, placed = function() return cfg().point ~= nil end, first = function() return ns.castBar.On() end },
         menu = function() return CB.OpenMenu() end })
@@ -324,7 +326,7 @@ end
 function CB.SetOn(on)
     if on then cfg().on = nil else cfg().on = false end
     CB.Refresh()
-    ns.editPanes.Again("unitframes")
+    ns.editPanes.Again("castbar")
 end
 -- Back under the cast bar, at its first size.
 function CB.Reset()
@@ -349,7 +351,7 @@ function CB.MenuRows()
             return { kind = "castbar", text = "In Flow Cast Bar instead", tip = ns.castBar.BATCH_TIP, func = function() ns.castBar.Set("batch", nil) end }
         end,
         function()
-            return { kind = "castbar", text = "Move in Flow Edit Mode", tip = "Drag it where you want it; Ctrl + wheel sizes it.", func = function() return ns.editPanes.Open("unitframes", "player") end }
+            return { kind = "castbar", text = "Move in Flow Edit Mode", tip = "Drag it where you want it; Ctrl + wheel sizes it.", func = function() return ns.editPanes.Open("castbar") end }
         end,
         function() return { kind = "castbar", text = "Back under the cast bar", tip = "At its first size.", func = CB.Reset } end,
     }, "craft")

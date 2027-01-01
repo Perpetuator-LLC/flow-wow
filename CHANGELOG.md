@@ -1,5 +1,13 @@
 # Changelog
 
+## 26.53.292
+
+Not checked in game yet:
+
+- **Flow Cast Bar has a tab of its own in Flow HUD** (`/flow hud castbar`), between Buffs and Unit frames: on or off, what it shows, its width and height, and what happens when you make several of something. A sample over them runs by itself, a spell first and then a batch of three, and goes by every choice at once.
+- Its choices are no longer on the page of your own unit frame too. There "Cast bar" still has "On its own", which is Flow Cast Bar.
+- In its right-click menu the two ticks for a batch stand together, under "Making several of something".
+
 ## 26.53.291
 
 Not checked in game yet:

@@ -32,7 +32,8 @@ function R.Healing()
 end
 
 -- A page of this kind. def: the tab, with note, cards and dealt = fn(lines) where its choices stand in cards (ns.ui.ChoiceLines), every =
--- seconds where its sample moves, rows = fn -> the menu's rows, sample = fn(box) (made once) and paint = fn(sample, box).
+-- seconds where its sample moves, rows = fn -> the menu's rows, sample = fn(box) (made once) and paint = fn(sample, box, moving): moving where
+-- only the time has gone on. (The cast bar's: Rotation/CastPage.lua.)
 local function page(key, def)
     local f
     function def.fill()
@@ -60,13 +61,14 @@ local function page(key, def)
         f.box.bg:SetAllPoints()
         f.box.bg:SetColorTexture(0.16, 0.20, 0.14, 0.9)             -- (grass, as on the page of the unit frames)
         f.sample = def.sample(f.box)
-        if def.every then ns.perf.SetOnUpdate(f.sample, function() def.paint(f.sample, f.box) end, def.every) end      -- (only while you look at it)
+        if def.every then ns.perf.SetOnUpdate(f.sample, function() def.paint(f.sample, f.box, true) end, def.every) end      -- (only while you look at it)
         f.lines = ns.ui.ChoiceLines(f, { width = P.W, label = R.LABEL, again = def.fill })
         return f
     end
     def.follow = true
     ns:Register("editPane", key, def)
 end
+R.Page = page
 -- Pure: how much smaller a sample is drawn that reaches so far from its middle, in a box w by h: never bigger than it is.
 function R.Scale(own, w, h, boxW, boxH) return own * math.min(1, (boxW - 12) / math.max(1, w * own), (boxH - 12) / math.max(1, h * own)) end
 

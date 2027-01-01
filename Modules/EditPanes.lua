@@ -1,6 +1,6 @@
 -------------------------------------------------------------------------------
 -- Flow - EditPanes.lua
--- Flow HUD (26.53.219): the one window for what Flow puts on your screen, a tab each: Buttons, Cooldowns, Buffs, Unit frames, Nameplates.
+-- Flow HUD (26.53.219): the one window for what Flow puts on your screen, a tab each: Buttons, Cooldowns, Buffs, Cast bar, Unit frames, Nameplates.
 --
 -- "We have a third area ... in the actual game settings options ... They just all need to be merged into one thing." "I really like the
 -- format of the nameplate config ... take all of those other ones in the other menu and merge them into that layout. So we have those nice
@@ -19,7 +19,7 @@
 --   high = fn() -> height          for a page that isn't always P.PAGE_H
 --   at = fn(at)                    which part of it, before it's drawn (a button's number, whose frame was clicked)
 --   follow = true                  drawn again when a look they share changes (bars, plates, samples)
--- Cooldowns and Buffs: RowPages.lua. Unit frames: Frames/Page.lua. Nameplates: PlateThreatSample.lua. Buttons: ButtonsView.lua.
+-- Cooldowns and Buffs: RowPages.lua. Cast bar: Rotation/CastPage.lua. Unit frames: Frames/Page.lua. Nameplates: PlateThreatSample.lua. Buttons: ButtonsView.lua.
 -- The lines of choices are all ns.ui.ChoiceLines.
 --
 -- An element with a handle in Flow Edit Mode but no tab (Flow Tracker, the arrow, Flow Meters: EditFrames.lua) shows a plain page when
@@ -335,12 +335,12 @@ function P.ResetSize()
 end
 
 -- /flow hud, and a tab's name after it.
-P.WORDS = { { "buttons", "buttons" }, { "cooldowns", "cooldowns" }, { "buffs", "buffs" }, { "frames", "unitframes" }, { "nameplates", "plates" } }
+P.WORDS = { { "buttons", "buttons" }, { "cooldowns", "cooldowns" }, { "buffs", "buffs" }, { "castbar", "castbar" }, { "frames", "unitframes" }, { "nameplates", "plates" } }
 ns.commands.hud = function(arg)
     arg = (arg or ""):lower():match("^%s*(%S*)") or ""
     for _, w in ipairs(P.WORDS) do if arg == w[1] then P.Show(w[2]) return end end
     P.Toggle()
 end
-ns:Register("commandWords", "hud", { { "buttons" }, { "cooldowns" }, { "buffs" }, { "frames" }, { "nameplates" } })
+ns:Register("commandWords", "hud", { { "buttons" }, { "cooldowns" }, { "buffs" }, { "castbar" }, { "frames" }, { "nameplates" } })
 ns:Register("menuWindow", "hud", { label = "HUD", title = P.TITLE, order = 61,
-    tip = "Flow HUD: a tab each for your buttons, cooldowns, buffs, unit frames and nameplates, with every choice for them.", open = function() P.Show() end })
+    tip = "Flow HUD: a tab each for your buttons, cooldowns, buffs, cast bar, unit frames and nameplates, with every choice for them.", open = function() P.Show() end })

@@ -336,7 +336,7 @@ ns:Register("test", "cast bar: a game frame that an animation shows is put out o
     t:ok(not K.Again("Made259") and alpha == 1, "given back: left alone")
 end)
 
-ns:Register("test", "click: Flow Cast Bar's menu, its lines in Flow HUD, and your frame's own cast bar", function(t)
+ns:Register("test", "click: Flow Cast Bar's menu, and your frame's own cast bar", function(t)
     play(function(FC, g)
         local function row(key) for _, it in ipairs(FC.MenuRows()) do if it.key == key then return it end end end
         local function click(key) local it = row(key); t:runs(key, it.func, it); return it end
@@ -348,9 +348,6 @@ ns:Register("test", "click: Flow Cast Bar's menu, its lines in Flow HUD, and you
         click("next"); t:ok(f.line:IsShown(), "and back")
         for _, it in ipairs(FC.MenuRows()) do if it.choice == "Width" and it.text == "300" or it.choice == "Height" and it.text == "26" then t:runs(it.choice, it.func, it) end end
         t:near(f:GetWidth(), 300, 0.1, "300 wide"); t:near(f:GetHeight(), 26, 0.1, "26 high")
-        local lines = {}
-        for _, r in ipairs(FC.PageRows()) do lines[#lines + 1] = r.label or #r.ticks end
-        t:eq(table.concat(lines, ","), "6,Width,Height", "in Flow HUD: six ticks, and two lines")
         local C = ns.frameChoices
         t:ok(C.Get("player", "cast") == "own" and C.Spec("player").cast == false, "your frame has none while this one is on")
         t:eq(C.Spec("target").cast, "in", "your target's stays")

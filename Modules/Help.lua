@@ -140,7 +140,7 @@ ns:Register("help", "more", { order = 95, title = "More commands", lines = {
     "Gold: /flow gold (a plan, and what makes you the most an hour), /flow ah (watch <item>, scan), /flow market, /flow posts, /flow pricing (what it has learned to ask), /flow buylog (what Flow did buying at the auction house), /flow book <item>, /flow farming, /flow money on|off",
     "Fights: /flow threat on|off (config to see each bar, bar or badge, solo on|off), /flow combo on|off, /flow invites on|off",
     "Flow Cast Bar, your casts and when your next press already counts: /flow castbar on, off or reset",
-    "Flow HUD, one window for your buttons, cooldowns, buffs, unit frames and nameplates: /flow hud, and a tab's name after it",
+    "Flow HUD, one window for your buttons, cooldowns, buffs, cast bar, unit frames and nameplates: /flow hud, and a tab's name after it",
     "Flow's own slim nameplates: /flow plates on|off, /flow plates everyone or enemies (whose), /flow plates config (Flow HUD at Nameplates), /flow plates numbers none, target or all",
     "Flow Unit Frames: /flow frames (Flow HUD at Unit frames: a sample of each, and every choice), /flow frames on|off",
     "Screen: /flow screen fix, /flow reveal all or reset, /flow errorband on|off, /flow bonus on|off",

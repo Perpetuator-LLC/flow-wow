@@ -23,7 +23,7 @@ list to walk through.
 
 ## The easy buttons (what to press)
 
-- **26.53.272** Flow Cast Bar: your casts and channels in place of the game's bar, with a blue end from which your next press already counts, the spell that waits at its end, and the seconds a hit cost you (not checked in game). *`/flow castbar on` or Flow Settings; right-click the bar; Flow HUD, Unit frames, You: "Cast bar", "On its own"*
+- **26.53.272** Flow Cast Bar: your casts and channels in place of the game's bar, with a blue end from which your next press already counts, the spell that waits at its end, and the seconds a hit cost you (not checked in game). *`/flow castbar on` or Flow Settings; right-click the bar; Flow HUD, Cast bar (`/flow hud castbar`)*
 - **26.53.100** Button 1 stays on the screen with an enemy targeted, with auto attack on and in a fight, in every form and for every class: what the key opens with, or in grey why it can't ("Leave Travel Form to cast"); the auto-attack badge beside it can be clicked on and off, the swing line shows only in a fight and in reach, and the crossed swords in a fight are bigger (not checked in game yet). *Just happens.*
 - **26.53.84** A cat's advice in a group: Rake whenever its bleed is missing, Faerie Fire while your energy comes back, Cower when your target turns on you though someone tanks, Shred only where it gives more for the energy than Claw. For every class, "several on you" in a group counts the enemies on you, not all your tank holds (not checked in game yet). *Just happens; `/flow rot why` says how many are on you*
 - **26.53.62** What the game has queued to cast next: the cast bar on your buttons turns blue when a press will be kept, and the kept spell's small icon stands beside it (with a name when it's a heal for someone else); grey means you pressed too early. Every class, all four buttons, your own bars when the game says so (not checked in game yet). *Just happens; Flow Settings, Your easy key, "Show what's queued to cast next"; how early a press counts: Suggested WoW settings, "Queue a spell this early"*
@@ -499,6 +499,7 @@ list to walk through.
 - **26.53.196** A profession at its training cap says what to train next, who from and where, or the level it waits for, with "Take me there" to put it first on your route (not checked in game yet). *Flow's box under the profession's window; the Flow Router, "On your way", the profession's tab*
 - **26.53.185** Crafting for skill stops at your training cap, and Flow says what to train next and where; what a quest, a writ or an upgrade wants goes on (not checked in game yet). *Just happens, with Make in the box under a profession window and in Flow Batch*
 - **26.53.172** Fishing has an aim as the crafts do: "Enough for the zone I'm in", "Keep pace with my level", "Push to the cap" or "Not now", beside the tick for its fish; fishing for it is on your way, never before your quests (not checked in game yet). *Right-click the Fishing tab; Flow Professions, the button beside Fishing; `/flow profchoice fishing pace`*
+- **26.53.292** Flow Cast Bar has a tab of its own in Flow HUD, with a sample that runs by itself, a batch in it too (not checked in game yet). *`/flow hud castbar`*
 - **26.53.290** A whole batch in Flow Cast Bar: the count, the time left for all of them, and a thin line for how far the whole is; else on Flow Crafting Bar, centred under your cast bar, with a place and size of its own (not checked in game yet). *Make two or more of something; right-click either bar; `/flow edit`*
 - **26.53.158** The bar for a whole batch, under your cast bar, fills evenly from the first to the last, with the count and the time left (not checked in game yet). *Make two or more of something*
 - **26.53.129** What your professions need is bought where it costs least in all, a vendor or the auction house, with the way there counted; one step for each thing, its tooltip says the other way and its price (not checked in game yet). *Just happens, for a craft with "Buy what's missing at the auction house" ticked; point at the step.*
@@ -816,7 +817,7 @@ Every Flow window, with the quickest way to open it.
 | Flow Dungeon Reminder | by itself before you leave a dungeon with something of yours left in it; `/flow dungeonleft` | 26.52.120 |
 | Flow Boss Drops | by itself in a boss fight, once ticked with Flow Dungeon Map's cog | 0.35.895 |
 | Flow Look | `/flow look` | 0.35.741 |
-| Flow HUD | `/flow hud`, and a tab's name after it: buttons, cooldowns, buffs, frames, nameplates; the Flow menu, HUD; a right-click on any of them, "Move in Flow Edit Mode" | 26.53.219 |
+| Flow HUD | `/flow hud`, and a tab's name after it: buttons, cooldowns, buffs, castbar, frames, nameplates; the Flow menu, HUD; a right-click on any of them, "Move in Flow Edit Mode" | 26.53.219 |
 | Flow Buttons | a tab of Flow HUD: right-click a Flow button; `/flow jobs`; `/flow hud buttons` | 0.35.554 |
 | Flow Key Bindings | `/flow bind`; its tab on the spellbook | 0.18.0 |
 | Flow Spells | by itself when you learn a spell | 0.15.0 |

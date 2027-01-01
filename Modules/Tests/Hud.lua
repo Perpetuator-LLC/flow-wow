@@ -5,7 +5,7 @@
 local _, ns = ...
 local with = ns.tests.With
 local P, PG, C, R = ns.editPanes, ns.framePage, ns.frameChoices, ns.rowPages
-local ALL = { "buttons", "cooldowns", "buffs", "unitframes", "plates" }
+local ALL = { "buttons", "cooldowns", "buffs", "castbar", "unitframes", "plates" }
 
 -- fn(BE) with the window closed and Flow Edit Mode off; both as they were after.
 local function closed(t, fn)
@@ -104,8 +104,8 @@ ns:Register("test", "hud: every option of the nameplates, unit frames, cooldowns
     end
     t:ok(n > 30, n .. " of them")
     -- The rows that come from menus: the page draws the menu's own list.
-    for _, key in ipairs({ "cooldowns", "buffs" }) do
-        local view, def, want, got = key == "buffs" and ns.buffStrip or ns.cooldowns, ns:Get("editPane", key), 0, 0
+    for _, key in ipairs({ "cooldowns", "buffs", "castbar" }) do
+        local view, def, want, got = key == "buffs" and ns.buffStrip or key == "castbar" and ns.castBar or ns.cooldowns, ns:Get("editPane", key), 0, 0
         for _, it in ipairs(view.MenuRows()) do if not (it.sep or it.title or it.menuOnly) then want = want + 1 end end
         for _, r in ipairs(P.PaneRows(def.rows(), def.name)) do got = got + #(r.ticks or r.options or {}) end
         t:eq(got, want, def.name .. ": every row of its menu")

@@ -57,7 +57,7 @@ C.CASTS = {
     { false, "Off" },
 }
 -- (26.53.272) Yours may have a place of its own: Flow Cast Bar, which stands without Flow's frames too. Its own switch, said here as well.
-C.OWN = { "own", "On its own", "Flow Cast Bar: you move it where you like, in place of the game's. Its blue end is when your next press counts." }
+C.OWN = { "own", "On its own", "Flow Cast Bar: you move it where you like, in place of the game's. Its choices are on the tab Cast bar." }
 C.CASTS_YOU = { C.CASTS[1], C.CASTS[2], C.OWN, C.CASTS[3] }
 C.CASTS_SLIM = { { "in", "On", "Over the bars." }, { false, "Off" } }      -- (one way only there)
 C.WHERE = {

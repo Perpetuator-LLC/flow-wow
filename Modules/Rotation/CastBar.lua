@@ -77,6 +77,7 @@ function FC.Wants() return FC.On() and FC.Has("next") end
 -- Is the whole of a batch shown on it?
 function FC.Holds() return FC.On() and FC.Has("batch") end
 function FC.Size() return cfg().width or FC.WIDTH, cfg().high or FC.HEIGHT end
+function FC.Scale() return cfg().scale or 1 end
 
 -------------------------------------------------------------------------------
 -- The stretch (pure)
@@ -141,20 +142,24 @@ function FC.Place()
     ns.ties.Later()
 end
 
+-- What this bar has more than another of its look (CastFace.lua): the blue end's colour, and the icon of what waits. (The sample's too: CastPage.lua.)
+function FC.Dress(face)
+    local c = ns.theme.queued
+    face.stretch:SetStatusBarColor(c[1] * FC.DIM, c[2] * FC.DIM, c[3] * FC.DIM, 1)
+    face.mark = ns.spellQueue.NewMark(face.top, FC.HEIGHT)
+    face.mark:SetPoint("LEFT", face, "RIGHT", 4, 0)
+end
 local function build()
     f = CreateFrame("Frame", "FlowCastBar", UIParent)
     FC.frame = f
     f:Hide()
     f:SetFrameStrata("MEDIUM")
     ns.castFace.New(f)
-    local c = ns.theme.queued
-    f.stretch:SetStatusBarColor(c[1] * FC.DIM, c[2] * FC.DIM, c[3] * FC.DIM, 1)
-    f.mark = ns.spellQueue.NewMark(f.top, FC.HEIGHT)
-    f.mark:SetPoint("LEFT", f, "RIGHT", 4, 0)
+    FC.Dress(f)
     FC.Layout()
     FC.Place()
     ns.Placed(f, function() FC.Place() end)
-    f.handle = ns:MoveHandle(f, { name = "your cast bar", title = FC.NAME, save = cfg, edit = true, pane = "unitframes", paneAt = "player",
+    f.handle = ns:MoveHandle(f, { name = "your cast bar", title = FC.NAME, save = cfg, edit = true, pane = "castbar",
         tie = { key = "castbar", name = FC.NAME, room = FC.Room, stands = FC.On, placed = function() return cfg().point ~= nil end },
         menu = function() return FC.OpenMenu() end })
     f:SetScript("OnMouseUp", function(_, button) if button == "RightButton" then FC.OpenMenu() end end)
@@ -174,24 +179,16 @@ function FC.Stretch(c)
     end
     if c.long and math.abs(c.long - long) < 0.001 then return long end
     c.long = long
-    local shown = long > 0
+    -- (A channel empties towards its left end; one whose times are hidden and that the game won't time fills up, as a cast.)
+    local right, shown = not c.channel or c.way == "eased", long > 0
     if shown then
         -- (The whole cast, hidden or not, and the window from its end: the game works out how wide that is.)
         local ok, err = pcall(function()
-            f.stretch:SetMinMaxValues(0, own and (c.finish - c.start) / 1000 or ns.castLine.Duration(c.unit, c.channel):GetTotalDuration())
-            f.stretch:SetValue(long)
+            ns.castFace.Ends(f, long, own and (c.finish - c.start) / 1000 or ns.castLine.Duration(c.unit, c.channel):GetTotalDuration(), right)
         end)
         if not ok then shown, FC.stats.refused = false, tostring(err) end
     end
-    if not shown then f.stretch:SetMinMaxValues(0, 1); f.stretch:SetValue(0) end
-    -- (A channel empties towards its left end; one whose times are hidden and that the game won't time fills up, as a cast.)
-    local right = not c.channel or c.way == "eased"
-    f.stretch:SetReverseFill(right)
-    local fill, side = f.stretch:GetStatusBarTexture(), right and "LEFT" or "RIGHT"
-    f.line:ClearAllPoints()
-    f.line:SetPoint("TOP" .. side, fill, "TOP" .. side)
-    f.line:SetPoint("BOTTOM" .. side, fill, "BOTTOM" .. side)
-    f.line:SetShown(shown)
+    if not shown then ns.castFace.Ends(f, 0, 1, right) end
     return shown and long or 0
 end
 
@@ -446,13 +443,13 @@ function FC.Set(key, value)
     cfg()[key] = value
     FC.Refresh()
     ns.ties.Later()
-    ns.editPanes.Again("unitframes")
+    ns.editPanes.Again("castbar")
 end
 function FC.SetOn(on)
     cfg().on = on and true or false
     FC.Refresh()
     ns.frameChoices.Changed("player")           -- (its own cast bar makes room, or is there again)
-    ns.editPanes.Again("unitframes")
+    for _, tab in ipairs({ "castbar", "unitframes" }) do ns.editPanes.Again(tab) end
 end
 -- Back where the game's stands, at its first size.
 function FC.Reset()
@@ -497,6 +494,7 @@ ns:Register("testAside", "cast bar", {
 -------------------------------------------------------------------------------
 FC.NEXT = "Show when your next press counts"
 FC.NEXT_TIP = "The blue end of the bar: from its line on the game keeps your next press and casts it as soon as it can. The bar turns blue there, and the spell that waits stands at its end."
+FC.MAKING = "Making several of something"
 FC.BATCH_TIP = "While you make several of something: the count in its name, the time left for all of them, and a thin line along the lower edge for the whole batch. Unticked, that's on a bar of its own."
 local function tick(key, text, tip, off)
     return function()
@@ -513,22 +511,20 @@ function FC.MenuRows()
                 refresh = function(it) it.checked = FC.Ticked() end, func = function() FC.SetOn(not FC.Ticked()) end }
         end,
         tick("next", FC.NEXT, FC.NEXT_TIP),
+        tick("instant", "After instant spells too", "The global cooldown as a bar, with the same blue end.", function() return not FC.Has("next") end),
         tick("icon", "Spell icon"),
         tick("secs", "Seconds left"),
-        tick("batch", "Whole batch", FC.BATCH_TIP),
-        ns.craftBar.TickRow,
-        tick("instant", "After instant spells too", "The global cooldown as a bar, with the same blue end.", function() return not FC.Has("next") end),
-        function()
-            return { kind = "castbar", key = "edit", text = "Move in Flow Edit Mode", menuOnly = true, tip = "Drag it where you want it; Ctrl + wheel sizes it.",
-                func = function() return ns.editPanes.Open("unitframes", "player") end }
-        end,
+        function() return ns.editPanes.MoveRow("castbar") end,
         function()
             return { kind = "castbar", key = "home", text = "Back to its first place", menuOnly = true, tip = "Where the game's cast bar stands, at its first size.", func = FC.Reset }
         end,
         function()
-            return { kind = "castbar", key = "settings", text = "Open in Flow HUD", menuOnly = true, tip = "The same choices, under Unit frames, You.",
-                func = function() return ns.framePage.Open("player") end }
+            return { kind = "castbar", key = "settings", text = "Open in Flow HUD", menuOnly = true, tip = "The same choices, with a sample.",
+                func = function() return ns.editPanes.Show("castbar") end }
         end,
+        function() return { title = true, text = FC.MAKING } end,
+        tick("batch", "Whole batch", FC.BATCH_TIP),
+        ns.craftBar.TickRow,
     }
     for _, l in ipairs({ { "width", "Width", FC.WIDTHS, 1 }, { "high", "Height", FC.HEIGHTS, 2 } }) do
         parts[#parts + 1] = function() return { title = true, text = l[2] } end
@@ -541,13 +537,6 @@ function FC.MenuRows()
     return ns.menu.SafeRows(parts, "castbar")
 end
 function FC.OpenMenu() return ns.menu:Open(FC.MenuRows(), { again = FC.MenuRows }) end
--- For the page of your own frame in Flow HUD, under its "Cast bar": the same, but for the switch, which is that line.
-function FC.PageRows()
-    local items = {}
-    for _, it in ipairs(FC.MenuRows()) do if it.key ~= "shown" then items[#items + 1] = it end end
-    return ns.editPanes.PaneRows(items, FC.NAME)
-end
-
 ns:Register("editFrame", "castbar", { name = FC.NAME, frame = "FlowCastBar", own = true, sample = function() FC.Sample() end })
 ns:Register("menuWindow", "castbar", { label = FC.NAME, kind = "bar", order = 31,
     tip = "Your casts, in place of the game's bar, and from when on your next press counts. Unticked, the game's own.",

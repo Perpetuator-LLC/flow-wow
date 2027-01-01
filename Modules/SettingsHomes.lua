@@ -65,7 +65,7 @@ S.HOMES.buttons      = { title = "Flow Buttons", order = 10, hud = "buttons",
     end }
 S.HOMES.cooldowns    = { title = "Flow Cooldowns", order = 11, hud = "cooldowns", rows = function() return ns.cooldowns.MenuRows() end }
 S.HOMES.buffs        = { title = "Flow Buffs", order = 12, hud = "buffs", rows = function() return ns.buffStrip.MenuRows() end }
-S.HOMES.castbar      = { title = "Flow Cast Bar", order = 15, where = "right-click it", rows = function() return ns.castBar.MenuRows() end }
+S.HOMES.castbar      = { title = "Flow Cast Bar", order = 15, hud = "castbar", rows = function() return ns.castBar.MenuRows() end }
 S.HOMES.unitframes   = { title = "Flow Unit Frames", order = 13, hud = "unitframes",
     rows = function() return S.LineRows(framesAll(), S.HUD_SAME.unitframes) end }
 S.HOMES.plates       = { title = "Flow's nameplates", order = 14, hud = "plates",

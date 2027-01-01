@@ -27,7 +27,10 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.291; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.292; unchecked)
+- [ ] (26.53.292) `/flow hud castbar`. **See:** a tab "Cast bar" between Buffs and Unit frames; in the box a spell with its blue end and the next spell's icon at its end, then "Charred Wolf Meat 0/3" to 3/3 in the same bar, again and again, smooth. Untick each tick and pick a width and a height: the sample goes by it at once, and so does your real bar at the next cast. **(unchecked)**
+- [ ] (26.53.292) There, untick "Whole batch". **See:** a second bar under the sample while it makes things; "Flow Crafting Bar" can be unticked now and takes it away. **(unchecked)**
+- [ ] (26.53.292) "Move them" at the lower right, then click Flow Cast Bar's handle, a unit frame's, and Flow Cast Bar's again. **See:** the tab goes along. On Unit frames, You, "Cast bar" has only In the frame, Below it, On its own and Off. **(unchecked)**
 - [ ] (26.53.291) With Auto on and steps to do in two zones, use your hearthstone by yourself, without the arrow asking, into the other zone. **See:** within a few seconds the route is that zone's steps, not a flight or a bank for the zone you left. In the log a line "carried: to ..., by your own choice". **(unchecked)**
 - [ ] (26.53.291) With a quest's thing in your bank and "Take ... out of your bank", or the flight to it, first on the route, `/reload`. **See:** the same step at the same bank after it, and under "logout and login" in the diagnostics "kept first". **(unchecked)**
 - [ ] (26.53.291) With your hearthstone ready, put a step far away on the same continent first, then walk on. **See:** the hearthstone in the arrow's place as before when it's clearly quicker, perhaps a moment later. After an hour `/reload`: under "--- problems" no new "arrow + minimap ... travel icon"; the row "arrow: the walk your hearthstone is weighed against" has the work, a few ms at a time. **(unchecked)**
