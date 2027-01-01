@@ -644,6 +644,8 @@ list to walk through.
 
 ## Settings, set-up and your screen
 
+- **26.53.254** Flow Top Bar: a Quests item, "32/40", amber when nearly full and red when full; a click opens Flow Quest Log, Shift-click WoW's own (not checked in game yet). *Right-click the bar, tick Quests; or `/flow infobar add quests`*
+- **26.53.254** Flow Top Bar's free slots: your bags', your bank's as of your last visit, or both (not checked in game yet). *Ctrl-click the bags item, or right-click it: "On the bar: ..."*
 - **26.53.246** Every key has one name: short on buttons, bars and lines (MB5, S-MB5, C-S-E), whole in a tooltip ("Mouse button 5 (MB5)") (not checked in game yet). *Just happens*
 - **26.53.210** Every option on the thing it changes: right-click it, or a window's title bar or cog. Flow Settings keeps what's global, with "What Flow shows"; its search finds the rest, says where it is and opens it (not checked in game yet). *Right-click what you see; `/flow settings`, the search box*
 - **26.53.208** Flow Top Bar: on the right the clock stands in the corner, the zone beside it, then the coordinates; a click on the zone opens the world map, another closes it; no tooltip says its title twice (not checked in game yet). *Click the zone; Ctrl + click with the minimap in the bar*

@@ -27,7 +27,10 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.253; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.254; unchecked)
+- [ ] (26.53.254) Right-click Flow Top Bar and tick Quests. **See:** the count, the same as your quest log's ("32/40"), amber from 10 free slots down. Take a quest and hand one in: it follows at once. `/reload`: it comes up with the right number, never 0 first. Point at it, then hold Ctrl.
+- [ ] (26.53.254) Click it, and again. **See:** Flow Quest Log opens and closes. Shift-click, and again: WoW's own opens and closes. In a fight, Shift-click: a line in chat with your key. Then fight with the map open: no "blocked" message.
+- [ ] (26.53.254) Ctrl-click the bags item three times. **See:** bags, "Bank" and a number, both, and a click still opens the bags each time. At a bank, put something in: the bank's number follows; its tooltip says how old it is once you've left. On a character that hasn't been at a bank: "Bank ?".
 - [ ] (26.53.253) Target a mob for the step you're on, put a raid mark on it, take it off; then a player. **See,** on the nameplate and on your target's frame: the (o) at the picture's upper corner next to the bars, the raid mark at the other, a player's crest at the lower one away from the bars, the level at the lower one next to them (on the frame it's by the name); nothing moves as one comes or goes. On the frame "3/10" at the end of the name's line. **(unchecked)**
 - [ ] (26.53.253) Walk up to a mob that sneaks (Syndicate Prowlers) and target it before the fight. **See:** a health bar on it. If there's only its name: `/reload`, and "your last targets without a health bar" under "--- nameplates" in the diagnostics says whether the game gives it a nameplate at all. **(unchecked)**
 - [ ] (26.53.253) Two enemies side by side, one of them counted by a quest. **See:** neither lies on the other's count, (o) or level. **(unchecked)**

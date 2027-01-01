@@ -39,6 +39,8 @@ function RR.Total()
     n = ok and ns.api.Safe(n) or nil
     return type(n) == "number" and n or nil
 end
+-- Has the game told of your quest log? (A count of none at first is one it hasn't read.)
+function RR.LogIn() return RR.sawLog == true or (RR.Total() or 0) > 0 end
 local function facts()
     local Q, held = ns.quests, 0
     for _ in pairs(Q:LogIds()) do held = held + 1 end

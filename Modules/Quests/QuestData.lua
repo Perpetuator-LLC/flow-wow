@@ -104,6 +104,8 @@ ns:On("PLAYER_ENTERING_WORLD", groupChanged)
 
 local completed = {}
 local inLog = {}
+local hidden = {}           -- { [id] = true }: in the game's list, but never shown in its quest log
+local lifted = 0            -- quests AsIfHandedIn has out of your log just now
 
 local function loadCompleted()
     wipe(completed)
@@ -152,9 +154,13 @@ local function loadLog()
         local had, listed, n = {}, {}, 0
         for id in pairs(inLog) do had[id] = true end
         local rows, total = C_QuestLog.GetNumQuestLogEntries()
+        wipe(hidden)
         for i = 1, rows do
             local info = C_QuestLog.GetInfo(i)
-            if info and not info.isHeader and info.questID then listed[info.questID] = true; n = n + 1 end
+            if info and not info.isHeader and info.questID then
+                listed[info.questID] = true; n = n + 1
+                if ns.api.Safe(info.isHidden) == true then hidden[info.questID] = true end
+            end
         end
         wipe(inLog)
         for id in pairs(listed) do inLog[id] = true end
@@ -188,8 +194,10 @@ function Q:CompletedIds() return completed end
 function Q:AsIfHandedIn(id, fn, ...)
     local wasDone, wasOn = completed[id], inLog[id]
     completed[id], inLog[id] = true, nil
+    if wasOn then lifted = lifted + 1 end
     local ok, res = pcall(fn, ...)
     completed[id], inLog[id] = wasDone, wasOn
+    if wasOn then lifted = lifted - 1 end
     return ok, res
 end
 
@@ -908,13 +916,36 @@ function Q:Available(q, levelSlack)
     return Q:WhyNot(q, levelSlack) == nil
 end
 
+-- Pure: how many quests you have. total: the game's own count (nil: it doesn't say), which has the last word; held: how many
+-- Flow has, without the hidden ones; hid: how many of those there are. They take no slot, and whether the game counts them is
+-- seen from the count: with them in it, it's that much more than what Flow has.
+function Q.CountOf(total, held, hid)
+    if type(total) ~= "number" then return held end
+    if hid > 0 and total >= held + hid then return total - hid end
+    return total
+end
+-- (26.53.254) The quests in your log, and the most it holds: the one count, for the route's room, Flow Top Bar and the
+-- diagnostics. -> n, max
+function Q:LogCount()
+    local A = ns.api
+    local max = C_QuestLog and C_QuestLog.GetMaxNumQuestsCanAccept and A.Safe(C_QuestLog.GetMaxNumQuestsCanAccept())
+    if type(max) ~= "number" or max <= 0 then max = MAX_QUESTLOG_QUESTS or 20 end
+    local held, hid = 0, 0
+    for id in pairs(inLog) do if hidden[id] then hid = hid + 1 else held = held + 1 end end
+    local total = ns.routeReady.Total()
+    return Q.CountOf(total and total - lifted, held, hid), max
+end
 -- Free quest log slots (the log has a limit; don't plan more pickups than fit).
 function Q:FreeSlots()
-    local max = (C_QuestLog and C_QuestLog.GetMaxNumQuestsCanAccept and C_QuestLog.GetMaxNumQuestsCanAccept())
-        or MAX_QUESTLOG_QUESTS or 20
-    local n = 0
-    for _ in pairs(inLog) do n = n + 1 end
+    local n, max = Q:LogCount()
     return math.max(0, max - n), max
+end
+-- For the diagnostics: the count, and what it's made of.
+function Q.CountLine()
+    local n, max = Q:LogCount()
+    local held, hid = 0, 0
+    for id in pairs(inLog) do held = held + 1; if hidden[id] then hid = hid + 1 end end
+    return string.format("quests: %d of %d; the game counts %s, Flow has %d, %d of them hidden", n, max, tostring(ns.routeReady.Total()), held, hid)
 end
 
 -------------------------------------------------------------------------------

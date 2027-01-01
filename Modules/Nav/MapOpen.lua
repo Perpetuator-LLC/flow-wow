@@ -27,7 +27,8 @@
 --
 -- (26.53.208) Something with clicks, a tooltip and a drag of its own (Flow Top Bar's zone) hands in opts, the eighth argument:
 --   closes = true        armed with the map open too: there the same click closes it
---   ctrl = true          the map is Ctrl + the left button (else the left button)
+--   ctrl = true          the map is Ctrl + the left button (else the left button); shift = true: Shift + the left button
+--   shown()              is its window open? (nil: the map)
 --   click(button)        every other click
 --   failed()             the click went to the game's button and the map stayed as it was
 --   enter(), leave()     the mouse on the secure button, and off it
@@ -41,6 +42,7 @@ ns.mapOpen = O
 O.BUTTONS = {
     map = { "MinimapCluster.ZoneTextButton", "MinimapZoneTextButton", "MiniMapWorldMapButton" },
     log = { "QuestLogMicroButton", "MinimapCluster.ZoneTextButton", "MinimapZoneTextButton", "MiniMapWorldMapButton" },
+    quests = { "QuestLogMicroButton" },   -- (26.53.254: the quest log as a whole, opened and closed: Flow Top Bar's Quests)
 }
 
 -- The game's button for a window (and its path), or nil. env: the tests' own.
@@ -59,18 +61,23 @@ end
 
 -- Is the world map up? Only reads (and the tests stand in for it, never for the map).
 function O.MapShown() return WorldMapFrame and WorldMapFrame:IsShown() and true or false end
--- Your key for the world map, short, or nil.
-function O.MapKey()
-    local key = GetBindingKey and GetBindingKey("TOGGLEWORLDMAP")
+-- Your key for the world map, and for the quest log, short, or nil.
+local function keyFor(what)
+    local key = GetBindingKey and GetBindingKey(what)
     return key and ns.keyNames.Short(key) or nil
 end
--- Pure: is this click on a link with opts the map's?
-function O.IsMapClick(button, ctrl, opts) return button == "LeftButton" and (ctrl or not opts.ctrl) and true or false end
--- The diagnostics' line for those links.
-function O.ToggleLine()
-    local t = O.toggled
-    if not t then return "zone: no click passed to the game's zone button this session" end
-    return string.format("zone: %d click(s) passed to %s, the map stayed as it was %d time(s)", t.passed, tostring(t.path), t.failed)
+function O.MapKey() return keyFor("TOGGLEWORLDMAP") end
+function O.LogKey() return keyFor("TOGGLEQUESTLOG") end
+-- Pure: is this click on a link with opts the map's (or whatever window it opens)?
+function O.IsMapClick(button, ctrl, opts, shift)
+    return button == "LeftButton" and (ctrl or not opts.ctrl) and (shift and not ctrl or not opts.shift) and true or false
+end
+-- The diagnostics' line for those links: the zone's, or the quest log's.
+function O.ToggleLine(quests)
+    local t, who, window = O.toggled, "zone", "the map"
+    if quests then t, who, window = O.toggledLog, "quests", "WoW's quest log" end
+    if not t then return who .. ": no click passed to the game's " .. (quests and "Quest Log" or "zone") .. " button this session" end
+    return string.format("%s: %d click(s) passed to %s, %s stayed as it was %d time(s)", who, t.passed, tostring(t.path), window, t.failed)
 end
 
 -- Pure: where the button goes, in the screen's own units: the link's place
@@ -421,28 +428,31 @@ local function answerTo(b, kind, opts)
     local log = kind == "log"
     b:SetAttribute("type", not log and not opts and "click" or nil)
     b:SetAttribute("ctrl-type1", (log or opts and opts.ctrl) and "click" or nil)
-    b:SetAttribute("*type1", opts and not opts.ctrl and "click" or nil)
+    b:SetAttribute("shift-type1", opts and opts.shift and "click" or nil)
+    b:SetAttribute("*type1", opts and not (opts.ctrl or opts.shift) and "click" or nil)
     b:SetAttribute("type1", nil)
     local onPress
     if opts then onPress = false end
     b:SetAttribute("useOnKeyDown", onPress)
 end
+local function isOpen(o) return (o.shown or O.MapShown)() end
 -- After a click on a link with opts. It stays armed: the next one closes the map again.
 local function optsPost(self, button, down)
     local o = self.opts
     if down or self.dragged or not (button == "LeftButton" or button == "RightButton") then return end
-    if not O.IsMapClick(button, ns.hands.Ctrl(), o) then
+    if not O.IsMapClick(button, ns.hands.Ctrl(), o, ns.hands.Shift()) then
         O.Disarm()   -- (first: what its own click opens may lie under it)
         if o.click then pcall(o.click, button) end
         return
     end
     if o.leave then pcall(o.leave) end
-    local t = O.toggled or { passed = 0, failed = 0 }
-    O.toggled = t
+    local key = self.kind == "quests" and "toggledLog" or "toggled"
+    local t = O[key] or { passed = 0, failed = 0 }
+    O[key] = t
     t.passed, t.path = t.passed + 1, self.path
-    if O.MapShown() == self.wasOpen then
+    if isOpen(o) == self.wasOpen then
         t.failed = t.failed + 1
-        ns:Log("buttons", "a click on the zone passed to " .. tostring(self.path) .. ": the map stayed " .. (self.wasOpen and "open" or "closed"))
+        ns:Log("buttons", "a click on Flow Top Bar passed to " .. tostring(self.path) .. ": its window stayed " .. (self.wasOpen and "open" or "closed"))
         if o.failed then pcall(o.failed) end
     end
 end
@@ -546,7 +556,7 @@ local function build()
         local d = self.opts and self.opts.drag
         if not d or InCombatLockdown() then return end
         self.dragging, self.dragged = d, true
-        self:SetAttribute("*type1", nil); self:SetAttribute("ctrl-type1", nil)   -- (letting go is no click)
+        for _, a in ipairs({ "*type1", "ctrl-type1", "shift-type1" }) do self:SetAttribute(a, nil) end   -- (letting go is no click)
         if self.opts.leave then pcall(self.opts.leave) end
         pcall(d.start)
     end)
@@ -561,7 +571,7 @@ local function build()
     -- once after (on the release, when the window has opened either way).
     b:SetScript("PreClick", function(self, button, down)
         if InCombatLockdown() then return end
-        if self.opts then self.wasOpen = O.MapShown() return end
+        if self.opts then self.wasOpen = isOpen(self.opts) return end
         if self.kind == "log" then return logPre(self, button, down) end
         if down and self.navName then self.zoneBefore = mapZone() end
         if down and self.before then pcall(self.before) end
@@ -621,7 +631,7 @@ function O.Arm(link, kind, before, after, questID, stepMap, follow, opts)
     if overlay and overlay.dragging then return false end
     local fight = InCombatLockdown() and true or false
     local target, path = O.Target(kind)
-    local open = O.MapShown()
+    local open = (opts and opts.shown or O.MapShown)()
     local navName
     if kind == "log" then
         O.whyNot = nil

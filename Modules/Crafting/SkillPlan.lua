@@ -1480,6 +1480,7 @@ function SP.ReadBank()
         ns.db.bank.bags, ns.db.bank.asked = okB and bags or nil, okB and asked or { "reading the bank's bags failed: " .. tostring(bags) }
         BB.Was(before)
     end
+    ns.infoBar.Again("bags")   -- (26.53.254: its free slots may stand on Flow Top Bar)
     return changed
 end
 

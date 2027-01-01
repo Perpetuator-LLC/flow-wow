@@ -1,5 +1,15 @@
 # Changelog
 
+## 26.53.254
+
+Two counts for Flow Top Bar. Not checked in game yet:
+
+- **How many quests you have, on the bar: "32/40".** A new item, Quests: right-click the bar and tick it, as with the others. Amber when your log is nearly full (10 slots free or fewer, where Flow stops taking new quests), red when it's full. Click it for Flow Quest Log, again to close it; Shift-click opens WoW's own. In a fight a click can't open WoW's, so it says your key for it.
+- Point at it for how many are ready to hand in and how many slots are free. Hold Ctrl for the quests Flow would drop, once Flow Quest Log has been open.
+- **The free bag slots can show your bank's too.** Ctrl-click the item to go from bags ("12") to bank ("Bank 5") to both ("12  Bank 5"); a click still opens all your bags, Shift-click the keyring. The same three are in its right-click menu.
+- The bank can be counted only while it's open, so the number is from this character's last visit. The tooltip has both numbers and says how old the bank's is. Before the first visit it says "Bank ?".
+- The route counts your quests the same way now: the game's own count, without hidden ones.
+
 ## 26.53.253
 
 Not checked in game yet:

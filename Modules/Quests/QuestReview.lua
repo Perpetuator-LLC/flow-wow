@@ -1464,6 +1464,14 @@ function QR.Refresh()
     frame.list = mine
     QR.Paint()
 end
+-- The quests it would drop, as the list last read them, that you still have (Flow Top Bar's tooltip). Nothing is worked out for
+-- it: nil when the window hasn't been open since the reload. -> { title, ... }
+function QR.WouldDrop()
+    if not (frame and frame.mine) then return nil end
+    local out = {}
+    for _, r in ipairs(frame.mine) do if r.word == "drop" and QR.InLog(r.id) then out[#out + 1] = tostring(r.title) end end
+    return out
+end
 function QR.SetView(view)
     QR.view = (view == "zones") and "zones" or "log"
     QR.offset = 0

@@ -24,6 +24,7 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **How full your quest log is, and your bank** (26.53.254, not checked in game yet): on Flow Top Bar, "32/40" quests, amber when nearly full; click it for the quest log. Ctrl-click the free bag slots for your bank's, or both.
 - **Buffs that stand still, debuffs beside them** (26.53.247, not checked in game yet): in Flow Buffs a heal over time comes and goes at the end that grows and nothing else moves. Debuffs can stand at the right or the left of your buffs, bigger, in a look of their own. Right-click a buff: Order, Debuffs.
 - **Nine fills for your bars, picked by eye** (26.53.252, not checked in game yet): flat, with a soft edge, rounded, polished and more, in a dropdown that shows each. Point at one and the samples show it; click and every bar of Flow's follows. Nameplates and unit frames can have one of their own. Flow HUD, Nameplates, "Bars".
 - **Every sign has its corner** (26.53.253, not checked in game yet): on nameplates and on your target's frame the (o) for your step is always at the picture's upper corner next to the bars, the raid mark at the other, a player's side and the level at the lower two. Your target's frame has your quest's count too.
@@ -1830,6 +1831,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   Right-click any item for its own options: the bags' slots strip (drag bags on and off) and "Hide the game's bag bar", which hearth to use, when durability warns; click the hearthstone's icon to use it, Friends online for the friends list; durability's tooltip lists each item and a repair estimate (26.51.5).
   Click the calendar for the game's calendar, Guild online for the guild window; "Other add-ons' minimap buttons" gathers only real ones, by name and icon (26.51.3).
   Beside your gold stands about what the things Flow would sell now bring; hold Ctrl over it for the dearest and the prices' age, click it for Flow Auctions, right-click it to turn that off (26.53.60, not checked in game yet).
+  A Quests item counts your quests ("32/40") and opens the quest log; the free slots can be your bags', your bank's as of your last visit, or both, with Ctrl-click (26.53.254, not checked in game yet).
   On the right the clock stands outermost, then the zone, then the coordinates; click the zone for the world map, again to close it (Ctrl + click with the minimap in the bar; 26.53.208, not checked in game yet).
   Its clock shows server time, local time or both, marked S or L; click it for the next (0.35.1052). Click its free-slots item to open every bag (Shift: the keyring); "Fold the game's bag buttons into one" folds the
   game's bag and keyring buttons into it (0.35.1003).

@@ -1957,13 +1957,20 @@ function B:Swap()
     end
     return n
 end
--- Free slots in your bank as Flow last saw it (nil: not seen).
-function B.BankFree()
+-- Free slots in your bank as Flow last saw it (nil: not seen), and when that was. ordinary = true (Flow Top Bar, as
+-- ns.lootRoom.Free): only bags that take anything, so no herb bag in a bag slot and no reagent bank.
+function B.BankFree(ordinary)
     local parts = ns.db.bank and ns.db.bank.parts
     if type(parts) ~= "table" or #parts == 0 then return nil end
-    local free = 0
-    for _, p in ipairs(parts) do free = free + math.max(0, (p.slots or 0) - (p.used or 0)) end
-    return free
+    local free, only = 0, {}
+    if ordinary then
+        for _, b in ipairs(ns.db.bank.bags or {}) do only[b.bag] = (b.kind or 0) ~= 0 end
+        if REAGENTBANK_CONTAINER then only[REAGENTBANK_CONTAINER] = true end
+    end
+    for _, p in ipairs(parts) do
+        if not only[p.bag] then free = free + math.max(0, (p.slots or 0) - (p.used or 0)) end
+    end
+    return free, ns.db.bank.seenAt
 end
 -- How many stacks in your bank are to come out.
 function B.TakeStacks() return B.TakePlan().n end

@@ -104,6 +104,7 @@ end
 local function hex(c)
     return string.format("|cff%02x%02x%02x", math.floor(c[1] * 255 + 0.5), math.floor(c[2] * 255 + 0.5), math.floor(c[3] * 255 + 0.5))
 end
+IB.Hex = hex   -- (an item in another file)
 -- (Tests) the colour codes the bar's words use, from Flow's theme.
 function IB.RestedColour() return hex(ns.theme.user) end
 function IB.QuietColour() return hex(ns.theme.muted) end
@@ -478,14 +479,78 @@ reg("gold", { name = "Gold", icon = "Interface\\Icons\\INV_Misc_Coin_01", order 
     click = function() ns.bagWorth.Click() end,
     clickTip = "Click: what to sell, in Flow Auctions. Right-click: this item's options" })
 
+-- Pure: an item that shows one of a few things, in turn (the clock, the free slots). modes: { { key, name }, ... };
+-- the one after `mode` (anything else: the first).
+function IB.NextOf(modes, mode)
+    for i, m in ipairs(modes) do if m[1] == mode then return modes[i % #modes + 1][1] end end
+    return modes[1][1]
+end
+-- Pure: a mode's name, or nil.
+function IB.NameOf(modes, mode)
+    for _, m in ipairs(modes) do if m[1] == mode then return m[2] end end
+    return nil
+end
+
+-- (26.53.254: "it should show the number of empty bag slots, the number of empty bank slots, or both, and toggle between
+-- those ... when you click it, I do want it to continue to open the bags".) The bank can be counted only while it's open:
+-- its number is the one Flow Banker has from your last visit (this character's), and the tooltip says how old it is.
+IB.ROOM_MODES = { { "bags", "Free bag slots" }, { "bank", "Free bank slots" }, { "both", "Both" } }
+function IB.RoomMode()
+    local m = saved().infoBarRoom
+    return IB.NameOf(IB.ROOM_MODES, m) and m or "bags"
+end
+function IB.SetRoomMode(mode)
+    if not IB.NameOf(IB.ROOM_MODES, mode) then return false end
+    db().infoBarRoom = mode ~= "bags" and mode or nil
+    IB.Refresh()
+    return true
+end
+-- A reading of it: { bags, bank, at, mode }; a number alone is the bags'.
+local function room(v)
+    local r = type(v) == "table" and v or { bags = v }
+    local bags, bank = num(r.bags), num(r.bank)
+    return bags and bags >= 0 and bags or nil, bank and bank >= 0 and bank or nil, r.mode or "bags"
+end
+-- Pure: the bar's words: "12", "Bank 5", "12  Bank 5"; "Bank ?" before the first visit. nil: the game won't say.
+function IB.RoomText(v, quiet)
+    local bags, bank, mode = room(v)
+    quiet = quiet or ""
+    local b = quiet .. "Bank" .. (quiet ~= "" and "|r " or " ") .. (bank or "?")
+    if mode == "bank" then return b end
+    if mode == "both" then return bags and (bags .. "  " .. b) or b end
+    return bags and tostring(bags)
+end
+-- Pure: the tooltip's line for the bank. ago: how long since it was read, in words; nil: it's open now.
+function IB.BankWords(bank, ago)
+    if not bank then return "In your bank: not known yet, visit a bank once" end
+    return "In your bank: " .. bank .. (ago and (", as of your last visit, " .. ago) or "")
+end
+
 reg("bags", { name = "Free bag slots", short = "Free", icon = "Interface\\Icons\\INV_Misc_Bag_07", order = 20, alias = { "bag" },
     events = { "BAG_UPDATE_DELAYED" },
-    read = function() return num(ns.lootRoom.Free(true)) end,   -- (true: ordinary bags only, not a quiver or a herb bag)
-    value = function(v) v = num(v); if v and v >= 0 then return tostring(v) end end,
-    detail = function(v) v = num(v); if v and v >= 0 then return "Free bag slots: " .. v .. " (bags that take anything)" end end,
+    read = function()   -- (true: ordinary bags only, not a quiver or a herb bag)
+        local bank, at = ns.banker.BankFree(true)
+        return { bags = num(ns.lootRoom.Free(true)), bank = num(bank), at = num(at), mode = IB.RoomMode() }
+    end,
+    value = function(v) return IB.RoomText(v, IB.QuietColour()) end,
+    title = function() return "Free slots" end,
+    detail = function(v) local bags = room(v); if bags then return "In your bags: " .. bags .. " (those that take anything)" end end,
+    extra = function(v)
+        local _, bank = room(v)
+        local at = num(tbl(v).at)
+        return { IB.BankWords(bank, not ns.banker.AtBank() and ns.banker.Ago(at and time() - at) or nil) }
+    end,
+    lines = function()
+        local bank, at = ns.banker.BankFree(true)
+        return { string.format("free slots: on the bar %s, bags %s, bank %s (read %s, all its bags %s)", IB.RoomMode(), tostring(ns.lootRoom.Free(true)),
+            tostring(bank), at and ns.banker.Ago(time() - at) or "never", tostring((ns.banker.BankFree()))) }
+    end,
     -- (0.35.1003: "collapse all the bags and the keyring into one button, and integrate that with the bar")
-    click = function() return IB.OpenBags(ns.hands.Shift()) end,
-    clickTip = "Click: open or close all your bags; Shift-click: the keyring. Right-click: bag slots, the game's bag bar and this item's options" })
+    click = function()
+        if ns.hands.Ctrl() then return IB.SetRoomMode(IB.NextOf(IB.ROOM_MODES, IB.RoomMode())) end
+        return IB.OpenBags(ns.hands.Shift())
+    end,
+    clickTip = "Click: open or close all your bags. Shift-click: the keyring. Ctrl-click: show bag slots, bank slots or both, in turn. Right-click: this item's options" })
 
 -- Every bag at once (the backpack's own toggle when the game has no all-bags one); `keys`: the keyring.
 -- Bag windows aren't UI panels, so opening them from here taints nothing. -> what was called, or nil
@@ -731,10 +796,11 @@ function IB.ZoneTip(popup, fight, key)
     if fight then map = key and ("World map in a fight: press " .. key) or "World map: not from here in a fight" end
     return (popup and "Click: the minimap. " or "") .. map .. ". Right-click: this item's options"
 end
--- Pure: said when a click on the zone couldn't open or close the map.
-function IB.MapWords(fight, key)
-    if key then return "press " .. key .. " for the world map (" .. (fight and "a click here can't open it in a fight)." or "the click here didn't reach it).") end
-    return (fight and "in a fight a click here can't open the world map" or "the click here didn't reach the world map")
+-- Pure: said when a click on the zone couldn't open or close the map (or the Quests item WoW's quest log: `what`).
+function IB.MapWords(fight, key, what)
+    what = what or "the world map"
+    if key then return "press " .. key .. " for " .. what .. " (" .. (fight and "a click here can't open it in a fight)." or "the click here didn't reach it).") end
+    return (fight and "in a fight a click here can't open " or "the click here didn't reach ") .. what
         .. ", and it has no key: set one in the game's Key Bindings."
 end
 function IB.SayMapKey() ns:Print(IB.NAME .. ": " .. IB.MapWords(InCombatLockdown(), ns.mapOpen.MapKey())) end
@@ -1118,27 +1184,18 @@ reg("latency", { name = "Latency", icon = "Interface\\Icons\\INV_Misc_Gear_02", 
 IB.CLOCK_MODES = { { "server", "Server time" }, { "local", "Local time" }, { "both", "Both" } }
 function IB.ClockMode()
     local d = saved()
-    for _, m in ipairs(IB.CLOCK_MODES) do if d.infoBarClock == m[1] then return m[1] end end
+    if IB.NameOf(IB.CLOCK_MODES, d.infoBarClock) then return d.infoBarClock end
     if d.infoBarClockLocal == true then return "local" end   -- (before 0.35.1052: one tick, "Clock: local time")
     return "server"
 end
 -- Pure: the mode a click goes on to.
-function IB.NextClockMode(mode)
-    for i, m in ipairs(IB.CLOCK_MODES) do
-        if m[1] == mode then return IB.CLOCK_MODES[i % #IB.CLOCK_MODES + 1][1] end
-    end
-    return "server"
-end
+function IB.NextClockMode(mode) return IB.NextOf(IB.CLOCK_MODES, mode) end
 function IB.SetClockMode(mode)
-    for _, m in ipairs(IB.CLOCK_MODES) do
-        if m[1] == mode then
-            local d = db()
-            d.infoBarClock, d.infoBarClockLocal = mode, nil
-            IB.Refresh()
-            return true
-        end
-    end
-    return false
+    if not IB.NameOf(IB.CLOCK_MODES, mode) then return false end
+    local d = db()
+    d.infoBarClock, d.infoBarClockLocal = mode, nil
+    IB.Refresh()
+    return true
 end
 local function hm(t)
     local h, m = num(tbl(t).hour), num(tbl(t).minute)
@@ -1179,12 +1236,8 @@ reg("clock", { name = "Clock", icon = "Interface\\Icons\\INV_Misc_PocketWatch_01
     end,
     extra = function(v)
         local mode = tbl(v).mode or "server"
-        local name = "Server time"
-        for _, m in ipairs(IB.CLOCK_MODES) do if m[1] == mode then name = m[2] end end
-        local nxt = IB.NextClockMode(mode)
-        local nextName = nxt
-        for _, m in ipairs(IB.CLOCK_MODES) do if m[1] == nxt then nextName = m[2] end end
-        return { "On the bar: " .. name, "Click: " .. nextName:lower() .. " instead" }
+        local nextName = IB.NameOf(IB.CLOCK_MODES, IB.NextClockMode(mode))
+        return { "On the bar: " .. (IB.NameOf(IB.CLOCK_MODES, mode) or "Server time"), "Click: " .. nextName:lower() .. " instead" }
     end,
     click = function() IB.SetClockMode(IB.NextClockMode(IB.ClockMode())) end,
     clickTip = "Click: server time, local time, both, in turn. Right-click: this item's options" })
@@ -2339,6 +2392,12 @@ local function tick(kind, text, get, set, more)
     return row
 end
 IB.TickRow = tick   -- (an item's own menu, in another file)
+-- One of a few, as a row that stays open: m = { key, name }; text: its words (nil: the name).
+local function choice(kind, m, get, set, text)
+    return { kind = kind, mode = m[1], text = text or m[2], radio = true, stay = true, checked = get() == m[1],
+        refresh = function(it) it.checked = get() == m[1] end,
+        func = function() set(m[1]) end }
+end
 
 -- The bar's right-click menu: a tick per item, the look, where it sits.
 function IB.BarRows()
@@ -2372,11 +2431,7 @@ function IB.BarRows()
     end
     parts[#parts + 1] = function() return { title = true, text = "Clock" } end
     for _, m in ipairs(IB.CLOCK_MODES) do
-        parts[#parts + 1] = function()
-            return { kind = "clockmode", mode = m[1], text = m[2], radio = true, stay = true, checked = IB.ClockMode() == m[1],
-                refresh = function(it) it.checked = IB.ClockMode() == m[1] end,
-                func = function() IB.SetClockMode(m[1]) end }
-        end
+        parts[#parts + 1] = function() return choice("clockmode", m, IB.ClockMode, IB.SetClockMode) end
     end
     parts[#parts + 1] = function() return { title = true, text = "Position" } end
     for _, p in ipairs(IB.DOCK_NAMES) do
@@ -2397,11 +2452,7 @@ function IB.BarRows()
     end
     parts[#parts + 1] = function() return { title = true, text = "Minimap" } end
     for _, m in ipairs(IB.MINIMAP_MODES) do
-        parts[#parts + 1] = function()
-            return { kind = "minimap", mode = m[1], text = m[2], radio = true, stay = true, checked = IB.MinimapMode() == m[1],
-                refresh = function(it) it.checked = IB.MinimapMode() == m[1] end,
-                func = function() IB.SetMinimap(m[1]) end }
-        end
+        parts[#parts + 1] = function() return choice("minimap", m, IB.MinimapMode, IB.SetMinimap) end
     end
     parts[#parts + 1] = function() return { title = true, text = "More" } end
     parts[#parts + 1] = function()
@@ -2897,13 +2948,15 @@ hearthWait:SetScript("OnEvent", function() hearthAt = nil; pcall(IB.PlaceHearth)
 -- (26.53.208) The zone and the world map. Flow never opens the map itself (it would block the map's buttons in a later fight):
 -- while the mouse is on the item, a secure button lies over it and passes the click to the game's own zone button
 -- (Nav/MapOpen.lua). Every other click, the tip and dragging a free bar stay the item's. -> armed?
-function IB.ArmZone(btn)
+function IB.ArmZone(btn) return IB.ArmOver(btn, "map", { ctrl = IB.MinimapMode() == "popup", failed = IB.SayMapKey }) end
+-- The same for any item: kind, one of ns.mapOpen.BUTTONS; o: which click is the game's (ctrl, shift), shown, failed.
+function IB.ArmOver(btn, kind, o)
     local free = dock() == "free" and not saved().infoBarLocked
-    return ns.mapOpen.Arm(btn, "map", nil, nil, nil, nil, nil, {
-        closes = true, ctrl = IB.MinimapMode() == "popup", failed = IB.SayMapKey,
-        click = function(button) GameTooltip:Hide(); IB.ClickItem(btn.id, button, btn.part) end,
-        enter = function() showTip(btn) end, leave = function() GameTooltip:Hide() end,
-        drag = free and { start = function() IB.DragBar(true) end, stop = function() IB.DragBar(false) end } or nil })
+    o.closes = true
+    o.click = function(button) GameTooltip:Hide(); IB.ClickItem(btn.id, button, btn.part) end
+    o.enter, o.leave = function() showTip(btn) end, function() GameTooltip:Hide() end
+    o.drag = free and { start = function() IB.DragBar(true) end, stop = function() IB.DragBar(false) end } or nil
+    return ns.mapOpen.Arm(btn, kind, nil, nil, nil, nil, nil, o)
 end
 -- The secure button follows its item: placed again where the item is now (its words grew, a fight ended with the mouse on it),
 -- gone with it.
@@ -2955,7 +3008,11 @@ function IB.OnlineFriends()
 end
 
 -- The menus.
+local function roomRow(i, words)
+    return function() return choice("room", IB.ROOM_MODES[i], IB.RoomMode, IB.SetRoomMode, "On the bar: " .. words) end
+end
 addMenu("bags", {
+    roomRow(1, "free bag slots"), roomRow(2, "free bank slots"), roomRow(3, "both"),
     function()
         return tick("bagSlots", IB.BAG_SLOTS_LABEL, IB.BagSlotsOn, IB.SetBagSlots,
             { tip = "A strip under this item with your backpack, your four bag slots, the profession pouch and the keyring: click one to open it, drag a bag off a slot or onto one to swap it (not in a fight). " .. IB.NOT_CHECKED })
@@ -3036,7 +3093,7 @@ IB.BOTTOM_LABEL = IB.NAME .. " at the bottom of the screen"
 IB.PUSH_LABEL = IB.NAME .. " at the top moves the game's frames down"
 IB.PUSH_TIP = "Only while " .. IB.NAME .. " is docked at the top: the minimap, your buffs, your own and your target's frame and the quest list move down by the bar's height, so the bar covers none of them (after a fight, if you're in one). Off: each goes back where the game had it; one you've moved since stays where you put it. " .. IB.NOT_CHECKED
 if ns.settings and ns.settings.AddCheck then
-    local SYN = { "info", "bar", "titan", "panel", "gold", "bags", "durability", "experience", "xp", "reputation",
+    local SYN = { "info", "bar", "titan", "panel", "gold", "bags", "bank", "quests", "durability", "experience", "xp", "reputation",
         "clock", "fps", "latency", "hearthstone", "location", "coordinates", "professions", "skill", "ammo", "shards", "guild", "friends" }
     ns.settings:AddCheck({
         group = "screen", topic = "general.windows", label = IB.LABEL, note = IB.NOT_CHECKED,
