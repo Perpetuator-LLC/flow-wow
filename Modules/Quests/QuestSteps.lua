@@ -23,6 +23,9 @@ QP.WHOLE = "Open its quest line in a window of its own"
 
 -- What a step's key is, for a quest: which: an objective's number, "done" (the hand-in), "pickup"
 function QP.Key(id, which) return which == "pickup" and ("pickup:" .. id) or (id .. ":" .. which) end
+-- (26.53.142) An objective whose thing is in your bank has no step of its own: the one that takes it out stands for it.
+-- had: QuestHeld.lua's word for objective i
+function QP.Which(i, had) return had == "bank" and "bank" or i end
 
 -- Pure: the step with this key. lists: { { state, steps }, ... }, looked through in order; a step may stand for several
 -- (goal.parts). -> { goal, state, n (its place in its list) }, or nil

@@ -160,21 +160,32 @@ end)
 ns:Register("test", "click: a quest whose bank step you skipped reads finished and waiting, and its menu brings the step back", function(t)
     local BF, QR, T, QH, N = ns.bankFetch, ns.questReview, ns.tidy, ns.questHeld, ns.nav
     local row = { id = QID, title = TITLE, inLog = true, had = "bank", handTo = "Test Wizzle", handZone = "Test Needles", level = 35 }
+    local bankGoal = { key = KEY, toHand = true, text = "Take 10 Test Tail Fin out of your bank" }
+    -- What holds the hand-in, as the route's own cut says it; and where it stands, for the row.
+    local _, waiting = N.HoldForHidden({ { key = DONE, deps = { KEY } } }, { bankGoal })
+    local function stands()
+        with(N, "Goals", function() return {} end, function() with(N, "blockedGoals", waiting, function()
+            row.stand, row.standWhy = ns.handIns.Now(QID, {}, 1, 1, "bank")
+        end) end)
+    end
     local held = { { id = ITEM, name = FIN, quest = QID, title = TITLE, bank = 10, bags = 0 } }
     local function tidy() return T.Build({ row }, held, { skipped = BF.Skipped }).handin[1].text end
     local function back() for _, i in ipairs(QR.RowItems(row)) do if i.text == BF.BACK then return i end end end
     t:ok(tidy():find("first take 10 x " .. FIN .. " out of your bank", 1, true) and back() == nil, "not skipped: the tidy list says to take them out, nothing to bring back")
     ns.db.nav.hidden[KEY] = true
+    stands()
     local text = tidy()
+    t:eq(select(2, text:gsub("you skipped", "")), 1, "the reason once")
     t:ok(not text:find("first take", 1, true) and text:find(BF.SKIPPED, 1, true) ~= nil, "skipped: the tidy list doesn't ask: " .. text)
-    local word, why = QR.Verdict({ id = QID, had = "bank", level = 35, myLevel = 43 })
+    local word, why = QR.Verdict({ id = QID, had = "bank", level = 35, myLevel = 43, stand = row.stand, standWhy = row.standWhy })
     t:ok(word == "later" and why:find("ready to hand in", 1, true) and why:find(BF.SKIPPED, 1, true), "Flow Quest Log: finished and waiting: " .. tostring(why))
     t:ok(not QH.Line("bank", QID):find("take it out", 1, true), "Flow Quest Text doesn't ask either")
     local link
     for _, b in ipairs(ns.questText.Blocks({ id = QID, title = TITLE, inLog = true, hadAll = "bank", back = BF.MenuItem(QID) })) do if b.kind == "link" and b.text == BF.BACK then link = b end end
     t:ok(link and type(link.click) == "function", "and has a link that brings the step back")
     t:ok(QH.Line("bank", OTHER):find("take it out", 1, true) ~= nil, "another quest's line as before")
-    t:eq(ns.handIns.Now(QID, {}), "you", "its hand-in: your choice, nothing to nag about")
+    t:eq(row.stand, "you", "its hand-in: your choice, nothing to nag about")
+    t:eq(select(2, ns.questGroups.Reason(row):gsub("you skipped", "")), 1, "the row itself says it, once: " .. tostring(ns.questGroups.Reason(row)))
     local item = back()
     t:ok(item ~= nil, "its right-click menu has the way back")
     if item then
@@ -182,4 +193,76 @@ ns:Register("test", "click: a quest whose bank step you skipped reads finished a
         t:eq(ns.db.nav.hidden[KEY], nil, "the skip is cleared")
         t:eq(back(), nil, "and the line is gone from the menu")
     end
+end)
+
+ns:Register("test", "quest things in the bank: the row in Flow Quest Log, the quest's text and its hover say the same of a hand-in that waits", function(t)
+    local N, H, QP, QT, BF = ns.nav, ns.handIns, ns.questSteps, ns.questTip, ns.bankFetch
+    local entry = { id = QID, title = TITLE, level = 35, objectives = { { text = FIN .. ": 0/10", type = "item" } } }
+    local env = setmetatable({ entry = function() return entry end, data = function() return nil end, held = function() return { "bank" } end, reading = function() return false end,
+        learned = function() return nil end, objectives = function() return {} end, pos = function() return nil end, points = function() return {} end }, { __index = QT.env })
+    -- lists: the plan, the held steps, the skipped ones; had: where its thing is. -> the row's state and reason, the hover's two lines
+    local function say(plan, blocked, hidden, had)
+        local state, why, tip
+        local on = {}
+        for _, s in ipairs(plan) do on[s.goal.key] = true end
+        with(N, "Goals", function() return {} end, function() with(N, "plan", plan, function() with(N, "blockedGoals", blocked, function() with(N, "hiddenGoals", hidden, function()
+            with(N, "PlanLabels", function() return { "1", "2" } end, function()
+                state, why = H.Now(QID, on, 1, 1, had or "bank")
+                tip = QT.Of(QID, {}, env)
+            end)
+        end) end) end) end)
+        local fin, hand = tip.rows[2], tip.rows[3]
+        return state, why, fin, hand
+    end
+    local bank, hand = { key = KEY, toHand = true, text = "Take 10 out" }, { key = DONE, deps = { KEY }, text = "Turn in" }
+    -- Both on the route.
+    local state, why, fin, done = say({ { goal = bank }, { goal = hand } }, {}, {})
+    t:ok(state == "route" and why == nil, "on the route")
+    t:ok(fin.held and fin.next and fin.step.words == "step 1" and done.step.words == "step 2" and not done.next, "the bank is the next step, then the hand-in, by the Flow Router's numbers")
+    -- The bank step skipped.
+    local _, held = N.HoldForHidden({ hand }, { bank })
+    ns.db.nav.hidden[KEY] = true
+    state, why, fin, done = say({}, held, { bank })
+    ns.db.nav.hidden[KEY] = nil
+    t:ok(state == "you" and why:find(BF.SKIPPED, 1, true) ~= nil, "skipped: the row says so: " .. tostring(why))
+    t:ok(fin.step.words == "skipped" and not fin.next, "the thing's own step is the skipped one")
+    t:eq(done.step.words, "waits: " .. BF.SKIPPED_SHORT, "the hand-in waits for that, in a few words")
+    t:ok(table.concat(done.step.tip, "\n"):find(why, 1, true) ~= nil, "and with Ctrl in the row's own words")
+    t:ok(#BF.SKIPPED_SHORT <= N.BLOCKED_MAX, "short enough for a row")
+    -- In your mail.
+    local _, mailed = N.HoldForDropped({ { key = DONE, deps = { QID .. ":1" } } }, { [QID .. ":1"] = { key = QID .. ":1", mailed = true, blockedBy = "x" } })
+    state, why = say({}, mailed, {}, "mail")
+    t:ok(state == "wait" and why == "take it out of your mail first", "in your mail: what to do, and it waits: " .. tostring(why))
+    -- Held for a reason of its own, or cut with its zone.
+    state, why = say({}, { { key = DONE, text = "Turn in", blockedBy = "Flow doesn't know where it's handed in." } }, {})
+    t:ok(state == "none" and why == "Flow doesn't know where it's handed in", "anything else that holds it: that, never \"still reading\"")
+    with(ns.whyOff, "cut", { [DONE] = { goal = hand, stage = "zones" } }, function()
+        state, why = say({}, {}, {})
+        t:ok(state == "you" and why == ns.whyOff.STAGES.zones, "a zone you left out: your choice, no mistake of Flow's: " .. tostring(why))
+    end)
+    t:ok(QP.Which(2, "mail") == 2 and QP.Which(2, nil) == 2, "only what's in the bank stands for its bank step")
+end)
+
+ns:Register("test", "quest things in the bank: Flow Quest Log files the quest where it's handed in, not where the bank is, with why it waits", function(t)
+    local N, QR, QH, BF = ns.nav, ns.questReview, ns.questHeld, ns.bankFetch
+    local BANK, THERE = 990146, 990147
+    local bank = { key = KEY, toHand = true, provider = "questie", points = { { map = BANK, x = 0.5, y = 0.5, cont = 1 } } }
+    local hand = { key = DONE, deps = { KEY }, provider = "questie", npcs = { "Test Wizzle" }, points = { { map = THERE, x = 0.5, y = 0.5, cont = 1 } } }
+    local quest = { id = QID, title = TITLE, objectives = { { text = FIN .. ": 0/10", type = "item" } } }
+    local function fact(plan, goals, blocked, hidden)
+        local f
+        with(ns.quests, "LogEntries", function() return { quest } end, function() with(QH, "Items", function() return { ITEM } end, function() with(QH, "InBank", function() return 10 end, function()
+            with(N, "plan", plan, function() with(N, "Goals", function() return goals end, function() with(N, "blockedGoals", blocked, function() with(N, "hiddenGoals", hidden, function()
+                f = QR.Facts()[QID]
+            end) end) end) end)
+        end) end) end)
+        return f or {}
+    end
+    local f = fact({ { goal = bank, point = bank.points[1] }, { goal = hand, point = hand.points[1] } }, { bank, hand }, {}, {})
+    t:ok(f.had == "bank" and f.stand == "route" and f.stepMap == THERE, "both on the route, the bank first: filed where it's handed in: " .. tostring(f.stepMap))
+    local _, held = N.HoldForHidden({ hand }, { bank })
+    ns.db.nav.hidden[KEY] = true
+    f = fact({}, {}, held, { bank })
+    ns.db.nav.hidden[KEY] = nil
+    t:ok(f.stand == "you" and f.stepMap == THERE and tostring(f.standWhy):find(BF.SKIPPED, 1, true) ~= nil, "the bank step skipped: there too, and it says so: " .. tostring(f.standWhy))
 end)

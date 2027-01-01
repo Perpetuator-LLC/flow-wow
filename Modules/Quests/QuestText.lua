@@ -177,10 +177,11 @@ function QT.View(id, env)
     v.title, v.level, v.header = e.title, e.level, e.header
     v.complete, v.failed, v.objectives = e.complete and true or false, e.failed and true or false, e.objectives
     if env.only then v.only, v.onlySaid = env.only(id, v.title) end
+    v.had, v.hadAll = ns.questHeld.Of(e)   -- (26.52.122)
     if env.step then
         v.steps = {}
         if v.complete then v.handIn = env.step(id, "done")
-        else for i, o in ipairs(v.objectives or {}) do if ns.api.Safe(o.finished) ~= true then v.steps[i] = env.step(id, i) end end end
+        else for i, o in ipairs(v.objectives or {}) do if ns.api.Safe(o.finished) ~= true then v.steps[i] = env.step(id, ns.questSteps.Which(i, v.had[i])) end end end
     end
     local fresh = kept.id ~= id
     if fresh then kept = { id = id } end
@@ -192,7 +193,6 @@ function QT.View(id, env)
     end
     v.desc, v.obj, v.way, v.why = kept.desc, kept.obj, kept.way, r.why
     v.rewards = env.rewards(id)
-    v.had, v.hadAll = ns.questHeld.Of(e)   -- (26.52.122)
     v.back = ns.bankFetch.MenuItem(id)
     return v
 end

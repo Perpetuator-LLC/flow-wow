@@ -369,7 +369,7 @@ function QR.Facts(rest)
     for _, f in pairs(facts) do
         if f.onRoute then f.aside = nil end
         local all = f.stepList
-        f.stepList = GR.Steps(all, f.complete or f.parked)
+        f.stepList = GR.Steps(all, f.complete or f.parked or f.had)
         local first = f.stepList[1]
         if first then f.stepMap, f.cont, f.at = first.map, first.cont, first.at end
         f.tough = f.heldAt ~= nil and first ~= nil and first.blocked or nil   -- (nothing of it can be done yet, and it's for its level or elites)
@@ -379,9 +379,10 @@ function QR.Facts(rest)
         end
     end
     -- (26.52.13) Where each finished quest's hand-in stands: on the route, waiting for a crossing, or why not.
+    -- (26.53.142: one whose things are in your bank or mail too. Encrusted Tail Fins waited, and its row didn't say what for.)
     for id, f in pairs(facts) do
-        if (f.complete or f.parked) and ns.handIns then
-            local okS, state, standWhy, over = pcall(ns.handIns.Now, id, planned, f.cont, f.myCont)
+        if (f.complete or f.parked or f.had) and ns.handIns then
+            local okS, state, standWhy, over = pcall(ns.handIns.Now, id, planned, f.cont, f.myCont, f.had or f.parked and "bank" or nil)
             if okS then f.stand, f.standWhy, f.over = state, standWhy, over end
             rest()
         end
@@ -1008,6 +1009,7 @@ QR.MARK = "Mark its places on the map"
 function QR.RowItems(row)
     local N, OQ = ns.nav, ns.onlyQuest
     local items = { { title = true, text = tostring(row.title) } }
+    if row.had then items[2] = ns.bankFetch.MenuItem(row.id) end   -- (26.53.137: its bank step, when you skipped that)
     items[#items + 1] = OQ.Item(row.id, row.title, function(again)
         -- (Again, a moment later: only while the panel still says it.)
         if again and QR.saidOnly ~= row.id then return end

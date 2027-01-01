@@ -226,6 +226,7 @@ function T.Of(id, o, env)
         local r = add({ kind = "do", name = said or raw and raw.ObjectiveData and raw.ObjectiveData[i] and nameOf(env, raw, i) or "Objective " .. i, counted = said ~= nil })
         r.done = v.done or ready or ob ~= nil and entry ~= nil and safe(ob.finished) == true
         if held[i] then r.held, r.say = true, "you have it, " .. ns.questHeld.WORDS[held[i]]
+            if held[i] == "bank" then r.step = env.step(id, ns.questSteps.Which(i, held[i])) end   -- (26.53.142)
         elseif not r.done then
             local have, need = 0, nil
             if ob then have, need = ns.quests.Counts(ob) end
@@ -247,7 +248,8 @@ function T.Of(id, o, env)
     local nxt
     if not v.done then
         for _, r in ipairs(v.rows) do
-            if not (r.done or r.held) and (r.kind ~= "end" or not nxt) then
+            -- (What's in your bank comes before the hand-in only when the step that takes it out is on the route.)
+            if not r.done and not (r.held and not (r.step and r.step.on)) and (r.kind ~= "end" or not nxt) then
                 local n, m = r.step and r.step.on and tonumber(r.step.words:match("%d+")), nxt and nxt.step and nxt.step.on and tonumber(nxt.step.words:match("%d+"))
                 if not nxt or (nxt.kind ~= "start" and n and (not m or n < m)) then nxt = r end
             end

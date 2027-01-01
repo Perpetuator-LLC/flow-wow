@@ -149,13 +149,22 @@ function H.CrossingLines(goals, where)
 end
 
 -- From the game: H.Stand for a quest in your log. planned: { [key] = true }; cont, myCont: the hand-in's
--- continent and yours (nil: not known).
-function H.Now(id, planned, cont, myCont)
+-- continent and yours (nil: not known); had: QuestHeld.lua's "bank" | "mail" | "both", when that's all it still asks for.
+function H.Now(id, planned, cont, myCont, had)
     local N, C = ns.nav, ns.crossings
-    -- (26.53.137: its things are in the bank, and you skipped taking them out.)
-    if not (planned[id .. ":done"] or planned[id .. ":wp"]) and ns.bankFetch.Skipped(id) then return "you", ns.bankFetch.SKIPPED end
     local goals = N and N.Goals and N:Goals() or {}
     local done, wp = id .. ":done", id .. ":wp"
+    -- (26.53.142) The game calls that one unfinished, so its hand-in isn't watched through the cuts: the step that's held says why.
+    if had and not (planned[done] or planned[wp]) then
+        for _, g in ipairs(N and N.blockedGoals or {}) do
+            if g.key == done and g.blockedBy then
+                return ns.bankFetch.Skipped(id) and "you" or g.blockedShort == ns.questHeld.WORDS.mail and "wait" or "none", (g.blockedBy:gsub("%.%s*$", ""))
+            end
+        end
+        local cut = ns.whyOff.cut[done]
+        if cut and cut.stage == "zones" then return "you", ns.whyOff.STAGES.zones end
+        if cut then return H.Stand({ off = cut }) end
+    end
     local i = { off = H.off[done] or H.off[wp], onRoute = planned[done] or planned[wp], read = #goals > 0 or #(N and N.blockedGoals or {}) > 0 }
     for _, g in ipairs(goals) do if g.key == done or g.key == wp then i.routed = true break end end
     if not (i.off or i.routed or i.onRoute) then

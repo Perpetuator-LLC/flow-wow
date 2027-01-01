@@ -143,7 +143,7 @@ function T.Build(rows, held, ctx)
                 local bank = T.BankWords(mine)
                 e.text = tostring(r.title) .. ": hand in" .. to
                     .. (to == "" and " (Flow has no place for its hand-in: your quest log says who)" or "")
-                    .. (bank and (ctx.skipped and ctx.skipped(r.id) and ("; " .. bank .. " in your bank, and " .. ns.bankFetch.SKIPPED)
+                    .. (bank and (ctx.skipped and ctx.skipped(r.id) and ("; " .. bank .. " in your bank")
                         or "; first take " .. bank .. " out of your bank") or "")
                     .. ((r.modeWhy and not r.onRoute) and ("; " .. r.modeWhy) or (r.aside and not r.onRoute) and ("; " .. (r.aside == ns.focus.PROFS and r.aside or ns.routeMode.Ask("asideBy", r.aside) or "your custom route") .. " leaves it out")
                         or (r.standWhy and not r.onRoute and ("; " .. r.standWhy)) or "")

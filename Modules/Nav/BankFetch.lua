@@ -48,6 +48,7 @@ function BF.Text(i)
 end
 BF.WHEN = "It comes up when your route is about to go there, at the last bank on the way."
 BF.SKIPPED = "you skipped taking it out of your bank"
+BF.SKIPPED_SHORT = "you skipped the bank step"   -- (on a held step's row)
 BF.LATER = "it comes out when your route goes to where it's needed"
 
 -------------------------------------------------------------------------------
@@ -255,23 +256,6 @@ function BF.MenuItem(quest, after)
             if after then after() end
         end }
 end
-
-ns:OnLoad(function()
-    local QR = ns.questReview
-    local items = QR.RowItems
-    function QR.RowItems(row)
-        local out = items(row)
-        local back = row and row.inLog and BF.MenuItem(row.id)
-        if back then table.insert(out, 2, back) end
-        return out
-    end
-    local verdict = QR.FinishedVerdict
-    function QR.FinishedVerdict(i)
-        local word, why = verdict(i)
-        if i.had and BF.Skipped(i.id) then why = why .. "; " .. BF.SKIPPED .. " (right-click: bring that back)" end
-        return word, why
-    end
-end)
 
 -- The diagnostics (with "--- zones").
 function BF.Lines()

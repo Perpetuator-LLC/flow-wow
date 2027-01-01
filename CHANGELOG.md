@@ -1,5 +1,13 @@
 # Changelog
 
+## 26.53.142
+
+Not checked in game yet:
+
+- **A finished quest whose things are in your bank or mail says why its hand-in waits,** in Flow Quest Log and the tidy list: the bank step you skipped, a zone you left out, "take it out of your mail first". Encrusted Tail Fins stood there with everything it needs and no word about what held it.
+- **The same on every hover.** With the bank step on your route, the thing in your bank is the next step, with its number, and the hand-in comes after it. It used to name the hand-in as next. Skipped, both say so: "you skipped the bank step".
+- **It's listed where it's handed in,** Thousand Needles, and not under the city whose bank holds its things.
+
 ## 26.53.141
 
 Not checked in game yet:

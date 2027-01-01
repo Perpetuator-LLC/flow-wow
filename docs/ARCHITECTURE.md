@@ -765,7 +765,9 @@ the nearest bank within `BF.MORE` yards of the cheapest (`BF.Place`, `BF.Put`). 
 `P.keepWhy`. With nothing on the route that waits for it, it's off the route (`plan.left`, code "bank"). `BF.Due` says whether it's the bank you're at now or
 next: Flow Banker's Withdraw (`B.RouteFetch`, `QG.NeededHere`) goes by it, and `BF.StayWhy` is why a thing stays in. `BF.Stand(quest)` is "skip", "later" or
 "due". A skip is `nav.hidden["<quest>:bank"]`, nothing else: Withdraw, Tidy, `QuestHeld.Line`, `HandIns.Now` and Flow Quest Log's reason all read
-`BF.Skipped`, and `BF.MenuItem` clears it. "--- zones" lists them.
+`BF.Skipped`, and `BF.MenuItem` clears it. "--- zones" lists them. Why the hand-in waits is said once, by what holds it (`N.HoldForHidden`, `N.HoldForDropped`,
+26.53.142): `HandIns.Now` reads it from the held step for a quest that only lacks things in your bank or mail (`had`), and `QP.Of` for the quest's text and every
+hover; an objective in the bank goes by the bank step (`QP.Which`).
 
 `Modules/Nav/Leaving.lua` has both lines about leaving: training still to do here (your next step is in another zone), and, with a zone being finished,
 the quests you leave behind (`L.Depart`: a cast that takes you away, a flight of `L.LONG` yards, a crossing; once a departure; `L.Errand` when you'll be back).

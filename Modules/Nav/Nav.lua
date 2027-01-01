@@ -1643,6 +1643,8 @@ function N.HoldForHidden(shown, hiddenGoals)
     local off = {}
     for _, g in ipairs(hiddenGoals or {}) do off[g.key] = g end
     return holdChain(shown, off, function(wait)
+        -- (26.53.142: a quest's things you left in the bank; Flow Quest Log, its text and every quest hover say these words.)
+        if wait.toHand then return ns.bankFetch.SKIPPED .. " (" .. N.CLEAR_SKIP .. ")", ns.bankFetch.SKIPPED_SHORT end
         return "first: " .. stepName(wait) .. " (you skipped that step: " .. N.CLEAR_SKIP .. ")", "its step is skipped"
     end)
 end
@@ -1662,6 +1664,7 @@ function N.HoldForDropped(shown, known)
         if not on[key] then off[key] = g end
     end
     return holdChain(shown, off, function(wait)
+        if wait.mailed then return "take it out of your mail first", ns.questHeld.WORDS.mail end   -- (26.53.142)
         local reason = wait.blockedBy and (" (" .. wait.blockedBy .. ")") or " (not on your route)"
         return "first: " .. stepName(wait) .. reason, "waits for another step"
     end, function(g, dep) return not (g.softDeps and g.softDeps[dep]) end)
