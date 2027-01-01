@@ -1965,6 +1965,11 @@ route again when the flight isn't the way any more; `FS.Held` lets go once the w
 the flight puts you down) and `flown` (the ride in running yards), a zeppelin's (`C.RideGoal`) too: the planner's `far` measures the
 next leg from there. The diagnostics (`/flow dump`)
 has its line ("flight step").
+**Being carried to where a flight begins is on the way to it** (26.53.184). `FS.Leg` (pure) sorts a flight taken into `there` (the one planned), `start` (to where the
+planned one begins, or where who the arrow led you to puts you down: the druids' flight, Rides.lua) and `elsewhere`; only the last lets go (`FS.LetGo`, with the hold
+an earlier flight made). `start` holds the step with why `"ride"`, which `FS.First` lets the flight step go before, and the flight step goes on being made in the air
+(`FS.LegStep`, from `N.taxiTrip.leg`, kept through a `/reload`). Places are compared by name or by where they are (`FS.SamePlace`, `FS.Where`): a ride's names are Flow's,
+the game's are in the player's language. `N.FlightBegun` asks the same for a step without a flight step (`N.fly`, `N.ride` with `N.rideFor`).
 
 `Modules/Nav/TravelPromise.lua` (`ns.travelPromise`, 26.53.72): a travel step you've gone for (`RW.Went`, the measure of a broken promise) goes on being made by its source, `FS.Step` or `C.RideStep`, though the quickest
 way is another by now. `TP.Kept(prefix, me)` gives it with the step it leads to; `TP.Over` says when it's given up or can't be, `TP.Worth` when a way without a cast is clearly quicker (the planner's margin for a trip). `TP.End(why)` lets it go, and

@@ -336,11 +336,58 @@ local function landing(fly, npcs)
         type(sec) == "number" and sec * (N.TripSpeed and N.TripSpeed() or 7) or nil
 end
 
+-- The step of a flight that's settled on, at its flight master. fly: { from, to }; target: the step it's for (a goal); way:
+-- as FS.Goal's. -> nil: its flight point isn't known here
+local function build(me, fly, target, way)
+    local N = ns.nav
+    local node = ns.db.flights and ns.db.flights[fly.from]
+    if not (node and node.wx and node.cont == me.cont) then return nil end
+    local npcs
+    local S = ns.services
+    if S and S.All then
+        local okS, list = pcall(S.All, S, "flight", 40)
+        npcs = okS and list or nil
+    end
+    FS.current.stepAt = GetTime()
+    fly.lands, fly.flown = landing(fly, npcs)
+    -- (0.35.852) The step near you this flight put off (Planner.lua P.travelHold), for the card.
+    local th = ns.planner and ns.planner.travelHold
+    if th and th.also and th.forKey == target.key and not th.released then fly.also = th.also end
+    return FS.Goal(fly, node, FS.Master(npcs, node), target, way, N.FormatSeconds)
+end
+
+-- (26.53.184) The step while you're carried to where its flight begins (FS.Leg "start"): it stays on the route through that
+-- leg. What it is stands on the trip itself (trip.leg: { from, to, forKey }), which is kept through a /reload in the air.
+-- -> nil: you aren't; or you chose something else for the route, or the step it's for is gone
+function FS.LegStep(me)
+    local N, TP = ns.nav, ns.travelPromise
+    local trip = N.taxiTrip
+    local leg = trip and trip.leg
+    if not leg then return nil end
+    local key = "fly:" .. leg.from .. ">" .. leg.to
+    local fresh = not (FS.current and FS.current.leg)   -- (just reloaded: nothing of it is known but the trip)
+    local target
+    if fresh then
+        for _, e in ipairs(N.plan) do if e.goal and e.goal.key == leg.forKey then target = e break end end
+        if not target then return nil end
+        FS.current = { forKey = leg.forKey, from = leg.from, to = leg.to, leg = true }
+    else
+        local w
+        w, target = TP.Kept("fly:", me)
+        if not (w and w.key == key) then trip.leg, FS.current = nil, nil return nil end
+    end
+    FS.current.at = GetTime()
+    local g = build(me, { from = leg.from, to = leg.to }, target.goal, nil)
+    if g and fresh then TP.Take(g, me) end
+    return g
+end
+
 -- The step now, or nil. me: N:PlayerPos().
 function FS.Step(me)
     local N, T = ns.nav, ns.transit
     if not (N and T and T.Way and N.plan and me and me.wx) then return nil end
-    if ns.going.Flight() then return nil end
+    if ns.going.Flight() then return FS.LegStep(me) end
+    if FS.current then FS.current.leg = nil end   -- (landed: from here it's held like any other)
     local w, wentFor = ns.travelPromise.Kept("fly:", me)
     local target = wentFor or FS.Target(N.plan)
     local pt = target and target.point
@@ -402,20 +449,7 @@ function FS.Step(me)
         if not fly then FS.current = nil return nil end
         way = nil
     end
-    local node = ns.db.flights and ns.db.flights[fly.from]
-    if not (node and node.wx and node.cont == me.cont) then return nil end
-    local npcs
-    local S = ns.services
-    if S and S.All then
-        local okS, list = pcall(S.All, S, "flight", 40)
-        npcs = okS and list or nil
-    end
-    FS.current.stepAt = now
-    fly.lands, fly.flown = landing(fly, npcs)
-    -- (0.35.852) The step near you this flight put off (Planner.lua P.travelHold), for the card.
-    local th = ns.planner and ns.planner.travelHold
-    if th and th.also and th.forKey == target.goal.key and not th.released then fly.also = th.also end
-    return FS.Goal(fly, node, FS.Master(npcs, node), target.goal, way, N.FormatSeconds)
+    return build(me, fly, target.goal, way)
 end
 
 ns:Register("navGoal", "flight", {
@@ -440,30 +474,76 @@ function FS.Elsewhere(planned, taken)
     return FS.Short(planned) ~= FS.Short(taken)
 end
 
--- Pure: the step a flight that just began was for (nil: none). cur: FS.current; now: GetTime();
--- to: where the flight goes (nil: not known). A flight somewhere else isn't for it (FS.Elsewhere).
-function FS.BegunFor(cur, now, keep, to)
+-- (26.53.184) A flight has two ends, and being carried to the first one is the way to the flight. In Moonglade, "Fly from Thunder
+-- Bluff to Gadgetzan" was first and the arrow rightly led to the druids' own flight to Thunder Bluff; taken, that was "a
+-- flight somewhere else", and the step and what it was for were let go (1 Jan). So a flight taken is one of three things:
+--   "there": the one that was planned (or the game doesn't say where it goes);
+--   "start": one that brings you to where the planned one begins, or that the arrow had you take on the way to it;
+--   "elsewhere": any other. Only this one lets go.
+
+-- Where a place a flight goes to is: a flight point, or where someone who carries you puts you down (Rides.lua). -> spot or nil
+function FS.Where(name)
+    local node = ns.db.flights and ns.db.flights[name]
+    if node then return node end
+    for _, r in ipairs(ns.rides.List()) do if r.toName == name then return ns.rides.Landing(r) end end
+    return nil
+end
+-- Pure: are these the same place? By name, or (the game's names are in your language, a ride's are Flow's) by where they
+-- are. where(name) -> its spot ({ cont, wx, wy }) or nil; nil: by name only
+function FS.SamePlace(a, b, where)
+    if not (a and b) then return false end
+    if not FS.Elsewhere(a, b) then return true end
+    local p, q = where and where(a), where and where(b)
+    return p ~= nil and q ~= nil and p.wx ~= nil and q.wx ~= nil and p.cont == q.cont and dist(p.wx, p.wy, q.wx, q.wy) <= FS.SAME
+end
+-- Pure: which of the three. fly: the flight planned ({ from, to }); taken: where you're flying to; rideTo: where the one the
+-- arrow led you to for it puts you down (N.ride), or nil; where: as FS.SamePlace's
+function FS.Leg(fly, taken, rideTo, where)
+    if not taken or not fly.to or FS.SamePlace(fly.to, taken, where) then return "there" end
+    if FS.SamePlace(fly.from, taken, where) or FS.SamePlace(rideTo, taken, where) then return "start" end
+    return "elsewhere"
+end
+
+-- Pure: the step a flight that just began was for (nil: none), and which leg of the way it is (FS.Leg). cur: FS.current;
+-- now: GetTime(); to: where the flight goes (nil: not known). A flight somewhere else isn't for it.
+function FS.BegunFor(cur, now, keep, to, rideTo, where)
     if type(cur) ~= "table" or not cur.forKey or not cur.stepAt then return nil end
-    if now - cur.stepAt > (keep or FS.KEEP) then return nil end
-    if FS.Elsewhere(cur.to, to) then return nil end
-    return cur.forKey
+    if not cur.leg and now - cur.stepAt > (keep or FS.KEEP) then return nil end   -- (cur.leg: just carried here for it)
+    local leg = FS.Leg(cur, to, rideTo, where)
+    if leg == "elsewhere" then return nil, leg end
+    return cur.forKey, leg
+end
+
+-- You flew somewhere else: said in the log, and a hold an earlier flight made for that step goes with it. as: whose plan it was
+function FS.LetGo(key, to, planned, as)
+    local N = ns.nav
+    ns:Log("nav", string.format("trip: you flew to %s, not %s as %s had it: %s isn't held first", tostring(to), tostring(planned), as, tostring(key)))
+    local trip = N.trip or ns.db.nav.trip
+    if trip and trip.key == key and (trip.why == "flight" or trip.why == "ride") then N.trip, ns.db.nav.trip = nil, nil end
 end
 
 -- A flight began (Nav.lua N.FlightBegun) while a flight step was on the route: the step it was for stays
 -- first until it's done (N.Commit), and the flight step leaves the route now, not at the next refresh.
+-- (26.53.184) Unless it only brings you to where that flight begins: then both stay, until the real one is taken.
 function FS.Begun()
-    local N = ns.nav
-    local to = N and N.taxiTrip and N.taxiTrip.to or nil
-    local cur = FS.current
-    local key = FS.BegunFor(cur, GetTime(), nil, to)
-    if not key and cur and FS.Elsewhere(cur.to, to) then
-        ns:Log("nav", string.format("trip: you flew to %s, not %s as the flight step had it: %s isn't held first",
-            tostring(to), tostring(cur.to), tostring(cur.forKey)))
+    local N, TP = ns.nav, ns.travelPromise
+    local trip, cur = N.taxiTrip, FS.current
+    local to = trip and trip.to or nil
+    local ride = N.ride and cur and N.rideFor == cur.forKey and N.ride.toName or nil   -- (who the arrow led you to, for this very step)
+    local key, leg = FS.BegunFor(cur, GetTime(), nil, to, ride, FS.Where)
+    if leg == "start" and N.ride and not ride then key = nil end   -- (you're on your way to another step)
+    if key and leg == "start" then
+        cur.leg, cur.at, cur.stepAt = true, GetTime(), GetTime()
+        trip.leg = { from = cur.from, to = cur.to, forKey = key }
+        if FS.last and FS.last.flightFor == key then TP.Take(FS.last, N:PlayerPos()) end
+        ns:Log("nav", string.format("flight step: on the way to %s, where the flight to %s begins: it stays", tostring(cur.from), tostring(cur.to)))
+        N.Commit(key, "ride", time())
+        return key
     end
+    if leg == "elsewhere" then FS.LetGo(cur.forKey, to, cur.to, "the flight step") end
     FS.current, FS.cand = nil, nil   -- (0.35.919: the flight began: nothing waits to settle)
-    ns.travelPromise.End("you took off")
-    if not N then return nil end
-    if key and N.Commit then N.Commit(key, "flight", time()) end
+    TP.End("you took off")
+    if key then N.Commit(key, "flight", time()) end
     if N.Ticked then pcall(N.Ticked, "your flight began") end
     return key
 end
@@ -491,8 +571,9 @@ end
 function FS.ArrowOff(first, choiceKey, target, own)
     if own or not FS.IsTravel(first) then return nil end
     if choiceKey ~= first.key then return "another step" end
-    -- (A flight step's flight master is walked to, a gate on the way included: never flown to.)
-    if tostring(first.key):find("^fly:") and (target == "fly" or target == "ride") then return "another flight master" end
+    -- (A flight step's flight master is walked to, a gate on the way included: never flown to from another one. 26.53.184: who
+    -- carries you there, "ride", is the way to it: Rides.lua R.Way is asked for the flight master's own spot.)
+    if tostring(first.key):find("^fly:") and target == "fly" then return "another flight master" end
     return nil
 end
 
@@ -540,6 +621,8 @@ function FS.Lines()
     if cur and cur.at then
         out[#out + 1] = string.format("  last chosen %d s ago: %s to %s for %s", math.floor(GetTime() - cur.at), tostring(cur.from), tostring(cur.to), tostring(cur.forKey))
     end
+    local leg = N and N.taxiTrip and N.taxiTrip.leg
+    if leg then out[#out + 1] = string.format("  you're being carried to %s, where its flight begins: it stays", tostring(leg.from)) end
     if FS.lastError then out[#out + 1] = "  error: " .. FS.lastError end
     if FS.guard.key then
         out[#out + 1] = string.format("  the arrow off the flight step's flight master: led to %s for %d s%s", tostring(FS.guard.why),

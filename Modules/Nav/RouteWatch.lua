@@ -476,7 +476,7 @@ function RW.Theme(c)
     if c.travel and not c.steadyWon then return "travel" end   -- (0.35.852)
     if c.led then return "pass" end   -- (26.53.97: P.led)
     if key:find("^cross:") or key:find("^ride:") or key:find("^tour:") then return "crossing" end
-    local holds = { arrived = true, settling = true, trip = true, hearthstone = true, flight = true, zeppelin = true, crossing = true,
+    local holds = { arrived = true, settling = true, trip = true, hearthstone = true, flight = true, ride = true, zeppelin = true, crossing = true,
                     ["flight step"] = true,    -- (0.35.807: N:Options put a flight step first, FlightStep.lua)
                     frozen = true }            -- (0.35.852: at the flight master, the flight map open: RouteSettle.lua)
     if holds[c.forcedBy or ""] then return "hold" end

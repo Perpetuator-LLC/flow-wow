@@ -66,6 +66,7 @@ replaces something of the game's, or takes a key, comes with its way back: a `fa
   And it starts standing still on the ground (26.53.149): ask for a flight, flying, a mount, swimming or your speed only through `ns.going` (`Modules/Going.lua`; lint refuses the game's own calls elsewhere);
   a test that wants one puts it in `ns.going.stand` (`{ flight = true, speed = 30 }`).
   It starts with the three roles every class has (26.53.179, `Modules/Roles.lua`): a druid's Balance and a shaman's Elemental are put aside, and a test about them plays or ticks them itself.
+  And with the usual "Keep set for" ticks in the usual order (26.53.181, `Modules/Gear/KeepSets.lua`), not the player's: every spec of the class but that fourth, so for most classes more than one counts. A test that needs to know which specs count says them (`{ "dps", "tank" }`, with `placed` and `main` for an order of your own; 26.53.184).
   It goes by the usual choices for the professions, not the player's (26.53.115, `PC.SAVED` in `Modules/Crafting/ProfChoice.lua`): a test about an aim, a buying tick, the plan or professions mode sets its own.
   Nobody is typing in it either (26.53.114): a window that waits for a key, and "is the player typing?", go through `ns.ui.CatchKeys` / `ns.ui.Typing` (`Modules/UI/KeyCatch.lua`, docs/UI.md; lint refuses the game's own calls elsewhere). A made-up quest's number is one nobody has done (900001 and up, 26.53.146: quest 900 is a real one), and what's asked of it (`InLog`, `IsCompleted`) is stood in. A made-up spot that must be on no open map has a map number of its own and no world place: the map last opened may well have that place on it.
   Start a name with its area and a colon: the run's time is told by area ("by area" under "slowest tests").
@@ -242,6 +243,7 @@ by its 5-second countdown, a setting doing what it says: counted, not a problem)
    login by the same rules, its loss a broken promise of theme `login` (`Modules/Nav/LoginPromise.lua`, 0.35.927),
    unless you changed the route yourself since (a pick, the order, your custom route: 0.35.931); a flight or zeppelin step
    you've gone for goes on being made until it's taken, given up or clearly beaten (`Modules/Nav/TravelPromise.lua`, 26.53.72);
+   what carries you to where a flight begins (the druids' flight, a flight to the first flight master) is on the way to it: that flight and its step stay (`FS.Leg`, 26.53.184);
    once the keep-first rule has answered, whoever leads keeps the place through the rest of the plan ("finish this area first" made the
    order anew after it), and every change of first step carries the rule's answer (`P.KeepWords`, 26.53.97).
    a step done where you stand (a cast, `goal.anywhere`) is never arrived at (`RW.InPlace`), and a mode or an order switched on and off gives back the step that led before it (`Modules/Nav/ModeBack.lua`, 26.53.157).

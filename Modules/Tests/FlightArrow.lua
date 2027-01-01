@@ -135,6 +135,7 @@ ns:Register("test", "route: a flight step first and the arrow elsewhere for 5 s 
     t:eq(FS.ArrowOff(first, "98823:done", "step"), "another step", "the arrow on another step")
     t:eq(FS.ArrowOff(first, first.key, "fly"), "another flight master", "the arrow to another flight master")
     t:ok(FS.ArrowOff(first, first.key, "step") == nil and FS.ArrowOff(first, first.key, "gate 10,20") == nil, "to its flight master, a gate on the way included: fine")
+    t:eq(FS.ArrowOff(first, first.key, "ride"), nil, "to someone who carries you there (26.53.184): fine")
     t:ok(FS.ArrowOff(first, "98823:done", "step", true) == nil, "a step you picked, your waypoint, someone you follow: yours")
     t:ok(FS.ArrowOff({ key = "98823:done" }, "1154:1", "step") == nil, "the first step isn't a flight: nothing to guard")
     t:eq(FS.ArrowOff({ key = "ride:0" }, "98823:done", "step"), "another step", "a zeppelin step on one continent too")

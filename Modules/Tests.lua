@@ -15415,7 +15415,7 @@ end)
 -------------------------------------------------------------------------------
 
 local rollTestFrame   -- (made once: a test may not make a new frame every run)
-ns:Register("test", "loot rolls: an upgrade gets the green arrow and its figure on the roll window", function(t)
+ns:Register("test", "loot rolls: an upgrade gets the green arrow, and its figure or the spec it's for, on the roll window", function(t)
     local R = ns.rollHint
     local show, gain = R.ArrowFor({ roll = "need", gain = 2.14 })
     t:ok(show and gain == "+2.1", "an upgrade: the arrow, and how much better")
@@ -15436,14 +15436,21 @@ ns:Register("test", "loot rolls: an upgrade gets the green arrow and its figure 
         f.IconFrame:SetPoint("LEFT", 6, 0)
         rollTestFrame = f
     end
-    local cmp = { canUse = true, diffs = { dps = 3, heal = -1, tank = 0.1 } }
-    local ok, o = pcall(R.Paint, f, { roll = "need", gain = 3 }, "need", cmp)
+    -- (26.53.184: the specs that count are said here. With none said they're the ticked ones, and since 26.53.181 the usual ticks are
+    -- every spec of a class: with two or more the arrow names its spec and has no figure, so this failed whoever you are.)
+    local cmp = { canUse = true, diffs = { dps = 3, heal = -1, tank = 2 } }
+    local ok, o = pcall(R.Paint, f, R.Verdict(cmp, { "dps" }), "need", cmp)
     t:ok(ok and o ~= nil, "an upgrade: the marks are painted" .. (ok and "" or (": " .. tostring(o))))
     if not (ok and o) then return end
     t:ok(o:GetParent() == f.IconFrame and o:GetFrameLevel() > f.IconFrame:GetFrameLevel(), "on a frame over the item's own picture")
     t:ok(not o:IsMouseEnabled(), "taking no clicks")
-    t:ok(o.arrow:IsShown() and o.gain:GetText() == "+3.0", "the arrow, with the figure")
+    t:ok(o.arrow:IsShown() and o.arrow.names == nil and o.gain:GetText() == "+3.0", "one spec counts: the arrow, with the figure")
+    t:ok(not o.specs:IsShown(), "and that says it all: no spec marks")
+    R.Paint(f, R.Verdict(cmp, { "dps", "tank" }), "need", cmp)
+    t:ok(o.arrow:IsShown() and o.arrow.names == "dps" and (o.gain:GetText() or "") == "", "two count: the arrow with the icon of the one you play, no figure")
     t:ok(o.specs:IsShown(), "and the spec marks along the bottom")
+    R.Paint(f, R.Verdict(cmp, { "tank", "dps", placed = true, main = "dps" }), "need", cmp)
+    t:ok(o.arrow:IsShown() and o.arrow.names == "tank" and (o.gain:GetText() or "") == "", "another put first: its icon")
     t:ok(not o.coin:IsShown() and not o.ah:IsShown(), "no coin or auction mark on an upgrade")
     R.Paint(f, { roll = "greed" }, "sell", { canUse = false })
     t:ok(not o.arrow:IsShown() and o.coin:IsShown(), "a vendor item: the coin, no arrow")

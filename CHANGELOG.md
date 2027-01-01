@@ -1,5 +1,12 @@
 # Changelog
 
+## 26.53.184
+
+Not checked in game yet:
+
+- **The druids' flight out of Moonglade no longer loses your route.** With "Fly from Thunder Bluff to Gadgetzan" as your next step, the arrow rightly sent you to Bunthen Plainswind, who flies you to Thunder Bluff. Once you took off, Flow thought you had flown somewhere else and let the step go. Now whatever carries you to where your next flight begins counts as part of the way: the flight and the step it's for stay first until you've taken it, also after a `/reload` in the air. Fly somewhere else, and Flow still lets go.
+- The same goes for a step with no flight of its own on the route yet: take the flight the arrow led you to, and that step stays first.
+
 ## 26.53.183
 
 Not checked in game yet:

@@ -10,7 +10,7 @@
 -- begins with a cast (Teleport: Moonglade) or a flight a few seconds better was enough to lose it.
 --
 -- Now such a step is a promise like any other once you've gone for it (RouteWatch.lua RW.Went: 300 yd nearer, a
--- minute and a half on the way, or within 150 yd of it). Its source goes on making it until
+-- minute and a half on the way, or within 150 yd of it; 26.53.184: or you're carried to where it begins). Its source goes on making it until
 --   * you've taken it, or the step it leads to is done or off the route;
 --   * you gave it up: another pick, order or custom route, the step skipped, or you went RW.FAR yards further off;
 --   * it can't be done any more (the flight path or the crossing isn't there, or you're on another continent);
@@ -57,6 +57,15 @@ function TP.Look()
     if not RW.Went({ progress = start.yards - yards, elapsed = time() - (start.t or 0), atTravel = yards <= RW.AT_TRAVEL }) then return end
     TP.went = { key = g.key, forKey = leads, choice = start.choice, cont = pt.cont, wx = pt.wx, wy = pt.wy,
                 far = math.max(start.yards, yards) + RW.FAR }
+end
+
+-- (26.53.184) You're being carried to where it begins (FlightStep.lua FS.Begun): you've gone for it, however far off it still is.
+-- goal: the travel step; me: you
+function TP.Take(goal, me)
+    local pt, leads = goal.points and goal.points[1], ns.planner.LeadsTo(goal)
+    if not (pt and pt.wx and leads and me and me.wx and me.cont == pt.cont) then return end
+    TP.went = { key = goal.key, forKey = leads, choice = choiceNow(), cont = pt.cont, wx = pt.wx, wy = pt.wy,
+                far = dist(me.wx, me.wy, pt.wx, pt.wy) + ns.routeWatch.FAR }
 end
 
 -- Pure: why you've given it up, or it can't be any more; nil: it stands.

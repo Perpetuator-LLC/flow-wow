@@ -5096,7 +5096,7 @@ function N.HeldTrip(trip, present, now)
     if not trip.till or now > trip.till then return nil end
     return trip.key
 end
--- Holds `key` first: why = "hearthstone" | "flight".
+-- Holds `key` first: why = "hearthstone" | "flight" | "ride" (26.53.184: carried part of the way, its flight still to take) | ...
 function N.Commit(key, why, now)
     if not key then return nil end
     -- (0.35.939: held again for the same step, e.g. a second flight toward it: what it was offered as a
@@ -5129,15 +5129,18 @@ ns:On("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, spellID)
 end)
 -- A flight the arrow led you to: held the same way (called when a flight begins).
 -- (0.35.807: or the flight step the route had you walk to, FlightStep.lua.)
+-- (26.53.184: or someone who carries you, N.ride; and a flight to where the real one begins is on the way: FS.Leg.)
 function N.FlightBegun()
-    -- (0.35.909) Not when the flight goes somewhere else than the one the arrow led you to (FS.Elsewhere).
     local FSt = ns.flightStep
     local to = N.taxiTrip and N.taxiTrip.to or nil
-    if N.fly and N.flyFor and FSt and FSt.Elsewhere and FSt.Elsewhere(N.fly.to, to) then
-        ns:Log("nav", string.format("trip: you flew to %s, not %s as the arrow had it: %s isn't held first",
-            tostring(to), tostring(N.fly.to), tostring(N.flyFor)))
-    elseif N.fly and N.flyFor then N.Commit(N.flyFor, "flight", time())
-    elseif ns.flightStep and ns.flightStep.Begun then pcall(ns.flightStep.Begun) end
+    if N.fly and N.flyFor then
+        -- (0.35.909) Not when the flight goes somewhere else than the one the arrow led you to.
+        local leg = FSt.Leg(N.fly, to, nil, FSt.Where)
+        if leg == "elsewhere" then FSt.LetGo(N.flyFor, to, N.fly.to, "the arrow")
+        else N.Commit(N.flyFor, leg == "start" and "ride" or "flight", time()) end
+    elseif not FSt.Begun() and N.ride and N.rideFor and FSt.SamePlace(N.ride.toName, to, FSt.Where) then
+        N.Commit(N.rideFor, "ride", time())
+    end
 end
 -- (0.35.880) Pure: has this flight just begun (call N.FlightBegun once)? trip: N.taxiTrip; onTaxi: in the
 -- air now. A flight taken at a flight map has its trip made by the TakeTaxiNode hook before you leave the
@@ -7350,6 +7353,7 @@ local function steer(p, choice)
     N.ride, N.rideHint = way, RD and RD.HintOf(way or named) or nil
     if way then
         N.via, N.fly, N.jump = nil, nil, nil
+        N.rideFor = choice.goal.flightFor or choice.goal.key   -- (26.53.184: taken, it holds this step first; a flight step's: the one it's for)
         local wx, wy, how, len = steerTimed(p, way.point, way.toNpc, choice.goal.key .. ":ride", false)
         if how == "path" then return wx, wy, "path", len end
         return wx, wy, "ride", way.toNpc
