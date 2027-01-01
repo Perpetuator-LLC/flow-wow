@@ -32,6 +32,9 @@ local function world(fn)
         { UF, "FadeGame", function(go, on) w.away = {}; for _, n in ipairs(go) do w.away[n] = on or nil end end },
         { UF, "FadeBack", function(names) for _, n in ipairs(names) do w.away[n] = nil; w.back[#w.back + 1] = n end end },
         { RF, "Base", function() end }, { RF, "Apply", function(on) w.raid = on; return on end }, { RF, "Away", function() w.raid = false end },
+        { RF, "MakeSample", function() w.more = (w.more or 0) - 1; return w.more >= 0 end }, { RF, "ToFight", function() w.raidOut = true end },
+        -- (Numbers of the test's own: the game may hide yours, and a text it wrote from a hidden number can't be read back. 26.53.259)
+        { UF, "Health", function() return 60, 100 end }, { UF, "Power", function() return 30, 100 end },
         { AR, "NewBox", function() error("none here") end },
         { ns.editPanes, "Follow", function() end },
         { FB, "Tell", function(words) w.said[#w.said + 1] = words end },

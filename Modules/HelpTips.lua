@@ -79,11 +79,11 @@ function HT.Finder(ask)
         end
     end
     -- frames: whose tips are asked for: all their parts, and the frames beside them and beside all they're in (a tip can point
-    -- at one frame and be a child of one it's in, as the game's bag tip). inside: only their parts.
-    function F.Look(frames, inside)
+    -- at one frame and be a child of one it's in, as the game's bag tip). how: "inside": only their parts; "beside": only the rest.
+    function F.Look(frames, how)
         done, F.looked = {}, 0
-        for _, fr in ipairs(frames) do if ns.MayRead(fr) then through(fr, HT.DEEP) end end
-        if not inside then
+        if how ~= "beside" then for _, fr in ipairs(frames) do if ns.MayRead(fr) then through(fr, HT.DEEP) end end end
+        if how ~= "inside" then
             local above = {}
             for _, fr in ipairs(frames) do
                 for _ = 1, HT.LEVELS do
@@ -223,7 +223,7 @@ local function saved()
 end
 local W = HT.New({
     tips = function()
-        HT.finder.Look(HT.Frames(HT.QUESTIES), true)
+        HT.finder.Look(HT.Frames(HT.QUESTIES), "inside")
         return HT.Now()
     end,
     saved = saved, now = time,

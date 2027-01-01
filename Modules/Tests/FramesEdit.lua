@@ -110,6 +110,40 @@ ns:Register("test", "frames in edit mode: it comes and goes a few frames at a ti
     end) end)
 end)
 
+-- "A fight's start must be quick": in Flow Edit Mode as it began, all frames were dressed anew in it, 62 ms, and again as it ended.
+ns:Register("test", "frames in edit mode: a fight's start only lets the game show them again, and its end does the rest a few at a time (26.53.259)", function(t)
+    asItComes(function() world(function(w)
+        w.edit, w.more = true, 3
+        UF.LookAtEditing()
+        UF.turning.Rush()
+        t:ok(w.how.player == "stands" and w.how.party2 == "stands" and w.more < 0, "every one stands, the raid's made-up ones made one at a time")
+        SM.casting = true
+        local fits, draws = 0, 0
+        local fit, all = UF.Fit, UF.Health
+        with(UF, "Fit", function(...) fits = fits + 1; return fit(...) end, function()
+            with(UF, "Health", function(...) draws = draws + 1; return all(...) end, UF.ToFight)
+        end)
+        t:ok(w.how.player == "unit" and w.how.target == "unit" and w.how.party2 == UF.PARTY:format("party2") or w.how.party2 == "unit", "the game shows them by itself again")
+        t:ok(fits == 0 and draws == 0, "none placed, dressed or drawn in that moment: " .. fits .. ", " .. draws)
+        t:ok(not UF.editing and not SM.casting and w.raidOut and UF.pending and w.away.TargetFrame, "edit mode's look is over, the rest waits, the game's stay away")
+        w.fight = true
+        UF.LookAtEditing()
+        t:ok(UF.turning == nil, "nothing more of it in the fight")
+        w.fight = false
+        UF.Turn(true)
+        local job = UF.turning
+        t:ok(job ~= nil and w.how.player == "unit", "after it: in turns")
+        job.Rush()
+        t:ok(w.how.player == "stands" and not UF.pending and UF.turning == nil, "edit mode still open: they stand again")
+        -- A choice made in the fight, half done as the next one starts: all of it at once, as ever.
+        w.edit = false
+        ns.db.screen.unitFrameShow = { target = false }
+        UF.Turn(true)
+        UF.ToFight()
+        t:ok(UF.turning == nil and w.how.target == "gone" and not w.away.TargetFrame and w.how.player == "unit", "your target's switched off meanwhile: the game's is back before the fight")
+    end) end)
+end)
+
 ns:Register("test", "frames in edit mode: an error in the made-up ones takes no frame away", function(t)
     asItComes(function() world(function(w)
         w.edit = true

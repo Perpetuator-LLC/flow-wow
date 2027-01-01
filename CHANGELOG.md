@@ -1,5 +1,13 @@
 # Changelog
 
+## 26.53.259
+
+Not checked in game yet:
+
+- **No hitch when a fight starts or ends in Flow Edit Mode.** All of Flow's unit frames were dressed anew in that moment, a tenth of a second together with the rest. Now only what the game is about to lock is done there, and the rest a little at a time.
+- **Less work all the time for keeping WoW's own frames out of sight**: their parts are gone through a few at a time, not all 1,700 at once every five seconds, and not at all when nothing changed.
+- A self-test that failed in the game for anyone whose mana, rage or energy the game keeps to itself uses numbers of its own.
+
 ## 26.53.258
 
 From a step's tooltip 44 lines high that said the same thing three times. Not checked in game yet:

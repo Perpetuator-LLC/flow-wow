@@ -45,8 +45,8 @@ local function keeper(frames, g)
     local w = { inFight = false }
     w.get = function(name) return frames[name] end
     w.fight = function() return w.inFight end
-    w.held = function(stays, frames, deep)
-        if deep then g.finder.Look(frames) end
+    w.held = function(stays, frames, how)
+        if how then g.finder.Look(frames, how) end
         return HT.Held(g.finder.Tips(), stays)
     end
     return ns.fade.New(w), w
@@ -128,14 +128,14 @@ ns:Register("test", "help tips: found by looking through the frames asked for an
     local F = g.finder
     t:eq(#F.Tips(), 0, "none found yet")
     local tip = g.show(deep, deep)
-    F.Look({ bar }, true)
+    F.Look({ bar }, "inside")
     t:ok(#F.Tips() == 1 and F.Tips()[1].on == deep and F.Tips()[1].parent == deep, "one on a part of a part")
     t:eq(F.last, "Buff", "and where it was, for the diagnostics")
     g.hide(tip)
     t:eq(#F.Tips(), 0, "put away: gone without another look")
     F = HT.Finder(function() return false, "Questie" end)
     tip = g.show(ui, bar)
-    F.Look({ bar }, true)
+    F.Look({ bar }, "inside")
     t:eq(#F.Tips(), 0, "only its parts asked for: one beside it isn't found")
     F.Look({ bar })
     t:ok(#F.Tips() == 1 and F.Tips()[1].on == bar and F.Tips()[1].who == "Questie", "one beside it that points at it; whose it is")

@@ -40,12 +40,15 @@ local F = {}
 ns.fade = F
 
 F.EVERY = 1       -- seconds between looks at the faded frames
-F.DEEP = 5        -- every this many looks (out of a fight): their parts too (a new party member, a new buff)
+F.DEEP = 5        -- in this many looks (out of a fight) their parts are all gone through too, some at each (a new party member, a new buff)
+F.FIGHT_MS = 3    -- a fight starts or ends: this much of that at most, those that came up since first (26.53.259: all of it was 23 ms, 1,700 frames)
 F.SHOWS = 3       -- looks in a row a faded frame was found showing before it goes on the problems list
 F.LEVELS = 12     -- how deep the parts are followed
 F.SEEN = 0.01     -- an alpha above this can be seen
 F.WHO = 5         -- how many times a frame's put-backs are traced to the file that did it (a stack each)
 
+-- Pure: in which look of a round the i-th of them has its turn (the first look of a round is for what stands beside them).
+function F.Share(i) return (i - 1) % (F.DEEP - 1) + 1 end
 -- Pure: what to do with one frame. -> "fade", "restore" or nil (leave it).
 function F.Step(wanted, faded)
     if wanted and not faded then return "fade" end
@@ -89,8 +92,9 @@ end
 -- One keeper. world: how it reaches the game, so a test can hand it frames of its own:
 --   get(name) -> frame; fight() -> bool; hook(frame, fn): fn(frame, alpha) after each SetAlpha;
 --   note(name, why): a frame that should be away has been showing; who() -> what called (words), if it can tell;
---   held(stays, frames, deep) -> the set of frames a help tip hangs from, or nil (stays: frames that stay in sight by
---   themselves; frames: those asked away; deep: time to look for new tips).
+--   held(stays, frames, how) -> the set of frames a help tip hangs from, or nil (stays: frames that stay in sight by
+--   themselves; frames: those asked away; how: where to look for new tips, HelpTips.lua, F.Look; nil: nowhere now).
+--   ms() -> a clock in milliseconds, or nil: no limit to the time
 function F.New(world)
     local K = { askers = {}, changed = {}, kept = {}, spared = {}, waiting = false }
     local askers, changed, kept = K.askers, K.changed, K.kept
@@ -176,9 +180,10 @@ function F.New(world)
 
     -- The parts of a faded frame: their mouse off, and one that takes no notice of its parent's alpha
     -- brought back in line. skip: frames with a say of their own (kept, or faded by name).
+    local function kidsOf(fr) return { fr:GetChildren() } end
     local function parts(rec, fr, skip, level)
         if level > F.LEVELS or not fr.GetChildren then return end
-        local ok, kids = pcall(function() return { fr:GetChildren() } end)
+        local ok, kids = pcall(kidsOf, fr)
         if not ok then return end
         for _, c in ipairs(kids) do
             local okF, no = true, false
@@ -262,7 +267,49 @@ function F.New(world)
         end
     end
 
-    -- Everything as asked now. Out of a fight only (else it waits). deep: the parts too.
+    -- (26.53.259) Whose parts are gone through now, of those asked away with their parts. deep: true: all; "fight": those that came up since
+    -- their last look, then the longest ago, while there's time, and one never looked at whatever the time; 1 and up: that share of them.
+    local function up(rec) return read({}, rec.frame, "IsVisible") == true end
+    local function theirParts(deep, skip)
+        if not deep then return end
+        local list = {}
+        for n, rec in pairs(changed) do if F.Wanted(askers, n, "deep") then list[#list + 1] = { name = n, rec = rec } end end
+        table.sort(list, function(a, b) return a.name < b.name end)
+        local t0
+        if deep == "fight" then
+            for _, e in ipairs(list) do
+                local at = e.rec.partsAt
+                e.first = at == nil and 0 or up(e.rec) and not e.rec.wasUp and 1 or 2
+                e.at = at or 0
+            end
+            table.sort(list, function(a, b)
+                if a.first ~= b.first then return a.first < b.first end
+                if a.at ~= b.at then return a.at < b.at end
+                return a.name < b.name
+            end)
+            t0 = world.ms and world.ms()
+        end
+        for i, e in ipairs(list) do
+            local now = deep == true or deep == "fight" and (e.first == 0 or not t0 or world.ms() - t0 < F.FIGHT_MS)
+                or type(deep) == "number" and F.Share(i) == deep or e.rec.partsAt == nil
+            if now then
+                e.rec.partsAt, e.rec.wasUp = looks, up(e.rec)
+                one(parts, e.rec, e.rec.frame, skip, 1)
+            end
+        end
+    end
+    -- The same way for what help tips hang from. -> the frames to go through, and how (HelpTips.lua, F.Look): nil: none now
+    local function tipsIn(deep, frames)
+        if deep == true then return frames, "all" end
+        if deep == 0 then return frames, "beside" end
+        if type(deep) ~= "number" then return frames, nil end
+        local mine = {}
+        for i, fr in ipairs(frames) do if F.Share(i) == deep then mine[#mine + 1] = fr end end
+        return mine, "inside"
+    end
+
+    -- Everything as asked now. Out of a fight only (else it waits). deep: the parts too: true: all; "fight": what there's time for;
+    -- 0 to F.DEEP - 1: that share of them (0: what stands beside them, for help tips). nil: none.
     function K.Apply(deep)
         if world.fight() then K.waiting = true; return false end
         K.waiting = false
@@ -281,8 +328,11 @@ function F.New(world)
                 if fr then stays[fr] = true end
             end
             local frames = {}
-            for n in pairs(names) do frames[#frames + 1] = changed[n] and changed[n].frame or frameOf(n) end
-            one(function() held = world.held(stays, frames, deep) end)   -- (an error there: no tip is known of, and the frames go on)
+            local order = {}
+            for n in pairs(names) do order[#order + 1] = n end
+            table.sort(order)
+            for _, n in ipairs(order) do frames[#frames + 1] = changed[n] and changed[n].frame or frameOf(n) end
+            one(function() held = world.held(stays, tipsIn(deep, frames)) end)   -- (an error there: no tip is known of, and the frames go on)
         end
         K.spared = {}
         for n in pairs(names) do
@@ -311,10 +361,8 @@ function F.New(world)
             end
         end) end
         for _, rec in pairs(kept) do skip[rec.frame] = true end
-        for n, rec in pairs(changed) do
-            if deep then one(mouseOff, rec, rec.frame) end
-            if deep and F.Wanted(askers, n, "deep") then one(parts, rec, rec.frame, skip, 1) end
-        end
+        if deep then for _, rec in pairs(changed) do one(mouseOff, rec, rec.frame) end end
+        theirParts(deep, skip)
         -- An asker that wants nothing faded any more is forgotten.
         for k, a in pairs(askers) do if not a.on then askers[k] = nil end end
         return true
@@ -322,8 +370,18 @@ function F.New(world)
 
     -- key: who asks (one per feature); names: the game frames' global names; on: fade them or not;
     -- opts.deep: their parts too; opts.keep: names of parts that stay. -> true when done, false: after the fight.
+    -- (26.53.259) Asked the same again, with nothing waiting: nothing to do. Flow's unit frames ask each time anything about them changes.
+    local function same(a, b)
+        if a == b then return true end
+        if not a or not b or #a ~= #b then return false end
+        for i, n in ipairs(a) do if b[i] ~= n then return false end end
+        return true
+    end
     function K.Set(key, names, on, opts)
         names = names or {}
+        local was = askers[key]
+        if was and was.on and on and not K.waiting and not world.fight() and same(was.names, names) and (was.deep ~= nil) == (opts ~= nil and opts.deep and true or false)
+            and same(was.keep or {}, opts and opts.keep or {}) then return true end
         askers[key] = { names = names, on = on and true or false, deep = opts and opts.deep and names or nil,
             keep = opts and opts.keep or nil }
         return K.Apply(true)
@@ -393,7 +451,7 @@ function F.New(world)
                 end
             end
         end
-        if not world.fight() then K.Apply(looks % F.DEEP == 0) end
+        if not world.fight() then K.Apply(looks % F.DEEP) end
     end
 
     function K.Busy() return next(askers) ~= nil or next(changed) ~= nil end
@@ -456,8 +514,9 @@ local real = F.New({
     fight = function() return InCombatLockdown() and true or false end,
     hook = function(frame, fn) hooksecurefunc(frame, "SetAlpha", fn) end,
     who = function() return debugstack and F.Caller(debugstack(2)) or nil end,
-    held = function(stays, frames, deep)
-        if deep then ns.helpTips.finder.Look(frames) end
+    ms = debugprofilestop,
+    held = function(stays, frames, how)
+        if how then ns.helpTips.finder.Look(frames, how) end
         local tips = ns.helpTips.Now()
         return tips and #tips > 0 and ns.helpTips.Held(tips, stays) or nil
     end,
@@ -499,6 +558,6 @@ function F.Give(key, only)
     return done
 end
 
-ns:On("PLAYER_REGEN_ENABLED", function() if real.Busy() then real.Apply(true); timer() end end)
+ns:On("PLAYER_REGEN_ENABLED", function() if real.Busy() then real.Apply("fight"); timer() end end)
 -- The last moment the mouse of a secure frame may change: whoever joined, or was targeted, since the last look.
-ns:On("PLAYER_REGEN_DISABLED", function() if real.Busy() then real.Apply(true) end end)
+ns:On("PLAYER_REGEN_DISABLED", function() if real.Busy() then real.Apply("fight") end end)

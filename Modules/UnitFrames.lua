@@ -963,6 +963,15 @@ local function apply(noEdit, breathe)
             ns.frameActs.Forget()
             UF.mark = ns.frameActs.Mark()
         end)
+        if breathe then
+            breathe()
+            local more = editing and stand("raid")
+            while more do
+                guarded("raid", function() more = ns.raidFrames.MakeSample() end)
+                more = more and stand("raid")
+                breathe()
+            end
+        end
         -- (The raid first: once its frames are made, your party is among them while you're in one.)
         guarded("raid", function() stands.raid = ns.raidFrames.Apply(on and stand("raid"), editing) or nil end)
         for _, unit in ipairs(UF.UNITS) do
@@ -988,10 +997,10 @@ local function apply(noEdit, breathe)
         -- (The handles follow the frames: up in edit mode, away with it.)
         if movers.player and ns.RefreshMoveHandles then pcall(ns.RefreshMoveHandles) end
     end
-    step(ns.ties.Apply)
-    step(stock, on, stands)
-    step(ns.frameHide.Buffs)
-    step(ns.editPanes.Follow)
+    for _, last in ipairs({ ns.ties.Apply, function() stock(on, stands) end, ns.frameHide.Buffs, ns.editPanes.Follow }) do
+        if breathe then breathe() end
+        step(last)
+    end
 end
 -- (An error in what they all share, outside any one's part: all of them are the game's again.)
 function UF.Apply(noEdit)
@@ -999,11 +1008,39 @@ function UF.Apply(noEdit)
     local ok, err = ns.problems.Call(function() apply(noEdit) end)
     if not ok then FB.Broke(nil, err) end
 end
--- The same over some frames, for edit mode coming or going. A fight that starts meanwhile does the rest at once (below).
-function UF.Turn()
+-- The same over some frames, for edit mode coming or going, and (waited) for what waited for a fight's end.
+function UF.Turn(waited)
+    if UF.turning then UF.turning.Stop() end
+    UF.waited = waited or false
     UF.turning = ns.perf.Spread("unit frames: edit mode", function(breathe) apply(false, breathe) end, function(ok, err)
         UF.turning = nil
         if not ok then FB.Broke(nil, err) end
+    end)
+end
+-- (26.53.259) A fight starts with every frame standing to be moved, or half way there: back to the game's showing and hiding while it still may,
+-- and no more than that. All of it done anew here was 62 ms, in the one moment a press counts most. What's drawn follows in the next
+-- frames, and the rest waits for the fight's end.
+function UF.ToFight()
+    if not built or not (UF.editing or UF.turning) then return end
+    -- (Half way with something else than edit mode: the switches may say other than what stands. All of it, then.)
+    if UF.turning and UF.waited then UF.Apply(true) return end
+    if UF.turning then UF.turning.Stop(); UF.turning = nil end
+    UF.editing, ns.frameSample.casting = false, false
+    local on, raid = UF.Enabled(), ns.raidFrames.on
+    for unit, f in pairs(frames) do
+        if f.kind ~= "raid" then
+            guarded(unit, function() watch(f, not (on and stand(unit)) and "gone" or UF.OFGROUP[f.kind] and raid and UF.PARTY:format(unit) or "unit") end)
+        end
+    end
+    guarded("raid", ns.raidFrames.ToFight)
+    UF.pending = true
+    ns.perf.Spread("unit frames: out of edit mode", function(breathe)
+        for _, f in pairs(frames) do
+            -- (One that comes later is drawn as it comes.)
+            if f:IsVisible() then draw(f); run(f, aurasAgain) end
+            breathe()
+        end
+        step(ns.editPanes.Follow)
     end)
 end
 C.OnChange(function() if built then UF.Apply() end end)
@@ -1207,7 +1244,7 @@ end
 ns:On("PLAYER_REGEN_DISABLED", function() signs(true) end)
 ns:On("PLAYER_REGEN_ENABLED", function() signs(false) end)
 ns:On("PLAYER_ENTERING_WORLD", function() if built or UF.Enabled() then UF.Apply() end end)
-ns:On("PLAYER_REGEN_ENABLED", function() if UF.pending then UF.Apply() end end)
+ns:On("PLAYER_REGEN_ENABLED", function() if UF.pending then UF.Turn(true) end end)
 -- (Another screen or UI scale: another size of pixel, and every line and ring is whole ones.)
 for _, event in ipairs({ "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED" }) do
     ns:On(event, function() if built and UF.Enabled() then UF.Later() end end)
@@ -1217,9 +1254,8 @@ ns:Register("firstUp", "unit frames", { order = 90, run = function()
     if UF.Enabled() then UF.Apply() end
     return not UF.pending
 end })
--- A fight starts with every frame standing to be moved: back to the game's showing and hiding, while it
--- still may (MoveHandle.lua finishes any drag at the same moment).
-ns:On("PLAYER_REGEN_DISABLED", function() if built and (UF.editing or UF.turning) then UF.Apply(true) end end)
+-- (MoveHandle.lua finishes any drag at the same moment.)
+ns:On("PLAYER_REGEN_DISABLED", UF.ToFight)
 
 -------------------------------------------------------------------------------
 -- /flow frames and Flow Settings

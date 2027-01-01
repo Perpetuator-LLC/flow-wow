@@ -298,7 +298,7 @@ local function fake(parent, o)
     function f:GetAlpha() return self.alpha end
     function f:SetAlpha(a) self.alpha = a end
     function f:GetEffectiveAlpha() return self.alpha * ((self.parent and not self.ignore) and self.parent:GetEffectiveAlpha() or 1) end
-    function f:IsVisible() return true end
+    function f:IsVisible() return not self.hidden end
     function f:IsMouseClickEnabled() return self.click end
     function f:IsMouseMotionEnabled() return self.motion end
     function f:IsMouseEnabled() return self.click or self.motion end
@@ -420,6 +420,52 @@ ns:Register("test", "fade: a frame's parts go with it, those Flow has nothing fo
     t:ok(target.alpha == 1 and target.click, "all off: the target's frame is back")
     t:ok(buff.motion and not buff.click, "its buff takes hovering again, and no clicks, as before")
     t:ok(loose.ignore and not combo.ignore and not tot.ignore, "each part follows its frame, or not, as it did")
+end)
+
+-- (26.53.259) Every part of every one of them was gone through at once, 1,700 frames: as a fight began and ended, each five seconds, and each time the unit
+-- frames asked for what was so already.
+ns:Register("test", "fade: the parts of the frames it hides are looked through some at a time, a fight's start takes what there's time for, and the same asked again costs nothing (26.53.259)", function(t)
+    local names, frames, parts, looked = {}, {}, {}, 0
+    for i = 1, 9 do
+        local n = "Frame" .. i
+        local f = fake()
+        names[i], frames[n], parts[i] = n, f, fake(f)
+        local kids = f.GetChildren
+        function f:GetChildren() looked = looked + 1; return kids(self) end
+    end
+    local K, w = keeper(frames)
+    K.Set("unit", names, true, { deep = true })
+    t:eq(looked, 9, "asked: all of them")
+    looked = 0
+    K.Set("unit", { unpack(names) }, true, { deep = true })
+    t:eq(looked, 0, "the same asked again: nothing to do")
+    for i = 1, 9 do parts[i].click = true end
+    local most = 0
+    for _ = 1, ns.fade.DEEP do looked = 0; K.Look(); most = math.max(most, looked) end
+    t:ok(most <= 3, "at most a few at each look: " .. most)
+    local on = 0
+    for i = 1, 9 do if parts[i].click then on = on + 1 end end
+    t:eq(on, 0, "and after a round every one's")
+    -- A fight's start: each takes a millisecond by this clock. One came up since.
+    local clock = 0
+    w.ms = function() clock = clock + 1; return clock end
+    frames.Frame8.hidden = true
+    for _ = 1, ns.fade.DEEP do K.Look() end
+    frames.Frame8.hidden = nil
+    for i = 1, 9 do parts[i].click = true end
+    looked = 0
+    K.Apply("fight")
+    t:ok(looked >= 1 and looked <= ns.fade.FIGHT_MS, "while there's time: " .. looked)
+    t:ok(not parts[8].click, "the one that came up since is the first")
+    frames.Frame10 = fake()
+    local new = fake(frames.Frame10)
+    names[10] = "Frame10"
+    w.ms = function() clock = clock + 100; return clock end
+    w.inFight = true
+    K.Set("unit", names, true, { deep = true })
+    w.inFight = false
+    K.Apply("fight")
+    t:ok(frames.Frame10.alpha == 0 and not new.click, "one asked for in the fight goes with its parts at the end of it, time or not")
 end)
 
 ns:Register("test", "fade: a frame that keeps showing is a problem once, and a refused call is counted", function(t)

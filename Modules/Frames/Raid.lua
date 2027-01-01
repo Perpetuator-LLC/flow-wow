@@ -145,6 +145,20 @@ function RF.Rooms(areas)
     return l, r, t, b, C.Get("raid", "groups") == "down"
 end
 
+-- (26.53.259) The made-up people edit mode still lacks, one at a time (UF.Turn): all twenty-five in one go would be felt. -> was there one to make?
+function RF.MakeSample()
+    if RF.InRaid() and RF.Built() or #RF.samples >= RF.SHOWN * RF.EACH then return false end
+    local h = SM.New(RF.Base(), "raid", #RF.samples + 1)
+    h:Hide()
+    RF.samples[#RF.samples + 1] = h
+    return true
+end
+-- A fight starts in edit mode: the made-up people away, and the base as the raid has it, while it still may change.
+function RF.ToFight()
+    samples(false)
+    if RF.base then RF.base:SetShown(RF.on or false) end
+end
+
 function RF.Dress(scale)
     local UF, w, h = ns.unitFrames, nil, nil
     for _, f in ipairs(RF.buttons) do

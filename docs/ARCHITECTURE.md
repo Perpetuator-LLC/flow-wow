@@ -1104,6 +1104,7 @@ yet: [UI.md](UI.md). A new shared part goes in `Modules/UI/`; `tools/lint.ps1` c
   `Modules/Tests/UnitFrames.lua`. (0.35.1004) A right-click on a frame's handle opens `UF.MenuRows(unit)` (which kinds stand:
   `unitFrameShow[kind] = false`, `UF.Shows`; text mode; `UF.Resize`; lock: `unitFrameLocked`, the handle's `off`); every
   `unitFrame*` choice but the on switch is per character (`UF.PER_CHAR`, adopting the account's the first time).
+- A fight's start (26.53.259, `UF.ToFight` in `Modules/UnitFrames.lua`): in edit mode only what the game is about to lock is done in it (who shows a button, the raid's base); what's drawn follows in turns, the rest after the fight (`UF.Turn(true)`). `ns.fade` does nothing for the same asked again, looks through the parts of what it hides a share at a time (`F.Share`), and takes `F.FIGHT_MS` at most for them as a fight starts or ends.
 - `ns.fade.Set(key, names, on, { deep, keep })` (`Modules/Fade.lua`, 0.35.1002): the one way Flow puts a game frame out of
   the way it stands in for (Flow Top Bar's strips for the XP and reputation bars, Flow Unit Frames): alpha 0 and no mouse,
   begun and ended out of a fight only (waits for `PLAYER_REGEN_ENABLED`), never Hide(), moved or reparented (taint); each put
