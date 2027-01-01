@@ -1,5 +1,13 @@
 # Changelog
 
+## 26.53.240
+
+Not checked in game yet:
+
+- **A route that one filter emptied says which one.** Untick your kinds of step or your zones and next to nothing is left: the Flow Tracker says "36 steps are off: their kinds are unticked" after the last step, and the map in its title. Click the line in the Flow Tracker to tick them again.
+- **No filter leaves a dungeon's entrance on the route without its quests**: the kinds, the zones, Auto, a custom route, a party member's quests, a full quest log, the order and a trip each have a self-test for it now. Untick the run itself and all of it goes.
+- The diagnostics keep what you chose for the route and when, to the second (a kind of step, a zone, a dungeon run, the order, Auto), and each change of the first step names what you chose just before it.
+
 ## 26.53.239
 
 From playing 26.53.211 to 26.53.218. Not checked in game yet:

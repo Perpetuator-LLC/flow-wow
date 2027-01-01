@@ -123,6 +123,57 @@ ns:Register("test", "dungeon first: whatever cuts the route, a mode, a zone or t
     end)
 end)
 
+-- The main rule (26.53.240): whatever takes a run's quests off the route, its entrance isn't left there without them.
+local function eachFilter(t, from, to)
+    local N, RM, FM = ns.nav, ns.routeMode, ns.focusMode
+    local function noPickup(list)
+        local out = {}
+        for _, g in ipairs(list) do if not tostring(g.key):find("^pickup:") then out[#out + 1] = g end end
+        return out
+    end
+    local function none(list) return {}, list end
+    local cuts = {
+        { "every kind unticked", { { N, "Includes", function() return false end } } },
+        { "no zone ticked", { { N, "ZonesSel", function() return {} end } } },
+        { "zones finished first, none ticked", { { N, "ZonesSel", function() return {} end }, { N, "ZonesFirstOn", function() return true end } } },
+        { "Auto's dropping of what waits (it kept an entrance whose quest it had cut)", { { RM, "On", function() return { key = "flowtest" } end },
+            { RM, "Ask", function(what, list) if what == "filter" then return FM.DropWaiting(noPickup(list), list) end end } } },
+        { "a custom route without the quest", { { ns.focus, "Filter", noPickup } } },
+        { "only the dungeon run", { { ns.dungeons, "FilterOnly", function(_, list) return noPickup(list) end } } },
+        { "a party member's quests", { { ns.partyHelp, "FilterGoals", function(_, list) return noPickup(list) end } } },
+        { "a full quest log", { { ns.logRoom, "Gather", function(list) return noPickup(list), {} end } } },
+        { "a lean quest log", { { ns.leanLog, "Hold", function(list) return noPickup(list), {} end } } },
+        { "the zone first", { { ns.finishZone, "Hold", function(list) return noPickup(list), {} end } } },
+        { "a city's quests by kind", { { N, "CityRiders", function(list) return noPickup(list), {} end } } },
+        { "the order", { { ns.xpValue, "Apply", function(_, list) return noPickup(list) end } } },
+        { "a trip there and back", { { ns.roundTrip, "Cut", noPickup } } },
+    }
+    scene(newRun({ RIG, RING }), function(_, steps)
+        for i = from, math.min(to, #cuts) do
+            local c = cuts[i]
+            local set = c[2]
+            if c[1] ~= "every kind unticked" then set[#set + 1] = { N, "Includes", function() return true end } end
+            withAll(set, function()
+                local on, _, first = route(steps())
+                local both = type(on["pickup:" .. RIG]) == "number" and type(on["pickup:" .. RING]) == "number"
+                t:ok(first ~= DOOR, c[1] .. ": the entrance doesn't lead")
+                t:ok(both or type(on[DOOR]) ~= "number", c[1] .. ": it's there with both quests or not at all: " .. tostring(on[DOOR]))
+            end)
+        end
+        if to < #cuts then return end
+        local all = { { N, "Includes", function() return false end }, { N, "ZonesSel", function() return {} end }, { ns.partyHelp, "FilterGoals", none } }
+        withAll(all, function() t:ok(type(route(steps())[DOOR]) ~= "number", "all cut: no entrance either") end)
+        -- Its own tick taken off: the run goes whole.
+        withAll({ { ns.dungeons, "RunRec", function() return {} end }, { N, "Includes", function() return true end } }, function()
+            local on = route(steps())
+            t:ok(on[DOOR] == nil and on["pickup:" .. RIG] == nil and type(on["900150:1"]) == "number", "the run unticked: neither, and the rest stays")
+        end)
+    end)
+end
+ns:Register("test", "dungeon first: no filter leaves the entrance without its quests: kinds, zones and modes", function(t) eachFilter(t, 1, 5) end)
+ns:Register("test", "dungeon first: no filter leaves the entrance without its quests: a party's, a full log and the zone first", function(t) eachFilter(t, 6, 10) end)
+ns:Register("test", "dungeon first: no filter leaves the entrance without its quests: the order, a trip, and all at once", function(t) eachFilter(t, 11, 99) end)
+
 ns:Register("test", "dungeon first: one you skipped or can't have isn't waited for, and the entrance says so", function(t)
     local N = ns.nav
     local function door(steps) for _, g in ipairs(steps()) do if g.key == DOOR then return g end end end

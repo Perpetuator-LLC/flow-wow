@@ -1434,6 +1434,11 @@ yet: [UI.md](UI.md). A new shared part goes in `Modules/UI/`; `tools/lint.ps1` c
   cut, holds an entrance whose quest went missing all the same or while a source fails (`DF.TRIES` looks). `DF.Led` notes one that led anyway.
   Also there: where a giver stands (`DF.GiverAt`), one quest under several numbers (`DF.Twins`), the words for what's to fetch (`DF.FetchLines`
   from `D.ToFetch`). `run.unknown` are quests nobody is known to give. Numbers come from `D.Counts`, everywhere.
+- What you chose for the route, and when (`Modules/Nav/RouteChoices.lua`, `ns.routeChoices`, 26.53.240): `RC.Mark` looks at your kinds of step, zones,
+  dungeon runs, order and mode where a change by hand comes by (`N.Ticked`, `N.ByHand`), as the steps are gathered and as the first step changes, and
+  notes what differs from the last look with its time. No setter has to say anything. "--- route changes" names what was chosen in the `RC.JUST` seconds
+  before each change of first step ("just before: ...") and lists them all. `RC.Cut`, after the last cut: when one filter of yours (`RC.FILTERS`: kinds, zones, only
+  the run) took `RC.MOST` steps or more and left `RC.FEW` or fewer, the Flow Tracker and the map say which (`RC.Row`, `RC.Line`).
 - The first seconds after a load (`Modules/Nav/FirstWay.lua`, `ns.firstWay`, 26.53.151): no arrow and no plan until Questie can be read, the
   steps have been gathered once with it and the step first at logout is among them (`W.LATE` after that gathering at most; `W.MOST` in all). The
   arrow's two lines say what it waits for. `W.Waits()` is asked before `choose()`, `W.Say` after it; once the first step leads, `W.over` ends it

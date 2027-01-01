@@ -119,6 +119,7 @@ list to walk through.
 
 ## The route and the arrow
 
+- **26.53.240** A route that one filter of yours emptied says which, in one line (not checked in game yet). *Just happens; click the line in the Flow Tracker to tick them again*
 - **26.53.236** A dungeon run takes you to its quests before its entrance, whatever is ticked, in every mode and right after a login; what to fetch is named with where, and the run's numbers are right (not checked in game yet). *Just happens; hover the dungeon in the Flow menu, Ctrl for all*
 - **26.53.228** Auto, Shortest and Custom route: three ways to go, one on at a time, each with its colour. Auto (Focus until now) has a tick at the top of the Zones list too, "Auto: Flow manages your zones": none of yours is ticked while it's on, and they're back as they were when it's off. Most XP is part of it (not checked in game yet). *The Flow Router, the row under "Route"; the Flow menu, Order and Zones; `/flow auto on|off|skip`*
 - **26.53.225** Of two ways you've walked, the arrow takes the one that's quicker for you now: water at the speed you swim, the rest at your usual speed; it remembers where you swim, and says so on its line when it's a good part of the way (not checked in game yet). *Just happens; the arrow's line, "a swim: 260 yd"*

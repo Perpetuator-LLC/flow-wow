@@ -1157,6 +1157,7 @@ function N:Collect(gathered, rest)
     -- (26.53.32) In a dungeon or a raid the route waits (InsidePause.lua): once you're out it's gathered, with whatever
     -- you ticked or picked in there.
     if not gathered and ns.Paused() then N.litePending = true return end
+    ns.routeChoices.Mark()
     N.cameOutAt = nil   -- (N.Awaits: the steps are in)
     local list = gathered
     -- Asked for directly while a spread-out refresh is still gathering: that
@@ -1571,6 +1572,7 @@ function N:Collect(gathered, rest)
     end
     if HI then HI.Done(watch) end
     if WO then WO.Done(watchAll) end
+    ns.routeChoices.Cut(shown)
     -- A craft whose materials come from a step that's off the route (blocked,
     -- hidden, filtered out) can't be made yet: it waits, never "Here: Make".
     local held
@@ -3231,7 +3233,7 @@ end
 function N:SetGroup(group, on)
     ns.db.nav.kindGroups = ns.db.nav.kindGroups or {}
     ns.db.nav.kindGroups[group] = on and true or false
-    N.LogTick(group, on)
+
     N.Ticked()
 end
 function N:Includes(kind)
@@ -3251,10 +3253,9 @@ function N:YourTick(kind)
     local def = ns:Get("routeKind", kind)
     return not def or def.default ~= false
 end
--- (26.53.236) Said in the log: when 36 steps were gone at once, nothing told that a tick had taken them.
-function N.LogTick(kind, on) ns:Log("nav", "Route includes: " .. tostring(kind) .. (on and " ticked" or " unticked")) end
+
 function N:SetKind(kind, on)
-    N.LogTick(kind, on)
+
     local def = ns:Get("routeKind", kind)
     if def and def.set then return def.set(on and true or false) end
     if on and def and def.group then
@@ -3271,7 +3272,7 @@ function N:SetKind(kind, on)
     N.Ticked()
 end
 function N:SetAllKinds(on)
-    N.LogTick("every kind", on)
+
     local custom = ns.focus and ns.focus.KindsOn and ns.focus.KindsOn()
     -- (0.35.812) A group's tick is shared by your usual route and a custom one. Clear all on a custom
     -- route unticked it, and with it flights on your usual route (a self-test did exactly that at every
@@ -6543,6 +6544,7 @@ function N.PlanWith(p, list, opts, rests, after)
 end
 -- (26.53.55) You asked for this yourself (a pick, a tick, an order): planned at once, before anything else.
 function N.ByHand()
+    ns.routeChoices.Mark()   -- (26.53.240: what you chose, with its time)
     N.planDirty, N.planHand = true, true
     N.Poke()
 end
@@ -9979,6 +9981,7 @@ function N.RequestCollect(why) collectSoon(false, type(why) == "string" and why 
 -- game standing still. In a fight or lite mode the gathering waits, and a click shouldn't. (26.53.55: a source a frame there
 -- too, and for every other setting that gathered whole in its click.)
 function N.Ticked(why)
+    ns.routeChoices.Mark()
     ns.startUp.Need("route")
     if ns.Paused() then N.litePending = true return end
     N.planHand = true   -- (the plan after it is yours: it doesn't wait for the fight, PlanJob.lua)

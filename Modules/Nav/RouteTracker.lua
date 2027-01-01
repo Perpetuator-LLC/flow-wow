@@ -935,6 +935,15 @@ function RT:Refresh()
                 r:Hide()
             end
         end
+        -- (26.53.240) One filter of yours left next to nothing: which one, in the row after the last step.
+        local cut = ns.routeChoices.Row()
+        if cut and shown < ROWS and not ns.routeReady.EmptyText() then
+            shown = shown + 1
+            local r = frame.rows[shown]
+            r.entry, r.way, r.key, r.goal, r.blocked, r.members = cut, nil, cut.key, nil, nil, nil
+            r.text:SetText(cut.text)
+            r:Show()
+        end
         if shown == 0 then
             frame.rows[1].key, frame.rows[1].goal, frame.rows[1].blocked = nil, nil, nil
             local why = ns.profFocus and ns.profFocus.EmptyText() or ns.routeMode.Ask("empty")   -- (professions mode, Flow Plan: what it can't go on with)

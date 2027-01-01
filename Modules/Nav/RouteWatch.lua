@@ -385,6 +385,7 @@ function RW.MoreLine(e)
     if e.removed and #e.removed > 0 then parts[#parts + 1] = "went: " .. list(e.removed) end
     if e.kept then parts[#parts + 1] = "keep-first rule: " .. e.kept end   -- (26.53.97: P.KeepWords, always there)
     if e.mode then parts[#parts + 1] = "right after " .. e.mode end   -- (26.53.157)
+    if e.chose then parts[#parts + 1] = "just before: " .. e.chose end
     if e.took then parts[#parts + 1] = "a quicker way, taken by " .. (e.took == "countdown" and "the countdown" or "your click") end
     if e.forced then
         parts[#parts + 1] = (e.ignored and "ASKED FOR ANOTHER FIRST: " or "asked first: ") .. tostring(e.forced) .. " (" .. tostring(e.forcedBy) .. ")"
@@ -709,6 +710,8 @@ function RW.Changed(old, new, steps, why, now)
     -- (0.35.938) The step before isn't on the route any more (Nav.lua N.NoteFirst looks for it): it was done.
     if old and old.gone then e.fromGone = true end
     e.mode = ns.modeBack.Since(e.t)   -- (26.53.157: you'd just changed the mode or the order)
+    ns.routeChoices.Mark()
+    e.chose = ns.routeChoices.Before(e.t)   -- (26.53.240: and any other choice for the route, to the second)
     -- (0.35.945) A quicker way was just taken over this step: by your click or by the countdown.
     local took = RW.TookHow(RW.took, old and old.key, e.t)
     if took then
@@ -796,6 +799,7 @@ function RW.Lines()
     for _, h in ipairs(RW.modeHolds or {}) do
         out[#out + 1] = string.format("  HELD RIGHT AFTER A MODE CHANGED: %s  %s (arrived), right after %s", date and date("%H:%M:%S", h.t) or tostring(h.t), tostring(h.text), h.mode)
     end
+    for _, l in ipairs(ns.routeChoices.Lines()) do out[#out + 1] = l end
     local ign = ns.db and ns.db.nav and ns.db.nav.firstIgnored
     if ign and #ign > 0 then
         out[#out + 1] = string.format("  asked-for first steps the plan didn't start with (the last %d, any session):", #ign)
