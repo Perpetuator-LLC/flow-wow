@@ -4,6 +4,19 @@ How pull requests get from GitHub into `flow-0.10` and back out to `main`. Writt
 doing it by hand for pull requests 5 to 22, so the next merge is a checklist and not a
 rediscovery. Contributors: your side is [CONTRIBUTING.md](../CONTRIBUTING.md).
 
+## Landing a session's own work: one command
+
+Every session that changes Flow lands this way, and no other (`tools/land.ps1`; its head has the details). Commit, rebase on
+`flow-0.10`, take the next free version, then:
+```
+powershell -ExecutionPolicy Bypass -File tools\land.ps1
+```
+It lints, fast-forwards `flow-0.10` in the folder the game reads and pushes it to GitHub's `main`, one session at a time.
+It refuses, and changes nothing, when `flow-0.10` has moved, when the version is taken, when a file goes that the commit message
+doesn't name, and when lines that somebody else brought in lately go with nothing new in their place. It waits while the game loads.
+`-Check` only looks, in a few seconds. `-Means "README.md,Nav.lua"` says you meant it: read its list first. Lines you never touched
+mean your tree is older than `flow-0.10` (26.53.232 took out another session's work that way): rebase, never copy a tree over.
+
 ## The shape of it
 
 - The maintainer works on `flow-0.10`. GitHub's `main` is `flow-0.10`, pushed. The GitHub remote
@@ -111,15 +124,12 @@ asking them to split it by size or by feature is never the answer (the one part 
 7. **Fix on top**: one commit, the next version, a changelog entry "Fixes from the review of
    pull requests 18 to 22" that says what a player would notice. Add a test per fix. Lint.
 8. **Check the heads again** (step 1's command). New commits: fetch and merge them first.
-9. **Move it over and push.** In the main checkout:
-   ```
-   git merge --ff-only merge-prs
-   ```
-   **Not while the game is loading.** Git writes file by file, and a `/reload` in that second gets half of each version (26.53.222 and
-   .223 on 1 January: 89 failed tests). The game writes `SavedVariables\Flow.lua` as a reload begins: if that file is less than
-   30 seconds old, wait. Flow notices when it happened all the same, and says "/reload once more" (`Modules/HalfLoad.lua`, 26.53.233).
-   Then lint once more and push with the command in [PUBLISHING.md](PUBLISHING.md)
-   (`... push github flow-0.10:main`). The push also publishes whatever else was waiting on
+9. **Move it over and push:** in the side worktree, `tools\land.ps1` ("Landing a session's own work", above). Name a file that goes, or
+   whose lines go, in `-Means`.
+   **Why it waits while the game is loading.** Git writes file by file, and a `/reload` in that second gets half of each version
+   (26.53.222 and .223 on 1 January: 89 failed tests). The game writes `SavedVariables\Flow.lua` as a reload begins. Flow notices when
+   it happened all the same, and says "/reload once more" (`Modules/HalfLoad.lua`, 26.53.233).
+   The push also publishes whatever else was waiting on
    `flow-0.10`: say so in the report if any of it hasn't been seen in the game yet.
 10. **Confirm and clean up.** `gh pr list --state open` should no longer show them (GitHub
     needs a few seconds). Remove the worktree and the `merge-prs` branch. Keep `refs/pr/N`: they
