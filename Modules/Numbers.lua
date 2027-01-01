@@ -133,6 +133,26 @@ local function shares()
     if ok and made then curve = made end
     return curve or nil
 end
+-- (26.53.275) A text of its power in sight while it has any left, and out of it with the last of it: how much there is of it, and whether it can
+-- have any, is hidden, so the game says how strong it is. -> did it?
+local any
+function NU.WhileAny(text, unit)
+    if any == nil then
+        any = false
+        local CU = _G.C_CurveUtil
+        local ok, made = pcall(function()
+            local cv = CU.CreateCurve()
+            if cv.SetType and Enum and Enum.LuaCurveType then cv:SetType(Enum.LuaCurveType.Linear) end
+            for _, p in ipairs({ { 0, 0 }, { 0.00001, 1 }, { 1, 1 } }) do cv:AddPoint(p[1], p[2]) end
+            return cv
+        end)
+        if ok and made then any = made end
+    end
+    if not any then return false end
+    local ok, err = pcall(function() text:SetAlpha(NU.GamePower(unit, any)) end)
+    if not ok then text:SetAlpha(1) return refused(err) end
+    return true
+end
 -- power: of its power, not its health.
 function NU.Percent(text, unit, cur, max, power)
     if NU.Hidden(cur) or NU.Hidden(max) then

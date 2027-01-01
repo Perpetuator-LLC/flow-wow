@@ -1,5 +1,13 @@
 # Changelog
 
+## 26.53.275
+
+Not checked in game yet:
+
+- **No more "0/0" and "0%" in an empty bar on a mob without mana.** A Syndicate Prowler still had them: the game counts it as having rage, and never gives it any. In three weeks of combat logs that's so for every creature without mana, so those have health alone now, as high as health and power together.
+- A caster whose mana is gone has an empty bar without words. Yours, your party's and other players' say "0" as before.
+- The frame of your focus' target no longer gives way to WoW's own after an error about nameplates.
+
 ## 26.53.274
 
 Not checked in game yet:

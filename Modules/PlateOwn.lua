@@ -117,7 +117,13 @@ local function each(fn) for _, rec in pairs(mine) do run(rec, fn) end end
 -------------------------------------------------------------------------------
 -- The game's calls, each through one of Flow's own (the self-tests stand in for these, never for the game's: taint)
 -------------------------------------------------------------------------------
-function O.PlateOf(unit) return C_NamePlate and C_NamePlate.GetNamePlateForUnit(unit) end
+-- (26.53.275: it refuses to be asked about somebody's target, with an error: "Target-of-target unit tokens are not allowed".)
+O.NO_PLATE = "^%a+%d*target$"
+function O.PlateFor(unit) return C_NamePlate and C_NamePlate.GetNamePlateForUnit(unit) end
+function O.PlateOf(unit)
+    if type(unit) == "string" and unit:lower():find(O.NO_PLATE) then return nil end
+    return O.PlateFor(unit)
+end
 -- What Flow asks about a unit, before it draws it. Yes/no, or the game's word; what it hides reads as nil.
 local facts = {}
 function O.Facts(unit)

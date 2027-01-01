@@ -319,6 +319,13 @@ function UF.PowerText(p, unit, cur, max)
     if not p.layout or not what or what == "" then return end
     if safe(max) == 0 then p.pows.health:SetText(""); p.pows.percent:SetText("") return end
     ns.barParts.Health(p.pows, what, unit, cur, max, true)
+    -- (26.53.275: "0/0" of somebody whose power the game hides. Its words go with the last of it.)
+    local hidden = unit and ns.numbers.Hidden(max)
+    if not (hidden or p.gated) then return end
+    p.gated = hidden or nil
+    for _, t in ipairs({ p.pows.health, p.pows.percent }) do
+        if not (hidden and ns.numbers.WhileAny(t, unit)) then t:SetAlpha(1) end
+    end
 end
 -- (For every frame: one that had its own goes along, as with health's: UF.SetText.)
 function UF.PowerMode() return C.First("player", "powerText") end
@@ -470,30 +477,43 @@ function UF.Power(unit) return UnitPower(unit), UnitPowerMax(unit) end
 -- (26.53.270) Has it no power at all, as most beasts and demons? "0/0" and "0%" stood in an empty bar on a Voidwalker Minion. max: the game hides
 -- it for every creature. cur: it hides that too, but for one that has no power of that kind (its own notes on UnitPower say so): a 0 that can
 -- be read beside a most that can't is "none". Unless that kind's amounts are never hidden: then a 0 may be an empty bar.
+-- (26.53.275) "0/0" on a Syndicate Prowler all the same: it has a kind of power, rage, and none of it, and both are hidden. Every creature
+-- without mana is so: in the maintainer's combat logs of December 2026, 553 kinds of them with rage, 189,599 lines of 0 of 0, and no more
+-- than two that could have any (a druid in bear form, a change caught half way). What has mana is told as having mana. So a creature's rage
+-- is none. creature: nobody's pet, and no player (theirs can be read).
+UF.RAGE = 1
+function UF.Creature(unit) return safe(UnitIsPlayer(unit)) == false and safe(UnitPlayerControlled(unit)) == false end
 function UF.NeverHidden(ptype)
     local level = C_Secrets and C_Secrets.GetPowerTypeSecrecy and Enum and Enum.SecrecyLevel and Enum.SecrecyLevel.NeverSecret
     if level == nil then return false end
     local ok, v = pcall(C_Secrets.GetPowerTypeSecrecy, ptype)
     return ok and safe(v) == level
 end
-UF.powers = {}                  -- what the game told, for the diagnostics: words -> how often
-function UF.Powerless(ptype, cur, max)
+UF.powers, UF.powerLast = {}, {}        -- what the game told, for the diagnostics: words -> how often, and the last creature's name
+function UF.Powerless(ptype, cur, max, creature)
     local most, left = safe(max), safe(cur)
     local none
-    if most ~= nil then none = most <= 0 else none = left == 0 and not UF.NeverHidden(ptype) end
+    if most ~= nil then none = most <= 0
+    else none = creature and ptype == UF.RAGE or left == 0 and not UF.NeverHidden(ptype) end
     return none, most, left
 end
-local function noted(none, most, left)
-    local said = (most == nil and "most hidden" or most <= 0 and "most 0" or "most told") .. (left == nil and ", amount hidden" or left == 0 and ", amount 0" or ", amount told")
+-- The kind of power, whose it is and its class go with it. (A creature's name as an example; never a player's.)
+UF.POWER_WORDS = { [0] = "mana", [1] = "rage", [2] = "focus", [3] = "energy" }
+local function noted(unit, ptype, creature, none, most, left)
+    local class = safe((select(2, UnitClass(unit))))
+    local said = (creature and "a creature" or "a player or a pet") .. ", class " .. tostring(class or "hidden") .. ", " .. (UF.POWER_WORDS[ptype] or "power " .. tostring(ptype or "hidden")) .. ": " .. (most == nil and "most hidden" or most <= 0 and "most 0" or "most told") .. (left == nil and ", amount hidden" or left == 0 and ", amount 0" or ", amount told")
         .. (none and ": no bar" or ": a bar")
     UF.powers[said] = (UF.powers[said] or 0) + 1
+    if creature then UF.powerLast[said] = safe((UnitName(unit))) end
 end
 function UF.PowersSaid()
     local out = {}
-    for said, n in pairs(UF.powers) do out[#out + 1] = said .. " (" .. n .. "x)" end
+    for said, n in pairs(UF.powers) do out[#out + 1] = said .. " (" .. n .. "x" .. (UF.powerLast[said] and ", the last " .. UF.powerLast[said] or "") .. ")" end
     table.sort(out)
     return "  power, as the game told it: " .. (#out > 0 and table.concat(out, "; ") or "nothing yet")
 end
+-- (The one place that asks: 0 mana, 1 rage, 2 focus, 3 energy; nil: hidden.) -> kind, is it a creature
+function UF.PowerKind(unit) return UnitPowerType and safe((UnitPowerType(unit))), UF.Creature(unit) end
 -- A drawing without a power bar, or with one again. (The slim look keeps the room of that thin line: only the bar goes.)
 function UF.Without(p, none)
     none = none and true or false
@@ -509,16 +529,17 @@ local function updatePower(f)
     local unit, bar = f.unit, f.draw.power
     if f.draw.layout and not f.draw.spec.power then return end
     if not there(unit) then bar:SetMinMaxValues(0, 1); bar:SetValue(0); UF.PowerText(f.draw, unit, 0, 0) return end
-    local ptype = UnitPowerType and safe((UnitPowerType(unit))) or 0
+    local ptype, creature = UF.PowerKind(unit)
     local cur, max = UF.Power(unit)
-    local none, most, left = UF.Powerless(ptype, cur, max)
-    if f.draw.has.powerless ~= none then noted(none, most, left) end
+    local none, most, left = UF.Powerless(ptype, cur, max, creature)
+    -- (Once for each new one, and when it changes.)
+    if f.powerTold ~= none then f.powerTold = none; noted(unit, ptype, creature, none, most, left) end
     UF.Without(f.draw, none)
     f.draw.has.powerless = none
     if none then return end
     fillBar(bar, cur, max)
     FB.Extra("power", UF.PowerText, f.draw, unit, cur, max)
-    bar:SetStatusBarColor(UF.PowerColor(ptype))
+    bar:SetStatusBarColor(UF.PowerColor(ptype or 0))
 end
 
 -- Its picture, if you chose one: again for each new one.
@@ -590,6 +611,7 @@ end
 local function updateAll(f)
     if not f then return end
     local posed = posing(f)
+    f.powerTold = nil
     if posed then f.posed = true
     elseif f.posed then
         f.posed, f.draw.made = nil, nil

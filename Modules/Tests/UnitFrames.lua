@@ -860,6 +860,27 @@ ns:Register("test", "unitframes: the slim look is a nameplate's drawing, with a 
     end)
 end)
 
+-- (26.53.275) The game refuses to be asked for the nameplate of somebody's target: that error gave the focus' target's frame back to the game.
+ns:Register("test", "unitframes: nobody's target is asked for a nameplate, and its raid mark costs no error (26.53.275)", function(t)
+    local UF, O, Q = ns.unitFrames, ns.plateOwn, ns.plateSquare
+    local HID, asked, refused = { "a hidden value" }, {}, Q.refused
+    Q.refused = nil
+    local function plateFor(unit)
+        if unit:find(".target$") then error("Target-of-target unit tokens are not allowed for this call.") end
+        asked[#asked + 1] = unit
+        return nil
+    end
+    ns.tests.With(O, "MarkOf", function() return HID end, function() ns.tests.With(O, "PlateFor", plateFor, function()
+        ns.tests.With(Q, "Hidden", function(v) return rawequal(v, HID) end, function()
+            for _, unit in ipairs(UF.UNITS) do t:runs(unit, UF.Mark, unit) end
+            for _, unit in ipairs({ "targettarget", "focustarget", "party1target", "raid12target", "mouseovertarget", "nameplate3target" }) do t:eq(O.PlateOf(unit), nil, unit) end
+        end)
+    end) end)
+    Q.refused = refused
+    local all = " " .. table.concat(asked, " ") .. " "
+    t:ok(all:find(" target ", 1, true) and all:find(" focus ", 1, true) and all:find(" party1 ", 1, true) and all:find(" boss1 ", 1, true), "everybody else still is")
+end)
+
 ns:Register("test", "unitframes: a raid mark the game hides is drawn only where its nameplate shows one (26.53.148)", function(t)
     local UF, O, Q = ns.unitFrames, ns.plateOwn, ns.plateSquare
     local HID = { "a hidden value" }

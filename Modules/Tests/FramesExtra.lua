@@ -618,6 +618,10 @@ ns:Register("test", "frames power: who has no power at all has no bar for it, an
         t:ok(UF.Powerless(0, 0, nil), "the most hidden and a 0 that can be read: none")
         t:ok(not UF.Powerless(0, nil, nil), "both hidden: it has some")
         t:ok(not UF.Powerless(99, 0, nil), "a kind that's never hidden: a 0 may be an empty bar")
+        -- (26.53.275) A Syndicate Prowler: rage, and both hidden.
+        t:ok(UF.Powerless(1, nil, nil, true), "a creature's rage, both hidden: none, as every creature's in the combat logs")
+        t:ok(not UF.Powerless(1, nil, nil, false) and not UF.Powerless(1, 0, 100, true), "a player's may be anything, and what can be read decides")
+        t:ok(not UF.Powerless(0, nil, nil, true) and not UF.Powerless(3, nil, nil, true) and not UF.Powerless(nil, nil, nil, true), "a creature with mana, energy, or a kind the game hides: it may have some")
     end)
     world(function(w)
         local cur, max = 30, 100
@@ -667,4 +671,44 @@ ns:Register("test", "frames power: who has no power at all has no bar for it, an
         end)
     end)
     t:ok(UF.PowersSaid():find("as the game told it", 1, true) ~= nil, "the diagnostics say what the game told")
+end)
+
+ns:Register("test", "frames power: a creature with rage has no bar, and the words of a power that's hidden go with the last of it (26.53.275)", function(t)
+    local NU = ns.numbers
+    world(function(w)
+        local HID, HIDMAX = { "hidden" }, { "hidden most" }          -- (a table in a hidden number's place: comparing it is an error, as in the game)
+        local cur, max, kind, creature = 30, 100, 0, false
+        local share
+        with(UF, "Power", function() return cur, max end, function() with(UF, "PowerKind", function() return kind, creature end, function()
+            with(ns.api, "Safe", function(v) if rawequal(v, HID) or rawequal(v, HIDMAX) then return nil end return v end, function()
+                with(NU, "Hidden", function(v) return rawequal(v, HID) or rawequal(v, HIDMAX) end, function() with(NU, "WhileAny", function(text) text:SetAlpha(share) return true end, function()
+                    C.Set("player", "powerText", "full")
+                    UF.Apply()
+                    local f = w.frames.player                         -- (the one who is surely there)
+                    local p = f.draw
+                    f:Show()
+                    local function heard() f.listen:GetScript("OnEvent")(f.listen, "UNIT_MAXPOWER", "player") end
+                    heard()
+                    local high = p.lay.high
+                    t:eq(p.pows.health:GetAlpha(), 1, "one that can be read: its words")
+                    cur, max, kind, creature, share = HID, HIDMAX, 1, true, 0
+                    heard()
+                    t:ok(not p.power:IsShown() and not p.pows.health:IsShown() and not p.pows.percent:IsShown(), "a creature with rage: no bar, no words")
+                    t:eq(p.lay.high, high, "the frame is as high")
+                    kind = 0
+                    heard()
+                    t:ok(p.power:IsShown(), "with mana: its bar")
+                    t:ok(p.pows.health:GetAlpha() == 0 and p.pows.percent:GetAlpha() == 0, "nothing of it left, or none at all: no words")
+                    share = 1
+                    heard()
+                    t:ok(p.pows.health:GetAlpha() == 1 and p.pows.percent:GetAlpha() == 1, "some: its words")
+                    share, cur, max, creature = 0, 30, 100, false
+                    heard()
+                    t:ok(p.pows.health:GetAlpha() == 1 and p.pows.percent:GetAlpha() == 1, "somebody who can be read after that: as ever")
+                end) end)
+            end)
+        end) end)
+    end)
+    local said = UF.PowersSaid()
+    t:ok(said:find("a creature, class", 1, true) and said:find("rage: most hidden, amount hidden: no bar", 1, true), "the diagnostics say whose, which kind and what was hidden")
 end)

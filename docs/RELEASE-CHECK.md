@@ -27,7 +27,9 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.274; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.275; unchecked)
+- [ ] (26.53.275) Target a Syndicate Prowler, or any mob without mana, then a caster, and fight the caster until its mana is gone. **See:** the first has health alone and no "0/0" or "0%"; the caster has its bar with words, and an empty bar without words at the end. Then `/reload`: "power, as the game told it" names both with their class and kind of power (rage, mana), and what was hidden. **(unchecked)**
+- [ ] (26.53.275) With "Focus's target" on, set a focus that fights somebody with a raid mark. **See:** Flow's frame for its target stays; no message about an error. **(unchecked)**
 - [ ] (26.53.274) Look at nameplates you haven't targeted: a plain mob, an elite, a rare one, a player; one for your step, one with a raid mark, one that casts. **See:** the level right before the name on its line, one sign close under it beside the bars, the (o) and the mark outward, one over the other, and no sign on a bar or on another sign.
 - [ ] (26.53.272) Cast a spell of 1.5 s or longer with Flow Cast Bar on (a developer's install has it on; else `/flow castbar on`). **See:** Flow's bar where the game's was, the game's nowhere, also not for a moment as the cast ends; icon, name, seconds; a blue end with a fine line, over a quarter of a 1.5 s cast. **(unchecked)**
 - [ ] (26.53.272) Press the next spell as the bar turns blue. **See:** its icon at the bar's right end, and it begins at once after the first, without a blink between. Press much earlier. **See:** the icon in grey for a moment, nothing cast. **(unchecked)**
