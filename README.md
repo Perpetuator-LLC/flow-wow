@@ -1828,7 +1828,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   show it, click and every bar of Flow's follows. Nameplates and unit frames can have one of their own. Flow HUD, Nameplates, or Unit frames, All: "Bars".
 - **Flow HUD** (26.53.219, not checked in game yet): the one window for your buttons, cooldowns, buffs, unit frames and nameplates, a tab each.
   The buttons' set-up is as it was. Cooldowns and Buffs have a sample now, and the rules for what your keys cast are under Buttons, Key rules.
-  `/flow hud`, with a tab's name after it if you like; your target's right-click menu has the nameplates.
+  `/flow hud`, with a tab's name after it if you like.
 - **Flow Unit Frames** (0.35.980; off until you switch them on: Flow HUD, Unit frames, or `/flow frames on`): Flow's own
   frames for you, your target, your focus, their targets, your pet and your party. (26.53.280) Each has a full or a slim look, its width (the bars', whatever the height and the picture beside them: 26.53.280) and height, a picture at the left or right, the name over the bars or in them, power, a cast bar, and two areas,
   debuffs and buffs: off, above, below, left or right, four sizes, how many, and all, yours or what your class can remove. (26.53.175) Your raid too, in groups of five, and on party and raid the buffs you give: there, missing (red) or not known (a question mark). (26.53.176) Bosses, and your party's pets if you tick them; Copy from makes one frame like another; the level on or off for each. `/flow frames`, the page Unit frames, has a sample of each and its choices; All is what they share with the nameplates. Move and size them in edit mode (right-click a Flow button, Edit buttons: drag,

@@ -10,8 +10,8 @@
 --     right under it would push the game's later entries along, which is a write on each of them.
 --   * nothing of the menu is read but whose it is, and nothing of it is kept.
 -- None in a fight, and none while Flow Unit Frames are off.
--- (26.53.219) Under it on your target's, Flow's nameplates: Flow HUD at Nameplates, without Flow Edit Mode. There too with only the
--- nameplates Flow's.
+-- (26.53.285) One line of Flow's in each, the same in all: the window it opens has the nameplates too, a tab further. With only the nameplates
+-- Flow's, and not the frames, your target's has those instead (26.53.219).
 -------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -42,10 +42,10 @@ function GM.Opened(who, root, context)
     GM.seen[who] = (GM.seen[who] or 0) + 1
     if GM.Fight() then return false end
     local unit = type(context) == "table" and ns.api.Safe(context.unit) or nil
-    local frames, plates = ns.unitFrames.Enabled(), GM.OfTarget(who, unit) and (ns.unitFrames.Enabled() or ns.plateOwn.Chosen())
-    if frames then root:CreateButton(GM.TEXT, function() GM.Go(unit) end) end
-    if plates then root:CreateButton(GM.PLATES, function() ns.editPanes.Show("plates") end) end
-    return frames or plates or false
+    if ns.unitFrames.Enabled() then root:CreateButton(GM.TEXT, function() GM.Go(unit) end)
+    elseif GM.OfTarget(who, unit) and ns.plateOwn.Chosen() then root:CreateButton(GM.PLATES, function() ns.editPanes.Show("plates") end)
+    else return false end
+    return true
 end
 -- Pure: is it your target's menu? (A player you target has the menu of a player, its unit "target".)
 function GM.OfTarget(who, unit) return who == "TARGET" or unit == "target" end

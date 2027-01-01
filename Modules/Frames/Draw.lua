@@ -29,8 +29,12 @@ FD.COMBO, FD.MANA = 4, 3 -- the line of combo points (dashes), and a druid's man
 FD.LEAST = 10            -- what's left of health at least, when those take their lines from it
 FD.SPEC = { look = "full", width = 180, high = 20, picture = "none", side = "left", words = "above", power = true, cast = false }
 
--- Pure: the letters for a bar this high.
-function FD.Letters(high) return math.max(8, math.min(14, math.floor(high * 0.55 + 0.5))) end
+-- (26.53.285) The letters in its bars: one size, whatever the height. They went by "Height" less the lines that may come, and a mob without
+-- power has a bar twice that high: so a higher bar had smaller letters than a low one beside it. One size is the only rule by which the same
+-- height has the same letters whoever is in it, and a higher bar never smaller ones. Its digits fit the lowest bar there is; where a bar is too short
+-- for all of the numbers, fewer of them (FD.Fitting). Bigger all in all: the frame's "Size".
+FD.LETTERS = 12
+FD.LOW = 10              -- a power bar lower than this has no words in it
 
 local NOTHING = {}
 -- Pure. k: how many pixels one unit is; between: the gap's key; edge: the line round the bars (inside of the frame, at its sides). All from the
@@ -38,8 +42,8 @@ local NOTHING = {}
 -- now: what shows of what comes and goes: { combo, mana, dots, powerless (it has no mana, rage or energy at all) }. Their lines are taken from health, so the frame is as high with them as without.
 -- With the cast bar inside (spec.cast "in") its room is part of the frame, always: health and power have it while nobody casts (now.squeeze:
 -- 0 to 1, how much of it the bar has; Squeeze.lua). spec.high is health's height while somebody does.
--- -> { x, w (the bars'), healthY, health, powerY, power (false: none), manaY, mana, comboY, combo, letters (how high the bar is that the words in
---      health are made for: as low as it ever gets), lettersPower (the same for its power), castY, cast, nameY (false: in the bar), text (the words' room in the bar), high (all of it, without
+-- -> { x, w (the bars'), healthY, health, powerY, power (false: none), manaY, mana, comboY, combo,
+--      powerLeast (its power, as low as it ever gets), castY, cast, nameY (false: in the bar), text (the words' room in the bar), high (all of it, without
 --      the cast), room (the cast bar's, under it), side (the picture's size), taken (that and what's between it and the bars), pictureX, width (all of it) }
 function FD.Lay(spec, k, between, out, edge, now)
     out, edge, now = out or {}, edge or 0, now or NOTHING
@@ -57,13 +61,12 @@ function FD.Lay(spec, k, between, out, edge, now)
     local combo, mana = gap + out.combo, gap + out.mana
     local most = (spec.combo and combo or 0) + (spec.mana and mana or 0)
     out.health = math.max(out.health, math.min(out.health, S.Px(FD.LEAST, k)) + most)        -- (a low one is higher by what it lacks, always)
-    local least = out.health - most
     out.health = out.health - (now.combo and combo or 0) - (now.mana and mana or 0)
     local worded = spec.powerText and spec.powerText ~= "none"
     out.power = spec.power and S.Px(math.max(3, spec.high * FD.POWER, worded and FD.WORDED or 0), k) or false
     -- (26.53.270: one that has no power of any kind: health has that bar's room too, and the frame is as high as ever.)
     if now.powerless and out.power then out.health, out.power = out.health + gap + out.power, false end
-    out.lettersPower = out.power
+    out.powerLeast = out.power
     local small = out.health
     if out.power then
         local part = Q.Whole(rest * out.power / (out.power + out.health), k)
@@ -72,7 +75,7 @@ function FD.Lay(spec, k, between, out, edge, now)
     out.health = out.health + rest
     -- (With your buffs standing on the bar, the words in it keep to its upper part.)
     local function text(high) return not above and spec.buffs == "on" and math.max(10, high - spec.buffSize - 2) or high end
-    out.text, out.letters = not above and spec.buffs == "on" and text(small) or out.health, text(least)
+    out.text = not above and spec.buffs == "on" and text(small) or out.health
     y = y + out.health
     if out.power then out.powerY = y + gap; y = out.powerY + out.power end
     if now.mana then out.manaY = y + gap; y = out.manaY + out.mana end
@@ -109,12 +112,12 @@ function FD.Says(numbers, state, above, power)
     return what, "right"
 end
 FD.NUMBERS = 0.62                                -- of a bar with the name in it too, as much as this for its numbers
--- Pure but for the letters: what there's room for. half: the bar's, for words; size, low: the letters' in health and in power.
-function FD.Fitting(what, at, half, size, low)
+-- Pure but for the letters: what there's room for. half: the bar's, for words; size: the letters'.
+function FD.Fitting(what, at, half, size)
     local BP = ns.barParts
     if at == "power" then
         -- (Two bars: the amount has one to itself, the percent stands in the other with the name.)
-        if S.Column(S.ENDS[what] or what, low) <= half then return what end
+        if S.Column(S.ENDS[what] or what, size) <= half then return what end
         return BP.LESS[what] or what
     end
     return BP.Shorter(what, at == "right" and half * FD.NUMBERS or half, function(w) return S.Needs(w, size) end)
@@ -150,7 +153,7 @@ FD.Line = line
 local function word(t, size, justify, high)
     ns.style.Letters(t, size)
     t:SetJustifyH(justify)
-    t:SetHeight(high)
+    t:SetHeight(math.max(high, size + 2))         -- (never lower than its letters: they're held by their middle)
     t:ClearAllPoints()
 end
 
@@ -232,7 +235,7 @@ function OWN.Power(f)
         for _, t in pairs(f.pows) do t:SetWordWrap(false) end
     end
     local half = L.w - 2 * FD.INSET
-    local size = L.power and math.max(7, math.min(FD.Letters(L.letters), math.floor(L.lettersPower - 2 + 0.01))) or 8
+    local size = FD.LETTERS
     local asked = FD.TWO[what] or what
     what = ns.barParts.Shorter(asked, half, function(w) return S.Needs(w, size) end)
     f.powered, f.lacks = what, ns.barParts.Without(asked, what)
@@ -247,7 +250,7 @@ function OWN.Power(f)
 end
 
 local function castWords(f, L, half)
-    local letters = FD.Letters(L.cast + 3)
+    local letters = FD.LETTERS
     local secs = S.Column("secsIn", letters)
     word(f.spell, letters, "LEFT", L.cast)
     f.spell:SetPoint("LEFT", f.cast, "LEFT", FD.INSET, 0)
@@ -269,15 +272,14 @@ function OWN.Words(f)
     local spec, L = f.spec or FD.SPEC, f.lay
     extra("power", OWN.Power, f)
     f.powered = f.powered or ""
-    local above, size = L.nameY ~= false, FD.Letters(L.letters)
+    local above, size = L.nameY ~= false, FD.LETTERS
     local up = (L.health - L.text) / 2
     local casting = f.has.casting and (L.inside == 0 or f.has.squeeze == 1) or false         -- (its words when there's all of its room)
-    local what, at = FD.Says(f.numbers and f.numbers(f) or spec.numbers, f.state, above, L.power and f.powered == "")
+    local what, at = FD.Says(f.numbers and f.numbers(f) or spec.numbers, f.state, above, L.power and f.powered == "" and L.powerLeast >= FD.LOW - 0.5)
     local half = L.w - 2 * FD.INSET
     local low = at == "power" and L.power
-    local small = low and math.max(7, math.min(size, math.floor(L.lettersPower + 0.5)))
     local asked = what
-    if not f.state then what = FD.Fitting(what, at, half, size, small) end
+    if not f.state then what = FD.Fitting(what, at, half, size) end
     f.what, f.told, f.less = what, nil, ns.barParts.Without(asked, what)
     local amount, percent = f.nums.health, f.nums.percent
     amount:SetShown(what ~= "" and what ~= "percent")
@@ -287,7 +289,7 @@ function OWN.Words(f)
     f.spell:SetShown(casting); f.right:SetShown(casting)
     percent:SetTextColor(1, 1, 1)
     -- The health's numbers.
-    word(amount, small or size, at == "left" and "LEFT" or "RIGHT", low or L.health)
+    word(amount, size, at == "left" and "LEFT" or "RIGHT", low or L.health)
     if at == "left" then amount:SetPoint("LEFT", f.health, "LEFT", FD.INSET, up) else amount:SetPoint("RIGHT", low and f.power or f.health, "RIGHT", -FD.INSET, low and 0 or up) end
     amount:SetWidth(half)
     word(percent, size, "RIGHT", L.health)

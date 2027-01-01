@@ -52,9 +52,8 @@ ns:Register("test", "frames extra: the frame stays as high, whatever line comes 
                     local L = lay(now)
                     if not now.dots then
                         t:near(L.high, none.high, 0.001, said .. "as high as without")
-                        t:near(L.letters, none.letters, 0.001, said .. "its words as large")
                     end
-                    t:ok(L.health >= FD.LEAST - 1 and L.letters <= L.health + 0.001, said .. "health keeps enough")
+                    t:ok(L.health >= FD.LEAST - 1, said .. "health keeps enough")
                     local foot = L.healthY + L.health
                     for _, line in ipairs({ "power", now.mana and "mana" or false, now.combo and "combo" or false }) do
                         if line then
@@ -69,7 +68,7 @@ ns:Register("test", "frames extra: the frame stays as high, whatever line comes 
         end
     end
     local plain = FD.Lay({ width = 210, high = 26, picture = "none", words = "above", power = true }, 1, "clear")
-    t:ok(plain.health == 26 and plain.power == 10 and plain.letters == 26, "no class for them, no numbers: as it was")
+    t:ok(plain.health == 26 and plain.power == 10, "no class for them, no numbers: as it was")
     t:eq(FD.Lay({ width = 210, high = 12, picture = "none", words = "above", power = true, powerText = "amount" }, 1, "clear").power, FD.WORDED, "with numbers a power bar is high enough for them")
 end)
 
@@ -276,7 +275,6 @@ ns:Register("test", "frames cast: one height whether they cast or not, in whole 
                     for _, s in ipairs({ 0.3, 0.7, 1 }) do
                         local L = FD.Lay(spec, k, gap, nil, edge, { squeeze = s })
                         t:ok(math.abs(L.high - rest.high) < 0.001 and math.abs(L.side - rest.side) < 0.001 and math.abs(L.pictureY - rest.pictureY) < 0.001, said .. "the same height and picture on the way, " .. s)
-                        t:ok(math.abs(L.letters - rest.letters) < 0.001 and math.abs(L.lettersPower - rest.lettersPower) < 0.001, said .. "the same letters")
                         for _, v in ipairs({ L.health, L.power, L.powerY, L.castY, L.high }) do t:near(v * k, math.floor(v * k + 0.5), 0.002, said .. "whole pixels at " .. s) end
                         if s == 1 then
                             t:near(L.castHigh, L.cast, 0.001, said .. "all of the cast bar")

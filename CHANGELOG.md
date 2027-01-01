@@ -1,5 +1,14 @@
 # Changelog
 
+## 26.53.285
+
+Not checked in game yet:
+
+- **The numbers in a unit frame's bars are one size now, at every "Height".** Made lower, your target's frame got tiny letters, in a bar higher than yours: a mob without mana has that bar's room for its health too, and the letters didn't know. Now a frame is as easy to read at 12 as at 40, yours and your target's look alike, and nothing changes size when a cast, combo points or your mana in a form come and go.
+- A bar too short for all the numbers has fewer of them, never smaller ones. With the name in the bar, health's amount stands in the power bar only where that's high enough to read it.
+- To have all of a frame bigger, letters too: "Size", in Flow Edit Mode.
+- **One line of Flow's in the menu of a right-click on a unit frame: "Edit Flow's frames",** the same on all of them. "Flow's nameplates..." on your target's is gone: they're a tab in the window that opens. With only Flow's nameplates on and not its frames, it's there as before.
+
 ## 26.53.284
 
 Not checked in game yet:
