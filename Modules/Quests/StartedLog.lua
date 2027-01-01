@@ -6,13 +6,14 @@
 -- clicked it, and then nothing happened." Nothing Flow had kept could say whether the cannon fired, when the attackers
 -- came or how many there were. So while such a quest runs, Flow looks round once a second and keeps, for the last
 -- SL.KEEP tries of each quest:
---   * the attackers in waves: when each wave came, how many, their levels, how many died;
+--   * the attackers in waves: when each wave came, how many, their levels, and when they died, whoever killed them (several at
+--     once is the thing's work: one cannon shot felled three, and the game names nobody as its source);
 --   * the one you protect (DefendQuest.lua says who): when they died;
 --   * each use of the quest's thing: when, how far off you stood, the cast the game reported for it, if any. Some things
 --     report none: then the click on it, and what followed (your form ended, the game's red words);
 --   * how it ended.
 -- This game tells add-ons nothing of its combat log: all of it is read from nameplates, your target, what you point at, and
--- whom those attack. So it's what Flow saw, and the words say so.
+-- whom those attack; deaths from the game's own word of them, and from nameplates. So it's what Flow saw, and the words say so.
 --
 -- The waves and how soon the thing could be used again are facts of the quest, not of you: ns.db.facts.started, used for
 -- the next try and shared as U lines (Facts.lua): numbers, and the names of a creature and a thing.
@@ -31,6 +32,7 @@ SL.GAP = 15        -- seconds without a new attacker before the next one begins 
 SL.FRESH = 4       -- seconds what was seen last still holds
 SL.AFTER = 2       -- seconds after a click that what follows belongs to it
 SL.HIT = 5         -- seconds after a use that a death is counted with it
+SL.ONCE = 1        -- seconds between deaths that still fell together
 SL.REACH = 15      -- yards: a click from further off did nothing
 SL.USES = 10       -- uses kept of a try
 SL.WAVES = 10      -- waves kept of a try
@@ -91,13 +93,23 @@ function SL.Waves(live)
     end
     run.waves, run.seen, run.dead = waves, 0, live.deadBefore or 0
     for _, w in ipairs(waves) do run.seen = run.seen + w.n end
-    for _, o in ipairs(list) do if o.dead then run.dead = run.dead + 1 end end
+    local times, fell = {}, {}
+    for _, o in ipairs(list) do if o.dead then run.dead = run.dead + 1; times[#times + 1] = o.dead end end
+    table.sort(times)
+    for i, f in ipairs(live.fellBefore or {}) do fell[i] = f end
+    local at
+    for _, d in ipairs(times) do
+        if at and d - at <= SL.ONCE then fell[#fell].n = fell[#fell].n + 1
+        else fell[#fell + 1] = { t = math.floor(d * 10 + 0.5) / 10, n = 1 } end
+        at = d
+    end
+    run.fell = fell
 end
 -- One of them died. Right after a use of the thing, that's counted with the use too.
 function SL.Died(live, guid, t)
     local o = live.foes[guid]
     if not o or o.dead then return false end
-    o.dead = true
+    o.dead = t
     local u = live.run.uses[#live.run.uses]
     if u and t - u.t <= SL.HIT then u.dead = (u.dead or 0) + 1 end
     SL.Waves(live)
@@ -200,10 +212,11 @@ function SL.Learn(facts, quest, run)
         if i == 1 then e.first = w.t else e.gaps[i - 1] = w.t - run.waves[i - 1].t end
         e.lo, e.hi, e.foe = least(e.lo, w.lo), most(e.hi, w.hi), e.foe or w.name
     end
-    -- (Only uses the game reported a cast for: a click that did nothing says nothing of how soon it works again.)
+    -- (Only uses that did something: the game reported a cast, or several died of it. A click that did nothing says nothing of
+    -- how soon it works again.)
     local last
     for _, u in ipairs(run.uses) do
-        if u.cast then
+        if u.cast or (u.dead or 0) > 1 then
             if last then e.again = least(e.again, math.max(1, math.floor(u.t - last + 0.5))) end
             last, e.thing = u.t, run.thing
         end
@@ -304,6 +317,10 @@ function SL.RunWords(run)
     end
     if #(run.waves or {}) == 0 then out[#out + 1] = "no attacker seen" end
     if (run.seen or 0) > 0 then out[#out + 1] = string.format("%d of %d attackers died", run.dead or 0, run.seen) end
+    local fell = {}
+    for i, f in ipairs(run.fell or {}) do fell[i] = string.format("%d at %.1f s", f.n, f.t) end
+    if #fell > 0 then out[#out + 1] = "they fell: " .. table.concat(fell, ", ") end
+    if run.unnamed then out[#out + 1] = string.format("%d deaths near you the game wouldn't name", run.unnamed) end
     for _, u in ipairs(run.uses or {}) do
         out[#out + 1] = string.format("%s at %.1f s%s: %s%s%s", tostring(run.thing or "its thing"), u.t, u.yd and string.format(", %d yd off", u.yd) or "",
             u.cast and string.format("cast %s (%s)", u.cast, tostring(u.id or "?")) or "clicked, no cast reported",
@@ -464,7 +481,7 @@ function SL.Resume(now, clock)
             if not SL.live and ns.startedQuest.Running(id, now) then
                 run.cut = true
                 SL.live = { quest = id, run = run, t0 = clock - (now - run.at), t = now - run.at, last = 0, foes = {}, names = {}, things = { run.thing }, on = 0, free = 0,
-                    before = run.waves, deadBefore = run.dead }
+                    before = run.waves, deadBefore = run.dead, fellBefore = run.fell }
                 for _, w in ipairs(run.waves) do if w.name then SL.live.names[w.name] = true end end
             elseif not (SL.live and SL.live.run == run) then
                 run.over, run.t = "late", run.t or 0
@@ -515,13 +532,31 @@ ns:On("UNIT_SPELLCAST_SENT", function(unit, target, _, id)
         SL.Casted(id, id and Safe((ns.api.SpellInfo(id))), Safe(target))
     end
 end)
--- Deaths between two looks, where this client has the events (ns:On leaves out one it hasn't).
-local function died(guid)
+-- Deaths between two looks, whoever did it. The game's word of one (both events are in this client's own list of them) names
+-- no killer; whether it always says who died isn't known yet, so what it wouldn't say is counted, and a nameplate that goes
+-- is looked at as well.
+function SL.Fell(guid, t)
+    local live = SL.live
     guid = Safe(guid)
-    if SL.live and type(guid) == "string" then SL.Died(SL.live, guid, GetTime() - SL.live.t0) end
+    if not live then return false end
+    if type(guid) == "string" then return SL.Died(live, guid, t or GetTime() - live.t0) end
+    live.run.unnamed = (live.run.unnamed or 0) + 1
+    return false
 end
-ns:On("UNIT_DIED", died)
-ns:On("PARTY_KILL", function(_, guid) died(guid) end)
+-- Who that nameplate's is, if they're dead.
+function SL.DeadPlate(unit)
+    unit = Safe(unit)
+    if type(unit) ~= "string" or not unit:find("^nameplate") or not yes(UnitIsDead(unit)) then return nil end
+    return Safe(UnitGUID(unit))
+end
+function SL.PlateGone(unit, t)
+    local guid = SL.live and SL.DeadPlate(unit)
+    return guid and SL.Fell(guid, t) or false
+end
+ns:On("UNIT_DIED", function(guid) SL.Fell(guid) end)
+ns:On("PARTY_KILL", function(_, guid) if Safe(guid) then SL.Fell(guid) end end)
+ns:On("UNIT_HEALTH", function(unit) SL.PlateGone(unit) end)
+ns:On("NAME_PLATE_UNIT_REMOVED", function(unit) SL.PlateGone(unit) end)
 ns:On("UPDATE_SHAPESHIFT_FORM", function()
     if SL.live and not ns.api.Form() then SL.Then(SL.live, GetTime() - SL.live.t0, { form = true }) end
 end)

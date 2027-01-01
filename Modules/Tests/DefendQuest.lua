@@ -223,6 +223,56 @@ ns:Register("test", "defend quest: the attackers are counted in waves, and only 
     t:ok(live.run.uses[1].dead == 3 and live.run.dead == 3, "and three died of the one use")
 end)
 
+-- Both tries of 1 January as the game's combat log has them: seconds since it was accepted. Each look sees who lives and has come.
+local function replay(live, comes, falls, last)
+    local SL = ns.startedLog
+    for s = 1, last do
+        local foes = {}
+        for id, c in pairs(comes) do if c[1] <= s and not (falls[id] and falls[id] <= s) then foes[id] = foe({ near = not c[2], ally = c[2] }) end end
+        for id, d in pairs(falls) do if d > s - 1 and d <= s then SL.Fell(id, d) end end
+        SL.Step(live, { foes = foes }, s)
+    end
+end
+ns:Register("test", "defend quest: both tries of 1 January are recorded as they went, and a kill with nobody named as its source", function(t)
+    facts(function()
+        local SL = ns.startedLog
+        local live = begin()
+        replay(live, { a = { 34.1 }, b = { 35.3 }, c = { 35.3 }, d = { 81.5 }, e = { 81.5 }, f = { 83.7 }, g = { 83.9 } }, {}, 101)
+        local w = live.run.waves
+        t:eq(#w .. ": " .. w[1].n .. " then " .. w[2].n, "2: 3 then 4", "the first: two waves")
+        t:eq(live.run.dead, 0, "none died")
+        SL.Over("failed", 102)
+        live = begin()
+        local comes = { a = { 20.2, true }, b = { 20.2, true }, c = { 20.8, true }, d = { 78 }, e = { 81.4 }, f = { 83.4 }, g = { 85 }, h = { 165.9 }, i = { 165.9 }, j = { 165.9 } }
+        local falls = { a = 22.7, b = 22.7, c = 22.7, d = 95.7, e = 110.4, f = 111.2, g = 122.5, h = 186.9, i = 203.5, j = 206 }
+        replay(live, comes, falls, 206)
+        local run = live.run
+        w = run.waves
+        t:eq(#w .. ": " .. w[1].n .. ", " .. w[2].n .. ", " .. w[3].n, "3: 3, 4, 3", "the second: three waves")
+        t:ok(run.dead == 10 and #run.uses == 0, "all ten died, and no use of the gun was yours")
+        t:ok(run.fell[1].n == 3 and run.fell[1].t == 22.7 and run.fell[2].n == 1, "three fell at once: " .. SL.RunWords(run))
+        t:ok(SL.RunWords(run):find("they fell: 3 at 22.7 s, 1 at 95.7 s", 1, true), "and the diagnostics say so")
+        SL.Over("done", 206)
+        local e = ns.db.facts.started[GUN]
+        t:eq(table.concat(e.n, ",") .. " " .. tostring(e.again), "3,4,3 nil", "learned: the waves, and not how soon the gun works again")
+        -- Two shots that each felled several, no cast reported: that's how soon.
+        live = begin()
+        SL.Step(live, { foes = { a = foe({ on = true }), b = foe({ on = true }) } }, 20)
+        SL.Use(live, 21, { yd = 2 })
+        with(SL, "DeadPlate", function(unit) return unit end, function()
+            t:ok(SL.PlateGone("a", 22) and SL.PlateGone("b", 22), "by their nameplates, when the game's word of it has no name")
+            t:ok(not SL.PlateGone("a", 23), "each once")
+        end)
+        SL.Fell(nil, 22)
+        t:eq(run ~= live.run and live.run.unnamed, 1, "a death the game wouldn't name is counted apart")
+        SL.Step(live, { foes = { c = foe({ on = true }), d = foe({ on = true }) } }, 60)
+        SL.Use(live, 61, { yd = 2 })
+        SL.Fell("c", 62); SL.Fell("d", 62)
+        SL.Over("done", 70)
+        t:eq(e.again or ns.db.facts.started[GUN].again, 40, "40 seconds between two shots that hit")
+    end)
+end)
+
 ns:Register("test", "defend quest: uses of its thing are kept, with the cast or what followed the click", function(t)
     stand(function() facts(function()
         local SL = ns.startedLog

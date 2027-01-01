@@ -1,5 +1,12 @@
 # Changelog
 
+## 26.53.235
+
+Not checked in game yet:
+
+- **Flow also keeps when attackers fell, and how many at once, whoever killed them**, in a quest where you keep someone alive: "they fell: 3 at 22.7 s, 1 at 95.7 s" under "started quests" in the diagnostics. One cannon shot felled a whole wave on 1 January, and the game names nobody for it.
+- **It can learn how soon the cannon works again** from two shots that each felled several, though the game reports no cast for it.
+
 ## 26.53.234
 
 From playing 26.53.211 to 26.53.218. Not checked in game yet:
