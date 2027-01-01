@@ -1,5 +1,16 @@
 # Changelog
 
+## 26.53.282
+
+Not checked in game yet:
+
+- **Flow Look's key never casts on anyone you aren't looking for.** With a Syndicate Prowler targeted and Marez Cowl looked for, it tagged the Prowler. The key did let go of the Prowler first, but the game still counted it for the rest of that press, so the spell went there. The five presses on record that began that way all show it.
+- **With another enemy targeted:** the press looks for the right one and casts nothing. If it finds them, the next press tags. If not, you keep the target you had.
+- **In a fight:** the live enemy you have stays your target and gets nothing. With nobody targeted, or a corpse, the key finds the right one and tags it as before.
+- **It gets quicker by itself.** Flow reads each press. Once one shows that the game really lets go of a target, one press finds and tags again, in a fight too.
+- Ctrl + the key follows the same rule: no mark on the wrong one.
+- The last 20 presses are kept with their lines and who the spell went to ("--- look" in the diagnostics). One that goes to the wrong mob shows up in `/flow problems`.
+
 ## 26.53.281
 
 Not checked in game yet:

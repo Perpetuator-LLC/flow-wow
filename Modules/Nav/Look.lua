@@ -495,7 +495,7 @@ function L.TipRows(names, key, mode, full, presses)
         return rows
     end
     rows[#rows + 1] = "Watching for: " .. L.Few(names, 8)
-    rows[#rows + 1] = "Spam it: it targets it and casts your tag spell on it, in a fight too. Someone else's is left alone, but in a fight the key can't tell: it casts on the live enemy you have targeted."
+    rows[#rows + 1] = "Spam it: it targets it and casts your tag spell on it, never on anyone else. Someone else's is left alone too, but in a fight the key can't tell."
     rows[#rows + 1] = "A press that cast nothing: the words under the button say why."
     rows[#rows + 1] = "Flow can't put a skull on it (the game keeps raid marks to its own UI): /tm 8 in a macro of yours does."
     rows[#rows + 1] = "/flow look key <KEY> for a key; /flow look off to stop."
@@ -616,6 +616,7 @@ function L.StartPress(b, only)
     if only then L.current.lines = L.onlyUse == "mark" and L.onlyBody or nil else L.current.lines = L.macroBody end
     local names, exact = L.Names()
     L.current.match = L.Match(L.current.before, names, exact) ~= nil
+    L.current.another0, L.current.beforeSafe = L.OtherEnemy(names, exact), L.SafeName("target")
     -- (26.51.11) Whether the macro the key ran had the lines Flow wants, and which mob your target was (its
     -- GUID): tells whether /targetexact with one of that name already targeted keeps it or goes to another.
     local okG, g = pcall(UnitGUID, "target")
@@ -650,6 +651,10 @@ function L.FinishPress()
     end
     local names, exact = L.Names()
     pcall(L.CheckWord, c, names, exact)
+    -- (26.53.282) Did it cast on one nobody looked for? And what it was, kept over a reload (LookKey.lua).
+    c.afterSafe = L.SafeName("target")
+    pcall(L.ReadPress, c, c.after, function(n) return L.Match(n, names, exact) ~= nil end)
+    pcall(L.KeepPress, c)
     -- (26.52.99) It cast nothing: why, kept over a reload (LookKey.lua).
     if c.cast and not c.failed then L.lastCastAt = c.t end
     -- (26.53.278) The one that only marks casts nothing on purpose: whether it did mark is what's kept.
@@ -697,12 +702,34 @@ ns:On("UI_ERROR_MESSAGE", function(_, message)
     local c = L.current
     if c and GetTime() - c.t < 0.6 then c.err = A.Safe(message) or c.err end
 end)
-ns:On("UNIT_SPELLCAST_SENT", function(unit, _, guid, spellID)
+ns:On("UNIT_SPELLCAST_SENT", function(unit, on, guid, spellID)
     local c = L.current
     if unit == "player" and c and GetTime() - c.t < 0.6 then
         c.cast, c.castGuid, c.failed = A.Safe(A.SpellInfo(A.Safe(spellID) or 0)), A.Safe(guid), nil
+        on = A.Safe(on)
+        c.on = type(on) == "string" and on ~= "" and on or nil
+        c.castIn = GetTime() - c.t
+        -- (Kept by name only when it's the one you had, or one looked for: it could be another player.)
+        c.onSafe = c.on and (c.on == c.before and c.beforeSafe or L.Match(c.on, (L.Names()), false) and c.on or "someone else") or nil
     end
 end)
+-- A unit's name to keep; another player is only that.
+function L.SafeName(unit)
+    local okN, name = pcall(UnitName, unit)
+    name = okN and A.Safe(name) or nil
+    if not name then return nil end
+    local okP, player = pcall(UnitIsPlayer, unit)
+    return okP and A.Safe(player) == false and name or "a player"
+end
+-- Is your target a live enemy that isn't one you look for? (Hidden whether you can attack it: counted as one.)
+function L.OtherEnemy(names, exact)
+    local okN, name = pcall(UnitName, "target")
+    name = okN and A.Safe(name) or nil
+    if not name or L.Match(name, names, exact) then return false end
+    local okC, can = pcall(UnitCanAttack, "player", "target")
+    local okD, dead = pcall(UnitIsDead, "target")
+    return not (okC and A.Safe(can) == false) and not (okD and A.Safe(dead) == true)
+end
 -- (26.52.99) Sent, and then refused (behind a wall, too far after all): that press cast nothing.
 ns:On("UNIT_SPELLCAST_FAILED", function(unit, guid)
     local c = L.current
@@ -1135,6 +1162,9 @@ function L.Apply()
     L.watch = { names = names, exact = exact, unit = unit, target = taken, tag = tag, tagHow = tagHow, spell = spell, pick = raw, mark = L.MarkKey(far) }
     local onlyPick, onlyMark, star
     onlyPick, onlyMark, star, L.watch.only = L.OnlyNow(cands, raw, names, exact, L.fightBegins and other)
+    -- (26.53.282) Another enemy targeted: while it isn't known that a target let go of stays so, this press casts and marks nothing.
+    local wrong = other and (d or {}).clears ~= true or nil
+    if wrong then onlyMark = nil end
     -- (26.51.11) "shadowstalker" typed, "Hatefury Shadowstalker" in sight: the game's /target found nothing in
     -- 21 presses with it in view. The macro gets the whole names Flow has seen (L.MacroEntries, LookSetup.lua).
     -- (26.52.99) Set up in the Flow Look window or not, the lines are the same ones (L.KeyBody): the set-up's were one
@@ -1146,7 +1176,7 @@ function L.Apply()
     local info = spell == tag and L.TagInfo(tag, L.KnowsTag, A.StanceSpells()) or { spell = spell }
     L.wordsOut = nil
     local body, dropped, _, marks, words, whole = L.KeyBody(pick, entries, info, { exact = L.HasTargetExact(), show = setup, far = far, star = star,
-        words = not L.fightBegins and L.WordsNow or nil })
+        words = not L.fightBegins and L.WordsNow or nil, wrong = wrong, fight = L.FightHow((d or {}).clears, L.HasStop(), pick.how == "keep" and L.JustTagged()) })
     if not body then return end
     local macroOk = L.EnsureMacro(body)
     L.macroMark = macroOk and marks and L.macroBody == body and far or nil
@@ -1444,6 +1474,7 @@ end
 
 -- Your target changed: is it the name? Then the skull, and the button turns to the pull.
 ns:On("PLAYER_TARGET_CHANGED", function()
+    if L.current then L.current.moved = true end
     local names, exact, fromStep = L.Names()
     if #names == 0 then return end
     local okT, tname = pcall(UnitName, "target")
@@ -1542,6 +1573,7 @@ function L.Lines()
     for _, l in ipairs(L.WordLines()) do out[#out + 1] = l end
     for _, l in ipairs(L.FarLines()) do out[#out + 1] = l end
     for _, l in ipairs(L.OnlyLines()) do out[#out + 1] = l end
+    for _, l in ipairs(L.LastLines()) do out[#out + 1] = l end
     for i = #L.presses, 1, -1 do out[#out + 1] = "  press " .. L.PressLine(L.presses[i]) end
     for _, l in ipairs(L.MissLines()) do out[#out + 1] = l end
     return out
@@ -1553,7 +1585,7 @@ ns:Register("help", "look", { order = 58, title = "Flow Look (watch for a name)"
     "When it shows (its nameplate, or the game's rare mark): a sound, a line in chat, and the arrow points at it.",
     "The eye beside a step's mobs on the Flow Tracker sets it with a click; a click again stops; several can be on at once, Ctrl + click is only that one. The eye on its title bar does every mob to kill or loot in your area.",
     "One that's too far away: it says so on the screen, and out of a fight the key puts a mark over its head (right-click Flow Look's button: which mark, or none).",
-    "Spam its key: it targets the name and casts your tag spell on it, in a fight too; when a press cast nothing, the words under its button say why. Ctrl + drag moves it. /flow look off puts it away.",
+    "Spam its key: it targets the name and casts your tag spell on it, and never on anyone else; in a fight it leaves the enemy you have alone. When a press cast nothing, the words under its button say why. Ctrl + drag moves it. /flow look off puts it away.",
     "Ctrl + its key only targets and marks, and casts nothing: for when you're in stealth. (Shift, when the key has Ctrl in it. The window says when something else has that key.)",
 } })
 

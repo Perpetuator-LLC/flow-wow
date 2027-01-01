@@ -27,7 +27,11 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.281; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.282; unchecked)
+- [ ] (26.53.282) Look for a mob that isn't near, target another live enemy, prowl, and press Flow Look's key twice. **See:** nothing cast, still in stealth, the other one your target again after each press. Then `/reload` and read "--- look": "a target let go of stays so for the rest of the macro: yes" (or NO: then the safe lines stay, say so). **(unchecked)**
+- [ ] (26.53.282) Another enemy targeted, the right one in reach. **See:** the key goes to the right one and tags it: with the second press at first, with one press once that line says yes. **(unchecked)**
+- [ ] (26.53.282) In a fight with another mob, the key pressed a few times. **See:** never the tag spell on it. While that line says "not known yet" or NO it stays your target; with nobody targeted the key finds and tags the right one. **(unchecked)**
+- [ ] (26.53.282) Tag one and keep pressing as it comes, with another of its name nearer. **See:** you stay on the one you tagged. **(unchecked)**
 - [ ] (26.53.281) In a fight, as a druid in Cat Form, heal yourself with Shift + a click on your own unit frame, twice; move the mouse over a friend's frame and over other players. Then `/reload`. **See:** no "blocked" message, and nothing new under "Blocked actions". **(unchecked)**
 - [ ] (26.53.280) Before the first `/reload` with this version take a picture of your unit frames, then `/reload`. **See:** every frame as large as it was and where it was, also those locked to another. In the diagnostics "widths, the bars' of the whole frame's" has each one's. **(unchecked)**
 - [ ] (26.53.280) `/flow hud`, Unit frames, You: click through Height, in Flow Edit Mode so the frame on your screen shows it. Then the same for your target. **See:** the bars stay as wide and where they are; your picture grows to the left, your target's to the right; what's locked under them stays, what's locked at the picture's side makes room. **(unchecked)**

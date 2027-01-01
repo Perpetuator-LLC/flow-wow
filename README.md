@@ -1344,7 +1344,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
 - **Flow Look** (`/flow look`, then right-click it for a name, exact or a part of it, and its key): watch for a rare, a boss or a quest NPC. When its
   nameplate or the game's rare mark on your minimap shows: a raid-warning sound, a line in chat, and the
   arrow points at it. A button under the arrow (or `/flow look key <KEY>`) targets it and casts your tag
-  spell on it, in a fight too (26.52.99, not checked in game yet: someone else's is left alone out of a fight, and a press that casts nothing says why; one too far away is said, and marked by the macro, 26.53.59). Its key shows beside it; Ctrl over it says more; Ctrl + drag moves it. `/flow look off` puts it away.
+  spell on it, in a fight too (26.52.99, not checked in game yet: someone else's is left alone out of a fight, and since 26.53.282 it never casts on anyone it isn't looking for, and a press that casts nothing says why; one too far away is said, and marked by the macro, 26.53.59). Its key shows beside it; Ctrl over it says more; Ctrl + drag moves it. `/flow look off` puts it away.
   **Ctrl with its key only targets and marks** (26.53.278, not checked in game yet): nothing is cast, so stealth holds; near or far, in a group too. With Ctrl in the key
   itself it is Shift, then Alt. Flow Top Bar and the button say "(mark only)" while you hold it, and the Flow Look window what each press does.
   **The mob your step names** (off until you tick it, in its right-click menu): when the

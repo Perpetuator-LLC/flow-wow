@@ -151,7 +151,7 @@ end
 function L.MarkKey(m) return m and (m.unit .. ":" .. keyOf(m) .. ":" .. m.mark) or nil end
 -- The macro's line for it (L.KeyBody).
 function L.MarkLine(m)
-    return m.target and ("/tm [nocombat,harm]" .. m.mark) or string.format("/tm [@%s,nocombat,harm]%d", m.unit, m.mark)
+    return m.target and ("/tm [@target,nocombat,harm]" .. m.mark) or string.format("/tm [@%s,nocombat,harm]%d", m.unit, m.mark)
 end
 
 -- A press began, and its macro has the mark's line: asked for once, so the lines are written again without it as the press

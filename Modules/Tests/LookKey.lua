@@ -16,7 +16,7 @@ end
 -------------------------------------------------------------------------------
 -- A field of mobs, and the game's macro lines on it (what the game documents: [a,b] all of them, [a][b] either)
 -------------------------------------------------------------------------------
--- w: { fight, form, target, deaf (the game takes no nameplate in /target), mobs = { { name, plate, at (yards), dead, taken, friendly } } }; REACH: the tag spell's.
+-- w: { fight, form, target, ghost, deaf (the game takes no nameplate in /target), mobs = { { name, plate, at (yards), dead, taken, friendly } } }; REACH: the tag spell's.
 local REACH = 30
 local function holds(w, cond, u)
     local no = cond:sub(1, 2) == "no"
@@ -38,13 +38,17 @@ end
 -- The first part whose conditions hold: its words, or nil (none does), and whom it's about ([@nameplate3]; your target).
 local function choose(w, text)
     for part in (text .. ";"):gmatch("%s*(.-)%s*;") do
-        local rest, any, met, whom = part, false, false, w.target
+        -- (26.53.282) An enemy let go of is still there for a condition that names nobody, and for a cast that does (ghost: nil); with
+        -- "deep" even for one that says @target; with "none" it's gone. What the client does isn't proved: every one must be safe.
+        local bare = w.target or (w.ghost ~= "none" and w.soft or nil)
+        local rest, any, met, whom = part, false, false, bare
         while rest:sub(1, 1) == "[" do
             local group, after = rest:match("^%[(.-)%]%s*(.*)$")
             any, rest = true, after
-            local all, u = true, w.target
+            local all, u = true, bare
             local plate = group:match("@([^,]+)")
-            if plate then
+            if plate == "target" then u = w.target or (w.ghost == "deep" and w.soft or nil)
+            elseif plate then
                 u = nil
                 for _, m in ipairs(w.mobs) do if m.plate == plate then u = m end end
             end
@@ -62,16 +66,23 @@ local function find(w, name, exact)
     end
     return best
 end
-local function aim(w, m) if m and m ~= w.target then w.last, w.target = w.target or w.last, m end end
+local function aim(w, m)
+    if m then w.soft = nil end
+    if m and m ~= w.target then w.last, w.target = w.target or w.last, m end
+end
 -- One press. -> what it cast ("name of the spell" or "attack"), and on whom; nil: nothing
 local function press(w, body)
     local cast, on
+    w.soft = nil
     for line in body:gmatch("[^\n]+") do
         local cmd, rest = line:match("^(%S+)%s*(.*)$")
         local text, whom = choose(w, rest)
         if text then
-            if cmd == "/cleartarget" then w.last, w.target = w.target or w.last, nil
-            elseif cmd == "/targetlasttarget" then w.target = w.last or w.target
+            if cmd == "/stopmacro" then break
+            elseif cmd == "/cleartarget" then
+                if w.target and not w.target.friendly and not w.target.dead then w.soft = w.target end
+                w.last, w.target = w.target or w.last, nil
+            elseif cmd == "/targetlasttarget" then w.target = w.last or w.target; w.soft = nil
             elseif cmd == "/targetexact" then aim(w, find(w, text, true))
             elseif cmd == "/target" then aim(w, find(w, text, false))
             elseif cmd == "/tm" then
@@ -81,8 +92,8 @@ local function press(w, body)
                     if whom.mark == n then whom.mark = nil else whom.mark = n end
                     w.marks = (w.marks or 0) + 1
                 end
-            elseif cmd == "/startattack" then cast, on = "attack", w.target
-            elseif cmd == "/cast" and not cast and w.target and w.target.at <= REACH then cast, on = text, w.target
+            elseif cmd == "/startattack" then cast, on = "attack", whom
+            elseif cmd == "/cast" and not cast and whom and whom.at <= REACH then cast, on = text, whom
             end
         end
     end
@@ -107,7 +118,7 @@ local function pickNow(w, plates, begins)
 end
 local CREEPER = { { name = "Plains Creeper", whole = true } }
 local function write(w, info, plates, begins)
-    return (ns.look.KeyBody(pickNow(w, plates, begins), CREEPER, info, { exact = true }))
+    return (ns.look.KeyBody(pickNow(w, plates, begins), CREEPER, info, { exact = true, fight = w.lines }))
 end
 local FF = { spell = "Faerie Fire" }
 local function mob(at, o)
@@ -124,7 +135,7 @@ ns:Register("test", "look key: the report: a taken mob targeted, a free one you 
         local how = plates and "by nameplate" or "by name"
         for startsAt = 45, 0, -5 do
             local taken, free = mob(12, { taken = true, plate = "nameplate1" }), mob(45, { plate = "nameplate2" })
-            local w = { mobs = { taken, free }, target = taken }
+            local w = { mobs = { taken, free }, target = taken, lines = "clear" }   -- (26.53.282: once the clear is known to hold)
             local body, onTaken, tagged = write(w, FF, plates), 0, nil
             t:eq(press(w, body), nil, how .. ": standing by the taken one, nothing is cast")
             t:ok(w.target == taken, how .. ": and it isn't let go of")
@@ -166,7 +177,7 @@ ns:Register("test", "look key: a word many share finds one that doesn't count: t
     t:eq(w.target, nil, "in a fight: not by the word")
 end)
 
-ns:Register("test", "look key: a fight starting in any state: a live enemy targeted gets the tag, and with none the key finds one", function(t)
+ns:Register("test", "look key: a fight starting in any state: the one looked for is found and tagged, another live enemy never", function(t)
     local L = ns.look
     local states = {
         nothing = { mobs = {} },
@@ -182,10 +193,13 @@ ns:Register("test", "look key: a fight starting in any state: a live enemy targe
                     w.fight, w.last, w.target = false, nil, targeted and w.mobs[1] or nil
                     local body = write(w, info or nil, plates)   -- (written before the fight, never after)
                     local what = string.format("%s%s, %s, %s", name, targeted and " targeted" or "", plates and "plates" or "names", info and "a tag spell" or "none")
-                    -- A free one comes at you, and you have it targeted by hand.
+                    -- A free one comes at you, and you have it targeted by hand: kept; once the clear is known to hold, tagged.
                     local came = mob(4)
                     local f = { fight = true, target = came, mobs = { came } }
-                    local cast, on = press(f, body)
+                    t:ok(press(f, body) == nil and f.target == came, what .. ": the live one you have: kept, nothing cast")
+                    w.lines = "clear"
+                    local cast, on = press(f, write(w, info or nil, plates))
+                    w.lines = nil
                     t:ok(cast == (info and "Faerie Fire" or "attack") and on == came, what .. ": the one you target is tagged, " .. tostring(cast))
                     -- You have nobody, or a corpse: it's found.
                     for _, had in ipairs({ false, mob(1, { dead = true, name = "Something Else" }) }) do
@@ -197,16 +211,16 @@ ns:Register("test", "look key: a fight starting in any state: a live enemy targe
             end
         end
     end
-    -- Another mob's fight as it begins: the one you look for comes first, what you have gets the tag if it isn't there.
+    -- Another mob's fight as it begins: the one you look for comes first, and with none about what you have gets nothing.
     local wolf, came = { name = "Highland Strider", at = 3 }, mob(20)
-    local w = { mobs = { wolf }, target = wolf }
+    local w = { mobs = { wolf }, target = wolf, lines = "clear" }
     local body = write(w, FF, false, true)
     local cast, on = press({ fight = true, target = wolf, mobs = { wolf, came } }, body)
     t:ok(cast and on == came, "fighting another mob: the one you look for is tagged")
     cast, on = press({ fight = true, target = wolf, mobs = { wolf } }, body)
-    t:ok(cast and on == wolf, "and with none about, the live enemy you have")
+    t:ok(cast == nil and on == nil, "and with none about, nothing on the one you have")
     -- Out of a fight another mob is left alone.
-    w.fight, w.target = false, wolf
+    w.fight, w.target, w.lines = false, wolf, nil
     t:eq(press(w, write(w, FF)), nil, "out of a fight: never cast on another mob")
     t:ok(w.target == wolf, "and it's your target again")
     t:ok(L.KeyBody({ how = "none" }, CREEPER, FF):find("startattack", 1, true) == nil, "a spell: no attack line")
@@ -277,7 +291,9 @@ ns:Register("test", "look key: a spell of some forms only brings another for the
     for _, now in ipairs({ "Faerie Fire (Feral)", "Moonfire" }) do
         local info = L.TagInfo(now, knows, forms)
         local w = { fight = true, mobs = {}, target = mob(5) }
-        local body = L.KeyBody({ how = "keep" }, CREEPER, info, { exact = true })
+        local body = L.KeyBody({ how = "keep" }, CREEPER, info, { exact = true, fight = "none" })
+        t:eq(press(w, body), nil, "no /stopmacro on the client: nothing in a fight")
+        w.fight = false
         for form, want in pairs({ [0] = "Moonfire", [1] = "Faerie Fire (Feral)()", [2] = "Faerie Fire (Feral)()", [3] = "Moonfire" }) do
             w.form = form
             t:eq(press(w, body), want, "written with " .. now .. ", then form " .. form)
@@ -375,7 +391,9 @@ ns:Register("test", "look key: a press that cast nothing says why", function(t)
     -- The names changed in a fight: the macro can't follow until it ends.
     t:eq(select(2, why({ fight = true, stale = true, has = false, match = false })), "waiting for the fight to end", "new names in a fight")
     t:eq((why({ fight = true, stale = true, range = false })), "range", "but the one you have would be tagged")
-    t:eq((why({ fight = true, match = false, range = false })), "range", "another live enemy in a fight: the key casts on it too")
+    t:eq((why({ fight = true, match = false, held = true })), "other", "another live enemy in a fight: it's left alone")
+    t:eq((why({ fight = true, held = true })), "has", "one you look for, in a fight: you have it")
+    t:ok(why({ fight = true, held = true, dead = true }) == "dead", "but not a corpse")
     t:eq((why({ match = false })), "nobody", "out of a fight it's no business of the key's")
 end)
 
@@ -468,13 +486,13 @@ ns:Register("test", "look key: a free one closer than your target takes the pres
             t:ok(cast and on == w.mobs[1], how .. ": a taken one and a corpse nearer: yours")
         end
     end
-    -- In a fight the one you have is never let go of.
+    -- In a fight the one you have just tagged is never let go of.
     local far, near = mob(25, { plate = "nameplate1" }), mob(5, { plate = "nameplate2" })
-    local w = { mobs = { far, near }, target = far }
+    local w = { mobs = { far, near }, target = far, lines = L.FightHow(true, true, true) }
     local body = write(w, FF, false, true)
     w.fight = true
-    local _, on = press(w, body)
-    t:ok(on == far, "a fight began: the one you have")
+    local cast = press(w, body)
+    t:ok(w.target == far and cast == nil, "a fight began: the one you have")
     -- What counts as closer.
     local function pick(a, b, stay)
         a.unit, a.isTarget, b.unit = "target", true, "nameplate7"

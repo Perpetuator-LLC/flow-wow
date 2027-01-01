@@ -1336,7 +1336,7 @@ ns:Register("test", "taint: Flow Look's button isn't anchored to the arrow; it s
     local short = table.concat(L.TipRows({ "Echeyakee" }, "F12", "target", false), "\n")
     t:ok(short:find("Flow Look · F12", 1, true) and short:find("Its key: target Echeyakee", 1, true) and short:find("Hold Ctrl", 1, true), "short: the key and what a press does")
     local full = table.concat(L.TipRows({ "Echeyakee" }, "F12", "pull", true), "\n")
-    t:ok(full:find("casts your tag spell on it, in a fight too", 1, true) and full:find("/tm 8", 1, true) and not full:find("Hold Ctrl", 1, true), "Ctrl: everything, and how to mark it yourself")
+    t:ok(full:find("casts your tag spell on it, never on anyone else", 1, true) and full:find("/tm 8", 1, true) and not full:find("Hold Ctrl", 1, true), "Ctrl: everything, and how to mark it yourself")
     -- Click bindings whose rank the game doesn't name: the spell's number against your best rank's.
     t:eq(CC.IdNote(774, 5, 774), " (spell 774: your best rank, Rank 5)", "the best rank's own number")
     t:eq(CC.IdNote(774, 5, 25299), " (spell 774; your best, Rank 5, is spell 25299)", "another number")
@@ -1643,9 +1643,9 @@ ns:Register("test", "Flow Look's key runs a macro of yours: target the name (old
     local L = ns.look
     local two = { { name = "Sparkle" }, { name = "Scorpid Reaver" } }
     local body = L.KeyBody({ how = "look" }, two, { spell = "Faerie Fire" })
-    t:eq(body, "/click FlowLookButton\n/cleartarget [nocombat][dead][noharm]\n/target [noexists] Sparkle\n/target [noexists] Scorpid Reaver\n/cast [harm,nodead] Faerie Fire\n/targetlasttarget [noexists]",
+    t:eq(body, "/click FlowLookButton\n/stopmacro [combat,harm,nodead]\n/cleartarget\n/target [@target,noexists] Sparkle\n/target [@target,noexists] Scorpid Reaver\n/cast [@target,harm,nodead] Faerie Fire\n/targetlasttarget [@target,noexists]",
         "looking: target it, the next name only if none, the tag only on a live enemy, your old target back if nothing")
-    t:ok(L.KeyBody({ how = "look" }, { { name = "Echeyakee", whole = true } }, nil, { exact = true }):find("/targetexact [noexists] Echeyakee", 1, true) ~= nil, "exact: /targetexact")
+    t:ok(L.KeyBody({ how = "look" }, { { name = "Echeyakee", whole = true } }, nil, { exact = true }):find("/targetexact [@target,noexists] Echeyakee", 1, true) ~= nil, "exact: /targetexact")
     t:eq(L.MACRO, "Flow Look", "its name")
     t:ok(type(L.EnsureMacro) == "function", "made and kept up to date out of a fight")
 end)
@@ -1704,8 +1704,8 @@ ns:Register("test", "Flow Look: one press targets and tags, unless a matching mo
     local L = ns.look
     local one = { { name = "Saltstone" } }
     local ff = { spell = "Faerie Fire" }
-    t:ok(L.KeyBody({ how = "look" }, one, ff):find("\n/cast [harm,nodead] Faerie Fire", 1, true) ~= nil, "none of them someone else's: one press does both")
-    t:ok(L.KeyBody({ how = "look", careful = true }, one, ff):find("\n/cast [combat,harm,nodead] Faerie Fire", 1, true) ~= nil, "one in sight is someone else's: target first, then Flow checks (in a fight it can't: tagged)")
+    t:ok(L.KeyBody({ how = "look" }, one, ff):find("\n/cast [@target,harm,nodead] Faerie Fire", 1, true) ~= nil, "none of them someone else's: one press does both")
+    t:ok(L.KeyBody({ how = "look", careful = true }, one, ff):find("\n/cast [@target,combat,harm,nodead] Faerie Fire", 1, true) ~= nil, "one in sight is someone else's: target first, then Flow checks (in a fight it can't: tagged)")
     t:ok(L.KeyBody({ how = "look" }, one, nil):find("/cast", 1, true) == nil, "no tag spell: target")
 end)
 

@@ -14,8 +14,8 @@
 --   * the spell was left out when it couldn't be cast at that moment, and "Faerie Fire (Feral)" was written in a way
 --     the game reads as a rank;
 --   * the macro was rewritten in the middle of its own press, as it changed your target (L.Ask waits for the press).
--- What a macro can't ask is "is it someone else's". Out of a fight Flow looks between presses and leaves those alone;
--- in a fight the key casts on the live enemy you have targeted, whoever tagged it.
+-- What a macro can't ask is "is it someone else's", nor "is it one I look for". Out of a fight Flow looks between presses.
+-- In a fight the key cast on whatever live enemy you had targeted, until 26.53.282: see "Never on another one" below.
 -------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -116,11 +116,105 @@ end
 -- so a class with nothing to throw still starts on the mob.
 function L.CastLine(only, info)
     local spell = info and info.spell
+    only = "@target," .. only
     if not spell or spell == "Attack" or spell == "Auto Attack" then return "/startattack [" .. only .. "harm,nodead]" end
     if info.inForm and info.cond then
         return "/cast [" .. only .. info.cond .. ",harm,nodead] " .. L.MacroSpell(info.inForm) .. "; [" .. only .. "harm,nodead] " .. L.MacroSpell(spell)
     end
     return "/cast [" .. only .. "harm,nodead] " .. L.MacroSpell(spell)
+end
+
+-------------------------------------------------------------------------------
+-- Never on another one (26.53.282)
+-------------------------------------------------------------------------------
+-- "I had somebody targeted, a Syndicate Prowler, and I was trying to see if I could target the Kill Marez Cowl, and I hit my
+-- hotkey and it just tagged them with Faerie Fire ... it should not cast unless it's the right target."
+--   What happened   all five presses kept since December that began with another live enemy targeted, out of a fight, and found
+--                   nobody went alike: the target was cleared, the spell went for the old one all the same, and
+--                   "/targetlasttarget [noexists]" didn't give it back. With another player targeted the same lines worked. So
+--                   something of a cleared enemy is still there for the rest of the macro: most likely the game's soft enemy,
+--                   which goes with your target and which [harm] and [noexists] count when they name nobody.
+--   @target         asks for your real target only, so every line after the clear has it. That it's enough isn't proved, so:
+--   opts.wrong      you have another live enemy, out of a fight: the press that looks doesn't cast. The next one tags.
+--   opts.fight      "stop"    a live enemy you have ends the macro before anything is cleared or cast. Nobody, or a corpse: the
+--                             name is looked for, and who it finds gets the tag.
+--                   "clear"   your target is let go of in a fight too, looked for by name, and given back when there's none.
+--                   "none"    (no /stopmacro on this client) nothing is cast in a fight.
+-- L.ClearSays reads each press: once one shows the clear to work, opts.wrong is never set and a fight's lines are "clear", but for
+-- one your press has just tagged (pressing on would only go to another of its name). One cast on another: back to the safe ones.
+L.TAGGED_SECS = 5   -- seconds after a cast of the key's in which a fight that begins is about the one it went to
+function L.HasStop() return _G.SLASH_STOPMACRO1 ~= nil end
+-- Pure: a fight's lines. works: d.clears (L.ClearSays); stop: L.HasStop(); tagged: your target just got the tag
+function L.FightHow(works, stop, tagged)
+    if works == true and not (tagged and stop) then return "clear" end
+    return stop and "stop" or "none"
+end
+-- Did the key just cast on your target?
+function L.JustTagged()
+    local c = L.current
+    if c and c.cast and not c.failed then return true end
+    return L.lastCastAt ~= nil and GetTime() - L.lastCastAt < L.TAGGED_SECS
+end
+-- Pure: does a clear hold for the rest of the macro? c: a press out of a fight that began with another live enemy (c.another0):
+-- lines, on/wrongCast, moved (your target changed in it); found: one looked for is your target now; has: you have one at all.
+-- -> true, false, or nil (it doesn't say)
+function L.ClearSays(c, found, has)
+    if c.wrongCast then return false end
+    if c.combat or not c.another0 or type(c.lines) ~= "string" then return nil end
+    if not (c.lines:find("\n/cleartarget [nocombat]", 1, true) or c.lines:find("\n/cleartarget\n", 1, true)) then return nil end
+    if found then return true end   -- (looked for only with no target: the clear held)
+    if not c.lines:find("\n/targetlasttarget [@target,noexists]", 1, true) then return nil end
+    if not has then return false end
+    return c.moved and not c.byWord and true or nil   -- (let go of, and given back)
+end
+-- Pure: did the key's spell go to one nobody looked for? c: cast, castIn (seconds after the press: a macro casts at once; later it was
+-- another key of yours), lines, on (whom the game said it was for), before, another0. after: your target's name now; isOne(name): looked for?
+L.CAST_AT_ONCE = 0.1
+function L.WrongCast(c, after, isOne)
+    if not c.cast or c.failed or (c.castIn or 0) > L.CAST_AT_ONCE or not tostring(c.lines):find(c.cast, 1, true) then return false end
+    if c.on then return not isOne(c.on) end
+    return c.another0 == true and (after == nil or after == c.before)
+end
+-- The last presses, kept over reloads with their lines: who was targeted, whom the spell went to. Never another player's name.
+L.KEEP_LAST = 20
+function L.KeepPress(c)
+    local d = db()
+    if not d then return nil end
+    d.last = d.last or {}
+    local e = { at = date("%d %b %H:%M:%S"), fight = c.combat and true or false, only = c.only, before = c.beforeSafe, after = c.afterSafe, cast = c.cast, failed = c.failed,
+        on = c.onSafe, wrong = c.wrongCast or nil, pick = c.pick, err = c.err, lines = tostring(c.lines or "none"):gsub("\n", " / ") }
+    d.last[#d.last + 1] = e
+    while #d.last > L.KEEP_LAST do table.remove(d.last, 1) end
+    return e
+end
+function L.LastLines()
+    local d = db() or {}
+    local list = d.last or {}
+    local out = { string.format("  a target let go of stays so for the rest of the macro: %s; casts on one not looked for: %d%s", d.clears == nil and "not known yet (so nothing is cast in a press that lets go of an enemy)"
+        or d.clears and "yes" or "NO", d.wrongCasts or 0, d.wrongAt and (", last " .. d.wrongAt) or "") }
+    out[#out + 1] = string.format("  the last presses, kept over reloads (%d), the newest first:", #list)
+    for i = #list, 1, -1 do
+        local e = list[i]
+        out[#out + 1] = string.format("    %s%s %s: %s -> %s; cast %s%s%s%s; picked %s; %s", e.wrong and "WRONG ONE " or "", tostring(e.at), (e.only and "mark only, " or "") .. (e.fight and "in a fight" or "out of a fight"),
+            tostring(e.before or "none"), tostring(e.after or "none"), tostring(e.cast or "nothing"), e.failed and " (refused)" or "", e.on and (" on " .. e.on) or "",
+            e.err and ("; the game said \"" .. tostring(e.err) .. "\"") or "", tostring(e.pick), tostring(e.lines))
+    end
+    return out
+end
+-- A press is over: what it says of the clear, and whether the spell went to the wrong one. isOne: as L.WrongCast's
+function L.ReadPress(c, after, isOne)
+    local d = db()
+    if not d then return end
+    c.wrongCast = L.WrongCast(c, after, isOne) or nil
+    local says = L.ClearSays(c, after ~= nil and isOne(after), after ~= nil)
+    if c.wrongCast then
+        d.wrongCasts, d.wrongAt = (d.wrongCasts or 0) + 1, date("%d %b %H:%M:%S")
+        ns.problems.Note("look key", "Modules/Nav/LookKey.lua", "its spell went to one not looked for, " .. (c.combat and "in a fight" or "out of a fight"))
+    end
+    if says ~= nil and says ~= d.clears then
+        d.clears = says
+        L.Ask()   -- (other lines from now on)
+    end
 end
 L.MOST_NAMES = 14   -- more never fit in 255 characters ("/target [noexists] X")
 L.STAR = 1   -- the raid mark over someone you look for to talk to (a skull is for what you kill)
@@ -142,16 +236,16 @@ end
 -- begin with, for those that don't fit, after the cast (LookWords.lua). An entry the eyes set has eye = true: only those.
 -- only (26.53.278, LookOnly.lua): { mark }: the lines of the key that only marks: nothing that casts or attacks, its own click, and the
 -- mark (nil: none this time) where the cast stood. star = false: no star over people this time.
+-- wrong, fight (26.53.282): see "Never on another one".
 -- -> body (nil: nobody to look for), names it can't find, fits, the mark's line is in, the words in it, the whole names in it.
 --
 --             out of a fight                                       in a fight, whatever it was written for
 --   (keep with a free one closer is a plate or a look: closer, L.PickMob)
---   keep      the tag on your target, never cleared                a live enemy targeted: the tag on it.
---   look      your target cleared, the name found and tagged;      Nobody, or a corpse: the name found and
---             not found: your old target back                      tagged.
---   plate     the same, by the nameplate Flow picked               leave (as the fight began you had someone
---   none      nothing: all in sight are taken, dead or too far     else's, or another mob): the name first,
---                                                                  and with none about what you have.
+--   keep      the tag on your target, never cleared                a live enemy targeted: nothing, or ("clear")
+--   look      your target cleared, the name found and tagged;      the name instead of it, and it again with
+--             not found: your old target back                      none about. Nobody, or a corpse: the name
+--   plate     the same, by the nameplate Flow picked               found and tagged.
+--   none      nothing: all in sight are taken, dead or too far
 -- look's own: careful: one in sight is someone else's: no tag in the press that finds one, the next one tags it if it's
 -- free. first / try: the free one's nameplate, before the name (which could find the taken one) or after it (when it
 -- found a corpse or nobody). Only where the name alone comes to nothing: whether the game takes a nameplate here isn't
@@ -179,16 +273,20 @@ function L.KeyBody(pick, entries, info, opts)
     -- What each name's line asks first. plate: only in a fight, when Flow knows of one the name shouldn't find.
     local plate = how == "plate" and pick.unit or how == "look" and pick.first or nil
     local fightOnly = hold or (how == "plate" and (careful or leave))
-    local ask
-    if leave then ask = fightOnly and "[combat] " or plate and "[combat][noexists] " or ""
-    else ask = fightOnly and "[combat,noexists] " or "[noexists] " end
-    local clear = how == "keep" and pick.friend and "/cleartarget [dead][combat,noharm]"
-        or hold and "/cleartarget [combat,dead][combat,noharm]"
-        or (how == "keep" or pick and pick.blind) and "/cleartarget [dead][noharm]"
-        or "/cleartarget [nocombat][dead][noharm]"
+    -- (You have a taken one, and Flow sees no nameplates: looked for whoever you have.)
+    local loose = leave and pick.blind
+    local ask = loose and "" or fightOnly and "[@target,combat,noexists] " or "[@target,noexists] "
     local only = opts.only
+    local casts = people < #list and not only
+    local fight = casts and (opts.fight or "stop") or nil
+    local clear = how == "keep" and pick.friend and (fight == "clear" and "/cleartarget [dead][combat]" or "/cleartarget [dead][combat,noharm]")
+        or hold and (fight == "clear" and "/cleartarget [combat]" or "/cleartarget [combat,dead][combat,noharm]")
+        or (how == "keep" or pick and pick.blind) and (fight == "clear" and "/cleartarget [combat][dead][noharm]" or "/cleartarget [dead][noharm]")
+        or ((fight == "clear" or fight == "stop") and "/cleartarget" or "/cleartarget [nocombat][dead][noharm]")   -- ("stop": past it in a fight, there's no live enemy)
     local mark = people > 0 and not hold and not (pick and pick.marked) and not (how == "keep" and not pick.friend) and opts.star ~= false
-    local cast = people < #list and not only and L.CastLine((hold or careful and how ~= "plate") and "combat," or "", info) or nil
+    -- (fight "none": nothing in one; then a press that mayn't cast out of one either has no such line.)
+    local later = hold or careful and how ~= "plate" or opts.wrong and how ~= "keep"
+    local cast = casts and not (later and fight == "none") and L.CastLine(later and "combat," or fight == "none" and "nocombat," or "", info) or nil
     -- (The line that marks one too far; the key that only marks has its own from the start: it's shorter than any cast.)
     local far = only and only.mark and people < #list and L.MarkLine({ target = true, mark = only.mark }) or nil
     local put, words = list, nil   -- (the names' lines, in the order they're asked for; the beginnings after them)
@@ -196,20 +294,21 @@ function L.KeyBody(pick, entries, info, opts)
         local lines = {}
         if o.show then lines[#lines + 1] = "#showtooltip" end
         if o.click then lines[#lines + 1] = only and L.ONLY_CLICK or L.CLICK_LINE end
+        if cast and fight == "stop" then lines[#lines + 1] = "/stopmacro [combat,harm,nodead]" end
         lines[#lines + 1] = clear
         if plate then lines[#lines + 1] = "/target [nocombat] " .. tostring(plate) end
-        if leave then
+        if loose then
             -- (Looked for whoever you have: the last one found is the one you end up with, so the first choice goes last.)
             for i = n, 1, -1 do lines[#lines + 1] = put[i].cmd .. ask .. put[i].name end
         else
             for i = 1, n do lines[#lines + 1] = put[i].cmd .. ask .. put[i].name end
         end
-        if pick and pick.try and o.try then lines[#lines + 1] = "/target [nocombat,dead][nocombat,noexists] " .. pick.try end
-        if mark and o.mark then lines[#lines + 1] = "/tm [nocombat,exists,noharm,nodead] " .. L.STAR end
+        if pick and pick.try and o.try then lines[#lines + 1] = "/target [@target,nocombat,dead][@target,nocombat,noexists] " .. pick.try end
+        if mark and o.mark then lines[#lines + 1] = "/tm [@target,nocombat,exists,noharm,nodead] " .. L.STAR end
         if far then lines[#lines + 1] = far end
         if cast then lines[#lines + 1] = cast end
         for _, w in ipairs(words or {}) do lines[#lines + 1] = L.WordLine(w.word) end
-        if o.back then lines[#lines + 1] = hold and "/targetlasttarget [combat,noexists]" or "/targetlasttarget [noexists]" end
+        if o.back then lines[#lines + 1] = hold and "/targetlasttarget [@target,combat,noexists]" or "/targetlasttarget [@target,noexists]" end
         return table.concat(lines, "\n")
     end
     -- Too long for a macro: the least needed goes first, the first name and the tag never.
@@ -230,7 +329,7 @@ function L.KeyBody(pick, entries, info, opts)
         end
         local n = math.min(#list, L.MOST_NAMES)
         local body = build(n, o)
-        for _, part in ipairs({ "back", "try", "show", "mark" }) do
+        for _, part in ipairs({ "show", "back", "try", "mark" }) do   -- (26.53.282: your old target back is worth more than the icon)
             if #body > L.MACRO_MAX then o[part] = false; body = build(n, o) end
         end
         while #body > L.MACRO_MAX and n > 1 do
@@ -365,7 +464,12 @@ L.JUST_CAST = 1.6   -- seconds: a press right after a cast waits for the game's 
 function L.WhyNot(f)
     if f.cast and not f.failed then return nil end
     if f.sinceCast and f.sinceCast < L.JUST_CAST then return nil end
-    local on = f.has and (f.match or (f.fight and f.enemy))
+    local on = f.has and f.match
+    -- (26.53.282) In a fight the live enemy you have stays, and gets nothing (L.KeyBody, "stop").
+    if f.held and f.has and f.enemy and not f.dead then
+        if f.match then return "has", "you have it" end
+        return "other", "not one you look for"
+    end
     if f.fight and f.stale and not (on and f.enemy and not f.dead) then return "wait", "waiting for the fight to end" end
     if not on then
         local s = f.skipped or {}
@@ -423,6 +527,7 @@ function L.PressFacts(c)
         range = L.RangeOf(spell, "target"), cooldown = (okC and spell) and cd or 0, power = not noPower, spell = spell,
         tagHow = w.tagHow, inForm = form ~= nil, form = form, new = c.match ~= true, how = c.how, skipped = c.skipped,
         sinceCast = L.lastCastAt and c.t - L.lastCastAt or nil, wrong = c.wrong,
+        held = c.combat and c.before ~= nil and name == c.before and type(c.lines) == "string" and c.lines:find("/stopmacro [combat,harm", 1, true) ~= nil or nil,
     }
 end
 -- -> the reason, in words, and what was read
@@ -478,7 +583,7 @@ end
 -- A press is over: kept when it cast nothing and should have. -> the entry, or nil
 function L.NoteMiss(c, why, words, f)
     local d = db()
-    if not (d and why) then return nil end
+    if not (d and why) or why == "has" then return nil end
     d.misses = d.misses or {}
     return L.AddMiss(d.misses, { at = date("%d %b %H:%M:%S"), v = version(), why = why, words = words, fight = c.combat and true or false,
         form = f.form, state = L.StateWord(f), range = f.range, pick = c.pick, macro = tostring(c.lines or "none"):gsub("\n", " / "),

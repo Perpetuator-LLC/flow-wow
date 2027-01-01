@@ -20,17 +20,17 @@ ns:Register("test", "Flow Look: the macro's lines for one mob, several, too long
     local ff = { spell = "Faerie Fire" }
     local function lines(entries, info, opts) return L.KeyBody({ how = "look" }, entries, info, opts) end
     local body, dropped, fits = lines(one, ff, { exact = true, show = true })
-    t:eq(body, "#showtooltip\n/click FlowLookButton\n/cleartarget [nocombat][dead][noharm]\n/targetexact [noexists] Hatefury Shadowstalker\n"
-        .. "/cast [harm,nodead] Faerie Fire\n/targetlasttarget [noexists]", "one mob: the lines asked for, the press counted on Flow Look's button")
+    t:eq(body, "#showtooltip\n/click FlowLookButton\n/stopmacro [combat,harm,nodead]\n/cleartarget\n/targetexact [@target,noexists] Hatefury Shadowstalker\n"
+        .. "/cast [@target,harm,nodead] Faerie Fire\n/targetlasttarget [@target,noexists]", "one mob: the lines asked for, the press counted on Flow Look's button")
     t:ok(fits and #dropped == 0, "it fits")
-    t:ok(lines(one, ff, { exact = false }):find("\n/target [noexists] Hatefury Shadowstalker\n", 1, true) ~= nil, "no /targetexact on the client: /target")
+    t:ok(lines(one, ff, { exact = false }):find("\n/target [@target,noexists] Hatefury Shadowstalker\n", 1, true) ~= nil, "no /targetexact on the client: /target")
     body = lines(one, nil, { exact = true, show = true })
-    t:ok(not body:find("#showtooltip", 1, true) and not body:find("/cast", 1, true) and body:find("/startattack [harm,nodead]", 1, true), "no spell: no #showtooltip, no /cast, your attack")
+    t:ok(not body:find("#showtooltip", 1, true) and not body:find("/cast", 1, true) and body:find("/startattack [@target,harm,nodead]", 1, true), "no spell: no #showtooltip, no /cast, your attack")
     -- Several: each only when none before it was found, so the first choice wins.
     body = lines({ { name = "Rak'shiri", whole = true }, { name = "Echeyakee", whole = true } }, { spell = "Moonfire" }, { exact = true })
-    t:ok(body:find("/targetexact [noexists] Rak'shiri\n/targetexact [noexists] Echeyakee\n/cast [harm,nodead] Moonfire", 1, true) ~= nil, "several: one line each, the first choice first: " .. body)
+    t:ok(body:find("/targetexact [@target,noexists] Rak'shiri\n/targetexact [@target,noexists] Echeyakee\n/cast [@target,harm,nodead] Moonfire", 1, true) ~= nil, "several: one line each, the first choice first: " .. body)
     -- A part of a name not seen yet: /target, whatever the client has.
-    t:ok(lines({ { name = "rak", whole = false } }, nil, { exact = true }):find("/target [noexists] rak", 1, true) ~= nil, "a part: /target")
+    t:ok(lines({ { name = "rak", whole = false } }, nil, { exact = true }):find("/target [@target,noexists] rak", 1, true) ~= nil, "a part: /target")
     -- Too long: your old target back goes first, then #showtooltip, then the last choices; the first and the tag stay.
     local many = {}
     for i = 1, 12 do many[i] = { name = "Very Long Mob Name Number " .. i, whole = true } end
@@ -50,7 +50,7 @@ ns:Register("test", "Flow Look: the macro's lines for one mob, several, too long
     body = lines({ { name = "Evil;\n/run X" }, { name = "" } }, nil, { exact = true })
     local n = 0
     for _ in body:gmatch("[^\n]+") do n = n + 1 end
-    t:eq(n, 5, "one /target line for it, an empty name dropped: " .. body)
+    t:eq(n, 6, "one /target line for it, an empty name dropped: " .. body)
     t:eq(L.KeyBody({ how = "look" }, {}, ff), nil, "nobody to look for: no macro")
     t:eq(L.MacroSpell("Faerie Fire (Feral)"), "Faerie Fire (Feral)()", "a spell ending in brackets gets () so the game doesn't read a rank")
     t:eq(L.MacroSpell("Moonfire"), "Moonfire", "a plain spell as it is")
@@ -73,7 +73,7 @@ ns:Register("test", "Flow Look: a part of a name becomes the whole name seen (th
     t:ok(e[1].whole and not e[2].whole, "whole, and the part not seen yet stays a part")
     t:eq(unseen[1], "rak", "and is named as not seen")
     local body = L.KeyBody({ how = "look" }, e, { spell = "Faerie Fire" }, { exact = true })
-    t:ok(body:find("/targetexact [noexists] Hatefury Shadowstalker\n/target [noexists] rak\n", 1, true) ~= nil, "the whole name with /targetexact, the part with /target: " .. body)
+    t:ok(body:find("/targetexact [@target,noexists] Hatefury Shadowstalker\n/target [@target,noexists] rak\n", 1, true) ~= nil, "the whole name with /targetexact, the part with /target: " .. body)
     e = L.MacroEntries({ "Echeyakee" }, true, false, full)
     t:ok(e[1].name == "Echeyakee" and e[1].whole, "Exact name only: as typed, whole")
     e = L.MacroEntries({ "Hogger" }, false, true, full)
@@ -84,7 +84,7 @@ end)
 
 ns:Register("test", "Flow Look: the set-up's two steps say done, or what the button will do", function(t)
     local L = ns.look
-    local want = "#showtooltip\n/click FlowLookButton\n/cleartarget [dead][help]\n/targetexact X\n/cast [harm,nodead] Faerie Fire"
+    local want = "#showtooltip\n/click FlowLookButton\n/cleartarget [dead][help]\n/targetexact X\n/cast [@target,harm,nodead] Faerie Fire"
     local s = L.MacroStep(nil, nil)
     t:ok(not s.done and not s.button, "nothing to look for: pick a mob")
     s = L.MacroStep(want, nil, nil, false)
@@ -147,7 +147,7 @@ ns:Register("test", "click: Flow Look's window: Pick, the spell, Make it, Bind a
         t:ok(f.mobNote:GetText():find("In the macro: Hatefury Shadowstalker", 1, true) ~= nil, "it says what goes into the macro: " .. f.mobNote:GetText())
         t:eq(f.spellBtn:GetText(), "Faerie Fire", "the spell you picked")
         local shown = f.lines:GetText() or ""
-        t:ok(shown:find((L.HasTargetExact() and "/targetexact" or "/target") .. " [noexists] Hatefury Shadowstalker", 1, true) ~= nil, "the lines are shown: " .. shown)
+        t:ok(shown:find((L.HasTargetExact() and "/targetexact" or "/target") .. " [@target,noexists] Hatefury Shadowstalker", 1, true) ~= nil, "the lines are shown: " .. shown)
         -- Pick...
         rows = nil
         f.pickBtn:GetScript("OnClick")(f.pickBtn)
@@ -163,7 +163,7 @@ ns:Register("test", "click: Flow Look's window: Pick, the spell, Make it, Bind a
         -- Step 1: Make it / Update / Overwrite.
         f.step1.btn:GetScript("OnClick")(f.step1.btn)
         t:eq(#wrote, 1, "step 1 writes the macro")
-        t:ok(wrote[1] and wrote[1]:find("Hatefury Shadowstalker", 1, true) and wrote[1]:find("/cast [harm,nodead] Faerie Fire", 1, true), "with the mob and the spell: " .. tostring(wrote[1]))
+        t:ok(wrote[1] and wrote[1]:find("Hatefury Shadowstalker", 1, true) and wrote[1]:find("/cast [@target,harm,nodead] Faerie Fire", 1, true), "with the mob and the spell: " .. tostring(wrote[1]))
         t:ok(d.macro == true, "Flow Look now keeps that macro")
         -- Step 2: the key, taken with nothing more to click.
         t:ok(not f.step2.btn:IsShown(), "step 2 has no button")

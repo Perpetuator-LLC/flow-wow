@@ -56,7 +56,7 @@ function L.FirstWords(list)
     return out
 end
 -- The macro's line for one (after the cast: L.KeyBody).
-function L.WordLine(word) return "/target [nocombat,dead][nocombat,noexists] " .. word end
+function L.WordLine(word) return "/target [@target,nocombat,dead][@target,nocombat,noexists] " .. word end
 
 -------------------------------------------------------------------------------
 -- When a word stays out

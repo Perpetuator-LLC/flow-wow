@@ -37,13 +37,13 @@ end
 
 ns:Register("test", "look only: the lines of the key that only marks, and nothing in them that could break stealth", function(t)
     local L = ns.look
-    t:eq((only({ how = "look" }, named(COWL), 2)), "/click FlowLookButton mark\n/cleartarget [nocombat][dead][noharm]\n/targetexact [noexists] Marez Cowl\n"
-        .. "/tm [nocombat,harm]2\n/targetlasttarget [noexists]", "one mob, none in sight")
-    t:eq((only({ how = "keep" }, named(COWL), 2)), "/click FlowLookButton mark\n/cleartarget [dead][noharm]\n/targetexact [noexists] Marez Cowl\n"
-        .. "/tm [nocombat,harm]2\n/targetlasttarget [noexists]", "it's your target: kept")
+    t:eq((only({ how = "look" }, named(COWL), 2)), "/click FlowLookButton mark\n/cleartarget [nocombat][dead][noharm]\n/targetexact [@target,noexists] Marez Cowl\n"
+        .. "/tm [@target,nocombat,harm]2\n/targetlasttarget [@target,noexists]", "one mob, none in sight")
+    t:eq((only({ how = "keep" }, named(COWL), 2)), "/click FlowLookButton mark\n/cleartarget [dead][noharm]\n/targetexact [@target,noexists] Marez Cowl\n"
+        .. "/tm [@target,nocombat,harm]2\n/targetlasttarget [@target,noexists]", "it's your target: kept")
     t:ok(not (only({ how = "keep" }, named(COWL), nil)):find("/tm", 1, true), "it has its mark: no second /tm, which would take it off")
-    t:eq((L.KeyBody({ how = "look" }, named(COWL), FF, { exact = true, show = true })), "#showtooltip\n/click FlowLookButton\n/cleartarget [nocombat][dead][noharm]\n"
-        .. "/targetexact [noexists] Marez Cowl\n/cast [harm,nodead] Faerie Fire\n/targetlasttarget [noexists]", "the tagging key's are what they were")
+    t:eq((L.KeyBody({ how = "look" }, named(COWL), FF, { exact = true, show = true })), "#showtooltip\n/click FlowLookButton\n/stopmacro [combat,harm,nodead]\n/cleartarget\n"
+        .. "/targetexact [@target,noexists] Marez Cowl\n/cast [@target,harm,nodead] Faerie Fire\n/targetlasttarget [@target,noexists]", "the tagging key's")
     -- Every state, one name and many: no cast, no attack, no pet, and as many names as the tagging one has room for.
     local many = {}
     for i = 1, 12 do many[i] = { name = "Very Long Mob Name Number " .. i, whole = true } end
@@ -319,7 +319,7 @@ ns:Register("test", "look only: the macros and the key as they're set, a mob and
         kept({ "onlyUse", "peopleOnly", "onlyPrev", "tail", "heldLine", "macroBody", "macroMark", "macroNames", "macroSpell", "macroDropped", "macroWords", "macroWhole", "watch", "lastPick", "watched", "keyRests", "tmAt", "wordsOut" }, function()
             L.tmAt = nil
             L.Apply()
-            t:ok(tagging:find("/cast", 1, true) and marking and not marking:find("/cast", 1, true) and marking:find("/tm [nocombat,harm]2", 1, true), "a mob: one that tags, one that only marks")
+            t:ok(tagging:find("/cast", 1, true) and marking and not marking:find("/cast", 1, true) and marking:find("/tm [@target,nocombat,harm]2", 1, true), "a mob: one that tags, one that only marks")
             t:eq(L.onlyUse, "mark", "Ctrl runs the second")
             t:ok(L.watch.only ~= nil, "and it's looked at again as you move")
             fits = false
@@ -330,7 +330,7 @@ ns:Register("test", "look only: the macros and the key as they're set, a mob and
             marking = nil
             L.Apply()
             t:ok(L.onlyUse == "same" and marking == nil, "a person: one macro does for both")
-            t:ok(not tagging:find("/cast", 1, true) and tagging:find("/tm [nocombat,exists,noharm,nodead] 1", 1, true), "the star, nothing cast")
+            t:ok(not tagging:find("/cast", 1, true) and tagging:find("/tm [@target,nocombat,exists,noharm,nodead] 1", 1, true), "the star, nothing cast")
             d.key = nil
             L.people = {}
             with(L, "KeyNow", nop, L.Apply)
@@ -347,10 +347,10 @@ ns:Register("test", "look only: what a press is kept as, and its words", functio
     local L = ns.look
     kept({ "tmAt", "applyDue", "markedAt" }, function()
         L.tmAt, L.applyDue, L.markedAt = nil, nil, {}
-        local c = { combat = true, lines = "/tm [nocombat,harm]2" }
+        local c = { combat = true, lines = "/tm [@target,nocombat,harm]2" }
         L.NoteTm(c)
         t:ok(not c.tm and not L.tmAt, "in a fight the line does nothing")
-        c = { only = true, lines = "/tm [nocombat,harm]2" }
+        c = { only = true, lines = "/tm [@target,nocombat,harm]2" }
         L.NoteTm(c)
         t:ok(c.tm and L.tmAt and L.applyDue, "asked for: the lines are written again without it")
         L.NoteMarked(c, COWL)

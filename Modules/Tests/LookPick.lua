@@ -11,9 +11,9 @@ ns:Register("test", "Flow Look: the pick skips dead and someone else's, keeps yo
     local p = L.PickMob({ { unit = "nameplate1" }, { unit = "target", isTarget = true } })
     t:eq(p.how, "keep", "your live free target is kept")
     local body = lines(p, "Faerie Fire")
-    t:eq(body, "/click FlowLookButton\n/cleartarget [dead][noharm]\n/targetexact [noexists] Silithid Invader\n/cast [harm,nodead] Faerie Fire\n/targetlasttarget [noexists]",
+    t:eq(body, "/click FlowLookButton\n/stopmacro [combat,harm,nodead]\n/cleartarget [dead][noharm]\n/targetexact [@target,noexists] Silithid Invader\n/cast [@target,harm,nodead] Faerie Fire\n/targetlasttarget [@target,noexists]",
         "kept: the tag; cleared and looked for only once it's dead or gone")
-    t:ok(lines(p):find("\n/startattack [harm,nodead]\n", 1, true) ~= nil, "kept, no tag spell at all: your attack on it")
+    t:ok(lines(p):find("\n/startattack [@target,harm,nodead]\n", 1, true) ~= nil, "kept, no tag spell at all: your attack on it")
     -- Your target is dead or someone else's: the first live free one in sight instead.
     p = L.PickMob({ { unit = "target", isTarget = true, dead = true }, { unit = "nameplate7", tapped = true },
                     { unit = "nameplate9" }, { unit = "nameplate4", inRange = false }, { unit = "nameplate12" } })
@@ -21,20 +21,20 @@ ns:Register("test", "Flow Look: the pick skips dead and someone else's, keeps yo
     t:eq(p.unit, "nameplate9", "the first in range by number (nameplate4 out of range)")
     t:ok(p.skipped.dead == 1 and p.skipped.tapped == 1 and p.skipped.range == 1, "skipped: " .. L.PickLine(p))
     body = lines(p, "Faerie Fire")
-    t:eq(body, "/click FlowLookButton\n/cleartarget [nocombat][dead][noharm]\n/target [nocombat] nameplate9\n/targetexact [combat,noexists] Silithid Invader\n"
-        .. "/cast [harm,nodead] Faerie Fire\n/targetlasttarget [noexists]",
+    t:eq(body, "/click FlowLookButton\n/stopmacro [combat,harm,nodead]\n/cleartarget\n/target [nocombat] nameplate9\n/targetexact [@target,combat,noexists] Silithid Invader\n"
+        .. "/cast [@target,harm,nodead] Faerie Fire\n/targetlasttarget [@target,noexists]",
         "targeted by its nameplate; by name only in a fight (one in sight is someone else's)")
     -- All in sight dead or someone else's: nothing happens, and the button says so.
     p = L.PickMob({ { unit = "target", isTarget = true, tapped = true }, { unit = "nameplate2", dead = true } })
     t:eq(p.how, "none", "none live and free in sight")
     for line in lines(p, "Faerie Fire"):gmatch("[^\n]+") do
-        t:ok(line == L.CLICK_LINE or line:find("[combat", 1, true) ~= nil, "out of a fight no target change and no cast: " .. line)
+        t:ok(line == L.CLICK_LINE or line:find("[combat", 1, true) ~= nil or line:find("[@target,combat", 1, true) ~= nil, "out of a fight no target change and no cast: " .. line)
     end
     t:eq(L.PickWords(p, "Silithid Invader"), "No live Silithid Invader in range", "the button's line")
     -- None in sight: the game's search by name, tagged only alive.
     p = L.PickMob({})
     t:eq(p.how, "look", "none in sight: look by name")
-    t:ok(lines(p, "Faerie Fire"):find("/targetexact [noexists] Silithid Invader\n/cast [harm,nodead] Faerie Fire", 1, true) ~= nil, "by name, then the tag on a live enemy")
+    t:ok(lines(p, "Faerie Fire"):find("/targetexact [@target,noexists] Silithid Invader\n/cast [@target,harm,nodead] Faerie Fire", 1, true) ~= nil, "by name, then the tag on a live enemy")
     t:eq(L.PickLine(L.PickMob({ { unit = "nameplate3", dead = true } })), "none; skipped 1 dead, 0 someone else's, 0 out of range", "in words for the diagnostics")
     t:eq(L.PickMob(nil).how, "look", "no list: no error")
 end)

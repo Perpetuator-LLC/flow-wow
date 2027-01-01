@@ -101,8 +101,8 @@ ns:Register("test", "look many: the macro stays within what one holds, and finds
         local how = (o.pick or {}).how or "look"
         t:ok(fits and #text <= L.MACRO_MAX, how .. ": " .. #text .. " characters")
         t:ok(#left == 0 and words[1] == "Bloodscalp" and #words == 1, how .. ": none left out, by one word")
-        t:ok(#whole >= 1 and text:find("/targetexact [noexists] " .. whole[1], 1, true), how .. ": the first by its whole name")
-        local cast, word = text:find("/cast", 1, true), text:find("/target [nocombat,dead][nocombat,noexists] Bloodscalp", 1, true)
+        t:ok(#whole >= 1 and text:find("/targetexact [@target,noexists] " .. whole[1], 1, true), how .. ": the first by its whole name")
+        local cast, word = text:find("/cast", 1, true), text:find("/target [@target,nocombat,dead][@target,nocombat,noexists] Bloodscalp", 1, true)
         t:ok(cast and word and word > cast, how .. ": the word after the cast, so nothing found by it is tagged by that press")
         if o.pick and o.pick.kind then t:eq(whole[1], "Bloodscalp Mystic", how .. ": the one Flow picked first") end
     end
@@ -197,7 +197,7 @@ ns:Register("test", "look many: a nameplate seen puts its name first in the macr
                 first = E.NearFirst(entries(namesOf(g.droppers)))
                 t:eq(first[1].name, "Bloodscalp Shaman", "a Shaman's nameplate: the Shaman")
                 t:eq(first[2].name, "Bloodscalp Scavenger", "someone else's Hunter isn't put forward")
-                t:ok(body(first, { words = yes }):find("/targetexact [noexists] Bloodscalp Shaman", 1, true), "by its whole name")
+                t:ok(body(first, { words = yes }):find("/targetexact [@target,noexists] Bloodscalp Shaman", 1, true), "by its whole name")
             end)
         end)
     end)
