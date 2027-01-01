@@ -436,8 +436,8 @@ ns:Register("advisor", "professions", {
                     end)(),
                     improves = { "Professions" }, goalKey = "train:" .. p.name }
             else
-                local behind = ns.skillPlan.Behind(p, level)
-                if behind then out[#out + 1] = { importance = 30, text = behind,
+                local behind, hideAs = ns.skillPlan.Behind(p, level)
+                if behind then out[#out + 1] = { importance = 30, text = behind, hideAs = hideAs,
                     improves = { "Professions" }, goalKey = "skill:" .. p.name } end
             end
         end

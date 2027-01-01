@@ -55,7 +55,7 @@ What the maintainer asked for, in short:
 | Which professions you take | Flow Professions (`Modules/Professions.lua`) | `ns.db.prof.plan` (per character), else the class's suggestion | `ns:ProfessionPlan()`. The reminder card (`ns.db.prof.remind`) now and then says "Train the next Cooking tier". |
 | What to do with each one | `Modules/Crafting/ProfChoice.lua` (0.35.1025) | `ns.db.prof.choice[prof]`: `asgo` / `fast` / `notnow` (per character) | Level it as I go (gather, never buy), Level it fast (buy at the auction house, aim for 300), Not now (sell its materials, no steps). `ns:ActiveProfessionPlan()` leaves out "Not now". Choosing Fast also ticks the Profession steps kind. |
 | How far to take a craft | `Modules/Crafting/CraftAim.lua` (0.35.720), the goal box on the profession window | `ns.db.crafting.aim[prof]`: `pace` / `carry` / `cap` (per character) | Keep pace with my level, use what I carry (default), push to the cap. |
-| The target skill | `SP.Pace` (`Modules/Crafting/SkillPlan.lua`) | none | Your level's skill (75 by 10, 300 by 60), Fishing by its own `pace` table, 300 on Fast. A craft plan starts when you're 10 behind. |
+| The target skill | `SP.Pace` (`Modules/Crafting/SkillPlan.lua`) | none | Your level's skill (75 by 10, 300 by 60), 300 on Fast. (Fishing had a `pace` table of its own until 26.53.206; its first aim goes by the zone's water, `FishZone.lua`.) A craft plan starts when you're 10 behind. |
 
 ### What makes the steps
 

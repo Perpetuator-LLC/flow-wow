@@ -187,7 +187,7 @@ words("profchoice", { list = function()
     local GATHER = { { "asgo", "as you go" }, { "off", "not now" }, { "plan" } }
     local CRAFT = { { "carry", "with what you carry" }, { "pace", "with your level" }, { "cap", "as high as it goes" }, { "off", "not now" },
         { "buy" }, { "nobuy" }, { "plan" } }
-    local FISH = { { "water", "enough for where you quest" }, { "pace", "with your level" }, { "cap", "as high as it goes" }, { "off", "not now" } }
+    local FISH = { { "zone", "enough for the zone you're in" }, { "pace", "with your level" }, { "cap", "as high as it goes" }, { "off", "not now" } }
     local out = {}
     for _, n in ipairs(ns.api.PROFESSION_NAMES) do
         out[#out + 1] = { n:lower(), next = not ns.profChoice.GATHER[n] and CRAFT or ns.craftAim.Has(n) and FISH or GATHER }

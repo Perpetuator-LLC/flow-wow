@@ -2753,12 +2753,10 @@ ns:Register("test", "skillplan: a lure is a step only when where you're going ma
     t:eq(SP:LureGoal("Mining"), nil, "no lure for Mining")
 end)
 
-ns:Register("test", "skillplan: Fishing paces with the water, crafting with your level", function(t)
+ns:Register("test", "skillplan: the skill that's right for your level", function(t)
     local SP = ns.skillPlan
-    t:eq(SP.Pace("Fishing", 10), 25, "level 10: starting-zone water")
-    t:eq(SP.Pace("Fishing", 20), 75, "level 20: next zones")
-    t:ok(SP.Pace("Fishing", 8) < 25, "level 8: under 25, not 58")
-    t:eq(SP.Pace("First Aid", 10), 75, "crafting keeps the general curve")
+    t:eq(SP.Pace("First Aid", 10), 75, "75 at level 10")
+    t:eq(SP.Pace("Mining", 20), 125, "the same for what you gather")
 end)
 
 ns:Register("test", "crafting: make exactly enough, and say what's next", function(t)

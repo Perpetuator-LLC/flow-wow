@@ -45,7 +45,7 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 - **Your specs, in your order** (26.53.181, not checked in game yet): only the specs ticked in "Keep set for" under your bags have an icon on gear. Drag the ticks: the first one's upgrade is picked first, and a quest's reward or a loot roll says which spec it's best for and why.
 - **The green arrow says which spec it's for** (26.53.180, not checked in game yet): with several ticked, the spec's small icon stands beside it. On quest rewards, loot rolls, what you can make and Flow Improvements.
 - **Balance and Elemental are specs of their own** (26.53.179, not checked in game yet): a druid's and a shaman's second kind of damage has its own gear scores, icon, set and "Keep set for" tick. Until you play or tick it, nothing of it shows.
-- **Fishing has an aim too** (26.53.172, not checked in game yet): "Keep up with the water" where you quest, as before, "Keep pace with my level", "Push to the cap" or "Not now", beside the tick for its fish.
+- **Fishing has an aim too** (26.53.172, not checked in game yet): "Enough for the zone I'm in" (26.53.206: a word in Flow Improvements when the water there asks more than you have, and where to fish first), "Keep pace with my level", "Push to the cap" or "Not now", beside the tick for its fish.
   Fishing for it is on your way, never before your quests. Right-click the Fishing tab, or the button beside Fishing in Flow Professions.
 - **Mobs that somebody has to call up first** (26.53.166; checked with Mokk, the others not yet): Mokk only comes when Witch Doctor Unbagwa gets his Gorilla Fangs. Flow plans that in order now: get them, hand them in, kill it.
 - **Tab finishes every word of a `/flow` command** (26.53.163, not checked in game yet): type `/flow plates`, a space and Tab, and Flow lists what can follow. Nameplates and unit frames have `config` there, the window to choose sizes and looks.
@@ -1284,7 +1284,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   price, for keeping pace or for the cap; off, only what you gather or loot. Without the profession that gathers for it, a
   line says that those two buy its materials. A gathering profession has a tick for each craft that uses what it brings: **Keep herbs for Alchemy**, Keep ore for
   Engineering; the rest is sold, also for a craft you don't have yet ("for later": what its first points take). Fish can
-  be sold while Cooking goes on with meat. Fishing has an aim too (26.53.172): **Keep up with the water** where you quest, **Keep pace with my
+  be sold while Cooking goes on with meat. Fishing has an aim too (26.53.172): **Enough for the zone I'm in** (only a reminder in Flow Improvements when its water asks more), **Keep pace with my
   level**, **Push to the cap** or **Not now**; fishing for it is on your way, never before your quests. **Focus on Fishing** makes your route that profession alone until you click it
   again. A line says what a tick does ("Alchemy: not now: 38 materials will be sold, worth about 4g").
   `/flow profchoice alchemy carry | pace | cap | off | buy | nobuy`. With buying on, pointing at its button with Ctrl held (or `/flow profchoice alchemy plan`)

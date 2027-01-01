@@ -519,7 +519,7 @@ function PC.MenuItems(prof, after)
     return items
 end
 -- The aim, or what's kept, in a word or two, for a button.
-PC.WORD = { water = "Water", carry = "Carry", pace = "Pace", cap = "Cap", notnow = "Not now" }
+PC.WORD = { water = "Zone", carry = "Carry", pace = "Pace", cap = "Cap", notnow = "Not now" }
 function PC.Short(prof)
     if ns.craftAim.Has(prof) then
         return PC.WORD[ns.craftAim.Get(prof)] .. (PC.Mine(prof) == PC.FAST and ", buy" or "")
@@ -565,6 +565,7 @@ function PC.Word(a, bought)
     if says("buy") then return nil, true end
     if says("not") or says("off") then return PC.NOTNOW end
     for _, k in ipairs({ "carry", "pace", "cap", "water" }) do if says(k) then return k end end
+    if says("zone") then return "water" end   -- (26.53.206: what it's called now; "water" is how it's saved)
     if says("asgo") or says("as i go") or says("level") then return bought and "carry" or nil, false end
 end
 ns.commands.profchoice = function(arg)
@@ -592,7 +593,7 @@ ns.commands.profchoice = function(arg)
         end
     end
     for _, n in ipairs(PC.Names()) do ns:Print(PC.Effect(n)) end
-    ns:Print("/flow profchoice <profession> carry | pace | cap | off | buy | nobuy | plan; fishing water | pace | cap | off")
+    ns:Print("/flow profchoice <profession> carry | pace | cap | off | buy | nobuy | plan; fishing zone | pace | cap | off")
 end
 
 -------------------------------------------------------------------------------
@@ -743,13 +744,14 @@ function PC.DiagLines()
         if pr.mustBuy and pr.mustBuy[prof] then how = how .. ", buying came with the aim" end
         if ns.craftAim.Has(prof) then
             local CA = ns.craftAim
-            how = how .. ", aim " .. CA.Get(prof) .. " (saved " .. tostring(ns.db.crafting.aim[prof]) .. "; " .. CA.SinceWords(prof, (pr.aimAt or {})[prof], CA.load) .. ")"
+            how = how .. ", aim " .. PC.WORD[CA.Get(prof)]:lower() .. " (saved " .. tostring(ns.db.crafting.aim[prof]) .. "; " .. CA.SinceWords(prof, (pr.aimAt or {})[prof], CA.load) .. ")"
         end
         local okE, effect = pcall(PC.Effect, prof)
         out[#out + 1] = string.format("  %s: %s (%s); sold, not kept: %s; %s", prof, PC.Of(prof), how,
             tostring(PC.IsNotNow(prof)), okE and tostring(effect) or ("effect failed: " .. tostring(effect)))
         local okH, held = pcall(function() return ns.betterRecipe.HeldText(ns.betterRecipe.HeldFor(prof)) end)
         if not okH or held then out[#out + 1] = "    " .. tostring(held) end
+        if prof == "Fishing" then out[#out + 1] = "    " .. ns.fishZone.Line() end
         if PC.IsFast(prof) then
             local okP, plan = pcall(PC.FastPlan, prof)
             local lines = okP and PC.FastLines(plan, nil, GetMoney and GetMoney() or nil) or {}

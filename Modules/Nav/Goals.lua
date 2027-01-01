@@ -2249,9 +2249,9 @@ local function errandSteps(pause)
     local db = ns.quests.QuestieDB and ns.quests.QuestieDB()
     local toolAdded = {}
     for _, p in ipairs(includeProfs and ns:ActiveProfessionPlan() or {}) do
-        local rank, max = A.Skill(p.name)
-        local target = ns.skillPlan and ns.skillPlan.Pace(p.name, level) or A.ProfessionTarget(level)
-        if rank and rank + 10 < target and rank < max and not (ns.skillPlan and ns.skillPlan:Handles(p.name)) then
+        local rank = A.Skill(p.name)
+        local target = ns.skillPlan.Errand(p.name, level)
+        if target then
             for _, spot in ipairs(ns.places:SpotsFor(p.name)) do
                 local points = {}
                 for _, npc in ipairs(spot.npcs or {}) do

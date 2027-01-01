@@ -1,5 +1,14 @@
 # Changelog
 
+## 26.53.206
+
+Not checked in game yet:
+
+- **"Keep up with the water" is now "Enough for the zone I'm in", and does just that.** This aim for Fishing went by your level alone: in Arathi Highlands, whose water asks 130, it told a level 43 with Fishing 130 to aim for 247. Now it goes by the zone. With enough skill for its water, nothing is said.
+- **Too low for the zone? One line in Flow Improvements says so, and where to go first**: "The water in Arathi Highlands needs Fishing 130, you have 105: fish in Hillsbrad Foothills first". A zone counts once you've been in it for three minutes, so the line doesn't come and go as you pass through, fly, or visit a city or a dungeon. Hide it once and it's hidden in every zone.
+- **It's a reminder, never a step on your route.** In Elwynn Forest it could be one; that's gone. "Keep pace with my level" is the one that gives you fishing to do. The tooltip says so, with the numbers of where you are: "Arathi Highlands: 130, you have 130".
+- "Keep pace with my level" has your number in its tooltip. The button in Flow Professions says "Zone", and the command is `/flow profchoice fishing zone`; `water` still works, and what you chose stays chosen.
+
 ## 26.53.205
 
 Not checked in game yet:

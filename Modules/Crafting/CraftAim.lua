@@ -23,7 +23,8 @@
 -- ProfChoice.lua's choice (asgo, fast, notnow); CA.Of says which aim the two make, CA.Set writes both.
 -- (26.53.172) "Why does fishing not have the option to keep pace with my level? ... I would like fishing to do that." Fishing has
 -- an aim too, from its guide's list (`aims`, the first is the default), beside its tick for the fish:
---   water  Keep up with the water (what Flow did before): enough for where you quest, by the guide's own pace
+--   water  Enough for the zone I'm in (26.53.206, FishZone.lua: what its water asks; a word in Flow Improvements when you're short, never a
+--          step). It was "Keep up with the water", by a number for your level that had nothing to do with the zone.
 --   pace   the crafts' skill for your level; cap: your training cap; notnow: no steps (the fish go by their tick still)
 -- A gathering profession without a list (Herbalism, Mining, Skinning) has none.
 -- Past the goal the box stays and says where you stand, what your bags still make and for how many
@@ -34,18 +35,21 @@ local _, ns = ...
 local CA = {}
 ns.craftAim = CA
 
--- fish: the tooltip for a profession that gathers and has an aim, where the craft's wouldn't be true.
+-- fish: the tooltip for a profession that gathers and has an aim, where the craft's wouldn't be true (or what makes it).
 CA.AIMS = {
-    { key = "water", text = "Keep up with the water",
-      fish = "Enough for the water where you quest, so your fish don't get away. Flow Improvements says when you fall behind." },
+    { key = "water", text = "Enough for the zone I'm in", fish = function() return ns.fishZone.Tip() end },
     { key = "pace", text = "Keep pace with my level",
       tip = "Stop at the skill that fits your level. Cheapest: more waits until your level asks for it.",
-      fish = "The same skill for your level as your crafts. More than 10 behind, fishing is on your way where the water suits you: never a trip of its own while you have quests." },
+      fish = function()
+          local level = ns.api.Safe(UnitLevel("player")) or 1
+          return string.format("The same skill as your crafts: %d at level %d. When you're more than 10 behind, there's fishing to do on your way, never before your quests.",
+              ns.api.ProfessionTarget(level), level)
+      end },
     { key = "carry", text = "Use what I carry",
       tip = "Past your level's skill, keep making from what's in your bags while a recipe still gives points, up to your training cap. Nothing is bought for it." },
     { key = "cap", text = "Push to the cap",
       tip = "Aim for your training cap (Journeyman 150, Expert 225 ...): the route plans gathering for it.",
-      fish = "Aim for your training cap (Journeyman 150, Expert 225 ...). Fishing is on your way where the water suits you: never a trip of its own while you have quests." },
+      fish = "Aim for your training cap (Journeyman 150, Expert 225 ...). There's fishing to do on your way, never before your quests." },
 }
 -- (Each profession's default is the first of its list: CA.List.)
 CA.NOT = { key = "notnow", text = "Not now: keep nothing for it", state = "Not now",
@@ -115,7 +119,10 @@ function CA.State(key) local x = row(key); return x and (x.state or x.text) or k
 -- Its tooltip, for this profession: with nothing to gather for it, a new aim past your bags buys.
 function CA.Tip(prof, key)
     local tip = (row(key) or {}).tip
-    if ns.profChoice.GATHER[prof] then return (row(key) or {}).fish end
+    if ns.profChoice.GATHER[prof] then
+        local fish = (row(key) or {}).fish
+        return type(fish) == "function" and fish() or fish
+    end
     local words = (key == "pace" or key == "cap") and key ~= CA.Get(prof) and ns.profChoice.CantGather(prof)
     if words then return tip .. string.format(" You don't gather %s, so its materials are bought at the auction house.", words) end
     if key == "cap" then tip = tip .. string.format(" It buys only with \"%s\" ticked.", ns.profChoice.BUY) end

@@ -293,10 +293,7 @@ ns:Register("profGuide", "Cooking", {
 })
 
 ns:Register("profGuide", "Fishing", { kind = "gather", spots = true, tool = 6256, lure = 6529,
-    -- Keep up with the water you'll fish in, not with crafting: starting-zone
-    -- lakes need ~25 so fish don't get away, the next zones ~75, then ~150.
-    pace = { { 1, 1 }, { 10, 25 }, { 20, 75 }, { 30, 150 }, { 40, 225 }, { 50, 300 } },
-    -- It has an aim as the crafts do, this pace the first of them (CraftAim.lua).
+    -- It has an aim as the crafts do; the first is the zone's water (CraftAim.lua, FishZone.lua).
     aims = { "water", "pace", "cap", "notnow" },
     -- (26.53.96: shown where nothing works out which water and whether it pays, FishPlan.lua.)
     tip = "A lure (a Shiny Bauble is +25 Fishing for 10 minutes) only helps where fish get away." })

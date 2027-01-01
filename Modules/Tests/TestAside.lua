@@ -189,7 +189,7 @@ ns:Register("test", "tests: what you chose for your professions is put aside for
                 tt:ok(true, "ran")
             end, acc)
             -- The one that failed on 31 December, and the plan's others that ask for a pace.
-            for _, name in ipairs({ "skillplan: Fishing paces with the water, crafting with your level", "crafting past the goal: what more gives, and the aim you pick" }) do
+            for _, name in ipairs({ "skillplan: the skill that's right for your level", "crafting past the goal: what more gives, and the aim you pick" }) do
                 ns.tests.RunOne(name, ns:Get("test", name), acc)
             end
         end) end) end)

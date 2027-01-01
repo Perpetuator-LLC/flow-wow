@@ -258,7 +258,7 @@ end)
 
 ns:Register("test", "profchoice: /flow profchoice takes the aims, the buying, and its words of before", function(t)
     local function word(a, bought) local aim, buy = ns.profChoice.Word(a, bought); return tostring(aim) .. " " .. tostring(buy) end
-    for a, want in pairs({ carry = "carry nil", pace = "pace nil", cap = "cap nil", off = "notnow nil", notnow = "notnow nil", ["not now"] = "notnow nil",
+    for a, want in pairs({ carry = "carry nil", pace = "pace nil", cap = "cap nil", zone = "water nil", water = "water nil", off = "notnow nil", notnow = "notnow nil", ["not now"] = "notnow nil",
         buy = "nil true", nobuy = "nil false", fast = "cap true", asgo = "nil false", level = "nil false", plan = "nil nil", [""] = "nil nil" }) do
         t:eq(word(" " .. a, false), want, "'" .. a .. "'")
     end
@@ -272,7 +272,7 @@ ns:Register("test", "profchoice: a gathering profession has a tick for each craf
     local q = who(five, { Herbalism = "asgo", Skinning = "asgo", Fishing = "asgo", Cooking = "asgo", ["First Aid"] = "asgo" })
     t:eq(rows("Herbalism", q), "[ ] Keep herbs for Alchemy (for later)" .. SOLD, "a gatherer without the craft: sold until ticked")
     t:eq(rows("Skinning", q), "[ ] Keep leather for Leatherworking (for later)" .. SOLD, "leather; none of Alchemy's recipes takes it, so it isn't offered")
-    t:eq(rows("Fishing", q), "Water | [x] Keep fish for Cooking" .. SOLD, "fish, kept as before")
+    t:eq(rows("Fishing", q), "Zone | [x] Keep fish for Cooking" .. SOLD, "fish, kept as before")
     q = who(five, { Alchemy = "asgo", Herbalism = "asgo" })
     t:eq(rows("Herbalism", q), "[x] Keep herbs for Alchemy (for later)" .. SOLD, "kept for later")
     -- One ore, two crafts.
@@ -282,11 +282,11 @@ ns:Register("test", "profchoice: a gathering profession has a tick for each craf
     t:eq(rows("Herbalism", who({ "Herbalism", "Alchemy" }, {})), "[ ] Keep herbs for Alchemy" .. SOLD .. " | " .. PC.NO_STEPS, "sell it all: nothing kept, and no steps")
     t:eq(rows("Herbalism", who({ "Herbalism", "Alchemy" }, { Alchemy = "asgo" })), "[x] Keep herbs for Alchemy" .. SOLD .. " | " .. PC.NO_STEPS, "Alchemy levelled all the same")
     -- A craft that lives on something else too is apart from it.
-    t:eq(rows("Fishing", who(five, { Fishing = "asgo", Cooking = "asgo" }, { sold = "Fishing>Cooking" })), "Water | [ ] Keep fish for Cooking" .. SOLD, "fish sold, Cooking goes on")
-    t:eq(rows("Fishing", who(five, { Fishing = "asgo" })), "Water | ([ ] Keep fish for Cooking)" .. SOLD, "Cooking not levelled: nothing to keep for")
+    t:eq(rows("Fishing", who(five, { Fishing = "asgo", Cooking = "asgo" }, { sold = "Fishing>Cooking" })), "Zone | [ ] Keep fish for Cooking" .. SOLD, "fish sold, Cooking goes on")
+    t:eq(rows("Fishing", who(five, { Fishing = "asgo" })), "Zone | ([ ] Keep fish for Cooking)" .. SOLD, "Cooking not levelled: nothing to keep for")
     -- (26.53.172) Fishing's aim, beside the tick for its fish: neither moves the other.
     local kept = " | [x] Keep fish for Cooking" .. SOLD
-    for aim, word in pairs({ water = "Water", pace = "Pace", cap = "Cap", carry = "Water" }) do
+    for aim, word in pairs({ water = "Zone", pace = "Pace", cap = "Cap", carry = "Zone" }) do
         t:eq(rows("Fishing", who(five, { Fishing = "asgo", Cooking = "asgo" }, { aim = aim })), word .. kept, "Fishing's aim: " .. aim)
     end
     t:eq(rows("Fishing", who(five, { Fishing = "notnow", Cooking = "asgo" }, { aim = "pace" })), "Not now" .. kept, "not now: the fish are kept for Cooking all the same")
@@ -295,7 +295,7 @@ ns:Register("test", "profchoice: a gathering profession has a tick for each craf
     t:eq(rows("Fishing", who(five, { Fishing = "asgo", Cooking = "asgo" }, { aim = "pace", mode = "Fishing" })), "(Pace)" .. kept, "professions mode is raising it: that goes by its own")
     local words = {}
     for _, r in ipairs(PC.Ticks("Fishing", q)) do if r.aim then words[#words + 1] = r.text end end
-    t:eq(table.concat(words, "|"), "Keep up with the water|Keep pace with my level|Push to the cap|Not now: no steps for it", "its aims, in the crafts' words")
+    t:eq(table.concat(words, "|"), "Enough for the zone I'm in|Keep pace with my level|Push to the cap|Not now: no steps for it", "its aims, in the crafts' words")
     for _, p in ipairs({ "Herbalism", "Mining", "Skinning" }) do t:ok(not ns.craftAim.Has(p), p .. " has none") end
     t:eq(rows("Skinning", who({ "Skinning", "Blacksmithing" }, { Skinning = "asgo", Blacksmithing = "asgo" })),
         "[ ] Keep leather for Leatherworking (for later) | [x] Keep leather for Blacksmithing" .. SOLD, "87 of Blacksmithing's recipes take leather")
@@ -366,7 +366,7 @@ ns:Register("test", "click: each profession tick saves what it says, and only th
             t:ok(opened, "\"No steps for it\" opens Flow Professions")
             -- Its button's words.
             pr.choice.Alchemy = "asgo"
-            t:eq(PC.Short("Alchemy") .. "," .. PC.Short("Cooking") .. "," .. PC.Short("Fishing") .. "," .. PC.Short("Skinning"), "Pace,Carry,Water,Sold", "on the buttons")
+            t:eq(PC.Short("Alchemy") .. "," .. PC.Short("Cooking") .. "," .. PC.Short("Fishing") .. "," .. PC.Short("Skinning"), "Pace,Carry,Zone,Sold", "on the buttons")
             -- One aim, wherever it's chosen: the goal box's menu, and back.
             local function box(text) for _, it in ipairs(CA.MenuItems("Cooking")) do if it.text == text then return it end end end
             t:runs("in the goal box", box("Push to the cap").func)

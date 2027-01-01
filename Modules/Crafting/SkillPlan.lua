@@ -682,10 +682,9 @@ end) end)
 -------------------------------------------------------------------------------
 
 
--- The skill that's right for your level, per profession. Crafting keeps pace
--- with the general curve (75 by level 10, 300 by 60). A profession can give
--- its own `pace` (level -> skill) when the general curve asks too much:
--- Fishing only needs to keep up with the water you'll be fishing in.
+-- The skill a profession goes to: what's right for your level (75 by level 10, 300 by 60), or what its aim says.
+-- (Fishing on "Enough for the zone I'm in" has no number here: FishZone.lua has the water's. It had marks of its own by level
+-- until 26.53.206, which said nothing of the zone.)
 -- (0.35.1026) A profession on "Level it fast" (ProfChoice.lua): as high as its trainer lets you now (300
 -- at most; the cap below is applied by the callers), not your level's pace: "just get me levelled".
 SP.FAST_TARGET = 300
@@ -694,28 +693,27 @@ function SP.Pace(prof, level)
     -- (26.53.98: "Push to the cap" with the buying tick on; with "Keep pace" it buys up to your level's skill, below.)
     if ns.profChoice and prof and ns.profChoice.IsFast(prof) and ns.craftAim.Get(prof) == "cap" then return SP.FAST_TARGET end
     local g = prof and ns:Get("profGuide", prof)
-    local marks = g and g.pace
-    -- (26.53.172) Fishing by its aim: its own marks are "Keep up with the water".
-    local aim = g and g.aims and ns.craftAim.Get(prof)
-    if aim == "cap" then
+    if g and g.aims and ns.craftAim.Get(prof) == "cap" then   -- (26.53.172: Fishing)
         local _, max = A.Skill(prof)
         return type(max) == "number" and max > 0 and max or SP.FAST_TARGET
     end
-    if not marks or aim == "pace" then return A.ProfessionTarget(level) end
-    if level <= marks[1][1] then return marks[1][2] end
-    for i = 2, #marks do
-        local a, b = marks[i - 1], marks[i]
-        if level <= b[1] then
-            return math.floor(a[2] + (b[2] - a[2]) * (level - a[1]) / (b[1] - a[1]))
-        end
-    end
-    return marks[#marks][2]
+    return A.ProfessionTarget(level)
+end
+-- The errands' own skill-up step (Goals.lua, at a spot they know): the skill to go to, or nil: none. A profession with an aim has its
+-- steps from here alone: Fishing's first has none, and the lake in Elwynn Forest was one all the same (26.53.206).
+function SP.Errand(prof, level)
+    local rank, max = A.Skill(prof)
+    if not rank or rank >= max or ns.craftAim.Has(prof) then return nil end
+    local want = SP.Pace(prof, level)
+    return rank + 10 < want and not SP:Handles(prof) and want or nil
 end
 -- What Flow Improvements says of a profession well behind its aim ({ name, rank, unsure }), or nil. (26.53.172: by the number of
--- the aim you chose, the one the steps go to; on "Not now" nothing.)
+-- the aim you chose, the one the steps go to; on "Not now" nothing. 26.53.206: by the zone's water where that's the aim.)
+-- -> words, and what it's hidden as when that isn't its words
 function SP.Behind(p, level)
     local aims = ns.craftAim.Has(p.name)
     if p.unsure or aims and ns.profChoice.IsNotNow(p.name) then return nil end
+    if aims and ns.craftAim.Get(p.name) == ns.fishZone.AIM and not ns.profFocus.Picked(p.name) then return ns.fishZone.Words(p.rank), ns.fishZone.HIDE end
     local want = SP.Pace(p.name, level)
     if p.rank + 15 >= want then return nil end
     if aims and ns.profChoice.GATHER[p.name] and ns.craftAim.Get(p.name) == "cap" and not ns.profFocus.Picked(p.name) then
@@ -786,7 +784,7 @@ function SP:Targets()
             -- keeps going there (gathering and buying included).
             local aim = ns.craftAim and ns.craftAim.Get(p.name)
             local _, cap = A.Skill(p.name)
-            -- (26.53.172) Fishing too, once it has an aim past the water where you quest: what stood before it is Goals.lua's own.
+            -- (26.53.172) Fishing too, once it has an aim past the zone's water.
             local climbs = g and (g.kind == "craft" or g.aims and aim ~= g.aims[1])
             if climbs and rank and not out[p.name] and aim == "cap" and type(cap) == "number" and cap > rank then
                 -- (26.53.98: bought for, it plans on past the cap, the next tier's training too, as "Level it fast" did.)
