@@ -407,12 +407,12 @@ ns:Register("test", "combo dots: green when a finisher of the rotation's could b
     t:near(f:GetWidth(), 5 * PC.HEIGHT + 4 * PC.GAP, 0.1, "small, not as wide as the plate")
 end)
 
-ns:Register("test", "click: Flow Unit Frames shows every sample; its X, /flow threat sample and Flow Edit Mode", function(t)
+ns:Register("test", "click: Flow Unit Frames shows every sample; its X, /flow threat config and Flow Edit Mode", function(t)
     local X = ns.plateThreat.sample
     local shown, off = X.Shown(), ns.db.plateThreat.off
     X.Show(false)
     ns.db.plateThreat.off = nil
-    t:ok(pcall(ns.commands.threat, "sample"), "/flow threat sample runs")
+    t:ok(pcall(ns.commands.threat, "config"), "/flow threat config runs")
     t:ok(X.Shown() and #X.frame.plates == #X.ROWS, "all samples show")
     local dots = 0
     for i, p in ipairs(X.frame.plates) do

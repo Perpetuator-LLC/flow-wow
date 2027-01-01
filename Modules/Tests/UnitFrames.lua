@@ -239,7 +239,7 @@ ns:Register("test", "click: /flow frames switches, sizes and resets Flow Unit Fr
         local shown = X.Shown()
         X.Show(false)
         t:ok(pcall(ns.commands.frames, "") and X.Shown(), "no word: the window with the samples")
-        t:ok(pcall(ns.commands.frames, "sample") and not X.Shown(), "sample: the same window, away again")
+        t:ok(pcall(ns.commands.frames, "config") and not X.Shown(), "config: the same window, away again")
         X.Show(shown)
         -- (0.35.1004 gave it "lock" and "unlock" again: a word it never had stands in.)
         t:ok(pcall(ns.commands.frames, "wobble"), "a word it doesn't have: no error")

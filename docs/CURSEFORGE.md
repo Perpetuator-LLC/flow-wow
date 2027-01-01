@@ -46,7 +46,7 @@ each marked "not checked in game yet": reports are very welcome.
 - **Both auction houses' prices, each by name:** an item's tooltip says "Auction (Horde)" or "Auction (Alliance)", with the neutral house's price under it in Booty Bay, Gadgetzan and Everlook, or anywhere with Ctrl. The price chart draws a line for each (not checked in game yet).
 - **Selling by hand never makes a rule:** Flow Seller says "Just this once.", with a button to always sell it. Any choice that lasts says so as you make it, with Undo beside it (not checked in game yet).
 - **What your crafting needs is never sold:** Flow Seller, the bank and Flow Auctions keep each material by your crafting plan's own count, and a little more while you hold too little of the next one (not checked in game yet).
-- **Very slim nameplates:** each enemy as a few thin lines, health, threat and your combo points, with a cast's name and seconds in the name's own line and your target's health as "1.24K/2.01K". At the left are its level in the game's colours, a dragon for an elite, a star for a rare one and the raid mark, or your target's picture with its level in a small bubble, if you like. At the right is what your quests want of it, with your count. Sizes and looks, and the tick that brings the game's own back, are in `/flow threat sample` (the signs aren't checked in game yet).
+- **Very slim nameplates:** each enemy as a few thin lines, health, threat and your combo points, with a cast's name and seconds in the name's own line and your target's health as "1.24K/2.01K". At the left are its level in the game's colours, a dragon for an elite, a star for a rare one and the raid mark, or your target's picture with its level in a small bubble, if you like. At the right is what your quests want of it, with your count. Sizes and looks, and the tick that brings the game's own back, are in `/flow threat config` (the signs aren't checked in game yet).
 - **Where should I fish?** Focus on Fishing and Flow names the best place to level and the best for the catch, each with its reason: how far, how many fish get away, what an hour brings. A lure is on the way only when it saves you missed catches (not checked in game yet).
 - **A shorter professions menu:** ticks that say what they do, "Keep herbs for Alchemy", an aim for each craft ("Use what I carry", "Keep pace with my level", "Push to the cap"), a tick to buy what's missing, and "Focus on Fishing" to make your route one profession (not checked in game yet).
 - **Who sent me this?** An item's tooltip says how you got it: sent by a friend, back from the auction house unsold, looted from what, a quest's, a vendor's or a trade, and how long ago. Hold Ctrl for cloth, herbs and the like (not checked in game yet).
@@ -213,7 +213,7 @@ reads their quest data while you play. **Auctionator** is optional, for prices.
 
 ## The basics
 
-- `/flow` or `/flow help`: the commands, by topic. Tab completes a command you've started.
+- `/flow` or `/flow help`: the commands, by topic. Tab completes a command you've started, and every word after it.
 - `/flow settings`: every option, and your keys at the top. Set "Button 1 key" first.
 - `/flow setup`: the game settings Flow suggests.
 - `/flow edit`: show, hide and move what's on your screen.

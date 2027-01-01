@@ -24,6 +24,7 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Tab finishes every word of a `/flow` command** (26.53.163, not checked in game yet): type `/flow plates`, a space and Tab, and Flow lists what can follow. Nameplates and unit frames have `config` there, the window to choose sizes and looks.
 - **One route over both continents** (26.53.154, not checked in game yet): a zeppelin, boat or hearthstone is travel that costs time, and nothing more. The route finishes the zone you're in, then goes to the one you can be done
   with soonest, on either side of the sea, and the Flow Router shows the whole way in order. One setting, "Finish each zone before leaving it", where there were three.
 - **Nameplates that say what you want of a mob** (26.53.153, not checked in game yet): at the left who it is, the level as a plain number, the game's own dragon for an elite or silver star for a rare one and its raid mark; at the right (26.53.161) a small sign to kill, loot,
@@ -911,7 +912,9 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   for each zone, in the order you visit them ("1 Stonetalon Mountains: 12 steps"), joined by lines;
   point at a mark for its steps. A zone's own map shows every step. Flow Settings switches it off.
 - **Tab completes /flow commands**: type `/flow dun` and press Tab in the chat line: one command
-  that fits is written out, several are listed.
+  that fits is written out, several are listed. (26.53.163) So is every word after it: `/flow plates`, a space and Tab
+  lists what can follow, `/flow plates c` and Tab writes `config`. Where a name or a number of your own goes, or nothing
+  more, a short line says so.
 - **Lower level and finished dungeons**: the last row of the menu's Dungeons section opens the
   dungeons whose quests are all more than 5 levels below you, and under Finished every dungeon
   whose quests you've all done; each opens the same menu as any dungeon (its quests, its
@@ -1845,7 +1848,8 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
 - Optional: **Auctionator**, for auction house prices in sell decisions.
 
 ## Commands
-`/flow help` lists them by topic, and Tab completes a command you've started (`/flow dun`, Tab).
+`/flow help` lists them by topic, and Tab completes a command you've started (`/flow dun`, Tab) and lists
+what can follow it (`/flow plates`, a space, Tab).
 Most have a place to click as well; [docs/FEATURES.md](docs/FEATURES.md) says where. All of them:
 
 - **Your buttons and keys:** `/flow settings`, `/flow jobs` (edit the buttons; `keys`, `swap 2 3`,
@@ -1880,11 +1884,11 @@ Most have a place to click as well; [docs/FEATURES.md](docs/FEATURES.md) says wh
 - **Auctions and gold:** `/flow auctions`, `/flow trader`, `/flow price <item>`, `/flow ah`,
   `/flow gold`, `/flow market`, `/flow posts`, `/flow book <item>`, `/flow farming`, `/flow trades`, `/flow mail`, `/flow buylog`,
   `/flow exp`, `/flow money`, `/flow materials`.
-- **Fights and groups:** `/flow meter`, `/flow meters`, `/flow deaths`, `/flow threat`, `/flow plates`, `/flow combo`,
+- **Fights and groups:** `/flow meter`, `/flow meters`, `/flow deaths`, `/flow threat`, `/flow plates` (`on`, `off`, `config`, `numbers`), `/flow combo`,
   `/flow speed`, `/flow fights`, `/flow log`, `/flow party`, `/flow invites`.
 - **Your screen:** `/flow edit`, `/flow setup`, `/flow screen fix`, `/flow reveal`, `/flow errorband`,
   `/flow zoom`, `/flow audioreset` (WoW silent after your speakers came back from a sleeping screen
-  or Remote Desktop), `/flow bonus`, `/flow infobar`, `/flow frames` (`on`, `off`, `reset`, `scale`, `text`,
+  or Remote Desktop), `/flow bonus`, `/flow infobar`, `/flow frames` (`config`, `on`, `off`, `reset`, `scale`, `text`,
   `game hide`, `game show`), `/flow buffs`, `/flow export settings`, `/flow import settings`.
 - **Chat, sharing and feedback:** `/flow feedback`, `/flow report`, `/flow copy`, `/flow chat`
   (`copy`, `stamps`, `live`), `/flow whispers`, `/si` (also `/ai`, `/claude`, `/flow ask`),

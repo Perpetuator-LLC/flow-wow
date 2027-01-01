@@ -242,7 +242,7 @@ misbehaves, please open an issue.
 - **Flow Buttons is the one place to set up your buttons**, with a tab for each, and one Heal job instead of two.
 - **Flow Buffs**: the game's tooltip on each, weapon stones and poisons *(off at first)*, and a tick that collapses the
   buffs that are always on into plain icons *(off at first; new, not checked in game)*.
-- **Threat bars** under each enemy's health bar, in dungeons too. `/flow threat sample` shows them.
+- **Threat bars** under each enemy's health bar, in dungeons too. `/flow threat config` shows them.
 - **Flow Settings opens in a fight** too, in a window of its own.
 - **Gear sets on your bags** show what they'd put on; put them in your own order and edit them from their icon.
 

@@ -7,7 +7,7 @@
 -- cast looks like, the threat in numbers. Each changes every sample at once, and the real ones when you use them.
 -- (26.53.147) A third column: what can stand beside one (PlateSquare.lua), for a made-up you of level X.MINE. (26.53.153) Five
 -- choices, "We don't want to overdo it": level, gap, size, picture, numbers.
--- /flow frames, /flow plates sample or /flow threat sample; shown by Flow Edit Mode too.
+-- /flow frames, /flow plates config or /flow threat config; shown by Flow Edit Mode too.
 -------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -384,7 +384,7 @@ X.Follow = follow
 -- Flow Edit Mode shows it with everything else, and it's gone when edit mode ends.
 ns:Register("editEntry", "threatbars", {
     label = "Nameplates and unit frames (samples)", place = "On your screen", frame = "FlowThreatBars", sample = true,
-    tip = "Flow's nameplates and unit frames as samples: each thing they can say, and the sizes and looks to choose from. Also /flow frames and /flow threat sample.",
+    tip = "Flow's nameplates and unit frames as samples: each thing they can say, and the sizes and looks to choose from. Also /flow frames and /flow threat config.",
     get = function() return X.Shown() end,
     set = function(on) X.Show(on) end,
 })

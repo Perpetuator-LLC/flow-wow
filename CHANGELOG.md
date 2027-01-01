@@ -1,5 +1,13 @@
 # Changelog
 
+## 26.53.163
+
+Not checked in game yet:
+
+- **Tab finishes every word of a `/flow` command, not only the first.** Type `/flow plates`, a space and Tab: Flow lists what can follow (`on`, `off`, `config`, `numbers`), with a few words on what each does. `/flow plates c` and Tab writes `config`; `/flow plates numbers` and a space lists `none`, `target` and `all`. Where a name or a number of your own goes, it says so (`/flow frames scale <0.5-2>`), and when there's nothing more to type it says that.
+- **It knows the words of every `/flow` command,** and of the game where it can: your zones in `/flow zones off`, the people in your group in `/flow follow`, your dungeons, the professions, the pages of Flow Settings. It works on an earlier line too, brought back with the up arrow.
+- **`/flow plates config` opens the window where you choose the sizes and looks of Flow's nameplates.** It was `/flow plates sample`, which still works. The same word for `/flow frames config` and `/flow threat config`.
+
 ## 26.53.162
 
 Not checked in game yet:

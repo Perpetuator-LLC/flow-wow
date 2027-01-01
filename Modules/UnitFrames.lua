@@ -932,7 +932,7 @@ ns:On("PLAYER_REGEN_DISABLED", function() if built and UF.editing then UF.Apply(
 -------------------------------------------------------------------------------
 -- /flow frames and Flow Settings
 -------------------------------------------------------------------------------
-UF.HELP = "/flow frames (samples and choices) | on | off | reset | menu | lock | unlock | show|hide <player|target|targettarget|pet|party> | scale <0.5-2> | text <both|percent|current|none> | game hide|show. "
+UF.HELP = "/flow frames config (samples and choices) | on | off | reset | menu | lock | unlock | show|hide <player|target|targettarget|pet|party> | scale <0.5-2> | text <both|percent|current|none> | game hide|show. "
     .. "To move one: Flow Edit Mode, then drag its handle (mouse wheel: its size; right-click: its options)."
 ns.commands.frames = function(arg)
     arg = (arg or ""):lower()
@@ -978,7 +978,7 @@ ns.commands.frames = function(arg)
         UF.OpenMenu()
         return
     end
-    if word == "" or word == "sample" then
+    if word == "" or word == "config" or word == "sample" then   -- (sample: its name until 26.53.163)
         ns.plateThreat.sample.Toggle()
         if word ~= "" then return end
     end

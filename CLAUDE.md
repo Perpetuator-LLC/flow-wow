@@ -404,7 +404,9 @@ If anything is there, fix it before other work, even if nobody mentioned it:
    click and the version). A feature a player would want to hear of also goes at the top of the
    README's "New lately" and of `docs/CURSEFORGE.md` (the CurseForge page, pasted by the maintainer).
    Something not yet tried in the game also gets a box in `docs/RELEASE-CHECK.md` (what to do, what to
-   see), at the top; a new `/flow` command, a line in `Modules/Help.lua`. The release's summary for
+   see), at the top; a new `/flow` command, a line in `Modules/Help.lua`, and the words
+   that can follow it, registered beside it (`ns:Register("commandWords", "name", { { "on" }, { "off" } })`, `{}` for none; 26.53.163,
+   `Modules/TabComplete.lua`), so Tab finishes them: a self-test fails without. A new word of an old command goes in its registration too. The release's summary for
    players, `docs/RELEASE-NOTES.md`, is written when a release is cut (`docs/PUBLISHING.md`).
 5. One commit per change, message `Flow x.y.z: what changed`.
 6. **A new option** goes in the settings group where a player would look for it while doing

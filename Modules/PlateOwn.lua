@@ -1,7 +1,7 @@
 -------------------------------------------------------------------------------
 -- Flow - PlateOwn.lua
 -- (26.53.99) Flow's own nameplates on the real ones. (26.53.147) On for everyone who hasn't chosen; one switch goes back to
--- the game's: "Use these nameplates" (/flow threat sample), the row in Flow Settings, or /flow plates off. How one looks:
+-- the game's: "Use these nameplates" (/flow threat config), the row in Flow Settings, or /flow plates off. How one looks:
 -- PlateSlim.lua.
 --
 -- THE GAME'S PLATE ISN'T TAKEN AWAY. Its visible parts are made see-through (SetAlpha 0: its health bar, cast bar, name,
@@ -629,7 +629,7 @@ function O.Lines()
 end
 ns.commands.plates = function(arg)
     arg = (arg or ""):lower()
-    if arg == "sample" then ns.plateThreat.sample.Toggle() return end
+    if arg == "config" or arg == "sample" then ns.plateThreat.sample.Toggle() return end   -- (sample: its name until 26.53.163)
     local which = arg:match("^numbers%s+(%a+)$")
     if which then
         S.Choose("numbers", which == "target" and "mine" or which)
@@ -642,5 +642,5 @@ ns.commands.plates = function(arg)
         return
     end
     for i, l in ipairs(O.Lines()) do if i == 1 then ns:Print(l) else print(l) end end
-    print("  /flow plates on|off   /flow plates sample (sizes and looks to try)   /flow plates numbers none, target or all")
+    print("  /flow plates on|off   /flow plates config (the window to choose sizes and looks)   /flow plates numbers none, target or all")
 end
