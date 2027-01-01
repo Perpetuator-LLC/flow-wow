@@ -14,6 +14,7 @@
 -- have. Click: put it on (the game's own "equip set"). The game swaps armour only
 -- out of a fight: clicked in one (26.53.40) it waits, marked with a pulsing gold glow and a
 -- small clock (UI/WaitMark.lua), and goes on as the fight ends (AfterFight.lua). A second click takes that back.
+-- (26.53.229) The set of a spec unticked under "Keep set for" has no icon here (K.SetKept): it comes back with the tick.
 -- (26.52.83) Hovering also lights up the pieces in your bags a click puts on, and the
 -- tooltip lists them (SetChange.lua), and what's better for the spec but stays behind, with why (26.52.126). Left to right they stand in your order: drag one,
 -- or its right-click menu (SetOrder.lua, SetEdit.lua), which also changes the set.
@@ -159,13 +160,13 @@ function SI.Ids()
     local ok, ids = pcall(CE.GetEquipmentSetIDs)
     return ok and type(ids) == "table" and ids or {}
 end
--- Your sets, as the game has them now.
-function SI.Sets()
+-- Your sets, as the game has them now. all: those of a spec you've unticked too
+function SI.Sets(all)
     if not SI.Has() then return {}, 0 end
     return SI.List(SI.Ids(), function(id)
         -- name, icon, setID, isEquipped, numItems, numEquipped
         local okI, name, icon, _, worn, items, wearing = pcall(CE.GetEquipmentSetInfo, id)
-        if not okI then return nil end
+        if not okI or not (all or ns.keepSets.SetKept(name)) then return nil end
         -- (Its picture: yours, its recipe's or its spec's before the game's own: SetRecipes.lua.)
         if ns.setRecipes and name then icon = ns.setRecipes.IconFor(name, icon) end
         return name, icon, worn, tonumber(items), tonumber(wearing)
@@ -202,7 +203,7 @@ function SI.TakeBack(set)
 end
 -- The set as the game has it now, or nil when it's gone.
 function SI.Now(set)
-    for _, s in ipairs((SI.Sets())) do if s.id == set.id then return s end end
+    for _, s in ipairs((SI.Sets(true))) do if s.id == set.id then return s end end
     return nil
 end
 -- Its pieces that are with you and not on you: { { slot, id } }
@@ -455,6 +456,9 @@ function SI.Lines()
     local out = { string.format("gear set icons on your bags: %s; %d set(s)%s", SI.On() and "on" or "off", #sets, left > 0 and string.format(" (%d more not shown)", left) or "") }
     for _, s in ipairs(sets) do
         out[#out + 1] = string.format("  %s%s", s.name, s.worn and " (wearing it)" or (s.items and s.wearing and string.format(" (%d of %d on)", s.wearing, s.items) or ""))
+    end
+    for _, name in ipairs(ns.setOrder.Names()) do
+        if not ns.keepSets.SetKept(name) then out[#out + 1] = string.format("  %s: no icon, its spec is unticked", name) end
     end
     local n = 0
     for _ in pairs(bars) do n = n + 1 end

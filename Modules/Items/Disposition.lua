@@ -347,7 +347,7 @@ local function verdictOf(item, key, mark)
             -- (0.35.1028) Every keep reason with the rule that gave it and its own icon (v.whys): the bag's
             -- top-right corner picks one of them by KeepCorner.lua's order, and the tooltip's Flow Seller
             -- block lists them all, in the rules' own words.
-            v.whys = { { rule = e.key, action = v.action, reason = v.reason, icon = v.icon, icons = v.icons, role = v.role,
+            v.whys = { { rule = e.key, action = v.action, reason = v.reason, icon = v.icon, icons = v.icons, role = v.role, roles = v.roles,
                 keepCount = v.keepCount, inBags = v.inBags, bagKeep = v.bagKeep, keepWords = v.keepWords } }
             if v.action == "keep" and v.reason and not GENERIC[e.key] then
                 local reasons, seen = { v.reason }, { [v.reason] = true }
@@ -359,7 +359,7 @@ local function verdictOf(item, key, mark)
                         if ok2 and w and w.action == "keep" and w.reason and not seen[w.reason] then
                             reasons[#reasons + 1] = w.reason
                             seen[w.reason] = true
-                            v.whys[#v.whys + 1] = { rule = e2.key, action = "keep", reason = w.reason, icon = w.icon, icons = w.icons, role = w.role,
+                            v.whys[#v.whys + 1] = { rule = e2.key, action = "keep", reason = w.reason, icon = w.icon, icons = w.icons, role = w.role, roles = w.roles,
                                 keepCount = w.keepCount, inBags = w.inBags, bagKeep = w.bagKeep, keepWords = w.keepWords }
                             v.icon = v.icon or w.icon
                         end
@@ -2186,6 +2186,16 @@ reg("notGear", 30, function(i)
     if not i.gear then return { action = "keep", reason = "not gear (materials, food, potions...)" } end
 end)
 
+-- (26.53.229) Every spec you keep a set for that gear is better for, in the order of your ticks: the corner shows each.
+-- Pure: diffs: G:Compare's; row: K.CountRoles().row
+function D.BetterFor(diffs, row)
+    local out = {}
+    for _, role in ipairs(row or {}) do
+        if (diffs and diffs[role] or 0) >= ns.UPGRADE_STEP then out[#out + 1] = role end
+    end
+    return out
+end
+
 -- An upgrade once you train its weapon skill (a sword before you've learned
 -- Swords): keep it; the route plans the weapon master.
 reg("needsTraining", 35, function(i)
@@ -2195,7 +2205,7 @@ reg("needsTraining", 35, function(i)
     local roles = ns.keepSets.CountRoles()
     local role = ns.keepSets.BestGain(g.diffs, roles)
     if role then
-        return { action = "keep", role = role, reason = "upgrade" .. ns.keepSets.ForText(role, roles) .. " once you train " .. (g.skill or "its weapon skill") .. " (weapon master)" }
+        return { action = "keep", role = role, roles = D.BetterFor(g.diffs, roles.row), reason = "upgrade" .. ns.keepSets.ForText(role, roles) .. " once you train " .. (g.skill or "its weapon skill") .. " (weapon master)" }
     end
 end)
 
@@ -2238,8 +2248,9 @@ reg("laterOrOtherRole", 40, function(i)
     local g = i.gear
     if not g.canUse then return nil end
     local main = ns:LevelingRole()
+    local better = D.BetterFor(g.diffs, ns.keepSets.CountRoles().row)
     if g.diffs[main] >= ns.UPGRADE_STEP then
-        return { action = "keep", role = main, reason = i.minLevel > UnitLevel("player") and "upgrade at level " .. i.minLevel
+        return { action = "keep", role = main, roles = better, reason = i.minLevel > UnitLevel("player") and "upgrade at level " .. i.minLevel
             or ns.gear.SetBehindText(ns:RoleName(main)) }
     end
     -- Another spec, when you keep its set ("Keep set for" on your bags).
@@ -2247,7 +2258,9 @@ reg("laterOrOtherRole", 40, function(i)
         local kept = ns.keepSets and ns.keepSets.Keeps(role)
         if ns.keepSets == nil then kept = ns.db.gear.keepOffspec end
         if role ~= main and kept and (g.diffs[role] or 0) >= ns.UPGRADE_STEP then
-            return { action = "keep", role = role, reason = "better for " .. ns:RoleName(role) }
+            local names = {}
+            for _, r in ipairs(better) do names[#names + 1] = ns:RoleName(r) end
+            return { action = "keep", role = role, roles = better, reason = "better for " .. (#names > 1 and table.concat(names, " and ") or ns:RoleName(role)) }
         end
     end
 end)

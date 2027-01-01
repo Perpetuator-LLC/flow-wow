@@ -23,6 +23,9 @@
 --     forgotten; its pieces go by the usual rules again).
 -- (26.53.1) And what a set was before something was saved over it, the last few times: "Back to how it was before ..."
 -- in its icon's menu.
+-- (26.53.229) A set that left the game with its spec's tick (TickSets.lua) has its copy too, but that's no reason to keep its
+-- gear: "off" says which spec's it was, "own" that it was one of yours (ticked again, it comes back from the copy; one Flow
+-- had built is built anew).
 -- /flow sets lists the copies; /flow sets restore <name>; /flow sets letgo <name>.
 -------------------------------------------------------------------------------
 
@@ -79,12 +82,13 @@ function SC.Update(old, now, watching, at)
     return out, deleted
 end
 
--- Pure: the sets an item belongs to (names), by item number. gone: the deleted ones, else the ones you have.
+-- Pure: the sets an item belongs to (names), by item number. gone: the deleted ones, else the ones you have. (Not one that
+-- went with its spec's tick.)
 function SC.SetsOf(list, itemId, gone)
     local out = {}
     if not itemId then return out end
     for name, c in pairs(list or {}) do
-        if (c.gone and true or false) == (gone and true or false) then
+        if (c.gone and true or false) == (gone and true or false) and not (c.gone and c.off) then
             for _, id in pairs(c.items or {}) do
                 if id == itemId then out[#out + 1] = name break end
             end
@@ -158,6 +162,16 @@ function SC.Renames(old, now)
     return out
 end
 
+-- Flow deleted a set because its spec is unticked (or you asked it to, own). The game may list it a moment longer.
+SC.left = {}   -- { [the game's number] = { role, own } }, until it's gone
+local function markLeft(c, role, own) c.gone, c.off, c.own = c.gone or time(), role, own or nil end
+function SC.LeftOut(set, role, own)
+    SC.left[set.id] = { role, own }
+    local c = copies()[set.name]
+    if c then markLeft(c, role, own) end
+    invalidate()
+end
+
 function SC.Look(watching)
     local now = SC.GameSets()
     if not now then return end
@@ -165,7 +179,15 @@ function SC.Look(watching)
     if ns.setEdit then for _, r in ipairs(SC.Renames(copies(), now)) do ns.setEdit.Carry(r.old, r.new) end end
     local list, deleted = SC.Update(copies(), now, watching, time and time() or 0)
     ns.db.gear.setCopies = list
+    local there, rest = {}, {}
+    for _, s in ipairs(now) do there[s.id] = true end
     for _, name in ipairs(deleted) do
+        local l = SC.left[list[name].id]
+        if l then markLeft(list[name], l[1], l[2]) else rest[#rest + 1] = name end
+    end
+    for id in pairs(SC.left) do if watching and not there[id] then SC.left[id] = nil end end
+    for _, name in ipairs(rest) do
+        for role, rec in pairs(ns.db.gear.setMade or {}) do if rec.name == name then ns.db.gear.setMade[role] = nil end end   -- (your own doing: the next of that name isn't Flow's)
         local got = SC.Have(list[name], function(id) return ns.api.Count(id) end)
         ns:Log("gear", string.format("the game's set '%s' was deleted: Flow keeps its copy (%d piece(s) in your bags)", name, #got))
         -- (0.35.573) A set kept for a spec (or Flow's Fishing): how it comes back, said.
@@ -233,7 +255,11 @@ function SC.RestoreJob(name)
         save = function()
             local ok, err = ns.setEdit.Create(name, c.icon or 134400, ignored)
             if not ok then return nil, err end
-            c.gone = nil
+            if c.off then   -- (still that spec's, ticked or not)
+                ns.db.gear.setRoles = ns.db.gear.setRoles or {}
+                ns.db.gear.setRoles[c.off] = name
+            end
+            c.gone, c.off, c.own = nil, nil, nil
             ns:Log("gear", string.format("restored the set '%s' with %d piece(s), %d missing", name, #got, #missing))
             ns.perf.Later(SC.SETTLE, function() pcall(SC.Look, false) end)
             return name
@@ -243,11 +269,11 @@ function SC.RestoreJob(name)
                 #missing > 0 and string.format(" (%d piece(s) are no longer in your bags: the set leaves those slots alone)", #missing) or "")
         end }
 end
-function SC.Restore(name, done)
+function SC.Restore(name, done, finished)
     done = done or function(_, text) if text then ns:Print(text) end end
     local job, why = SC.RestoreJob(name)
     if not job then return done(false, why) end
-    local ok, no = ns.setBuild.Run({ job }, done)
+    local ok, no = ns.setBuild.Run({ job }, done, finished)
     if not ok then done(false, no) end
 end
 
@@ -353,7 +379,7 @@ function SC.MenuItems()
     local names = SC.Deleted()
     if #names == 0 then return {} end
     local items = { { sep = true }, { title = true, text = "Deleted sets",
-        tipLines = { "Deleted sets", "Flow keeps a copy of each of your gear sets. While a deleted one's copy is kept, none of its pieces is sold." } } }
+        tipLines = { "Deleted sets", "Flow keeps a copy of each of your gear sets. While a deleted one's copy is kept, none of its pieces is sold, unless it went because you unticked its spec." } } }
     for _, name in ipairs(names) do
         local c = copies()[name]
         local got = SC.Have(c, function(id) return ns.api.Count(id) end)
@@ -361,7 +387,7 @@ function SC.MenuItems()
         items[#items + 1] = { text = string.format("Restore %s (%d of %d pieces with you)", name, #got, n), restore = name,
             disabled = InCombatLockdown() or #got == 0,
             func = function() SC.Restore(name) end }
-        items[#items + 1] = { text = "Let " .. name .. " go (its pieces can be sold again)", letGo = name,
+        items[#items + 1] = { text = "Let " .. name .. (c.off and " go (its spec is unticked: its pieces aren't kept for it)" or " go (its pieces can be sold again)"), letGo = name,
             func = function() if SC.LetGo(name) then ns:Print("Flow let your deleted " .. name .. " set go: its pieces go by the usual rules again.") end end }
     end
     return items
@@ -378,7 +404,7 @@ function SC.Lines()
         local c = copies()[name]
         local got = SC.Have(c, function(id) return ns.api.Count(id) end)
         out[#out + 1] = string.format("  %s: %d piece(s)%s", name, #SC.Pieces(c),
-            c.gone and string.format("; DELETED (%d with you, kept from being sold)", #got) or "")
+            c.gone and string.format(c.off and "; out of the game since its spec was unticked (%d with you, not kept for it)" or "; DELETED (%d with you, kept from being sold)", #got) or "")
     end
     if #names == 0 then out[#out + 1] = "  none yet (Flow copies them when it sees them)" end
     out[#out + 1] = "  /flow sets restore <name>   /flow sets letgo <name>"

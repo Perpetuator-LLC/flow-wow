@@ -76,7 +76,7 @@ ns:Register("test", "click: five taps at the bottom of Flow Settings turn develo
     end)
 end)
 
-ns:Register("test", "bags: a piece kept for a gear set shows that set's picture top left", function(t)
+ns:Register("test", "bags: a piece kept for a gear set shows that set's picture top right", function(t)
     local SM = ns.setMarks
     local idx = SM.Index({
         { name = "Tank", icon = "Interface\\Icons\\INV_Shield_06", items = { [16] = 111, [17] = 222 } },
@@ -85,13 +85,14 @@ ns:Register("test", "bags: a piece kept for a gear set shows that set's picture 
     t:eq(#(idx[111] or {}), 1, "in one set")
     t:eq(#(idx[222] or {}), 2, "in two sets, by ID or by link")
     t:ok(idx[0] == nil, "an empty slot is no item")
-    t:eq(SM.Icon(idx[222]), "Interface\\Icons\\INV_Shield_06", "two sets: the first one's picture")
-    t:eq(SM.Icon({ { name = "Mine" } }), SM.FALLBACK, "a set with no picture: the usual chest")
-    t:eq(SM.TipText(idx[222]), "Gear sets: Tank, Feral", "the tooltip names every set")
+    t:eq(SM.IconOf(idx[222][1]), "Interface\\Icons\\INV_Shield_06", "its own picture")
+    t:eq(SM.IconOf({ name = "Mine" }), SM.FALLBACK, "a set with no picture: the usual chest")
+    t:eq(SM.TipText(idx[222]), "Gear sets: |TInterface\\Icons\\INV_Shield_06:0|t Tank, |TInterface\\Icons\\Ability_Racial_BearForm:0|t Feral", "the tooltip names every set, with its picture")
     t:eq(SM.TipText({}), nil, "in no set: no line")
-    t:ok(SM.Wants({ v = { action = "keep" } }, idx[111]), "kept and in a set: the set's mark")
-    t:ok(not SM.Wants({ v = { action = "sell" } }, idx[111]), "Flow sells it: the coin, not the set")
-    t:ok(not SM.Wants({ v = { action = "keep" } }, {}), "kept for another reason: no set mark")
+    local Pick = ns.keepCorner.Pick
+    t:eq((Pick({ action = "keep" }, idx[111]) or {}).mark, "set", "kept and in a set: the set's mark")
+    t:eq(Pick({ action = "sell" }, idx[111]), nil, "Flow sells it: the coin, not the set")
+    t:eq(Pick({ action = "keep" }, {}), nil, "kept for another reason: no set mark")
     -- (0.35.1028) The set's mark is top right, a reason it's kept (KeepCorner.lua), not top left.
     t:eq(ns:Get("bagMark", "set").group, "kind", "the set's picture sits top right")
     t:ok(ns:Get("bagMark", "set") ~= nil, "the mark is registered")

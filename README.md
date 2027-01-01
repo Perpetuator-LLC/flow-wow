@@ -24,6 +24,7 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Every gear set's icon, and only those you keep** (26.53.229, not checked in game yet): gear in your bags shows each ticked spec's set it's in, side by side at the top right. Untick a spec and its icon is gone at once, and so is the set if Flow built it for the tick. A set of your own stays in the game until you delete it.
 - **Swim it or ride round?** (26.53.225, not checked in game yet): of two ways you've walked, the arrow takes the one that's quicker for you now. Water counts at the speed you swim, a druid's Aquatic Form too, the rest at your usual speed. Flow learns where the water is as you swim, and the arrow's line says "a swim: 260 yd" when it's a good part of the way.
 - **The numbers stand in the bars of Flow's nameplates** (26.53.223, not checked in game yet): health as `1.24K/2.01K (62%)`, the spell with its seconds, and the threat as "Threat 82%" or, while you tank, "Closest 82%". Everything in the bars, or thin bars with the words above as before, and three sizes of letters: `/flow hud nameplates`, Words.
 - **Auto: Flow manages your zones and your route** (26.53.228, not checked in game yet): one tick at the top of the Zones list, or in the Flow Router beside Shortest and Custom route. Flow picks the zones and quests worth doing at your level, finishes one place before the next, and hands in on the way. Turn it off and your own zones are back as they were. It was called Focus, and Most XP is part of it now.
@@ -1662,7 +1663,9 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   but stays behind (worth real gold unbound, too high a level, a weapon skill, a slot left alone, in your bank) is named on the
   icon's tooltip and once in chat, and has a yellow arrow in your bags.
 - **Keep set for**: a tick for each of your specs under your bags (below the money line). Ticked, its gear is kept, has its icon and counts as an
-  upgrade; unticked, gear that's only good for that spec is sold like any other you don't need. Drag the ticks (or right-click one) to say whose upgrade
+  upgrade; unticked, gear that's only good for that spec is sold like any other you don't need. Gear shows the icon of each ticked spec's set it's in, side
+  by side. A set Flow built for a tick leaves the game when you take the tick off; one you made or changed stays, and a right-click on the tick offers to
+  delete it (26.53.229, not checked in game yet). Drag the ticks (or right-click one) to say whose upgrade
   is picked first (26.53.181, not checked in game yet). Build sets makes the game's own
   equipment sets for the ticked ones (`/flow keepsets`): each spec's own set goes on, then what's better for it, it's saved,
   and your own gear goes back on. If a piece is missing or a fight starts, that set stays as it was and Flow says why. What a set was

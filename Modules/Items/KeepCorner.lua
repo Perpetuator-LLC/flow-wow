@@ -11,8 +11,11 @@
 --     1. a profession's tool or gear (Fishing Pole, Skinning Knife, +5 Herbalism gloves): its profession
 --     2. a profession's material: that profession (or up to three, side by side, as before)
 --     3. a quest's item: the quest mark
---     4. a gear set it's in: the set's picture
---     5. better for a spec (an upgrade later, another spec you keep): that spec's icon
+--     4. the gear sets it's in: each one's picture, side by side as the professions (26.53.229: "if it is selected, up in the
+--        top right corner I should see balance and restoration. All the icons that piece of gear is used for"), in the order of
+--        your "Keep set for" ticks; then the icon of each other spec you keep that it's better for. A spec you've unticked
+--        has neither.
+--     5. better for a spec (an upgrade later, another spec you keep): each such spec's icon
 --     6. anything else kept with an icon of its own (food, a potion, a goal)
 --     7. a bind-on-equip piece to list: the green BoE
 --   A thing for a profession is kept for that whatever set it's in; a set says more than "better for".
@@ -40,9 +43,29 @@ KC.RULE_KIND = {
     laterOrOtherRole = "spec", needsTraining = "spec",
 }
 
+-- Pure: the specs a verdict says it's better for, without those whose set it's in. In the order of your ticks.
+function KC.Better(v, sets)
+    local has, out = {}, {}
+    for _, s in ipairs(sets or {}) do for _, r in ipairs(s.roles or {}) do has[r] = true end end
+    for _, w in ipairs(type(v) == "table" and type(v.whys) == "table" and v.whys or {}) do
+        if w.action ~= "sell" and KC.RULE_KIND[w.rule] == "spec" then
+            for _, r in ipairs(w.roles and #w.roles > 0 and w.roles or { w.role }) do
+                if not has[r] then has[r] = true; out[#out + 1] = r end
+            end
+        end
+    end
+    return out
+end
+-- One picture's key: the game's sets give a number, Flow's own a path.
+local keys = {}
+local function picture(m)
+    if type(m) == "table" then return tostring(m.atlas or m.file) end
+    if not keys[m] then keys[m] = tostring(ns.setRecipes.GameIcon(m)):lower() end
+    return keys[m]
+end
 -- Pure: the one reason the top-right corner shows.
---   v: D:Decide's verdict (action, icon, icons, whys = { { rule, reason, icon, icons, role } }, boe)
---   sets: the gear sets it's in (SetMarks: { { name, icon } }); roleIcon: role -> icon path
+--   v: D:Decide's verdict (action, icon, icons, whys = { { rule, reason, icon, icons, role, roles } }, boe)
+--   sets: the gear sets it's in that count (SetMarks: { { name, icon, roles } }); roleIcon: role -> icon path
 -- -> { kind, icons = { mark... }, reason } or nil (nothing there).
 function KC.Pick(v, sets, roleIcon)
     if type(v) ~= "table" then return nil end
@@ -58,9 +81,12 @@ function KC.Pick(v, sets, roleIcon)
         local rank = KC.ORDER[kind] or 99
         if #icons > 0 and (not bestRank or rank < bestRank) then best, bestRank = { kind = kind, icons = icons, reason = reason }, rank end
     end
+    local better = {}
+    for _, r in ipairs(KC.Better(v, sets)) do better[#better + 1] = roleIcon and roleIcon(r) or nil end
     for _, w in ipairs(type(v.whys) == "table" and v.whys or {}) do
         local kind = KC.RULE_KIND[w.rule]
-        if kind == "spec" or (w.role and kind == nil) then
+        if kind == "spec" then offer("spec", better, w.reason)
+        elseif w.role and kind == nil then
             local path = w.role and roleIcon and roleIcon(w.role)
             offer("spec", path and { path } or {}, w.reason)
         elseif kind ~= "set" then
@@ -69,14 +95,17 @@ function KC.Pick(v, sets, roleIcon)
         end
     end
     if type(sets) == "table" and #sets > 0 then
-        offer("set", { sets[1].icon or (ns.setMarks and ns.setMarks.FALLBACK) or "Interface\\Icons\\INV_Chest_Chain_04" }, "gear set")
+        local icons = {}
+        for _, s in ipairs(sets) do icons[#icons + 1] = ns.setMarks.IconOf(s) end
+        for _, path in ipairs(better) do icons[#icons + 1] = path end
+        offer("set", icons, "gear set")
     end
     if not best and v.icon then best = { kind = "other", icons = { v.icon }, reason = v.reason } end
     if not best then return nil end
     -- The same picture once only (a profession's material for two of its own recipes...).
     local seen, one = {}, {}
     for _, m in ipairs(best.icons) do
-        local k = type(m) == "table" and tostring(m.atlas or m.file) or tostring(m)
+        local k = picture(m)
         if not seen[k] then seen[k] = true; one[#one + 1] = m end
     end
     best.icons = one
@@ -85,13 +114,22 @@ function KC.Pick(v, sets, roleIcon)
     return best
 end
 
--- The pick for a painted slot (cached on the ctx: every mark of the corner asks).
+-- The pick for a painted slot (cached on the ctx: every mark of the corner asks; and kept for the verdict, which stays the
+-- same one from paint to paint until something about your bags changes).
+local picks = setmetatable({}, { __mode = "k" })   -- { [verdict] = { pick, and what it was picked from } }
+local function iconOf(r) return ns:RoleIconPath(r) end
 function KC.ForCtx(ctx)
     if type(ctx) ~= "table" then return nil end
     if ctx.keepPick == nil then
-        local SM = ns.setMarks
-        local sets = (SM and ctx.id and ctx.v and ctx.v.action == "keep") and SM.For(ctx.id) or {}
-        ctx.keepPick = KC.Pick(ctx.v, sets, function(r) return ns:RoleIconPath(r) end) or false
+        local v = ctx.v
+        if type(v) ~= "table" then return nil end
+        local sets = ctx.id and v.action == "keep" and ns.setMarks.For(ctx.id) or nil
+        local was = picks[v]
+        if not (was and was.sets == sets and was.action == v.action and was.whys == v.whys and was.icon == v.icon and was.boe == v.boe) then
+            was = { sets = sets, action = v.action, whys = v.whys, icon = v.icon, boe = v.boe, pick = KC.Pick(v, sets, iconOf) or false }
+            picks[v] = was
+        end
+        ctx.keepPick = was.pick
     end
     return ctx.keepPick or nil
 end
@@ -102,17 +140,20 @@ end
 
 -- The spec's picture in the corner.
 ns:Register("bagMark", "spec", { group = "kind", order = 12, x = 2, y = 2,
-    build = function(m)
-        local t = m:CreateTexture(nil, "OVERLAY")
-        t:SetSize(14, 14)
-        t:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-        return t
-    end,
+    build = function(m) return ns.bagIcons.KindRow(m, true) end,
     wants = function(ctx) return KC.Wants(ctx, "spec") end,
-    paint = function(t, ctx)
+    paint = function(f, ctx)
         local p = KC.ForCtx(ctx)
-        t:SetTexture(p and p.icons[1])
+        ns.bagIcons.PaintKind(f, p and p.icons or {})
     end })
+-- What Flow does with a thing of yours, by its link: in your bags, else in your bank. nil: neither, or not read.
+function KC.VerdictOf(link)
+    local bag, slot, l = D:FindInBags(link)
+    if bag then return D:Decide(bag, slot, l) end
+    local id = tonumber(tostring(link):match("item:(%d+)"))
+    local bank = ns.db.bank and ns.db.bank.items
+    return id and bank and (bank[id] or 0) > 0 and D:DecideId(id) or nil
+end
 
 -------------------------------------------------------------------------------
 -- The Flow Seller block (the tooltip's Ctrl view)

@@ -1,5 +1,14 @@
 # Changelog
 
+## 26.53.229
+
+Not checked in game yet:
+
+- **Gear in your bags shows the icon of every gear set you keep that it's in, and nothing of a spec you've unticked.** A piece in your Restoration and Balance sets had Balance's icon alone, and kept it after you unticked Balance. Now the icons stand side by side, top right, in the order of your "Keep set for" ticks (three at most). After them comes the icon of any other spec you keep that the piece is better for. The tooltip has each with its name. A tick changes it all at once, in the bank too. Sets that are no spec's, like Fishing or your own, show as before, and so do the arrows along the bottom.
+- **Taking a tick off undoes what the tick did.** If Flow built a gear set because you ticked a spec, and you haven't changed that set since, it leaves the game again when you untick the spec. One line in chat says so. Tick it again and Flow builds it anew. It waits for the end of a fight, for a swap of gear to finish, and until you wear something else if the set is on you.
+- **A set of your own is never deleted by a tick.** That's any set you made, renamed or changed, and every set from before this version. Its icon is left out while its spec is unticked. Right-click the unticked spec for "Delete its set from the game": it asks first and keeps a copy, and ticking the spec again brings it back.
+- Gear kept because it's better for several of your specs now says all of them, not only the first.
+
 ## 26.53.228
 
 Not checked in game yet:

@@ -345,10 +345,11 @@ function SB.Clicked(set)
 end
 
 -- Something else of yours waits for the gear (Gear/AfterFight.lua): the build stops and your gear comes back, no more.
-function SB.Stop(why)
+-- calm: nothing waits for it (you took a tick off, TickSets.lua): it ends as any build does.
+function SB.Stop(why, calm)
     local run = SB.busy
     if not run then return false end
-    run.stop, run.soon = run.stop or why, true
+    run.stop, run.soon = run.stop or why, run.soon or not calm
     return true
 end
 

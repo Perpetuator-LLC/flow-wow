@@ -406,6 +406,7 @@ list to walk through.
 
 ## Gear and loot
 
+- **26.53.229** Gear shows the icon of every gear set you keep that it's in, side by side in the order of your ticks, and none of an unticked spec's; a set Flow built for a tick leaves the game when you take the tick off, a set of your own never does (not checked in game yet). *"Keep set for" under your bags; right-click an unticked one, "Delete its set from the game"*
 - **26.53.181** Only the specs ticked in "Keep set for" have an icon on gear, and the ticks can be dragged into your own order: the first one's upgrade is picked first, and a reward or a roll says which spec it's best for and why (not checked in game yet). *"Keep set for" under your bags: tick, drag, right-click*
 - **26.53.180** The green upgrade arrow says which spec it's for: with several ticked, that spec's small icon beside it (not checked in game yet). *A quest's rewards, a loot roll, the profession window's upgrades, Flow Improvements*
 - **26.53.179** Balance and Elemental are specs of their own: gear scored by spell power, intellect and mana, with their own icon, set and tick; nothing of it shows until you play or tick it (not checked in game yet). *"Keep set for" under your bags; Flow HUD, Buttons, "Your role": Caster*

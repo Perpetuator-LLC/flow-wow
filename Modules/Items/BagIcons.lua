@@ -233,36 +233,46 @@ function B.PaintMark(t, mark)
     t:SetVertexColor(1, 1, 1, 1)
     return "file"
 end
+-- (26.53.229) The corner's pictures, for a profession's mark, a gear set's and a spec's alike (SetMarks.lua, KeepCorner.lua).
+-- Each picture is made when one is first shown there: most slots never need one. trim: a picture with the game's own
+-- border, which is cut off.
+function B.KindRow(m, trim)
+    local f = CreateFrame("Frame", nil, m)
+    f:SetSize(14, 14)
+    f.icons, f.trim = {}, trim
+    return f
+end
+-- size: of one alone (nil: 14)
+function B.PaintKind(f, list, size)
+    if f.list == list then return end   -- (painted already, and a pick's list is never changed: KeepCorner.lua)
+    f.list = list
+    local lay = B.KindLayout(#list)
+    for i = 1, math.max(#f.icons, math.min(#list, B.KIND_MAX)) do
+        local l, t = list[i] and lay[i], f.icons[i]
+        if l then
+            if not t then
+                t = icon(f)
+                t:SetDrawLayer("OVERLAY", B.KIND_MAX - i)   -- (the first on top)
+                if f.trim then t:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+                f.icons[i] = t
+            end
+            B.PaintMark(t, list[i])
+            local wide = #list == 1 and size or l.size
+            t:SetSize(wide, wide)
+            t:ClearAllPoints()
+            t:SetPoint("TOPRIGHT", f, "TOPRIGHT", l.x, 0)
+            t:Show()
+        elseif t then t:Hide() end
+    end
+end
 ns:Register("bagMark", "what", { group = "kind", order = 10,
-    build = function(m)
-        local f = CreateFrame("Frame", nil, m)
-        f:SetSize(14, 14)
-        f.icons = {}
-        for i = 1, B.KIND_MAX do
-            f.icons[i] = icon(f)
-            f.icons[i]:SetDrawLayer("OVERLAY", B.KIND_MAX - i)   -- (the first on top)
-        end
-        return f
-    end,
+    build = function(m) return B.KindRow(m) end,
     -- (0.35.1028) One reason only: the strongest by KeepCorner.lua's order (a set, a spec and BoE have
     -- marks of their own in this corner; only one of them shows).
     wants = function(ctx) return ns.keepCorner.Wants(ctx, "what") end,
     paint = function(f, ctx)
         local p = ns.keepCorner.ForCtx(ctx)
-        local list = p and p.icons or {}
-        local lay = B.KindLayout(#list)
-        for i, t in ipairs(f.icons) do
-            local l = lay[i]
-            if l and list[i] then
-                B.PaintMark(t, list[i])
-                t:SetSize(l.size, l.size)
-                t:ClearAllPoints()
-                t:SetPoint("TOPRIGHT", f, "TOPRIGHT", l.x, 0)
-                t:Show()
-            else
-                t:Hide()
-            end
-        end
+        B.PaintKind(f, p and p.icons or {})
     end })
 
 -------------------------------------------------------------------------------

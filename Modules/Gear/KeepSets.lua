@@ -193,7 +193,9 @@ function K.NotKept(link, diffs)
     end
     local SC, others = ns.setCopies, {}
     for _, name in ipairs(SC and SC.SetsOf(ns.db.gear and ns.db.gear.setCopies, tonumber(link:match("item:(%d+)"))) or {}) do
-        if not K.RoleOfSet(name) then others[#others + 1] = name end
+        local kept, role = K.SetKept(name)   -- (26.53.229: a fourth spec you've unticked is a spec too)
+        if not role then others[#others + 1] = name
+        elseif not kept and #sets == 0 then sets[1] = ns:RoleName(role) end
     end
     return K.NotKeptText(sets, better, others)
 end
@@ -226,13 +228,39 @@ function K.Move(role, by)
 end
 function K.UsualOrder() saveOrder(nil, "put back") end
 
+-- (26.53.229) The specs a game set is for, by its name: a fourth spec you've unticked too, whose set is no spec's otherwise.
+function K.RolesOfSet(name)
+    local out = {}
+    for _, role in ipairs(G.ROLES) do
+        local s = G.sets:GameSet(role)
+        if s and s.name == name then out[#out + 1] = role end
+    end
+    if #out > 0 then return out end
+    for _, role in ipairs(ns.roles.Mine()) do
+        if (ns.db.gear.setRoles and ns.db.gear.setRoles[role] or K.SetName(ns:RoleName(role))) == name then out[#out + 1] = role end
+    end
+    return out
+end
+-- Does a game set count, for the marks on your bags and the row of set icons? "I would expect balance to not show at all unless
+-- it's selected." One that's a spec's: while a spec it's for is ticked. Any other (Fishing, your own) always.
+--   -> true or false; that spec (nil: no spec's) and its place among the ticks
+function K.SetKept(name)
+    local roles = K.RolesOfSet(name)
+    if #roles == 0 then return true end
+    for place, kept in ipairs(K.CountRoles().row) do
+        for _, role in ipairs(roles) do if role == kept then return true, role, place end end
+    end
+    return false, roles[1]
+end
+
 -- (0.35.573) A spec's set that was deleted and Flow has a copy of: its name, or nil.
 -- ("If they deleted it and it was checked, I'm not sure how we handle that.")
+-- (26.53.229: not one Flow built for a tick and took out again with it: the next tick builds it anew.)
 function K.DeletedCopy(role)
     local name = (ns.db.gear.setRoles and ns.db.gear.setRoles[role]) or K.SetName(ns:RoleName(role))
     local copies = ns.db.gear.setCopies
     local c = copies and copies[name]
-    return (c and c.gone) and name or nil
+    return (c and c.gone and not (c.off and not c.own)) and name or nil
 end
 -- Pure: a spec's set as the tick shows it: "set" (it has one), "deleted" (Flow has its
 -- copy), "none". hasSet, deletedName: what's known.
@@ -242,27 +270,22 @@ function K.SetState(hasSet, deletedName)
     return "none"
 end
 -- Makes a spec's set where there's none: its deleted set back from Flow's copy when there
--- is one (the pieces you chose), else built from your bags. done(ok, text).
-function K:MakeSet(role, done)
+-- is one (the pieces you chose), else built from your bags. done(ok, text); o: K:Build's
+function K:MakeSet(role, done, o)
     local name = K.DeletedCopy(role)
-    if name and ns.setCopies and ns.setCopies.Restore then return ns.setCopies.Restore(name, done) end
-    return K:Build(role, done)
+    if name and ns.setCopies and ns.setCopies.Restore then return ns.setCopies.Restore(name, done, o and o.finished) end
+    return K:Build(role, done, o)
 end
--- A tick was set. noBuild: don't make the game's set for it.
+-- A tick was set or taken off. noBuild: don't make the game's set for it, nor take out the one Flow made (TickSets.lua).
 function K:Tick(role, on, noBuild)
     ns.db.gear.keepSet = ns.db.gear.keepSet or {}
     ns.db.gear.keepSet[role] = on and true or false
     refreshed()
     K:Refresh()
     if ns.roles.Second(role) then G.sets:Refresh() end   -- (a set named for it counts from now on, or no longer)
-    if on and not noBuild and K.autoBuild and G.sets:HasEquipmentManager() and not G.sets:GameSet(role) then
-        -- (0.35.573: said, so a tick that makes a set isn't a surprise: "if you click keep set
-        -- for, then it will build the set. So that's not intuitive.")
-        local label = ns:RoleName(role)
-        ns:Print(K.DeletedCopy(role) and string.format("Keeping %s: its set was deleted, so Flow brings it back from its copy.", label)
-            or string.format("Keeping %s: it has no gear set yet, so Flow builds one from your bags.", label))
-        K:MakeSet(role)
-    end
+    if ns.setIcons then ns.setIcons.Refresh() end        -- (its set's icon comes and goes with the tick)
+    if ns.banker and ns.banker.GridAgain then ns.banker.GridAgain() end
+    if not noBuild and K.autoBuild and G.sets:HasEquipmentManager() then ns.tickSets.Ticked(role, on) end
 end
 
 -------------------------------------------------------------------------------
@@ -762,13 +785,21 @@ function K.Job(role)
 end
 
 -- Makes (or brings up to date) the game's set for a spec. done(ok, text) when it's saved, or why it isn't; your own gear
--- then goes back on.
-function K:Build(role, done)
+-- then goes back on. o: { made = fn(name) the game has a new set by it, finished = fn() your own gear is back on }
+function K:Build(role, done, o)
     done = done or function(_, text) if text then ns:Print(text) end end
     if InCombatLockdown() then return done(false, "Flow builds gear sets out of a fight.") end
     local job, why = K.Job(role)
     if not job then return done(false, why) end
-    local ok, no = ns.setBuild.Run({ job }, done)
+    if o and o.made and not (G.sets:GameSet(role) or K.DeletedCopy(role)) then
+        local save = job.save
+        job.save = function(changed)
+            local name, err = save(changed)
+            if name then o.made(name) end
+            return name, err
+        end
+    end
+    local ok, no = ns.setBuild.Run({ job }, done, o and o.finished)
     if not ok then done(false, no) end
 end
 
@@ -1122,6 +1153,10 @@ function K.WatchRole()
     end
     K.roleSeen, K.roleLooks = nil, 0
     if last ~= now and (ns.roles.Second(now) or ns.roles.Second(last)) then G.sets:Refresh() end   -- (its set is looked for now)
+    if last ~= nil and last ~= now then   -- (the spec you play is always kept: its set's icon and marks are there now)
+        refreshed()
+        if ns.setIcons then ns.setIcons.Refresh() end
+    end
     local keep = K.RoleChanged(last, now, last ~= nil and K.Keeps(last))
     if keep then
         K:Tick(keep, true, true)
@@ -1301,7 +1336,7 @@ local function makeBar(frame)
                 GameTooltip:AddLine("The spec you level as: always kept (/flow spec changes it).", 0.8, 0.8, 0.8, true)
             else
                 GameTooltip:AddLine("Ticked: gear that's better for this spec is kept and has its icon, and so is what's in its set.", 0.8, 0.8, 0.8, true)
-                GameTooltip:AddLine("Unticked: no icon, and that gear is sold, auctioned or disenchanted like any other you don't need.", 0.8, 0.8, 0.8, true)
+                GameTooltip:AddLine("Unticked: no icon, and that gear is sold, auctioned or disenchanted like any other you don't need. A set Flow built for the tick leaves the game again.", 0.8, 0.8, 0.8, true)
             end
             for _, l in ipairs(K.OrderLines(K.CountRoles())) do GameTooltip:AddLine(l, 0.8, 0.8, 0.8, true) end
             local name, from = G.sets:SetFor(self.role)
@@ -1309,6 +1344,8 @@ local function makeBar(frame)
             GameTooltip:AddLine(name and ("Its set: " .. name .. " (" .. tostring(from) .. ").")
                 or (deleted and ("Its set " .. deleted .. " was deleted (orange). Ticked, Build sets brings it back from Flow's copy; ticking it does too.")
                 or "It has no set yet (grey). Ticking it builds one from your bags; so does Build sets."), 1, 0.82, 0, true)
+            local stays = ns.tickSets.TipText(self.role)
+            if stays then GameTooltip:AddLine(stays, 1, 0.82, 0, true) end
             GameTooltip:Show()
         end)
         cb:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -1350,6 +1387,7 @@ function K.OrderItems(role)
     step("Move right", 1)
     out[#out + 1] = { text = "The usual order", stay = true, disabled = K.Order() == nil, tip = "The spec you play first, then the one that gains most.",
         refresh = function(it) it.disabled = K.Order() == nil end, func = function() K.UsualOrder() end }
+    for _, it in ipairs(ns.tickSets.MenuItems(role)) do out[#out + 1] = it end
     return out
 end
 -- The ticks side by side, as they stand.
@@ -1470,6 +1508,7 @@ function K.Lines()
             end
         end
     end
+    for _, l in ipairs(ns.tickSets.Lines()) do out[#out + 1] = l end
     out[#out + 1] = "  an empty slot, asked of the game: " .. K.EmptyAnswer(GetInventoryItemLink, "player")
     out[#out + 1] = "  wearing: " .. tostring(K.WornRole()) .. "; rows on: " .. (function()
         local n = {}

@@ -24519,11 +24519,11 @@ ns:Register("test", "bag icons: an item shows the icon of each profession it's f
     local holder = CreateFrame("Frame", nil, UIParent)
     holder:SetSize(36, 36)
     local ok, f = pcall(def.build, holder)
-    t:ok(ok and f and #f.icons == B.KIND_MAX, "the mark is built" .. (ok and "" or (": " .. tostring(f))))
+    t:ok(ok and f and #f.icons == 0, "the mark is built, its pictures as they're needed" .. (ok and "" or (": " .. tostring(f))))
     if ok and f then
         local okP, err = pcall(def.paint, f, { v = { icon = "Interface\\Icons\\INV_Misc_Food_15",
             icons = { "Interface\\Icons\\INV_Misc_Food_15", "Interface\\Icons\\Trade_Herbalism" } } })
-        t:ok(okP and f.icons[1]:IsShown() and f.icons[2]:IsShown() and not f.icons[3]:IsShown(), "two professions: two icons" .. (okP and "" or (": " .. tostring(err))))
+        t:ok(okP and f.icons[1]:IsShown() and f.icons[2]:IsShown() and f.icons[3] == nil, "two professions: two icons" .. (okP and "" or (": " .. tostring(err))))
         okP = pcall(def.paint, f, { v = { icon = "Interface\\Icons\\INV_Misc_Food_15" } })
         t:ok(okP and f.icons[1]:IsShown() and not f.icons[2]:IsShown(), "a mark with one icon (a quest's, a single profession's): one")
     end

@@ -325,6 +325,7 @@ local function ask(title, words, yes, fn)
     items[#items + 1] = { text = "No, leave it", func = function() end }
     ns.menu:Open(items)
 end
+SE.Ask = ask
 
 -- A set's pieces: every slot, what the set has for it, and a menu for each.
 function SE.PieceItems(set)
@@ -375,7 +376,7 @@ end
 -- The first part of an icon's menu: what you'd do with the set.
 function SE.MenuItems(set)
     local fight, SO = SE.InFight(), ns.setOrder
-    local names = SO.Names()
+    local names = SO.Shown()
     local at = SO.At(names, set.name)
     local out = {}
     if fight then out[#out + 1] = { text = SE.FIGHT, disabled = true } end
@@ -391,7 +392,7 @@ function SE.MenuItems(set)
     local function step(text, by, can)
         out[#out + 1] = { text = text, stay = true, disabled = not can, tip = tip, by = by,
             refresh = function(it)
-                local now = SO.Names()
+                local now = SO.Shown()
                 local i = SO.At(now, set.name)
                 it.disabled = not (i and now[i + by])
             end,

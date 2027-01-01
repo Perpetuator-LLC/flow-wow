@@ -9,7 +9,7 @@
 -- one that's gone isn't there, one you rename keeps its place (SetEdit.lua). Nothing placed: by name.
 --
 --   ns.setOrder.Sort(list[, order][, nameOf])   -- puts a list of sets in your order, and returns it
---   ns.setOrder.Move(name, by) / MoveTo(from, to) / ByName()
+--   ns.setOrder.Move(name, by) / MoveTo(from, to) / ByName()   -- places among those you see (SO.Shown)
 -------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -64,6 +64,22 @@ function SO.Names()
     return SO.Sort(out, SO.Saved())
 end
 
+-- (26.53.229) Those with an icon on your bags: not the set of a spec you've unticked (K.SetKept).
+function SO.Shown()
+    local out = {}
+    for _, name in ipairs(SO.Names()) do if ns.keepSets.SetKept(name) then out[#out + 1] = name end end
+    return out
+end
+-- Pure: all your sets, with those you see in their new order; the others stay where they are. all, shown: names
+function SO.Merge(all, shown)
+    local seen, out, n = {}, {}, 0
+    for _, name in ipairs(shown) do seen[name] = true end
+    for i, name in ipairs(all) do
+        if seen[name] then n = n + 1; out[i] = shown[n] else out[i] = name end
+    end
+    return out
+end
+
 local function save(order, why)
     ns.db.gear.setOrder = order
     ns:Log("gear", "gear set order: " .. (order and table.concat(order, ", ") or "by name") .. " (" .. why .. ")")
@@ -73,14 +89,14 @@ local function save(order, why)
 end
 -- The set at one place goes to another (the places as the icons stand). -> true when it moved
 function SO.MoveTo(from, to)
-    local order = SO.Moved(SO.Names(), from, to)
+    local order = SO.Moved(SO.Shown(), from, to)
     if not order then return false end
-    save(order, order[to] .. " to place " .. to)
+    save(SO.Merge(SO.Names(), order), order[to] .. " to place " .. to)
     return true
 end
 -- A set goes that many places on (-1: one to the left). -> true when it moved
 function SO.Move(name, by)
-    local at = SO.At(SO.Names(), name)
+    local at = SO.At(SO.Shown(), name)
     return at ~= nil and SO.MoveTo(at, at + by)
 end
 function SO.ByName() save(nil, "ordered by name") end
