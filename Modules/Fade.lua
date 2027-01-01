@@ -454,6 +454,20 @@ function F.New(world)
         if not world.fight() then K.Apply(looks % F.DEEP) end
     end
 
+    -- (26.53.272) One that an animation of the game's own shows, though its alpha is set to nothing: a cast bar as it fades out. Stopped, and
+    -- it's see-through again. Cheap while it is, so it may be asked in every frame. -> was it showing?
+    function K.Again(name)
+        local rec = changed[name]
+        if not rec or rec.given then return false end
+        local a = read(rec, rec.frame, "GetAlpha")
+        if not finite(a) or a <= F.SEEN then return false end
+        if rec.frame.GetAnimationGroups then
+            for _, g in ipairs({ rec.frame:GetAnimationGroups() }) do if g:IsPlaying() then g:Stop() end end
+        end
+        away(rec)
+        return true
+    end
+
     function K.Busy() return next(askers) ~= nil or next(changed) ~= nil end
 
     -- The frames Flow has faded now (for the tests and the diagnostics).
@@ -525,7 +539,7 @@ local real = F.New({
         if ns.problems then ns.problems.Note("game frame", name, "should be out of sight while Flow stands in for it, and kept showing: " .. why) end
     end,
 })
-F.Changed, F.Say, F.Spared = real.Changed, real.Say, real.Spared
+F.Changed, F.Say, F.Spared, F.Again = real.Changed, real.Say, real.Spared, real.Again
 
 -- The timer runs only while something is faded.
 local ticker

@@ -65,6 +65,7 @@ S.HOMES.buttons      = { title = "Flow Buttons", order = 10, hud = "buttons",
     end }
 S.HOMES.cooldowns    = { title = "Flow Cooldowns", order = 11, hud = "cooldowns", rows = function() return ns.cooldowns.MenuRows() end }
 S.HOMES.buffs        = { title = "Flow Buffs", order = 12, hud = "buffs", rows = function() return ns.buffStrip.MenuRows() end }
+S.HOMES.castbar      = { title = "Flow Cast Bar", order = 15, where = "right-click it", rows = function() return ns.castBar.MenuRows() end }
 S.HOMES.unitframes   = { title = "Flow Unit Frames", order = 13, hud = "unitframes",
     rows = function() return S.LineRows(framesAll(), S.HUD_SAME.unitframes) end }
 S.HOMES.plates       = { title = "Flow's nameplates", order = 14, hud = "plates",
@@ -113,6 +114,7 @@ home("buttons", nil, { "Self button", "Button 1's Shift", "Button ", "Dock the s
     "A job is on one button", "Click the icons beside", "Sparks on the fight spell",
     "Keep my fight presses", "Fight spells in priority order", "Show the modifier's spell", "Show what a spell is waiting",
     "A glint round" })
+home("castbar", nil, { "Flow Cast Bar" })
 home("unitframes", nil, { "Flow Unit Frames", "Hide the game's own player and target", "Hide the game's own party and raid", "Lock Flow Unit Frames" })
 home("plates", nil, { "Flow's own slim nameplates", "Combo points on your target's", "Your threat on enemy", "Show threat on your own", "A small threat badge" })
 
@@ -165,7 +167,7 @@ home("professions", nil, { "Profession reminders" })
 home("clickcasting", nil, { "Keep click-cast macros", "What your clicks cast" })
 
 -- What you can't right-click while it's off: on the page too, beside the arrow, the tracker and the button (registry "window").
-shows({ "Cooldowns", "List my buffs and their time left", "Flow Unit Frames", "Flow's own slim nameplates", "Flow Top Bar", "Flow Improvements: the ! button and its list in chat", "Show the route on the world map", "Minimap frame",
+shows({ "Cooldowns", "Flow Cast Bar", "List my buffs and their time left", "Flow Unit Frames", "Flow's own slim nameplates", "Flow Top Bar", "Flow Improvements: the ! button and its list in chat", "Show the route on the world map", "Minimap frame",
     "Dungeons button on the minimap", "Gear set icons on your bags", "Flow Seller under the vendor window" })
 
 -- What stays on the page, and why.

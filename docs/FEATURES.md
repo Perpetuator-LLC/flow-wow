@@ -23,6 +23,7 @@ list to walk through.
 
 ## The easy buttons (what to press)
 
+- **26.53.272** Flow Cast Bar: your casts and channels in place of the game's bar, with a blue end from which your next press already counts, the spell that waits at its end, and the seconds a hit cost you (not checked in game). *`/flow castbar on` or Flow Settings; right-click the bar; Flow HUD, Unit frames, You: "Cast bar", "On its own"*
 - **26.53.100** Button 1 stays on the screen with an enemy targeted, with auto attack on and in a fight, in every form and for every class: what the key opens with, or in grey why it can't ("Leave Travel Form to cast"); the auto-attack badge beside it can be clicked on and off, the swing line shows only in a fight and in reach, and the crossed swords in a fight are bigger (not checked in game yet). *Just happens.*
 - **26.53.84** A cat's advice in a group: Rake whenever its bleed is missing, Faerie Fire while your energy comes back, Cower when your target turns on you though someone tanks, Shred only where it gives more for the energy than Claw. For every class, "several on you" in a group counts the enemies on you, not all your tank holds (not checked in game yet). *Just happens; `/flow rot why` says how many are on you*
 - **26.53.62** What the game has queued to cast next: the cast bar on your buttons turns blue when a press will be kept, and the kept spell's small icon stands beside it (with a name when it's a heal for someone else); grey means you pressed too early. Every class, all four buttons, your own bars when the game says so (not checked in game yet). *Just happens; Flow Settings, Your easy key, "Show what's queued to cast next"; how early a press counts: Suggested WoW settings, "Queue a spell this early"*
@@ -830,6 +831,7 @@ Every Flow window, with the quickest way to open it.
 | Flow Top Bar | on screen, once ticked in Flow Settings; `/flow infobar on` | 0.35.979 |
 | Flow Unit Frames | on screen; their choices are a tab of Flow HUD: `/flow frames`; the frames on screen once ticked there or in Flow Settings, or `/flow frames on` | 0.35.980 |
 | Flow Buffs | on screen under your player frame, once ticked in Flow Settings; `/flow buffs on`; right-click a buff for its options (26.52.2) | 0.35.974 |
+| Flow Cast Bar | on screen while you cast, once ticked in Flow Settings; `/flow castbar on`; right-click it for its options | 26.53.272 |
 | Flow Cooldowns | on screen, on unless turned off in Flow HUD, Cooldowns ("Cooldowns in a row" until 0.35.996); `/flow cooldowns` says what it watches; right-click an icon for its options (26.52.75) | 0.35.847 |
 | Flow Chat | `/si` | 0.35.82 |
 | Flow Whispers | `/flow whispers` | 0.35.521 |

@@ -794,6 +794,7 @@ function BE.ShowButtons()
     if not BE.active then return false end
     local PV = ns.buttonPreview
     if PV and PV.ShowAll then pcall(PV.ShowAll, true) end
+    pcall(ns.castBar.Sample)
     if ns.RefreshMoveHandles then pcall(ns.RefreshMoveHandles) end
     if ns.PaintMoveLit then pcall(ns.PaintMoveLit) end
     if ns.cooldowns and ns.cooldowns.Refresh then pcall(ns.cooldowns.Refresh) end
@@ -831,6 +832,7 @@ function BE.Off(atFight)
     if ns.FinishMoves then pcall(ns.FinishMoves, atFight and true or false, true) end   -- (a drag going: finished where it is)
     local PV = ns.buttonPreview
     if PV and PV.ShowAll then pcall(PV.ShowAll, false) end
+    pcall(ns.castBar.Sample)
     if ns.RefreshMoveHandles then pcall(ns.RefreshMoveHandles) end
     if ns.cooldowns and ns.cooldowns.Refresh then pcall(ns.cooldowns.Refresh) end
 end

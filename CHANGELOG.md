@@ -1,5 +1,16 @@
 # Changelog
 
+## 26.53.272
+
+Not checked in game yet:
+
+- **Flow Cast Bar: your casts on a bar of Flow's, in place of the game's.** Flat and thin: the spell's icon, its name, the seconds left. It fills evenly, a channel empties, a batch of crafting has Flow's bar for the whole lot under it.
+- **Its blue end says when your next press already counts.** From the fine blue line on the game keeps your press and casts it as soon as it can. When your cast gets there the whole bar turns blue: press now. The spell that waits stands at the bar's end; in grey, you pressed too early.
+- **The blue end is as long as the game's own window for it** (0.4 s unless you changed it), so it's over a quarter of a 1.5 s cast. There's no extra part for your latency: in a record of 7,777 presses they counted from that window's start on, and no worse in the last moments.
+- A hit that sets you back shows as "+0.5" by the seconds. "Interrupted" and "Failed" stand in the bar for a moment.
+- **Right-click the bar** for its choices: the blue end, the icon, the seconds, the width and height, and the global cooldown after instant spells too (off at first). The same ones are in Flow HUD, Unit frames, You, where "Cast bar" can now be "On its own". Move it in Flow Edit Mode.
+- **Off until you turn it on**: `/flow castbar on`, or tick Flow Cast Bar in Flow Settings. Should it ever have an error, the game's own bar is back at once.
+
 ## 26.53.271
 
 Not checked in game yet:

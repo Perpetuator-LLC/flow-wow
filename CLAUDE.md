@@ -29,7 +29,7 @@ replaces something of the game's, or takes a key, comes with its way back: a `fa
 | `Flow.toc` | Load order. Every new file must be listed here or WoW never loads it. |
 | `Core.lua` | Event bus (`ns:On`), registries, saved data (`ns:OnLoad`), `/flow` commands (`ns.commands.x`). |
 | `Classes/<Class>/` | Class data, trainer spells, rotation. Paladin and Druid so far, read from the game; the other seven have first guesses in `Classes/ClassData.lua`, `ClassSpells.lua` and `Others/Rotations.lua` (marked untested). A class folder of your own is a great first contribution. |
-| `Modules/Rotation/` | Rotation engine, cast button/key, the Forever API shims (`Compat.lua`, `ns.api`). |
+| `Modules/Rotation/` | Rotation engine, cast button/key, Flow Cast Bar (`CastBar.lua`), the Forever API shims (`Compat.lua`, `ns.api`). |
 | `Modules/Nav/` | Route: goals (`Goals.lua`), planner, arrow and panels (`Nav.lua`), world map (`MapOverlay.lua`), tracker. |
 | `Modules/Crafting/` | Profession guides, recorded recipes, skill plans that become route steps. |
 | `Modules/Gear/`, `Modules/Items/` | Gear scores per role, bag icons, selling, keep reasons. |
@@ -385,7 +385,7 @@ If anything is there, fix it before other work, even if nobody mentioned it:
   lifted above its own contents each time it comes up.
 - **Every view is named "Flow <Name>"**: Flow Tracker, Flow Router, Flow Seller, Flow
   Improvements, Flow Chat, Flow Spells, Flow Talents, Flow Professions, Flow Settings, Flow
-  Setup, Flow Key Bindings, Flow Banker, Flow Meters, Flow Auctions (Flow Trader is its Buy view), Flow Prices, Flow Deaths, Flow Batch, Flow Crafting Plan, Flow Dungeon Map, Flow Dungeon Quests (part of Flow Dungeon Map), Flow Quest Line, Flow Quest Log, Flow Quest Text (part of Flow Quest Log), Flow Whispers, Flow Edit Mode, Flow Look, Flow Feedback, Flow Boss Drops, Flow Dungeon Reminder, Flow Buttons, Flow Copy, Flow Top Bar, Flow Buffs, Flow Cooldowns, Flow HUD (the one window for what Flow puts on your screen: a tab each for Flow Buttons, Flow Cooldowns, Flow Buffs, Flow Unit Frames and Flow's nameplates), Flow Unit Frames (the frames), Flow Settings Import, Flow Price Experiments (developer mode), Flow Price Ladder, Flow Planner, Flow Arrow (the arrow, as Flow Edit Mode names it), Flow Click Casting, Flow Drop for Now. Use that name in its title and wherever text mentions it ("Buy it back in the Flow
+  Setup, Flow Key Bindings, Flow Banker, Flow Meters, Flow Auctions (Flow Trader is its Buy view), Flow Prices, Flow Deaths, Flow Batch, Flow Crafting Plan, Flow Dungeon Map, Flow Dungeon Quests (part of Flow Dungeon Map), Flow Quest Line, Flow Quest Log, Flow Quest Text (part of Flow Quest Log), Flow Whispers, Flow Edit Mode, Flow Look, Flow Feedback, Flow Boss Drops, Flow Dungeon Reminder, Flow Buttons, Flow Copy, Flow Top Bar, Flow Buffs, Flow Cooldowns, Flow Cast Bar, Flow HUD (the one window for what Flow puts on your screen: a tab each for Flow Buttons, Flow Cooldowns, Flow Buffs, Flow Unit Frames and Flow's nameplates), Flow Unit Frames (the frames), Flow Settings Import, Flow Price Experiments (developer mode), Flow Price Ladder, Flow Planner, Flow Arrow (the arrow, as Flow Edit Mode names it), Flow Click Casting, Flow Drop for Now. Use that name in its title and wherever text mentions it ("Buy it back in the Flow
   Seller"), and give any new view one the same way.
 
 ## Every change

@@ -274,6 +274,14 @@ global cooldown), `SQ.press` the press waiting. Pure: `SQ.Reckon(busy, now, wind
 read by hooks (`SQ.Hook`, `SQ.ReadPress`), your own bars by `SQ.OnBars`; `SQ.Tick` runs only while something does. `CE.Draw` (CastEdge.lua) paints the bar, blue by `SQ.Blue`
 and `SQ.Gap`. A press's record is `ns.spellQueueLog` (`L.Keep`, `L.Verdict`, `L.Lines`; saved in `ns.db.spellQueue`, shared by your characters). A new button that casts goes in `SQ.BUTTONS`, or among the faces.
 
+(26.53.272) **Flow Cast Bar** (`Modules/Rotation/CastBar.lua`, `ns.castBar`): your casts and channels, moved by `ns.castLine`. Its blue end is a second status bar under
+the cast's: as long as the cast, filled with the window from its end, so the game works out its width and nothing hidden is compared; the line hangs from that fill. Pure: `FC.Length`
+(the same moment as `SQ.Open`, held against it in a test). `SQ.Watched()` is true while the buttons or the bar want the queue followed; `SQ.Paint` hands the press to `FC.Next`, `SQ.Tick` a global
+cooldown to `FC.Global`, and both draw the same icon (`SQ.NewMark`, `SQ.Dress`). The game's bar goes through `ns.fade` (key "cast bar") and comes back by the `fallBack` "cast bar", at the first error
+(`Must`); its own fading out is an animation that shows it whatever its alpha is, so `ns.fade.Again` stops that, asked only while Flow's shows and 1.5 s after. `FC._driver` runs only then.
+One choice, two places: your own frame's `cast` reads "own" while it's on (`C.Get`), and `C.Spec` draws none there. Not chosen: on for a developer's install, off on a release (`FC.First`).
+**No part for the latency**: the record ("--- spell queue", 7,777 presses) has the edge at the window's 0.4 s, and presses in the last 0.1 s no worse than the rest of it.
+
 (26.52.115) **Icon and press** (docs/BUTTONS.md): `X.Truth(list, get, host, set)` and `X.Casts(b)` (ExtraButton.lua), `K.CastOf` / `K.Casts()` (CareKeys.lua) and
 `FF.Casts(b)` read what a button casts from its attributes; paint from those, never from the plan. `FF.Follow` repaints in a fight, `FF.Forget` drops what was
 remembered as written. An empty press's picture is `EP.Place(frame, empty)`. **Steady presses** (`Modules/Rotation/SteadyPress.lua`): `BP.SteadyCands(o)`,

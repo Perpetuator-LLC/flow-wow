@@ -24,6 +24,7 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Flow Cast Bar: see when your next press already counts** (26.53.272, not checked in game yet): your casts in place of the game's bar, with a blue end. From its line on the game keeps your next press and casts it as soon as it can, so no time is lost between two spells. `/flow castbar on`
 - **Your custom route is one list, wherever you change it** (26.53.265, not checked in game yet): move, skip or add one thing in Flow Planner and it's your custom route; "Back to Auto" or "Back to Shortest" gives back what you had. Add a quest from Flow Quest Log and it lights up in the list, where it's the least way round.
 - **A step's tooltip, each thing once** (26.53.258, not checked in game yet): what to do, one line of why, what comes after it in its quest and how far, and what the clicks do. Hold Ctrl for the rest: the step you point at stands in its quest's list as "this step".
 - **Wider tooltips, wider still with Ctrl** (26.53.257, not checked in game yet): Flow's long tooltips have about 55 letters a line, where they had 35, and about 85 while you hold Ctrl. Short ones stay small.
@@ -508,6 +509,10 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   Rake), then goes on to your usual attacks.
 - **Combo points on the nameplate**: small dots under your target's health bar, green when a finisher is ready, else in the
   game's own combo colour (`/flow combo`).
+- **Flow Cast Bar** (26.53.272, not checked in game yet; off until you tick it: `/flow castbar on`): your casts and channels in place of the
+  game's own bar. Its blue end is when your next press already counts: from the line on the game keeps a press and casts it as soon as it can,
+  the whole bar turns blue, and the spell that waits stands at its end (in grey: pressed too early). Right-click it for its choices, drag it
+  in Flow Edit Mode. An error, or switching it off, brings the game's bar back.
 - **Flow Cooldowns** (on unless you untick it, under Your easy key): your one cooldown display. It
   stands by itself, wherever you drag it, with a face for each of your spells on a cooldown of its own,
   soonest ready first, with the seconds left (`/flow cooldowns`). A spell whose effect is on you (Prowl

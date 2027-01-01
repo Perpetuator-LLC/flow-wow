@@ -140,6 +140,9 @@ function PG.Rows()
                 if not ticks[card] then ticks[card] = {}; out[#out + 1] = { ticks = ticks[card], card = card } end
                 table.insert(ticks[card], { key = f.key, label = f.label, tip = f.tip, get = get, set = set })
             else out[#out + 1] = { key = f.key, label = f.label, tip = f.tip, options = C.Options(kind, f), get = get, set = set, under = f.area ~= nil, card = card } end
+            if f.key == "cast" and get() == "own" then
+                for _, row in ipairs(ns.castBar.PageRows()) do row.card, row.under = card, true; out[#out + 1] = row end
+            end
         end
     end
     return out

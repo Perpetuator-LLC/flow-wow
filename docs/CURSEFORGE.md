@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **Flow Cast Bar:** your casts in place of the game's bar, with a blue end that says when your next press already counts, so you lose no time between two spells. `/flow castbar on` (not checked in game yet).
 - **See what comes after a step:** its tooltip says what to do, why in one line, and the rest of its quest with how far; hold Ctrl for everything, each thing once (not checked in game yet).
 - **Wider tooltips, wider still with Ctrl:** Flow's long tooltips are easier to read and not so tall; hold Ctrl for more room (not checked in game yet).
 - **How full your quest log is, and your bank:** on Flow Top Bar, "32/40" quests, amber when nearly full; click it for the quest log. Ctrl-click the free bag slots for your bank's (not checked in game yet).

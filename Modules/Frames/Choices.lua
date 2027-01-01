@@ -56,6 +56,9 @@ C.CASTS = {
     { "under", "Below it", "It hangs under the frame, and its room is kept free." },
     { false, "Off" },
 }
+-- (26.53.272) Yours may have a place of its own: Flow Cast Bar, which stands without Flow's frames too. Its own switch, said here as well.
+C.OWN = { "own", "On its own", "Flow Cast Bar: you move it where you like, in place of the game's. Its blue end is when your next press counts." }
+C.CASTS_YOU = { C.CASTS[1], C.CASTS[2], C.OWN, C.CASTS[3] }
 C.CASTS_SLIM = { { "in", "On", "Over the bars." }, { false, "Off" } }      -- (one way only there)
 C.WHERE = {
     { "off", "Off", "None on this frame." },
@@ -163,7 +166,11 @@ local function saved(make)
 end
 -- Pure: has a list of options this one?
 -- What there is to choose from for this kind, as it is now.
-function C.Options(kind, f) return f.slim and C.Get(kind, "look") ~= "full" and f.slim or f.options end
+function C.Options(kind, f)
+    local slim = C.Get(kind, "look") ~= "full"
+    if kind == "player" and f.key == "cast" then return slim and { C.CASTS_SLIM[1], C.OWN, C.CASTS_SLIM[2] } or C.CASTS_YOU end
+    return f.slim and slim and f.slim or f.options
+end
 function C.Has(options, value)
     for _, o in ipairs(options) do if o[1] == value then return true end end
     return false
@@ -187,12 +194,17 @@ function C.First(kind, key)
     if own == nil then own = C.FIRST.all[key] end
     return own
 end
-function C.Get(kind, key)
+-- What's chosen for the frame itself.
+local function chosen(kind, key)
     local look = saved()
     local own = look and look[kind] and look[kind][key]
     if key == "numbers" then own = C.Renamed(own) end
     if own ~= nil and C.Has(fields[key].options, own) then return own end
     return C.First(kind, key)
+end
+function C.Get(kind, key)
+    if kind == "player" and key == "cast" and ns.castBar.Ticked() then return "own" end
+    return chosen(kind, key)
 end
 -- Is this choice one for this kind, and for your class?
 function C.Class() return (select(2, UnitClass("player"))) end          -- (the self-tests stand in for it)
@@ -217,6 +229,7 @@ function C.Spec(kind)
         for _, f in ipairs(C.FIELDS) do
             if C.For(kind, f) then s[f.key] = C.Get(kind, f.key) else s[f.key] = false end
         end
+        if s.cast == "own" then s.cast = false end             -- (none on the frame)
         specs[kind] = s
     end
     return s
@@ -230,6 +243,10 @@ end
 function C.Forget() wipe(specs) end          -- (the saved choices are others now: a login, a test)
 function C.Set(kind, key, value)
     local f = fields[key]
+    if kind == "player" and key == "cast" then
+        if value == "own" then if not ns.castBar.Ticked() then ns.castBar.SetOn(true) end return true end
+        if f and C.Has(f.options, value) and ns.castBar.Ticked() then ns.castBar.SetOn(false) end
+    end
     if not (f and byKey[kind] and C.Has(f.options, value)) then return false end
     local look = saved(true)
     local own = look[kind] or {}
@@ -246,7 +263,7 @@ function C.Copy(from, kind)
     local own = {}
     for _, f in ipairs(C.FIELDS) do
         if not f.only or f.only[kind] then
-            local value = C.Get((not f.only or f.only[from]) and from or kind, f.key)
+            local value = chosen((not f.only or f.only[from]) and from or kind, f.key)
             if value ~= C.First(kind, f.key) then own[f.key] = value end
         end
     end

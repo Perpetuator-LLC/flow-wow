@@ -470,6 +470,11 @@ can't cast, nor keep a list of casts, so Flow only shows what the game does (`Sp
   "not ready yet" is a no), else Flow's reckoning: the press, the end, the window, no refusal. The game's "nothing waits"
   counts only once it has said "waits" for three presses that then followed: on this client it isn't known that it says so.
   Refused for another reason (out of range, no mana): nothing shows, it isn't about the time.
+- **On Flow Cast Bar too** (26.53.272, `CastBar.lua`): the same stretch as the blue end of the bar, the same icon at its end, the same grey. It follows the queue by
+  itself, with "Show what's queued to cast next" off as well (`SQ.Watched`).
+- **The window, not the latency.** Of 7,777 presses (1 January 2027, the setting at 400) a press was kept up to 0.4 s before the end and hardly ever
+  before that: at 0.3 s 71 cast and 5 were too early, at 0.4 s 37 and 472. In the last tenth of a second, where the latency lies, 294 cast and 29 were too early,
+  about as in the tenths before it. A kept spell began 0.03 s after the end on average. So nothing of Flow's shows the latency.
 - **Counted** (`SpellQueueLog.lua`, "--- spell queue"): each press's time before the end and what came of it, apart for each
   value of the setting; what the game made of a value you chose; keys held for 2 s and how often they cast.
 

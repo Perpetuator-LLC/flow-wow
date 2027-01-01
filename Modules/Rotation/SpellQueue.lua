@@ -13,6 +13,7 @@
 --   when    the cast bar turns blue for the stretch in which a press will be kept; after an instant spell the last
 --           stretch of the global cooldown shows there too (SQ.Gap)
 --   early   a press made before that: the icon in grey for a moment. That press didn't count
+-- Flow Cast Bar shows all three too, with the same icon (SQ.NewMark, SQ.Dress).
 --
 -- How it's known, best first:
 --   1. the game's word: IsCurrentSpell is true for a spell that waits (one that isn't the spell being cast), and a
@@ -49,6 +50,8 @@ function SQ.On()
     local r = ns.db and ns.db.rotation
     return not (type(r) == "table" and r.spellQueue == false)
 end
+-- Is it looked at, at all? For the buttons, or for Flow Cast Bar (CastBar.lua), which shows the same at its end.
+function SQ.Watched() return SQ.On() or ns.castBar.Wants() end
 
 -------------------------------------------------------------------------------
 -- The window
@@ -294,16 +297,10 @@ local marks = {}
 SQ._marks = marks   -- (tests)
 -- Pure: the icon's side on a face this wide.
 function SQ.Size(w) return math.floor(math.max(12, math.min(24, (w or 0) * 0.42)) + 0.5) end
--- One face's icon, at the right end of its cast bar (made with the face's other parts: PressFace.lua).
-function SQ.MarkFor(parent)
-    local m = marks[parent]
-    if m or not parent then return m end
-    m = CreateFrame("Frame", nil, parent)
-    m:SetPoint("CENTER", parent, "BOTTOMRIGHT", 0, 1)
-    local ok, w = pcall(parent.GetWidth, parent)
-    local side = SQ.Size(ok and A.Safe(w) or 0)
+-- The icon itself, without a place: whoever shows it says where (a button's face; Flow Cast Bar).
+function SQ.NewMark(parent, side)
+    local m = CreateFrame("Frame", nil, parent)
     m:SetSize(side, side)
-    m:SetFrameLevel(parent:GetFrameLevel() + 8)
     m.back = m:CreateTexture(nil, "BACKGROUND")
     m.back:SetPoint("TOPLEFT", -1, 1); m.back:SetPoint("BOTTOMRIGHT", 1, -1)
     m.tex = m:CreateTexture(nil, "ARTWORK")
@@ -313,6 +310,28 @@ function SQ.MarkFor(parent)
     m.name:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE")
     m.name:SetPoint("LEFT", m, "RIGHT", 3, 0)
     m:Hide()
+    return m
+end
+-- What it shows for a press. how: SQ.Shows' word.
+function SQ.Dress(m, p, how)
+    local grey = how == "early"
+    local c = grey and ns.theme.muted or ns.theme.queued
+    m.back:SetColorTexture(c[1], c[2], c[3], 1)
+    m.tex:SetTexture(p.icon or 134400)
+    m.tex:SetDesaturated(grey)
+    m.tex:SetVertexColor(grey and 0.6 or 1, grey and 0.6 or 1, grey and 0.6 or 1)
+    m.name:SetText(p.who and not grey and (p.spell .. ": " .. p.who) or "")
+    m.state = how
+    m:Show()
+end
+-- One face's icon, at the right end of its cast bar (made with the face's other parts: PressFace.lua).
+function SQ.MarkFor(parent)
+    local m = marks[parent]
+    if m or not parent then return m end
+    local ok, w = pcall(parent.GetWidth, parent)
+    m = SQ.NewMark(parent, SQ.Size(ok and A.Safe(w) or 0))
+    m:SetPoint("CENTER", parent, "BOTTOMRIGHT", 0, 1)
+    m:SetFrameLevel(parent:GetFrameLevel() + 8)
     marks[parent] = m
     parent.flowQueue = m
     return m
@@ -346,7 +365,9 @@ local function isVisible(f) return f.IsVisible and f:IsVisible() and true or fal
 local up   -- the mark on screen
 function SQ.Paint(now, all, visible, fallback)
     local p = SQ.press
-    local how = SQ.On() and SQ.Shows(p) or nil
+    local how = SQ.Shows(p)
+    ns.castBar.Next(p, how)
+    if not SQ.On() then how = nil end
     local face
     if how then
         local PF = ns.pressFace
@@ -356,15 +377,7 @@ function SQ.Paint(now, all, visible, fallback)
     if up and up ~= m then up:Hide() end
     up = m
     if not m then return nil end
-    local grey = how == "early"
-    local c = grey and ns.theme.muted or ns.theme.queued
-    m.back:SetColorTexture(c[1], c[2], c[3], 1)
-    m.tex:SetTexture(p.icon or 134400)
-    m.tex:SetDesaturated(grey)
-    m.tex:SetVertexColor(grey and 0.6 or 1, grey and 0.6 or 1, grey and 0.6 or 1)
-    m.name:SetText(p.who and not grey and (p.spell .. ": " .. p.who) or "")
-    m.state = how
-    m:Show()
+    SQ.Dress(m, p, how)
     return m, now
 end
 
@@ -412,7 +425,7 @@ local function facts(spell, id)
 end
 local clicking   -- the press whose click runs now
 function SQ.OnPreClick(btn, button, down, now, get)
-    if not SQ.On() or button == "RightButton" then return end
+    if not SQ.Watched() or button == "RightButton" then return end
     now = now or GetTime()
     local spell, unit = SQ.ReadPress(btn, button, get)
     local L = ns.spellQueueLog
@@ -444,7 +457,7 @@ function SQ.OnSent(spell, id, target, guid, now)
         end
         return
     end
-    if clicking or not SQ.On() then return end
+    if clicking or not SQ.Watched() then return end
     local _, left = SQ.Reckon(b, now, SQ.Window())
     if not left or left <= 0.05 then return end
     p = SQ.Pressed(name, now, { id = sid, icon = icon, who = SQ.Who(name, target or ""), gcd = SQ.DataGCD(sid), bar = true, guid = guid })
@@ -456,7 +469,7 @@ end
 SQ.SWINGS = { [6603] = true, [75] = true, [5019] = true }   -- (Attack, Auto Shot, Shoot: on or off, never waiting)
 function SQ.OnBars(now, slots, action, current)
     local b = SQ.busy
-    if not b or SQ.press or not SQ.On() then return nil end
+    if not b or SQ.press or not SQ.Watched() then return nil end
     local _, left = SQ.Reckon(b, now, SQ.Window())
     if not left then return nil end
     action, current = action or GetActionInfo, current or IsCurrentAction
@@ -486,6 +499,7 @@ function SQ.Tick(now)
             if s and e > now then
                 b.gs, b.ge = s, e
                 SQ.ways[how] = (SQ.ways[how] or 0) + 1
+                if b.kind == "gcd" then ns.castBar.Global(b) end
             end
         end
         local over = math.max(b.at + 0.35, b.e or 0, b.ge or 0)
@@ -533,7 +547,7 @@ end, SQ.TICK)
 function SQ.Wake() driver:Show() end
 SQ._driver = driver   -- (tests)
 
-local function mine(unit) return unit == "player" and SQ.On() end
+local function mine(unit) return unit == "player" and SQ.Watched() end
 local function named(id)
     id = A.Safe(id)
     return id and (A.SpellInfo(id)) or nil, id
@@ -631,7 +645,7 @@ if ns.settings and ns.settings.AddCheck then
             ns.db.rotation = ns.db.rotation or {}
             ns.db.rotation.spellQueue = on and true or false
             if not on then
-                SQ.busy, SQ.press, SQ.before = nil, nil, nil
+                if not SQ.Watched() then SQ.busy, SQ.press, SQ.before = nil, nil, nil end
                 SQ.Paint(GetTime())
             end
         end,

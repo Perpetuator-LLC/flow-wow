@@ -46,11 +46,19 @@ function CB.SetText(f, text, b)
 end
 local bar
 
+-- Under the bar of the single casts: Flow Cast Bar while that's the one (26.53.272), else the game's.
+function CB.Hang(f)
+    f = f or bar
+    if not f then return end
+    local own = ns.castBar.Stands()
+    local cast = own or _G.PlayerCastingBarFrame or _G.CastingBarFrame
+    f:ClearAllPoints()
+    if cast then f:SetPoint("TOP", cast, "BOTTOM", 0, own and -6 or -14) else f:SetPoint("CENTER", UIParent, "CENTER", 0, -230) end
+end
 local function build()
     local f = ns.ui.Bar(UIParent, { name = "FlowCraftBar", area = "cast" })
     f:SetSize(CB.MIN_W, 14)
-    local cast = _G.PlayerCastingBarFrame or _G.CastingBarFrame
-    if cast then f:SetPoint("TOP", cast, "BOTTOM", 0, -14) else f:SetPoint("CENTER", UIParent, "CENTER", 0, -230) end
+    CB.Hang(f)
     f:SetStatusBarColor(1, 0.7, 0.2)
     f:SetMinMaxValues(0, 1)
     f.bg = f:CreateTexture(nil, "BACKGROUND")

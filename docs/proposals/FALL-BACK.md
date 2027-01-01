@@ -17,6 +17,7 @@ code of 26.53.160, and what came after it up to 26.53.169. The way back is one f
 | The roll window at your spot | The place the game gives it | Its anchors were off: a window nowhere, a roll you couldn't make | On the game's anchors; your spot is kept for after a /reload |
 | Combo points, a druid's mana in a form (26.53.245) | The game's own of each, which sit on its target and player frames | New | Just that one back, in a fight too; the unit frame goes on without it |
 | How wide Flow's tooltips are (26.53.257) | Nothing but the width, asked of the game's own tooltip | New | The width is given back at once: as narrow as the game makes it |
+| Flow Cast Bar (26.53.272) | The game's cast bar | New | In sight at the first error, in a fight too; Flow's goes, and the batch's bar hangs under the game's |
 | Flow Top Bar | The minimap (in the bar), bag buttons, XP and reputation bars, add-ons' buttons; frames it moved down | Errors swallowed: all of them out of sight with nothing in their place | All back, in a fight too as far as the game allows; the bar is put away |
 | Frames kept out of sight (`Modules/Fade.lua`), whoever asks | Those frames | One that couldn't be put back kept the rest away | Each by itself; `ns.fade.Give(key)` brings them back at once, in a fight too, and their mouse after it |
 | The Flow Tracker, with the game's quest tracker hidden | The game's quest list | No list at all | The game's shows again beside Flow's |
@@ -40,7 +41,7 @@ code of 26.53.160, and what came after it up to 26.53.169. The way back is one f
 | Accepting and handing in quests, invites, escorts | The game's window is closed only by the answer itself; an error leaves it up to click |
 | Flow Quest Log, Flow Router, Flow Dungeon Map, Flow's buttons on the game's windows | Beside the game's, never in place of them |
 | Tooltips, bag marks, the map's and minimap's icons | Lines and marks are added; the game's text and icons stay |
-| Flow Buffs, Flow Cooldowns, Flow Meters, cast bars | They hide nothing of the game's |
+| Flow Buffs, Flow Cooldowns, Flow Meters, cast bars on unit frames and nameplates | They hide nothing of the game's |
 | Tab after `/flow` (`TabComplete.lua`) | The game's own Tab runs first; an error only leaves the word unfinished |
 | Links in chat (`ChatCopy.lua`) | Guarded already: the line shows as the game wrote it |
 | Flow Edit Mode, the menu | They let clicks through; the menu's catcher puts itself away when the menu isn't there |
