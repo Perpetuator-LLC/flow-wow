@@ -1245,9 +1245,10 @@ end
 --   offered: an NPC has it on their window for you now: you stand in its zone, and can take it (Q:WhyNot)
 -- -> "take", or why not: "zone", "level", "notDoable"
 -- (0.35.1030) A boon's chain goes to zones you haven't quested in (Westfall, Loch Modan): with "Get my XP bonuses"
--- ticked its quests count wherever they are (Nav/XpBonuses.lua). So does one you added by name in Flow Plan.
+-- ticked its quests count wherever they are (Nav/XpBonuses.lua). So does one you added by name in Flow Plan, and one you
+-- dropped for now that it's time for (ForNow.lua).
 function Q.AskedAnywhere(id)
-    return ((ns.xpBonus and ns.xpBonus.Allows(id)) or ns.flowPlan.Wants(id)) and true or false
+    return ((ns.xpBonus and ns.xpBonus.Allows(id)) or ns.flowPlan.Wants(id) or ns.forNow.Due(id)) and true or false
 end
 function Q.PickUp(q, zones, level, src, offered)
     if not q then return "zone" end
@@ -1334,7 +1335,7 @@ function Q:Missed()
     for _, q in ipairs(missedCache) do
         -- (Also: a quest its giver just didn't offer goes at once, and one whose next part you took.)
         if not inLog[q.id] and not completed[q.id] and Q:Offered(q.id, q.raw) and not Q.Past(q.raw)
-            and not (L and L.Hold(q.id)) then out[#out + 1] = q end
+            and not (L and L.Hold(q.id)) and not ns.forNow.Waiting(q.id) then out[#out + 1] = q end   -- (dropped for now: ForNow.lua)
     end
     return out
 end
@@ -1347,7 +1348,7 @@ end
 function Q:MissedAll() return missedCache or {} end
 function Q:MissedRaw(id)
     for _, q in ipairs(missedCache or {}) do
-        if q.id == id then return not inLog[id] and not completed[id] and Q:Offered(id, q.raw) and q or nil end
+        if q.id == id then return not inLog[id] and not completed[id] and Q:Offered(id, q.raw) and not ns.forNow.Waiting(id) and q or nil end
     end
     return nil
 end

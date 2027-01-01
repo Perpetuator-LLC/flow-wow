@@ -24,6 +24,9 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **A small quest log: drop quests for now** (26.53.150, not checked in game yet): a quest that's too high, needs a group, or is for a dungeon or zone you haven't ticked can leave your log. Flow remembers it
+  and puts it back on your route when it's time. Flow Drop for Now lists them, with what you'd lose and who gives each again; one click drops the ticked ones (`/flow fornow`). Flow Quest Log opens on what
+  you're working on, the rest folded, and a quest that leads you to a new zone no longer starts that zone: tick it when you want to.
 - **Unit frames that look like the nameplates** (26.53.148, not checked in game yet; off until you tick them): you, your target, its target, your pet and your party in the same thin lines, with the same square at the left and the same numbers.
   One window, `/flow frames`, has samples of both and every size, look and tick.
 - **Level, elite, rare and raid mark on Flow's nameplates** (26.53.147, not checked in game yet): one square at the left, as tall as the plate: the level in the game's own colours for how hard it is, a dragon for an elite, a star for a rare one, a skull for a boss.
@@ -1094,7 +1097,9 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   a group; `/flow questshare all`) takes them all, as before.
 - **Flow Quest Log**: **Find** at its top (26.53.117, not checked in game yet) finds a quest by two letters or more of anything in it: its name,
   objectives, text, items, people, mobs or zone. Your quests come first, then the others Flow knows of, each with where it matched; your
-  filters are set aside until the box is empty ("With my filters" keeps them on). It opens on the zone you're in (26.52.91, not checked in game yet). **This zone**, ticked at the top, lists the
+  filters are set aside until the box is empty ("With my filters" keeps them on). It opens on what you're working on (26.53.150, not checked in game yet): the zone being
+  finished, what else is on your route, what's ready to hand in, then **Later** and **Dropped for now**, folded; the Quest header has your quests by zone and the flat lists. **Drop for now (3)** at the bottom opens
+  Flow Drop for Now: the quests that can wait, which Flow remembers and brings back. **This zone** at the top (the Zones tab opens with it ticked) lists the
   quests with a step here, handed in here, or for a dungeon whose entrance is here, and follows you into the next zone; untick it for
   every zone. A line says how many are elsewhere ("12 here, 18 elsewhere"), and a click on it shows them. With none here (a city) all
   are shown, and the tick says so. **Worth dropping (3)** beside it lists only the quests Flow would drop, from every zone, each with its
@@ -1853,7 +1858,7 @@ Most have a place to click as well; [docs/FEATURES.md](docs/FEATURES.md) says wh
   `/flow nodes seen`.
 - **Quests:** `/flow questlog` (`left`, `zones`), `/flow questline <quest number>`, `/flow accept`,
   `/flow turnin`, `/flow quest` (`plates`), `/flow missed`, `/flow leftovers`, `/flow questbags`,
-  `/flow tidy`, `/flow questitems`, `/flow questshare`, `/flow escorts`, `/flow repeatables`, `/flow classquests`, `/flow reagents`,
+  `/flow tidy`, `/flow fornow`, `/flow questitems`, `/flow questshare`, `/flow escorts`, `/flow repeatables`, `/flow classquests`, `/flow reagents`,
   `/flow rep`, `/flow boons`, `/flow journal`, `/flow spots`.
 - **Dungeons:** `/flow dungeonwindow` (Flow Dungeon Quests), `/flow dungeonmap`, `/flow dungeons`
   (`leave`, `back`, `off`), `/flow dungeon`.

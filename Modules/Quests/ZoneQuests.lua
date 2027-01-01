@@ -499,6 +499,8 @@ function ZQ.Row(ent, c, src)
             i.heldLong, i.heldAt = held.blockedBy, held.heldAt
             i.lean = held.leanHeld and held.blockedBy or nil
         end
+        local away = ns.forNow.WaitWords(id)   -- (dropped for now: ForNow.lua)
+        if away then i.held, i.heldLong, i.heldAt = away, away, nil end
         i.hidden = c.hidden[key] and true or nil
         i.isGoal = c.goals[key] and true or nil
         i.zoneOn = not (N and N.ZoneOn and zone and not N.ZoneOn(zone))

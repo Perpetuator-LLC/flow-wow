@@ -452,7 +452,7 @@ function W.AskNow()
         unpicked = ns.dungeons and function(id) return ns.dungeons:Unpicked(id) ~= nil end,
         taken = function(id) return Q:InLog(id) or Q:IsCompleted(id) end,
         whyNot = function(raw) return (Q:WhyNot(raw)) end,
-        hidden = function(id) return hidden["pickup:" .. id] and true or false end,
+        hidden = function(id) return (hidden["pickup:" .. id] or ns.forNow.Waiting(id)) and true or false end,
         rival = function(id)
             local ok, words = pcall(function() return okR and rivals and RV.OfferWords(id, nil, rivals) end)
             return ok and words and true or false

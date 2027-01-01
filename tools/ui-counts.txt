@@ -63,6 +63,7 @@ close Modules\Nav\QuestLine.lua 1
 close Modules\NewSpell.lua 1
 close Modules\PlateThreatSample.lua 1
 close Modules\Professions.lua 1
+close Modules\Quests\ForNowWindow.lua 1
 close Modules\Quests\QuestReview.lua 1
 close Modules\Quests\QuestText.lua 1
 close Modules\SettingsShare.lua 1

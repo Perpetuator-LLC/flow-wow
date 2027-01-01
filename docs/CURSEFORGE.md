@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **A small quest log:** drop the quests you can't do yet, and Flow remembers them and puts each back on your route when you have the level or tick its dungeon or zone. A window says what you'd lose and who gives each again, and Flow Quest Log opens on what you're working on, with the rest folded (not checked in game yet).
 - **Unit frames that look like the nameplates:** you, your target, its target, your pet and your party in the same thin lines, with the level, elite or raid mark in a square at the left and your casts in the name's line. Off until you tick them; `/flow frames` has samples of them and of the nameplates, with every size and look (not checked in game yet).
 - **Point at a quest, see all of it:** in the game's quest list, on its objective tracker and before you accept, Flow says where the quest starts, where each objective is or what it costs to buy, and who takes it, where and how far (not checked in game yet).
 - **Quest things stay in the bank until you need them:** the step to take them out comes at the last bank on the way to the hand-in, and says which quest and who takes it. Skip it and nothing asks again (not checked in game yet).

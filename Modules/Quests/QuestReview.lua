@@ -512,7 +512,8 @@ function QR.Rows(rest)
             -- (0.35.950: for the tidy list, Tidy.lua)
             parked = f.parked, had = f.had, placed = f.placed, steps = f.steps, dungeon = f.dungeon, battleground = f.battleground,
             deliver = f.deliver, tough = f.tough, aside = f.aside, handTo = f.handTo, handZone = f.handZone, onRoute = f.onRoute, myCont = f.myCont,
-            purpose = f.purpose, modeWhy = f.modeWhy, short = short, stand = f.stand, standWhy = f.standWhy, over = f.over }   -- (26.52.13)
+            purpose = f.purpose, modeWhy = f.modeWhy, short = short, stand = f.stand, standWhy = f.standWhy, over = f.over,   -- (26.52.13)
+            heldAt = f.heldAt, heldWhy = f.heldWhy, nextRun = f.nextRun, gone = f.gone }   -- (ForNow.lua)
     end
     return QR.Sort(rows)
 end
@@ -535,10 +536,11 @@ function QR.GameAbandon(id)
     end
     return false
 end
-function QR.Abandon(id, title)   -- (26.51.47: in a fight too; the game lets a quest be dropped then)
+-- quiet: whoever asks says it, for several at once (ForNow.lua)
+function QR.Abandon(id, title, quiet)   -- (26.51.47: in a fight too; the game lets a quest be dropped then)
     local ok, done = pcall(QR.GameAbandon, id)
     if ok and done then
-        ns:Print("Dropped " .. tostring(title or id) .. ".")
+        if not quiet then ns:Print("Dropped " .. tostring(title or id) .. ".") end
         ns:Log("quests", "quest log review: dropped " .. tostring(title) .. " [" .. tostring(id) .. "]")
         return true
     end
@@ -580,12 +582,13 @@ end
 local frame
 QR.offset = 0
 QR.only = nil   -- { [questID] = true }: just these (the quests left on a continent), or nil for all
+QR.WAIT_TIP = "The quests in your log that can wait: too high, for a group, or for a dungeon or zone you haven't ticked. Pick which to drop; Flow puts each back on your route when it's time."
 QR.DUNGEONS_TIP = "Flow Dungeon Map: the dungeon you're in, else the next one on your route, with its quests. Every other dungeon is at its left."
 QR.view = "log"                          -- "log": Your quests; "zones": Zones
 QR.filters = { log = {}, zones = {} }    -- [view][column] = { all = bool, set = { [value] = true } }; nil: show all
 QR.zoneState = nil                       -- the zones picked in the Zones view, the same way; nil: all of yours. (Neither counts while QR.hereOn)
-QR.DEFAULT_SORT = { log = "place", zones = "what" }
-QR.sortBy = { log = "place", zones = "what" }
+QR.DEFAULT_SORT = { log = "focus", zones = "what" }   -- (26.53.150: what you're working on, QuestGroups.lua)
+QR.sortBy = { log = "focus", zones = "what" }          -- (the log's is kept: questReview.sort)
 QR.onlyFolds = nil   -- (26.52.37) what's folded while only some quests are shown (GR.Folds)
 QR.WIDTH = 750      -- (26.52.26: 30 more, for the Text link on each row)
 QR.DETAILS_H = 160   -- (0.35.950: a line more, what you hold of the quest; 26.52.37: and its other zones; 26.53.140: its steps)
@@ -607,7 +610,7 @@ QR.LINES = { on = "The part you're on", next = "The next part of a quest line", 
 QR.LINE_ORDER = { "on", "next", "later", "done", "alone", "dungeon" }
 QR.LOGS = { ready = "Ready to hand in", log = "In your log, not finished", other = "Not in your log" }
 QR.LOG_ORDER = { "ready", "log", "other" }
-QR.SORTS = { { "place", "Where you do them next (grouped)", "log" }, { "what", "What to do" }, { "level", "Level" }, { "name", "Name" }, { "zone", "Zone" } }
+QR.SORTS = { { "focus", "What you're working on", "log" }, { "place", "Where you do them next (grouped)", "log" }, { "what", "What to do" }, { "level", "Level" }, { "name", "Name" }, { "zone", "Zone" } }
 QR.MAP_LINK = "Map"
 QR.LINK = { 0.35, 0.7, 1 }   -- a link's colour (Map, Text)
 QR.ZONE_W = 124
@@ -853,7 +856,12 @@ function QR.SortItems()
         local key = s[1]
         if not s[3] or s[3] == view then   -- (s[3]: that view's only)
             items[#items + 1] = { text = s[2], radio = true, stay = true, checked = QR.sortBy[view] == key, sort = key,
-                func = function() QR.sortBy[view] = key; QR.offset = 0; QR.Paint() end,
+                func = function()
+                    QR.sortBy[view] = key
+                    if view == "log" then ns.db.questReview.sort = key end
+                    QR.offset = 0
+                    QR.Paint()
+                end,
                 refresh = function(it) it.checked = QR.sortBy[view] == key end }
         end
     end
@@ -1027,6 +1035,14 @@ function QR.RowItems(row)
         pcall(ns.questPlaces.Show, row.id)
     end }
     items[#items + 1] = { text = "Its quest line (Flow Quest Line)", func = function() ns.questLine:Show(row.id) end }
+    if row.away then   -- (dropped for now: ForNow.lua)
+        items = { items[1], { text = "|cff999999" .. tostring(row.why) .. "|r", disabled = true },
+            { text = "Take it again now", tip = "On your route again, whatever it waits for.", func = function() ns.forNow.BringBack(row.id); QR.Refresh() end },
+            { text = "Forget it", tip = "Flow no longer remembers that you dropped it: it's a quest like any other.", func = function() ns.forNow.Forget(row.id); QR.Refresh() end } }
+    end
+    if row.inLog and ns.forNow.May(row.id) then
+        items[#items + 1] = { text = "Drop it for now...", opens = true, tip = "Flow puts it back on your route when it's time.", func = function() ns.forNowWindow.Show(row.id) end }
+    end
     if row.inLog then items[#items + 1] = { text = "Drop it...", opens = true, tip = "Asks first.", func = function() QR.AskDrop(row) end } end
     return items
 end
@@ -1034,7 +1050,7 @@ function QR.RowMenu(row) if row then ns.menu:Open(QR.RowItems(row)) end end
 
 local function rowEnter(self)
     local r, g = self.row, self.group
-    if g then QR.ShowDetails(ns.questGroups.DetailLines(g, ns.questGroups.Folds()[g.key])) return end
+    if g then QR.ShowDetails(ns.questGroups.DetailLines(g, ns.questGroups.Folded(g, ns.questGroups.Folds()))) return end
     if not r then return end
     QR.ShowDetails(QR.DetailLines(r))
     if ns.questPlaces and WorldMapFrame and WorldMapFrame:IsShown() then pcall(ns.questPlaces.Show, r.id) end
@@ -1262,7 +1278,13 @@ local function build()
     -- (26.52.49) Flow Plan: these quests as a few stops, in order (PlanView.lua).
     f.plan = ns.theme.PanelButton(f, "Flow Plan", 90, 22)
     f.plan:SetPoint("BOTTOMLEFT", 10, 10)
-    f.all:SetPoint("LEFT", f.plan, "RIGHT", 6, 0)
+    -- Drop for now: what can wait (ForNowWindow.lua).
+    f.wait = ns.theme.PanelButton(f, "Drop for now", 130, 22)
+    f.wait:SetPoint("LEFT", f.plan, "RIGHT", 6, 0)
+    f.wait:SetScript("OnClick", function() ns.forNowWindow.Show() end)
+    f.wait:SetScript("OnEnter", function() QR.ShowDetails({ "|cffffffffDrop for now|r", QR.WAIT_TIP }) end)
+    f.wait:SetScript("OnLeave", function() QR.ShowDetails(QR.DETAILS_HINT) end)
+    f.all:SetPoint("LEFT", f.wait, "RIGHT", 6, 0)
     f.plan:SetScript("OnClick", function() ns.planView.Show() end)
     f.plan:SetScript("OnEnter", function() QR.ShowDetails({ "|cffffffffFlow Plan|r", ns.planView.TIP }) end)
     f.plan:SetScript("OnLeave", function() QR.ShowDetails(QR.DETAILS_HINT) end)
@@ -1374,6 +1396,9 @@ function QR.Paint()
     end
     f.all:SetShown(view == "log" and QR.only ~= nil and not find)
     f.plan:SetShown(view == "log")
+    local wait = f.waitN or 0
+    f.wait:SetShown(view == "log" and wait > 0)
+    f.wait:SetText(string.format("Drop for now (%d)", wait))
     QR.offset = math.max(0, math.min(QR.offset or 0, #lines - QR.ROWS))
     f.more:SetText(#lines > QR.ROWS and string.format("%s%d-%d of %d: scroll for more", groups and "Lines " or "", QR.offset + 1,
         math.min(#lines, QR.offset + QR.ROWS), #lines) or "")
@@ -1419,6 +1444,7 @@ function QR.Refresh()
     if not ok then ns:Log("quests", "quest log review failed: " .. tostring(mine)); mine = {} end
     frame.dropN = ns.questHere.Drops(mine)   -- (the tick's count, in either view)
     frame.mine = mine
+    frame.waitN = ns.forNow.Fresh(mine)
     ns.questSearch.Stale()
     if QR.dropOn and frame.dropN == 0 then ns.questHere.EndDrop() end   -- (the last one dropped: as it was)
     if ns.questSearch.On() then ns.questSearch.Again() return end   -- (its box emptied, this runs again)
@@ -1446,11 +1472,13 @@ end
 function QR.SetView(view)
     QR.view = (view == "zones") and "zones" or "log"
     QR.offset = 0
+    ns.questHere.Viewed(QR.view)
     ns.questSearch.Clear(true)   -- (a tab is a list of its own)
     if QR.view == "zones" then QR.only = nil end
     pcall(QR.Refresh)
 end
--- (26.52.91) It opens with This zone ticked; on certain quests, with it off and no header over them: they're always there.
+-- (26.52.91) It opens with This zone ticked (by what you're working on, 26.53.150: unticked, the zone comes first there as it is);
+-- on certain quests, with it off and no header over them: they're always there.
 -- only: { [questID] = true } to show just those; words: the summary line over them (nil: "the quests you left behind").
 function QR:Show(only, view, words)
     frame = frame or build()
@@ -1459,6 +1487,7 @@ function QR:Show(only, view, words)
     QR.only, QR.offset, QR.onlyFolds = only, 0, nil
     QR.onlyWords = only and words or nil
     QR.view = (view == "zones") and "zones" or "log"
+    if only == nil then ns.questHere.Viewed(QR.view) end
     frame:Show()
     QR.Refresh()
     if only and QR.view == "log" then
@@ -1506,7 +1535,11 @@ function QR.CheckCrossed()
     return behind
 end
 
-ns:OnLoad(function(saved) saved.questReview = saved.questReview or {} end)
+ns:OnLoad(function(saved)
+    saved.questReview = saved.questReview or {}
+    QR.sortBy.log = saved.questReview.sort or QR.DEFAULT_SORT.log
+end)
+ns:Register("testAside", "quest log's sort", { of = function() return ns.db and ns.db.questReview end, keep = { "sort" } })
 ns:On("PLAYER_LOGIN", function()
     ns.perf.After(5, function()
         local N = ns.nav
@@ -1551,8 +1584,8 @@ ns.commands.questlog = function(arg)
 end
 ns:Register("help", "questlog", { order = 9, title = "Flow Quest Log", lines = {
     "/flow questlog - every quest in your log: do now, later, for a run, or could drop (the Flow Quest Log tab on the game's quest log too)",
-    "It opens on the zone you're in: untick This zone at the top for all of them. Worth dropping, beside it, shows only the ones Flow would drop",
-    "Your quests there are grouped by where you do them next: click a heading to fold it, the Quest header for a flat list",
+    "It opens on what you're working on: the zone being finished, what's ready to hand in, and the rest folded under Later. Click a heading to open or fold it",
+    "The Quest header has the other orders: by zone, or a flat list. This zone at the top shows only the zone you're in; Worth dropping, only the ones Flow would drop",
     "Type in its box to find a quest by anything in it: name, objective, item, person, zone. /flow findquest <words> does it from chat",
     "/flow questlog left - the quests you left on the last continent that you could drop",
     "On a quest's row there: Text reads the whole quest beside the list, and follows the row you click; Map opens the map on its zone",

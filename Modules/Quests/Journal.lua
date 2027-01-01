@@ -149,6 +149,9 @@ function J.Note(kind, questID, xp)
         xp = xp, next = first, rank = questID and J.Rank(plan, questID, questOf) or nil,
         steps = plan and #plan or nil, ql = ql, by = by,
     }
+    -- (A quest taken in a zone you haven't ticked: which, and the rule Flow took it by. ForNow.lua lists them.)
+    local zone = kind == "a" and p and p.map and N.ZoneOf(p.map) or nil
+    if zone and not N.ZoneOn(zone) then e.off, e.rule = N.ZoneNameOf(zone), by == "Flow" and AT.byRule[questID] or nil end
     J.Add(list(), e)
     return e
 end

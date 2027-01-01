@@ -1,5 +1,18 @@
 # Changelog
 
+## 26.53.150
+
+Not checked in game yet:
+
+- **Drop quests for now, and Flow brings them back.** A quest you can't do yet, because it's too high, needs a group, or is for a dungeon or zone you haven't ticked, can leave your quest log. Flow remembers it. When you have the level, or tick its dungeon or zone, it's a step on your route again: pick it up. Until then it's not on the route, not called new and not accepted for you.
+- **Flow Drop for Now** lists those quests with a tick each: why it can wait, what you'd lose ("7/10, and 2 quest items") and who gives it again. One click drops the ticked ones. One with progress starts unticked. Open it with Drop for now in Flow Quest Log, by right-clicking a quest there, or with `/flow fornow`. A dropped quest can't be put back: you take it again from who gives it.
+- **Nothing is dropped by itself,** and some are never offered: finished quests, those you can do now, your class's, one you chose, one begun by an item or an object, an event's, a timed one, and any Flow isn't sure you could take again. Each says why it stays.
+- **One line in chat when a zone is done for now,** or when you leave one: how many quests can wait, with a link. Once a visit, and never again for quests you said No to. Switch it off in Flow Settings, Quests: "Say when quests in your log can wait".
+- **Flow Quest Log opens on what you're working on:** the zone being finished, what else is on your route, what's ready to hand in, and the rest folded under Later. Dropped for now is folded under it, and each quest there says what it waits for; right-click it to take it again now or to forget it. The Quest header still has your quests by zone, and the flat lists.
+- **A quest that leads you to a new zone doesn't start that zone.** Hand it in, and its next part and the zone's other quests are left alone, on the route and by auto accept, until you tick the zone. Flow says once what's there, "Tanaris has 10 quests for you. Tick it to start here", and one click ticks it. Still taken: your class's quests, one you chose, one another quest in your log needs, one that ends where you stand, and one done in the zone being finished. What you accept yourself stays yours.
+- **Quest items left in your bank** by a quest you dropped for now are named in Flow Improvements once nothing needs them.
+- **For reports:** "--- dropped for now" says what was dropped, why, and what came back; how many quests and zones your log held over time; and each quest taken in a zone you hadn't ticked, by whom and by which rule.
+
 ## 26.53.149
 
 Not checked in game yet:

@@ -331,6 +331,8 @@ ns:Register("test", "click: the Quest header goes from headings to a flat list a
         t:ok((f.heads.title.text:GetText() or ""):find("|c", 1, true) ~= nil, "the Quest header is marked")
         ns.menu.Click(by.place)
         t:ok(f.rows[1].group and #f.lines == 19, "grouped again")
+        t:ok(by.focus ~= nil, "what you're working on is a choice too")
+        if by.focus then ns.menu.Click(by.focus) end
         t:ok((f.heads.title.text:GetText() or ""):find("|c", 1, true) == nil, "as it usually is: no mark")
         ns.menu:Close()
         QR.view = "zones"

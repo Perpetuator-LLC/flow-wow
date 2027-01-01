@@ -108,6 +108,8 @@ function LA.Judge(id, from, before)
     end
     local lead = ns.leadIns and ns.leadIns.Hold(id)
     if lead then return no(tostring(lead.name) .. " leads to it and goes first") end
+    local waits = ns.forNow.WaitWords(id)
+    if waits then return no(waits) end
     -- The same ticks, limits and choices as a quest you could pick up now.
     if ns.repeatables and ns.repeatables.Is(q.raw) then return no("a repeatable hand-in") end
     local rules = Q.PickupRules(before)

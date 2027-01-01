@@ -121,6 +121,8 @@ function L.Depart(how, dest)
     local next = ns.flightStep.Target(N.plan)
     local back = FZ.now.zone == from.zone and L.Errand(next and next.goal, next and next.point, from, dest, N.ZoneOf)
     local line = L.GoneWords(name, n, back)
+    local wait = not back and ns.forNow.LeaveWords(from.zone)   -- (ForNow.lua: and those that could be dropped for now)
+    if wait then line = line .. " " .. wait end
     ns:Print(line)
     return line
 end

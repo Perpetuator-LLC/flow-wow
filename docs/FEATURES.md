@@ -279,6 +279,9 @@ list to walk through.
 
 ## Quests
 
+- **26.53.150** Drop a quest for now: one that's too high, for a group, or for a dungeon or zone you haven't ticked leaves your log, and Flow puts it back on your route when it's time; the window says what you'd lose and who gives it again (not checked in game yet). *Drop for now at the bottom of Flow Quest Log, a quest's right-click menu there, the link in chat when a zone is done, or `/flow fornow`*
+- **26.53.150** Flow Quest Log opens on what you're working on: the zone being finished, what else is on your route, what's ready to hand in, and the rest folded under Later and Dropped for now (not checked in game yet). *Flow Quest Log; the Quest header has the other orders*
+- **26.53.150** A quest that leads you to a zone you haven't ticked doesn't start that zone: its next part and the other quests there are left, and a note says how many there are; one click ticks the zone (not checked in game yet). *Just happens; the note when you hand the quest in*
 - **26.53.140** Every step of a quest when you point at it, start, objectives and hand-in, with places, prices and how far: in the game's quest list and objective tracker, on the line over a quest that's offered, in Flow Quest Log, Flow Quest Line and a step's tooltip with Ctrl; whatever its level (not checked in game yet).
 - **26.53.139** Craftsman's Writs and the quest that counts them ("Special Deliveries") are left to you, with what each costs, its customer and what it pays; put it on your route and Flow plans the cheapest ones and each customer (not checked in game yet). *Right-click the locked step; a writ's tooltip; diagnostics "writs"*
 - **26.53.122** A quest's crate is filled only with what your crafting plan can spare, and its step says how many more you have and what they're for; the cheapest crate is asked for first (not checked in game yet). *Just happens*
@@ -691,6 +694,7 @@ Every Flow window, with the quickest way to open it.
 | Flow Router | the square button by the world map's quest log button | 0.33.1 |
 | Flow Quest Log | its tab on the world map; `/flow questlog` | 0.35.790 |
 | Flow Quest Text | a quest, or Text on its row, in Flow Quest Log; a step card's "Open in Flow Quest Log" | 26.52.26 |
+| Flow Drop for Now | Drop for now in Flow Quest Log; `/flow fornow` | 26.53.150 |
 | Flow Plan | `/flow plan`; the Flow menu; Plan in Flow Router; the button in Flow Quest Log | 26.52.49 |
 | Flow Quest Line | a 2/10 badge in Flow Router; `/flow questline <quest number>` | 0.35.786 |
 | Flow Dungeon Quests (part of Flow Dungeon Map) | `/flow dungeonwindow` | 0.35.850 |

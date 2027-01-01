@@ -1373,7 +1373,7 @@ function N:Collect(gathered, rest)
         local okC, keptC, outC = pcall(N.CityRiders, shown, N.IsCity, N.GoalZone, mine, N.CityQuestLeadsTo, N.ZoneNameOf)
         if okC then shown, N.cityLeftOut = keptC, outC end
     end
-    shown = PK.Keep(shown, unhidden, picked)
+    shown = ns.forNow.Keep(PK.Keep(shown, unhidden, picked), unhidden)   -- (and one you dropped for now that it's time for)
     left("zones", shown)
     -- New quests that wait: your log is nearly full, or their dungeon isn't the next one (LeanLog.lua). Listed last of what's held.
     local leanHeld = {}
@@ -1689,7 +1689,7 @@ end
 -- log and come back when you tick it again.
 --   Only quest steps count (accepting, objectives, handing in): a trainer or
 --   a vendor is wherever it is.
-N.ZONE_PROVIDERS = { questie = true, pickups = true, native = true }
+N.ZONE_PROVIDERS = { questie = true, pickups = true, native = true, newQuests = true }
 -- Pure: summary ({ { zone, name, steps, accept, log, min, max, off,
 -- classSpells } }, most steps first), the goals kept, and how many were
 -- left out.

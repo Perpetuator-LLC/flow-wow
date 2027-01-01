@@ -81,6 +81,7 @@ end
 -- The quests Flow accepted itself, so taking one doesn't count as yours
 -- (ZoneNotice.lua asks about a zone only after you take one by hand).
 AT.byFlow = {}
+AT.byRule = {}   -- { [quest] = the words it was taken by } (the journal: a quest taken in a zone that isn't ticked)
 function AT.ByFlow(id) return id ~= nil and AT.byFlow[id] == true end
 -- (0.35.828) And the ones your party shared that Flow took (QuestShare.lua). Journal.lua writes down who
 -- took each quest: "did Flow put this in my log?" had no answer before.
@@ -183,7 +184,7 @@ end
 -- quests is on, QuestShare.lua), repeatable, route, all (the quest window's two ticks), onRoute (a pickup
 -- step of the route), judged (OR.Judge: true, one for the route; false, not, and off says why; nil, can't be said yet),
 -- fromItem (an item of yours starts it), behind (AT.RouteBehind, or the quest data still being read), waited (seconds),
--- rival (words: it undoes a quest you're on, Rivals.lua), yours (words: a writ's quest that isn't on your route, Writs.lua),
+-- rival (words: it undoes a quest you're on, Rivals.lua), forNow (words: you dropped it for now and it isn't time, ForNow.lua), yours (words: a writ's quest that isn't on your route, Writs.lua),
 -- sharedAll, fit, fitWhy (a shared quest: QS.Fit),
 -- starts (words: it starts an escort or a fight at once, StartsNow.lua), list (offered in an NPC's list, not on its page),
 -- lean (words: your log is nearly full, or its dungeon waits its turn, LeanLog.lua),
@@ -212,6 +213,7 @@ function AT.Decide(o)
     if not (o.route or o.all) then return "skip", "accepting quests is off" end
     -- (0.35.844) A rival of a quest you're on (Rivals.lua): never taken for you, Accept everything or not.
     if o.rival then return "rival", o.rival end
+    if o.forNow and not o.onRoute then return "leave", o.forNow end   -- (on the route all the same: another quest needs it)
     if o.yours then return "leave", o.yours end   -- (26.53.139: a writ costs money and a trip, so taking its quest is up to you: Writs.lua)
     -- Your log is nearly full, or its dungeon waits: not taken for you, Accept everything or not. (One still on the route is:
     -- you were on your way to it.)
@@ -280,7 +282,7 @@ function AT.Facts(id, title, fromItem, waited, at)
     local kind, by = ns.startsNow.Now(id, title, at.page)
     local o = { id = id, starts = kind and ns.startsNow.Why(kind, by) or nil, startsKind = kind, list = at.list, held = not at.anyway and AT.Paused(),
         route = AT.RouteOn(), all = AT.AllOn(), free = freeSlots(), onRoute = AT.Routed(id, title), fromItem = fromItem and true or false,
-        behind = AT.RouteBehind(AT.changedAt, AT.RouteReadAt()), waited = waited or 0, rival = rival, room = id and ns.logRoom.Waits("pickup:" .. id) or nil }
+        behind = AT.RouteBehind(AT.changedAt, AT.RouteReadAt()), waited = waited or 0, rival = rival, forNow = ns.forNow.WaitWords(id), room = id and ns.logRoom.Waits("pickup:" .. id) or nil }
     if id and fromItem then
         local okW, words = pcall(ns.writs.OfferWords, id, title)
         if not okW then ns:Log("quests", "a writ's quest: " .. tostring(words)) end
@@ -810,7 +812,7 @@ local function detailOffer(id, since, on)
         logAccept("accepted " .. tostring(title))
         if facts.about then pcall(ns.offRoute.Gap, id, title, facts.about) end
         AT.Leave(nil)
-        if id then AT.byFlow[id] = true end
+        if id then AT.byFlow[id], AT.byRule[id] = true, why end
         AT.Take()
         return
     end

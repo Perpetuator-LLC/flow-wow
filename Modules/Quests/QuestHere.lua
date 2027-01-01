@@ -162,6 +162,7 @@ end
 -- only those a link opened the log on).
 function QH.SetHere(on)
     QR.hereOn = on and true or false
+    QH.auto = false   -- (your own choice: no tab changes it)
     QR.filters.log.zone, QR.zoneState = nil, nil
     if on then QR.only, QR.onlyWords = nil, nil end
     QR.offset = 0
@@ -199,7 +200,14 @@ end
 function QH.Opened(only)
     if QR.dropOn then QH.EndDrop() end
     QR.hereOn = only == nil and QH.OPENS_HERE
+    QH.auto = only == nil
     QR.filters.log.zone, QR.zoneState = nil, nil
+end
+-- (26.53.150) The list by what you're working on has its zone at the top: This zone isn't ticked over it until you tick it. The
+-- Zones view starts on the zone you're in, as it did.
+QH.auto = false
+function QH.Viewed(view)
+    if QH.auto and ns.questGroups.Focused() then QR.hereOn = view == "zones" and QH.OPENS_HERE end
 end
 -- Flow Quest Log on the quests to drop, and on all of them.
 function QH.ShowDrop()

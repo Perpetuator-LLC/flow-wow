@@ -2019,7 +2019,7 @@ names a custom route in force: `F.SetAside` (Focus.lua) hands `QR.Facts` every s
 route's cut (`F.all`), so those quests keep their place and reason (`aside`); a quest with no step at all reads
 "Flow can't place it". `QR:Show(only, view, words)` takes the summary line for a subset.
 `Modules/Quests/QuestGroups.lua` (`ns.questGroups`, 26.52.37) groups Your quests by where each is done next (`QR.sortBy.log`
-"place", the default; the Quest header's other sorts give the flat list). `QR.Facts` notes every step of a quest with its
+"place", the default until 26.53.150; the Quest header's other sorts give the flat list). `QR.Facts` notes every step of a quest with its
 map, continent and number on the route (`stepList`); the deciding is pure: `GR.Steps` puts the next one first (an
 unfinished quest's hand-in last, though Goals.lua lists it first), `GR.Place` says where that is (a dungeon by name with
 its entrance's zone, a finished quest where it's handed in, else `unknown`: never where it was taken), `GR.Build` makes
@@ -2032,6 +2032,17 @@ own. `QR.Select` opens the headings its quest is under (`GR.Reveal`).
 the headings) or flat. In Your quests a row's word is `QR.What`, `GR.KindOf`'s kinds as the headings count them ("Hand
 in"), and `GR.TotalWords` says the line at the top from the same counts; `row.word` stays `QR.Verdict`'s (Tidy, the Zones
 view). `GR.Reason` is the reason less what the headings say; the details keep it whole.
+(26.53.150) The default sort is "focus" (`GR.Focus`, pure; kept in `ns.db.questReview.sort`): the zone being finished (`GR.Main`: `FZ.now`, else where
+you are), "Also on your route", "Ready to hand in", "Later" and "Dropped for now" (`FN.Rows()`, rows with `away`, in `f.lines` but never in
+`f.shown` or a count). A group with `shut` starts folded and keeps "opened" (`folds["+" .. key]`): ask `GR.Folded`, never `folds[key]`. Any filter or
+tick opens them all and leaves the dropped ones out. This zone isn't ticked over it (`QH.Viewed`); the Zones view still starts with it.
+`Modules/Quests/ForNow.lua` (`ns.forNow`, 26.53.150): quests dropped for now. `FN.Why` (pure) says why a quest in the log can't be done now, `FN.Bar` why
+it's kept all the same, `FN.Waits` what a dropped one waits for; `FN.Now` reads both from the game for the window (`ForNowWindow.lua`), the button and the
+diagnostics. Kept in `ns.db.quests.forNow`, per character. Three questions for everyone else: `FN.Waiting(id)` (it waits: no step, not new, not accepted:
+`Q:Missed`, `PickupRules`, NewQuests, LookAhead, WhereNext, `OR.Reason`, `AT.Decide`), `FN.Due(id)` (it's time: wanted whatever its zone or level, `Q.AskedAnywhere`,
+and `FN.Keep` in `N:Collect` puts its step back after the cut by zones) and `FN.WaitWords(id)`. **A new source of pickups asks `FN.Waiting`.** `FN.Drop` is only
+ever called from a click; `FN.Verify` looks a moment later whether the game did it. `FN.Watch` (every 5 s, outside) brings back what's due and makes the one
+offer a visit (`FN.Say`, a `SetItemRef` hook for its link).
 `Modules/Quests/QuestHere.lua` (`ns.questHere`, 26.52.91) is the two ticks at the window's top. The zone filter is one of three:
 this zone (`QR.hereOn`, set each time `QR:Show` opens it, off with `only`), the zones picked in the Zone header
 (`QR.filters.log.zone`, or `QR.zoneState` in the Zones view), or all; a pick clears `hereOn`, `QH.SetHere` clears the picks. Which
@@ -2100,7 +2111,9 @@ route leaves out. No reason: it's the route's (`OR.Judge`, 26.53.69). The rules 
 quests), `PickupRules().wants`, `N.CityRiders`, `D.Fit`, `D:Unpicked`, `ns.leanLog.Judge`. With an NPC offering it (`offer.here`), what only says "you can't get it
 yet" doesn't count. The diagnostics ("offered, not a step") judge `OR.AGREE` of the route's steps that way and name those that differ; one the route
 has read and hasn't as a step is a problem entry (`OR.Gap`). Each offer that isn't a step is kept (`ns.db.quests.offRoute`); `OR.Say` is a line in chat, only
-with the bar off (once a quest, `offRouteSaid`; `quiet` reasons are the player's own choice). `N.planReadAt` counts from when the look the pickups
+with the bar off (once a quest, `offRouteSaid`; `quiet` reasons are the player's own choice). In a zone that isn't ticked an offer is left, chain or not
+(26.53.150; one the quest data doesn't know too), but for your class's and what `OR.Near` says: it ends where you stand, or is done in the zone being finished.
+`Z.HandedIn` (ZoneNotice.lua) then says once what the zone has. `N.planReadAt` counts from when the look the pickups
 came from *began* (`N.KnowsFrom`, `Q:MissedFrom`): a plan made while it runs knows nothing of what changed since.
 **The quests coming up, for your bags** (26.53.70, `Modules/Quests/QuestData.lua`): `Q:QuestItems()` says what items the quests in your log and those coming up ask for.
 `Q.ComingRefused(q, Q.ComingRules())` asks whether the route will ever send you to one coming up, by the route's own parts: `Q.LevelFits` (judged `UPCOMING_LEVELS`

@@ -33,6 +33,8 @@
 -- your own choice: the note comes up at once for it (no Z.SETTLE wait), and
 -- Quest here ticks the zone, after which Flow accepts its quests for you.
 -- A quest Flow took itself (a pickup on your route) doesn't count.
+-- 26.53.150: and once after you hand a quest in there, when the zone has quests for you: the quest that led you to it is
+-- done, its follow-ups and the zone's other quests are left (OffRoute.lua), and the note says how many there are. Gone when you leave.
 -- Setting: "Say when you're in a zone you haven't picked" (Finding your way).
 
 local _, ns = ...
@@ -73,9 +75,13 @@ function Z.Wanted(here, on, choice, dismissed, busy, accepted, custom)
     return ((r and r.steps or 0) > 0) or ns.whereNext.Take(w) > 0
 end
 
--- Pure: the note's two lines.
-function Z.Words(choice)
+-- Pure: the note's two lines. handed: it's up because a quest was handed in here.
+function Z.Words(choice, handed)
     local title = string.format("You're in %s: not one of your questing zones", tostring(choice and choice.name or "this zone"))
+    local new = ns.whereNext.Take(choice and choice.where)
+    if handed and new > 0 then
+        title = string.format("%s has %d quest%s for you. Tick it to start here", tostring(choice.name), new, new == 1 and "" or "s")
+    end
     local parts = {}
     local r, w = choice and choice.route, choice and choice.where
     if r and r.steps > 0 then parts[#parts + 1] = string.format("%d step%s of yours here", r.steps, r.steps == 1 and "" or "s") end
@@ -166,10 +172,10 @@ local function stopPulse()
 end
 
 -- Shows the note for a zone (its row in the Zones list). quiet: not in the
--- log (the tests).
-function Z.Show(here, choice, quiet)
+-- log (the tests). handed: see Z.Words.
+function Z.Show(here, choice, quiet, handed)
     bar = bar or build()
-    local title, detail = Z.Words(choice)
+    local title, detail = Z.Words(choice, handed)
     bar.title:SetText(title)
     bar.detail:SetText(detail)
     if bar.zone ~= here or not bar:IsShown() then
@@ -220,6 +226,7 @@ function Z.Check()
     local p = N:PlayerPos()
     local here = p and N.ZoneOf and N.ZoneOf(p.map)
     if here ~= Z.lastHere then
+        if here and Z.handed and Z.handed ~= here then Z.handed = nil end   -- (you went on: it was said)
         Z.lastHere = here
         Z.enteredAt = GetTime()   -- (a new zone, or back after a flicker: the wait starts again)
     end
@@ -234,7 +241,10 @@ function Z.Check()
     local settled = Z.Settled(GetTime() - (Z.enteredAt or GetTime()))
     local accepted = here ~= nil and Z.accepted[here] == true
     local custom = ns.routeMode.On() ~= nil or (ns.focus and ns.focus.Active and ns.focus.Active()) or false
-    if (settled or accepted) and Z.Wanted(here, on, choice, Z.Declined(here) and here or nil, busy(), accepted, custom) then Z.Show(here, choice) else Z.Hide() end
+    local handed = not accepted and here ~= nil and Z.handed == here and ns.whereNext.Take(choice and choice.where) > 0
+    if (settled or accepted or handed) and Z.Wanted(here, on, choice, Z.Declined(here) and here or nil, busy(), accepted or handed, custom) then
+        Z.Show(here, choice, nil, handed)
+    else Z.Hide() end
 end
 
 -- The zones you've accepted a quest in since you logged in.
@@ -255,6 +265,18 @@ ns:On("QUEST_ACCEPTED", function(a, b)
     local here = p and N.ZoneOf and N.ZoneOf(p.map)
     if Z.Accepted(here) and C_Timer then ns.perf.Later(1, function() pcall(Z.Check) end) end
 end)
+-- The zone you last handed a quest in, until you're in another one.
+Z.handed = nil
+function Z.HandedIn(zone)
+    Z.handed = zone
+    ns.perf.Later(3, function() pcall(Z.Check) end)   -- (its next part, when you take it by hand, says it in its own words)
+end
+ns:On("QUEST_TURNED_IN", function()
+    local p = ns.nav:PlayerPos()
+    local zone = p and ns.nav.ZoneOf(p.map)
+    if zone and not ns.nav.ZoneOn(zone) then Z.HandedIn(zone) end
+end)
+ns:Register("testAside", "zone notice", { of = function() return Z end, none = { "handed" } })
 ns:OnLoad(function(saved)
     saved.nav = saved.nav or {}
     saved.nav.zoneNo = saved.nav.zoneNo or {}

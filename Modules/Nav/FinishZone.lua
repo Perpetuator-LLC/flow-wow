@@ -196,6 +196,7 @@ FZ.RULES = {
     pick = "you chose it",
     going = "you're on your way to it",
     beside = "its giver is right here, and so is where it's done",
+    back = "you dropped it for now, and it's done in the zone being finished",
 }
 -- Pure: which quests to pick up wait. list: the route's steps; o: { zone = the one being finished, zoneOf(step), busy(zone) ->
 --   bool, may(step, quest) -> a rule of FZ.RULES that lets it on, or nil }
@@ -548,6 +549,7 @@ function FZ.Hold(shown, known, blocked, picked)
         if g.classQuest or g.questKind == "class" or N.QuestKind(ns.quests:QuestieGet("GetQuest", id)) == "class" then return "class" end
         if ns.quests.handOver and ns.quests.handOver[id] then return "need" end
         if g.provider == "dungeon" or ns.leanLog.ForNext(id) then return "run" end
+        if ns.forNow.For(g, zone) then return "back" end
         local giver = near.Least(g.points or NONE, { me })
         if giver and giver <= FZ.BESIDE then
             local zones = leads(g)

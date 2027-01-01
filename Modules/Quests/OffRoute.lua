@@ -59,6 +59,7 @@ function OR.Reason(f)
     local function tick(kind) return { kind = kind } end
     if f.profs then return r("professions", "professions mode is on, and quests wait", nil, yours) end
     if f.hidden then return r("hidden", "you skipped it", nil, { quiet = true, fix = f.key and { unhide = f.key } or nil }) end
+    if f.forNow then return r("fornow", f.forNow, nil, yours) end   -- (ForNow.lua)
     if f.mode then return r("mode", tostring(f.mode), nil, yours) end   -- (26.52.51: Focus)
     if f.custom then return r("custom", "you're on a custom route", "clear it in the Flow Router", yours) end
     if f.runOnly then return r("runOnly", "your route is only your dungeon run", "Flow Router, Dungeons", yours) end
@@ -203,6 +204,14 @@ end
 -- (What only says "you can't get it yet", refuted by an NPC who has it for you now.)
 local function refuted(g) return g.blockedShort == "not offered" or g.blockedShort == ns.nav.NO_SPOT end
 
+-- Is a quest offered to you over in a moment here (nothing to do, and back to who gives it), or done in the zone being finished?
+function OR.Near(id, raw)
+    if not raw then return false end
+    local now = ns.finishZone.now
+    local zones = now and ns.nav.CityQuestLeadsTo({ key = "pickup:" .. id })
+    return type(zones) == "table" and zones[now.zone] == true or ns.leanLog.AtOnce(raw, ns.quests.FinisherOf(raw))
+end
+
 -- What OR.Reason asks, for quest id. offer: { level, title, rep } as the game gives them (nil: the quest data's), and
 -- here: "npc" or "object", who has it on their window for you now (nil: nobody). fresh: judge it though it's a step.
 function OR.Facts(id, offer)
@@ -237,7 +246,8 @@ function OR.Facts(id, offer)
     local custom = ns.focus and ns.focus.Active and ns.focus.Active() or false
     local line = custom and ns.focus.Sets()[id] and true or false
     f.custom = custom and not line and not planned
-    f.chosen = planned or line
+    f.chosen = planned or line or ns.forNow.Due(id)
+    f.forNow = not (planned or line) and ns.forNow.WaitWords(id) or nil
     f.hidden = (hasKey(N.hiddenGoals, key) or (ns.db.nav.hidden and ns.db.nav.hidden[key])) and true or false
     f.run = D and D:Claims(id) and (D.Of(id) or "dungeon") or nil
     f.runOnly = D and D:RunOnly() and not f.run or false
@@ -285,7 +295,9 @@ function OR.Facts(id, offer)
     -- (Where you stand counts for one offered to you there, wherever the quest data has its giver.)
     f.zoneOn = not zone or N.ZoneOn(zone)
     if f.here and not f.zoneOn and mine and mine ~= zone and N.ZoneOn(mine) then f.zoneOn, f.loose = true, true end
-    if not f.known then f.zoneOn = true end   -- (NewQuests.lua's steps aren't cut by zone)
+    -- (A zone you haven't ticked: still taken are your class's, and one that's over where you stand or done in the zone being
+    -- finished. Its other follow-ups and new quests are left: taking them began a zone nobody had ticked.)
+    if f.here and not f.zoneOn and (f.class or OR.Near(id, raw)) then f.zoneOn, f.loose = true, true end
     f.zone = zone
     f.zoneName = zone and N.ZoneNameOf(zone) or nil
     f.declined = zone and ns.zoneNotice and ns.zoneNotice.Declined(zone) or false

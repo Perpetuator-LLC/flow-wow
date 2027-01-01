@@ -110,14 +110,14 @@ function NQ.Trim(offers, max)
     return #ids - max
 end
 
--- Pure: the steps to pick them up. opts: { taken(id), floor, ceiling, shared, notMine }
+-- Pure: the steps to pick them up. opts: { taken(id), due(id) -> whatever its level (ForNow.lua), floor, ceiling, shared, notMine }
 function NQ.Steps(offers, opts)
     local out = {}
     local function add(id, e, shared)
         if type(e) ~= "table" or e.gone or e.rep or opts.taken(id) or (opts.notMine and opts.notMine[id]) then return end
         if not (e.m and e.x and e.y) then return end
         local lv = tonumber(e.lv)
-        if lv and lv > 0 and (lv < (opts.floor or -math.huge) or lv > (opts.ceiling or math.huge)) then return end
+        if not (opts.due and opts.due(id)) and lv and lv > 0 and (lv < (opts.floor or -math.huge) or lv > (opts.ceiling or math.huge)) then return end
         out[#out + 1] = {
             key = "pickup:" .. id, weight = 0.9, level = lv, kind = "accept", newQuest = true,
             npcs = e.npc and { e.npc } or nil,
@@ -198,6 +198,11 @@ function NQ.Gone(id)
     return type(e) == "table" and e.gone or nil
 end
 
+-- What's kept of one: who offered it and where, by this player's look or another's; or nil.
+function NQ.Offer(id)
+    local e = store()[id] or NQ.Shared()[id]
+    return type(e) == "table" and not e.gone and e or nil
+end
 -- The ones other Flow players saw (Learned\Facts.lua).
 function NQ.Shared()
     local F = ns.facts
@@ -211,7 +216,7 @@ ns:Register("navGoal", "newQuests", {
         local level = UnitLevel("player")
         local floor = N:Includes("lowQuests") and -math.huge or level - (N.LOW_QUEST_BELOW or 4)
         local ceiling = level + ns.quests.HardAbove() - 1
-        return NQ.Steps(store(), { taken = taken, floor = floor, ceiling = ceiling, shared = NQ.Shared(), notMine = me().notMine })
+        return NQ.Steps(store(), { taken = function(id) return taken(id) or ns.forNow.Waiting(id) ~= nil end, due = ns.forNow.Due, floor = floor, ceiling = ceiling, shared = NQ.Shared(), notMine = me().notMine })
     end,
 })
 
