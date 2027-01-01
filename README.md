@@ -24,6 +24,7 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Making ten of something, on one bar** (26.53.290, not checked in game yet): Flow Cast Bar has the count, the time left for all of them and how far the whole is. No second bar under it; with the game's cast bar the second one stays, centred, and can be moved and sized in Flow Edit Mode
 - **Your buffs on others, just before they run out** (26.53.283, not checked in game yet): a small icon with the time left at the right of a friend's nameplate, from the moment your Buffs key would cast it again. Or always, so that no icon means they need it, or never: `/flow hud nameplates`, "Your buffs on others"
 - **Threat you can read at a glance** (26.53.276, not checked in game yet): on each enemy's nameplate a gray band is the other player's threat and the thinner line in its middle is yours. Green is fine, yellow is close, red is trouble, and where the shorter one catches up the enemy turns. The same whether you tank or not; `/flow hud nameplates` shows each.
 - **Mark a mob without leaving stealth** (26.53.278, not checked in game yet): hold Ctrl with Flow Look's key and it only targets the mob and marks it, nothing is cast. Flow Top Bar says "(mark only)" while you hold it. And the eye stands beside everyone a step sends you to: a vendor, a trainer, a flight master.
@@ -516,6 +517,9 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   game's own bar. Its blue end is when your next press already counts: from the line on the game keeps a press and casts it as soon as it can,
   the whole bar turns blue, and the spell that waits stands at its end (in grey: pressed too early). Right-click it for its choices, drag it
   in Flow Edit Mode. An error, or switching it off, brings the game's bar back.
+- **A whole batch on one bar** (26.53.290, not checked in game yet): make ten of something and Flow Cast Bar says "Charred Wolf Meat 3/10" and the time left
+  for all of them, with a thin line along its foot for how far the whole is. It stays up between two and says "Stopped at 3/10" if you move.
+  With the game's cast bar, or "Whole batch" unticked in its right-click menu, **Flow Crafting Bar** says the same under your cast bar; drag and size it in Flow Edit Mode.
 - **Flow Cooldowns** (on unless you untick it, under Your easy key): your one cooldown display. It
   stands by itself, wherever you drag it, with a face for each of your spells on a cooldown of its own,
   soonest ready first, with the seconds left (`/flow cooldowns`). A spell whose effect is on you (Prowl

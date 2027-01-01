@@ -499,6 +499,7 @@ list to walk through.
 - **26.53.196** A profession at its training cap says what to train next, who from and where, or the level it waits for, with "Take me there" to put it first on your route (not checked in game yet). *Flow's box under the profession's window; the Flow Router, "On your way", the profession's tab*
 - **26.53.185** Crafting for skill stops at your training cap, and Flow says what to train next and where; what a quest, a writ or an upgrade wants goes on (not checked in game yet). *Just happens, with Make in the box under a profession window and in Flow Batch*
 - **26.53.172** Fishing has an aim as the crafts do: "Enough for the zone I'm in", "Keep pace with my level", "Push to the cap" or "Not now", beside the tick for its fish; fishing for it is on your way, never before your quests (not checked in game yet). *Right-click the Fishing tab; Flow Professions, the button beside Fishing; `/flow profchoice fishing pace`*
+- **26.53.290** A whole batch in Flow Cast Bar: the count, the time left for all of them, and a thin line for how far the whole is; else on Flow Crafting Bar, centred under your cast bar, with a place and size of its own (not checked in game yet). *Make two or more of something; right-click either bar; `/flow edit`*
 - **26.53.158** The bar for a whole batch, under your cast bar, fills evenly from the first to the last, with the count and the time left (not checked in game yet). *Make two or more of something*
 - **26.53.129** What your professions need is bought where it costs least in all, a vendor or the auction house, with the way there counted; one step for each thing, its tooltip says the other way and its price (not checked in game yet). *Just happens, for a craft with "Buy what's missing at the auction house" ticked; point at the step.*
 - **26.53.107** A craft whose materials lie in your bank says the bank first, in every place that names it ("Bank in Booty Bay: take out ..., then cook ..."); one visit for all your crafts, on your route when you pass a bank, with only what you can use and have room for (not checked in game yet). *Just happens; the professions line, the profession tabs, Flow Banker's Withdraw*
@@ -841,6 +842,7 @@ Every Flow window, with the quickest way to open it.
 | Flow Unit Frames | on screen; their choices are a tab of Flow HUD: `/flow frames`; the frames on screen once ticked there or in Flow Settings, or `/flow frames on` | 0.35.980 |
 | Flow Buffs | on screen under your player frame, once ticked in Flow Settings; `/flow buffs on`; right-click a buff for its options (26.52.2) | 0.35.974 |
 | Flow Cast Bar | on screen while you cast, once ticked in Flow Settings; `/flow castbar on`; right-click it for its options | 26.53.272 |
+| Flow Crafting Bar | on screen while you make several of something and Flow Cast Bar doesn't show it; right-click it | 26.53.290 |
 | Flow Cooldowns | on screen, on unless turned off in Flow HUD, Cooldowns ("Cooldowns in a row" until 0.35.996); `/flow cooldowns` says what it watches; right-click an icon for its options (26.52.75) | 0.35.847 |
 | Flow Chat | `/si` | 0.35.82 |
 | Flow Whispers | `/flow whispers` | 0.35.521 |

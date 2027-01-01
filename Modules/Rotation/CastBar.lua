@@ -20,6 +20,11 @@
 -- its end, so the game itself works out how wide that is and nothing hidden is compared. Whether the moment has come can't be known then:
 -- the bar stays amber and passes the line.
 --
+-- A CRAFTING BATCH (26.53.290, Crafting/CraftBar.lua): "the total professions bar from Flow should probably be integrated into the Flow Cast Bar".
+-- While you make several of something the bar is the cast in hand as always; its name is the thing with the count ("Charred Wolf Meat 3/10"), at
+-- the right stands the time left for all of them, and a thin line along its lower edge is the whole batch. Between two casts it stays up as it
+-- is. No blue end while you make things: no next press of yours is part of that.
+--
 -- THE GAME'S BAR is out of sight while this one is on (Fade.lua), and back at once when it's off or has an error (registry "fallBack").
 -- Nothing here runs while nobody casts.
 -------------------------------------------------------------------------------
@@ -35,6 +40,8 @@ FC.WIDTHS, FC.HEIGHTS = { 160, 200, 240, 300, 360 }, { 12, 16, 20, 26, 32 }
 FC.WIDTH, FC.HEIGHT = 240, 20
 FC.HOLD = 0.25           -- it stays this long after a cast: a kept spell follows within that, so the bar doesn't blink between two
 FC.SAY = 0.8             -- how long "Interrupted" stands
+FC.SAY_BATCH = 1.5       -- and "Stopped at 3/10"
+FC.REST = 3.5            -- between two of a batch: gone after this long, whatever anybody says (the batch itself is over sooner: CB.IDLE)
 FC.STOCK_AFTER = 1.5     -- the game's bar fades away by itself for about this long after a cast
 FC.DIM = 0.42            -- how much of its blue the stretch has until you're in it
 FC.X, FC.Y = 0, -230     -- from the middle of the screen, where the game's own bar can't say where it stands
@@ -61,12 +68,14 @@ function FC.Ticked()
 end
 -- Is it the one that shows your casts?
 function FC.On() return FC.Ticked() and not ns.fallBack.IsDown("cast bar") end
--- A choice that's there until you take it off (next, icon, secs), or the other way round (instant).
+-- A choice that's there until you take it off (next, icon, secs, batch), or the other way round (instant).
 function FC.Has(key)
     if key == "instant" then return cfg().instant == true end
     return cfg()[key] ~= false
 end
 function FC.Wants() return FC.On() and FC.Has("next") end
+-- Is the whole of a batch shown on it?
+function FC.Holds() return FC.On() and FC.Has("batch") end
 function FC.Size() return cfg().width or FC.WIDTH, cfg().high or FC.HEIGHT end
 
 -------------------------------------------------------------------------------
@@ -103,32 +112,10 @@ local function paint(c, blue)
     f.bar:SetStatusBarColor(k[1], k[2], k[3], 1)
 end
 
--- Where the parts stand, by the size, the line round Flow's bars and the screen's pixels.
 function FC.Layout()
     if not f then return end
-    local BP = ns.barParts
     local w, h = FC.Size()
-    local k = BP.PixelsOf(f)
-    local edge, px = BP.Edge(ns.style.Line(), k), BP.Px(1, k)
-    f:SetSize(w, h)
-    BP.Behind(f.black, f, 0, h, "black", edge)
-    local x = 0
-    f.icon:SetShown(FC.Has("icon"))
-    if FC.Has("icon") then x = h + math.max(edge, px) end
-    f.icon:SetSize(h, h)
-    for _, b in ipairs({ f.stretch, f.bar }) do
-        b:ClearAllPoints()
-        b:SetPoint("TOPLEFT", f, "TOPLEFT", x, 0)
-        b:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0)
-    end
-    f.line:SetWidth(px)
-    local letters = math.floor(math.max(9, math.min(16, h * 0.58)) + 0.5)
-    ns.style.Letters(f.name, letters)
-    ns.style.Letters(f.secs, letters)
-    f.secs:SetShown(FC.Has("secs"))
-    f.name:ClearAllPoints()
-    f.name:SetPoint("LEFT", f.bar, "LEFT", 4, 0)
-    if FC.Has("secs") then f.name:SetPoint("RIGHT", f.secs, "LEFT", -4, 0) else f.name:SetPoint("RIGHT", f.bar, "RIGHT", -4, 0) end
+    ns.castFace.Lay(f, w, h, FC.Has("icon"), FC.Has("secs"))
     f.mark:SetSize(h, h)
     if now1 then now1.long = nil end          -- (the stretch is drawn again)
 end
@@ -159,29 +146,9 @@ local function build()
     FC.frame = f
     f:Hide()
     f:SetFrameStrata("MEDIUM")
-    f.black = ns.barParts.Black(f)
-    f.icon = f:CreateTexture(nil, "ARTWORK")
-    f.icon:SetPoint("TOPLEFT")
-    f.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    local level = f:GetFrameLevel()
-    f.stretch = ns.ui.Bar(f, { area = "cast" })
-    f.stretch:SetFrameLevel(level + 1)
-    ns.barParts.Track(f.stretch)
+    ns.castFace.New(f)
     local c = ns.theme.queued
     f.stretch:SetStatusBarColor(c[1] * FC.DIM, c[2] * FC.DIM, c[3] * FC.DIM, 1)
-    f.bar = ns.ui.Bar(f, { area = "cast" })
-    f.bar:SetFrameLevel(level + 2)
-    f.top = CreateFrame("Frame", nil, f)
-    f.top:SetAllPoints()
-    f.top:SetFrameLevel(level + 3)
-    f.line = f.top:CreateTexture(nil, "ARTWORK")
-    f.line:SetColorTexture(c[1], c[2], c[3], 1)
-    f.secs = f.top:CreateFontString(nil, "OVERLAY")
-    f.secs:SetPoint("RIGHT", f.bar, "RIGHT", -4, 0)
-    f.secs:SetJustifyH("RIGHT")
-    f.name = f.top:CreateFontString(nil, "OVERLAY")
-    f.name:SetJustifyH("LEFT")
-    f.name:SetWordWrap(false)
     f.mark = ns.spellQueue.NewMark(f.top, FC.HEIGHT)
     f.mark:SetPoint("LEFT", f, "RIGHT", 4, 0)
     FC.Layout()
@@ -193,13 +160,14 @@ local function build()
     f:SetScript("OnMouseUp", function(_, button) if button == "RightButton" then FC.OpenMenu() end end)
     ns.RightOnly(f)           -- (a left-click goes through it, into the world)
 end
+function FC.Frame() if not f then build() end return f end
 
 -- The blue end, for what runs now. Looked at in every frame of a cast: the global cooldown is read a moment after the start, and a hit
 -- moves the end. Drawn again only when it changed.
 function FC.Stretch(c)
     local SQ = ns.spellQueue
     local own, long = c.way == "own", 0
-    if FC.Has("next") then
+    if FC.Has("next") and not (c.craft or c.batch) then
         local b = SQ.busy
         long = FC.Length(c.kind, c.spell, own and c.finish / 1000 or nil, b and b.guid == c.guid and b.ge or nil, SQ.Window(),
             own and (c.finish - c.start) / 1000 or nil)
@@ -230,19 +198,28 @@ end
 -- What waits, at the bar's end. how: SpellQueue's word for it (nil: nothing).
 function FC.Next(p, how)
     if not f then return end
-    if how and now1 and FC.Wants() then ns.spellQueue.Dress(f.mark, p, how) else f.mark:Hide() end
+    if how and now1 and not (now1.craft or now1.batch) and FC.Wants() then ns.spellQueue.Dress(f.mark, p, how) else f.mark:Hide() end
 end
 
+-- The batch's part of it: the name with the count, the time left for all of them, and how far the whole is.
+local function whole(c, now)
+    local b = c.batch
+    if not c.stopped then ns.castFace.Secs(f, FC.Has("secs") and ns.craftBar.Secs(b, now) or "") end
+    ns.castFace.Say(f, ns.craftBar.Words(b))
+    ns.castFace.Whole(f, ns.craftBar.Move(b, now), b.total)
+end
 -- A cast, a channel or a global cooldown is on the bar from now on.
 local function run(c)
     endsAt = nil
-    c.long, c.blue = nil, nil
-    c.text, c.form = FC.Has("secs") and f.secs or nil, FC.Form(c.moved)
+    c.long, c.blue, c.rest, c.stopped = nil, nil, nil, nil
+    c.batch = c.kind == "cast" and FC.Has("batch") and ns.craftBar.Owned(c.spell) or nil
+    c.text, c.form = FC.Has("secs") and not c.batch and f.secs or nil, FC.Form(c.moved)
     c.slip = function(err) ns.fallBack.Fail("cast bar", err) end
     c.after = function() if now1 == c then FC.End("over") end end
-    if not c.text then f.secs:SetText("") end
+    f.secsSaid = nil
+    if not c.text then ns.castFace.Secs(f, "") end
     now1 = c
-    f.name:SetText(c.name)
+    if c.batch then whole(c, GetTime()) else ns.castFace.Say(f, c.name); ns.castFace.Whole(f, nil) end
     f.name:SetTextColor(1, 1, 1)
     f.icon:SetTexture(c.icon or 134400)
     paint(c, false)
@@ -262,12 +239,12 @@ function FC.Start(guid, id)
     if not f then build() end
     c.kind, c.icon = c.channel and "channel" or "cast", FC.Icon(c.channel)
     c.spell = A.Safe(c.name) or (A.SpellInfo(A.Safe(id)))
+    c.craft = A.Safe(c.craft) == true
     c.over = function() return not ns.castLine.Read({}, "player") end
     run(c)
     FC.stats.casts = FC.stats.casts + 1
     if c.way ~= "own" then FC.stats.hidden = FC.stats.hidden + 1 end
     FC.Next(ns.spellQueue.press, ns.spellQueue.Shows(ns.spellQueue.press))
-    ns.craftBar.Hang()
     return true
 end
 -- A hit set it back, or cut a channel shorter.
@@ -276,14 +253,14 @@ function FC.Moved()
     if not was or was.kind == "gcd" or endsAt then return FC.Start() end
     local c = { guid = was.guid }
     if not ns.castLine.Read(c, "player") then return false end
-    c.kind, c.spell, c.icon, c.over, c.moved = was.kind, was.spell, was.icon, was.over, was.moved
+    c.kind, c.spell, c.icon, c.over, c.moved, c.craft = was.kind, was.spell, was.icon, was.over, was.moved, was.craft
     if was.way == "own" and not (ns.castLine.Hidden(c.finish) or c.finish == nil) then c.moved = (was.moved or 0) + (c.finish - was.finish) / 1000 end
     run(c)
     return true
 end
 -- After an instant spell, if you ticked that: the global cooldown, the whole of it, so that it's one calm bar and not a flash of blue.
 function FC.Global(b)
-    if not (FC.Wants() and FC.Has("instant")) or (now1 and now1.kind ~= "gcd" and not endsAt) then return false end
+    if not (FC.Wants() and FC.Has("instant")) or (now1 and now1.kind ~= "gcd" and (not endsAt or now1.rest)) then return false end
     return ns.fallBack.Must("cast bar", function()
         if not f then build() end
         local _, icon = A.SpellInfo(b.id or b.spell)
@@ -292,11 +269,14 @@ function FC.Global(b)
     end)
 end
 
--- What ran is over. how: "over"; "Interrupted", "Failed" (said in the bar, in grey).
+-- What ran is over. how: "over"; "Interrupted", "Failed" (said in the bar, in grey; of a batch: "Stopped at 3/10").
+-- One of a batch with more to come: the bar stays as it is until the next one begins.
 function FC.End(how)
     local c = now1
     if not (c and f) then return false end
     local now, word = GetTime(), how ~= "over" and how or nil
+    if word and c.batch then word = ns.craftBar.StopWords(c.batch) end
+    c.rest = not word and c.batch ~= nil and not c.stopped and ns.craftBar.Running() == c.batch or nil
     if not endsAt then
         -- (Where it was, in the bar's own measure: CastLine hides it and forgets.)
         local own = c.way == "own"
@@ -311,15 +291,37 @@ function FC.End(how)
     if word then
         local g = ns.castLine.GREY
         f.bar:SetStatusBarColor(g[1], g[2], g[3], 1)
-        f.name:SetText(word)
+        ns.castFace.Say(f, word)
+        if c.batch then f.secsSaid = nil; ns.castFace.Secs(f, "") end
         f.stretch:SetValue(0)
         f.line:Hide()
         c.word = word
     end
-    if not c.word or word then endsAt = now + (word and FC.SAY or FC.HOLD) end
+    if not c.word or word then
+        local long = word and FC.SAY or FC.HOLD
+        if c.rest then long = FC.REST elseif c.batch then long = (word or c.stopped) and FC.SAY_BATCH or FC.SAY end
+        endsAt = now + long
+    end
     driver:Show()
     return true
 end
+-- Something of the batch has changed (CraftBar.lua): one is done, or it's over.
+local function batch()
+    local c = now1
+    if not (c and c.batch) then return end
+    if c.batch.stopped and not c.stopped then
+        c.stopped = true
+        if ns.castLine.On(f.bar) then
+            -- (The one in hand may still go on, as at the start of a fight: its own seconds, and the bar says that no more will come.)
+            f.secsSaid = nil
+            c.text, c.form, c.tenth = FC.Has("secs") and f.secs or nil, FC.Form(c.moved), nil
+        else return FC.End("Stopped") end
+    elseif c.rest and ns.craftBar.Running() ~= c.batch then
+        c.rest, endsAt = nil, GetTime() + FC.SAY
+    end
+    if not c.word then whole(c, GetTime()) end
+end
+function FC.Batch() if now1 and now1.batch then ns.fallBack.Must("cast bar", batch) end end
 -- Gone at once, with all that's on it.
 function FC.PutAway()
     now1, endsAt = nil, nil
@@ -332,7 +334,9 @@ end
 -- One frame of a cast, and of the moment after it.
 function FC.Look(now)
     local c = now1
+    if c and c.batch and not c.stopped and not c.word then whole(c, now) end
     if c and endsAt then
+        if c.rest and ns.craftBar.Running() ~= c.batch then c.rest, endsAt = nil, math.min(endsAt, now + FC.HOLD) end
         if now >= endsAt then
             FC.PutAway()
             FC.quietAt = now + FC.STOCK_AFTER
@@ -394,7 +398,8 @@ function FC.Sample()
         if f then f:Hide() end
     else
         if not f then build() end
-        f.name:SetText(FC.NAME)
+        ns.castFace.Say(f, FC.NAME)
+        ns.castFace.Whole(f, nil)
         f.name:SetTextColor(1, 1, 1)
         f.secs:SetText(FC.Has("secs") and "0.9s" or "")
         f.icon:SetTexture("Interface\\Icons\\Spell_Nature_HealingTouch")
@@ -429,11 +434,13 @@ function FC.Refresh()
     else
         ns.fallBack.Must("cast bar", function()
             FC.Layout()
-            if not now1 then FC.Sample() elseif not endsAt then run(now1) end
+            if now1 and now1.rest and not FC.Holds() then FC.PutAway() end
+            if now1 then if not endsAt then run(now1) end
+            elseif not FC.Start() then FC.Sample() end        -- (switched on in the middle of a cast)
         end)
     end
     FC.Stock()
-    ns.craftBar.Hang()
+    ns.craftBar.Refresh()
 end
 function FC.Set(key, value)
     cfg()[key] = value
@@ -456,13 +463,10 @@ function FC.Reset()
     FC.Place()
     FC.Refresh()
 end
--- The frame others hang under it by (the batch's bar), while it's the one that shows.
-function FC.Stands() return FC.On() and f or nil end
-
 ns:Register("fallBack", "cast bar", { name = FC.NAME, stands = FC.Ticked, back = {
     { "the game's cast bar in sight", function() ns.fade.Give("cast bar"); FC.away = nil; FC.Stale() end, fight = true },
     { "Flow's out of the way", function() FC.PutAway(); driver:Hide() end, fight = true },
-    { "the batch's bar under the game's", function() ns.craftBar.Hang() end, fight = true },
+    { "a batch's own bar, under the game's", function() ns.craftBar.Refresh() end, fight = true },
     { "your own frame's cast bar, if it had one", function() ns.frameChoices.Changed("player") end },
 } })
 ns:On("PLAYER_LOGIN", function() ns.perf.After(1, function() FC.Refresh() end, "see") end)
@@ -493,6 +497,7 @@ ns:Register("testAside", "cast bar", {
 -------------------------------------------------------------------------------
 FC.NEXT = "Show when your next press counts"
 FC.NEXT_TIP = "The blue end of the bar: from its line on the game keeps your next press and casts it as soon as it can. The bar turns blue there, and the spell that waits stands at its end."
+FC.BATCH_TIP = "While you make several of something: the count in its name, the time left for all of them, and a thin line along the lower edge for the whole batch. Unticked, that's on a bar of its own."
 local function tick(key, text, tip, off)
     return function()
         return { kind = "castbar", key = key, text = text, tip = tip, stay = true, checked = FC.Has(key), disabled = off and off() or nil,
@@ -510,10 +515,15 @@ function FC.MenuRows()
         tick("next", FC.NEXT, FC.NEXT_TIP),
         tick("icon", "Spell icon"),
         tick("secs", "Seconds left"),
+        tick("batch", "Whole batch", FC.BATCH_TIP),
+        ns.craftBar.TickRow,
         tick("instant", "After instant spells too", "The global cooldown as a bar, with the same blue end.", function() return not FC.Has("next") end),
         function()
             return { kind = "castbar", key = "edit", text = "Move in Flow Edit Mode", menuOnly = true, tip = "Drag it where you want it; Ctrl + wheel sizes it.",
                 func = function() return ns.editPanes.Open("unitframes", "player") end }
+        end,
+        function()
+            return { kind = "castbar", key = "home", text = "Back to its first place", menuOnly = true, tip = "Where the game's cast bar stands, at its first size.", func = FC.Reset }
         end,
         function()
             return { kind = "castbar", key = "settings", text = "Open in Flow HUD", menuOnly = true, tip = "The same choices, under Unit frames, You.",
@@ -538,7 +548,7 @@ function FC.PageRows()
     return ns.editPanes.PaneRows(items, FC.NAME)
 end
 
-ns:Register("editFrame", "castbar", { name = FC.NAME, frame = "FlowCastBar", own = true })
+ns:Register("editFrame", "castbar", { name = FC.NAME, frame = "FlowCastBar", own = true, sample = function() FC.Sample() end })
 ns:Register("menuWindow", "castbar", { label = FC.NAME, kind = "bar", order = 31,
     tip = "Your casts, in place of the game's bar, and from when on your next press counts. Unticked, the game's own.",
     get = function() return FC.Ticked() end, set = function(on) FC.SetOn(on) end })

@@ -1,5 +1,16 @@
 # Changelog
 
+## 26.53.290
+
+Not checked in game yet:
+
+- **Making several of something is one bar now.** With Flow Cast Bar on, it says "Charred Wolf Meat 3/10", with the time left for all of them at its right end ("1m 4s"). The bar fills for the one being made, and a thin line along its foot runs evenly from the first to the last. It stays up between two, without a blink, and no second bar hangs under it.
+- Move, cancel or get attacked and it says "Stopped at 3/10" for a moment, then goes. One alone is an ordinary cast.
+- No blue end while you make things: the next of a batch comes by itself, so there's no press of yours to time.
+- **Rather have them apart?** Right-click Flow Cast Bar and untick "Whole batch": the batch goes to a bar of its own, Flow Crafting Bar. That's also the one you see with the game's cast bar.
+- **Flow Crafting Bar stands in the middle under your cast bar.** It was off to the left: the bar was centred, and its icon stood outside of it. It keeps one width whatever it says, and looks as Flow Cast Bar does.
+- **And you can move it:** in Flow Edit Mode (`/flow edit`) it has a handle, with a made-up batch to see it by. Right-click it for "Back under the cast bar". Until you move it, it goes where the cast bar goes.
+
 ## 26.53.289
 
 Not checked in game yet:

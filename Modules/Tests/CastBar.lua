@@ -16,7 +16,7 @@ local function play(fn)
     local stand = {
         { CL, "Read", function(c)
             if not cast then return false end
-            c.unit, c.name, c.start, c.finish, c.channel = "player", cast.name, cast.start, cast.finish, cast.channel
+            c.unit, c.name, c.start, c.finish, c.channel, c.craft = "player", cast.name, cast.start, cast.finish, cast.channel, cast.craft
             return true
         end },
         { CL, "Hidden", function(v) return v == "hidden" end },
@@ -37,7 +37,7 @@ local function play(fn)
         o = o or {}
         local s = GetTime() - (ago or 0)
         g.guid = o.guid or "g1"
-        cast = { name = o.name or "Mend 259", start = s * 1000, finish = (s + secs) * 1000, channel = o.channel or false }
+        cast = { name = o.name or "Mend 259", start = s * 1000, finish = (s + secs) * 1000, channel = o.channel or false, craft = o.craft or false }
         SQ.busy = { kind = o.channel and "channel" or "cast", spell = cast.name, guid = g.guid, at = s, s = s, e = s + secs, gs = o.ready and s, ge = o.ready and s + o.ready }
         if o.hidden then cast.start, cast.finish, SQ.busy.s, SQ.busy.e = "hidden", "hidden", nil, nil end
         g.s = s
@@ -63,6 +63,7 @@ local function play(fn)
     with(CL, "Read", function() return false end, FC.PutAway)
     if not ok then error(err, 0) end
 end
+ns.tests.CastPlay = play          -- (Tests/CastBatch.lua)
 
 ns:Register("test", "cast bar: how long its blue end is", function(t)
     local L = ns.castBar.Length
@@ -243,7 +244,7 @@ ns:Register("test", "cast bar: the game's own goes while it's on and comes back"
         t:eq(g.gone[#g.gone], "away", "on: out of sight")
         FC.SetOn(false)
         t:ok(g.gone[#g.gone] == "back" and g.others > 0, "off: back, whatever the unit frames ask after it")
-        t:ok(FC.Stands() == nil and not FC.Wants(), "and Flow's stands nowhere")
+        t:ok(not FC.frame:IsShown() and not FC.On() and not FC.Wants(), "and Flow's isn't there")
         local n = #g.gone
         FC.Refresh()
         t:eq(#g.gone, n, "off: the game's is left alone")
@@ -349,7 +350,7 @@ ns:Register("test", "click: Flow Cast Bar's menu, its lines in Flow HUD, and you
         t:near(f:GetWidth(), 300, 0.1, "300 wide"); t:near(f:GetHeight(), 26, 0.1, "26 high")
         local lines = {}
         for _, r in ipairs(FC.PageRows()) do lines[#lines + 1] = r.label or #r.ticks end
-        t:eq(table.concat(lines, ","), "4,Width,Height", "in Flow HUD: four ticks, and two lines")
+        t:eq(table.concat(lines, ","), "6,Width,Height", "in Flow HUD: six ticks, and two lines")
         local C = ns.frameChoices
         t:ok(C.Get("player", "cast") == "own" and C.Spec("player").cast == false, "your frame has none while this one is on")
         t:eq(C.Spec("target").cast, "in", "your target's stays")

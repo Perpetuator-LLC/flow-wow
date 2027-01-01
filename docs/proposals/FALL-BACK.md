@@ -17,7 +17,7 @@ code of 26.53.160, and what came after it up to 26.53.169. The way back is one f
 | The roll window at your spot | The place the game gives it | Its anchors were off: a window nowhere, a roll you couldn't make | On the game's anchors; your spot is kept for after a /reload |
 | Combo points, a druid's mana in a form (26.53.245) | The game's own of each, which sit on its target and player frames | New | Just that one back, in a fight too; the unit frame goes on without it |
 | How wide Flow's tooltips are (26.53.257) | Nothing but the width, asked of the game's own tooltip | New | The width is given back at once: as narrow as the game makes it |
-| Flow Cast Bar (26.53.272) | The game's cast bar | New | In sight at the first error, in a fight too; Flow's goes, and the batch's bar hangs under the game's |
+| Flow Cast Bar (26.53.272) | The game's cast bar | New | In sight at the first error, in a fight too; Flow's goes, and the batch goes on on Flow Crafting Bar under the game's |
 | Flow Top Bar | The minimap (in the bar), bag buttons, XP and reputation bars, add-ons' buttons; frames it moved down | Errors swallowed: all of them out of sight with nothing in their place | All back, in a fight too as far as the game allows; the bar is put away |
 | Frames kept out of sight (`Modules/Fade.lua`), whoever asks | Those frames | One that couldn't be put back kept the rest away | Each by itself; `ns.fade.Give(key)` brings them back at once, in a fight too, and their mouse after it |
 | The Flow Tracker, with the game's quest tracker hidden | The game's quest list | No list at all | The game's shows again beside Flow's |

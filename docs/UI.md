@@ -39,6 +39,7 @@ protected. They have their own rules: "Blocked actions" and "WoW: Forever quirks
 | A dropdown: many to pick from by eye, each row with a picture of itself | `ns.ui.Drop(parent)`, `d:Put({ words, swatch, tip, items }, width, up)`; on a page, a row with `drop = def` in the lines of choices | `Modules/UI/Drop.lua` |
 | Lines of choices: a name and what to choose from beside it, or a row of ticks | `ns.ui.ChoiceLines(page, { width, label, again })`: see [below](#lines-of-choices) | `Modules/UI/ChoiceLines.lua` |
 | A bar (health, a cast, time left) | `ns.ui.Bar(parent, { name, area })`: a status bar in the style the player picked. A plain texture whose length Flow sets: `ns.bars.Fill(texture, r, g, b, a)`. Never give either a picture of its own | `Modules/UI/Bar.lua` |
+| A bar for one cast, with its icon, name, seconds and a thin line for the whole of something longer | `ns.castFace.New(frame)`, then `Lay`, `Say`, `Secs`, `Whole` (26.53.290); moved by `ns.castLine` | `Modules/UI/CastFace.lua` |
 | Letters on a bar, in the font the player picked | `ns.style.Letters(text, size)`; colours by class or green: `ns.style.Colour()` | `Modules/UI/Style.lua` |
 | A row of tabs with icons, one line tall, that always fits | `ns.ui.Tabs(parent, opts)` | `Modules/UI/Tabs.lua` |
 | The + or - of a heading that folds | `ns.ui.FoldSign(texture, folded)`: a picture, never a typed "+" or "-" before the words | `Modules/UI/Drawer.lua` |

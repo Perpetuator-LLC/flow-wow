@@ -1,9 +1,17 @@
--- Making several at once (Create All, or a count): a second bar under your
--- cast bar shows the whole batch, "Making Charred Wolf Meat 3/10"; the cast
--- bar itself only shows the one in progress. It fills evenly from the start of
--- the first to the end of the last (26.53.158: "instead of showing it in step
+-------------------------------------------------------------------------------
+-- Flow - Crafting/CraftBar.lua
+-- Making several at once (Create All, or a count): how far the whole batch is, "Charred Wolf Meat 3/10", and the time left for all of them.
+--
+-- (26.53.290) "The total professions bar from Flow should probably be integrated into the Flow Cast Bar if the user has it enabled, else we can
+-- show both." Two places, never both:
+--   * in Flow Cast Bar, while that's on and "Whole batch" ticked (Rotation/CastBar.lua, FC.Holds): one bar says it all;
+--   * else on a bar of its own, Flow Crafting Bar: under the cast bar that shows, the middle of the one under the middle of the other, until
+--     you move it in Flow Edit Mode. It looks as Flow Cast Bar does (UI/CastFace.lua) and has its size. It was off centre before: the bar was
+--     centred, and its icon stood outside of it at the left. And it was as wide as its words; now it's one width and a long name is cut.
+--
+-- It fills evenly from the start of the first to the end of the last (26.53.158: "instead of showing it in step
 -- functions, we could actually show the entire thing as a smooth progress
--- meter"), says "Stopped at 3/10" if you move or cancel, and fades a moment after.
+-- meter"), says "Stopped at 3/10" if you move or cancel, and goes a moment after.
 --
 -- It can never stay up (0.35.235: "I got attacked in the middle of making my
 -- bandages and the total progress bar got stuck on, had to reload to make it
@@ -12,64 +20,66 @@
 -- ends when a fight starts, when an interruption comes with no readable
 -- name, and when nothing has been cast for CB.IDLE seconds: whatever the
 -- game does or doesn't say, the bar goes.
---
--- It says how long is left too: "Making Linen Bandage 3/10 (about 21 s)",
--- from how long one takes.
+-------------------------------------------------------------------------------
 
 local _, ns = ...
 local CB = {}
 ns.craftBar = CB
 
--- castSecs, castStart: how long one takes, and when the one being made began. pace: how long that one takes, nil when the game
--- doesn't say. shown, movedAt: how far the bar is, in things made, and since when.
+CB.NAME = "Flow Crafting Bar"
+-- castSecs, castStart: how long one takes, and when the one being made began. pace: how long that one takes, nil when it isn't known.
+-- read: the game said so (else it's how long the one before took, by Flow's own clock). shown, movedAt: how far the bar is, in things made, and since when.
 local batch          -- { name, total, done, icon, stopped, lastAt, castSecs, castStart, pace, shown, movedAt }
 CB.IDLE = 2.5        -- seconds with nothing being made before the batch is taken as over
--- As wide as its words (0.35.489: "the cast bar doesn't fit all of the text for
--- batches": "Making Crispy Lizard Tail 5/26 (about 1 min 1 s)" ran out of both
--- ends of a bar that was always 220 wide).
-CB.MIN_W, CB.PAD = 220, 16
--- Pure: the bar's width for words this wide.
-function CB.Width(textW)
-    return math.max(CB.MIN_W, math.ceil((textW or 0) + CB.PAD))
-end
--- (26.53.158) b: the batch they're about. The bar has room for its longest words from the first, so it stays as wide as it is
--- while the seconds and the count change.
-function CB.SetText(f, text, b)
-    local function width(s)
-        f.text:SetText(s)
-        return CB.Width(f.text.GetStringWidth and f.text:GetStringWidth() or 0)
-    end
-    if f.of ~= b then f.of = b; f.least = b and width(CB.Longest(b)) or nil end
-    local want = math.max(width(text), f.least or 0)
-    if b then f.least = want end
-    if f.wide ~= want then f.wide = want; f:SetWidth(want) end
-end
+CB.UNDER = 14        -- how far under the game's cast bar it hangs
 local bar
 
--- Under the bar of the single casts: Flow Cast Bar while that's the one (26.53.272), else the game's.
-function CB.Hang(f)
-    f = f or bar
-    if not f then return end
-    local own = ns.castBar.Stands()
-    local cast = own or _G.PlayerCastingBarFrame or _G.CastingBarFrame
-    f:ClearAllPoints()
-    if cast then f:SetPoint("TOP", cast, "BOTTOM", 0, own and -6 or -14) else f:SetPoint("CENTER", UIParent, "CENTER", 0, -230) end
+local function cfg()
+    ns.db.screen = ns.db.screen or {}
+    ns.db.screen.craftBar = ns.db.screen.craftBar or {}
+    return ns.db.screen.craftBar
+end
+-- Yours to switch off. And is it the one that shows a batch?
+function CB.Ticked() return ns.db ~= nil and cfg().on ~= false end
+function CB.Stands() return CB.Ticked() and not ns.castBar.Holds() end
+
+-- Under the bar of the single casts until you move it: Flow Cast Bar while that's the one (26.53.272), else the game's.
+ns.ties.FIRST.craftbar = { to = "castbar", side = "bottom", at = "c" }
+function CB.Place()
+    if not bar then return end
+    local s, FC = cfg(), ns.castBar
+    ns.RestorePlace(bar, s, FC.X, FC.Y - 30)
+    if not s.point then
+        local own = FC.On() and FC.Frame() or nil
+        local cast = own or FC.StockFrame()
+        if cast then
+            bar:ClearAllPoints()
+            bar:SetPoint("TOP", cast, "BOTTOM", 0, own and -ns.guides.TOUCH or -CB.UNDER)
+        end
+    end
+    if bar.handle then ns.ties.Add(bar.handle) end        -- (made during a self-test, it isn't among your pieces yet)
+    ns.ties.Later()
+end
+function CB.Layout()
+    if not bar then return end
+    local w, h = ns.castBar.Size()
+    ns.castFace.Lay(bar, w, h, ns.castBar.Has("icon"), ns.castBar.Has("secs"))
 end
 local function build()
-    local f = ns.ui.Bar(UIParent, { name = "FlowCraftBar", area = "cast" })
-    f:SetSize(CB.MIN_W, 14)
-    CB.Hang(f)
-    f:SetStatusBarColor(1, 0.7, 0.2)
-    f:SetMinMaxValues(0, 1)
-    f.bg = f:CreateTexture(nil, "BACKGROUND")
-    f.bg:SetAllPoints()
-    f.bg:SetColorTexture(0, 0, 0, 0.6)
-    f.text = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    f.text:SetPoint("CENTER")
-    f.icon = f:CreateTexture(nil, "ARTWORK")
-    f.icon:SetSize(16, 16)
-    f.icon:SetPoint("RIGHT", f, "LEFT", -4, 0)
+    local f = CreateFrame("Frame", "FlowCraftBar", UIParent)
+    bar = f
     f:Hide()
+    f:SetFrameStrata("MEDIUM")
+    ns.castFace.New(f)
+    CB.Layout()
+    CB.Place()
+    ns.Placed(f, CB.Place)
+    f.handle = ns:MoveHandle(f, { name = "the crafting bar", title = CB.NAME, save = cfg, edit = true, pane = "unitframes", paneAt = "player",
+        off = function() return not CB.Stands() end,
+        tie = { key = "craftbar", name = CB.NAME, stands = CB.Stands, placed = function() return cfg().point ~= nil end, first = function() return ns.castBar.On() end },
+        menu = function() return CB.OpenMenu() end })
+    f:SetScript("OnMouseUp", function(_, button) if button == "RightButton" then CB.OpenMenu() end end)
+    ns.RightOnly(f)
     return f
 end
 
@@ -81,30 +91,40 @@ function CB.Left(total, done, castSecs, into)
     local left = (total - done) * castSecs - math.max(0, math.min(castSecs, into or 0))
     return math.max(0, left)
 end
--- Pure: "21 s", "1 min 30 s".
+-- Pure: "21s", "1m 4s".
 function CB.Span(seconds)
-    seconds = math.floor((seconds or 0) + 0.5)
+    seconds = math.ceil((seconds or 0) - 0.001)
     if seconds >= 60 then
         local s = seconds % 60
-        return string.format("%d min%s", math.floor(seconds / 60), s > 0 and string.format(" %d s", s) or "")
+        return string.format(s > 0 and "%dm %ds" or "%dm", math.floor(seconds / 60), s)
     end
-    return seconds .. " s"
+    return math.max(0, seconds) .. "s"
 end
--- "Making X 3/10 (about 21 s)", "Made 10 X", "Stopped at 3/10". now: the
--- time, for how long is left (nil: no time shown).
-function CB.Text(b, now)
-    if not b then return "" end
-    if b.stopped then return string.format("Stopped: %s %d/%d", b.name, b.done, b.total) end
-    if b.done >= b.total then return string.format("Made %d %s", b.total, b.name) end
-    local left = now and CB.Left(b.total, b.done, b.castSecs, b.castStart and (now - b.castStart) or 0) or nil
-    return string.format("Making %s %d/%d%s", b.name, b.done, b.total, left and (" (about " .. CB.Span(left) .. ")") or "")
+function CB.StopWords(b) return string.format("Stopped at %d/%d", b.done, b.total) end
+-- What the bar says: its name and the count ("Charred Wolf Meat", "3/10"), or "Stopped at 3/10" alone.
+function CB.Words(b)
+    if b.stopped then return CB.StopWords(b) end
+    if b.said ~= b.done then b.said, b.count = b.done, string.format("%d/%d", b.done, b.total) end
+    return b.name, b.count
+end
+-- And the time left for all that's still to be made, "" when that isn't known or there's none. now: the time.
+function CB.Secs(b, now)
+    local left = not b.stopped and b.done < b.total and CB.Left(b.total, b.done, b.castSecs, b.castStart and (now - b.castStart) or 0) or nil
+    if not left then return "" end
+    local whole = math.ceil(left - 0.001)
+    if b.left ~= whole then b.left, b.leftWords = whole, CB.Span(left) end
+    return b.leftWords
 end
 
--- Pure: its longest words (an 8 is the widest digit).
-function CB.Longest(b)
-    local all = tostring(b.total):gsub("%d", "8")
-    return string.format("Making %s %s/%s (about 88 min 88 s)", b.name, all, all)
+-- Pure: the batch, while more of it is to come. And the same when this spell is one of it (nil: the game hides which. Nothing else is cast
+-- while you make things). The spell can be named differently from the recipe: the first one tells (batch.cast).
+local function going(b) return b and not b.stopped and b.done < b.total and b or nil end
+function CB.Owns(b, spell)
+    if not going(b) then return false end
+    return spell == nil or spell == b.name or spell == b.cast or (not b.cast and b.done == 0)
 end
+function CB.Running() return going(batch) end
+function CB.Owned(spell) return CB.Owns(batch, spell) and batch or nil end
 
 -- Pure: how far the batch is at `now`, in things made: what's done, and how much of the one being made. Late, it waits at the
 -- whole number. One whose times can't be read counts when it's done.
@@ -138,23 +158,42 @@ local function follow(now)
     local at = CB.Move(batch, now)
     return at, batch.stopped or at >= batch.total
 end
+-- Off the screen (in Flow Edit Mode: the made-up one is there again).
 local function away()
     if not bar then return end
-    ns.castLine.Unfollow(bar)
+    ns.castLine.Unfollow(bar.bar)
     bar:Hide()
+    CB.Sample()
+end
+local function write()
+    local c = batch.stopped and ns.castLine.GREY or ns.castLine.AMBER
+    bar.bar:SetStatusBarColor(c[1], c[2], c[3], 1)
+    ns.castFace.Secs(bar, ns.castBar.Has("secs") and CB.Secs(batch, GetTime()) or "")
+    ns.castFace.Say(bar, CB.Words(batch))
 end
 local function show()
     if not batch then return end
+    if ns.castBar.Holds() then
+        away()
+        ns.castBar.Batch()
+        if ns.castBar.Holds() then return end      -- (an error there: the game's bar is back, and this one under it)
+    end
+    if not CB.Ticked() then return away() end
     bar = bar or build()
-    bar:SetMinMaxValues(0, batch.total)
-    bar:SetValue(CB.Move(batch, GetTime()))
-    if batch.stopped then ns.castLine.Unfollow(bar) else ns.castLine.Follow(bar, follow) end
-    CB.SetText(bar, CB.Text(batch, GetTime()), batch)
-    bar.icon:SetTexture(batch.icon)
-    bar:SetAlpha(1)
+    bar.bar:SetMinMaxValues(0, batch.total)
+    bar.bar:SetValue(CB.Move(batch, GetTime()))
+    if batch.stopped then ns.castLine.Unfollow(bar.bar) else ns.castLine.Follow(bar.bar, follow) end
+    bar.icon:SetTexture(batch.icon or 134400)
+    write()
     bar:Show()
 end
 
+-- After any choice, here or of the cast bar's: the batch where it's shown now, in the middle of one too.
+function CB.Refresh()
+    CB.Layout()
+    CB.Place()
+    if batch then show() else away() end
+end
 local function finish()
     local b = batch
     ns.perf.Later(2.5, function()
@@ -187,9 +226,10 @@ function CB.Begin(name, start, finish)
     if batch.done == 0 and not batch.cast then batch.cast = name end
     batch.lastAt = GetTime()
     if name and name ~= batch.name and name ~= batch.cast then return end
-    local read = start and finish and finish > start
-    batch.castStart, batch.pace = read and start or GetTime(), read and finish - start or nil
-    if read then batch.castSecs = batch.pace end
+    batch.read = start and finish and finish > start or false
+    batch.castStart, batch.pace = batch.read and start or GetTime(), batch.read and finish - start or batch.castSecs
+    batch.castSecs = batch.pace
+    show()
 end
 
 -- One cast finished (or was interrupted) with this spell name. (The spell
@@ -197,6 +237,8 @@ end
 -- starts tells, batch.cast.)
 function CB.Step(name, ok)
     if not (batch and name and (name == batch.name or name == batch.cast) and not batch.stopped) then return end
+    -- (The game hid how long it takes: now it's known.)
+    if ok and not batch.read and batch.castStart then batch.castSecs = math.max(0.1, GetTime() - batch.castStart) end
     if ok then batch.done = batch.done + 1 else batch.stopped = true end
     batch.lastAt, batch.castStart = GetTime(), nil
     show()
@@ -255,5 +297,78 @@ ns.perf.SetOnUpdate(CreateFrame("Frame"), function()
     local casting = ns.api.Casting and ns.api.Casting() or nil
     if casting then batch.lastAt = GetTime() end
     if CB.Stalled(batch, GetTime(), casting ~= nil) then CB.Stop("nothing made for " .. CB.IDLE .. " s") return end
-    if bar and bar:IsShown() and not batch.stopped and batch.done < batch.total then CB.SetText(bar, CB.Text(batch, GetTime()), batch) end
+    if bar and bar:IsShown() and CB.Running() then write() end
 end, 0.25)
+ns.style.OnChange(CB.Layout)
+
+-------------------------------------------------------------------------------
+-- Yours
+-------------------------------------------------------------------------------
+-- A made-up batch while Flow Edit Mode is on, to move it by.
+function CB.Sample()
+    if batch and not batch.stopped then return end
+    local on = CB.Stands() and ns.ButtonsEditing()
+    if on then
+        bar = bar or build()
+        bar.bar:SetMinMaxValues(0, 10)
+        bar.bar:SetValue(3)
+        local c = ns.castLine.AMBER
+        bar.bar:SetStatusBarColor(c[1], c[2], c[3], 1)
+        ns.castFace.Secs(bar, ns.castBar.Has("secs") and "21s" or "")
+        ns.castFace.Say(bar, CB.NAME, "3/10")
+        bar.icon:SetTexture("Interface\\Icons\\INV_Misc_Food_15")
+        bar:Show()
+    elseif bar and not batch then bar:Hide() end
+    if bar and bar.handle then bar.handle:Refresh() end
+end
+function CB.SetOn(on)
+    if on then cfg().on = nil else cfg().on = false end
+    CB.Refresh()
+    ns.editPanes.Again("unitframes")
+end
+-- Back under the cast bar, at its first size.
+function CB.Reset()
+    local s = cfg()
+    s.point, s.scale = nil, nil
+    ns.ties.Home("craftbar")
+    CB.Refresh()
+end
+-- Its tick, here and among Flow Cast Bar's choices.
+function CB.TickRow()
+    return { kind = "castbar", key = "craft", text = CB.NAME, stay = true, checked = CB.Ticked(), disabled = ns.castBar.Holds() or nil,
+        tip = "The whole of a batch on a bar of its own, under your cast bar until you move it in Flow Edit Mode. Only while it isn't in Flow Cast Bar.",
+        refresh = function(it) it.checked = CB.Ticked(); it.disabled = ns.castBar.Holds() or nil end,
+        func = function() CB.SetOn(not CB.Ticked()) end }
+end
+function CB.MenuRows()
+    return ns.menu.SafeRows({
+        function() return { title = true, text = CB.NAME } end,
+        CB.TickRow,
+        function()
+            if not ns.castBar.On() then return nil end
+            return { kind = "castbar", text = "In Flow Cast Bar instead", tip = ns.castBar.BATCH_TIP, func = function() ns.castBar.Set("batch", nil) end }
+        end,
+        function()
+            return { kind = "castbar", text = "Move in Flow Edit Mode", tip = "Drag it where you want it; Ctrl + wheel sizes it.", func = function() return ns.editPanes.Open("unitframes", "player") end }
+        end,
+        function() return { kind = "castbar", text = "Back under the cast bar", tip = "At its first size.", func = CB.Reset } end,
+    }, "craft")
+end
+function CB.OpenMenu() return ns.menu:Open(CB.MenuRows(), { again = CB.MenuRows }) end
+ns:Register("editFrame", "craftbar", { name = CB.NAME, frame = "FlowCraftBar", own = true, sample = function() CB.Sample() end })
+
+-- (A self-test starts with no batch and without your choices for its bar; yours goes on after it.)
+ns:Register("testAside", "craft bar", {
+    take = function()
+        ns.db.screen = ns.db.screen or {}
+        local that = { ns.db.screen, ns.db.screen.craftBar, batch }
+        if bar then ns.castLine.Unfollow(bar.bar); bar:Hide() end
+        ns.db.screen.craftBar, batch = nil, nil
+        return that
+    end,
+    back = function(that)
+        that[1].craftBar, batch = that[2], that[3]
+        if bar then ns.castLine.Unfollow(bar.bar); bar:Hide(); CB.Layout(); CB.Place() end
+        if going(batch) then show() end
+    end,
+})

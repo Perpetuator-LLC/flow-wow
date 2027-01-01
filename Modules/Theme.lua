@@ -67,6 +67,7 @@ ns.theme = {
     profPointer = rgb("B48CFF"),
     profSide = rgb("B48CFF"),     -- violet: the small profession arrow beside the main one (0.35.599), apart from the main arrow's orange-to-green and blue
     queued = rgb("56B4E9"),       -- sky blue: a press now is kept and cast next (the cast bar on a Flow button, 26.53.62); apart from the bar's gold for every kind of colour blindness
+    batch = rgb("F2F2F2"),        -- near white: how far a whole crafting batch is, along the lower edge of the cast bar; seen on its gold and on the dark behind it
     -- (26.53.111) The two auction houses on the price chart: your own side's in Flow's orange, the neutral one in violet. Both
     -- apart from the marks on it (green, grey, blue).
     houseOwn = rgb("E69F00"),

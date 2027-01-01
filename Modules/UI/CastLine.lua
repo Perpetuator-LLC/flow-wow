@@ -51,13 +51,14 @@ function C.Eased(bar, ms)
     bar:SetValue(ms, ease and ease.ExponentialEaseOut)
 end
 
--- What `unit` casts now, into c: { unit, name, start, finish (thousandths of a second), channel, locked }; name, start, finish and
+-- What `unit` casts now, into c: { unit, name, start, finish (thousandths of a second), channel, locked, craft (making something) }; name, start, finish and
 -- locked may be hidden. -> casting?
 local function said(c, unit, channel, ...)
     if select("#", ...) < 5 then return false end
-    local spell, _, _, start, finish, _, seventh, eighth = ...
+    local spell, _, _, start, finish, craft, seventh, eighth = ...
     c.unit, c.name, c.start, c.finish, c.channel = unit, spell, start, finish, channel
     if channel then c.locked = seventh else c.locked = eighth end
+    c.craft = craft
     return true
 end
 function C.Read(c, unit) return said(c, unit, false, UnitCastingInfo(unit)) or said(c, unit, true, UnitChannelInfo(unit)) end

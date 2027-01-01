@@ -10,7 +10,9 @@
 -- its place its own way. Registry "editFrame" gives one of those a handle in Flow Edit Mode too:
 --   ns:Register("editFrame", key, { name = "Flow Tracker", frame = "FlowTracker" })
 -- A drag on the handle moves the frame and then calls the frame's own OnDragStop, so the place is saved
--- where it always was. Ctrl + wheel sizes it; that size is kept here (ns.db.editScale[key]).
+-- where it always was. One that isn't always on the screen says how a made-up one is put there to move it by:
+--   sample = fn()    (26.53.290) called as Flow Edit Mode begins and ends (ns.ButtonsEditing() says which)
+-- Ctrl + wheel sizes it; that size is kept here (ns.db.editScale[key]).
 -------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -74,6 +76,17 @@ function EF.Ensure()
         if EF.handles[key] then n = n + 1 end
     end
     return n
+end
+
+-- (26.53.290) The made-up ones come as Flow Edit Mode begins and go as it ends, each by itself: one that fails keeps no other away.
+function EF.Samples()
+    for key, def in ns:Each("editFrame") do
+        if def.sample then
+            local ok, err = pcall(def.sample)
+            if not ok then ns.problems.Note("edit mode", key, ns.problems.Safe(err, ns.problems.Names())) end
+        end
+    end
+    if ns.ButtonsEditing() then EF.Ensure() end          -- (one that was only made now)
 end
 
 -- The size you gave a frame here, put back after login.
