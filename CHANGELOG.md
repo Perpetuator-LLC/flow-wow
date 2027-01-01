@@ -1,5 +1,18 @@
 # Changelog
 
+## 26.53.207
+
+Not checked in game yet:
+
+- **Hide the game's own, each by its own tick**: unit frames, party and raid frames, buffs, debuffs. In `/flow frames` under All, "Hide WoW's". On from the start, and each goes only while Flow shows the same thing; where it doesn't, the tick is grey and says why. If you had unticked "Hide the game's own", all of them stay as they were.
+- **The game's raid frames are gone outside a raid too**, where its own Edit Mode showed them. In a raid they go as Flow's stand there; if a fight starts before Flow's are made, you have the game's until it's over.
+- **The strip at the side of the screen with the raid marks and the ready check stays**, until you tick "Raid strip": Flow has nothing in its place.
+- **The game's buffs go while Flow Buffs is on**, and its debuffs while Flow Buffs or your own frame shows them. The same two ticks are in Flow Buffs' own menu. To cancel a buff with a right-click you still need the game's own.
+- **Debuffs you get in a fight show in Flow Buffs.** The game tells add-ons nothing about those, so they only came up when the fight was over. Now the game fills that part itself, in Flow Buffs' look. If it can't, its own debuffs stay.
+- **Your own frame has no debuffs while Flow Buffs lists them**, so they stand once. What you chose yourself stays.
+- **Weapon stones, oils and poisons are in Flow Buffs by themselves** while the game's buffs, which had them, are hidden. Untick "Show weapon enchants in that list" and they're gone.
+- **"Edit Flow's frames" in the menu of a right-click on anybody's frame**, Flow's or the game's: it opens Flow Edit Mode on that frame. Not in a fight.
+
 ## 26.53.206
 
 Not checked in game yet:

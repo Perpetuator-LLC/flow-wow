@@ -87,12 +87,27 @@ local HUGE = math.huge
 local function finite(v) return type(v) == "number" and v == v and v ~= HUGE and v ~= -HUGE end
 
 function B.Shown() return (ns.db and ns.db.screen and ns.db.screen.buffStrip == true) or false end
--- Weapon enchants: in the list once ticked (not checked in game yet).
+-- (26.53.207) What else goes by it: does it stand (on, and not fallen back to the game's), and does it list your debuffs?
+function B.Stands() return B.Shown() and not ns.fallBack.IsDown("buffs") end
+function B.ShowsDebuffs() return B.Stands() and B.Opt("debuffs") ~= "off" end
+-- Either of them changed: your own frame's debuffs (Frames/Choices.lua) and the game's buffs and debuffs follow (Frames/Hide.lua).
+function B.Told()
+    if ns.frameChoices.elsewhere == nil then ns.frameChoices.Changed("player") end     -- (a self-test leaves your frames be)
+    ns.frameHide.Buffs()
+end
+-- An error that stays: the game's own buffs and debuffs are back.
+ns:Register("fallBack", "buffs", { name = B.NAME, many = ns.fallBack.LONG, stands = function() return B.Shown() end,
+    back = { { "the game's own buffs", function() B.Told() end, fight = true }, { "Flow's away", function() B.Stop() end, fight = true } } })
+-- Weapon enchants: in the list once ticked, and from the start while the game's own buffs, which have them, are hidden (26.53.207).
 B.MAIN, B.OFF = "Main hand weapon enchant", "Off hand weapon enchant"   -- (while the game doesn't say what it is)
 B.MAIN_SLOT, B.OFF_SLOT = 16, 17
 B.HAND = { [16] = "On your main hand weapon", [17] = "On your off hand weapon" }
 B.NAME_AGAIN = 5     -- seconds between tries to read what's on a weapon, and how far its end may drift and still be the same one
-function B.WeaponShown() return (ns.db and ns.db.screen and ns.db.screen.buffStripWeapon == true) or false end
+function B.WeaponShown()
+    local own = ns.db and ns.db.screen and ns.db.screen.buffStripWeapon
+    if own ~= nil then return own == true end
+    return B.Shown() and not ns.frameHide.still and ns.frameHide.On("buffs")
+end
 function B.SetWeapons(on)
     ns.db.screen = ns.db.screen or {}
     ns.db.screen.buffStripWeapon = on and true or false
@@ -215,6 +230,7 @@ function B.SetOpt(key, v)
     if type(ns.db.screen.buffStripLook) ~= "table" then ns.db.screen.buffStripLook = {} end
     ns.db.screen.buffStripLook[key] = v
     B.Refresh()
+    if key == "debuffs" then B.Told() end
     ns.editPanes.Again("buffs")
     return true
 end
@@ -479,10 +495,8 @@ function B.AuraOf(f)
         view = B.NAME .. " (" .. B.Opt("style") .. ")", hint = B.MENU_HINT }
 end
 
-local function face(i)
-    local f = faces[i]
-    if f then return f end
-    f = CreateFrame("Frame", nil, strip)
+-- The parts of one row. bar: a status bar for it, where the game fills the row (BuffsFight.lua); else a picture whose length Flow sets.
+function B.Parts(f, bar)
     f.edge = f:CreateTexture(nil, "BACKGROUND")   -- (a debuff's red edge)
     f.edge:SetColorTexture(0.85, 0.1, 0.1, 1)
     f.icon = f:CreateTexture(nil, "ARTWORK")
@@ -498,9 +512,16 @@ local function face(i)
     f.under:SetJustifyH("CENTER")
     f.barBg = f:CreateTexture(nil, "BACKGROUND")
     f.barBg:SetColorTexture(0, 0, 0, 0.5)
-    f.bar = f:CreateTexture(nil, "ARTWORK")
+    f.bar = bar or f:CreateTexture(nil, "ARTWORK")
     f.bar:SetPoint("TOPLEFT", f.barBg, "TOPLEFT", 0, 0)
     f.bar:SetPoint("BOTTOMLEFT", f.barBg, "BOTTOMLEFT", 0, 0)
+    if bar then bar:SetPoint("RIGHT", f.barBg, "RIGHT", 0, 0) end
+end
+local function face(i)
+    local f = faces[i]
+    if f then return f end
+    f = CreateFrame("Frame", nil, strip)
+    B.Parts(f)
     -- (26.52.1) A buff takes the mouse: its tooltip, and the right-click for Flow Buffs' options.
     f:SetScript("OnMouseUp", function(_, button) if button == "RightButton" then B.OpenMenu() end end)
     ns.auraTip.Attach(f, B.AuraOf, { clicks = true })
@@ -545,6 +566,8 @@ local function shape(f, style, size, width)
     f.barBg:SetHeight(B.BAR - 2)
     f.name:Show(); f.right:Show(); f.under:Hide()
 end
+
+B.Shape = shape
 
 -- One buff (r), or the edit mode row (r nil, which says `here`).
 local function paint(f, r, style, size, width, now, here)
@@ -656,24 +679,36 @@ function B.FitBox(lay, o, more)
     return b
 end
 
+-- Where your debuffs start, for the game's own list of them in a fight (BuffsFight.lua): after everything else that's listed.
+-- nb, na: your buffs with a row and the collapsed ones; more: the "+N more" line stands.
+local function follow(nb, na, o, more)
+    if ns.buffsFight.Fight() then return end
+    local used = B.Arrange(nb, 0, na, o).used + (more and B.MORE_H or 0)
+    ns.buffsFight.Follow(strip, used > 0 and used + B.APART or 0, o)
+end
+
 -- One read, one paint. Hidden when off or with nothing to list.
 function B.Refresh()
     if not strip then return end
-    if not B.Shown() then show(false) return end
+    if not B.Stands() then show(false); ns.buffsFight.See(false) return end
     local now = GetTime()
     local read = ns.api.Buffs and ns.api.Buffs("player", spare) or nil
     local old = rows
     rows = B.Latest(old, read, now)
     if read then spare = old end
-    local mode = B.Opt("debuffs")
+    local mode, told = B.Opt("debuffs"), true
     if mode ~= "off" then
         local dread = ns.api.Debuffs and ns.api.Debuffs("player", dspare) or nil
         local dold = drows
         drows = B.Latest(dold, dread, now)
         if dread then dspare = dold end
+        told = dread ~= nil or not ns.buffsFight.Ready()
     else
         drows = nil
     end
+    -- (26.53.207: the game won't say, so it shows them itself, all of them.)
+    ns.buffsFight.See(not told)
+    local harm = told and drows or nil
     for i = #all, 1, -1 do all[i] = nil end
     for _, r in ipairs(rows or {}) do all[#all + 1] = r end
     weapons = B.WeaponShown() and B.Latest(weapons, B.WeaponRows(now), now) or nil
@@ -682,10 +717,11 @@ function B.Refresh()
         for _, r in ipairs(rows or {}) do mine[#mine + 1] = r end
         for _, r in ipairs(weapons) do mine[#mine + 1] = r; all[#all + 1] = r end
     end
-    for _, r in ipairs(drows or {}) do all[#all + 1] = r end
+    for _, r in ipairs(harm or {}) do all[#all + 1] = r end
     B.Peaks(peaks, all, now)
     local buffs, debuffs = weapons and mine or rows, nil
-    if mode == "with" then buffs = all elseif mode == "apart" then debuffs = drows end
+    local own = buffs and #buffs or 0
+    if mode == "with" then buffs = all elseif mode == "apart" then debuffs = harm end
     if B.Opt("sortTime") then
         if buffs then B.Sort(buffs) end
         if debuffs then B.Sort(debuffs) end
@@ -694,8 +730,14 @@ function B.Refresh()
     if B.Opt("collapse") then buffs, icons = B.Split(buffs, timed, always) end
     local nb, nd = (buffs and #buffs or 0) + (icons and #icons or 0), debuffs and #debuffs or 0
     local editing = (ns.ButtonsEditing and ns.ButtonsEditing()) and true or false
-    if nb + nd == 0 and not editing then show(false) return end
     local o = B.LayoutOpts()
+    if mode ~= "off" then
+        local na = icons and #icons or 0
+        local n, over = B.Cap(own)
+        na = icons and math.max(0, n - (own - na)) or 0
+        follow(n - na, na, o, over > 0)
+    end
+    if nb + nd == 0 and not editing then show(false) return end
     local style, sz, width = o.style, o.size, o.width
     local shownB, moreB = B.Cap(nb)
     local shownD, moreD = 0, 0
@@ -750,7 +792,7 @@ end
 
 -- The frame and its timer, made the first time the strip is on.
 local function tick()
-    B.Refresh()
+    ns.fallBack.Run("buffs", B.Refresh)
     -- (26.52.18) The mouse on a row that wasn't told: the diagnostics say what lies over it.
     if not (ns.ButtonsEditing and ns.ButtonsEditing()) then pcall(ns.auraTip.Covered, faces) end
 end
@@ -776,12 +818,15 @@ function B.Start()
         driver = CreateFrame("Frame")
     end
     ns.perf.SetOnUpdate(driver, tick, B.EVERY)
-    B.Refresh()
+    ns.fallBack.Run("buffs", B.Refresh)
+    B.Told()
 end
 function B.Stop()
     if not strip then return end
     ns.perf.SetOnUpdate(driver, nil)
     show(false)
+    ns.buffsFight.See(false)
+    B.Told()
 end
 -- Is its timer's frame there (for the tests: off means nothing was made)?
 function B.Built() return strip ~= nil end
@@ -836,6 +881,7 @@ end
 -- answer (it keeps its row).
 function B.Lines()
     if not B.Shown() then return { "Flow Buffs: off" } end
+    local fight = ns.buffsFight.Line()
     local n, on, unsure = 0, {}, {}
     for _, r in ipairs(rows or {}) do
         if r.always then on[#on + 1] = r.name
@@ -844,7 +890,7 @@ function B.Lines()
     end
     return { string.format("Flow Buffs: %s, icons %s and %s, collapse always-on buffs %s; %d with a timer; always on: %s; no end, but the game doesn't say it lasts for good: %s",
         B.Opt("style"), B.Across(), B.Opt("updown"), B.Opt("collapse") and "ticked" or "not ticked", n,
-        #on > 0 and table.concat(on, ", ") or "none", #unsure > 0 and table.concat(unsure, ", ") or "none") }
+        #on > 0 and table.concat(on, ", ") or "none", #unsure > 0 and table.concat(unsure, ", ") or "none"), fight }
 end
 
 -- The rows: each built on its own (ns.menu.SafeRows), so one that fails is left out and the menu still opens.
@@ -876,6 +922,8 @@ function B.MenuRows()
                 refresh = function(it) it.checked = B.WeaponShown() end,
                 func = function() B.SetWeapons(not B.WeaponShown()) end }
         end,
+        function() return ns.frameHide.BuffRow("buffs") end,
+        function() return ns.frameHide.BuffRow("debuffs") end,
         function() return ns.editPanes.MoveRow("buffs") end,
         function()
             return { kind = "buffs", key = "settings", text = "Open Flow Settings for Flow Buffs", menuOnly = true,

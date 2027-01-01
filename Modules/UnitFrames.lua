@@ -68,13 +68,14 @@ UF.TEXT_MODES = { "both", "percent", "current", "none" }
 UF.STOCK_OF = { player = { "PlayerFrame" }, target = { "TargetFrame" }, targettarget = { "TargetFrameToT" }, pet = { "PetFrame" },
     focus = { "FocusFrame" }, focustarget = { "FocusFrameToT" },
     party = { "PartyFrame", "CompactPartyFrame", "PartyMemberFrame1", "PartyMemberFrame2", "PartyMemberFrame3", "PartyMemberFrame4" },
-    raid = { "CompactRaidFrameContainer" },          -- (its strip at the screen's side, with the raid marks and the ready check, stays)
+    raid = { "CompactRaidFrameContainer" },          -- (its strip at the screen's side is a tick of its own: Frames/Hide.lua)
     partypet = {},                                    -- (the game's party frames have them, and go with those)
     boss = { "BossTargetFrameContainer" } }
 -- What sits in those and Flow has nothing for yet: it stays (combo points round the target's portrait, totems,
 -- a druid's mana in a form, how happy the pet is).
 UF.EXTRAS = { "ComboFrame", "ComboPointPlayerFrame", "TotemFrame", "AlternatePowerBar", "PetFrameHappiness" }
 UF.HIDE_LABEL = "Hide the game's own player and target frames"
+UF.HIDE_GROUP = "Hide the game's own party and raid frames"
 -- The unit events each part is drawn again on (asked of the game for that one unit only).
 UF.HEALTH_EVENTS = { "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_CONNECTION", "UNIT_FLAGS" }
 UF.WHO_EVENTS = { "UNIT_NAME_UPDATE", "UNIT_LEVEL", "UNIT_CLASSIFICATION_CHANGED", "UNIT_FACTION" }
@@ -133,12 +134,12 @@ function UF.EditingNow()
 end
 -- Pure: which of the game's frames go and which stay. stands: kind -> true when Flow's own frame of that kind
 -- stands. A frame goes only for one of Flow's: nobody is left without any. The rest are named too, since one may
--- sit in a frame that goes (the target's target in the target's, the pet in yours). -> go, stay
-function UF.StockPlan(stands)
+-- sit in a frame that goes (the target's target in the target's, the pet in yours). hides: your ticks, { units, group } (nil: both). -> go, stay
+function UF.StockPlan(stands, hides)
     local go, stay = {}, {}
     for _, k in ipairs(C.KINDS) do
         for _, name in ipairs(UF.STOCK_OF[k.key]) do
-            local list = stands[k.key] and go or stay
+            local list = stands[k.key] and (not hides or hides[ns.frameHide.Of(k.key)]) and go or stay
             list[#list + 1] = name
         end
     end
@@ -699,18 +700,37 @@ function UF.Sized(unit)
 end
 -- The game's own frames that Flow's stand in for: away while asked, and kept away (Modules/Fade.lua: one way for
 -- all of Flow). stands: kind -> true. Called out of a fight only (UF.Apply).
+-- Does a frame of that kind stand: you want it, and it hasn't broken?
+local function stand(unit) return UF.Shows(unit) and FB.off[C.KindOf(unit)] == nil end
 local asked = false
-local function stock(hide, stands)
-    if not hide and not asked then return end   -- (with the tick off nothing of the game's is ever touched)
+local function stock(on, stands)
+    local HD = ns.frameHide
+    local hides = { units = HD.On("units"), group = HD.On("group") }
+    local strip = on and HD.On("strip")
+    local hide = on and (hides.units or hides.group or strip)
+    if not hide and not asked then return end   -- (with the ticks off nothing of the game's is ever touched)
     asked = hide
-    local go, stay = UF.StockPlan(hide and stands or {})
+    -- (The game's raid frames go out of a raid too, where nobody is in them: its own edit mode shows them there. In one they go as Flow's
+    -- stand, or while Flow's are being made, which takes a moment: UF.RaidCheck sees to a fight that starts before they're done.)
+    if on and not stands.raid and stand("raid") and (not ns.raidFrames.InRaid() or ns.raidFrames.Coming()) then stands.raid = true end
+    local go, stay = UF.StockPlan(hide and stands or {}, hides)
+    if strip then for _, name in ipairs(HD.What("strip").names) do go[#go + 1] = name end end
     UF.FadeGame(go, hide, stay)
+end
+-- You're in a raid, and Flow's raid frames can't be made before the fight is over: the game's are in sight till then.
+function UF.RaidCheck(fight)
+    if asked and ns.frameHide.On("group") and ns.raidFrames.InRaid() and not ns.raidFrames.on and (fight or UF.Fight()) then
+        UF.FadeBack(UF.STOCK_OF.raid)
+        return true
+    end
+    return false
 end
 -- Everything that hides the game's unit frames goes through this one name (the tests stand in for it).
 function UF.FadeGame(go, on, stay) if ns.fade then return ns.fade.Set("unitFrames", go, on, { deep = true, keep = stay }) end end
 function UF.FadeBack(names) if ns.fade then return ns.fade.Give("unitFrames", names) end end
 -- (Frames/Back.lua) The game's own for this kind, now, in a fight too. -> is there one, and had Flow hidden it?
 function UF.GiveBack(kind)
+    if kind == "player" then step(ns.frameHide.Buffs) end          -- (the debuffs on it went with it)
     local names = UF.STOCK_OF[kind]
     if not asked or #names == 0 then return false end
     UF.FadeBack(names)
@@ -767,8 +787,8 @@ local function frameOf(unit, show)
     end
     return frames[unit]
 end
--- Does a frame of that kind stand: you want it, and it hasn't broken?
-local function stand(unit) return UF.Shows(unit) and FB.off[C.KindOf(unit)] == nil end
+-- Does one unit's frame stand now?
+function UF.Stands(unit) return UF.Enabled() and frames[unit] ~= nil and stand(unit) end
 -- (Frames/Back.lua) Every one of a kind away, out of a fight, each by itself. And ready for another try.
 function UF.PutAway(kind)
     for _, f in pairs(frames) do
@@ -833,7 +853,8 @@ local function apply(noEdit)
         -- (The handles follow the frames: up in edit mode, away with it.)
         if movers.player and ns.RefreshMoveHandles then pcall(ns.RefreshMoveHandles) end
     end
-    step(stock, on and UF.StockHidden(), stands)
+    step(stock, on, stands)
+    step(ns.frameHide.Buffs)
     step(ns.plateThreat.sample.Follow)
 end
 -- (An error in what they all share, outside any one's part: all of them are the game's again.)
@@ -970,7 +991,8 @@ end)
 ns:On("PLAYER_FOCUS_CHANGED", function()
     refreshUnit("focus"); refreshUnit("focustarget")
 end)
-ns:On("GROUP_ROSTER_UPDATE", refreshAll)
+ns:On("GROUP_ROSTER_UPDATE", function() refreshAll(); UF.RaidCheck() end)
+ns:On("PLAYER_REGEN_DISABLED", function() UF.RaidCheck(true) end)
 -- A boss fight: who is which boss is told once they're there, in the fight. (The frames come by themselves.)
 ns:On("INSTANCE_ENCOUNTER_ENGAGE_UNIT", function()
     for _, unit in ipairs(C.Kind("boss").units) do refreshUnit(unit) end
@@ -1043,7 +1065,9 @@ ns.commands.frames = function(arg)
             if rest == m then d.unitFrameText = m; say = "Flow Unit Frames text: " .. m end
         end
     elseif word == "game" and (rest == "hide" or rest == "show") then
+        ns.frameHide.Pin()
         d.unitFrameHideGame = (rest == "hide")
+        d.unitFrameHide.group = d.unitFrameHideGame
         say = rest == "hide" and "the game's own frames are hidden while Flow Unit Frames are on" or "the game's own frames stay showing"
     elseif word == "lock" or word == "unlock" then
         UF.SetLocked(word == "lock")
@@ -1085,9 +1109,16 @@ if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
         group = "screen", topic = "general.windows", label = UF.HIDE_LABEL, synonyms = SYN,
         note = "(not checked in game yet)",
-        tip = "While Flow Unit Frames are on, the game's own player, target, focus, pet and party frames and their targets' are out of sight and not clickable, each only while Flow's own stands in for it. Combo points, totems, a druid's mana in a form and the pet's happiness stay: Flow has none of its own. Untick, or switch Flow Unit Frames off, and they are back as they were. In a fight it waits for the fight to end. On at first; not checked in game yet.",
+        tip = "While Flow Unit Frames are on, the game's own player, target, focus, pet and boss frames and their targets' are out of sight and not clickable, each only while Flow's own stands in for it. Combo points, totems, a druid's mana in a form and the pet's happiness stay: Flow has none of its own. Untick, or switch Flow Unit Frames off, and they are back as they were. In a fight it waits for the fight to end. On at first; not checked in game yet.",
         get = function() return UF.StockHidden() end,
         set = function(on) UF.SetStockHidden(on) end,
+    })
+    ns.settings:AddCheck({
+        group = "screen", topic = "general.windows", label = UF.HIDE_GROUP, synonyms = { "unit", "frames", "party", "raid", "compact", "hide" },
+        note = "(not checked in game yet)",
+        tip = "While Flow Unit Frames are on, the game's own party and raid frames are out of sight and not clickable, in a raid and out of one. The strip at the side of the screen with the raid marks and the ready check stays: it has a tick of its own, with those for your buffs and debuffs, in /flow frames under All. On at first; not checked in game yet.",
+        get = function() return ns.frameHide.On("group") end,
+        set = function(on) ns.frameHide.Set("group", on) end,
     })
     ns.settings:AddCheck({
         group = "screen", topic = "general.windows", label = UF.LOCK_LABEL, synonyms = SYN,
@@ -1122,6 +1153,8 @@ ns:Register("menuWindow", "unitframes", { label = "Unit Frames", title = "Flow U
     get = function() return UF.Enabled() end, set = function(on) UF.SetEnabled(on) end })
 -- The second tick: saved (false only when unticked: on at first), then the game's frames follow (after a fight).
 function UF.SetStockHidden(on)
+    db()
+    ns.frameHide.Pin()           -- (the other ticks stay as they are)
     db().unitFrameHideGame = on and true or false
     if UF.Enabled() and InCombatLockdown() and not UF.Testing() then
         ns:Print("You're in a fight: WoW's own frames " .. (on and "go" or "come back") .. " when it's over.")
@@ -1157,5 +1190,7 @@ function UF.Lines()
     for _, name in ipairs(UF.EXTRAS) do say(name) end
     say("PlayerCastingBarFrame")
     if #none > 0 then out[#out + 1] = "  not on this client: " .. table.concat(none, ", ") end
+    for _, line in ipairs(ns.frameHide.Lines()) do out[#out + 1] = "  " .. line end
+    out[#out + 1] = "  " .. ns.frameMenu.Line()
     return out
 end

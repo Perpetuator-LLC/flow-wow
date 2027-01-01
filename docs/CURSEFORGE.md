@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **Hide the game's own frames, each by its own tick:** unit frames, party and raid, buffs, debuffs, each only while Flow shows the same (not checked in game yet).
 - **Unit frames you can see while you place them:** in Flow Edit Mode each of Flow's frames is drawn as it will look, with its name on it. Click one for its choices (not checked in game yet).
 - **A trainer's step goes once you've been there:** it names the recipes to ask about, and it's gone the moment the trainer's window opens (not checked in game yet).
 - **A dot on a profession you can move on right here:** on Flow Top Bar, when its next rank's trainer or quest is close by. Point at it for what and where, right-click to go there first, or ignore it and it goes when you leave (not checked in game yet).

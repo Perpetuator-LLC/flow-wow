@@ -604,7 +604,7 @@ ns:Register("test", "click: Flow Unit Frames say once where WoW's own went; the 
         local PG, d = ns.framePage, nil
         local picked = PG.picked
         PG.picked = PG.ALL
-        for _, r in ipairs(PG.Rows()) do for _, x in ipairs(r.ticks or {}) do if x.key == "hidegame" then d = x end end end
+        for _, r in ipairs(PG.Rows()) do for _, x in ipairs(r.ticks or {}) do if x.key == "hide" and x.of == "units" then d = x end end end
         PG.picked = picked
         t:ok(d and d.get() == true, "the page has the tick, on at first")
         if d then

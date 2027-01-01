@@ -96,6 +96,8 @@ end
 -- All eight, one group a turn (a turn of Flow's own work in a frame, Modules/Turns.lua): forty frames at once would be felt. A fight stops
 -- it, and its end goes on with it. When they're all there, UF.Apply shows them. One the game refuses: no more tries till the next /reload.
 local function wanted() return not RF.Built() and not RF.failed and FB.off.raid == nil and RF.InRaid() and ns.unitFrames.Enabled() and ns.unitFrames.Shows("raid") end
+-- Are Flow's about to stand: still being made, nothing wrong with them?
+RF.Coming = wanted
 function RF.Build()
     if not wanted() or InCombatLockdown() then return end
     local ok, err = pcall(RF.Make, #RF.groups + 1)

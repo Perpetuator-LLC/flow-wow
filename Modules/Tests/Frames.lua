@@ -344,7 +344,7 @@ ns:Register("test", "click: every choice on the unit frames' page does what it s
         t:ok(PG.page.samples.player:IsShown() and PG.page.samples.target:IsShown() and not PG.page.reset:IsShown(), "All: you and your target")
         choose("colour", "green")
         t:eq(ST.Colour(), "green", "what every bar shares")
-        tick("hidegame")
+        tick("hide", "units")
         t:ok(not UF.StockHidden(), "Hide the game's own: off")
         choose("text", "percent")
         t:ok(C.Get("player", "numbers") == "percent" and C.Get("party", "numbers") == "percent", "Health: for every frame")

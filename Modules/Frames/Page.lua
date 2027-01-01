@@ -137,9 +137,7 @@ function PG.ShowTick(kind, label)
 end
 -- What of the game's goes while Flow's are used.
 function PG.GameRows()
-    local UF = ns.unitFrames
-    return { { ticks = { { key = "hidegame", label = "Hide the game's own", tip = "While Flow's are used, the game's own go, each only where Flow's stands in for it. Unticked, or with Flow's off, they're back as they were.",
-        get = UF.StockHidden, set = UF.SetStockHidden } } } }
+    return { { label = "Hide WoW's", ticks = ns.frameHide.Ticks() } }
 end
 -- The line of ticks over the sample: this frame, all of them, and what the samples show (the ones on the screen in Flow Edit Mode too).
 function PG.Ticks()
@@ -210,7 +208,7 @@ local function ticked(row, y)
         c.def, c.option = d, nil
         c:ClearAllPoints()
         c:SetPoint("TOPLEFT", at[i][1], -(y + (at[i][2] - 1) * PG.ROW) + 2)
-        c:Put(d.label, wide(d.label), d.get(), { d.label, d.tip })
+        c:Put(d.label, wide(d.label), d.get(), { d.label, d.tip }, not d.grey)
     end
     return lines
 end

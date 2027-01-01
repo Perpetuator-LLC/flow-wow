@@ -45,7 +45,7 @@ for _, p in ipairs({ "Dungeons button on the world map", "Dungeons button on the
     "Minimap frame", "Shift+right-click the minimap", "The minimap shows what your next step" }) do home(p, "map") end
 -- Bars.
 for _, p in ipairs({ "Flow Top Bar", "Fold the game's bag buttons", "Hide the game's XP and reputation" }) do home(p, "infobar") end
-for _, p in ipairs({ "Flow Unit Frames", "Hide the game's own player and target", "Lock Flow Unit Frames" }) do home(p, "unitframes") end
+for _, p in ipairs({ "Flow Unit Frames", "Hide the game's own player and target", "Hide the game's own party and raid", "Lock Flow Unit Frames" }) do home(p, "unitframes") end
 home("List my buffs", "buffs")
 -- Windows.
 for _, p in ipairs({ "Flow Look watches", "Flow Look targets", "The button with \"Out in the world\" does Flow Look" }) do home(p, "look") end

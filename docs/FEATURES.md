@@ -562,6 +562,7 @@ list to walk through.
 
 ## Fights, meters and nameplates
 
+- **26.53.207** A tick each to hide the game's unit frames, party and raid frames, buffs, debuffs and raid strip while Flow shows the same; debuffs got in a fight show in Flow Buffs; "Edit Flow's frames" in the menu of a right-click on a frame (not checked in game yet). *`/flow frames`, All, "Hide WoW's"; right-click Flow Buffs; right-click a unit frame*
 - **26.53.205** One page for Flow's unit frames and nameplates, in `/flow frames` and in Flow Edit Mode; there every frame is drawn as it will look, with its name on it, casting and full of buffs if you tick it (not checked in game yet). *`/flow frames`, "Move them"; Flow Edit Mode, Unit Frames: click a frame*
 - **26.53.192** The nameplates of friendly people come on while a quest wants one of them healed, and go off after (they never came on in this game before; not checked in game yet). *Just happens; always on: Flow Setup, "Nameplates of friendly people (NPCs)"*
 - **26.53.188** Flow's nameplates for everyone: friends, other players, the people of a town and pets, each with only what fits them, or for enemies only (not checked in game yet). *`/flow frames`, Nameplates: Everyone or Enemies only; `/flow plates everyone|enemies`*

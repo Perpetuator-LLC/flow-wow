@@ -102,7 +102,8 @@ local fields = {}
 for _, f in ipairs(C.FIELDS) do fields[f.key] = f end
 function C.Field(key) return fields[key] end
 
--- What each has until you choose: for all, and for one kind over that. (You: Flow Buffs has your buffs; what hurts you is big.)
+-- What each has until you choose: for all, and for one kind over that. (You: Flow Buffs has your buffs; what hurts you is big, and off while
+-- Flow Buffs lists it: C.First.)
 C.FIRST = {
     all = { look = "full", width = 180, high = 20, picture = "none", words = "above", side = "left", numbers = "both", level = true, power = true, cast = true, range = true, groups = "across",
         debuffs = "off", debuffSize = 22, debuffWhich = "all", debuffCount = 8, buffs = "off", buffSize = 22, buffWhich = "all", buffCount = 8 },
@@ -141,8 +142,15 @@ function C.Has(options, value)
     for _, o in ipairs(options) do if o[1] == value then return true end end
     return false
 end
+-- (26.53.207) Your own debuffs stand once: "I like using the buff bar ... I've got buffs, debuffs, cooldowns all grouped together in one
+-- area". While Flow Buffs lists them your own frame has none, until you choose otherwise. (elsewhere: a self-test says it, nil: asked.)
+function C.Elsewhere()
+    if C.elsewhere ~= nil then return C.elsewhere end
+    return ns.buffStrip.ShowsDebuffs()
+end
 function C.First(kind, key)
     local own = C.FIRST[kind] and C.FIRST[kind][key]
+    if kind == "player" and key == "debuffs" and C.Elsewhere() then return "off" end
     -- (The numbers had one choice for all frames until now: /flow frames text. It's still the first one of the large ones.)
     if key == "numbers" and own == nil then
         local all = ns.db and ns.db.screen and ns.db.screen.unitFrameText
@@ -224,13 +232,13 @@ ns:OnLoad(function() C.Forget() end)
 ns:Register("testAside", "unit frame choices", {
     take = function()
         local d = ns.db.screen or {}
-        local that = { d, d.unitFrameLook }
-        d.unitFrameLook = nil
+        local that = { d, d.unitFrameLook, C.elsewhere }
+        d.unitFrameLook, C.elsewhere = nil, false
         C.Forget()
         return that
     end,
     back = function(that)
-        that[1].unitFrameLook = that[2]
+        that[1].unitFrameLook, C.elsewhere = that[2], that[3]
         C.Forget()
     end,
 })
