@@ -1598,9 +1598,16 @@ one), `K.ForText` names it, `K.PickWhy` says why it went first. It's made once a
 skills and the boss drops' starting ticks ask these. What to wear now asks `ns:LevelingRole()`, and what bags keep asks `K.Keeps`.
 What a click on a spec's set puts on beside its pieces, and what's better but stays (26.52.126), is one list: `K.Plan(role, opts)` -> on, stay, each
 stay with `why` (`K.WHYS`; `K.WhyText`). `K.Fill` (pure) fills the slots, the biggest gain first, each piece held against what's there by then.
-`SX.For(set)` returns both lists for an icon, `K.View(role)` for a spec, `K.TopUp` puts them on, `K.MarkStates` gives the arrows in the bags (kept until
-gear, sets or a choice change). A new reason to hold a piece back goes into `K.Plan`, never into one of those. `ns.db.gear.setClicks` keeps the last clicks for
-the diagnostics; `ns.db.bank.gear` the links of what's wearable in the bank.
+`SX.For(set)` returns both lists for an icon, `K.View(role)` for a spec, `K.TopUp` puts them on, `K.MarkStates` gives the arrows in the bags. A new reason to
+hold a piece back goes into `K.Plan`, never into one of those. `ns.db.gear.setClicks` keeps the last clicks for the diagnostics; `ns.db.bank.gear` the links of
+what's wearable in the bank. A plan weighs each thing with `G:Weigh(link)` (what it is, whether you can use it, its scores), not `G:Compare`, which adds the
+gains over what you wear: the plan holds it against the set itself (26.53.182).
+**Who paints never plans** (26.53.182). `K.MarkStates` and `K.WaitText` cost nothing: they read the list `K.Marks(role)` has (`list, sure`; kept until gear,
+sets or a choice change) and ask for a new one, which one job makes over frames (`K.AskMarks`, a `P.Spread`, the row `K.MARKS_PERF`). Until it's there
+`K.StateOf` goes by the old list: a thing keeps its arrow, a moved one takes it along, and one the list never saw has `false` (no arrow), never a guess. Then only
+the slots that say something else are painted again (`K.MarksDiffer`, `B.SlotsAgain(keys)`, Flow Banker's `B.GridAgain`). To make a plan over frames yourself, pass
+`pace = { breathe = , seen = {} }` to `K.View`, `SX.For` or `K.Plan`; it rests inside, so call it with `ns.perf.Try`, not `pcall`. A test asks with
+`K.AskMarks(role).Rush()` first.
 
 A change in score has one step and one look (26.52.124, `Modules/Gear/SpecBadge.lua`): `ns.UPGRADE_STEP` (0.5), `ns.SpecTrend(diff)` ("up",
 "down", "same") and `ns.ChangeText(diff, decimals)`, its words in `ns.theme.good`, `bad` or `even`. `ns.ROLE_COLOR` is for a role's name, never a number.
@@ -2113,7 +2120,8 @@ for by itself (a tooltip, a click) is still decided on the spot.
 (UpgradeNotice.lua), one however often it's asked for. **Out of patience** (after a login the items' details forget them every other second): `D.Settle(rest, withBank)` decides them
 one at a time inside a `P.Spread`, never the next asker in its own frame (Flow Improvements after `Adv.READY` s, the route's sources after `N.READY`: `N.BagsReady`). "--- turns" names who still had `D.SPOT` or more decided in one frame.
 **Work that rests on its way** (26.53.74) goes by them again only once they stand: `D.Resting(breathe, withBank, wait)` is a rest after which they all do, whatever changed meanwhile (Flow Improvements hands it to every advisor). What runs later than it asked asks again
-(`B.NotYet`, the bag marks), and what follows a move of things runs in `ns.banker.WhenSure(fn)`. `D.Paced(fn, ...)`: decided within a share of the frame, so not put down in "--- turns".
+(`B.NotYet`, the bag marks; (26.53.182) its lists, `B.LISTS`, go one after the other through `B.Steps`, each asking first, in a turn of its own once `B.LIST_MS` are
+gone, and the slots get what the turn has left: `B.SlotShare`. A slot over `B.SLOT_LONG` ms is named in "--- turns" with its dearest part), and what follows a move of things runs in `ns.banker.WhenSure(fn)`. `D.Paced(fn, ...)`: decided within a share of the frame, so not put down in "--- turns".
 (26.53.60) What follows the verdicts for good registers once with `D.Follow(fn)`, called each time all are in, and reads only the kept ones
 of what leaves your bags with `D:Inventory(breathe, true)`: `Modules/Items/BagWorth.lua` (`ns.bagWorth`), what your bags would bring, one sum
 for the gold on Flow Top Bar and the route's auction house step (what counts: [TRADING.md](TRADING.md)). It uses `P.RowOf`, one row of Flow Auctions'

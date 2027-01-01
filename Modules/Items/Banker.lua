@@ -1652,6 +1652,7 @@ end
 -- Fills (or hides) the grid. -> the line above it, when it shows.
 function B:FillGrid(show)
     local f = B.frame
+    B.gridShow = show
     if not f then return nil end
     f.cells = f.cells or {}
     if not show then
@@ -1725,6 +1726,20 @@ function B:FillGrid(show)
     end
     return string.format("Your bank as Flow saw it %s: %d slot(s) used%s.%s", B.Ago(time() - bank.seenAt), used,
         own and string.format(" of %d", #cells) or "", (below > 0 or offset > 0) and " Scroll for more." or "")
+end
+
+-- (26.53.182) The spec arrows on Deposit's cells once more, a few a frame: which spec each thing is for is worked out beside
+-- the painting (KeepSets.lua, K.AskMarks) and came after them. -> its job, or nil: no such cells show
+function B.GridAgain()
+    local f = B.frame
+    if not (f and f:IsShown() and f.cells and B.gridShow == "put") then return nil end
+    return ns.perf.Spread("Flow Banker: the arrows again", function(breathe)
+        for _, c in ipairs(f.cells) do
+            breathe()
+            if B.gridShow ~= "put" then return end
+            if c:IsShown() and c.id then ns.bagIcons.PaintId(c, c.id, false, c.cell and c.cell.bank or false) end
+        end
+    end)
 end
 
 function B:Fill()

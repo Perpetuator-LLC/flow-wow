@@ -195,5 +195,6 @@ function TU.Lines()
         out[#out + 1] = string.format("  %s, longest %.0f ms of %d runs; its handlers' longest: %s", st.name, st.max, st.calls, P.LongestParts(st) or "none over 1 ms")
     end
     if ns.disposition and ns.disposition.SpotLines then for _, l in ipairs(ns.disposition.SpotLines()) do out[#out + 1] = l end end
+    if ns.bagIcons then for _, l in ipairs(ns.bagIcons.SlotLines()) do out[#out + 1] = l end end
     return out
 end

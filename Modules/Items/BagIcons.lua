@@ -333,27 +333,73 @@ function B.BankVerdict(v, out, why)
     return v
 end
 
+-- (26.53.182) Which slot took long and what in it: "slots, a few each frame, 40 ms of 51" named no slot, and one is enough to
+-- make a frame long. Each part of a slot's painting is timed; the longest slots of the session are kept with their dearest
+-- part and told in "--- turns" (B.SlotLines).
+B.SLOT_LONG = 8
+B.SLOTS_KEPT = 5
+B.longSlots = {}
+local clock = debugprofilestop or function() return 0 end
+B.look = { ms = 0, most = 0 }   -- the slot being painted, or the last one
+-- Pure: a part of the slot being painted took ms. s: the slot's look
+function B.SlotPart(s, part, ms)
+    s.ms = s.ms + ms
+    if ms > s.most then s.most, s.part = ms, part end
+end
+-- Pure: keeps the longest. list: as B.longSlots; s: a slot's look, with id and inBank
+function B.KeepLong(list, s, now)
+    if s.ms < B.SLOT_LONG then return false end
+    list[#list + 1] = { ms = s.ms, most = s.most, part = s.part, id = s.id, inBank = s.inBank, at = now }
+    table.sort(list, function(a, b) return a.ms > b.ms end)
+    for i = #list, B.SLOTS_KEPT + 1, -1 do list[i] = nil end
+    return true
+end
+function B.SlotLines()
+    local out = {}
+    for _, s in ipairs(B.longSlots) do
+        out[#out + 1] = string.format("  %s: one slot %s took %.0f ms to paint, %.0f of them %s: %s", date("%H:%M:%S", s.at),
+            s.inBank and "in the bank" or "in your bags", s.ms, s.most, tostring(s.part), s.id and ns.itemName.Diag(s.id) or "an empty one")
+    end
+    return out
+end
+
+local lapAt = 0
+local function lap(part)
+    local t = clock()
+    B.SlotPart(B.look, part, t - lapAt)
+    lapAt = t
+end
 local function paint(button, bag, slot, inBank)
+    local look = B.look
+    look.ms, look.most, look.part = 0, 0, nil
+    lapAt = clock()
     local link = bag and slot and (C_Container and C_Container.GetContainerItemLink or GetContainerItemLink)(bag, slot)
+    look.id, look.inBank = B.IdOf(link), inBank
     -- The quality's border (BagBorder.lua, 0.35.429): on every item, whether or not Flow's marks are on.
     if ns.bagBorder then pcall(ns.bagBorder.PaintLink, button, link) end
+    lap("its border")
     if not link or not ns.db.bags.enabled then clear(button) return end
     local v = D.Paced(D.Decide, D, bag, slot, link)
+    lap("what Flow does with it")
     if not v then clear(button) return end
     -- (0.35.662) Marked to destroy: yellow as your bags fill, red when they're full (BagBorder.lua).
     if v.destroy and not inBank and ns.bagBorder then pcall(ns.bagBorder.PaintDestroy, button, ns.bagBorder.FreeNow()) end
     local m = marks(button)
-    local id = tonumber(link:match("item:(%d+)"))
+    lap("making its marks")
+    local id = look.id
     local use = not inBank and ns.useNow.For(id, v) or nil
+    lap("what to use now")
     if inBank then v = B.BankVerdict(v, B.bankOut and B.bankOut[id] or nil, B.bankOutWhy and B.bankOutWhy[id] or nil) end
     m.bag, m.slot = not inBank and bag or nil, not inBank and slot or nil   -- (26.53.82: which stack the button shows, for the tooltip)
     local ctx = { v = v, id = id, focus = use ~= nil, bag = m.bag, slot = m.slot }
     -- (The "goes to the bank" mark is for your bags: a thing in the bank is there already.)
     ctx.bank = (not inBank) and v.action == "keep" and B.ToBank(id, B.bankSet, use)
     B.ShowMarks(m, ctx)
+    lap("its marks")
     -- (26.52.126) The arrows go by what a click on each spec's set icon does: green goes on, yellow waits (KeepSets.lua).
     local g = v.item.gear
     if g and g.canUse then m.specs:Set(g.diffs, not inBank and ns.keepSets.MarkStates(g.diffs, bag .. ":" .. slot, id) or nil) else m.specs:Hide() end
+    lap("the arrows of the specs")
 end
 
 -- Flow's marks on a slot Flow draws itself (Flow Banker's grids, 0.35.477):
@@ -586,10 +632,24 @@ end
 local function queueBankSlot(b, bag, slot) queueSlot(b, bag, slot, true) end
 local function paintQueued(b, bag, slot, inBank)
     -- (A button gone since it was queued, a bag shut: nothing to paint.)
-    if b and b.IsShown and b:IsShown() then pcall(paint, b, bag, slot, inBank) end
+    if b and b.IsShown and b:IsShown() then
+        pcall(paint, b, bag, slot, inBank)
+        B.KeepLong(B.longSlots, B.look, time())
+    end
 end
-local function drain()
-    qNext = B.Drain(queue, qNext, qN, ns.turns.Share(B.SLOT_MS), debugprofilestop or function() return 0 end, paintQueued)
+B._Paint = paintQueued   -- (tests)
+-- since (26.53.182): when this turn began: what went before the slots in it comes off their share, and with less than
+-- B.SLOT_LEAST of it left they wait for the next turn, the driver's (the lists and 6 ms of slots were one run of 18 ms).
+B.SLOT_LEAST = 1
+-- Pure: what's left for the slots of a share, or nil: none this time.
+function B.SlotShare(share, gone)
+    local left = share - gone
+    return (gone <= 0 or left >= B.SLOT_LEAST) and left or nil
+end
+local function drain(since)
+    local left = B.SlotShare(ns.turns.Share(B.SLOT_MS), since and clock() - since or 0)
+    if not left then return end
+    qNext = B.Drain(queue, qNext, qN, left, clock, paintQueued)
     if qNext > qN then clearQueue() end
 end
 -- How many slots are still waiting to be painted. (tests, /flow bags)
@@ -617,19 +677,54 @@ function B.NotYet()
     dirty = true
     return true
 end
-local refresh = ns.perf.Wrap(B.PERF, function()
-    if B.NotYet() then return end
+-- (26.53.182) The lists are worked out one after the other, each in a turn of its own once B.LIST_MS of this one are gone: all
+-- of them and 6 ms of slots were one piece of 18 ms. What's shown stays until the slot's own turn comes.
+B.LIST_MS = 2
+B.LISTS = {
+    { "what your quests use", function() ns.questBags.Needs() end },   -- (kept a few seconds: Flow Banker's list asks for it next)
+    { "Flow Banker's list", function()
+        B.RefreshBankSet()
+        clearQueue()
+        eachButton(queueSlot)
+    end },
+    { "the bank's take-out list", function() refreshBank() end },
+}
+-- Works through a list's steps from `at` until budget ms have gone by clock(), and always one. -> the next (past the last: done)
+--   stop(): true: no further now (-> nil); said(name): after each
+function B.Steps(list, at, budget, now, stop, said)
+    local t0 = now()
+    repeat
+        if stop() then return nil end
+        list[at][2]()
+        said(list[at][1])
+        at = at + 1
+    until at > #list or now() - t0 >= budget
+    return at
+end
+local listAt, listWaits = 1, false
+local refresh
+refresh = ns.perf.Wrap(B.PERF, function()
+    listWaits = false
+    local t0 = clock()
     local mark = ns.perf.Marker(B.PERF)
     mark()
-    B.RefreshBankSet()
-    mark("Flow Banker's list")
-    clearQueue()
-    eachButton(queueSlot)
-    refreshBank()
-    mark("the bank's take-out list")
-    drain()
+    local nextOne = B.Steps(B.LISTS, listAt, B.LIST_MS, clock, B.NotYet, mark)
+    listAt = nextOne or 1
+    if not nextOne then return end   -- (your things are being decided again: asked anew when that's done)
+    if nextOne <= #B.LISTS then
+        listWaits = true
+        ns.turns.Next(refresh, { hand = true })
+        return
+    end
+    listAt = 1
+    drain(t0)
     mark("slots, a few each frame")
 end)
+-- All of it from the start: something changed. (Under way already: begun anew in the turn it waits for.)
+local function refreshAll(h)
+    listAt = 1
+    if not listWaits then ns.turns.Due(refresh, h) end
+end
 -- (0.35.906) The now-and-then repaint while the backpack is open: your bags' slots only. It rebuilt
 -- Flow Banker's list too, about every 3 s, and that list is the slow part (up to 60 ms, x8 on 0.35.890);
 -- an item whose details come late already marks the bags changed (GET_ITEM_INFO_RECEIVED), so the list
@@ -648,23 +743,31 @@ local refreshBankSlots = ns.perf.Wrap(B.PERF, function()
     local mark = ns.perf.Marker(B.PERF)
     mark()
     if B.Waiting() > 0 then return end
+    local t0 = clock()
     refreshBank()
     mark("the bank's take-out list")
-    drain()
+    drain(t0)
     mark("slots, a few each frame")
 end)
 -- (26.53.82) A mark changed and no bag did: your bags' slots once more, if any shows (they're painted as a bag opens).
 -- (Queued whatever is still waiting: those painted before it changed are painted again.)
+-- (26.53.182) keys: { ["bag:slot"] = true }: those only (nil: all of them).
 local slotsCost = { cost = 0 }
+local againAll, again = false, {}
 local slotsAgain = ns.perf.Wrap(B.PERF, function()
     local mark = ns.perf.Marker(B.PERF)
     mark()
-    eachButton(queueSlot)
+    eachButton(function(b, bag, slot)
+        if againAll or again[tostring(bag) .. ":" .. tostring(slot)] then queueSlot(b, bag, slot) end
+    end)
+    againAll = false
+    wipe(again)
     drain()
     mark("slots, a few each frame")
 end)
-function B.SlotsAgain()
+function B.SlotsAgain(keys)
     if not B.AnyBagShown() then return false end
+    if keys then for k in pairs(keys) do again[k] = true end else againAll = true end
     ns.turns.Due(slotsAgain, slotsCost)
     return true
 end
@@ -744,7 +847,7 @@ ns:OnLoad(function(saved)
             acc = 0.3   -- (looked at again next frame: the marks come as soon as all is decided)
         elseif work == "all" then
             dirty = false
-            ns.turns.Due(refresh, repaint)
+            refreshAll(repaint)
         elseif work == "slots" then
             ns.turns.Due(refreshSlots, reSlots)
         elseif work == "later" then

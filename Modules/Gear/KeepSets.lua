@@ -291,7 +291,8 @@ function K.SetName(specName) return tostring(specName or "Flow"):sub(1, 16) end
 --   cands: { { link, slots, ... } }; at: { [slot] = link } what's there now
 --   judge(cand, linkOf) -> gain, slot, empty (it fills an empty slot), clears (a slot it empties: a two-hander's off hand)
 --   -> the ones that go on (copies, with diff, slot, empty), the biggest gain first; and what's in each slot then
-function K.Fill(cands, at, judge)
+--   breathe: called before each look, for a plan made over frames (26.53.182)
+function K.Fill(cands, at, judge, breathe)
     local now, picks, left, known = {}, {}, {}, {}
     for s, l in pairs(at or {}) do now[s] = l end
     for i, c in ipairs(cands or {}) do left[i] = c end
@@ -302,6 +303,7 @@ function K.Fill(cands, at, judge)
         for i, c in ipairs(left) do
             local j = known[c]
             if not j then
+                if breathe then breathe() end
                 local diff, slot, empty, clears = judge(c, linkOf)
                 j = { diff = diff or -1, slot = slot, empty = empty and true or false, clears = clears }
                 known[c] = j
@@ -363,24 +365,28 @@ local function judgeFor(role)
 end
 
 -- What a thing is and scores, worked out once a frame: the diagnostics ask for each set twice over.
-local compared, comparedAt, comparedBy = {}, nil, nil
-local function compare(link)
-    if comparedAt ~= GetTime() or comparedBy ~= G.Compare then compared, comparedAt, comparedBy = {}, GetTime(), G.Compare end
-    if compared[link] == nil then
-        local ok, g = pcall(G.Compare, G, link)
-        compared[link] = ok and g or false
+-- seen: a list of its own, for a plan made over frames (26.53.182).
+local weighed, weighedAt, weighedBy = {}, nil, nil
+local function weigh(link, seen)
+    if not seen and (weighedAt ~= GetTime() or weighedBy ~= G.Weigh) then weighed, weighedAt, weighedBy = {}, GetTime(), G.Weigh end
+    local by = seen or weighed
+    if by[link] == nil then
+        local ok, g = pcall(G.Weigh, G, link)
+        by[link] = ok and g or false
     end
-    return compared[link]
+    return by[link]
 end
 
 K.WHYS = { "ask", "slot", "bank", "train", "level", "yours" }   -- (the order they're said in)
 -- -> { what goes on }, { what stays, each with why } : { link, id, loc, slot, diff, empty, bag, bagSlot, wornSlot, why, worth, level, skill }
 --   opts: linkOf(slot) -> what's there (nil: the spec's set, else what you wear); skip(bag, slot) -> a thing that won't be
---   in your bags; worn: { { link, slot } } things that will be (SetChange.lua); onOnly: what stays isn't asked for
+--   in your bags; worn: { { link, slot } } things that will be (SetChange.lua); onOnly: what stays isn't asked for;
+--   pace (26.53.182): { breathe, seen } of a job over frames: it may rest before each thing, so never inside a pcall
 function K.Plan(role, opts)
     local D, SN = ns.disposition, ns.sellNotWear
     if not (D and D.EachBagItem) then return {}, {} end
     opts = opts or {}
+    local breathe, seen = opts.pace and opts.pace.breathe, opts.pace and opts.pace.seen
     local level = UnitLevel("player") or 1
     local gs = G.sets:GameSet(role)
     local ignored, inSet, own = gs and gs.ignored or {}, {}, {}
@@ -397,7 +403,8 @@ function K.Plan(role, opts)
     end
     local free, held = {}, {}
     local function add(link, bag, bagSlot, wornSlot, banked)
-        local g = compare(link)
+        if breathe then breathe() end
+        local g = weigh(link, seen)
         local item = g and g.item
         if not (item and item.slots and g.scores and (g.canUse or g.needsTraining)) then return end
         local c = { link = link, id = tonumber(tostring(link):match("item:(%d+)")), loc = item.equipLoc, scores = g.scores, item = item,
@@ -434,11 +441,14 @@ function K.Plan(role, opts)
     end
     if #free == 0 and not next(held) then return {}, {} end
     local at, judge = {}, judgeFor(role)
-    for s = 1, 19 do at[s] = (opts.linkOf or function(slot) return G:CompareLink(role, slot) end)(s) end
-    local on, now = K.Fill(free, at, judge)
+    for s = 1, 19 do
+        if breathe then breathe() end
+        at[s] = (opts.linkOf or function(slot) return G:CompareLink(role, slot) end)(s)
+    end
+    local on, now = K.Fill(free, at, judge, breathe)
     local stay = {}
     for _, why in ipairs(K.WHYS) do
-        for _, p in ipairs(held[why] and K.Fill(held[why], now, judge) or {}) do stay[#stay + 1] = p end
+        for _, p in ipairs(held[why] and K.Fill(held[why], now, judge, breathe) or {}) do stay[#stay + 1] = p end
     end
     return on, stay
 end
@@ -451,20 +461,28 @@ end
 
 -- What a click on a spec's set would put on beside its own pieces, and what would stay: the icon's own list
 -- (SetChange.lua plays the click through). For a spec without a set in the game: against what you wear.
-function K.View(role)
+-- pace: K.Plan's, for who works it out over frames.
+function K.View(role, pace)
     local gs = G.sets:GameSet(role)
-    if not (gs and ns.setChange) then return K.Plan(role) end
-    local rows, stay = ns.setChange.For({ id = gs.id, name = gs.name, worn = K.IsOn(gs.id) })
+    if not (gs and ns.setChange) then return K.Plan(role, pace and { pace = pace }) end
+    local rows, stay = ns.setChange.For({ id = gs.id, name = gs.name, worn = K.IsOn(gs.id) }, pace)
     local on = {}
     for _, r in ipairs(rows) do if r.up and r.state == "on" then on[#on + 1] = r end end
     return on, stay or {}
 end
 
--- The same for the arrows in your bags: { ["bag:slot"] = entry, id = { [item ID] = entry } }, entry: { state = "up" or
--- "wait", piece }. Kept until your gear, your sets or a choice changes: loot is none of those.
+-- The same for the arrows in your bags: { ["bag:slot"] = entry, id = { [item ID] = entry }, at = { ["bag:slot"] = item ID },
+-- one = { [item ID] = the slot of the only one, false: several } }, entry: { state = "up" or "wait", piece }. Kept until
+-- your gear, your sets or a choice changes: loot is none of those.
+-- (26.53.182) Worked out beside the painting, a few ms a frame: the first slot painted after a change made a whole plan for
+-- each spec, 30 ms apiece, in that slot's turn ("bags: marks on the slots" took 50 ms in one frame). A slot asks and never
+-- waits: the last list stands until the new one is there, and then the slots are painted again if it says something else.
 K.MARKS_FOR = 60      -- seconds at most (a price can change by itself)
+K.MARKS_PERF = "bags: which spec each thing is for"
+K.MARKS_ROUNDS = 3    -- your bags changed meanwhile: begun anew, at most this often (the next paint asks again)
 K.viewGen = 0
-local marks, sigGen, sig = {}, nil, nil
+K.marks, K.asked = {}, {}
+local sigGen, sig
 local gearId = {}
 function K.IsGear(id)
     if gearId[id] == nil then
@@ -487,11 +505,25 @@ local function signature()
     return sig
 end
 function K.ForgetMarks() K.viewGen = K.viewGen + 1 end
+-- The list for a spec as known now (nil: none yet), and whether it's sure: nothing it goes by has changed since. It costs
+-- nothing to ask: a new one is asked for and comes frames later.
 function K.Marks(role)
-    local s, m = signature(), marks[role]
-    if m and m.sig == s and GetTime() - m.at < K.MARKS_FOR then return m.list end
-    local list = { id = {} }
-    local ok, on, stay = pcall(K.View, role)
+    local m = K.marks[role]
+    local sure = m ~= nil and m.sig == signature()
+    if not sure or GetTime() - m.at >= K.MARKS_FOR then K.AskMarks(role) end
+    return m and m.list, sure
+end
+local function readMarks(role, pace)
+    local list = { id = {}, at = {}, one = {} }
+    ns.disposition:EachBagItem(function(bag, slot, link)
+        local id = G.IdOf(link)
+        if id and K.IsGear(id) then
+            local key = bag .. ":" .. slot
+            list.at[key] = id
+            list.one[id] = list.one[id] == nil and key   -- (a second one: false)
+        end
+    end)
+    local ok, on, stay = ns.perf.Try(K.View, role, pace)
     if not ok then ns:Log("gear", "marks: " .. tostring(on)); on, stay = {}, {} end
     local function put(p, state)
         local e = { state = state, piece = p }
@@ -500,20 +532,87 @@ function K.Marks(role)
     end
     for _, p in ipairs(on) do put(p, "up") end
     for _, p in ipairs(stay) do put(p, p.why == "off" and "up" or "wait") end
-    marks[role] = { sig = s, at = GetTime(), list = list }
     return list
 end
+-- Pure: a thing's state by a list: "up", "wait" or "same"; false: this list can't say. sure: nothing changed since it was made.
+--   key: "bag:slot" (nil: by item, Flow Banker's grids). Not sure: what it said of this thing, where it lay or where it was
+--   moved from, and nothing of one it never saw, nor of one of several alike that moved.
+function K.StateOf(list, sure, key, id)
+    if not list then return false end
+    local e
+    if not key then
+        e = list.id[id]
+        if not (e or sure) and list.one[id] == nil then return false end
+    elseif sure or list.at[key] == id then e = list[key]
+    elseif list.one[id] then e = list[list.one[id]]
+    else return false end
+    return e and e.state or "same"
+end
+-- Pure: where the new list says something else of a thing than what was shown by the old one. owed: a mark was left out for now.
+--   out: { slots = { ["bag:slot"] = true }, grid = true (a thing by its item, in Flow Banker's grids) }, added to -> out
+function K.MarksDiffer(old, new, owed, out)
+    local function other(key, id)
+        local was = K.StateOf(old, false, key, id)
+        if was == false then return owed end
+        return was ~= K.StateOf(new, true, key, id)
+    end
+    for key, id in pairs(new.at) do
+        if other(key, id) then out.slots[key] = true end
+        if other(nil, id) then out.grid = true end
+    end
+    return out
+end
+local function nextAsked()
+    for _, role in ipairs(K.CountRoles()) do if K.asked[role] then return role end end
+    return (next(K.asked))
+end
+-- Every list asked for, one after the other. -> what shows something that's no longer so (K.MarksDiffer's)
+local function makeMarks(breathe)
+    local other = { slots = {} }
+    local role = nextAsked()
+    while role do
+        K.asked[role] = nil
+        for _ = 1, K.MARKS_ROUNDS do
+            local s = signature()
+            local list = readMarks(role, { breathe = breathe, seen = {} })
+            if signature() == s then
+                local m = K.marks[role]
+                K.MarksDiffer(m and m.list, list, K.owed, other)
+                K.marks[role] = { sig = s, at = GetTime(), list = list }
+                break
+            end
+        end
+        breathe()
+        role = nextAsked()
+    end
+    K.owed = nil
+    return other
+end
+-- A new list for a spec, made over the next frames. -> its job (Perf.lua, P.Spread)
+function K.AskMarks(role)
+    K.asked[role] = true
+    if not K.marksJob or K.marksJob.over then
+        K.marksJob = ns.perf.Spread(K.MARKS_PERF, makeMarks, function(ok, other)
+            if ok and next(other.slots) then ns.bagIcons.SlotsAgain(other.slots) end
+            if ok and other.grid then ns.banker.GridAgain() end
+        end)
+        K.marksJob.hand = true   -- (the bag is open)
+    end
+    return K.marksJob
+end
+ns:Register("testAside", "the arrows in your bags", { of = function() return K end, none = { "marksJob", "owed" }, empty = { "marks", "asked" } })
 -- The arrows on one of your things: where it's better for a spec, "up" when a click puts it on, "wait" when it stays
--- behind, "same" when something else you have is better still. key: "bag:slot" (nil: by item, Flow Banker's grids)
+-- behind, "same" when something else you have is better still, false when that isn't worked out yet: no arrow until it is.
+-- key: "bag:slot" (nil: by item, Flow Banker's grids)
 --   -> { [role] = state }, or nil: better for none
 function K.MarkStates(diffs, key, id)
     local out
     for _, role in ipairs(K.CountRoles()) do
         if ns.SpecTrend(diffs and diffs[role]) == "up" then
-            local list = K.Marks(role)
-            local e = key and list[key] or not key and list.id[id] or nil
             out = out or {}
-            out[role] = e and e.state or "same"
+            local list, sure = K.Marks(role)
+            out[role] = K.StateOf(list, sure, key, id)
+            if out[role] == false then K.owed = true end
         end
     end
     return out
@@ -523,7 +622,8 @@ function K.WaitText(id, diffs)
     if not id or ns.api.Count(id) < 1 then return nil end
     local names, first = {}, nil
     for _, role in ipairs(K.CountRoles()) do
-        local e = ns.SpecTrend(diffs and diffs[role]) == "up" and K.Marks(role).id[id] or nil
+        local list = ns.SpecTrend(diffs and diffs[role]) == "up" and K.Marks(role) or nil
+        local e = list and list.id[id]
         if e and e.state == "wait" and (not first or e.piece.why == first.why) then
             first = first or e.piece
             names[#names + 1] = ns:RoleName(role)

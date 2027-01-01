@@ -1,5 +1,14 @@
 # Changelog
 
+## 26.53.182
+
+Not checked in game yet:
+
+- **No more hitch from the marks on your bags.** Now and then, with your bags open, the game stood still for a moment: mostly right after you opened them or put something on. Flow worked out what each of your gear sets would change all at once, just to draw one small arrow. Now that's done beside the drawing, a little at a time, with about a quarter of the work.
+- **Nothing flickers meanwhile.** An arrow stays as it is until Flow knows better, and moves along when you move the item. Something you've just picked up gets its arrow a moment after its other marks.
+- What goes to your bank and what comes out of it is worked out in smaller pieces too while your bags are open.
+- If one slot still takes long to draw, the diagnostics say which item it was and what took the time ("--- turns").
+
 ## 26.53.181
 
 Not checked in game yet:

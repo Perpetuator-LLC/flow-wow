@@ -237,8 +237,8 @@ function SX.Two(p)
     return ok and item ~= nil and item.equipLoc == "INVTYPE_2HWEAPON"
 end
 
--- Everything the list goes by (the tests stand in for it).
-function SX.Read(set)
+-- Everything the list goes by (the tests stand in for it). pace: of a job over frames (K.Plan's).
+function SX.Read(set, pace)
     local d = { set = SX.Items(set.id), worn = SX.Worn(), bags = SX.Bags(), on = set.worn, two = SX.Two, empties = {}, at = {} }
     local known
     d.ignored, known = SX.Ignored(set.id)
@@ -255,14 +255,14 @@ function SX.Read(set)
         for slot = 1, 19 do if not d.set[slot] and not d.ignored[slot] then d.empties[slot] = true end end
     end
     -- A click on a spec's set also brings it up to date (K.Clicked).
-    SX.Ups(d, ns.keepSets.RoleOfSet(set.name))
+    SX.Ups(d, ns.keepSets.RoleOfSet(set.name), pace)
     return d
 end
-function SX.Ups(d, role)
+function SX.Ups(d, role, pace)
     local K = ns.keepSets
     if role then
         d.ups = function(used, loose, linkOf)
-            local on, stay = K.Plan(role, { skip = function(bag, slot) return used[bag .. ":" .. slot] end, worn = loose, linkOf = linkOf })
+            local on, stay = K.Plan(role, { skip = function(bag, slot) return used[bag .. ":" .. slot] end, worn = loose, linkOf = linkOf, pace = pace })
             if K.FollowOn() then return on, stay end
             -- (Your setting: the set goes on as it was saved. What's better is only said.)
             for i, p in ipairs(on) do p.why = "off"; table.insert(stay, i, p) end
@@ -271,9 +271,10 @@ function SX.Ups(d, role)
     end
     return d
 end
-function SX.For(set)
+-- pace (26.53.182): worked out over frames (KeepSets.lua, K.AskMarks); it rests inside, which a pcall can't.
+function SX.For(set, pace)
     if not (set and set.id) then return {}, {} end
-    local ok, rows, stay = pcall(function() return SX.Change(SX.Read(set)) end)
+    local ok, rows, stay = (pace and ns.perf.Try or pcall)(function() return SX.Change(SX.Read(set, pace)) end)
     if not ok then ns:Log("gear", "what " .. tostring(set.name) .. " changes: " .. tostring(rows)) return {}, {} end
     return rows, stay
 end

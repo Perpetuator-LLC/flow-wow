@@ -12,7 +12,8 @@
 --   local b = ns:SpecBadge(parent, size)      -- size: icon size in pixels (default 10)
 --   b:SetPoint(...)
 --   b:Set(diffs, states)                       -- { dps = n, heal = n, tank = n } (Flow score vs worn)
---                                              -- states: { [role] = "up" / "wait" / "same" } instead of the score's own mark
+--                                              -- states: { [role] = "up" / "wait" / "same" } instead of the score's own mark;
+--                                              -- false: not known yet, that spec shows nothing (26.53.182)
 --   b:Hide()
 --
 -- And the one arrow (26.53.180), for where Flow says "that's an upgrade" once and not for each spec: the reward to take,
@@ -175,8 +176,9 @@ function Badge:Set(diffs, states)
     for _, role in ipairs(diffs and counts.row or self.laid) do
         local s = self.slots[role]
         local d = diffs and diffs[role]
-        local trend = d and states and states[role] or ns.SpecTrend(d)
-        s:SetShown(trend ~= nil)
+        local trend = ns.SpecTrend(d)
+        if trend and states and states[role] ~= nil then trend = states[role] end
+        s:SetShown(trend and true or false)
         if trend then
             any = true
             s.arrow:Show3(trend)

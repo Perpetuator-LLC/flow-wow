@@ -36,12 +36,15 @@ local function world(w, fn)
                 if (G.MAIN_1H[it.equipLoc] and G.OFF[o.loc]) or (G.OFF[it.equipLoc] and G.MAIN_1H[o.loc]) then return o.score, link(id), role end
             end
         end },
-        { G, "Compare", function(_, l)
+        { G, "Weigh", function(_, l)   -- (26.53.182: a plan asks what a thing is and scores, not what it gains)
+            if w.weighed then w.weighed(l) end
             local it = item(l)
             if not it then return nil end
             local o = w.items[idOf(l)]
-            return { item = it, canUse = not o.train, needsTraining = o.train and true or nil, skill = o.train, scores = scores(it), diffs = {} }
+            return { item = it, canUse = not o.train, needsTraining = o.train and true or nil, skill = o.train, scores = scores(it) }
         end },
+        { ns.bagIcons, "SlotsAgain", function() end },
+        { ns.banker, "GridAgain", function() end },
         { G, "CompareLink", function(_, _, s) if set and not set.ignored[s] then return link(set.items[s]) end return wornLink(s) end },
         { G.sets, "GameSet", function() return set end },
         { G.sets, "Has", function() return set ~= nil end },
@@ -57,12 +60,13 @@ local function world(w, fn)
         { K, "BankGear", function() local out = {} for i, id in ipairs(w.bank or {}) do out[i] = link(id) end return out end },
         { K, "RoleOfSet", function(name) return name == "Cat Test" and "dps" or nil end },
         { K, "CountRoles", function() return { "dps" } end },
-        { SX, "Read", function(s)
+        { K, "IsGear", function(id) return w.items[id] ~= nil end },
+        { SX, "Read", function(s, pace)
             local d = { set = s.name == "Cat Test" and set and set.items or {}, ignored = set and set.ignored or {}, worn = {}, bags = {}, on = s.worn,
                 two = function(p) local o = w.items[p.id] return o ~= nil and o.loc == "INVTYPE_2HWEAPON" end }
             for slot, id in pairs(w.worn) do d.worn[slot] = { id = id, link = link(id) } end
             for i, id in ipairs(w.bags) do d.bags[i] = { id = id, link = link(id), bag = 0, slot = i } end
-            SX.Ups(d, "dps")
+            SX.Ups(d, "dps", pace)
             return d
         end },
     }
@@ -77,6 +81,8 @@ local function world(w, fn)
     K.ForgetMarks()
     if not ok then error(err, 0) end
 end
+-- The arrows' lists are made over frames (26.53.182): now, for a test.
+local function marksNow() K.AskMarks("dps").Rush() end
 -- A list as one line: "102>12 103>11"
 local function say(list, why)
     local out = {}
@@ -99,6 +105,7 @@ ns:Register("test", "gear sets: a click puts on both better rings, one of a robe
         t:eq(#stay, 0, "nothing is held back")
         t:eq(say((K.View("dps"))), say(on), "the icon's list is the same")
         t:eq(say((K.Plan("dps", { linkOf = G.WornLink }))), say(on), "and the click's")
+        marksNow()
         local states = K.MarkStates({ dps = 6 }, "0:1", 103)
         t:eq(states and states.dps, "up", "a ring that goes on: the green arrow")
         states = K.MarkStates({ dps = 3 }, "0:3", 105)
@@ -164,6 +171,7 @@ ns:Register("test", "gear sets: what's better and stays behind is listed, each w
             and said[1]:find("|Haddon:Flow:wear:103|h", 1, true), "with the choice to click: " .. said[1])
         t:ok(table.concat(said, "\n"):find("it stays in your bank: take it out", 1, true) ~= nil, "one in the bank is in the bank")
         for _, words in ipairs({ "it needs level 900", "you haven't trained Staves", "leaves that slot alone" }) do t:ok(table.concat(said, "\n"):find(words, 1, true) ~= nil, words) end
+        marksNow()
         local states = K.MarkStates({ dps = 6 }, "0:1", 103)
         t:eq(states and states.dps, "wait", "the mark in your bags: it waits")
         with(ns.api, "Count", function() return 1 end, function()
@@ -175,8 +183,48 @@ ns:Register("test", "gear sets: what's better and stays behind is listed, each w
         items[103].choice = "wear"
         K.ForgetMarks()
         t:eq(say((K.Plan("dps"))), "103>11", "chosen: the next click takes it")
-        t:eq(K.MarkStates({ dps = 6 }, "0:1", 103).dps, "up", "and its arrow is green")
+        t:eq(K.MarkStates({ dps = 6 }, "0:1", 103).dps, "wait", "its arrow stays as it was until the new list is there")
+        marksNow()
+        t:eq(K.MarkStates({ dps = 6 }, "0:1", 103).dps, "up", "and then it's green")
     end)
+end)
+
+-- (26.53.182) "bags: marks on the slots: slots, a few each frame, 40 ms of 51": the plan of a set was one piece of work, in
+-- the turn of the first slot that asked for its arrow.
+ns:Register("test", "gear sets: a set's plan made over frames looks at one thing between two rests, and ends the same", function(t)
+    local items, bags, mine = {}, {}, { [11] = 101, [12] = 102, [5] = 201 }
+    items[101], items[102], items[201] = { score = 3, loc = "INVTYPE_FINGER" }, { score = 5, loc = "INVTYPE_FINGER" }, { score = 4, loc = "INVTYPE_CHEST" }
+    for i = 1, 6 do
+        items[300 + i], items[400 + i] = { score = 2 + i, loc = "INVTYPE_FINGER" }, { score = 2 + i, loc = "INVTYPE_CHEST", level = i == 6 and 900 or nil }
+        bags[#bags + 1] = 300 + i
+        bags[#bags + 1] = 400 + i
+    end
+    local weighed, looked, most, rests = 0, 0, 0, 0
+    world({ items = items, worn = mine, set = { items = mine }, bags = bags, weighed = function() weighed = weighed + 1 end }, function()
+        local onAll, stayAll = K.View("dps")
+        local diff = G.RoleDiff
+        with(G, "RoleDiff", function(...) looked = looked + 1 return diff(...) end, function()
+            with(G, "Compare", function() error("the gains over what you wear aren't asked for") end, function()
+                local go, done, on, stay
+                weighed = 0
+                local h = ns.perf.Spread("test: a set's plan", function(breathe)
+                    local function rest()
+                        most, weighed, looked, rests = math.max(most, weighed + looked), 0, 0, rests + 1
+                        breathe()
+                    end
+                    return K.View("dps", { breathe = rest, seen = {} })
+                end, function(ok, a, b) done, on, stay = ok, a, b end, function(_, fn) go = fn end)
+                h.ms = -1   -- (it stops at every rest: this finds one inside a pcall, which the game can't do)
+                for _ = 1, 500 do if h.over then break end go() end
+                t:ok(h.over and done, "it came to its end: " .. tostring(on))
+                if not done then return end
+                t:eq(say(on), say(onAll), "the same goes on")
+                t:eq(say(stay, true), say(stayAll, true), "and the same stays")
+                t:ok(h.slices > 30 and rests >= h.slices - 1, "over many frames: " .. h.slices)
+            end)
+        end)
+    end)
+    t:eq(most, 1, "one thing weighed or held against a slot at a time")
 end)
 
 -- (26.53.3) "looking through your real bags doesn't error" failed in the game: for a slot with nothing in it the game may

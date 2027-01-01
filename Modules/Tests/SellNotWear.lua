@@ -31,6 +31,7 @@ local function bag(o, fn)
             minLevel = 1, sellPrice = o.vendor or 5000, classID = 4, subclassID = 0, bound = o.bound, gear = gear() } end },
         { D, "AuctionQuote", function() return o.price, o.price and (o.at or time() - 3600) or nil, true end },
         { ns.gear, "Compare", gear },
+        { ns.gear, "Weigh", gear },
         { ns.gear, "CompareLink", function() return nil end },
         { ns.gear, "WornLink", function() return nil end },
         { ns.auctionBook, "Cheapest", function() return { [o.id or RING] = o.units and { u = o.units } or nil } end },

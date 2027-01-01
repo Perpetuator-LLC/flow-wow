@@ -44,27 +44,34 @@ function G:Describe(link)
     }
 end
 
--- Full comparison of an item against what you wear.
--- Returns nil if it isn't gear (or isn't loaded yet), else
--- { item, canUse, scores = {role = n}, diffs = {role = n}, notes }
-function G:Compare(link)
+-- What an item is and what it's worth to each spec, held against nothing (26.53.182: a set's plan holds it against the
+-- set itself, and the gains over what you wear were four fifths of its work, thrown away). Returns nil if it isn't gear
+-- (or isn't loaded yet), else { item, canUse, scores = {role = n}, notes }
+function G:Weigh(link)
     local item = link and self:Describe(link)
     if not item then return nil end
     local ok, why, needs = self:CanUse(item)
     if why == "profession" then return { item = item, canUse = false, needsProf = needs } end
     if not ok and why ~= "train" then return { item = item, canUse = false } end
     local scores, notes = self:Score(item)
-    local diffs = {}
-    for _, role in ipairs(R.Now()) do
-        diffs[role] = self:RoleDiff(item, role, scores)
-    end
     if not ok then
         -- Your class can use it once you train the weapon skill: scored, so
         -- the route can send you to a weapon master if it'd be an upgrade.
         return { item = item, canUse = false, needsTraining = true, skill = G.SKILL_NAME[item.subclassID],
-                 subclassID = item.subclassID, scores = scores, diffs = diffs, notes = notes }
+                 subclassID = item.subclassID, scores = scores, notes = notes }
     end
-    return { item = item, canUse = true, scores = scores, diffs = diffs, notes = notes }
+    return { item = item, canUse = true, scores = scores, notes = notes }
+end
+
+-- Full comparison of an item against what you wear: as G:Weigh, with diffs = {role = n}.
+function G:Compare(link)
+    local g = self:Weigh(link)
+    if not (g and g.scores) then return g end
+    g.diffs = {}
+    for _, role in ipairs(R.Now()) do
+        g.diffs[role] = self:RoleDiff(g.item, role, g.scores)
+    end
+    return g
 end
 
 -- "Simply better": at least as good in every stat (armor included) and
