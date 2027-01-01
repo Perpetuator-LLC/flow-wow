@@ -140,15 +140,19 @@ ns:Register("test", "plan list: what isn't on the route is listed with why: skip
     t:ok(has(PL.Lines({ stops = {}, n = 0, why = {}, none = "Nothing" }, { open = {}, openKind = {} }), "Nothing") ~= nil, "an empty route says so")
 end)
 
--- fn() with the made-up route as yours, and the window on it.
+-- The window, if it's open, without what you've typed in its search box. (What was typed stays out, as when it's closed.)
+function PL._fresh() if V.typed then V.ClearFind() end end
+-- fn() with the made-up route as yours, and the window on it; nothing of what it last worked out from your log, no changes to undo.
 function PL._with(steps, fn)
     local db, open, kinds, L, R = ns.db.plan, V.open, V.openKind, V.offset.left, V.offset.right
+    PL._fresh()
     ns.db.plan = {}
     V.open, V.openKind, V.offset.left, V.offset.right = {}, {}, 0, 0
     local ok, err = pcall(with, N, "plan", steps, function()
-        with(PL, "Look", function() end, function() with(PL, "PlaceOf", placeOf, function()
+        with(PL, "Look", function() end, function() with(PL, "PlaceOf", placeOf, function() with(PL, "extra", {}, function()
+        with(ns.planMoves, "done", {}, function() with(ns.planMoves, "ahead", nil, function()
         with(FP, "Dungeons", function() return {} end, function() with(FP, "Zones", function() return {} end, fn) end)
-        end) end)
+        end) end) end) end) end)
     end)
     ns.db.plan, V.open, V.openKind, V.offset.left, V.offset.right = db, open, kinds, L, R
     if not ok then error(err, 0) end

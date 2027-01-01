@@ -71,6 +71,17 @@ ns:On("QUEST_TURNED_IN", function(id)
     local quests = FP.State().quests
     if quests and quests[id] then quests[id] = nil end
 end)
+-- Handed in, and not in your log again?
+local function over(id) return not ns.quests:InLog(id) and ns.quests:IsCompleted(id) end
+-- (26.53.146) One that was handed in without Flow seeing it (Flow was off, or an old plan brought it) goes too: it was only left out
+-- of the list, so its tick stayed where you couldn't take it out. Once after a login, when the log and what's done are read.
+function FP.Tidy()
+    local quests = FP.State().quests
+    for id in pairs(quests or NONE) do if over(id) then quests[id] = nil end end
+end
+ns:On("PLAYER_ENTERING_WORLD", function(isLogin, isReload)
+    if isLogin or isReload then ns.startUp.Queue("Flow Plan: quests you've handed in", "rest", FP.Tidy, 10) end
+end)
 
 -------------------------------------------------------------------------------
 -- The ticks. Each is undone by Undo (PlanMoves.lua).
@@ -105,7 +116,7 @@ end
 function FP.SetQuest(id, on, title)
     local was = (FP.State().quests or NONE)[id]
     if (was ~= nil) == on then return end
-    note(onOff(title or was, on), function() putQuest(id, was); questsChanged("a quest's tick undone") end)
+    note(onOff(title or was, on), function() putQuest(id, was); FP.Tidy(); questsChanged("a quest's tick undone") end)
     putQuest(id, on and (title or tostring(id)) or nil)
     questsChanged(on and "a quest added by name" or "a quest taken out")
 end
@@ -229,7 +240,7 @@ ns:PerCharacter("plan")
 function FP.Offer()
     local old = FP.State().old
     if type(old) ~= "table" then return nil end
-    local D, N, Q = ns.dungeons, ns.nav, ns.quests
+    local D, N = ns.dungeons, ns.nav
     local out, names = { runs = {}, zones = {}, quests = {} }, {}
     local function add(kind, key, v, name) out[kind][key] = v; names[#names + 1] = tostring(name) end
     for key, run in pairs(old.runs or NONE) do
@@ -237,7 +248,7 @@ function FP.Offer()
         if not D:IsPrepared(key) and not (now and now.finished) then add("runs", key, run, run.name) end
     end
     for zone, name in pairs(old.zones or NONE) do if not N.ZoneOn(zone) then add("zones", zone, name, name) end end
-    for id, title in pairs(old.quests or NONE) do if not FP.Wants(id) and (Q:InLog(id) or not Q:IsCompleted(id)) then add("quests", id, title, title) end end
+    for id, title in pairs(old.quests or NONE) do if not FP.Wants(id) and not over(id) then add("quests", id, title, title) end end
     if not names[1] then return nil end
     table.sort(names)
     return out, names
@@ -373,11 +384,11 @@ function FP.RunRow(run)
     return { key = run.key, name = run.name, words = FP.RunWords(run), n = run.count or 0, on = on,
         stale = on and (run.finished or nil), dungeon = run.dungeon, lo = run.lo, hi = run.hi }
 end
--- The quests you added by name: { { id, title, words } }, A to Z. (One handed in elsewhere leaves by itself.)
+-- The quests you added by name: { { id, title, words } }, A to Z. (One handed in elsewhere isn't: FP.Tidy takes its tick out.)
 function FP.Quests()
     local out, Q, quests = {}, ns.quests, FP.State().quests or NONE
     for id, title in pairs(quests) do
-        if Q:InLog(id) or not Q:IsCompleted(id) then
+        if not over(id) then
             out[#out + 1] = { id = id, title = tostring(title), words = Q:InLog(id) and "in your log" or "to pick up" }
         end
     end

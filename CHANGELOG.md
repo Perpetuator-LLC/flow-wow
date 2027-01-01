@@ -1,5 +1,12 @@
 # Changelog
 
+## 26.53.146
+
+Not checked in game yet:
+
+- **A quest you added by name in Flow Plan and handed in while Flow was off is taken out for good.** It had gone from the list, but its tick stayed in your saved choices, where you couldn't see it or take it out. Undo in Flow Plan no longer brings such a quest back either.
+- **For reports:** the self-test of Flow Plan's search box failed for anyone who had done one real quest, whose number it had borrowed. It uses a number no quest has now. Flow Plan's other self-tests no longer depend on how many zones you have quests in.
+
 ## 26.53.145
 
 Not checked in game yet:

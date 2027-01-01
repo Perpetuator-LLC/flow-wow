@@ -7,9 +7,20 @@ local with = ns.tests.With
 local FP, V, PM, PL, N = ns.flowPlan, ns.planView, ns.planMoves, ns.planList, ns.nav
 local D, F = ns.dungeons, ns.focus
 
+-- The row of the first line that fits, scrolled to when it's further down than the window shows (26.53.146): how long the lists
+-- are is the player's own. nil: no such line in the whole list.
 local function rowWith(side, has)
-    for _, b in ipairs(V._Frame().lists[side].rows) do
-        if b:IsShown() and b.line and has(b.line) then return b end
+    local list = V._Frame().lists[side]
+    for i, line in ipairs(list.lines) do
+        if has(line) then
+            local at = i - V.offset[side]
+            if at < 1 or at > V.ROWS then
+                V.offset[side] = i - 1
+                V.Paint()
+                at = i - V.offset[side]
+            end
+            return list.rows[at]
+        end
     end
 end
 FP._rowWith = rowWith
@@ -28,8 +39,9 @@ local function mine(o, fn)
     nav.sorter, nav.baseSorter = o.lines and "custom" or "distance", "distance"
     ns.db.plan = o.plan or {}
     asked = 0
+    PL._fresh()
     local function runOf(_, key) return ({ [RUN.key] = RUN, [EMPTY.key] = EMPTY })[key] end
-    local ok, err = pcall(with, PM, "done", {}, function()
+    local ok, err = pcall(with, PM, "done", {}, function() with(PL, "extra", {}, function() with(V, "allDungeons", nil, function()
         with(N, "Ticked", function() asked = asked + 1 end, function() with(N, "RequestCollect", function() asked = asked + 1 end, function() with(ns, "Print", function() end, function()
         with(D, "Run", runOf, function() with(D, "Available", function() return true end, function() with(D, "Runs", function() return { RUN, EMPTY } end, function()
         with(D, "AtLevel", function() return { RUN, EMPTY } end, function() with(ns.quests, "MarkDirty", function() end, function()
@@ -37,7 +49,7 @@ local function mine(o, fn)
         with(N, "zoneSummary", { { zone = 990002, name = "Hills", log = 3 } }, function() with(ns.focusMode, "Leads", function() return false end, function()
             fn(nav)
         end) end) end) end) end) end) end) end) end) end) end) end)
-    end)
+    end) end) end)
     nav.zonesOn, nav.kinds, nav.kindGroups, nav.dungeonRun, nav.focus, nav.sorter, nav.baseSorter = was.zonesOn, was.kinds, was.kindGroups, was.run, was.focus, was.sorter, was.base
     nav.zonesFirst, ns.db.plan, nav.focusLog, nav.dungeonGo, N.zonePick, nav.dungeonOnly = was.first, was.plan, was.log, was.go, was.pick, was.only
     N.selection, nav.selectedKey = was.sel, was.key
@@ -111,6 +123,15 @@ ns:Register("test", "flow plan: a quest added by name leaves when it's handed in
     mine({ plan = { quests = { [1] = "B first", [2] = "Done", [3] = "A third" } } }, function()
         local q = FP.Quests()
         t:ok(#q == 2 and q[1].id == 3 and q[1].words == "to pick up" and q[2].words == "in your log", "A to Z, one done isn't listed")
+        FP.Tidy()
+        t:ok(FP.Wants(1) and FP.Wants(3) and not FP.Wants(2), "and its tick goes: nothing is kept that the list doesn't show")
+        local done = false
+        with(ns.quests, "IsCompleted", function() return done end, function()
+            FP.SetQuest(3, false)
+            done = true
+            PM.Undo()
+            t:ok(not FP.Wants(3) and FP.Wants(1), "taken out, then handed in: Undo doesn't bring it back")
+        end)
     end)
     t:eq(FP.RunWords({ count = 1 }), "1 quest", "a run in words")
     t:eq(FP.RunWords({ finished = true, count = 0 }), "quests all done", "one that's done")
@@ -218,11 +239,19 @@ ns:Register("test", "click: Flow Plan: every tick on the left answers, changes y
             t:ok(row(function(l) return l.say and l.say:find("custom route", 1, true) end) ~= nil, "a custom route: it says what counts")
             click(function(l) return l.line == 1 end, "Its line")
             t:ok(#nav.focus == 0 and F.State() == nil, "out: your usual route")
-            f.lists.left:GetScript("OnMouseWheel")(f.lists.left, -1)
+            -- More zones than the window has rows: the wheel gets to the last one.
+            local many = {}
+            for i = 1, V.ROWS + 5 do many[990100 + i] = { n = 100 - i, hard = 0, hand = 0, names = {} } end
+            PL.extra = { started = many }
+            V.offset.left = 0
+            V.Paint()
+            local function seen(zone) for _, b in ipairs(f.lists.left.rows) do if b:IsShown() and b.line.zone == zone then return true end end return false end
+            t:ok(not seen(990002), "a long list: its end is out of view")
+            f.lists.left:GetScript("OnMouseWheel")(f.lists.left, -V.ROWS)
+            t:ok(seen(990002), "the wheel brings it")
             f.close:GetScript("OnClick")(f.close)
             t:ok(not f:IsShown(), "the X closes it")
         end) end) end) end)
-        V.allDungeons = nil
     end)
     if shown then V.Show() end
 end)

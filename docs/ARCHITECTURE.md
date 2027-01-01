@@ -789,7 +789,7 @@ too; a flight's own step is left out. An urgent step (`goal.urgentYards`) goes b
 
 `Modules/Nav/FlowPlan.lua` (`ns.flowPlan`, 26.53.132) is the left side: ticks that are the route's own, never a second set. `FP.SetKind`, `FP.SetZone`, `FP.SetRun`, `FP.ToggleFocus` and, with a custom
 route on, `FP.RemoveLine` and `FP.ClearLines` call what the Flow menu calls (`N:SetKind`, `N.SetZoneOn`, `D:Prepare`, Focus.lua) and note how to undo it. `FP.Leads` says what decides the route in place of some of them.
-One thing is kept here: the quests added by name (`ns.db.plan.quests`, per character). `FP.Wants(id)` has them picked up (QuestData.lua, Goals.lua); their steps count as picked (`N.PickedIn`), and `FP.Keep`, in
+One thing is kept here: the quests added by name (`ns.db.plan.quests`, per character), until they're handed in (`FP.Tidy`, after a login, takes out one handed in unseen). `FP.Wants(id)` has them picked up (QuestData.lua, Goals.lua); their steps count as picked (`N.PickedIn`), and `FP.Keep`, in
 `N:Collect`, keeps them on a custom route's or a mode's route, but not under a mode that's `whole`. `FP.CarryOver` reads a plan saved before 26.53.132, once: one that ran becomes ticks and an `own` order, any other is kept in
 `ns.db.plan.old` and offered (`FP.Offer`, `FP.TakeOffer`). `FP.KeptCost` is Flow's travel cost, each pair of places asked once.
 `PL.Started` (pure, PlanList.lua, 26.53.141) counts your started quests by zone from Flow Quest Log's rows (`tough`: no step of it can be done yet, for its level or elites); the zones on the left and the foot say it.

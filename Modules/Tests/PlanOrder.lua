@@ -49,19 +49,23 @@ ns:Register("test", "plan find: a quest you have, one done, one you can take and
     t:ok(ok, tostring(err))
 end)
 
+-- (26.53.146: the numbers are nobody's, and whether the quest is done is the test's own. It was quest 900, a real one: the test
+-- failed for whoever had done it.)
 ns:Register("test", "click: Flow Plan: the search box finds, a tick adds, and the list comes back", function(t)
     local shown = V._Frame() and V._Frame():IsShown()
+    local QUEST, ZONE, done = 900001, 990001, false
     PL._with(PL._case.route(), function()
         with(F, "Runs", function() return { { key = "a:", name = "Test Keep", words = "2 quests", n = 2 }, { name = "Test Tower", no = "not at your level" } } end, function()
-        with(F, "Zones", function() return { { zone = 1417, name = "Testing Fields", words = "2 steps" } } end, function()
-        with(F, "Quests", function() return { { id = 900, name = "A test", words = "to pick up" } }, 4 end, function()
+        with(F, "Zones", function() return { { zone = ZONE, name = "Testing Fields", words = "2 steps" } } end, function()
+        with(F, "Quests", function() return { { id = QUEST, name = "A test", words = "to pick up" } }, 4 end, function()
         with(ns.quests, "MarkDirty", function() end, function() with(ns.nav, "Ticked", function() end, function()
+        with(ns.quests, "InLog", function() return false end, function() with(ns.quests, "IsCompleted", function() return done end, function()
             local ran, zoned
             local f = V.Show()
             f.find:SetText("test")
             f.find.flowOpts.onChange(f.find, "test", true)
             local function row(has) return FP._rowWith("left", has) end
-            local run, zone, quest = row(function(l) return l.run == "a:" end), row(function(l) return l.zone == 1417 end), row(function(l) return l.quest == 900 end)
+            local run, zone, quest = row(function(l) return l.run == "a:" end), row(function(l) return l.zone == ZONE end), row(function(l) return l.quest == QUEST end)
             t:ok(run and zone and quest, "a dungeon, a zone and a quest")
             t:ok(row(function(l) return l.say and l.say:find("not at your level", 1, true) end) ~= nil, "one you can't do says why")
             t:ok(row(function(l) return l.say and l.say:find("4 more fit", 1, true) end) ~= nil, "and how many more there are")
@@ -70,13 +74,17 @@ ns:Register("test", "click: Flow Plan: the search box finds, a tick adds, and th
                     if b then local okC, e = pcall(b:GetScript("OnClick"), b, "LeftButton"); t:ok(okC, "a click answers: " .. tostring(e)) end
                 end
             end) end)
-            t:ok(ran == "a:" and zoned == 1417 and FP.Wants(900), "all three are ticked")
-            t:ok(row(function(l) return l.only == 900 end) ~= nil, "and the quest can be the only one")
+            t:ok(ran == "a:" and zoned == ZONE and FP.Wants(QUEST), "all three are ticked")
+            t:ok(row(function(l) return l.only == QUEST end) ~= nil, "and the quest can be the only one")
             local back = row(function(l) return l.link and not l.only end)
             if back then back:GetScript("OnClick")(back, "LeftButton") end
             t:ok(V.typed == nil and row(function(l) return l.kindOf == "quests" end) ~= nil, "the whole list again")
-            t:ok(row(function(l) return l.quest == 900 end) ~= nil, "with the quest you added")
+            t:ok(row(function(l) return l.quest == QUEST end) ~= nil, "with the quest you added")
+            done = true
+            V.Paint()
+            t:eq(row(function(l) return l.quest == QUEST end), nil, "handed in: not listed any more")
             f:Hide()
+        end) end)
         end) end) end) end) end)
         PM.Forget()
     end)
