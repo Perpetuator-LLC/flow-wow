@@ -25,7 +25,7 @@ X.LINES = 3                                 -- how many stand under each other b
 -- and what you want of it (level X.MINE, normal, nothing); unit: whose picture stands in for your target's; always: it casts whether the
 -- others do or not; notch: where a finishing blow starts; own: what it always has, whatever you chose; who: a friend (PlateSlim.lua, S.Who).
 -- feels: its reaction to you (nil: hostile); other: a player of the other side; pvp: flagged.
--- by: beside that sample, the nth to its right; left: so much further left.
+-- by: beside that sample, the nth to its right (down: and so many lines under it); left: so much further left.
 -- The first column's, top to bottom, then the second's.
 X.ROWS = {
     { mode = "hold", back = 0.80, vals = { 20, 12 }, hp = { 2010, 2010 }, mark = 8, todo = { kind = "kill", label = "3/10" }, now = "route", says = "Yours, well ahead. With a raid mark, the (o) and a quest's count." },
@@ -36,12 +36,15 @@ X.ROWS = {
       own = { picture = function() return X.Pictured() end }, says = "Your target, an elite, safe to hit. (o): it's for your step. Green points: a finisher is ready. Thin line: a finishing blow works from there." },
     { mode = "pull", back = 0.55, vals = { 94 }, level = 42, class = "elite", hp = { 4100, 6100 }, says = "About to turn on you: stop." },
     { mode = "onyou", back = 0.55, vals = { 60 }, hp = { 95, 1880 }, says = "It's on you. Blue fills the red: the tank has it back." },
-    { who = "friend", name = "Your side", role = "PRIEST", feels = 5, vals = {}, hp = { 1180, 2010 }, heal = 420, left = 50 },
+    { who = "friend", name = "Your side", role = "PRIEST", feels = 5, vals = {}, hp = { 1180, 2010 }, heal = 420, left = 66 },
     { name = "A neutral one", feels = 4, vals = {}, hp = { 1610, 2010 }, by = 4, nth = 1 },
     { who = "foe", name = "Other, flagged", role = "ROGUE", feels = 2, other = true, pvp = true, vals = {}, hp = { 1490, 1900 }, by = 8, nth = 1 },
     { who = "friend", name = "Other, not", role = "MAGE", feels = 2, other = true, vals = {}, hp = { 1500, 1500 }, by = 8, nth = 2 },
+    { who = "friend", name = "Target, your side", role = "DRUID", feels = 5, target = true, unit = "player", level = 42, vals = {}, hp = { 1180, 2010 }, by = 8, nth = 0, down = 1, own = { picture = function() return X.Pictured() end } },
+    { who = "foe", name = "Target, other side", role = "WARRIOR", feels = 2, other = true, pvp = true, target = true, unit = "player", level = 41, vals = {}, hp = { 1490, 1900 }, mark = 7, by = 8, nth = 1.35, down = 1,
+      own = { picture = function() return X.Pictured() end } },
 }
-X.BY = ns.plateApart.SIDE * 2 + 20          -- between two side by side: what real ones keep, and a level or a crest at the left
+X.BY = ns.plateApart.SIDE * 2 + 28          -- between two side by side: what real ones keep, and a level or a crest at the left
 X.HEADS = { [1] = "Tanking", [4] = "Side by side: one casts, one is neutral", [5] = "Not tanking", [8] = "Players: your side, the other flagged for PvP, and not" }   -- (over which sample)
 -- The sample with your target's picture has one before you chose any, too.
 function X.Pictured()
@@ -126,8 +129,8 @@ end
 -- What of the numbers you ticked there's no room for, on your target's sample or only on the others'.
 function X.Less()
     local others
-    for _, p in ipairs(X.page.plates) do
-        if p.less and p.target then return "Too narrow here for " .. p.less .. "." end
+    for i, p in ipairs(X.page.plates) do
+        if p.less and p.target and not X.ROWS[i].who then return "Too narrow here for " .. p.less .. "." end
         others = others or p.less
     end
     return others and "Too narrow on the others for " .. others .. "." or nil
@@ -204,7 +207,7 @@ function X.At(i)
     local by = X.ROWS[i].by
     if by then
         local x, y = X.At(by)
-        return x + X.ROWS[i].nth * (X.Wide() + X.BY), y, nil
+        return x + X.ROWS[i].nth * (X.Wide() + X.BY), y + (X.ROWS[i].down or 0) * X.ROW, nil
     end
     local col, line = math.floor((i - 1) / (X.LINES + 1)), (i - 1) % (X.LINES + 1)
     local x, y = 14 + col * X.COL, X.Top() + X.HEAD + line * X.ROW + (line == X.LINES and 20 or 0)
@@ -225,7 +228,7 @@ local function plate(f, i)
     local x, y = X.At(i)
     local p = S.New(f)
     p.index, p.always, p.own = i, row.always or false, row.own or false
-    if row.who then S.Who(p, row.who) end
+    if row.who then S.Who(p, row.who); p.own = row.own or false end
     S.Place(p)
     S.Wide(p, X.Wide())
     p:SetPoint("TOPLEFT", f, "TOPLEFT", x + X.ROOM, -y)

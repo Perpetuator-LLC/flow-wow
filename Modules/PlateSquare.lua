@@ -144,20 +144,50 @@ function Q.Fit(w, h, box)
 end
 
 Q.LEVEL_W, Q.LEVEL_H, Q.MARK, Q.DO, Q.APART = 13, 10, 15, 11, 2      -- at a plate Q.USUAL high (4, 3, 2)
-Q.OUT = 3                                          -- how far a picture's signs stand out of it, on each side
+Q.OUT = 3                                          -- how far a unit frame's signs may stand out of its picture over the bars
 Q.USUAL = 22
 -- A picture's signs, the level's bubble too: one size, a share of the picture's, between these. So three in a row just fill a side of it.
 Q.BOX, Q.BOX_LEAST, Q.BOX_MOST, Q.BOX_LETTERS = 0.40, 11, 18, 0.75
 function Q.Box(side, k) return Q.Whole(math.max(Q.BOX_LEAST, math.min(Q.BOX_MOST, Q.BOX * side)), k) end
+-- (26.53.268) HOW MUCH OF A SIGN COVERS THE PICTURE: this share of it, at every corner and every size; the rest hangs outside ("a little more, off of the profile image"). The one
+-- number to change for more or less.
+Q.COVER = 0.30
+-- A nameplate's raid mark is larger than the other signs, at most as large as the game's own there (22): what the game shows from afar doesn't shrink when you walk up.
+Q.MARK_MORE, Q.MARK_MOST = 1.35, 22
+-- Pure: what share of a round sign (its radius r) lies on a round picture (R), their middles d apart.
+function Q.Share(d, R, r)
+    if d >= R + r then return 0 elseif d <= R - r then return 1 end
+    local a, b = math.acos((d * d + r * r - R * R) / (2 * d * r)), math.acos((d * d + R * R - r * r) / (2 * d * R))
+    return (r * r * (a - math.sin(2 * a) / 2) + R * R * (b - math.sin(2 * b) / 2)) / (math.pi * r * r)
+end
+-- Pure: where a sign stands for that share. -> how far right (and up) of the picture's middle at a corner, and how far out between two corners
+function Q.Away(side, size, square)
+    local R, r = side / 2, size / 2
+    local corner, middle
+    if square then corner, middle = R - size * (math.sqrt(Q.COVER) - 0.5), R - size * (Q.COVER - 0.5)
+    else
+        local near, far = math.max(0, R - r), R + r
+        for _ = 1, 16 do
+            local d = (near + far) / 2
+            if Q.Share(d, R, r) > Q.COVER then near = d else far = d end
+        end
+        corner, middle = near / math.sqrt(2), near
+    end
+    -- (One between two corners is clear of both.)
+    return corner, math.max(middle, size > corner and corner + math.sqrt(size * size - corner * corner) or 0)
+end
 -- Where each stands round a picture: right and up are 1. Then the places between, in the order they're taken.
 Q.CORNERS = { now = { 1, 1 }, mark = { -1, 1 }, side = { -1, -1 }, level = { 1, -1 } }
 Q.MIDDLES = { { -1, 0 }, { 0, 1 }, { 0, -1 }, { 1, 0 } }
 -- Pure, for nameplates and unit frames. what: one of Q.CORNERS' keys, or the number of a middle; side: the picture's size; size: the sign's; mirror: the
--- picture stands at the right of the bars; past: how far a dragon reaches past it (its head is where the mark is). -> x, y from the picture's middle
-function Q.Spot(what, side, size, mirror, past)
+-- picture stands at the right of the bars; past: how far a dragon reaches past it (its head is where the mark is); square: the picture is; most: how far it may
+-- stand out at the side of the bars (nil: as far as it likes). -> x, y from the picture's middle
+function Q.Spot(what, side, size, mirror, past, square, most)
     local c = Q.CORNERS[what] or Q.MIDDLES[what]
-    local far = side / 2 + Q.OUT - size / 2
+    local corner, middle = Q.Away(side, size, square)
+    local far = Q.CORNERS[what] and corner or middle
     local x = c[1] * far
+    if most and x > 0 then x = math.min(x, side / 2 + most - size / 2) end
     if what == "mark" and (past or 0) > 0 then x = -(side / 2 + past + size / 2 - 1) end
     return mirror and -x or x, c[2] * far
 end
@@ -165,7 +195,7 @@ end
 -- far its dragon reaches past it), crowned (it's in a dragon), square (the picture is), small (its sign is a crest: a player's side), clear (how far past the bars somebody else's icon reaches at the left: Flow's own stand beyond it), at ({ x, y, mirror }: the picture stands there, a unit frame's), k (pixels in a unit: then picture and bubble stand on whole ones), line (the middle of the row at the right; nil: its top is the plate's) }; high: the plate, from
 -- the top of the name to the foot of the last bar; named: the level stands in the name; low: one row under the plate.
 -- -> out: [what] = { x, y (the middle, from the foot of the bars at the plate's side: todo and count at its right side, the
--- rest at its left; low: from the row's left end), size } or false; out.bubble: how large the level's is, or false; out.unit: one of
+-- rest at its left; low: from the row's left end), size } or false; out.out: how far the signs stand over and under the picture; out.bubble: how large the level's is, or false; out.unit: one of
 -- Q.USUAL's units; out.room: what's always kept at the left; out.wide, out.far: how far it reaches at the left and the right
 local function put(out, what, x, y, size)
     local p = out["_" .. what] or {}
@@ -182,11 +212,23 @@ function Q.Plan(has, high, named, low, out)
     out.picture, out.bubble, out.far = false, false, 0
     local count = has.todo and has.count and has.count > 0 and has.count or 0
     local side, over, k = has.picture or nil, has.over or 0, has.k or nil
+    local ring = math.max(over, Q.OUT)                 -- (how far a dragon reaches)
+    -- (big: its raid mark is larger than the rest.)
+    local function larger(size) return has.big and Q.Whole(math.max(size, math.min(Q.MARK_MOST, Q.MARK_MORE * size)), k) or size end
+    -- How far its signs stand out of the picture.
+    local past = 0
+    if side then
+        local size = Q.Box(side, k)
+        past = math.max(0, Q.Away(side, size, has.square) + size / 2 - side / 2)
+        out.out = past
+        if has.mark then size = larger(size); out.out = math.max(past, Q.Away(side, size, has.square) + size / 2 - side / 2) end
+    else out.out = 0 end
     -- A picture with its middle there, and its signs round it.
     local function picture(px, py, mirror)
         local size = Q.Box(side, k)
         local function round(what, corner, letters)
-            local x, y = Q.Spot(corner, side, size, mirror, has.crowned and math.max(over, Q.OUT))
+            local size = what == "mark" and larger(size) or size
+            local x, y = Q.Spot(corner, side, size, mirror, has.crowned and ring, has.square, has.at and Q.OUT or nil)
             if what == "level" then x, y = Q.Whole(px + x - size / 2, k) + size / 2 - px, Q.Whole(py + y - size / 2, k) + size / 2 - py end
             put(out, what, px + x, py + y, letters or size)
         end
@@ -203,14 +245,17 @@ function Q.Plan(has, high, named, low, out)
     if low then
         local x = 0
         if side then
-            over = math.max(over, has.sign and Q.OUT or 0)
+            -- (Nothing left of the row's beginning: a larger mark, one clear of a dragon's head, an elite's sign between the corners.)
+            if has.mark then over = has.crowned and ring + larger(Q.Box(side, k)) - 1 or math.max(over, out.out) end
+            if has.sign and not has.small then over = math.max(over, select(2, Q.Away(side, Q.Box(side, k), has.square)) + Q.Box(side, k) / 2 - side / 2) end
+            over = math.max(over, past)
             local px = Q.Whole(over, k) + side / 2
             picture(px, Q.Whole((Q.DO - side) / 2 - side / 2, k) + side / 2)        -- (its top in line with the row's, the rest under it)
-            x = px + side / 2 + Q.OUT + gap
+            x = px + side / 2 + past + gap
         else
             if not named then x = row(x, "level", lh, lw) end
             if has.sign then x = row(x, "sign", lw) end
-            if has.mark then x = row(x, "mark", lw) end
+            if has.mark then x = row(x, "mark", larger(lw)) end
             if has.now then x = row(x, "now", lw) end
         end
         if has.todo then x = row(x, "todo", Q.DO * u) end
@@ -223,8 +268,8 @@ function Q.Plan(has, high, named, low, out)
     if side then
         local a = has.at
         if a then picture(a.x, a.y, a.mirror)
-        else picture(Q.Whole(-(Q.OUT + side), k) + side / 2, side / 2) end
-        x = Q.OUT + side + math.max(over, Q.OUT)
+        else picture(Q.Whole(-(past + side) - 0.49 / (k or 1e9), k) + side / 2, side / 2) end
+        x = past + side + math.max(over, past)
     else
         if not named then put(out, "level", -lw / 2, 0.45 * lh, lh) end
         -- Two by two: what's next to the bars, and what's left of that. One row where there's the height of a name only.
@@ -237,7 +282,12 @@ function Q.Plan(has, high, named, low, out)
             local at = (named and not (flat and has.now)) and near or next
             put(out, "sign", at, flat and up or size / 2 - 1, size)
         end
-        if has.mark then put(out, "mark", flat and has.sign and out.sign.x - size - gap or next, up, size) end
+        if has.mark then
+            -- (A larger one grows outwards.)
+            local m = larger(size)
+            local more = (m - size) / 2
+            put(out, "mark", (flat and has.sign and out.sign.x - size - gap or next) - more, flat and up or up + more, m)
+        end
     end
     for _, what in ipairs({ "now", "sign", "mark" }) do
         local p = out[what]
@@ -372,14 +422,19 @@ function Q.New(parent)
     q.right:SetSize(1, 1)
     q.right:SetPoint("CENTER", q, "CENTER")
     q.sign = { pic = texture(q.top, "ARTWORK", 2), word = words(q.top) }
-    q.mark = texture(q.top, "ARTWORK", 0)           -- (over a picture too)
-    q.cell = texture(q.top, "ARTWORK", 0)           -- (a mark whose number is hidden is cut out of the sheet, and that picture stays cut)
+    q.marked = CreateFrame("Frame", nil, q.top)     -- (a frame of its own, for Q.Solid)
+    q.marked:SetAllPoints(q.top)
+    q.mark = texture(q.marked, "ARTWORK", 0)        -- (over a picture too)
+    q.cell = texture(q.marked, "ARTWORK", 0)           -- (a mark whose number is hidden is cut out of the sheet, and that picture stays cut)
     q.todo, q.count = texture(q.right, "ARTWORK", 2), words(q.right)
     q.now = {}                                      -- (the (o))
     q.high, q.look, q.low, q.plan, q.has = Q.USUAL, "plain", false, {}, {}
     q.room, q.wide, q.far, q.line = Q.LEVEL_W, Q.LEVEL_W, 0, false
     return q
 end
+-- (26.53.268) The raid mark as strong as ever while what it stands on is faded: "if I don't have them selected, so it's faded, the raid icon should stay solid". It's
+-- hidden with the rest all the same.
+function Q.Solid(q, on) if q.marked.SetIgnoreParentAlpha then q.marked:SetIgnoreParentAlpha(on and true or false) end end
 Q.AT_RIGHT = { todo = true, count = true }
 local function at(q, region, p)
     region:ClearAllPoints()
@@ -501,7 +556,7 @@ end
 -- s: { level, mine (your level), class, friend (not one you fight), range (nil: asked), mark (1 to 8, may be hidden; nil:
 -- none), todo ({ kind, label, icon }: what to do with it, or nil), now ("route" or "follow": for your step; "next": one of the steps after it, smaller and fainter), framed (its picture's
 -- frame says its kind), picture (how large its picture is, nil: none shows; whoever draws it puts it at q.plan.picture), over (how
--- far that frame reaches past it), at ({ x, y, mirror }: a picture that stands elsewhere), k (how many pixels a unit is; nil: 1), square (it's a square one), clear (as Q.Plan has it), edge (that ring or line, p.edge: it takes the level's colour) }.
+-- far that frame reaches past it), at ({ x, y, mirror }: a picture that stands elsewhere), k (how many pixels a unit is; nil: 1), square (it's a square one), big (its raid mark is larger than the rest: a nameplate's), clear (as Q.Plan has it), edge (that ring or line, p.edge: it takes the level's colour) }.
 -- -> false when the mark can't be drawn by Flow.
 function Q.Put(q, s)
     local hidden = Q.Hidden(s.mark)
@@ -511,7 +566,7 @@ function Q.Put(q, s)
     if s.edge then s.edge:SetVertexColor(Q.Color(tone)) end         -- (also when nothing else changed: the picture may be new)
     local todo, named = s.todo, q.look == "name"
     local sig = table.concat({ text, key or "-", tone, tostring(index), todo and todo.kind or "-", todo and todo.label or "-", todo and tostring(todo.icon) or "-",
-        s.now or "-", s.k or "-", q.high, q.look, q.low and "low" or "-", q.line or "-", s.picture or "-", s.picture and s.over or "-", s.framed and "framed" or "-", s.square and "square" or "-", s.clear or "-", s.at and s.at.x or "-", s.at and s.at.y or "-" }, "|")
+        s.now or "-", s.k or "-", q.high, q.look, q.low and "low" or "-", q.line or "-", s.picture or "-", s.picture and s.over or "-", s.framed and "framed" or "-", s.square and "square" or "-", s.big and "big" or "-", s.clear or "-", s.at and s.at.x or "-", s.at and s.at.y or "-" }, "|")
     if not hidden and q.sig == sig then return true end
     q.sig = not hidden and sig or nil
     q.text, q.tone, q.class, q.key, q.index = text, tone, s.class, key, index
@@ -523,6 +578,7 @@ function Q.Put(q, s)
     has.sign, has.mark, has.todo, has.now = key ~= nil, hidden or index ~= nil, todo and true or false, s.now and true or false
     has.count = label ~= "" and Q.Wide(label, letters) or 0
     has.picture, has.over, has.line, has.crowned, has.square, has.k = s.picture or nil, s.over, q.line or nil, s.framed and true or false, s.square or false, s.k
+    has.big = s.big or nil
     has.small, has.clear, has.at = key and Q.PICTURES[key].small or false, s.clear, s.at or nil
     Q.Plan(has, q.high, named, q.low, P)
     q.room, q.wide, q.far = P.room, P.wide, P.far

@@ -378,6 +378,7 @@ function S.New(parent, up, opts)
     f:SetSize(S.WIDTH, 3)
     f.black = BP.Black(f)
     f.square = Q.New(f)
+    if not opts.power then Q.Solid(f.square, true) end               -- (a nameplate's raid mark never fades with it)
     f.over = CreateFrame("Frame", nil, f)                             -- the words: over the bars, which are frames too
     f.over:SetAllPoints(f)
     f.over:SetFrameLevel(f:GetFrameLevel() + 12)
@@ -637,7 +638,7 @@ local function signs(f)
     end
     local shows = p and p.shows
     s.framed, s.todo, s.now = shows and f.framed or nil, f.todo, f.now
-    s.k = f.k
+    s.k, s.big = f.k, true
     s.picture, s.over, s.edge, s.square = shows and p.side or nil, shows and p.over or nil, p and p.edge or nil, shows and p.square or nil
     local drew = Q.Put(f.square, s)
     local reach, past = f.reach, f.past

@@ -183,7 +183,7 @@ local function room(rec, click)
     local pic = not click and f.target and f.picture and f.picture.shows
     -- (26.53.253) All that stands there now, not only what's always kept: side by side one's signs lay on the other's. So it changes when a sign
     -- comes or goes (f.spread), which is seldom.
-    o.left, o.over = click and f.room or f.reach, pic and ns.plateSquare.OUT or nil
+    o.left, o.over = click and f.room or f.reach, pic and f.square.plan.out or nil
     o.right = click and 0 or f.past
     o.threat, o.points = not f.ally and ns.plateThreat.On(), f.target and ns.plateCombo.On()
     return AP.Room(f.lay, o)

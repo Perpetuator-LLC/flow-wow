@@ -386,9 +386,20 @@ ns:Register("test", "signs: eight places round a picture, none on another, the s
             t:ok(x == -a[2] and y == a[3], side .. ": " .. a[1] .. ", with the picture at the right of the bars: mirrored")
         end
         local x, y = Q.Spot("now", side, size)
-        t:ok(x > 0 and y > 0 and x + size / 2 <= side / 2 + Q.OUT + 0.01, side .. ": the (o) at the upper corner next to the bars")
+        t:ok(x > 0 and y > 0, side .. ": the (o) at the upper corner next to the bars")
+        -- How much of it lies on the picture: the same share at every corner and size (26.53.268).
+        for _, more in ipairs({ 1, Q.MARK_MORE }) do
+            local s = size * more
+            local cx, cy = Q.Spot("level", side, s)
+            t:near(Q.Share(math.sqrt(cx * cx + cy * cy), side / 2, s / 2), Q.COVER, 0.005, side .. ": its share on a round picture")
+            cx = Q.Spot("level", side, s, false, nil, true)
+            t:near(((side / 2 - cx + s / 2) / s) ^ 2, Q.COVER, 0.005, side .. ": on a square one")
+        end
+        t:ok(select(1, Q.Spot("now", side, size, false, nil, true, Q.OUT)) + size / 2 <= side / 2 + Q.OUT + 0.01, side .. ": on a unit frame not over the bars")
+        t:eq(select(2, Q.Spot("now", side, size, false, nil, true, Q.OUT)), select(2, Q.Spot("now", side, size, false, nil, true)), "but as far up")
         t:ok(select(1, Q.Spot("mark", side, size, false, 8)) + size / 2 <= -side / 2 - 6, side .. ": in a dragon the mark is clear of its head")
     end
+    t:ok(Q.Share(30, 15, 6) == 0 and Q.Share(5, 15, 6) == 1 and Q.Share(15, 15, 0.01) > 0.49 and Q.Share(15, 15, 0.01) < 0.51, "the share: none, all, half")
     t:ok(Q.MIDDLES[1][1] == -1 and Q.MIDDLES[2][2] == 1 and Q.MIDDLES[3][2] == -1 and Q.MIDDLES[4][1] == 1, "left, top, bottom, right")
 end)
 
@@ -413,7 +424,7 @@ ns:Register("test", "nameplates: a picture has the level in a bubble on its corn
         local pic, lv, b = P.picture, P.level, P.bubble
         t:ok(pic.x + high / 2 <= 0 and math.abs(pic.y - high / 2) < 0.01, high .. ": beside the bars, as high as the plate")
         t:ok(b and b > lv.size and lv.x > pic.x and lv.y < pic.y, high .. ": the level at its lower right corner, in a bubble")
-        t:ok(lv.x + b / 2 <= 0.01 and lv.y - b / 2 >= -Q.OUT - 0.01 and b < 0.75 * high, high .. ": the bubble not on the bars, and most of the picture is seen")
+        t:ok(lv.x + b / 2 <= 0.01 and lv.y - b / 2 >= -P.out - 0.01 and b < 0.75 * high, high .. ": the bubble not on the bars, and most of the picture is seen")
         t:ok(P.now.x > pic.x and P.now.y > pic.y and P.mark.x < pic.x and P.mark.y == P.now.y and P.now.size == b and P.mark.size == b, high .. ": the (o) at the upper right, the raid mark at the upper left, both there, as large as the bubble")
         t:near(P.wide, -(P.mark.x - P.mark.size / 2), 0.01, high .. ": all of it counted")
         local right = plan({ todo = true, count = 20 }, high)
@@ -429,7 +440,12 @@ ns:Register("test", "nameplates: a picture has the level in a bubble on its corn
         end
         t:ok(P.room == bare.room, high .. ": the room kept is the same with it")
         local U = plan({ picture = high, square = true, sign = true, now = true, mark = true, todo = true }, high)
-        t:ok(U.picture.x == pic.x and U.picture.y == pic.y and U.level.x == lv.x and U.level.y == lv.y, high .. ", a square one: in the same place, its level too")
+        t:ok(U.picture.x <= pic.x and U.level.x + U.bubble / 2 <= 0.01 and U.level.y < lv.y and U.now.x + U.now.size / 2 <= 0.01, high .. ", a square one: its signs further out, and so the picture, for they never lie on the bars")
+        local B = plan({ picture = high, big = true, mark = true, now = true }, high)
+        t:ok(B.mark.size > B.now.size and B.mark.size <= Q.MARK_MOST and B.now.x == plan({ picture = high, now = true }, high).now.x and B.picture.x == pic.x, high .. ": a larger raid mark moves nothing else")
+        t:near(B.wide, B.mark.size / 2 - B.mark.x, 0.01, high .. ": and is counted")
+        local BL = plan({ picture = high, big = true, mark = true, over = 5, crowned = true }, high, false, true)
+        t:ok(BL.mark.x - BL.mark.size / 2 >= -0.01, high .. ": under the plate not left of the row's beginning, past a dragon too")
         t:ok(U.sign.x < U.picture.x and math.abs(U.sign.y - U.picture.y) < 0.01, high .. ": an elite's sign in the middle of its left side")
         t:ok(-(U.sign.x - U.sign.size / 2) <= U.wide + 0.01, high .. ": counted too")
         local UL = plan({ picture = high, square = true, sign = true, mark = true }, high, false, true)
@@ -921,13 +937,14 @@ ns:Register("test", "nameplates: on your target's picture the (o) and the raid m
                 S.Target(f, true)
                 t:ok(q.now.ring:IsShown() and q.plan.now.x > q.plan.picture.x and q.plan.now.y > q.plan.picture.y, class .. ", targeted: the (o) at its picture's upper right")
                 t:eq(rest(), was, class .. ": nothing else moved")
+                local side = f.picture:GetWidth()
                 local still = spot(q.now.ring) .. spot(f.picture) .. f.picture:GetWidth()
                 db.picture = "moving"; S.Picture(f)
-                t:ok(f.picture.shows == "moving" and spot(q.now.ring) .. spot(f.picture) .. f.picture:GetWidth() == still and rest() == was, class .. ": Moving, all as with Still")
+                t:ok(f.picture.shows == "moving" and f.picture:GetWidth() .. rest() == side .. was, class .. ": Moving, as large, and the bars and words as with Still")
                 db.picture = "still"; S.Picture(f)
                 put(8)
                 t:ok(q.mark:IsShown() and q.now.ring:IsShown() and spot(q.now.ring) .. spot(f.picture) .. f.picture:GetWidth() == still and rest() == was, class .. ", a raid mark comes: at the other corner, and the (o) stays")
-                t:ok(q.plan.mark.x < q.plan.picture.x and q.plan.mark.y == q.plan.now.y, class .. ": the upper left")
+                t:ok(q.plan.mark.x < q.plan.picture.x and q.plan.mark.y > q.plan.picture.y and q.plan.mark.size > q.plan.now.size, class .. ": the upper left, larger than the rest")
                 put(HID)
                 t:ok(q.cell:IsShown() and not q.mark:IsShown() and q.now.ring:IsShown(), class .. ": one whose number is hidden too")
                 put(); S.Marks(f, { kind = "item", label = "2/6" }, nil)
@@ -1098,7 +1115,7 @@ ns:Register("test", "nameplates: the samples: threat fine, close and lost, your 
     local cast
     samples(t, function(f)
         local X = ns.plateThreat.sample
-        t:eq(#f.plates, 11, "no more than eleven")
+        t:eq(#f.plates, 13, "no more than thirteen")
         local modes = {}
         for i, p in ipairs(f.plates) do
             local row = X.ROWS[i]
@@ -1110,11 +1127,14 @@ ns:Register("test", "nameplates: the samples: threat fine, close and lost, your 
         local function at(i) return (X.At(i)) end
         for i, before in pairs({ [9] = 4, [10] = 8, [11] = 10 }) do
             local gap = at(i) - at(before) - f.plates[before].wide
-            t:ok(gap > f.plates[i].square.room and gap < 26 and select(2, X.At(i)) == select(2, X.At(4)) and not S.Casting(f.plates[i]), "close beside the one before, and its level clear of it: sample " .. i)
+            t:ok(gap > f.plates[i].square.room and gap < 34 and select(2, X.At(i)) == select(2, X.At(4)) and not S.Casting(f.plates[i]), "close beside the one before, and its level clear of it: sample " .. i)
         end
         t:ok(at(9) + f.plates[9].wide < at(8) - S.Side(f.plates[8]) and at(11) + X.ROOM + f.plates[11].wide < X.W, "clear of the players and their crests, and inside the window")
-        t:ok(select(2, X.At(11)) + 20 < f:GetHeight() - f.note:GetStringHeight() - 14, "and over the line of words at the foot")
-        t:ok(modes.hold == 2 and modes.lost == 1 and modes.pull == 2 and modes.onyou == 1 and modes.friend == 2 and modes.foe == 1, "tanking and not: fine, close, lost; and players")
+        t:ok(select(2, X.At(12)) > select(2, X.At(11)) and at(13) + X.ROOM - S.Side(f.plates[13]) > at(12) + X.ROOM + f.plates[12].wide and at(13) + X.ROOM + f.plates[13].wide < X.W,
+            "two players as your target under them, each picture clear of the other, and inside the window")
+        t:ok(f.plates[12].picture.shows == "still" and f.plates[13].picture.shows == "still" and f.plates[13].square.index == 7, "both with a picture, one with a raid mark")
+        t:ok(select(2, X.At(13)) + 20 < f:GetHeight() - f.note:GetStringHeight() - 14, "and over the line of words at the foot")
+        t:ok(modes.hold == 2 and modes.lost == 1 and modes.pull == 2 and modes.onyou == 1 and modes.friend == 3 and modes.foe == 2, "tanking and not: fine, close, lost; and players")
         local function named(i) local r, g, b = f.plates[i].name:GetTextColor(); return r > b + 0.2 and g > b + 0.2 and "yellow" or r > g + 0.2 and "red" or b > r + 0.2 and "blue" or "another" end
         t:ok(named(1) == "red" and named(9) == "yellow" and named(8) == "blue" and named(10) == "red" and named(11) == "blue", "each name says whose side: an enemy, a neutral one, your side, the other flagged, and not")
         local target = yours(f)
@@ -1126,6 +1146,26 @@ ns:Register("test", "nameplates: the samples: threat fine, close and lost, your 
         t:ok(not S.Casting(target), "nobody else does")
     end)
     t:ok(not S.Casting(cast), "closed: nothing goes on running")
+end)
+
+ns:Register("test", "nameplates: a raid mark stays as strong as ever on one that's faded, and it's larger than the other signs (26.53.268)", function(t)
+    kept(function()
+        local f = S.New(UIParent)
+        local q = f.square
+        S.Square(f, { level = 42, mine = 40, range = 8, class = "normal", mark = 8 }); S.Marks(f, nil, "route")
+        f:SetAlpha(0.4)
+        t:near(q.marked:GetEffectiveAlpha(), UIParent:GetEffectiveAlpha() > 0 and 1 or 0, 0.01, "the mark")
+        t:near(q.top:GetEffectiveAlpha(), 0.4 * UIParent:GetEffectiveAlpha(), 0.01, "the rest of it fades as ever")
+        t:ok(q.mark:GetParent() == q.marked and q.cell:GetParent() == q.marked, "one whose number is hidden too")
+        t:ok(q.mark:GetWidth() > q.now.ring:GetWidth(), "larger than the rest")
+        f:Hide()
+        t:ok(not q.mark:IsVisible(), "gone with the nameplate")
+        S.all[f] = nil
+        local u = S.New(UIParent, 1, { power = true })
+        t:ok(not u.square.marked:IsIgnoringParentAlpha(), "a unit frame's fades with it")
+        S.all[u] = nil
+        u:Hide()
+    end)
 end)
 
 ns:Register("test", "click: Level and Gap show on every sample at once (26.53.153)", function(t)

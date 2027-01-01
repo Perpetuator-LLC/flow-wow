@@ -1,5 +1,13 @@
 # Changelog
 
+## 26.53.268
+
+Not checked in game yet:
+
+- **Nameplates: the signs round a picture stand further out.** Under a third of each (30%) lies over the picture, the same at all four corners and at every size. They never lie on the bars: the picture moves left for them. On your target's frame too.
+- **A raid mark never fades on a nameplate:** it stays solid on one you haven't targeted, and it's larger than the other signs, so it doesn't shrink as much when you walk up.
+- **Two more samples:** a player of each side as your target, with its picture.
+
 ## 26.53.267
 
 - **Flow HUD, Unit frames, All**: the samples have their full size again. "Buffs and debuffs" stands in the right column, where there was room, and a self-test that went by the samples' size no longer does.

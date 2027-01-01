@@ -283,6 +283,7 @@ function O.Clear(rec, uf)
     if dim then O.stats.dim = O.stats.dim + 1 end
     return true
 end
+local solid
 -- Every part as it was, each on its own, then the buffs. Never an error: -> nil, or the first one there was
 function O.Restore(rec)
     local slip
@@ -290,6 +291,7 @@ function O.Restore(rec)
         local err = show(part)
         slip = slip or err
     end
+    solid(rec.mark, false)
     if rec.parts then wipe(rec.parts) end
     if rec.uf and holder[rec.uf] == rec then holder[rec.uf] = nil end
     rec.uf, rec.name, rec.mark, rec.theirs = nil, nil, nil, false
@@ -477,10 +479,23 @@ function O.Mark(rec)
     return index, Q.refused ~= nil
 end
 
+-- (26.53.268: a raid mark doesn't fade with a nameplate you haven't targeted, Q.Solid. The game's own, where that one shows, neither; given back it does as it did.)
+local faded = setmetatable({}, { __mode = "k" })
+function solid(part, on)
+    if not (part and part.SetIgnoreParentAlpha) then return end
+    if on and faded[part] == nil then
+        faded[part] = part.IsIgnoringParentAlpha ~= nil and ns.rotation.Yes(part:IsIgnoringParentAlpha(), false)
+        pcall(part.SetIgnoreParentAlpha, part, true)                    -- (never a reason not to give it back)
+    elseif not on and faded[part] ~= nil then
+        pcall(part.SetIgnoreParentAlpha, part, faded[part])
+        faded[part] = nil
+    end
+end
 local function theirs(rec, on)
     if not rec.mark or rec.theirs == on then return end
     rec.theirs = on
     rec.mark:SetAlpha(on and rec.markWas or 0)
+    solid(rec.mark, on)
 end
 local function signs(rec)
     local s, st = rec.square, O.stats
