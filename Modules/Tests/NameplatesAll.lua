@@ -180,7 +180,7 @@ ns:Register("test", "nameplates: a friend's has no threat, no points, no line an
         t:ok(f.what == "health" and not f.share:IsShown(), "as your target its health, and no share of threat")
         S.Notch(f, true, 0.2)
         t:ok(not f.notch:IsShown(), "no line for a finishing blow")
-        S.Threat(f, { mode = "pull", n = 0, vals = {}, has = {} })
+        S.Threat(f, { mode = "pull", mine = 50, n = 1, vals = { 100 } })
         t:ok(not f.has.threat, "no threat line")
         is.player = but("friend", { class = "worldboss" })
         O._mine[a].ev:GetScript("OnEvent")(O._mine[a].ev, "UNIT_CLASSIFICATION_CHANGED")

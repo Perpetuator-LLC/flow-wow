@@ -40,6 +40,7 @@ local function hidden(v) return rawequal(v, HID) end
 ns:Register("test", "nameplates: every line is whole pixels, and never less than one (26.53.99)", function(t)
     t:near(S.PerUnit(0.64, 2160), 1.8, 0.001, "a 2160 high screen at that scale: 1.8 pixels a unit")
     t:ok(S.PerUnit(nil, nil) == 1 and S.PerUnit(0, 0) == 1, "nothing known: one to one")
+    local B3 = ns.plateThreat.bar.LEAST
     for _, k in ipairs({ 0.3, 0.53, 0.71, 1, 1.35, 1.8, 2.4 }) do
         for _, size in ipairs(EVERY) do
             local L = S.Lay(size, k, { threat = true, combo = true, casting = true })
@@ -47,7 +48,8 @@ ns:Register("test", "nameplates: every line is whole pixels, and never less than
                 local px = L[what] * k
                 t:ok(math.abs(px - math.floor(px + 0.5)) < 0.001 and px > 0.999, string.format("%s, %s at %.2f: %.2f pixels", size.label, what, k, px))
             end
-            t:ok(L.health >= L.threat and L.threat >= L.combo, size.label .. ": health the highest, points the lowest")
+            t:ok((L.health >= L.threat or L.threat * k < B3 + 0.001) and L.threat >= L.combo, size.label .. ": health the highest, points the lowest")
+            t:ok(L.threat * k > B3 - 0.001, size.label .. ": the threat at least three pixels: gray, yours, gray")
         end
     end
     local L = S.Lay(S.SIZES[1], 1.8, {})
@@ -59,7 +61,7 @@ end)
 ns:Register("test", "nameplates: which line stands where, and a cast moves nothing under the name (26.53.99)", function(t)
     local size = S.SIZES[1]
     local L = S.Lay(size, 1, { threat = true, combo = true })
-    t:ok(L.health == 3 and L.threatY == 4 and L.threat == 2 and L.comboY == 7 and L.combo == 1 and L.under == 8, "health 3, threat 2, points 1, one apart: 8 in all")
+    t:ok(L.health == 3 and L.threatY == 4 and L.threat == 3 and L.comboY == 8 and L.combo == 1 and L.under == 9, "health 3, threat 3 (two can't show a line in a band), points 1, one apart: 9 in all")
     t:eq(L.nameY, -1, "the name right over the health bar")
     local C = S.Lay(size, 1, { threat = true, combo = true, casting = true })
     t:ok(C.threatY == L.threatY and C.comboY == L.comboY and C.under == L.under, "casting: nothing under it moves")
@@ -84,21 +86,21 @@ end)
 
 ns:Register("test", "nameplates: which share is written, and a hidden one is never compared (26.53.99)", function(t)
     local B = ns.plateThreat.bar
-    local function share(mode, vals, n)
-        local r = { mode = mode, n = n or #vals, vals = vals, has = {} }
-        for i = 1, r.n do r.has[i] = vals[i] ~= nil end
-        return S.Share(r, hidden)
-    end
-    local v, key = share("pull", { 82 })
-    t:ok(v == 82 and key == "orange" and B.COLORS[key], "not tanking: yours, in its bar's colour")
-    v, key = share("hold", { 20, 93, 12 })
-    t:ok(v == 93 and key == "red", "tanking: the closest of theirs")
-    t:ok(select(2, share("onyou", { 60 })) == "blue" and select(2, share("lost", { 60 })) == "blue", "in the blue bar's blue when it's on the wrong one")
-    v, key = share("pull", { HID })
-    t:ok(rawequal(v, HID) and key == "plain", "hidden: handed on, in no colour")
-    t:eq(share("hold", { HID, HID }), nil, "several hidden: which is closest can't be told, so none")
-    t:ok(share("hold", { HID, 40 }) == nil and share("hold", { 40, HID }) == nil, "one hidden among others: the same")
-    t:ok(share("loose", { 500 }) == nil and share("pull", {}) == nil and S.Share(nil, hidden) == nil, "an amount, or nothing: no share")
+    with(B, { Hidden = hidden }, function()
+        local function share(mode, mine, ...) return S.Share({ mode = mode, mine = mine, n = select("#", ...), vals = { ... } }) end
+        local v, key = share("pull", 82, 100)
+        t:ok(v == 82 and key == "yellow" and B.COLORS[key], "not tanking: yours, in your line's colour")
+        v, key = share("loose", 40, 100)
+        t:ok(v == 40 and key == "green", "on a third: yours too")
+        v, key = share("hold", 100, 20, 93, 12)
+        t:ok(v == 100 and key == "yellow", "tanking: yours, not the closest of theirs; its colour says somebody is close")
+        t:ok(select(2, share("onyou", 100, 60)) == "red" and select(2, share("lost", 60, 100)) == "red", "red when it's on the wrong one")
+        v, key = share("pull", HID, 100)
+        t:ok(rawequal(v, HID) and key == "plain", "hidden: handed on, in no colour")
+        v, key = share("hold", 100, HID, HID)
+        t:ok(v == 100 and key == "plain", "everybody else's hidden: yours can still be written")
+        t:ok(share("pull", nil, 100) == nil and S.Share(nil) == nil, "not on its list: none")
+    end)
 end)
 
 ns:Register("test", "nameplates: nothing chosen is on, its health in its bar, everyone's; what you chose stays (26.53.147, 26.53.260)", function(t)
@@ -274,10 +276,11 @@ ns:Register("test", "nameplates: threat and combo points go on Flow's own, and n
         with(O, { PlateOf = function() return plate end, Facts = function() return { attack = true } end, CastNow = function() return false end }, function()
             O.Take("player")
             local f = O.Of(plate)
-            with(B, { Read = function(r) r.mode, r.top, r.back, r.whole, r.n, r.vals, r.has, r.past = "pull", 1000, 600, false, 1, { 82 }, { true }, false return true end, Sample = function() end }, function()
+            with(B, { Read = function(r) r.mode, r.mine, r.n, r.vals = "pull", 82, 1, { 100 } return true end, Sample = function() end }, function()
                 S.Target(f, true)
                 t:eq(P.DrawBar(plate, "player", { units = {} }, true), true, "drawn")
                 t:ok(f.has.threat and f.bar:IsShown() and f.bar.edge == nil and not plate.FlowThreatBar, "a line of the plate's own, without an edge; no second bar")
+                t:ok(f.bar.tall == f.lay.threat and f.bar.mine:GetHeight() < f.lay.threat * 0.72, "yours through the middle of it, as high as this size has it")
                 t:ok(f.share:GetText() == "82%" and f.share:IsShown(), "and in numbers, beside it")
                 S.Target(f, false)
                 t:eq(f.share:GetText() or "", "", "not your target any more: no number")
@@ -704,7 +707,6 @@ ns:Register("test", "nameplates: which numbers, by where the words stand (26.53.
     for _, l in ipairs({ "full", "health" }) do
         t:ok(S.Fitting(l, 1000, "above", nil, true) ~= l and S.Fitting(l, 1000, "above", nil, false) == l, "over thin bars the others' without the total: their names need the room")
     end
-    t:ok(S.ShareWord("hold") == "Closest" and S.ShareWord("pull") == "Threat" and S.ShareWord("lost") == "Threat" and S.ShareWord("onyou") == "Tank", "whose share it is")
     for _, l in ipairs(S.LETTERS) do
         local d = S.Inside(l.size, false)
         t:ok(d.health == l.size + 3 and d.cast == l.size + 1 and d.threat == l.size and S.Inside(l.size, false) == d, l.label .. ": the bars as high as the letters need")
@@ -722,14 +724,14 @@ ns:Register("test", "nameplates: numbers in the bars: health, threat and the spe
         S.Name(f, "Sample enemy")
         S.Square(f, { level = 42, mine = 40, range = 8, class = "normal" })
         S.Wide(f, 200)
-        S.Threat(f, { mode = "pull", n = 1, vals = { 82 }, has = { true }, tankOn = true }); f.tell(f)
+        S.Threat(f, { mode = "pull", mine = 82, n = 1, vals = { 100 } }); f.tell(f)
         t:ok(f.words and f.what == "full" and f.nums.health:GetText() == "1.24K/2.01K (62%)" and at(f.nums.health) == f.health and not f.nums.percent:IsShown(), "all of its health in the health bar")
         t:ok(f.share:GetText() == "Threat 82%" and f.share:IsShown() and at(f.share) == f.bar, "its threat in the threat bar, your target or not")
         local r, g, b = f.share:GetTextColor()
         t:ok(r > 0.99 and g > 0.99 and b > 0.99, "in white, whatever the bar's colour is")
         t:ok(at(f.name) == f and at(f.square.level) == f and f.square.look == "name", "the level and the name over them")
-        S.Threat(f, { mode = "hold", n = 2, vals = { 20, 82 }, has = { true, true }, tankOn = true })
-        t:eq(f.share:GetText(), "Closest 82%", "while you tank: the closest of the others")
+        S.Threat(f, { mode = "hold", mine = 100, n = 2, vals = { 20, 82 } })
+        t:eq(f.share:GetText(), "Threat 100%", "while you tank: yours, as your line is long")
         local now = GetTime() * 1000
         S.Cast(f, { name = ("A spell with a very long name "):rep(3), start = now, finish = now + 1800, locked = false })
         t:ok(f.name:IsShown() and at(f.spell) == f.cast and at(f.right) == f.cast and f.right:GetText() == "1.8s", "casting: the spell at the left of its bar, the seconds at the right; the name stays")
@@ -740,7 +742,7 @@ ns:Register("test", "nameplates: numbers in the bars: health, threat and the spe
         S.Wide(f, S.WIDTH)
         db.letters = "large"; S.Again()
         t:ok(f.font == 12 and f.lay.health > f.lay.threat and math.abs(f.lay.health - 15) <= 1 / f.k, "large letters: higher bars")
-        db.numbers = "none"; S.Again(); S.Threat(f, { mode = "pull", n = 1, vals = { 82 }, has = { true } })
+        db.numbers = "none"; S.Again(); S.Threat(f, { mode = "pull", mine = 82, n = 1, vals = { 100 } })
         t:ok(not f.nums.health:IsShown(), "no numbers: no health")
         t:eq(f.share:GetText() or "", "", "no numbers: no threat")
         S.all[f] = nil
@@ -757,7 +759,7 @@ ns:Register("test", "nameplates: health in its bar: the name has its line to its
         S.Wide(f, 200)
         S.Square(f, { level = 42, mine = 40, range = 8, class = "normal" })
         S.Name(f, "Syndicate Shadow Mage")
-        S.Threat(f, { mode = "pull", n = 1, vals = { 82 }, has = { true }, tankOn = true }); f.tell(f)
+        S.Threat(f, { mode = "pull", mine = 82, n = 1, vals = { 100 } }); f.tell(f)
         t:ok(at(f.nums.health) == f.health and f.nums.health:GetText() == "1.24K/2.01K (62%)", "all of its health, in the health bar")
         t:ok(at(f.name) == f and at(f.square.level) == f and math.abs(f.name:GetWidth() + Q.Wide("42", f.font) + 2 - f.wide) < 0.1, "the level and the name over it, with all of that line")
         for _, l in ipairs(S.LETTERS) do
@@ -815,11 +817,11 @@ ns:Register("test", "nameplates: a hidden share or health goes into the bar unto
         db.words = "numbers"
         local f = S.New(UIParent)
         with(TB, { Hidden = hidden, Give = function(_, v, _, form) got.v, got.form = v, form return true end }, function()
-            S.Threat(f, { mode = "pull", n = 1, vals = { HID }, has = { true } })
+            S.Threat(f, { mode = "pull", mine = HID, n = 1, vals = { 100 } })
             t:ok(rawequal(got.v, HID) and got.form == "Threat %d%%", "yours: handed on, with its word")
             got.v, got.form = nil, nil
-            S.Threat(f, { mode = "hold", n = 2, vals = { HID, HID }, has = { true, true } })
-            t:ok(got.v == nil and f.has.threat and (f.share:GetText() or "") == "", "several while you tank: the bar stands without a number")
+            S.Threat(f, { mode = "hold", mine = 100, n = 2, vals = { HID, HID } })
+            t:ok(got.v == nil and f.share:GetText() == "Threat 100%", "while you tank: yours is no secret, and theirs is only drawn")
         end)
         S.all[f] = nil
         f:Hide()
@@ -1346,7 +1348,7 @@ ns:Register("test", "click: Words and Letters show on every sample, and only the
             click("letters", l.key)
             t:ok(f.plates[1].words and f.plates[1].font == l.size and f.plates[8].font == l.size, l.label .. ": on every one")
         end
-        t:ok(f.plates[1].share:GetText() == "Closest 20%" and f.plates[5].share:GetText() == "Threat 35%" and f.plates[7].share:GetText() == "Tank 60%", "whose threat it is")
+        t:ok(f.plates[1].share:GetText() == "Threat 100%" and f.plates[3].share:GetText() == "Threat 60%" and f.plates[5].share:GetText() == "Threat 35%", "your threat, on each")
         click("words", "all")
         t:ok(f.plates[1].all and f.plates[8].all and not f.lines:Find("level", "plain"), "everything: the level stands before the name, so that isn't asked")
         click("words", "above")

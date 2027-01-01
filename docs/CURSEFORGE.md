@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **Threat you can read at a glance:** under each enemy's health a gray band is the other player's threat, the thinner line in its middle is yours: green, yellow when it's close, red when it's trouble. The same whether you tank or not (not checked in game yet).
 - **Flow Cast Bar:** your casts in place of the game's bar, with a blue end that says when your next press already counts, so you lose no time between two spells. `/flow castbar on` (not checked in game yet).
 - **See what comes after a step:** its tooltip says what to do, why in one line, and the rest of its quest with how far; hold Ctrl for everything, each thing once (not checked in game yet).
 - **Wider tooltips, wider still with Ctrl:** Flow's long tooltips are easier to read and not so tall; hold Ctrl for more room (not checked in game yet).
@@ -40,7 +41,7 @@ each marked "not checked in game yet": reports are very welcome.
 - **Auto: Flow manages your zones and your route.** One tick at the top of the Zones list, or in the Flow Router beside Shortest and Custom route. Flow picks the zones and quests worth doing at your level, finishes one place before the next, and hands in on the way. Turn it off and your own zones are back as they were (not checked in game yet).
 - **Swim it or ride round?** Of two ways you've walked, the arrow takes the one that's quicker for you now, on foot, on your mount or as a druid in the water, and tells you when a good part of it is a swim (not checked in game yet).
 - **Keep someone alive through waves of attackers:** the step says whom, what to use and what to kill, the arrow goes to the cannon and then to them, and a failed try says why (not checked in game yet).
-- **Numbers in the nameplates' bars:** health as "1.24K/2.01K (62%)", the spell with its seconds, and "Threat 82%" or, while you tank, "Closest 82%". Or everything in the bars, or thin bars with the words above; three sizes of letters. `/flow hud nameplates` (not checked in game yet).
+- **Numbers in the nameplates' bars:** health as "1.24K/2.01K (62%)", the spell with its seconds, and "Threat 82%". Or everything in the bars, or thin bars with the words above; three sizes of letters. `/flow hud nameplates` (not checked in game yet).
 - **Unit frames that keep still:** one height whether somebody casts or not. The cast bar comes in under health and power, inside the frame, on your party too, and the buffs under it never move (not checked in game yet).
 - **Combo points and mana where you look:** Flow's unit frames show your combo points on your target, your mana, rage or energy in numbers, and a druid's mana while in a form, in place of the game's own (not checked in game yet).
 - **Flow HUD:** one window with a tab each for your buttons, cooldowns, buffs, unit frames and nameplates, a sample of each and every choice, and no longer on Flow's page in the game's Options. `/flow hud`.
@@ -92,7 +93,7 @@ each marked "not checked in game yet": reports are very welcome.
 - **Who sent me this?** An item's tooltip says how you got it: sent by a friend, back from the auction house unsold, looted from what, a quest's, a vendor's or a trade, and how long ago. Hold Ctrl for cloth, herbs and the like (not checked in game yet).
 - **What to do when you get there:** at a step the arrow says who to talk to ("Talk to Nerrist"), or "Open the mailbox", where it said "You're here". And your profession step goes on your custom route with one click in the Flow Router; what it needs from the bank or a vendor comes first (not checked in game yet).
 - **Buy 32 of something in one click:** at a vendor who sells what your route wants, a button names the number and the price and buys 20, then 12. Shift-click an item for any other number (not checked in game yet).
-- **Which enemy can you hit?** A thin bar under each enemy's health bar shows how much threat the tank has on it, in blue; the longest is the safest. Yours is in front, and where the blue ends the enemy turns on you. Combo points are small dots that turn green when a finisher is ready (not checked in game yet).
+- **Threat on every enemy from the first hit.** A thin bar under each enemy's health bar, as soon as anyone in your group fights it. Combo points are small dots that turn green when a finisher is ready (not checked in game yet).
 - **Better advice for a cat in a group:** Rake whenever its bleed is missing, Faerie Fire while your energy comes back, Cower if your target turns on you, and no more "turn bear" because your tank has several enemies. For every class, "several on you" in a group now means on you (not checked in game yet).
 - **Who takes care of the curses and poisons?** Tick Dispels in Flow Meters' right-click menu: how many each person took off, and with which spells (not checked in game yet).
 - **What to drop when your bags are nearly full:** with four slots free or fewer, a small amber x marks each stack worth 10 silver or less that Flow would sell anyway, and an X in an amber box the cheapest. Point at one for its worth. Flow throws nothing away by itself (not checked in game yet).

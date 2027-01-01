@@ -20,22 +20,22 @@ X.HEAD = 46                                 -- from a heading to the health bar 
 X.ROOM = 50                                 -- at its left: the level, the signs, a picture
 X.LINES = 3                                 -- how many stand under each other before the last line
 
--- What each sample shows. back: the threat behind, as a share of a full track (nil: none); vals: the bars in front; dots: combo points
+-- What each sample shows. mine: your threat, of 100 (nil: you're not on its list); vals: the others', the gray band; dots: combo points
 -- { how many, a finisher is ready }; target: this one is your target; hp: its health, of how much. level, class, mark, todo, now: what it is
--- and what you want of it (level X.MINE, normal, nothing); unit: whose picture stands in for your target's; always: it casts whether the
+-- and what you want of it (level X.MINE, normal, nothing); unit: whose picture stands in for your target's; says: what its threat says, in two or three words; also: what else is to be seen; always: it casts whether the
 -- others do or not; notch: where a finishing blow starts; own: what it always has, whatever you chose; who: a friend (PlateSlim.lua, S.Who).
 -- feels: its reaction to you (nil: hostile); other: a player of the other side; pvp: flagged.
 -- by: beside that sample, the nth to its right (down: and so many lines under it); left: so much further left.
 -- The first column's, top to bottom, then the second's.
 X.ROWS = {
-    { mode = "hold", back = 0.80, vals = { 20, 12 }, hp = { 2010, 2010 }, mark = 8, todo = { kind = "kill", label = "3/10" }, now = "route", says = "Yours, well ahead. With a raid mark, the (o) and a quest's count." },
-    { mode = "hold", back = 0.55, vals = { 95, 60 }, hp = { 1249, 2010 }, says = "Somebody is about to take it: hit this one." },
-    { mode = "lost", back = 0.55, vals = { 60 }, hp = { 640, 1880 }, class = "elite", mark = 7, now = "route", says = "An elite, on somebody else. Blue fills the red: yours again." },
+    { mode = "hold", mine = 100, vals = { 35, 20 }, hp = { 2010, 2010 }, mark = 8, todo = { kind = "kill", label = "3/10" }, now = "route", says = "Safely yours.", also = "With a raid mark, the (o) and a quest's count." },
+    { mode = "hold", mine = 100, vals = { 88, 60 }, hp = { 1249, 2010 }, says = "Somebody is close." },
+    { mode = "lost", mine = 60, vals = { 100 }, hp = { 640, 1880 }, class = "elite", mark = 7, now = "route", says = "You lost it.", also = "An elite." },
     { level = 42, always = true, vals = {}, hp = { 1700, 2010 }, left = 30 },
-    { mode = "pull", back = 0.80, vals = { 35 }, dots = { 5, true }, target = true, unit = "player", level = 42, class = "elite", notch = 0.20, hp = { 1249, 2010 }, mark = 1, todo = { kind = "item", label = "2/6" }, now = "route",
-      own = { picture = function() return X.Pictured() end }, says = "Your target, an elite, safe to hit. (o): it's for your step. Green points: a finisher is ready. Thin line: a finishing blow works from there." },
-    { mode = "pull", back = 0.55, vals = { 94 }, level = 42, class = "elite", hp = { 4100, 6100 }, says = "About to turn on you: stop." },
-    { mode = "onyou", back = 0.55, vals = { 60 }, hp = { 95, 1880 }, class = "rare", says = "A rare one. It's on you. Blue fills the red: the tank has it back." },
+    { mode = "pull", mine = 35, vals = { 100 }, dots = { 5, true }, target = true, unit = "player", level = 42, class = "elite", notch = 0.20, hp = { 1249, 2010 }, mark = 1, todo = { kind = "item", label = "2/6" }, now = "route",
+      own = { picture = function() return X.Pictured() end }, says = "Safe to hit.", also = "Your target, an elite, for your step (o). Green points: a finisher is ready. Thin line: a finishing blow works from there." },
+    { mode = "pull", mine = 84, vals = { 100 }, level = 42, class = "elite", hp = { 4100, 6100 }, says = "You're getting close." },
+    { mode = "onyou", mine = 100, vals = { 60 }, hp = { 95, 1880 }, class = "rare", says = "It's on you.", also = "A rare one." },
     { who = "friend", name = "Your side", role = "PRIEST", feels = 5, vals = {}, hp = { 1180, 2010 }, heal = 420, mark = 6, now = "next", left = 66 },
     { name = "A neutral one", feels = 4, vals = {}, hp = { 1610, 2010 }, by = 4, nth = 1 },
     { who = "foe", name = "Other, flagged", role = "ROGUE", feels = 2, other = true, pvp = true, vals = {}, hp = { 1490, 1900 }, by = 8, nth = 1 },
@@ -52,10 +52,9 @@ function X.Pictured()
     return kind == "none" and "still" or kind
 end
 X.MINE, X.RANGE = 40, 8
-X.TOP = 1000
 X.CAST_SECS = 3
 X.FOOT = 56                                 -- from the last line's health bars to the page's foot: the line of words
-X.NOTE = "Blue: the tank's threat. In front of it: yours, or while you tank, the closest player's. Where the blue ends, the enemy turns. Lighter green: healing on its way."
+X.NOTE = "Gray: the other's threat, the tank's or the closest player's. The coloured line: yours. Where the shorter one catches up, the enemy turns; yellow from 75%, red from 90%. Lighter green: healing on its way."
 
 -------------------------------------------------------------------------------
 -- What you can choose (ns.ui.ChoiceLines' rows)
@@ -138,7 +137,7 @@ function X.Less()
 end
 -- The ticks of the threat and the points: PlateThreat.lua and PlateCombo.lua say what they do.
 X.TICKS = {
-    { key = "threat", label = "Threat line", tip = "The thin line under the health: who has how much threat, in a group and in a fight. Off, the game's own nameplates have none of Flow's either.",
+    { key = "threat", label = "Threat line", tip = "Under the health, in a group and in a fight. Gray: the other player's threat. The coloured line through it: yours. Off, the game's own nameplates have none of Flow's either.",
       get = function() return P.On() end, set = function(on) P.Set(on) end },
     { key = "alone", label = "On your own too", tip = P.ALONE_TIP, grey = function() return not P.On() end, get = function() return P.Always() end, set = function(on) P.SetAlways(on) end },
     { key = "badge", label = "A badge instead", tip = P.BADGE_TIP, grey = function() return not P.On() end,
@@ -155,8 +154,8 @@ function X.Is(row)
 end
 -- Pure: a sample as B.Read would have found it.
 function X.Made(row)
-    local r = { mode = row.mode, top = X.TOP, back = row.back and row.back * X.TOP, whole = false, past = false, n = #row.vals, vals = {}, has = {}, tankOn = row.back ~= nil }
-    for i, v in ipairs(row.vals) do r.vals[i], r.has[i] = v, true end
+    local r = { mode = row.mode, mine = row.mine, n = #row.vals, vals = {}, tankOn = true }
+    for i, v in ipairs(row.vals) do r.vals[i] = v end
     return r
 end
 
@@ -249,7 +248,7 @@ local function plate(f, i)
     p.says:SetPoint("LEFT", p, "RIGHT", past, 2)
     p.says:SetWidth(X.COL - X.ROOM - p.wide - past - 10)
     p.says:SetJustifyH("LEFT")
-    p.says:SetText(row.says or "")
+    p.says:SetText((row.says or "") .. (row.also and " " .. row.also or ""))
     p.says:SetShown(row.says ~= nil)               -- (those side by side have no room for words)
     return p
 end

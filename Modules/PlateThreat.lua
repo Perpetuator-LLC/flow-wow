@@ -1,7 +1,7 @@
 -- Your threat on each enemy's nameplate.
 --
--- (26.52.88) What shows is a bar under the health bar (PlateThreatBar.lua, P.bar), with the tank's threat behind and
--- yours in front (who the tank is: PlateTank.lua). This file keeps when it shows, whether you're tanking, the settings and the diagnostics; and the small
+-- (26.52.88) What shows is a bar under the health bar (PlateThreatBar.lua, P.bar): the other player's threat as a gray band,
+-- yours as a coloured line through it (who the tank is: PlateTank.lua). This file keeps when it shows, whether you're tanking, the settings and the diagnostics; and the small
 -- badge at the side, which was all there was before and is a choice now (P.Badge). The rest of this heading is
 -- about the badge.
 --
@@ -160,7 +160,14 @@ function P.Tanking()
     holdAt, holdNow = now, P.Holds(kind, class, form, fury)
     return holdNow
 end
-ns:On("UPDATE_SHAPESHIFT_FORM", function() holdAt = nil end)
+-- (26.53.276) A cat who turns bear in a fight: every bar turns round at once, not with the next look. The form's event may come before the
+-- power says rage, so either is heard; a look is taken only when the answer has changed.
+function P.FormChanged()
+    holdAt = nil
+    if P.Looking() and P.Tanking() ~= P.drawnAs then P.UpdateAll() end
+end
+ns:On("UPDATE_SHAPESHIFT_FORM", P.FormChanged)
+ns:On("UNIT_DISPLAYPOWER", function(unit) if unit == "player" then P.FormChanged() end end)
 
 -- Shown at all? In a group, or with a pet (alone, everything is on you).
 function P.Wanted()
@@ -556,7 +563,7 @@ function P.UpdateAll()
         group = ns.plateTank.Look(tank, (IsInRaid and IsInRaid()) and true or false, GetTime())
         target = C_NamePlate and C_NamePlate.GetNamePlateForUnit("target") or nil
     end
-    P.shown = 0
+    P.shown, P.drawnAs = 0, tank
     for unit in pairs(plates) do
         local ok, err = pcall(update, unit, wanted, tank, group, target)
         if not ok then P.Failed(err) end
@@ -565,6 +572,7 @@ function P.UpdateAll()
 end
 
 local ticker
+function P.Looking() return ticker ~= nil end       -- (is anything of it to be seen?)
 local function stop()
     if ticker then ticker:Cancel(); ticker = nil end
     for unit in pairs(plates) do pcall(hide, unit) end
@@ -645,7 +653,7 @@ function P.Set(on)
     if ns.editPanes then ns.editPanes.Follow() end
 end
 -- (0.35.799) "It doesn't show the threat thing unless we're in a party ... a way to toggle it on
--- permanently in options." On your own too: every mob is yours (the badge reads 100% on red, the bar is your own blue);
+-- permanently in options." On your own too: every mob is yours (the badge reads 100% on red, the bar is your own green line);
 -- with a pet out it already shows. Ticked mid-fight, it starts at once.
 function P.Always() return cfg().always == true end
 function P.SetAlways(on)
@@ -663,7 +671,7 @@ function P.SetBadge(on)
 end
 
 -- (Also on the page Nameplates of Flow HUD: PlateThreatSample.lua.)
-P.ALONE_TIP = "Alone, every mob you fight is yours and nobody can take it, so the bar only shows your own threat, in blue. With a pet out it shows anyway."
+P.ALONE_TIP = "Alone, every mob you fight is yours and nobody can take it, so the bar is your own green line from end to end. With a pet out it shows anyway."
 P.BADGE_TIP = "The way it was before the bar: your own share as a number at the right of the nameplate, on a badge that turns yellow and red. "
     .. "It says 100% for as long as a mob is on you, so it can't show how close the next player is while the game hides the numbers."
 if ns.settings and ns.settings.AddCheck then
@@ -672,11 +680,10 @@ if ns.settings and ns.settings.AddCheck then
         label = "Your threat on enemy nameplates", editMode = true,
         note = "(in a group, in a fight)",
         tip = "A thin bar under each enemy's health bar, from the moment anyone in your group fights it.\n"
-            .. "Blue: how much threat the tank has on it. The longest blue is the safest to hit; an empty bar, and the tank hasn't touched it.\n"
-            .. "In front, not tanking: your threat. Where the blue ends, it turns on you.\n"
-            .. "In front, tanking: whoever is closest to taking it from you.\n"
-            .. "Green is fine, orange is close (75%), red-orange is about to turn (90%).\n"
-            .. "Red behind, with a red edge: it's on someone it shouldn't be on. Flashing: that's you.\n"
+            .. "The gray band is the other player's threat: whoever has the enemy, or, when that's you, the closest behind you.\n"
+            .. "The coloured line through it is yours. Whoever has the enemy is the full width; where both ends meet, it turns.\n"
+            .. "Not tanking: green is fine, yellow is close (75%), red is about to turn on you (90%), or it has.\n"
+            .. "Tanking: green is yours, yellow when somebody is close (75%), red when somebody else has it.\n"
             .. "To see each one: /flow hud nameplates. Enemy nameplates must be on (V).",
         get = function() return P.On() end,
         set = function(on) P.Set(on) end,

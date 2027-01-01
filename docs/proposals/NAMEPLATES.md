@@ -8,15 +8,17 @@ off until ticked).** Step 2 has been used outdoors, not yet in a dungeon; step 3
 
 ## Step 1: slim bars on the game's own plates (built)
 
-- One threat bar, 4 high (5 on your target), no words. Behind, in blue, the tank's threat on that mob; in front, yours, or while you tank the
-  closest of the others'. Where the blue ends the mob turns. Green, orange from 75%, red-orange from 90%; red behind when someone has it who shouldn't.
-- One scale for every mob, so the longest blue is the mob the tank has most on. The full track is a fixed amount of threat by your level.
+- One threat bar, no words: a gray band, the other player's threat (the tank's, or while you tank the closest one's), and a thinner coloured line through
+  its middle, yours (26.53.276). Whoever has the mob is the full width; where the shorter one catches up, the mob turns. Green, yellow from 75%, red from 90% or
+  when it's on somebody it shouldn't be on.
+- Before that the tank's threat was a blue bar to one scale for every mob, with yours in front in four shades, a tinted track, a red edge and flashing: too
+  much to learn. What went with it: the longest blue was the mob the tank had most on. Your own share says whether you can hit it.
 - From the moment anyone in the group is on a mob's list, not only once you are.
 - Combo points as small dots under your target's bar, green when a finisher could be cast now.
 - While a mob casts, the bar stands inside the health bar's lower edge: the cast bar is left alone and the plate doesn't grow.
 
-**What it can't do.** Dungeons hide the amounts from add-ons. A bar can be filled with a hidden amount, but no two can be compared, so the scale can't fit
-itself to the pull: two mobs past a full track look the same, and at the start all are short.
+**What it can't do.** Dungeons hide the amounts from add-ons. A bar can be filled with a hidden amount, but no two can be compared. The game's own
+share, where 100 is the mob turning, needs no comparing.
 
 **Telling the game a plate's real size: looked at, left out.**
 - `C_NamePlate.SetNamePlateSize` is marked as restricted, holds for every plate at once, and the game sets it again itself whenever its plate options change.

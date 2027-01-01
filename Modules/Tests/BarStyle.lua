@@ -74,7 +74,7 @@ ns:Register("test", "bar style: Flow's bars all follow it", function(t)
     t:ok(BS._bars[ns.EnsurePower(host)] ~= nil, "the power a spell waits for")
     t:ok(BS._fills[host.flowPower.back] ~= nil, "and its coloured part")
     local bar = ns.plateThreat.bar.New(host)
-    t:ok(BS._bars[bar.back] ~= nil and BS._bars[bar.own.base] ~= nil, "the threat bar, behind and in front")
+    t:ok(BS._bars[bar.gray[1]] ~= nil and BS._bars[bar.mine] ~= nil and BS._bars[bar.warn] ~= nil, "the threat bar: the gray band, your line, its colours")
     for name, list in pairs({ ["cast line"] = ns.castEdge and ns.castEdge._bars, ["swing line"] = ns.swingEdge and ns.swingEdge._lines }) do
         local _, b = next(list or {})
         if b then t:ok(BS._bars[b] ~= nil, "the " .. name) end

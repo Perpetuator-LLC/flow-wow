@@ -1,7 +1,7 @@
 -------------------------------------------------------------------------------
 -- Flow - PlateTank.lua
--- (26.53.87) Who is the tank? The blue bar on each nameplate is this player's threat (PlateThreatBar.lua), so the
--- answer has to be right and has to stay put: a blue that jumps from one player to another says nothing.
+-- (26.53.87) Who is the tank? What a nameplate's threat bar says hangs on it (PlateThreatBar.lua: is it on the one who should have
+-- it?), so the answer has to be right and has to stay put.
 --
 --   you        while you're tanking (P.Tanking: a Tank role, Bear Form, Defensive Stance, Righteous Fury)
 --   role       else whoever has the Tank role
@@ -14,8 +14,8 @@
 -- Two with the Tank role: for each mob the one it's on, else the first (B.Read).
 --
 -- In a raid only you and those with the Tank role are asked about, K.RAID_TANKS of them at most: 40 players times
--- every mob in view is more than a plate is worth. With no role given out there, and not tanking yourself, the blue
--- stays away and your own bar still warns.
+-- every mob in view is more than a plate is worth. With no role given out there, and not tanking yourself, every
+-- mob is as good as on the tank: the gray band is full and your own line still warns.
 -------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -25,7 +25,7 @@ local K = {}
 ns.plateTank = K
 
 K.SECS, K.RAID_SECS = 1, 5      -- how long the list of who's there is good for (a change in the group asks at once)
-K.LEAD = 3                      -- seconds someone else has to lead before the blue is theirs
+K.LEAD = 3                      -- seconds someone else has to lead before they're the tank
 K.RAID_TANKS = 4
 
 -------------------------------------------------------------------------------
@@ -86,8 +86,7 @@ end
 --   tank   you're the one meant to hold them         main    the tank's unit ("player" when it's you), or nil
 --   units  who is asked about each mob besides you   tanks   those of them with the Tank role
 --   raid   you're in one                             count   who the mobs are on has to be counted
---   top    the threat that fills the track (B.Top)
-K.now = { tank = false, main = nil, units = {}, tanks = {}, raid = false, count = false, top = 100, holds = {} }
+K.now = { tank = false, main = nil, units = {}, tanks = {}, raid = false, count = false, holds = {} }
 local pick = { units = K.now.units, role = {}, form = {}, dead = {}, holds = {} }
 local settled = {}
 K.settled = settled
@@ -131,8 +130,6 @@ local function readGroup(raid)
             end
         end
     end
-    local level = tonumber(A.Safe(UnitLevel("player")))
-    o.top = P.bar.Top(level)
 end
 -- One look begins. tank: you're the one meant to hold them. -> K.now
 function K.Look(tank, raid, now)

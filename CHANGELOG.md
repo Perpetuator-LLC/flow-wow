@@ -1,5 +1,17 @@
 # Changelog
 
+## 26.53.276
+
+Not checked in game yet:
+
+- **The threat bar on nameplates is one picture now: gray is the other player's threat, the thinner line in its middle is yours.** Whoever has the enemy fills the whole width. Where the shorter one catches up, the enemy turns.
+- **Three colours, and only on your line:** green is fine, yellow is close (from 75%), red is trouble: you're about to pull it, it's on you, or you're the tank and somebody else has it. Blue, orange, the tinted bar, the red edge and the flashing are gone.
+- **You lost one:** gray from end to end, and your line is red with the rest of it dark red, so it stands out in a big pull even when you never hit that enemy.
+- **It turns round the moment you change form or stance** in a fight, cat to bear or back.
+- "Threat 82%" is always yours, also while you tank ("Closest 82%" is gone).
+- What you no longer see: how much threat the tank has in all on each enemy. How near you are to pulling it is what your line shows.
+- The samples in Flow HUD, Nameplates, show all six: safely yours, somebody close, lost; safe to hit, getting close, on you.
+
 ## 26.53.275
 
 Not checked in game yet:

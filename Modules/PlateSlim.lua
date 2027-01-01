@@ -7,8 +7,8 @@
 --   the cast bar        only while it casts: the spell and its seconds in it, at any size, so a cast is seen across a pull. (A low slim unit frame
 --                       has a thin line instead, and the spell takes the name's place.)
 --   health              with a thin light line where your finishing blow starts to work (S.Notch)
---   threat              the threat bar's own picture (PlateThreatBar.lua), without its edge; your target's share stands
---                       outside the plate at its right, so it takes no height
+--   threat              the threat bar's own picture (PlateThreatBar.lua), without its edge: a gray band and your line through it, so never
+--                       under three of the screen's pixels; your target's share stands outside the plate at its right, so it takes no height
 --   combo points        five short dashes across the plate, or the round dots (PlateCombo.lua); your target's only
 --
 -- At its left stands who it is: its level and kind, or your target's picture with the level on it, and a raid mark. At its right,
@@ -130,7 +130,7 @@ S.LOOKS = {
 }
 S.NUMBERS = {
     { key = "none", label = "None", tip = "Only the seconds of a cast. The level stays." },
-    { key = "mine", label = "My target", tip = "Your target's health and threat. The seconds of every cast.\nThreat at 100%: it turns on you. While you tank: on the closest player." },
+    { key = "mine", label = "My target", tip = "Your target's health and your threat on it. The seconds of every cast.\nThreat at 100%: it's on you." },
     { key = "all", label = "All enemies", tip = "The same for each other enemy. (With thin bars, the threat in numbers is your target's only.)" },
 }
 -- (26.53.156) How health is written, for whoever Numbers says: "Sometimes you need to see the percent, sometimes you need to see the
@@ -214,7 +214,8 @@ function S.Lay(size, k, has, out, between, edge)
     local one = S.Px(S.GAP, k)
     local gap = BP.Gap(between, k, edge)
     out.health = S.Px(size.health, k)
-    out.threat, out.combo, out.cast = S.Px(size.threat, k), has.dots and PC.HEIGHT or S.Px(size.combo, k), S.Px(has.thin and size.threat or size.cast or has.power and S.CAST or S.BAR, k)
+    out.threat = has.power and S.Px(size.threat, k) or math.max(B.LEAST / k, S.Px(size.threat, k))
+    out.combo, out.cast = has.dots and PC.HEIGHT or S.Px(size.combo, k), S.Px(has.thin and size.threat or size.cast or has.power and S.CAST or S.BAR, k)
     out.bars = BP.Stack(out, gap, "health", true, "threat", has.threat, "combo", has.combo and not has.dots)   -- (the dots aren't a bar)
     if has.dots then out.comboY = out.bars + edge + 2 * one end
     out.under = has.combo and out.comboY + out.combo or out.bars
@@ -267,9 +268,7 @@ function S.Least(name)
     end
     return out
 end
--- The word before a share: whose it is. (On you already: how near the tank is to having it back.)
-S.WHOSE = { hold = "Closest", onyou = "Tank" }
-function S.ShareWord(mode) return S.WHOSE[mode] or "Threat" end
+S.THREAT = "Threat"                              -- the word before your share, in a bar
 
 -- The health bar's colour. reaction: the game's 1 to 8; tapped: someone else's.
 function S.Tone(reaction, tapped)
@@ -296,28 +295,11 @@ function S.WhoTone(class, reaction, attack)
     return attack and S.Tone(reaction) or S.NEUTRAL
 end
 
--- The share of threat to write, from what B.Read found. hidden(v): the game hides it. -> the number (it may be hidden) and
--- the colour's name, or nil: none to write. While you tank it's the closest of the others'; several hidden ones can't be
--- told apart, so none is written.
-function S.Share(r, hidden)
-    if not r or r.mode == "loose" then return nil end      -- (that one is an amount, not a share)
-    local best, one, n
-    n = 0
-    for i = 1, r.n do
-        if r.has[i] then
-            n = n + 1
-            local v = r.vals[i]
-            if hidden(v) then one = v; best = best or false
-            elseif type(v) == "number" and (not best or v > best) then best = v end
-        end
-    end
-    if n == 0 then return nil end
-    if best == false then
-        if n > 1 then return nil end
-        return one, "plain"
-    end
-    if one ~= nil then return nil end
-    return best, (r.mode == "hold" or r.mode == "pull") and B.Band(best) or "blue"
+-- The share of threat to write, from what B.Read found: yours, as your line in the threat bar is long (26.53.276; it was the closest of the
+-- others' while you tank). -> the number (it may be hidden) and the colour's name, or nil: you're not on its list
+function S.Share(r)
+    if not r or not (B.Hidden(r.mine) or r.mine ~= nil) then return nil end
+    return r.mine, B.Key(r)
 end
 
 -------------------------------------------------------------------------------
@@ -350,7 +332,7 @@ local function words(f, justify, size)
 end
 -- How wide each number's column is: its longest, measured once in the game's own letters on words anyone may see.
 S.LONGEST = { full = { 60, "188K/188K (100%)", "1.88K/1.88K (100%)" }, health = { 40, "188K/188K", "1.88K/1.88K" }, both = { 40, "1.88K (100%)" }, amount = { 24, "1.88K" },
-    percent = { 18, "100%" }, secs = { 18, "88.8" }, share = { 20, "100%" }, secsIn = { 18, "88.8s" }, shareIn = { 20, "Closest 100%" } }
+    percent = { 18, "100%" }, secs = { 18, "88.8" }, share = { 20, "100%" }, secsIn = { 18, "88.8s" }, shareIn = { 20, "Threat 100%" } }
 local columns = {}
 -- size: the letters' (nil: those over thin bars).
 function S.Column(what, size)
@@ -923,9 +905,10 @@ function S.Threat(f, r)
     if f.ally then r = nil end
     if not r then B.Off(f.bar) end
     set(f, "threat", r ~= nil)
+    if r then B.Shape(f.bar, f.lay.threat, f.k) end
     local v, key
-    if r and select(2, numbersOf(f)) then v, key = S.Share(r, B.Hidden) end
-    S.Write(f, v, key, key and f.worded and S.ShareWord(r.mode) or nil)
+    if r and select(2, numbersOf(f)) then v, key = S.Share(r) end
+    S.Write(f, v, key, key and f.worded and S.THREAT or nil)
 end
 S.PLAIN, S.WHITE = { 0.9, 0.9, 0.9 }, { 1, 1, 1 }          -- (a hidden share: whether it's close can't be told; any in a bar)
 S.refused = nil      -- why the game wouldn't take a hidden share in a text (nil: it has, or never had to)

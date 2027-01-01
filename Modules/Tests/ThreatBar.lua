@@ -16,28 +16,58 @@ end
 local HID = { "a hidden value" }                          -- stands for a value the game hides
 local function hidden(v) return rawequal(v, HID) end
 
-ns:Register("test", "threat bar: the scale, the colours and what each mode looks like (26.53.87)", function(t)
+ns:Register("test", "threat bar: three colours, one gray, and whose turn it is to warn (26.53.276)", function(t)
     local B = ns.plateThreat.bar
-    t:eq(B.Top(42), 1950, "a full track at 42")
-    t:eq(B.Top(60), 3950, "and at 60")
-    t:ok(B.Top(1) == 100 and B.Top(nil) == B.Top(60), "never nothing; a level nobody knows is 60")
-    t:ok(B.Band(74) == "green" and B.Band(75) == "orange" and B.Band(89) == "orange" and B.Band(90) == "red" and B.Band(nil) == "green", "green, orange from 75, red-orange from 90")
-    local behind, front, edge, blink, along = B.Style("hold")
-    t:ok(behind == "blue" and front == "bands" and edge == "line" and not blink and along, "you hold it: your blue, the closest along it")
-    behind, front, edge, blink, along = B.Style("pull")
-    t:ok(behind == "blue" and front == "bands" and edge == "line" and not blink and along, "the tank holds it: the same picture")
-    behind, front, edge, blink = B.Style("lost")
-    t:ok(behind == "taken" and front == "blue" and edge == "alarm" and not blink, "lost: red for who has it, your blue in front, a red edge")
-    behind, front, edge, blink = B.Style("onyou")
-    t:ok(behind == "taken" and front == "blue" and edge == "alarm" and blink, "on you by mistake: red, flashing")
-    behind, front, edge, blink, along = B.Style("loose")
-    t:ok(behind == "blue" and front == "green" and edge == "line" and not blink and not along, "the tank hasn't got it: both on the one scale")
-    t:eq(select(2, B.Style("loose", true)), "red", "past whoever has it: red-orange")
+    t:ok(B.Band(74) == "green" and B.Band(75) == "yellow" and B.Band(89) == "yellow" and B.Band(90) == "red" and B.Band(nil) == "green", "green, yellow from 75, red from 90")
+    for _, w in ipairs({ { "pull", "mine", false }, { "loose", "mine", false }, { "onyou", "red", false }, { "hold", "theirs", false }, { "lost", "red", true } }) do
+        local by, gone = B.Style(w[1])
+        t:ok(by == w[2] and gone == w[3], w[1] .. ": your line's colour goes by " .. w[2])
+    end
+    with(B, { Hidden = hidden }, function()
+        local function key(mode, mine, ...) return B.Key({ mode = mode, mine = mine, n = select("#", ...), vals = { ... } }) end
+        t:eq(key("pull", 40, 100) .. " " .. key("pull", 80, 100) .. " " .. key("loose", 93, 100) .. " " .. key("onyou", 100, 20), "green yellow red red", "not tanking")
+        t:eq(key("hold", 100) .. " " .. key("hold", 100, 20, 60) .. " " .. key("hold", 100, 20, 97) .. " " .. key("lost", 20, 100), "green green yellow red", "tanking: yellow at the most while it's yours")
+        t:eq(key("pull", HID, 100) .. " " .. key("hold", 100, HID) .. " " .. key("hold", 100, HID, 80) .. " " .. key("hold", 100, 80, HID) .. " " .. key("lost", HID, 100),
+            "plain plain yellow yellow red", "hidden: in no colour where it would have to be compared")
+    end)
+    local g = B.COLORS.gray
+    t:ok(math.max(g[1], g[2], g[3]) - math.min(g[1], g[2], g[3]) < 0.05, "gray is gray")
+    for key, c in pairs(B.COLORS) do
+        if key ~= "gray" then t:ok(math.max(c[1], c[2], c[3]) - math.min(c[1], c[2], c[3]) > 0.4 and c[3] < 0.3, key .. " is far from it, and from mana's blue") end
+    end
     t:ok(B.LeadShare(0) == 0 and B.LeadShare(1) == 75 and B.LeadShare(2) == 90 and B.LeadShare(3) == 100 and B.LeadShare(nil) == nil, "a raid's tank: the game's four steps")
     t:ok(B.Alpha(1) == 1 and B.Alpha(0.6) == 1 and B.Alpha(nil) == 1, "as bright as the bar needs, whatever the plate")
     t:near(B.Alpha(0.24), 0.4, 0.01, "but one behind a wall stays faint")
-    t:ok(B.DIM.blue[3] < B.COLORS.blue[3] and B.DIM.red[1] < B.COLORS.red[1], "other enemies' bars are dimmer than your target's")
+    t:ok(B.DIM.gray[3] < B.COLORS.gray[3] and B.DIM.red[1] < B.COLORS.red[1], "other enemies' bars are dimmer than your target's")
     t:ok(B.HEIGHT <= 5 and B.TARGET_HEIGHT <= 5, "slim")
+end)
+
+ns:Register("test", "threat bar: your line is about half as high as the band, in its middle, gray over and under it at every size (26.53.276)", function(t)
+    local B, S, was = ns.plateThreat.bar, ns.plateSlim, {}
+    for px = B.LEAST, 24 do
+        local inset = B.Inset(px)
+        local mine = px - 2 * inset
+        t:ok(inset >= 1 and mine >= 1 and mine <= px * 0.72 and mine >= px * 0.28, string.format("%d pixels: %d of yours, %d of gray over and under", px, mine, inset))
+    end
+    for _, w in ipairs({ { 3, 1 }, { 4, 2 }, { 5, 3 }, { 7, 3 }, { 8, 4 }, { 18, 8 } }) do t:eq(w[1] - 2 * B.Inset(w[1]), w[2], w[1] .. " pixels") end
+    local f = B.New(UIParent, 1, true)
+    f:SetSize(110, 4); f:SetPoint("CENTER")
+    for _, k in ipairs({ 0.71, 1, 1.35, 1.8, 2.4 }) do
+        local sizes = {}
+        for _, d in ipairs(S.SIZES) do sizes[#sizes + 1] = d; sizes[#sizes + 1] = S.Alone(10, d) end
+        for _, l in ipairs(S.LETTERS) do sizes[#sizes + 1] = S.Inside(l.size, false) end
+        for _, d in ipairs(sizes) do
+            local L = S.Lay(d, k, { threat = true, combo = true }, was)
+            t:ok(L.threat * k > B.LEAST - 0.001, "the band is never under three pixels")
+            B.Shape(f, L.threat, k)
+            local top = select(5, f.mine:GetPoint(1))
+            local foot = L.threat * k + top * k - f.mine:GetHeight() * k
+            t:ok(-top * k > 0.9 and math.abs(-top * k - foot) < 0.1, string.format("%d at %.2f: as much gray over it as under", d.threat, k))
+            t:near(f.mine:GetHeight() * k, math.floor(f.mine:GetHeight() * k + 0.5), 0.05, "whole pixels")
+        end
+    end
+    t:near(S.Lay(S.SIZES[1], 1, { threat = true, power = true }).threat, S.SIZES[1].threat, 0.001, "a unit frame's second line is its power: as it was")
+    B.Off(f)
 end)
 
 ns:Register("test", "threat bar: every tank class counts as tanking", function(t)
@@ -57,7 +87,7 @@ end)
 
 -- A made-up group to ask about one mob. says[unit] = { state, share, threat } or nil (not on its list).
 local function group(o)
-    return { tank = o.tank or false, main = o.main, units = o.units or {}, tanks = o.tanks or {}, raid = o.raid or false, count = o.count or false, top = 1000, holds = {} }
+    return { tank = o.tank or false, main = o.main, units = o.units or {}, tanks = o.tanks or {}, raid = o.raid or false, count = o.count or false, holds = {} }
 end
 local function asking(says, fn, over)
     local B = ns.plateThreat.bar
@@ -78,74 +108,84 @@ local function asking(says, fn, over)
     end)
 end
 
-ns:Register("test", "threat bar: damage or healing, how it stands on one mob (26.53.87)", function(t)
+ns:Register("test", "threat bar: damage or healing, how it stands on one mob (26.53.276)", function(t)
     local B = ns.plateThreat.bar
     local r = {}
     local g = group{ main = "party1", units = { "party1", "party2" }, tanks = { "party1" } }
+    local function is(mode, mine, ...)
+        if r.mode ~= mode or r.mine ~= mine or r.n ~= select("#", ...) then return false end
+        for i = 1, r.n do if r.vals[i] ~= select(i, ...) then return false end end
+        return true
+    end
     asking({ player = { 0, 30, 250 }, party1 = { 3, 100, 900 } }, function()
-        t:ok(B.Read(r, "nameplate1", g) and r.mode == "pull", "the tank has it")
-        t:ok(r.back == 900 and r.n == 1 and r.vals[1] == 30 and r.tankOn, "blue: the tank's threat; in front: your share of what turns it")
+        t:ok(B.Read(r, "nameplate1", g) and is("pull", 30, 100) and r.tankOn, "the tank has it: the full width; yours: your share of what turns it")
     end)
     asking({ party1 = { 3, 100, 40 } }, function()
-        t:ok(B.Read(r, "nameplate1", g) and r.mode == "pull" and r.back == 40 and not r.has[1], "the tank just pulled: a bar at once, you not on its list yet")
+        t:ok(B.Read(r, "nameplate1", g) and is("pull", nil, 100), "the tank just pulled: a bar at once, you not on its list yet")
     end)
     asking({ player = { 1, 80, 400 }, party1 = { 0, 60, 90 }, party2 = { 3, 100, 380 } }, function()
-        t:ok(B.Read(r, "nameplate1", g) and r.mode == "loose" and r.back == 90 and r.vals[1] == 400 and r.past, "on another: the tank's blue, your threat on the same scale, past the holder")
+        t:ok(B.Read(r, "nameplate1", g) and is("loose", 80, 100), "on another: theirs the full width, yours your share of it")
     end)
     asking({ party2 = { 3, 100, 380 } }, function()
-        t:ok(B.Read(r, "nameplate1", g) and r.mode == "loose" and r.back == nil and not r.has[1] and not r.tankOn, "the tank hasn't touched it: an empty track")
+        t:ok(B.Read(r, "nameplate1", g) and is("loose", nil, 100) and not r.tankOn, "neither you nor the tank touched it")
     end)
-    asking({ player = { 3, 100, 500 }, party1 = { 0, 70, 350 } }, function()
-        t:ok(B.Read(r, "nameplate1", g) and r.mode == "onyou" and r.back == 500 and r.vals[1] == 70, "on you: yours behind, how near the tank is in front")
+    asking({ player = { 3, 100, 500 }, party1 = { 0, 70, 350 }, party2 = { 0, 90, 450 } }, function()
+        t:ok(B.Read(r, "nameplate1", g) and is("onyou", 100, 70), "on you: yours the full width, the tank coming up behind")
+    end)
+    asking({ player = { 3, 100, 500 }, party2 = { 0, 20, 100 } }, function()
+        t:ok(B.Read(r, "nameplate1", g) and is("onyou", 100, 20), "on you, the tank never touched it: whoever else is there")
+    end)
+    asking({ player = { 3, 100, 500 } }, function()
+        t:ok(B.Read(r, "nameplate1", g) and is("onyou", 100), "on you, nobody else near it: only yours")
     end)
     asking({}, function() t:ok(not B.Read(r, "nameplate1", g), "nobody of yours on its list: nothing") end)
     asking({ player = { 3, 100, 5 } }, function() t:ok(not B.Read(r, "nameplate1", g), "not in a fight: nothing, and nobody asked") end, { InFight = function() return false end })
     -- No tank anywhere; a pet that is one; alone.
     asking({ player = { 0, 30, 100 }, party2 = { 3, 100, 300 } }, function()
         local none = group{ units = { "party1", "party2" }, count = true }
-        t:ok(B.Read(r, "nameplate1", none) and r.mode == "loose" and r.back == nil and r.vals[1] == 100, "no tank known: only yours")
+        t:ok(B.Read(r, "nameplate1", none) and is("loose", 30, 100), "no tank known: whoever has it, and you")
         t:ok(none.holds.party2 == 1 and none.holds.party1 == nil, "and who it's on is counted")
     end)
     asking({ player = { 0, 50, 100 }, pet = { 3, 100, 300 } }, function()
-        t:ok(B.Read(r, "nameplate1", group{ main = "pet", units = { "pet" } }) and r.mode == "pull" and r.back == 300, "your pet holds it: its blue, your share")
+        t:ok(B.Read(r, "nameplate1", group{ main = "pet", units = { "pet" } }) and is("pull", 50, 100), "your pet holds it: your share")
     end)
     asking({ player = { 3, 100, 300 } }, function()
-        t:ok(B.Read(r, "nameplate1", group{}) and r.mode == "hold" and r.back == 300, "alone: simply yours, no alarm")
+        t:ok(B.Read(r, "nameplate1", group{}) and is("hold", 100), "alone: simply yours, no alarm")
     end)
 end)
 
-ns:Register("test", "threat bar: tanking, how it stands on one mob (26.53.87)", function(t)
+ns:Register("test", "threat bar: tanking, how it stands on one mob (26.53.276)", function(t)
     local B = ns.plateThreat.bar
     local r = {}
     local g = group{ tank = true, main = "player", units = { "party1", "party2", "pet" } }
     asking({ player = { 3, 100, 800 }, party1 = { 0, 20, 100 }, pet = { 0, 81, 500 } }, function()
-        t:ok(B.Read(r, "nameplate1", g) and r.mode == "hold" and r.back == 800, "yours")
-        t:ok(r.n == 3 and r.vals[1] == 20 and not r.has[2] and r.vals[3] == 81, "a bar for each of the others on its list, pets too")
+        t:ok(B.Read(r, "nameplate1", g) and r.mode == "hold" and r.mine == 100, "yours: the full width")
+        t:ok(r.n == 2 and r.vals[1] == 20 and r.vals[2] == 81, "a gray one for each of the others on its list, pets too")
     end)
     asking({ player = { 0, 60, 300 }, party2 = { 3, 100, 500 } }, function()
-        t:ok(B.Read(r, "nameplate1", g) and r.mode == "lost" and r.back == 500 and r.vals[1] == 60 and r.tankOn and not r.whole, "lost: who has it behind, yours in front")
+        t:ok(B.Read(r, "nameplate1", g) and r.mode == "lost" and r.n == 1 and r.vals[1] == 100 and r.mine == 60 and r.tankOn, "lost: theirs the full width, yours your share")
     end)
     asking({ party2 = { 3, 100, 500 } }, function()
-        t:ok(B.Read(r, "nameplate1", g) and r.mode == "lost" and r.back == 500 and not r.has[1] and not r.tankOn, "you haven't touched it: nothing in front")
+        t:ok(B.Read(r, "nameplate1", g) and r.mode == "lost" and r.vals[1] == 100 and r.mine == nil and not r.tankOn, "you haven't touched it")
     end)
     asking({ player = { 0, 60, 300 } }, function()
-        t:ok(B.Read(r, "nameplate1", g) and r.mode == "lost" and r.whole and r.vals[1] == 60, "on someone nobody asked about: the whole track is theirs")
+        t:ok(B.Read(r, "nameplate1", g) and r.mode == "lost" and r.vals[1] == 100 and r.mine == 60, "on someone nobody asked about: the full width all the same")
     end)
     -- Two tanks.
     local two = group{ tank = true, main = "player", units = { "party1", "party2" }, tanks = { "party1" } }
     asking({ player = { 0, 40, 200 }, party1 = { 3, 100, 700 } }, function()
-        t:ok(B.Read(r, "nameplate1", two) and r.mode == "pull" and r.back == 700 and r.vals[1] == 40, "the other tank has it: theirs, no alarm")
+        t:ok(B.Read(r, "nameplate1", two) and r.mode == "pull" and r.mine == 40, "the other tank has it: theirs to hold, no alarm")
     end)
     local dps = group{ main = "party1", units = { "party1", "party2" }, tanks = { "party1", "party2" } }
     asking({ player = { 0, 40, 200 }, party1 = { 0, 10, 50 }, party2 = { 3, 100, 700 } }, function()
-        t:ok(B.Read(r, "nameplate1", dps) and r.mode == "pull" and r.back == 700, "two tanks, you're neither: the one it's on")
+        t:ok(B.Read(r, "nameplate1", dps) and r.mode == "pull" and r.mine == 40, "two tanks, you're neither: the one it's on")
     end)
     -- A raid: nobody but the tanks is asked.
     asking({ player = { 3, 100, 900 }, lead = 2 }, function()
         t:ok(B.Read(r, "nameplate1", group{ tank = true, main = "player", raid = true }) and r.mode == "hold" and r.n == 1 and r.vals[1] == 90, "a raid's tank: how near the next one is, by the game's own step")
     end)
     asking({ player = { 0, 30, 100 } }, function()
-        t:ok(B.Read(r, "nameplate1", group{ raid = true }) and r.mode == "loose" and r.back == nil and r.vals[1] == 100, "a raid with no tank named: your own bar only")
+        t:ok(B.Read(r, "nameplate1", group{ raid = true }) and r.mode == "loose" and r.mine == 30 and r.vals[1] == 100, "a raid with no tank named: you under whoever has it")
     end)
 end)
 
@@ -155,11 +195,20 @@ ns:Register("test", "threat bar: with the numbers hidden it reads the same, and 
     local g = group{ main = "party1", units = { "party1", "party2" }, tanks = { "party1" } }
     local function h(state) return { state, HID, HID, on = HID, status = HID } end
     asking({ player = h(0), party1 = h(3) }, function()
-        t:ok(B.Read(r, "nameplate1", g) and r.mode == "pull" and hidden(r.back) and hidden(r.vals[1]) and r.has[1], "a dungeon: who has it is read, the amounts are handed on")
+        t:ok(B.Read(r, "nameplate1", g) and r.mode == "pull" and hidden(r.mine) and r.vals[1] == 100, "a dungeon: who has it is read, and has the full width; your share is handed on")
         t:eq(B.stateHidden, 0, "nothing noted as hidden that wasn't")
     end)
+    asking({ player = h(0), party2 = h(3) }, function() t:ok(B.Read(r, "nameplate1", g) and r.mode == "loose" and hidden(r.mine) and r.vals[1] == 100, "on a third") end)
+    asking({ player = h(3), party1 = h(0), party2 = h(0) }, function()
+        t:ok(B.Read(r, "nameplate1", g) and r.mode == "onyou" and r.mine == 100 and r.n == 1 and hidden(r.vals[1]), "on you: the tank's share is handed on")
+    end)
+    local bear = group{ tank = true, main = "player", units = { "party1", "party2" } }
+    asking({ player = h(3), party1 = h(0), party2 = h(0) }, function()
+        t:ok(B.Read(r, "nameplate1", bear) and r.mode == "hold" and r.mine == 100 and r.n == 2 and hidden(r.vals[1]) and hidden(r.vals[2]), "tanking: everybody's, one over the other")
+    end)
+    asking({ player = h(0), party2 = h(3) }, function() t:ok(B.Read(r, "nameplate1", bear) and r.mode == "lost" and hidden(r.mine) and r.vals[1] == 100, "and lost") end)
     asking({ player = h(HID), party1 = h(HID) }, function()
-        t:ok(B.Read(r, "nameplate1", g) and r.mode == "pull", "even that hidden: under the tank")
+        t:ok(B.Read(r, "nameplate1", g) and r.mode == "pull", "even who has it hidden: under the tank")
         t:ok(B.stateHidden > 0, "and it's counted")
         t:ok(B.Read(r, "nameplate1", group{ tank = true, main = "player", units = { "party1" } }) and r.mode == "hold", "a tank: holding")
     end)
@@ -203,36 +252,33 @@ ns:Register("test", "threat bar: who the tank is, and it stays put (26.53.87)", 
     K.Reset()
 end)
 
--- What a bar shows: how long the one behind is, how far the longest in front reaches and in which colour, the tint of
--- the rest of the track.
-local function seen(f)
-    local B = ns.plateThreat.bar
+-- What a bar shows: how long the gray is, how long your line is and in which colour, and whether the rest of it is dark red.
+local function seen(f, colors)
+    colors = colors or ns.plateThreat.bar.COLORS
     local function full(b)
-        if not b:IsShown() then return 0 end
+        if not (b and b:IsShown()) then return 0 end
         local lo, hi = b:GetMinMaxValues()
         return (math.max(lo, math.min(hi, b:GetValue())) - lo) / (hi - lo)
     end
     local function named(b)
         local r, g, bl = b:GetStatusBarColor()
-        for _, name in ipairs({ "green", "blue", "taken", "orange", "red" }) do
-            local c = B.COLORS[name]
+        for name, c in pairs(colors) do
             if math.abs(c[1] - r) < 0.02 and math.abs(c[2] - g) < 0.02 and math.abs(c[3] - bl) < 0.02 then return name end
         end
+        return "another"
     end
-    local far, key, rank, tinted = 0, nil, 0, "none"
-    local function look(s)
-        if not s or not s.base:IsShown() then return end
-        local v, k, n = full(s.base), named(s.base), 1
-        if full(s.marks[1]) == 1 and tinted == "none" then tinted = "warn" end
-        if full(s.marks[2]) == 1 then tinted = "alert" end
-        if full(s.marks[3]) == 1 then k, n = "orange", 2 end
-        if full(s.marks[4]) == 1 then k, n = "red", 3 end
-        far = math.max(far, v)
-        if n > rank then key, rank = k, n end
+    local gray, key = 0, "none"
+    for _, b in ipairs(f.gray) do
+        gray = math.max(gray, full(b))
+        if b:IsShown() and named(b) ~= "gray" then gray = -1 end
     end
-    look(f.own)
-    for i = 1, f.most do look(f.sets[i]) end
-    return full(f.back), f.back:IsShown() and named(f.back) or "none", far, key or "none", tinted
+    if f.mine:IsShown() then
+        key = named(f.mine)
+        for _, b in ipairs(f.near) do if full(b) == 1 then key = named(b) end end
+        if full(f.warn) == 1 then key = named(f.warn) end
+        if full(f.high) == 1 then key = named(f.high) end
+    end
+    return gray, full(f.mine), key, f.gone:IsShown()
 end
 
 -- One bar of its own to draw on, with nothing known yet about what the game takes; what's noted goes into a list.
@@ -253,85 +299,97 @@ local function alone(fn)
     P.bar.Off(f)
 end
 
--- Each thing it can say. (The window shows a few of them: PlateThreatSample.lua.)
+-- Each thing it can say: mode, yours (nil: not on its list), the others'; then the gray's length, yours, its colour, dark red behind it.
 local SAID = {
-    { mode = "hold", back = 0.80, vals = { 20, 12 }, says = "yours, well ahead" }, { mode = "hold", back = 0.15, vals = { 30 }, says = "yours, barely hit" },
-    { mode = "hold", back = 0.55, vals = { 82, 35 }, says = "someone close" }, { mode = "hold", back = 0.55, vals = { 95, 60 }, says = "about to lose it" },
-    { mode = "lost", back = 0.55, vals = { 60 }, says = "on someone else" }, { mode = "lost", back = 0.30, vals = {}, says = "on someone else, not hit by you" },
-    { mode = "pull", back = 0.80, vals = { 35 }, says = "the tank has plenty" }, { mode = "pull", back = 0.15, vals = { 40 }, says = "the tank has little" },
-    { mode = "pull", back = 0.55, vals = { 82 }, says = "careful" }, { mode = "pull", back = 0.55, vals = { 94 }, says = "about to turn on you" },
-    { mode = "loose", vals = {}, says = "the tank hasn't touched it" }, { mode = "onyou", back = 0.55, vals = { 60 }, says = "on you" },
+    { "far from pulling", "pull", 35, { 100 }, 1, 0.35, "green" }, { "getting close", "pull", 82, { 100 }, 1, 0.82, "yellow" }, { "about to pull", "pull", 94, { 100 }, 1, 0.94, "red" },
+    { "you never hit it", "pull", nil, { 100 }, 1, 0, "none" }, { "on a third, far", "loose", 40, { 100 }, 1, 0.40, "green" }, { "on a third, close", "loose", 95, { 100 }, 1, 0.95, "red" },
+    { "on you", "onyou", 100, { 60 }, 0.60, 1, "red" }, { "on you, nobody near", "onyou", 100, {}, 0, 1, "red" },
+    { "yours, safe", "hold", 100, { 20, 12 }, 0.20, 1, "green" }, { "alone", "hold", 100, {}, 0, 1, "green" }, { "somebody close", "hold", 100, { 35, 82 }, 0.82, 1, "yellow" },
+    { "somebody very close", "hold", 100, { 97, 20 }, 0.97, 1, "yellow" }, { "lost", "lost", 60, { 100 }, 1, 0.60, "red", true }, { "lost, never hit", "lost", nil, { 100 }, 1, 0, "none", true },
 }
-ns:Register("test", "threat bar: each thing it can say is drawn so (26.53.87)", function(t)
+local function said(row) return { mode = row[2], mine = row[3], n = #row[4], vals = row[4] } end
+ns:Register("test", "threat bar: each thing it can say is drawn so, and so is every change from one to another (26.53.276)", function(t)
     local P = ns.plateThreat
-    local B, X = P.bar, P.sample
-    local want = { -- behind, its colour, in front, its colour, the rest of the track
-        { 0.80, "blue", 0.20, "green", "none" }, { 0.15, "blue", 0.30, "green", "none" }, { 0.55, "blue", 0.82, "orange", "warn" }, { 0.55, "blue", 0.95, "red", "alert" },
-        { 0.55, "taken", 0.60, "blue", "none" }, { 0.30, "taken", 0, "none", "none" },
-        { 0.80, "blue", 0.35, "green", "none" }, { 0.15, "blue", 0.40, "green", "none" }, { 0.55, "blue", 0.82, "orange", "warn" }, { 0.55, "blue", 0.94, "red", "alert" },
-        { 0, "none", 0, "none", "none" }, { 0.55, "taken", 0.60, "blue", "none" },
-    }
-    t:eq(#SAID, #want, "one for each thing it can say")
+    local B = P.bar
     alone(function(f)
-        for i, w in ipairs(want) do
-            local row = SAID[i]
-            t:eq(B.Paint(f, X.Made(row), true), row.mode, row.says .. " drawn")
-            local back, backKey, far, key, tinted = seen(f)
-            t:ok(math.abs(back - w[1]) < 0.01 and backKey == w[2], string.format("%s: behind %s at %.2f, wanted %s", row.says, backKey, back, w[2]))
-            t:ok(math.abs(far - w[3]) < 0.01 and key == w[4] and tinted == w[5], string.format("%s: in front %s at %.2f, the track %s; wanted %s, %s", row.says, key, far, tinted, w[4], w[5]))
-            t:eq(f.flashing, row.mode == "onyou", "flashes only when it's on you by mistake")
+        local function shows(row, after)
+            local mode = B.Paint(f, said(row), true)
+            local gray, mine, key, gone = seen(f)
+            return mode == row[2] and math.abs(gray - row[5]) < 0.01 and math.abs(mine - row[6]) < 0.01 and key == row[7] and gone == (row[8] or false),
+                string.format("%s%s: gray %.2f, yours %.2f %s%s", row[1], after and " after " .. after[1] or "", gray, mine, key, gone and ", dark red behind it" or "")
         end
+        for _, row in ipairs(SAID) do t:ok(shows(row)) end
+        local wrong
+        for _, a in ipairs(SAID) do
+            for _, b in ipairs(SAID) do
+                B.Paint(f, said(a), true)
+                local ok, words = shows(b, a)
+                if not ok then wrong = wrong or words end
+            end
+        end
+        t:eq(wrong, nil, "nothing of one is left in another")
         t:eq(P.secretBars, nil, "plain numbers prove nothing about hidden ones: the diagnostics don't claim it")
-        -- On the one scale, on the whole track.
-        B.Paint(f, { mode = "loose", top = 1000, back = 300, n = 1, vals = { 500 }, has = { true }, past = true }, true)
-        local back, _, far, key = seen(f)
-        t:ok(math.abs(back - 0.3) < 0.01 and math.abs(far - 0.5) < 0.01 and key == "red" and f.own.base:IsShown() and not f.sets[1].base:IsShown(), "the tank hasn't got it: yours on the tank's own scale")
-        B.Paint(f, { mode = "pull", top = 1000, back = 5000, n = 1, vals = { 10 }, has = { true } }, true)
-        t:ok(math.abs((seen(f)) - 1) < 0.01 and not f.own.base:IsShown(), "more than a full track is a full one")
         B.Off(f)
-        t:ok(not f:IsShown() and not ns.pulse.Has(f.glow), "put away: nothing left flashing")
-        t:ok(B.Paint(f, X.Made(X.ROWS[1]), false) == "hold" and f:IsShown(), "and it comes back")
-        t:near((f.back:GetStatusBarColor()), B.DIM.blue[1], 0.02, "not your target: dimmer")
+        t:ok(not f:IsShown(), "put away")
+        t:ok(B.Paint(f, said(SAID[1]), false) == "pull" and f:IsShown(), "and it comes back")
+        t:eq(select(3, seen(f, B.DIM)), "green", "not your target: the same, dimmer")
     end)
 end)
 
-ns:Register("test", "threat bar: some of the group on a mob's list and others not, in any order, draws right (26.53.28)", function(t)
+ns:Register("test", "threat bar: a hidden share reaches every bar that goes by it, and only those (26.53.276)", function(t)
+    local P = ns.plateThreat
+    local B = P.bar
+    alone(function(f)
+        local got
+        with(B, { Give = function(_, v, b) if hidden(v) then got[b] = true end return true end }, function()
+            got = {}
+            t:ok(B.Paint(f, { mode = "pull", mine = HID, n = 1, vals = { 100 } }, true) == "pull" and got[f.mine] and got[f.warn] and got[f.high] and not got[f.gray[1]], "yours: your line and its two colours; the gray's full width is no secret")
+            got = {}
+            B.Paint(f, { mode = "hold", mine = 100, n = 2, vals = { HID, HID } }, true)
+            t:ok(got[f.gray[1]] and got[f.gray[2]] and got[f.near[1]] and got[f.near[2]] and not got[f.mine], "everybody's while you tank: a gray one each, and each can turn your line yellow")
+            got = {}
+            B.Paint(f, { mode = "onyou", mine = 100, n = 1, vals = { HID } }, true)
+            t:ok(got[f.gray[1]] and not got[f.near[1]] and not f.near[1]:IsShown(), "on you: gray behind, and red whatever it is")
+            got = {}
+            B.Paint(f, { mode = "lost", mine = HID, n = 1, vals = { 100 } }, true)
+            t:ok(got[f.mine] and not got[f.warn] and f.gone:IsShown(), "lost: your line, red whatever it is")
+        end)
+        t:eq(P.secretBars, true, "the game took them")
+    end)
+end)
+
+ns:Register("test", "threat bar: more and fewer of the group on a mob's list draws right (26.53.28)", function(t)
     local P = ns.plateThreat
     local B = P.bar
     alone(function(f, notes)
-        local function say(n, ...)
-            local r = { mode = "hold", top = 1000, back = 500, n = n, vals = {}, has = {} }
-            for i = 1, select("#", ...) do local k = select(i, ...); r.vals[k], r.has[k] = 20 * k, true end
+        for _, n in ipairs({ 1, 4, 0, 9, 2 }) do
+            local r = { mode = "hold", mine = 100, n = n, vals = {} }
+            for i = 1, n do r.vals[i] = 10 * i end
+            r.vals[n + 1] = 99                     -- (left from a look before)
             local ok, mode = pcall(B.Paint, f, r, true)
-            t:ok(ok and mode == "hold", string.format("%d in the group, on its list %s: %s", n, table.concat({ ... }, " "), tostring(mode)))
-            for k = 1, 4 do
-                local s = f.sets[k]
-                t:eq(s ~= nil and s.base:IsShown() and true or false, r.has[k] == true, "the bar of number " .. k)
-            end
+            t:ok(ok and mode == "hold", n .. " on its list: " .. tostring(mode))
+            local shown = 0
+            for _, b in ipairs(f.gray) do if b:IsShown() then shown = shown + 1 end end
+            t:eq(shown, n, "a gray one for each")
         end
-        say(4, 2)          -- (only the second: the first has no bar yet)
-        say(1, 1)          -- (fewer in the group than before)
-        say(4, 4)
-        say(0)             -- (this is what stopped the bars on 28 Dec: bars 1 to 4 with one never made)
         t:ok(P.secretBars ~= false and #notes == 0, "nothing turned off, nothing on the problems list")
     end)
 end)
 
 ns:Register("test", "threat bar: only the game's own refusal turns the bars off, never a slip of Flow's (26.53.28)", function(t)
     local P = ns.plateThreat
-    local B, X = P.bar, P.sample
+    local B = P.bar
     local function no2() error("not allowed", 0) end
     alone(function(f, notes)
-        local r = X.Made(X.ROWS[1])
-        r.has = nil                      -- (a slip: what the code reads isn't there)
+        local r = said(SAID[9])
+        r.vals = nil                      -- (a slip: what the code reads isn't there)
         t:ok(not pcall(B.Paint, f, r, true), "a slip is raised as the error it is")
         t:ok(P.secretBars == nil and #notes == 0, "nothing turned off, not called a refusal")
-        t:eq(B.Paint(f, X.Made(X.ROWS[1]), true), "hold", "the next one is drawn")
+        t:eq(B.Paint(f, said(SAID[9]), true), "hold", "the next one is drawn")
         -- The game's own call fails on a plain number: not about hidden ones either.
-        f.sets[1].base.SetValue = no2
-        t:ok(not pcall(B.Paint, f, X.Made(X.ROWS[1]), true) and P.secretBars == nil, "a plain number that fails says nothing about hidden ones")
-        r = X.Made(X.ROWS[1])
-        r.vals[1] = HID
+        f.gray[1].SetValue = no2
+        t:ok(not pcall(B.Paint, f, said(SAID[9]), true) and P.secretBars == nil, "a plain number that fails says nothing about hidden ones")
+        r = { mode = "hold", mine = 100, n = 1, vals = { HID } }
         t:ok(B.Paint(f, r, true) == nil and P.secretBars == false, "a hidden number the game refuses: remembered")
         t:ok(#notes == 1 and notes[1].where == "fill" and notes[1].text:find("refused a hidden value", 1, true) ~= nil, "and noted as that")
         t:ok(not f:IsShown() and B.Paint(f, r, true) == nil and #notes == 1, "not tried again")
@@ -378,6 +436,44 @@ ns:Register("test", "threat bar: it steps into the health bar while the mob cast
     B.Off(f); plate:Hide()
 end)
 
+ns:Register("test", "threat bar: a cat who turns bear in a fight turns it round at once, and back (26.53.276)", function(t)
+    local P, B = ns.plateThreat, ns.plateThreat.bar
+    local r, looks, bear = {}, 0, false
+    local says = { player = { 3, 100, 500 }, party1 = { 0, 60, 300 } }
+    local function look()
+        looks = looks + 1
+        P.drawnAs = bear
+        B.Read(r, "nameplate1", group{ tank = bear, main = bear and "player" or "party1", units = { "party1" } })
+    end
+    local was = P.drawnAs
+    local ok, err = pcall(asking, says, function()
+        alone(function(f)
+            with(P, { Looking = function() return true end, Tanking = function() return bear end, UpdateAll = look }, function()
+                look(); B.Paint(f, r, true)
+                t:ok(r.mode == "onyou" and select(3, seen(f)) == "red", "a cat: it's on you, red")
+                P.FormChanged()
+                t:eq(looks, 1, "an event that changes nothing: no look")
+                bear = true
+                P.FormChanged(); B.Paint(f, r, true)
+                t:ok(looks == 2 and r.mode == "hold" and select(3, seen(f)) == "green", "a bear: the same mob, green, without waiting for the next look")
+                says.player, says.party1 = { 0, 60, 300 }, { 3, 100, 500 }
+                look(); B.Paint(f, r, true)
+                t:ok(r.mode == "lost" and select(3, seen(f)) == "red", "lost: red")
+                bear = false
+                P.FormChanged(); B.Paint(f, r, true)
+                t:ok(r.mode == "pull" and select(3, seen(f)) == "green" and not f.gone:IsShown(), "a cat again: it's where it should be, green")
+            end)
+            with(P, { Looking = function() return false end, UpdateAll = look }, function()
+                local n = looks
+                P.FormChanged()
+                t:eq(looks, n, "nothing to be seen: no look")
+            end)
+        end)
+    end)
+    P.drawnAs = was
+    if not ok then error(err, 0) end
+end)
+
 ns:Register("test", "threat bar: it goes on while the others fight, and stops when nothing shows (26.53.87)", function(t)
     local P = ns.plateThreat
     t:ok(P.Goes(true, 0), "you're fighting")
@@ -417,7 +513,7 @@ ns:Register("test", "combo dots: green when a finisher of the rotation's could b
 end)
 
 ns:Register("test", "click: Flow Unit Frames shows every sample; its X, /flow threat config and Flow Edit Mode", function(t)
-    local X, P = ns.plateThreat.sample, ns.editPanes
+    local X, P, P2 = ns.plateThreat.sample, ns.editPanes, ns.plateThreat.bar
     local back, off = ns.tests.HudWas(), ns.db.plateThreat.off
     P.Close()
     ns.db.plateThreat.off = nil
@@ -429,6 +525,21 @@ ns:Register("test", "click: Flow Unit Frames shows every sample; its X, /flow th
         if p.dots and p.dots:IsShown() then dots = dots + 1 end
     end
     t:eq(dots, 1, "combo points on your target")
+    -- (26.53.276: three of a tank's, three of anybody else's, each in two or three words)
+    local says = {}
+    for i, p in ipairs(X.page.plates) do
+        local row = X.ROWS[i]
+        if row.mode then
+            local gray, mine, key = seen(p.bar, row.target and P2.COLORS or P2.DIM)
+            says[#says + 1] = row.mode .. " " .. key
+            t:near(mine, (row.mine or 0) / 100, 0.01, row.says .. " your line")
+            t:near(gray, math.max(unpack(row.vals)) / 100, 0.01, row.says .. " the gray")
+            local _, spaces = row.says:gsub(" ", "")
+            t:ok(spaces <= 2 and p.says:GetText():find(row.says, 1, true) == 1, "in two or three words: " .. row.says)
+            t:near(p.bar.tall, p.lay.threat, 0.01, "as high as its size has it")
+        end
+    end
+    t:eq(table.concat(says, ", "), "hold green, hold yellow, lost red, pull green, pull yellow, onyou red", "fine, close and wrong, tanking and not")
     t:ok(pcall(P.frame.close:GetScript("OnClick"), P.frame.close) and not X.Shown(), "the X closes it")
     local e = ns:Get("editEntry", "threatbars")
     t:ok(e and e.sample and pcall(e.set, true) and e.get() == true, "Flow Edit Mode shows it")
@@ -451,7 +562,7 @@ ns:Register("test", "click: a small threat badge instead of the bar, by its sett
     end
     local ok, lines = pcall(P.bar.Lines)
     local text = ok and table.concat(lines, "\n") or tostring(lines)
-    for _, word in ipairs({ "UnitThreatSituation", "full at", "the tank:", "SetNamePlateSize", "readable" }) do
+    for _, word in ipairs({ "UnitThreatSituation", "the tank:", "SetNamePlateSize", "readable" }) do
         t:ok(ok and text:find(word, 1, true) ~= nil, "the diagnostics say about " .. word)
     end
     ns.db.plateThreat.badge = was

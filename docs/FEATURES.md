@@ -577,6 +577,7 @@ list to walk through.
 
 ## Fights, meters and nameplates
 
+- **26.53.276** The threat bar on nameplates as one picture: gray is the other player's threat, the thinner line in its middle is yours, green, yellow or red (not checked in game yet). *Just happens in a group; `/flow hud nameplates` shows each*
 - **26.53.274** On a nameplate without a picture the level stands on the name's line with the elite's, the rare one's or a player's faction sign right under it (not checked in game yet). *By itself, with Flow's nameplates; Level: Plain number or Soft circle*
 - **26.53.269** A nameplate's cast bar: a thin line with the spell in the name's place, or a higher bar with the words in it (not checked in game yet). *`/flow hud nameplates`, Cast bar*
 - **26.53.268** A raid mark on a nameplate stays solid, targeted or not, and is larger than the other signs; the signs round a picture hang mostly outside it (not checked in game yet). *By itself, with Flow's nameplates*
@@ -631,7 +632,7 @@ list to walk through.
 - **26.53.147** At the left of each of Flow's nameplates: the level in the game's colours, a dragon for an elite, a star for a rare one, a skull for a boss, a raid mark (in a square until 26.53.153); your target's picture if you like. Flow's nameplates are on unless you switch them off (not checked in game yet). *`/flow threat config`, "Use these nameplates", "Threat line", "Picture"; `/flow plates on|off`*
 - **26.53.101** Numbers on Flow's nameplates: your target's health and threat, or none, or every enemy's health in percent; at most three digits and a letter, there and in Flow Unit Frames and Flow Meters (not checked in game yet). *`/flow threat config`, "Numbers"; `/flow plates numbers none`, `target`, `all`*
 - **26.53.99** Flow's own slim nameplates: name, health, threat and combo points as thin lines, a cast in the name's line; three sizes to try (on unless you switch them off since 26.53.147). *`/flow threat config`, "Use these nameplates"; `/flow plates on|off`*
-- **26.53.87** Slim threat bars: the tank's threat on each enemy in blue, to one scale, with yours (or while you tank, the closest player's) in front; where the blue ends the enemy turns. Up as soon as anyone in the group fights it. *Just happens in a group; `/flow threat config` shows each picture*
+- **26.53.87** Slim threat bars (in gray and one line since 26.53.276), up as soon as anyone in the group fights it. *Just happens in a group; `/flow threat config` shows each picture*
 - **26.53.87** Combo points as small dots under your target's bar, green when a finisher is ready. *Just happens; `/flow combo on|off`*
 - **26.53.88** With nothing going on (no fight, no enemy targeted) your buttons, cooldown row and advice look once a second, and at once when something happens; in a fight as often as before, with less for the game to clear up (not checked in game yet). *By itself*
 - **26.53.89** What a Waylaid Crate can be filled with, and what there is to open in your bags, is read when your bags change, not every few seconds: a smaller hitch after a fight (not checked in game yet). *By itself*
