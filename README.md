@@ -24,6 +24,7 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **A dot on a profession you can move on right here** (26.53.203, not checked in game yet): a small dot on its icon on Flow Top Bar when its next rank's trainer or quest is close by. Point at it for what and where; right-click, "Take me there", puts it first. Ignore it and it goes when you leave.
 - **A quest that starts at once leads your route** (26.53.200, not checked in game yet): take an escort, or people to save, and it goes first until it's done or failed. Its step says what to use on whom ("Use Triage Bandage on the soldiers, critically injured first"), and if it fails beside its giver, taking it again comes first.
 - **Your reputation says what it's good for** (26.53.199, not checked in game yet): point at the reputation strip on Flow Top Bar for how far the next standing is, the quests that raise it, and what its vendors sell that you could use. Hold Ctrl for the lists.
 - **Which zone has better rewards for you** (26.53.197, not checked in game yet): each zone in the Flow Router's Zones list says how many upgrades its quests give, for the specs you keep a set for. Point at it for the best two, with Ctrl for all of them.
@@ -1785,7 +1786,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   Mail, Calendar and Add-on buttons items gather what the minimap showed, the add-on buttons in one menu (0.35.1014);
   a Coordinates item puts them in chat on a click, in Flow Copy on Shift-click (0.35.1017); "Flow Top Bar at the bottom of the screen" puts it above the
   action bars (0.35.1001). Thin XP and reputation strips run along it, and "Hide the game's XP and reputation
-  bars" fades the game's own while they do (0.35.1002). A Professions item has a tile for each of yours: level, bonus, and a click that opens it (26.53.75).
+  bars" fades the game's own while they do (0.35.1002). A Professions item has a tile for each of yours: level, bonus, and a click that opens it (26.53.75). A small dot on one: its next rank can be learned close by (26.53.203, not checked in game yet).
   Point at the reputation strip or item for what that reputation is good for: the quests that raise it, and what its vendors sell for a standing, learned as you open them (26.53.199, not checked in game yet).
   Right-click any item for its own options: the bags' slots strip (drag bags on and off) and "Hide the game's bag bar", which hearth to use, when durability warns; click the hearthstone's icon to use it, Friends online for the friends list; durability's tooltip lists each item and a repair estimate (26.51.5).
   Click the calendar for the game's calendar, Guild online for the guild window; "Other add-ons' minimap buttons" gathers only real ones, by name and icon (26.51.3).

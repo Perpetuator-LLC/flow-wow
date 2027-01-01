@@ -25,7 +25,8 @@
 --       tip = function(v, ctx) return { heading, lines... } end,   -- instead of title, detail and extra
 --       hover = function(ctx) ... end })                  -- as its tip opens: put in ctx what only the tip needs
 -- An item that is several things side by side (your professions, InfoBarProfs.lua) has `parts` too:
---       parts = function(v, ctx) return { { key = "Fishing", icon = path, text = "123", aside = "+8", label = "Fishing" } } end
+--       parts = function(v, ctx) return { { key = "Fishing", icon = path, text = "123", aside = "+8", label = "Fishing",
+--           dot = a colour of ns.theme (nil: none; a small dot on the corner of its icon) } } end
 -- A tile for each, laid out like any item's (none: nothing on the bar). Its functions find the one pointed at in ctx.part
 -- (`title(v, ctx)` heads its tip), and its click gets it: click(button, part).
 -- unitEvents = { "UNIT_AURA" }: events of yours only. lines = function() ... end: its lines for the diagnostics.
@@ -52,6 +53,7 @@ IB.NOT_AVAILABLE = "n/a"
 IB.NOT_CHECKED = "(not checked in game yet)"
 IB.FONT, IB.OPACITY = 12, 85
 IB.ICON, IB.GAP, IB.PAD = 14, 4, 10   -- icon size, icon-to-text gap, room each side of a separator
+IB.DOT = 5                        -- a dot on an icon's corner
 IB.DOCKS = { top = true, bottom = true, free = true }
 IB.DOCK_NAMES = { { "top", "Docked at the top" }, { "bottom", "Docked at the bottom" }, { "free", "Free (drag it)" } }
 
@@ -292,7 +294,7 @@ function IB.Tiles(ids, values, sides, ctx)
         end
         for _, p in ipairs(parts or NONE) do
             out[#out + 1] = { id = id, part = p.key, icon = IB.IconOf(p.icon), label = p.label or p.key, available = p.text ~= nil,
-                text = p.text or IB.NOT_AVAILABLE, aside = p.text and p.aside or nil, side = IB.Side(id, sides) }
+                text = p.text or IB.NOT_AVAILABLE, aside = p.text and p.aside or nil, dot = p.dot, side = IB.Side(id, sides) }
         end
         if def and not parts then
             local s = IB.Text(id, values[id], ctx)
@@ -315,7 +317,7 @@ function IB.Tiles(ids, values, sides, ctx)
 end
 
 -- Pure: all a tile says, in one text (to tell whether it changed).
-function IB.Says(tile) return tile.aside and (tile.text .. " " .. tile.aside) or tile.text end
+function IB.Says(tile) return tile.text .. (tile.aside and (" " .. tile.aside) or "") .. (tile.dot and " (dot)" or "") end
 -- Pure: what each item says, { [id] = words }: one of several tiles, all of theirs with whose each is.
 function IB.SaysAll(tiles)
     local out = {}
@@ -1189,6 +1191,15 @@ local function itemAt(i)
     it.icon:SetSize(IB.ICON, IB.ICON)
     it.icon:SetPoint("LEFT", it, "LEFT", 0, 0)
     it.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    -- (26.53.203) A dot on the icon's corner, flat, with a dark edge so it shows on any picture; it ends short of the number.
+    it.dotEdge, it.dot = it:CreateTexture(nil, "OVERLAY", nil, 1), it:CreateTexture(nil, "OVERLAY", nil, 2)
+    for tex, size in pairs({ [it.dotEdge] = IB.DOT + 2, [it.dot] = IB.DOT }) do
+        tex:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask")
+        tex:SetSize(size, size)
+        tex:SetPoint("CENTER", it.icon, "TOPRIGHT", -1, -1)
+        tex:Hide()
+    end
+    it.dotEdge:SetVertexColor(0, 0, 0, 1)
     it.text = it:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     it.text:SetPoint("LEFT", it.icon, "RIGHT", IB.GAP, 0)
     it.text:SetJustifyH("LEFT")
@@ -1239,6 +1250,9 @@ render = function()
         if tile.available then it.text:SetTextColor(1, 1, 1, 1) else it.text:SetTextColor(muted[1], muted[2], muted[3], 1) end
         it.icon:SetTexture(tile.icon)
         it.icon:SetDesaturated(not tile.available)
+        local dot = tile.dot
+        if dot then it.dot:SetVertexColor(dot[1], dot[2], dot[3], 1) end
+        it.dot:SetShown(dot ~= nil); it.dotEdge:SetShown(dot ~= nil)
         setFont(it.aside, 2)
         it.aside:SetText(tile.aside or "")
         it.aside:SetTextColor(muted[1], muted[2], muted[3], 1)

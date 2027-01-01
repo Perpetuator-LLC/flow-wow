@@ -1,5 +1,15 @@
 # Changelog
 
+## 26.53.203
+
+Not checked in game yet:
+
+- **A small dot on a profession's icon on Flow Top Bar when its next rank is close by.** In Hammerfall, with professions mode on for Cooking only, nothing said that Artisan First Aid was a few steps away. Now the icon has a small violet dot when you can move that profession to its next rank within about 400 yards, in the zone you're in: its trainer, or the quest that teaches it, to take, to do, to hand in, or to take again after it failed.
+- **Point at the icon** for what and where: "First Aid: retake Triage, Doctor Gregory Victor, 18 yd", and whether it's on your route already.
+- **Right-click it, "Take me there":** that step goes first on your route, and professions mode carries on after it. A click on the icon opens the profession, as before.
+- **Just questing?** Ignore it: no message, no sound, no change to your route, and it's gone when you leave. Nothing shows for a rank you haven't the level, the skill or the money for, nor for a profession set to "Not now".
+- "Take me there" for a quest that's in your log puts it first on a custom route of your own lines too; it was added at the end.
+
 ## 26.53.202
 
 Not checked in game yet:

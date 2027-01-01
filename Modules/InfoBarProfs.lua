@@ -11,6 +11,7 @@
 --     [icon] 187 +8     white: it can still rise; +8: the game's own number for what gear, a food or a lure adds now
 --     [icon] 150        orange: at the cap of its rank, with a higher rank to train (the tooltip says where)
 --     [icon] 300 +5     quiet: as high as it goes
+-- A small dot on its icon (26.53.203): its next rank can be learned close to where you are (Crafting/ProfNear.lua).
 -- A click opens that profession's own window, the game's (C_TradeSkillUI.OpenTradeSkill, an ordinary call: the game shows its
 -- window itself, Flow never does); another closes it. On Forever the gathering professions have one too (the diagnostics
 -- of 30 Dec: Skinning's was read). Where the game won't open it: Flow Professions.
@@ -85,7 +86,7 @@ function PB.Parts(list)
     local out = {}
     for i, p in ipairs(PB.Shown(list, off())) do
         local text, aside = PB.Words(p)
-        out[i] = { key = p.name, label = p.name, icon = ns.disposition.PROF_ICON[p.name] or ns.professions.ICON, text = text, aside = aside }
+        out[i] = { key = p.name, label = p.name, icon = ns.disposition.PROF_ICON[p.name] or ns.professions.ICON, text = text, aside = aside, dot = ns.profNear.Dot(p.name) }
     end
     return out
 end
@@ -182,15 +183,16 @@ function PB.Detail(p)
     if p.unsure then return "You have it; the game doesn't say its level here." end
     return string.format("%d of %d%s", p.rank, p.max, p.mod and string.format(", %+d on you now", p.mod) or "")
 end
--- Pure: the lines under it. o: { gives = PB.Gives', next = PB.Next's words, ctrl }
+-- Pure: the lines under it. o: { gives = PB.Gives', next = PB.Next's words, near = ns.profNear.Tip's (it has a dot), ctrl }
 function PB.Lines(p, o)
     local out, state = {}, PB.State(p)
     local gives, ctrl, more = o.gives or {}, o.ctrl, false
+    for i, l in ipairs(o.near or {}) do out[i] = l end
     if #gives > 0 then
         local names = {}
         for i, g in ipairs(gives) do if ctrl or i <= PB.SHORT then names[#names + 1] = giveWords(g, ctrl) end end
         more = #gives > #names or gives[1].left ~= nil
-        out[1] = "From: " .. table.concat(names, ", ") .. (#gives > #names and string.format(" and %d more", #gives - #names) or "")
+        out[#out + 1] = "From: " .. table.concat(names, ", ") .. (#gives > #names and string.format(" and %d more", #gives - #names) or "")
     end
     local rest = (p.mod or 0) - sum(gives)
     if rest ~= 0 and (p.mod or #gives > 0) then
@@ -199,7 +201,7 @@ function PB.Lines(p, o)
             out[#out + 1] = rest > 0 and string.format("%+d from something Flow can't name", rest) or string.format("The game itself counts %+d of that.", p.mod or 0)
         end
     end
-    if state == "cap" then
+    if state == "cap" and not o.near then
         out[#out + 1] = "At its cap: train the next rank."
         if o.next then out[#out + 1] = o.next end
     elseif state == "top" then out[#out + 1] = "As high as it goes."
@@ -214,13 +216,16 @@ end
 function PB.Hover(c)
     if ns.infoBar.Again(PB.ID) then PB.behind = (PB.behind or 0) + 1 end
     c.ctrl = ns.nav.CtrlHeld() and true or false
-    c.profGives, c.profNext = nil, nil
+    c.profGives, c.profNext, c.profNear = nil, nil, nil
     local p = PB.Find(PB.Read(), c.part)
     if not p or p.unsure then return end
     local okG, gives = pcall(function() return PB.Gives(p.name, p.name ~= "Fishing" and PB.Worn() or nil) end)
     c.profGives = okG and gives or nil
     local okN, words = pcall(PB.Next, p)
     c.profNext = okN and words or nil
+    ns.profNear.Look()   -- (how far it is now)
+    local okT, tip = ns.fallBack.Try("profession dots", ns.profNear.Tip, p.name)
+    c.profNear = okT and tip or nil
     if not (okG and okN) then ns.problems.Note("data", "a profession's tooltip on Flow Top Bar", tostring(not okG and gives or words)) end
 end
 
@@ -273,6 +278,7 @@ ns:On("TRADE_SKILL_SHOW", function() if PB.last then PB.last.came = true end end
 -------------------------------------------------------------------------------
 -- Its own options: a tick for each profession you have; the last one ticked stays.
 PB.MENU = {}
+local N_PROFS = #A.PROFESSION_NAMES
 function PB.SetShown(name, on)
     local prof = ns.db.prof
     local left = {}
@@ -287,8 +293,10 @@ function PB.SetShown(name, on)
     ns.infoBar.Refresh()
     return true
 end
-for i = 1, #A.PROFESSION_NAMES do
-    PB.MENU[i] = function()
+-- First, for each with a dot: "Take me there".
+for i = 1, N_PROFS do PB.MENU[i] = function() return ns.profNear.Row(i) end end
+for i = 1, N_PROFS do
+    PB.MENU[N_PROFS + i] = function()
         local p = PB.Read()[i]
         if not p then return nil end
         local function get() return PB.Find(PB.Shown(PB.Read(), off()), p.name) ~= nil end
@@ -309,6 +317,7 @@ function PB.Diag()
         out[#out + 1] = string.format("  %s: %s of %s, the game's modifier %s, read by Flow %s; line %s, %s", p.name, tostring(p.rank), tostring(p.max),
             tostring(p.mod or "none"), ok and (#bits > 0 and table.concat(bits, ", ") or "nothing") or ("failed: " .. tostring(gives)), tostring(p.line), tostring(PB.State(p)))
     end
+    out[#out + 1] = ns.profNear.Line()
     local l = PB.last
     out[#out + 1] = l and string.format("  last opened from the bar: %s (line %s): %s, a window came: %s", l.prof, tostring(l.line), tostring(l.did), l.came and "yes" or "no")
         or "  none opened from the bar this session"
@@ -326,7 +335,7 @@ ns:Register("infoBarItem", PB.ID, { name = "Professions", icon = ns.professions 
     hover = PB.Hover,
     extra = function(v, c)
         local p = PB.Find(v, c.part)
-        return p and PB.Lines(p, { gives = c.profGives, next = c.profNext, ctrl = c.ctrl }) or {}
+        return p and PB.Lines(p, { gives = c.profGives, next = c.profNext, near = c.profNear, ctrl = c.ctrl }) or {}
     end,
     click = function(_, part) if part then PB.Click(part) else return "menu" end end,
     clickTip = "Click: open this profession, or close it. Right-click: this item's options",

@@ -186,9 +186,9 @@ end
 -------------------------------------------------------------------------------
 -- What's next, in the game
 -------------------------------------------------------------------------------
--- The spot the step leads to: its nearest on your continent, else its first.
-local function spotOf(points)
-    local p = ns.nav:PlayerPos()
+-- The spot the step leads to: its nearest on your continent, else its first. me: where you are. -> the spot, its yards (nil: not on your continent)
+function CC.SpotOf(points, me)
+    local p = me or ns.nav:PlayerPos()
     local best, bestD
     for _, pt in ipairs(points or {}) do
         local cont, wx, wy = pt.cont, pt.wx, pt.wy
@@ -198,7 +198,7 @@ local function spotOf(points)
             if not bestD or d < bestD then best, bestD = pt, d end
         end
     end
-    return best or (points or {})[1]
+    return best or (points or {})[1], bestD
 end
 local function questTitle(tier)
     for _, q in ipairs(ns.quests.LogEntries() or {}) do
@@ -221,7 +221,7 @@ function CC.Next(prof)
         if tier.how == "quest" then v.quest, v.questId = questTitle(tier) end
         v.book = tier.book and SP.ItemName(tier.book) or nil
         if v.goal then
-            local pt = not v.goal.useItem and spotOf(v.goal.points) or nil
+            local pt = not v.goal.useItem and CC.SpotOf(v.goal.points) or nil
             v.spot = pt
             v.who = pt and pt.npc or (v.goal.npcs or {})[1]
             v.where = pt and v.who and ns.craftFirst.TownAt(pt) or nil
@@ -257,9 +257,10 @@ end
 -- A profession at its training cap with a rank after it, or nil: none, or the game doesn't say its level.
 -- -> { prof, words ("Artisan First Aid, a quest from ... in ..."), ready = it can be learned now, goal = its step, spot = where,
 --      questId, quest = it's in your log already, no = why a click can't take you there }
-function CC.Way(prof)
+-- early: below its cap too, where the next rank can be learned from 25 points under it (ProfNear.lua).
+function CC.Way(prof, early)
     local rank, cap, unsure = A.Skill(prof)
-    if not rank or unsure or not cap or cap == 0 or rank < cap then return nil end
+    if not rank or unsure or not cap or cap == 0 or rank < cap and not early then return nil end
     local words, tier = CC.Next(prof)
     if not (words and tier) then return nil end
     local v = CC.nexts[prof] and CC.nexts[prof].v or {}
@@ -275,15 +276,17 @@ function CC.Leads(w)
     return w.goal ~= nil and top.key == w.goal.key
 end
 -- Its step goes to the top of your route, the way every "Add to my custom route" does (Ctrl: it's all of it); a quest for it that's
--- in your log goes there with its own steps. -> did it
-function CC.Take(prof)
-    local w = CC.Way(prof)
+-- in your log goes there with its own steps. Professions mode goes on behind it. early: as in CC.Way. -> did it
+function CC.Take(prof, early)
+    local w = CC.Way(prof, early)
     if not w then return false end
     if w.no then ns:Print(string.format("%s. %s", w.words, w.no)) return false end
     local N = ns.nav
     if w.questId then
         N.CustomAdd(N.CtrlHeld(), function()
             ns.focus.AddQuest(w.questId, w.quest)
+            -- (On a custom route of lines it joined them at the end: first, as the click says.)
+            if not N.addFirst then ns.picks.Lead({ quest = w.questId, alone = true, title = w.quest }) end
             ns:Print(N.AddedWords(w.quest))
         end, w.quest)
     else
