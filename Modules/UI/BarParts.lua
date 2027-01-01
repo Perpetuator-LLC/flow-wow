@@ -12,7 +12,7 @@
 --   a line on a bar    BP.Notch: at a share of it
 --   a cast             ns.castLine (UI/CastLine.lua): a bar that grows smoothly, its seconds and colours
 --   level and signs    ns.plateSquare (PlateSquare.lua): Q.New, Q.Set, Q.Put
---   a picture          the same file: Q.NewPicture, Q.PictureSize, Q.Picture, Q.Ring (the dragon round it)
+--   a picture          the same file: Q.NewPicture, Q.PictureSize, Q.Picture (round, or square where it moves), Q.Ring (the dragon round it)
 --
 -- None of them knows whose bar it is, and none asks for a choice of yours: whoever uses them says so.
 -------------------------------------------------------------------------------

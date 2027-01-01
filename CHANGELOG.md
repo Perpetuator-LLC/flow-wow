@@ -1,5 +1,14 @@
 # Changelog
 
+## 26.53.202
+
+Not checked in game yet:
+
+- **The moving picture is square.** On Flow Unit Frames and Flow's nameplates, "Moving" shrank the person to fit in the circle. The game can cut a picture round, but not a moving model, so "Moving" now has a square that the model fills: in the same place and as large as the round one, with a thin line in the level's colour.
+- **An elite or a rare one, moving:** no dragon round the square, but the small gold or silver dragon, or the silver star, at its upper corner away from the bars.
+- Where the game won't give the moving model (in dungeons, or for somebody far away), a still picture stands in the same square, so the frame keeps its shape as you change targets.
+- "Still" is as it was: round, with the dragon.
+
 ## 26.53.201
 
 Not checked in game yet:

@@ -485,12 +485,12 @@ local function putSigns(f)
     f.put = s
     local p = f.picture
     if p then
-        Q.PictureSize(p, f.lay.side)
+        Q.PictureSize(p, f.lay.side, S.Px(1, f.k))
         f.framed = Q.Ring(p, s.class)
     end
     local shows = p and p.shows
     s.framed, s.todo, s.now = shows and f.framed or nil, f.todo, f.now
-    s.picture, s.over, s.edge = shows and p.side or nil, shows and p.over or nil, p and p.edge or nil
+    s.picture, s.over, s.edge, s.square = shows and p.side or nil, shows and p.over or nil, p and p.edge or nil, shows and p.square or nil
     local drew = Q.Put(f.square, s)
     placeLeft(f); placeRight(f)
     return drew
@@ -540,6 +540,7 @@ function S.Place(f)
     -- (The signs at the right are in line with the name, over the share of threat; in the big size, where that's in its bar, in line
     -- with the health bar.)
     local again = Q.Set(q, L.side, S.Has(f, "level"), f.low, big and L.foot - L.health / 2 or nil)
+    if f.picture then Q.PictureSize(f.picture, L.side, S.Px(1, k)) end
     if again or f.placedAt ~= L.foot then
         f.placedAt = L.foot
         hangSigns(f)
@@ -656,7 +657,7 @@ function S.Picture(f)
         if kind == "none" or not unit then return end
         f.picture = Q.NewPicture(f)
     end
-    Q.PictureSize(f.picture, f.lay.side)
+    Q.PictureSize(f.picture, f.lay.side, S.Px(1, f.k))
     Q.Picture(f.picture, kind, unit)
     putSigns(f)
 end

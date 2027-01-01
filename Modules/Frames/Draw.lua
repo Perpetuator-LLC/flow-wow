@@ -2,7 +2,7 @@
 -- Flow - Frames/Draw.lua
 -- (Flow Unit Frames, stage a) The full look of a unit frame: "you're making my unit frames look just like nameplates. That's not
 -- the mission at all." High bars, the level and name over them, the amount and the share of health in them, power under it, a
--- cast bar, and a round picture at one side that carries the game's own elite dragon.
+-- cast bar, and a picture at one side: round, in the game's own elite dragon, or square where it moves (26.53.202).
 --
 -- It is a nameplate's drawing (PlateSlim.lua S.New) with a layout of its own (f.layout): health, cast, numbers, level, raid mark and
 -- picture are one code for both, and only where they stand differs. So FD says where, and S and Q draw.
@@ -21,6 +21,7 @@ FD.NAME = 13             -- the line of the name over the bars
 FD.APART = 4             -- between the picture and the bars
 FD.INSET = 4             -- a word in a bar, from its end
 FD.SIGNS = 20            -- the signs' size, as Q.Plan counts: about 13 high
+FD.SIGN, FD.SIGN_LEAST, FD.SIGN_MOST = 0.3, 12, 16       -- an elite's on the corner of a square picture: of its width, and between these
 FD.POWER, FD.CAST = 0.4, 0.55      -- how high power and the cast bar are, of health
 FD.CAST_LEAST = 11       -- a cast bar has words in it
 FD.SPEC = { look = "full", width = 180, high = 20, picture = "none", side = "left", words = "above", power = true, cast = false }
@@ -102,6 +103,7 @@ function OWN.Place(f, k)
     f.black:SetShown(black)
     if black then line(f, f.black, L.x, L.healthY, L.w, (f.has.casting and L.castY + L.cast or L.high) - L.healthY) end
     if f.notchAt then ns.barParts.Notch(f.notch, f.health, f.notchAt, L.w, L.health, k) end
+    if f.picture then Q.PictureSize(f.picture, L.side, S.Px(1, k)) end
     Q.Set(f.square, FD.SIGNS, "name", false)
     OWN.Words(f)                                  -- (and the signs with them)
 end
@@ -130,8 +132,18 @@ local function signs(f)
         put(q.mark, wide); put(q.cell, wide)
         taken = wide + 2
     end
-    if q.has.sign then
+    local p = f.picture
+    if q.has.sign and p and p.shows and p.square then
+        -- (On its upper corner away from the bars, a little outside: clear of the face, and as far from the level as can be.)
+        local side, out = L.right and "TOPRIGHT" or "TOPLEFT", L.right and Q.OUT or -Q.OUT
+        Q.SignSize(q, math.max(FD.SIGN_LEAST, math.min(FD.SIGN_MOST, FD.SIGN * p.side)))
+        for _, region in ipairs({ q.sign.pic, q.sign.word }) do
+            region:ClearAllPoints()
+            region:SetPoint(side, p, side, out, 0)
+        end
+    elseif q.has.sign then
         put(q.sign.pic); put(q.sign.word)
+        Q.SignSize(q, q.plan.sign.size)
         taken = taken + q.plan.sign.size + 2
     end
     f.taken = taken
@@ -191,13 +203,13 @@ end
 function OWN.Signs(f)
     local s, L, p = f.put, f.lay, f.picture
     if p and p.shows then
-        Q.PictureSize(p, L.side)
+        Q.PictureSize(p, L.side, S.Px(1, f.k))
         p:ClearAllPoints()
         p:SetPoint("TOPLEFT", f, "TOPLEFT", L.pictureX, -L.pictureY)
     end
     if not s then return true end
     f.framed = p and p.shows and Q.Ring(p, s.class, L.right) or false
-    -- (Its own places for all of it, so Q.Put isn't told of the picture; only of its thin ring, for the level's colour.)
+    -- (Its own places for all of it, so Q.Put isn't told of the picture; only of its thin ring or line, for the level's colour.)
     s.framed, s.todo, s.now = f.framed or nil, nil, nil
     s.picture, s.over, s.edge = nil, nil, p and p.shows and p.edge or nil
     Q.Set(f.square, FD.SIGNS, "name", false)

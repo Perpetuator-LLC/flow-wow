@@ -43,7 +43,7 @@ X.ROWS = {
     -- blow starts; size and own: what it always has, whatever you chose, so that each look can be seen without a click; ground: on a
     -- bit of grass (the dark behind a sign can't be seen on a dark window); drop: this much lower (a big one is higher than its row).
     { left = true, level = 37, unit = "player", target = true, own = { picture = function() return X.Pictured() end },
-      says = "Your target, an easy one: green, its number and the ring." },
+      says = "Your target, an easy one: green, its number and the line round its picture." },
     { left = true, level = 42, class = "elite", says = "Elite: the gold dragon." },
     { left = true, level = 39, class = "rare", todo = { kind = "item", label = "2/6" }, says = "Rare: the silver star. Drops something you need, if it's in your way." },
     { left = true, level = 43, class = "rareelite", says = "Rare elite: the dragon in silver." },
@@ -53,7 +53,7 @@ X.ROWS = {
       says = "A hard one: red. Kill it for the step you're on." },
     { left = true, level = 42, class = "elite", mark = 7, todo = { kind = "kill", label = "3/10" }, now = "route", says = "All of it at once." },
     { left = true, level = 42, class = "elite", unit = "player", target = true, always = true, notch = 0.20, own = { picture = function() return X.Pictured() end }, todo = { kind = "kill", label = "3/10" }, now = "route",
-      says = "The same one as your target: the dragon. Thin line: Execute." },
+      says = "The same one as your target. Thin line: Execute." },
     { left = true, level = 42, class = "elite", target = true, always = true, size = S.BIG, own = { written = "both" }, mode = "pull", back = 0.80, vals = { 35 }, drop = 6,
       says = "Size, Big: the words in the bars. Health as Both." },
     { left = true, level = -1, class = "worldboss", target = true, always = true, size = S.BIG, own = { written = "split" }, mode = "pull", back = 0.55, vals = { 82 }, drop = 16,

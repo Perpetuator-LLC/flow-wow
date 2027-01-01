@@ -64,14 +64,14 @@ C.COUNTS = numbers({ 1, 2, 4, 8, 12, 16 })
 local GROUP = { party = true, raid = true }      -- (what these are for: in sight there, under More for the rest)
 C.FIELDS = {
     { key = "look", label = "Look", options = {
-        { "full", "Full", "High bars with the words in and over them, and a round picture." },
+        { "full", "Full", "High bars with the words in and over them, and a picture beside them." },
         { "slim", "Slim", "Thin lines, drawn as Flow's nameplates are." } } },
     { key = "width", label = "Width", full = true, options = numbers({ 70, 90, 120, 150, 180, 210, 240 }) },
     { key = "high", label = "Height", full = true, tip = "How high its health is.", options = numbers({ 12, 16, 20, 26, 32, 40 }) },
     { key = "picture", label = "Picture", full = true, options = {
         { "none", "None", "No picture." },
         { "still", "Still", "Round, in the game's own dragon frame for an elite, gold, or a rare one, silver." },
-        { "moving", "Moving", "The person itself, moving. It can't be cut round. In dungeons the game may keep it from add-ons: then it's the still one." } } },
+        { "moving", "Moving", "The person itself, moving, in a square: the game can't cut it round. An elite or a rare one has its small sign at the corner. In dungeons the game may keep it from add-ons: then a still one stands in the same square." } } },
     { key = "words", label = "Name", full = true, options = {
         { "above", "Over the bars", "The level and the name have a line of their own." },
         { "in", "In the bar", "In the health bar, and the numbers at its end." } } },

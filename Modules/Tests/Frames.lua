@@ -124,6 +124,50 @@ ns:Register("test", "frames: the ring round a picture has the level's colour, an
     end)
 end)
 
+ns:Register("test", "frames: a moving picture is square, an elite's sign on its corner, and the bars stay (26.53.202)", function(t)
+    local may = true
+    local function stood(fn)
+        with(Q, "Portrait", function() end, function() with(Q, "Seen", function() return true end, function() with(Q, "Model", function() return may end, function()
+            with(Q, "Info", function() return 80, 79, "file", 0, 1, 0, 1 end, fn)
+        end) end) end)
+    end
+    quiet(function() stood(function()
+        Q.Forget()
+        drawn("target", function(p)
+            p.unit = "player"
+            local function choose(kind) C.Set("target", "picture", kind); ns.unitFrames.Dress(p, "target", 1); S.Picture(p) end
+            local function rest() return table.concat({ p.lay.x, p.lay.w, p.lay.high, p.lay.pictureX, p.lay.pictureY, p.picture:GetWidth() }, "|") end
+            S.Square(p, { level = 50, mine = 40, range = 8, class = "elite" })
+            choose("still")
+            local pic, q = p.picture, p.square
+            t:ok(not pic.square and pic.ring:IsShown() and not pic.edge:IsShown() and not pic.ground:IsShown() and not q.sign.pic:IsShown(), "Still: round, in the dragon")
+            local was = rest()
+            for _, gives in ipairs({ true, false }) do
+                may = gives
+                choose("moving")
+                local msg = gives and "Moving" or "the game won't give the model"
+                t:eq(pic.shows, gives and "moving" or "still", msg)
+                t:ok(pic.square and pic.ground:IsShown() and pic.edge:IsShown() and not pic.ring:IsShown(), msg .. ": a square with a thin line, no dragon")
+                t:near(pic:GetWidth(), p.lay.side, 0.01, msg .. ": as large as the round one")
+                t:near((pic.edge:GetVertexColor()), (Q.Color("red")), 0.02, msg .. ": the line has the level's colour")
+                local at, on, _, x = q.sign.pic:GetPoint(1)
+                t:ok(q.sign.pic:IsShown() and on == pic and at == "TOPRIGHT" and x <= Q.OUT, msg .. ": an elite's small sign on the upper corner away from the bars")
+                t:ok(q.sign.pic:GetWidth() < 0.5 * pic:GetWidth(), msg .. ": small")
+                t:ok(select(2, q.level:GetPoint(1)) == p and not q.disc:IsShown(), msg .. ": the level stays by the name")
+                t:eq(rest(), was, msg .. ": bars and picture stand where they did")
+            end
+            C.Set("target", "side", "left"); choose("moving")
+            t:eq((q.sign.pic:GetPoint(1)), "TOPLEFT", "the picture at the left: the other corner")
+            choose("none")
+            t:ok(not pic:IsShown() and q.sign.pic:IsShown() and select(2, q.sign.pic:GetPoint(1)) == p, "no picture: the sign in the name's line")
+            t:near(q.sign.pic:GetWidth(), (Q.Fit(80, 79, q.plan.sign.size)), 0.01, "in the size it has there")
+            choose("still")
+            t:ok(not pic.square and pic.ring:IsShown() and not pic.ground:IsShown() and not q.sign.pic:IsShown(), "Still again: round, in the dragon")
+        end)
+    end) end)
+    Q.Forget()
+end)
+
 ns:Register("test", "frames: hidden health is handed on, never looked into", function(t)
     local HID = setmetatable({}, { __lt = function() error("compared") end, __le = function() error("compared") end, __add = function() error("added") end, __div = function() error("divided") end })
     local got = {}
@@ -274,6 +318,11 @@ ns:Register("test", "click: every choice on the unit frames' page does what it s
         t:ok(not UF.Shows("target"), "this frame: off")
         choose("width", 150)
         t:near(PG.page.samples.target:GetWidth(), 150, 0.01, "Width: on the sample at once")
+        choose("picture", "moving")
+        local pic = PG.page.samples.target.draw.picture
+        t:ok(pic and pic.shows == "moving" and pic.square and pic.ground:IsShown() and not pic.ring:IsShown(), "Picture, Moving: square on the sample")
+        choose("picture", "still")
+        t:ok(pic.shows == "still" and not pic.square and not pic.ground:IsShown(), "Still: round")
         choose("debuffs", "off")
         t:ok(not PG.page.samples.target.areas[1].on, "no debuffs")
         choose("debuffs", "left")

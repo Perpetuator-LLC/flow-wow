@@ -45,7 +45,7 @@ itself to the pull: two mobs past a full track look the same, and at the start a
 - **Health as** (26.53.156): "Sometimes you need to see the percent, sometimes you need to see the health." Amount, percent, both in one, or split: over the bar and in it, and a cast's words the same way. Auto keeps what there was.
 - **A cast grows in every frame** (26.53.156), told from its own start; from the time itself a status bar goes in jumps once the computer has been on for days.
 - **A sample for each look that needs a choice** (26.53.156): one that can't be seen without a click isn't found.
-- **Your target's picture** (26.53.147): none (the start), still, moving. Beyond the signs, so none is under it; since 26.53.153 the still one is round, in the game's own dragon frame. The moving one is the game's model, for one target, started
+- **Your target's picture** (26.53.147): none (the start), still, moving. Beyond the signs, so none is under it; since 26.53.153 the still one is round, in the game's own dragon frame. The moving one is square since 26.53.202 (the game can't cut a model round). It's the game's model, for one target, started
   once for each change of target; where the game hides who it is, the still one.
 - The raid mark is Flow's own drawing, the game's is see-through. Where its number is hidden it's cut out of the game's sheet by the hidden number; should the game refuse that, its own mark is left to show.
 - The enemy's own buffs stood where the signs are: they hang beyond them, the one thing of the game's that moves. The game lets nothing of a nameplate be measured, so Flow goes by what it drew itself; if it refuses that too, the signs stand under the plate.
