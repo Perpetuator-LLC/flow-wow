@@ -1,5 +1,18 @@
 # Changelog
 
+## 26.53.211
+
+Not checked in game yet:
+
+- **Put a unit frame against another and it locks to it.** In Flow Edit Mode, drag one under, over or beside another: while the line shows, the other has a bold orange outline and the handle says "Locks under Party 1". Let go and it's locked. Move a frame and everything locked to it moves along, as you drag. Drag one away and it's free again, with whatever hangs from it. Only lined up with the middle of the screen, or with a frame far off, nothing locks.
+- **It works across Flow's unit frames, Flow Buffs and Flow Cooldowns**: your buffs beside your own frame, cooldowns under them, in one block you move by one piece. Flow's buttons keep their own way of docking.
+- **Locked from the start**: party 2 to 4 under party 1, each party pet beside its owner, bosses 2 to 5 under boss 1, your target's target and your focus's target beside them, your pet beside your frame, and Flow Buffs at your frame's left. A frame you had moved stays exactly where it is; "First places" in `/flow frames` puts all of Flow's unit frames back, locked.
+- **Nothing overlaps when it fills up.** The distance goes by the most a frame may show: every row of buffs and debuffs, and its cast bar. So nothing moves while you play. Choose more or bigger icons, and what hangs there makes room by itself.
+- **The first places are new**, measured for 16:9 screens at any usual UI scale: before, a full target frame ran into the bosses, and the raid stood on the party. Frames you never moved go there.
+- **A click on a frame in Flow Edit Mode no longer counts as moving it.**
+- Point at a frame's handle to see what it's locked to and how many move with it.
+- Which of the game's own frames are hidden is kept for each character now, as the frames' places are.
+
 ## 26.53.210
 
 Not checked in game yet:

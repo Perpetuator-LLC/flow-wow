@@ -28,7 +28,9 @@
 -- inside a box counts toward it (frame.FlowPad), so the icons at the bottom
 -- of Flow Buffs keep the same room above and under. An edge isn't lined up
 -- with another piece's middle: with this many pieces that was mostly noise.
--- It's a settling in line, not a tie: move one later and the other stays.
+-- (26.53.211) Set against another piece of Flow's that has a tie of its own (Ties.lua: unit frames, Flow Buffs, Flow Cooldowns) it locks to
+-- it: the line's outline is bold, and the handle says so before you let go. Anything else is a settling in line: move one later and the
+-- other stays. The room between two goes by what each takes at its fullest (rect.room).
 --
 -- 0.35.330, "they're all out of whack; I don't see what it's aligning to;
 -- maybe it should align to things that are visual, only currently
@@ -66,39 +68,41 @@ end
 -- it's for }). As near as makes no difference: the first. -> how far to move (nil: none within `snap`), the
 -- place it lines up on, and what that place belongs to (nil: the screen).
 function G.Nearest(mine, theirs, snap)
-    local best, bestAt, bestSrc, bestLabel, bestDraw
+    local best, bestAt, bestSrc, bestLabel, bestDraw, bestTouch
     for i, m in ipairs(mine or {}) do
         for _, at in ipairs(theirs or {}) do
             local v = type(at) == "table" and at.v or at
             local d = m and not (type(at) == "table" and at.only and at.only ~= i) and v - m or nil
             if d and math.abs(d) <= (snap or G.SNAP) and (not best or math.abs(d) < math.abs(best) - 0.001) then
+                bestTouch = type(at) == "table" and at.touch or nil
                 best, bestAt, bestSrc = d, v, type(at) == "table" and at.src or nil
                 bestLabel = type(at) == "table" and at.label or nil
                 bestDraw = type(at) == "table" and at.draw or nil   -- (0.35.626: where its line shows, when not at v)
             end
         end
     end
-    return best, bestAt, bestSrc, bestLabel, bestDraw
+    return best, bestAt, bestSrc, bestLabel, bestDraw, bestTouch
 end
 
 -- Pure (26.52.111): the places another thing offers one way, into `out`: its low edge, middle and high edge, each for
 -- the same one of the moving thing's (1, 2, 3); and its far side for each edge, to be set against. gap: the room left
 -- there. beside: the two stand side by side the other way (or one over the other), so they'd touch: else edge on edge.
+-- (touch: they'd be set against each other, the moving one at its low or its high side.)
 function G.Offer(out, o, lo, hi, gapLo, gapHi, beside, middle)
     out[#out + 1] = { v = (lo + hi) / 2, src = o, only = 2 }
     if middle then return out end
     out[#out + 1] = { v = lo, src = o, only = 1 }
     out[#out + 1] = { v = hi, src = o, only = 3 }
-    out[#out + 1] = { v = lo - (beside and gapLo or 0), src = o, only = 3 }
-    out[#out + 1] = { v = hi + (beside and gapHi or 0), src = o, only = 1 }
+    out[#out + 1] = { v = lo - (beside and gapLo or 0), src = o, only = 3, touch = beside and "lo" or nil }
+    out[#out + 1] = { v = hi + (beside and gapHi or 0), src = o, only = 1, touch = beside and "hi" or nil }
     return out
 end
 -- Pure: do two stretches overlap, or nearly?
 function G.Beside(lo1, hi1, lo2, hi2, near) return hi1 > lo2 - (near or 0) and lo1 < hi2 + (near or 0) end
 -- Pure: the room to leave where a's edge `ea` meets b's edge `eb` ("l", "r", "b", "t"): what b asks for (b.gap), less
--- the empty room either has inside its own edge (pad).
+-- the empty room either has inside its own edge (pad), and what either may still take outside it (room, 26.53.211).
 function G.Gap(a, ea, b, eb)
-    return math.max(0, (b.gap or 0) - ((a.pad and a.pad[ea]) or 0) - ((b.pad and b.pad[eb]) or 0))
+    return math.max(0, (b.gap or 0) - ((a.pad and a.pad[ea]) or 0) - ((b.pad and b.pad[eb]) or 0)) + (a.room and a.room[ea] or 0) + (b.room and b.room[eb] or 0)
 end
 
 -- Pure: where a rectangle would settle. rect: the moving thing; screen:
@@ -126,9 +130,9 @@ function G.Snap(rect, screen, others, snap, extraYs)
     end
     local mx, my = G.Marks(rect)
     if rect.middle then mx, my = { false, mx[2], false }, { false, my[2], false } end
-    local dx, x, xSrc, xLabel = G.Nearest(mx, xs, snap)
-    local dy, y, ySrc, yLabel, yDraw = G.Nearest(my, ys, snap)
-    return { dx = dx or 0, dy = dy or 0, x = x, y = y, xSrc = xSrc, ySrc = ySrc, rect = rect, xLabel = xLabel, yLabel = yLabel, yDraw = yDraw }
+    local dx, x, xSrc, xLabel, _, xTouch = G.Nearest(mx, xs, snap)
+    local dy, y, ySrc, yLabel, yDraw, yTouch = G.Nearest(my, ys, snap)
+    return { dx = dx or 0, dy = dy or 0, x = x, y = y, xSrc = xSrc, ySrc = ySrc, rect = rect, xLabel = xLabel, yLabel = yLabel, yDraw = yDraw, xTouch = xTouch, yTouch = yTouch }
 end
 
 -- Pure: the magnet (0.35.480). Where the middle of a thing you hold goes:
@@ -187,6 +191,7 @@ function G.PieceRect(frame)
     if not r then return nil end
     r.name = frame.GetName and frame:GetName() or nil
     r.middle = frame == _G.FlowNavArrow or nil
+    r.frame, r.room = frame, ns.ties.Beyond(frame, r)
     local p = frame.FlowPad
     if p then
         local s = (frame:GetEffectiveScale() or 1) / (UIParent:GetEffectiveScale() or 1)
@@ -195,10 +200,11 @@ function G.PieceRect(frame)
     end
     return r
 end
--- What a drag of this frame moves: it, and Flow's buttons that go with it. -> { [frame] = true }
+-- What a drag of this frame moves: it, Flow's buttons that go with it, and what's locked to it. -> { [frame] = true }
 function G.Moving(target)
-    local out = {}
+    local out, key = {}, target and ns.ties.KeyOf(target)
     if target then out[target] = true end
+    for _, other in ipairs(key and ns.ties.Under(key) or {}) do out[ns.ties.pieces[other].target] = true end
     for _, n in ipairs(G.GroupNow(target)) do
         if _G[n] then out[_G[n]] = true end
     end
@@ -309,7 +315,7 @@ local function build()
     -- The outline round what a line lines up with: four thin edges, twice.
     host.box = { {}, {} }
     for _, edges in ipairs(host.box) do
-        for i = 1, 4 do edges[i] = line(); edges[i]:SetColorTexture(1, 1, 1, 0.8) end
+        for i = 1, 4 do edges[i] = line() end
     end
     host:Hide()
     ns.perf.SetOnUpdate(host, function(self)
@@ -327,17 +333,22 @@ local function build()
     return host
 end
 
-local function outline(edges, r)
-    for _, e in ipairs(edges) do e:ClearAllPoints(); e:SetShown(r ~= nil) end
+-- locks: what you drag would be locked to it: bold, and in Flow's orange.
+local function outline(edges, r, locks)
+    local o, d = ns.theme.arrow, locks and 3 or 1
+    for _, e in ipairs(edges) do
+        e:ClearAllPoints(); e:SetShown(r ~= nil)
+        if locks then e:SetColorTexture(o[1], o[2], o[3], 1) else e:SetColorTexture(1, 1, 1, 0.8) end
+    end
     if not r then return end
     local function at(e, x0, y0, x1, y1)
         e:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", x0, y0)
         e:SetPoint("TOPRIGHT", UIParent, "BOTTOMLEFT", x1, y1)
     end
-    at(edges[1], r.l - 1, r.t, r.r + 1, r.t + 1)
-    at(edges[2], r.l - 1, r.b - 1, r.r + 1, r.b)
-    at(edges[3], r.l - 1, r.b, r.l, r.t)
-    at(edges[4], r.r, r.b, r.r + 1, r.t)
+    at(edges[1], r.l - d, r.t, r.r + d, r.t + d)
+    at(edges[2], r.l - d, r.b - d, r.r + d, r.b)
+    at(edges[3], r.l - d, r.b, r.l, r.t)
+    at(edges[4], r.r, r.b, r.r + d, r.t)
 end
 
 -- Draws (or hides) the two lines for a line-up, and what each lines up with.
@@ -374,8 +385,12 @@ function G.Draw(s)
     local a = s and s.x and s.xSrc and not s.xSrc.middle and s.xSrc or nil
     local b = s and s.y and s.ySrc and not s.ySrc.middle and s.ySrc or nil
     if b == a then b = nil end
-    outline(host.box[1], a)
-    outline(host.box[2], b)
+    local key, side = ns.ties.Would(host.target, s)
+    local to = key and ns.ties.pieces[key].target
+    outline(host.box[1], a, a ~= nil and a.frame == to)
+    outline(host.box[2], b, b ~= nil and b.frame == to)
+    local h = ns.ties.pieces[host.target and ns.ties.KeyOf(host.target)]
+    if h then h:Say(key and "Locks " .. ns.ties.Words(key, side) or nil) end
 end
 
 -- A drag begins: the lines watch this frame.
@@ -391,9 +406,11 @@ end
 -- only (the caller checks). -> dx, dy it moved (screen units)
 function G.Drop(target)
     local was = host and host.target
+    G.settled = nil
     if host then host.target = nil; host:Hide() end
     if not (was and was == target and G.On()) then return 0, 0 end
     local ok, s = pcall(G.Now, target)
+    G.settled = ok and s or nil                -- (on what, for a tie)
     if not ok or not s or (s.dx == 0 and s.dy == 0) then return 0, 0 end
     local x, y = target:GetCenter()
     if not x then return 0, 0 end
@@ -491,7 +508,8 @@ if ns.settings and ns.settings.AddCheck then
         window = { "arrow", "buttons" }, part = "looks", short = "Alignment lines while you move a button", label = "Alignment lines while you move Flow's buttons or arrow",
         note = "(everything in Flow Edit Mode, the arrow with Ctrl + drag)",
         tip = "While you drag something of Flow's in Flow Edit Mode (a button, with the ones that move with it; Flow Buffs, Flow Cooldowns, any other), a line shows when its edge or middle is level with the middle of the screen, a third or a quarter of its width, "
-            .. "or with any other piece of Flow's on the screen: edge with edge, middle with middle, or set right against it. Let go while a line shows and it settles exactly on it. Moving one later doesn't move the other. "
+            .. "or with any other piece of Flow's on the screen: edge with edge, middle with middle, or set right against it. Let go while a line shows and it settles exactly on it. "
+            .. "A unit frame, Flow Buffs or Flow Cooldowns set right against another of those locks to it and moves along with it from then on; drag it away to free it. "
             .. "The arrow goes further: while you drag it, it jumps onto the line (the middle of the screen, or the middle of another piece) and stays there until you pull it away.",
         get = function() return G.On() end,
         set = function(on)

@@ -28,6 +28,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 - **Right-click what you see to change it:** the arrow's, the tracker's, the map's and every window's options are on the thing itself. Flow's page in the game's options keeps what's global, and its search opens the rest for you (not checked in game yet).
 - **The clock in the corner, the zone beside it:** on Flow Top Bar, whatever order you ticked its items in. Click the zone for the world map, again to close it (not checked in game yet).
+- **Lock your frames together:** put a unit frame, your buffs or your cooldowns against another in Flow Edit Mode and they move as one, with room for every buff and debuff (not checked in game yet).
 - **Hide the game's own frames, each by its own tick:** unit frames, party and raid, buffs, debuffs, each only while Flow shows the same (not checked in game yet).
 - **Unit frames you can see while you place them:** in Flow Edit Mode each of Flow's frames is drawn as it will look, with its name on it. Click one for its choices (not checked in game yet).
 - **A trainer's step goes once you've been there:** it names the recipes to ask about, and it's gone the moment the trainer's window opens (not checked in game yet).

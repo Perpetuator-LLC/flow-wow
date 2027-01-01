@@ -364,7 +364,22 @@ local function paneAgain()
 end
 -- (0.35.1020) Which way the row grows: Flow Edit Mode's Flow Cooldowns, "Grow". nil: by the half of the
 -- screen it's in (ns.GrowDefault "row").
-function CD.Grow() return ns.GrowOf(cfg().grow, CD.frame, "row") end
+-- (26.53.211) Where it is until you move it: right of Flow's icon; with Flow Unit Frames lower, and growing right, so that a full row is
+-- under your target's frame and not over it, or over yours. -> x, y from the screen's middle, and whether that's so
+function CD.First()
+    if ns.unitFrames.Enabled() then return 66, -250, true end
+    return 66, -160, false
+end
+-- (Flow Unit Frames switched on or off: to where that is now, unless you put it somewhere.)
+function CD.Home()
+    if not CD.frame or cfg().point ~= nil then return end
+    ns.RestorePlace(CD.frame, cfg(), CD.First())
+    CD.Layout()
+end
+function CD.Grow()
+    if cfg().grow == nil and cfg().point == nil and select(3, CD.First()) and not ns.ties.Way(CD.frame, "row") then return "right" end
+    return ns.GrowOf(cfg().grow, CD.frame, "row")
+end
 function CD.SetGrow(dir)
     if dir ~= nil and not ns.IsGrow(dir) then return false end
     cfg().grow = dir
@@ -409,6 +424,13 @@ function CD.FitBox(n)
     end
     return CD.dir
 end
+-- (26.53.211) How far a full row reaches out of its first face, for what's locked to it (Ties.lua). -> left, right, up, down
+function CD.Room()
+    local dir = CD.Grow()
+    local x, y = CD.FirstAt(dir, CD.MAX_FACES, CD.Centered())
+    local _, _, sx, sy = ns.GrowChain(dir, (CD.MAX_FACES - 1) * (CD.SIZE + CD.GAP))
+    return -math.min(x, x + sx), math.max(x, x + sx), math.max(y, y + sy), -math.min(y, y + sy)
+end
 -- Each face hangs from the one before, the chosen way; the first sits on the row's own spot, or before it (CD.FirstAt).
 function CD.Layout()
     if not CD.frame then return end
@@ -424,15 +446,16 @@ function CD.Layout()
     end
     boxed = nil   -- (the first face and the box, whatever they were)
     CD.FitBox(CD.standing)
+    ns.ties.Later()
 end
 
 local function build()
     local f = CreateFrame("Frame", "FlowCooldowns", UIParent)
     f:SetSize(CD.SIZE, CD.SIZE)   -- (one face, however many stand: its place is the first one's)
     f:SetFrameStrata("MEDIUM")   -- (under the game's own windows, like Flow's icon)
-    ns.RestorePlace(f, cfg(), 66, -160)   -- right of Flow's icon's home spot
+    ns.RestorePlace(f, cfg(), CD.First())
     -- Put back with Flow's other buttons after login and when the screen or UI scale changes.
-    if ns.Placed then ns.Placed(f, function() ns.RestorePlace(f, cfg(), 66, -160); CD.Layout() end) end
+    if ns.Placed then ns.Placed(f, function() ns.RestorePlace(f, cfg(), CD.First()); CD.Layout() end) end
     for i = 1, CD.MAX_FACES do faces[i] = buildFace(f) end
     CD.frame = f
     CD.box = CreateFrame("Frame", nil, f)
@@ -441,6 +464,7 @@ local function build()
     CD.Layout()
     if ns.MoveHandle then
         CD.handle = ns:MoveHandle(f, { name = "the cooldowns", save = function() return cfg() end, edit = true, pane = "cooldowns",   -- (0.35.858: moved in edit mode)
+            tie = { key = "cooldowns", name = "Flow Cooldowns", room = CD.Room, whole = true, stands = CD.On, placed = function() return cfg().point ~= nil end },
             menu = function() return CD.OpenMenu() end,
             onDone = function() CD.Layout(); paneAgain() end })   -- (0.35.1020: moved to the other half, the way it grows by default follows)
     end

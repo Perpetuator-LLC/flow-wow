@@ -90,8 +90,20 @@ UF.POWER_EVENTS = { "UNIT_POWER_UPDATE", "UNIT_MAXPOWER", "UNIT_DISPLAYPOWER" }
 UF.OF = { targettarget = "target", focustarget = "focus" }
 -- In a raid these make room for the raid's frames, once Flow's stand.
 UF.OFGROUP = { party = true, partypet = true }
--- Where each frame goes at first: { point, x, y } from the screen's centre / corner.
+-- Where each frame goes at first: { point, x, y } from the screen's centre / corner. (26.53.211) Of those locked together at first
+-- (Ties.lua, T.FIRST) only the first of each stands here by itself: the others hang from it, and these are for when it's switched off.
+-- Measured for a screen 768 high (16:9 at a UI scale of 1, the tightest) up to 1200: nothing on anything else, each at its fullest.
 UF.DEFAULTS = {
+    player = { "CENTER", -300, -140 }, target = { "CENTER", 300, -140 },
+    targettarget = { "CENTER", 480, -140 }, pet = { "CENTER", -131, -140 },
+    focus = { "CENTER", -300, -11 }, focustarget = { "CENTER", -146, -11 },
+    party1 = { "TOPLEFT", 30, -64 }, party2 = { "TOPLEFT", 30, -129 }, party3 = { "TOPLEFT", 30, -194 }, party4 = { "TOPLEFT", 30, -259 },
+    raid = { "TOPLEFT", 410, -30 },
+    partypet1 = { "TOPLEFT", 314, -80 }, partypet2 = { "TOPLEFT", 314, -145 }, partypet3 = { "TOPLEFT", 314, -210 }, partypet4 = { "TOPLEFT", 314, -275 },
+    boss1 = { "TOPRIGHT", -260, -176 }, boss2 = { "TOPRIGHT", -260, -226 }, boss3 = { "TOPRIGHT", -260, -276 }, boss4 = { "TOPRIGHT", -260, -326 }, boss5 = { "TOPRIGHT", -260, -376 },
+}
+-- Where they went at first before that. A click on one in Flow Edit Mode kept its place as if you had put it there: UF.Unmoved.
+UF.WAS = {
     player = { "CENTER", -300, -140 }, target = { "CENTER", 300, -140 },
     targettarget = { "CENTER", 480, -140 }, pet = { "CENTER", -480, -140 },
     focus = { "CENTER", -300, 60 }, focustarget = { "CENTER", -120, 60 },
@@ -679,11 +691,28 @@ function UF.Fit(f, scale)
     UF.DressAreas(f.areas, f.draw, w, h)
     return w, h
 end
+-- (26.53.211) Once for each place kept from before: still where it was at first? Then you hadn't put it there, and it goes where that is now.
+function UF.Unmoved(unit, f, saved)
+    if saved.looked or type(saved.point) ~= "table" then return false end
+    saved.looked = true
+    local was, p = UF.WAS[unit], UF.Place(unit, saved)
+    if not (was and p) then return false end
+    f:ClearAllPoints()
+    f:SetPoint(was[1], UIParent, was[1], was[2], was[3])
+    local x, y = f:GetCenter()
+    f:ClearAllPoints()
+    f:SetPoint(p[1], UIParent, p[2], p[3], p[4])
+    local x2, y2 = f:GetCenter()
+    if not (x and x2) or math.abs(x - x2) > 3 or math.abs(y - y2) > 3 then return false end
+    saved.point = nil
+    return true
+end
 -- What you move and size: a frame, or what a raid's all stand on. -> its scale
 function UF.PlaceOf(unit, f)
     local saved = savedFor(unit)
     local scale = UF.ScaleFor(saved, UF.Scale(), unit)
     f:SetScale(scale)
+    if saved then UF.Unmoved(unit, f, saved) end
     local p = UF.Place(unit, saved)
     if p then
         f:ClearAllPoints()
@@ -760,11 +789,24 @@ function UF.Watch(f, how)
     end
 end
 
+-- (26.53.211) How far one reaches out of its frame at its fullest, for what's locked to it (Ties.lua): every row of buffs and debuffs it may
+-- show, its cast bar, a slim one's words. -> left, right, up, down
+function UF.Room(f)
+    if not f.areas then return 0, 0, 0, 0 end
+    local k = f.draw:GetScale()
+    local l, r, t, b = AR.Room(f.areas)
+    return l, r, math.max(t, FD.Over(f.draw) * k), math.max(b, FD.Under(f.draw) * k)
+end
+function UF.Tie(unit)
+    return { key = unit, name = (UF.Label(unit):gsub("^Your ", "your ")):gsub("^You$", "your frame"), room = UF.Room,
+        stands = function() if unit == "raid" then return UF.Enabled() and stand(unit) end return UF.Stands(unit) end,
+        placed = function() local s = savedFor(unit) return s ~= nil and s.point ~= nil end }
+end
 -- Its handle in either edit mode: what a frame (or all of a raid's) is moved and sized by.
 function UF.Handle(unit, f)
     if not ns.MoveHandle then return end
     movers[unit] = ns:MoveHandle(f, { name = "Flow Unit Frames: " .. UF.Label(unit), edit = true, pane = "unitframes", paneAt = unit,
-        title = UF.Label(unit), light = true, tag = function() return UF.Tag(unit, f) end,
+        title = UF.Label(unit), light = true, tie = UF.Tie(unit), tag = function() return UF.Tag(unit, f) end,
         editAlso = function() return ns.editMode ~= nil and ns.editMode.active == true end,
         off = function() return UF.Locked() end,
         menu = function() return UF.OpenMenu(unit) end,
@@ -853,6 +895,7 @@ local function apply(noEdit)
         -- (The handles follow the frames: up in edit mode, away with it.)
         if movers.player and ns.RefreshMoveHandles then pcall(ns.RefreshMoveHandles) end
     end
+    step(ns.ties.Apply)
     step(stock, on, stands)
     step(ns.frameHide.Buffs)
     step(ns.plateThreat.sample.Follow)
@@ -920,6 +963,7 @@ end
 function UF.Home(unit)
     local t = savedFor(unit)
     if t then t.point = nil end
+    ns.ties.Home(unit)
     UF.Apply()
 end
 -- A frame's own menu (26.53.205): short, what you do to this one where it stands, and the way to the page, which has every choice.
@@ -954,12 +998,14 @@ end
 
 -- Each character keeps its own (adopting what the account had before, the first time).
 UF.PER_CHAR = { "screen.unitFramePlaces", "screen.unitFrameScale", "screen.unitFrameText", "screen.unitFrameShow",
-    "screen.unitFrameLocked" }
+    "screen.unitFrameLocked", "screen.unitFrameHideGame", "screen.unitFrameHide" }
 for _, path in ipairs(UF.PER_CHAR) do ns:PerCharacter(path, { adopt = function(old) return old end }) end
 
 -- The place back to where it began (out of combat).
 function UF.Reset()
     db().unitFramePlaces = nil
+    for _, unit in ipairs(UF.UNITS) do ns.ties.Home(unit) end
+    ns.ties.Home("raid")
     UF.Apply()
 end
 
@@ -1135,6 +1181,7 @@ function UF.SetEnabled(on)
     db().unitFrames = on and true or false
     if on then FB.Again(); UF.SayOn(InCombatLockdown()) end
     UF.Apply()
+    ns.cooldowns.Home()
 end
 -- One short chat line as they come on (UF.OnWords): where WoW's own went, once; and that it waits for a fight.
 -- (The self-tests click this switch too: nothing is said, or used up, for them.)
@@ -1192,5 +1239,6 @@ function UF.Lines()
     if #none > 0 then out[#out + 1] = "  not on this client: " .. table.concat(none, ", ") end
     for _, line in ipairs(ns.frameHide.Lines()) do out[#out + 1] = "  " .. line end
     out[#out + 1] = "  " .. ns.frameMenu.Line()
+    for _, line in ipairs(ns.ties.Lines()) do out[#out + 1] = "  " .. line end
     return out
 end

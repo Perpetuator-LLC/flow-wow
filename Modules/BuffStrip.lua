@@ -92,6 +92,7 @@ function B.Stands() return B.Shown() and not ns.fallBack.IsDown("buffs") end
 function B.ShowsDebuffs() return B.Stands() and B.Opt("debuffs") ~= "off" end
 -- Either of them changed: your own frame's debuffs (Frames/Choices.lua) and the game's buffs and debuffs follow (Frames/Hide.lua).
 function B.Told()
+    ns.ties.Later()
     if ns.frameChoices.elsewhere == nil then ns.frameChoices.Changed("player") end     -- (a self-test leaves your frames be)
     ns.frameHide.Buffs()
 end
@@ -231,6 +232,7 @@ function B.SetOpt(key, v)
     ns.db.screen.buffStripLook[key] = v
     B.Refresh()
     if key == "debuffs" then B.Told() end
+    ns.ties.Later()
     ns.editPanes.Again("buffs")
     return true
 end
@@ -462,6 +464,20 @@ function B.Box(arr, o, more)
     end
     return box
 end
+-- (26.53.211) How far it reaches out of the strip at its fullest, for what's locked to it or what it's locked to (Ties.lua): every row it may
+-- show as you chose. "All" of them counts as B.MANY. -> left, right, up, down
+B.MANY = 16
+function B.Room()
+    local o, mode, n = B.LayoutOpts(), B.Opt("debuffs"), B.Count()
+    local d = mode ~= "off" and (B.DebuffCount() > 0 and math.min(B.DebuffCount(), B.MANY) or B.MANY) or 0
+    local nb = math.min(n, B.MANY) + (mode == "with" and d or 0)
+    local arr = B.Arrange(nb, mode == "apart" and d or 0, B.Opt("collapse") and B.Cols(o.style, o.dir, o.perRow) or 0, o)
+    local box = B.Box(arr, o, n < 40)
+    local w, h = math.max(1, arr.buffs.lineW), math.max(1, arr.buffs.cellH)
+    if not box then return 0, 0, 0, 0 end
+    if o.dir == "up" then return -box.l, box.r - w, box.hi - h, -box.lo end
+    return -box.l, box.r - w, -box.lo, box.hi - h
+end
 -- The layout options as they stand.
 function B.LayoutOpts()
     return { style = B.Opt("style"), dir = B.Grow(), perRow = B.Opt("perRow"), size = B.Opt("size"), width = B.Opt("width"),
@@ -607,6 +623,7 @@ end
 function B.Place()
     if not strip then return end
     local s = place()
+    ns.ties.Later()
     if s.point then
         ns.RestorePlace(strip, s, 0, 0)
         docked = true
@@ -648,6 +665,7 @@ function B.SetGrow(dir)
     if dir ~= nil and not ns.IsGrow(dir) then return false end
     place().grow = dir
     B.Refresh()
+    ns.ties.Later()
     ns.editPanes.Again("buffs")
     return true
 end
@@ -812,6 +830,8 @@ function B.Start()
         if ns.Placed then ns.Placed(strip, B.Place) end
         if ns.MoveHandle then
             B.handle = ns:MoveHandle(strip, { name = "your buffs", save = place, edit = true, pane = "buffs",
+                tie = { key = "buffs", name = B.NAME, room = B.Room, whole = true, stands = B.Stands, placed = function() return place().point ~= nil end,
+                    first = function() return ns.frameHide.On("units") end },      -- (else it's under the game's own player frame)
                 menu = function() return B.OpenMenu() end,   -- (26.52.75: a right-click in Flow Edit Mode too)
                 onDone = function() B.Refresh() end })   -- (0.35.1020: the default way it grows follows its half)
         end

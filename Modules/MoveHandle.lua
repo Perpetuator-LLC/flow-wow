@@ -56,6 +56,7 @@ end
 -- opts.pane, opts.paneAt (0.35.1020, 26.52.57): the pane of Flow Edit Mode a click on it shows, and where in it (a button's tab).
 -- opts.title (26.53.205): what it is, as its tooltip's first line. opts.light: what's under it stays easy to see (a frame drawn as it will
 --   be): no colour over it, a thin outline, a bold one with the mouse on it. opts.tag: fn -> a name that stands over it all the time, or nil.
+-- opts.tie (26.53.211): this piece can be locked to another, and others to it (Ties.lua has what's in it).
 -- Pure: does a handle show?
 function ns.HandleWanted(keyDown, inCombat, shown, off)
     return (keyDown and not inCombat and shown and not off) and true or false
@@ -145,8 +146,11 @@ function ns.BoxOf(frame) return frame and frame.FlowBox or frame end
 local ALIGN = { left = 0, center = 0.5, right = 1, bottom = 0, middle = 0.5, top = 1 }
 function ns.AlignShift(where, free) return (ALIGN[where] or 0) * math.max(0, free or 0) end
 -- The way something grows: chosen, else by where its frame is now.
+-- (26.53.211: one that hangs from another piece grows away from that.)
 function ns.GrowOf(chosen, frame, shape)
     if ns.IsGrow(chosen) then return chosen end
+    local way = frame and ns.ties.Way(frame, shape)
+    if way then return way end
     local x, y, w, h
     pcall(function()
         x, y = frame:GetCenter()
@@ -261,8 +265,16 @@ function ns:MoveHandle(target, opts)
     function h:Label()
         local pct = math.floor(target:GetScale() * 100 + 0.5)
         -- (0.35.602: the size is on each button now; the note says how.)
-        self.text:SetText("drag to move · Ctrl + wheel to resize")
+        self.text:SetText(self.says or "drag to move · Ctrl + wheel to resize")
         self.size:SetText(pct .. "%")
+    end
+    -- (26.53.211) While you drag it: what it would be locked to if you let go now (nil: nothing).
+    function h:Say(words)
+        if self.says == words then return end
+        self.says = words
+        self:Label()
+        if words then self.text:SetTextColor(1, 0.82, 0) else self.text:SetTextColor(1, 1, 1) end
+        if hovering == self then self:Tip() end
     end
     -- (26.53.205) Its name over it, where what's under it doesn't say it itself.
     function h:Tag()
@@ -306,9 +318,11 @@ function ns:MoveHandle(target, opts)
         if not point then return end
         if ns.screenChange then ns.screenChange.AfterDrag(target) end
         local save = type(opts.save) == "function" and opts.save() or opts.save
-        save.point = point
+        -- (26.53.211: one that hangs from another has no place of its own. What hangs from this one goes along.)
+        if not (opts.tie and ns.ties.Held(opts.tie.key)) then save.point = point end
         save.scale = ns.ClampScale(target:GetScale())   -- the game keeps 1.1 as 1.1000000238
         if opts.onDone then opts.onDone() end
+        if opts.tie then ns.ties.Apply() end
     end
     -- A drag still going when a fight starts is finished at the start of the
     -- fight (still allowed then); a release during the fight does nothing.
@@ -318,6 +332,14 @@ function ns:MoveHandle(target, opts)
         self.moving = false; self:Notes()
         stats.dragging = nil; paintLit()
         target:StopMovingOrSizing()
+        -- (26.53.211: a click on it, to see its choices, is no move.)
+        if opts.tie and not ns.ties.LetGo(self) then
+            self:Say(nil)
+            if ns.guides then pcall(ns.guides.Drop, target) end   -- (only to put the lines away)
+            ns.ties.Apply()
+            if ns.screenChange then ns.screenChange.AfterDrag(target) end
+            return
+        end
         -- (Unreleased) "Dragging it back on top of the flow button turns it off."
         local merge = opts.pair and opts.pair.merge
         -- (0.35.716) The drop only turns the self button off when it may (BB.PutAway says no with buttons 3 and
@@ -330,6 +352,7 @@ function ns:MoveHandle(target, opts)
         end
         -- (Alignment lines, MoveGuides.lua: it settles on the line that shows.)
         if ns.guides then pcall(ns.guides.Drop, target) end
+        if opts.tie then self:Say(nil); ns.ties.Dropped(self, ns.guides.settled) end
         self:Save()
         stats.saved = stats.saved + 1
         stats.lastSaved = (opts.name or "?") .. " at " .. date("%H:%M:%S")
@@ -337,6 +360,7 @@ function ns:MoveHandle(target, opts)
     -- A drag begins (Ctrl held, out of combat). true when it did.
     function h:BeginDrag()
         if locked() or not ns.MoveKeyFor(opts) then return false end
+        if opts.tie then ns.ties.Grab(self) end
         target:StartMoving()
         self.moving = true; self:Notes()
         stats.dragging = true; paintLit()
@@ -376,10 +400,7 @@ function ns:MoveHandle(target, opts)
     end
 
     h:Paint(false)
-    h:SetScript("OnEnter", function(self)
-        hovering = self; paintLit()   -- (0.35.608)
-        self:Paint(true)
-        ns.SetFlowCursor(self, "UI_MOVE_CURSOR")   -- (0.35.621: put back by Core.lua whenever the mouse is off it)
+    function h:Tip()
         ns.Tip(self, "ANCHOR_TOP")
         -- (0.35.617) A Flow button's own tooltip, full, under the handle too: "if they hold control, we're
         -- in that mode to move, but the user can also hover over all of the things that are being
@@ -398,7 +419,15 @@ function ns:MoveHandle(target, opts)
             GameTooltip:AddLine("Ctrl: drag to move, mouse wheel to resize.", 0.7, 0.7, 0.7)
             GameTooltip:AddLine("Let go of the key to use it again.", 0.7, 0.7, 0.7)
         end
+        if self.says then GameTooltip:AddLine(self.says .. ": let go", 1, 0.82, 0)
+        elseif opts.tie then for _, line in ipairs(ns.ties.Tip(self)) do GameTooltip:AddLine(line, 1, 0.82, 0) end end
         GameTooltip:Show()
+    end
+    h:SetScript("OnEnter", function(self)
+        hovering = self; paintLit()   -- (0.35.608)
+        self:Paint(true)
+        ns.SetFlowCursor(self, "UI_MOVE_CURSOR")   -- (0.35.621: put back by Core.lua whenever the mouse is off it)
+        self:Tip()
     end)
     h:SetScript("OnLeave", function(self)
         if hovering == self then hovering = nil end
@@ -519,6 +548,7 @@ function ns:MoveHandle(target, opts)
     target:SetMovable(true)
     target:SetClampedToScreen(true)
     handles[#handles + 1] = h
+    if opts.tie then ns.ties.Add(h) end
     return h
 end
 
@@ -547,7 +577,7 @@ ns.RefreshMoveHandles = refreshAll
 -- (0.35.1037) A handle a self-test made, gone from the list (else it stays in it until the next reload).
 function ns.DropMoveHandle(h)
     for i = #handles, 1, -1 do
-        if handles[i] == h then table.remove(handles, i); h:Hide(); return true end
+        if handles[i] == h then table.remove(handles, i); ns.ties.Drop(h); h:Hide(); return true end
     end
     return false
 end

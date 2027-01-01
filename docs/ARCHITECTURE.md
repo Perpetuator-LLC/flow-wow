@@ -1036,7 +1036,8 @@ yet: [UI.md](UI.md). A new shared part goes in `Modules/UI/`; `tools/lint.ps1` c
   through `ns.fade` (`UF.FadeGame`), each only for a kind of Flow's that stands (`UF.StockPlan`: go, stay; `UF.STOCK_OF` by kind; `UF.EXTRAS`,
   what Flow has none of, stays). `UF.Lines()` (in the diagnostics' "--- top bar") has a line for each (26.52.19). Moved
   and sized in either edit mode (`ns:MoveHandle` with `editAlso`, `UF.EditingNow`: Edit buttons or Flow Edit Mode; the wheel: `UF.ScaleFor`); places in
-  `ns.db.screen.unitFramePlaces[unit] = { point, scale }`. Pure helpers are covered by
+  `ns.db.screen.unitFramePlaces[unit] = { point, scale }`; one that's locked to another has no `point` (`Ties.lua`). First places: `UF.DEFAULTS`,
+  measured by the self-test "ties: the first places at every usual size" (each at its fullest, five sizes of screen): run it after changing one. Pure helpers are covered by
   `Modules/Tests/UnitFrames.lua`. (0.35.1004) A right-click on a frame's handle opens `UF.MenuRows(unit)` (which kinds stand:
   `unitFrameShow[kind] = false`, `UF.Shows`; text mode; `UF.Resize`; lock: `unitFrameLocked`, the handle's `off`); every
   `unitFrame*` choice but the on switch is per character (`UF.PER_CHAR`, adopting the account's the first time).
@@ -1149,6 +1150,13 @@ yet: [UI.md](UI.md). A new shared part goes in `Modules/UI/`; `tools/lint.ps1` c
   held, out of combat; drag to move, mouse wheel to resize. `ns.RestorePlace` puts it back.
   (26.52.75) A frame that shows one thing more at a time stays the size of its first and gives its real extent as
   `frame.FlowBox` (`ns.BoxOver(box, first, last, dir)`): the handle covers that. `h:ScaleTo(size)` sets a size as the wheel does.
+  (26.53.211) `opts.tie` makes a piece one that can be locked to another, and others to it (`Modules/Ties.lua`, `ns.ties`, T; its head says
+  what's in `opts.tie`): unit frames and a raid's base (`UF.Tie`), Flow Buffs, Flow Cooldowns. A tie is `{ to, side, at, off }` in
+  `ns.db.screen.ties[key]` (`false`: dragged free; nothing: its first tie, `T.FIRST`, unless it has a place of its own), per character. The
+  lines' own "set against" makes it (`G.Snap`: `xTouch`, `yTouch`; `T.Would`, `T.Dropped`). Places are worked out (`T.Hang`, pure, by `T.Box`:
+  the frame and the room it takes at its fullest) and each piece is hung from the screen, never from another: a secure frame anchored to Flow
+  Buffs would lock Flow Buffs in a fight. Call `T.Apply()` (or `T.Later()`) after anything that places or sizes a piece or changes how much it
+  may show. Secure ones wait for the end of a fight. `ns.db.screen.tieSpots[key]`: where it last hung, for when what it hangs from is off.
   (26.52.111) Having a handle makes a frame one the alignment lines (`ns.guides`, `Modules/MoveGuides.lua`) line up with: `ns.MovePieces`,
   no list of names. They go by `ns.BoxOf`, leave out what moves with the dragged one (`G.MovesWith`), and keep `G.TOUCH` where two
   meet, less the empty room a box has inside its edge (`frame.FlowPad = { b = 5 }`). `frame.FlowRefit()` is called while it's
