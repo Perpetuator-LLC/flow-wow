@@ -989,12 +989,10 @@ function SP.TierGoal(prof, level, optional)
             local pts, giver, q = questGiver(id)
             local fits = q and (not ns.dungeons or not ns.dungeons.Eligible or ns.dungeons.Eligible(q))
             if fits and giver then
-                local g = goal({ kind = "accept", points = pts, npcs = { giver },
+                return goal({ kind = "accept", points = pts, npcs = { giver },
                               text = SP.QuestWords(q.name, giver, title),
                               details = { why, string.format("No trainer teaches it: %s's quest does.", giver) },
-                              blockedBy = #pts == 0 and ("Flow doesn't know where " .. giver .. " stands") or nil })
-                ns.fallBack.Try("training quest's things", ns.tierItems.Add, g, prof, q)   -- (26.53.186: what it asks for)
-                return g, tier
+                              blockedBy = #pts == 0 and ("Flow doesn't know where " .. giver .. " stands") or nil }), tier
             end
         end
         return goal({ kind = "skill", points = { playerPoint() },

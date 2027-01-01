@@ -41,15 +41,14 @@ end
 -- Pure
 -------------------------------------------------------------------------------
 local NUMBER = { two = 2, three = 3, four = 4, five = 5, six = 6, seven = 7, eight = 8, nine = 9, ten = 10, twelve = 12 }
--- How many of it the quest needs, by its own words: the number right before its name. NF.Number: nil when there's none.
-function NF.Want(words, name) return NF.Number(words, name) or 1 end
-function NF.Number(words, name)
-    if type(words) ~= "string" or type(name) ~= "string" or name == "" then return nil end
+-- How many of it the quest needs, by its own words: the number right before its name. Else 1.
+function NF.Want(words, name)
+    if type(words) ~= "string" or type(name) ~= "string" or name == "" then return 1 end
     words, name = words:lower(), name:lower()
     local from = 1
     while true do
         local s, e = words:find(name, from, true)
-        if not s then return nil end
+        if not s then return 1 end
         local w = words:sub(1, s - 1):match("(%w+) $")
         local n = w and (tonumber(w) or NUMBER[w])
         if n and n >= 1 and n <= 20 then return math.floor(n) end

@@ -307,7 +307,6 @@ function D:Snapshot(reason, spread)
         { "skills", function()   -- (26.53.185: and each run Flow started, CraftCap.lua)
             if c.skills then c.skills("") end
             for _, l in ipairs(ns.craftCap.Lines()) do print(l) end
-            for _, l in ipairs(ns.tierItems.DiagLines()) do print(l) end
         end },
         { "recipes read", function() if ns.recipes and ns.recipes.Lines then for _, l in ipairs(ns.recipes.Lines(nil, time())) do print(l) end end end },   -- (0.35.922: Recipes.lua)
         { "talents", function() c.talents("dump") end },

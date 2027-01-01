@@ -1,5 +1,9 @@
 # Changelog
 
+## 26.53.187
+
+- **Taken out again: what a training quest asks for (26.53.186).** Its step is as it was, and nothing is bought ahead for it. Buying ahead is to be one rule for every step of your route, not one for training quests alone. Crafting still stops at your training cap, and Flow still says what to train next and where.
+
 ## 26.53.186
 
 Not checked in game yet:
