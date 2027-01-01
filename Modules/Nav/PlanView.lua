@@ -339,10 +339,13 @@ local function build()
     f.flows:SetPoint("TOPRIGHT", -8, -51)
     f.flows:SetScript("OnClick", function()
         V.note = nil
-        PM.Usual()
+        if V.Waits() then ns.routeMode.Choose("custom") else PM.Usual() end
         V.Paint()
     end)
-    f.flows:HookScript("OnEnter", function() V.ShowDetails({ "|cffffffff" .. V.BackText() .. "|r", V.BACK_TIP }) end)
+    f.flows:HookScript("OnEnter", function()
+        local waits = V.Waits()
+        V.ShowDetails({ "|cffffffff" .. (waits and V.USE or V.BackText()) .. "|r", waits and V.USE_TIP or V.BACK_TIP })
+    end)
     f.flows:HookScript("OnLeave", function() V.ShowDetails() end)
     f.undo = ns.theme.PanelButton(f, "Undo", 52, 18)
     f.undo:SetPoint("RIGHT", f.flows, "LEFT", -4, 0)
@@ -525,11 +528,22 @@ function V.Paint(side)
     local _, n = PL.Stops(plan, PL.PlaceOf)
     f.rightTitle:SetText("Your route: " .. plural(n, "stop", "stops") .. ", " .. plural(#plan, "step", "steps"))
     f.foot:SetText(PL.extra.startedWords or "The Flow Router has the same steps, in the same order.")
+    V.Head()
+end
+-- Whose route it is, and the way back or there: also at once when that changes anywhere else (OrderRow.lua).
+function V.Head()
+    local f = frame
+    if not (f and f:IsShown()) then return end
+    local waits = V.Waits()
     f.sub:SetText(V.note and ("|cffff9933" .. V.note .. "|r") or V.Status())
-    f.flows:SetText(V.BackText())
-    f.flows:SetShown(ns.focus.State() ~= nil)
+    f.flows:SetText(waits and V.USE or V.BackText())
+    f.flows:SetShown(waits or ns.focus.State() ~= nil)
     f.undo:SetShown(PM.CanUndo() ~= nil)
 end
+-- (26.53.271) A custom route of yours waits while something else leads: the button makes it lead again.
+function V.Waits() return ns.focus.State() == nil and ns.routeMode.Order() ~= "custom" and ns.routeMode.CustomWaits() end
+V.USE = "Use my custom route"
+V.USE_TIP = "The custom route you made leads again, as you left it. What leads now ends."
 V.MOVES = { Up = { "Up", "Puts it before the one above it. You can drag a stop too." }, Down = { "Down", "Puts it after the one under it. You can drag a stop too." } }
 -- The line over the list: whose route this is. (26.53.265) "The first thing you change makes it your custom route": said here, once it is.
 function V.Status()
@@ -537,7 +551,7 @@ function V.Status()
     if (state == "first" or state == "lines" and not ns.focus.idle) and not PM.Refuses() and ns.routeMode.Order() == "custom" then
         return ns.theme:ModeText("custom", ns.focus.StateText())
     end
-    return V.GREY .. "Order: " .. PL.OrderWords() .. ".|r"
+    return V.GREY .. "Order: " .. PL.OrderWords() .. "." .. (V.Waits() and " Your custom route waits." or "") .. "|r"
 end
 function V.BackText() return ns.onlyQuest.On() and ns.onlyQuest.BACK or "Back to " .. tostring(ns.routeMode.BackTo() or ns.nav.OrderName()) end
 V.BACK_TIP = "The route you had before you changed it: what you moved is where Flow puts it, what you added is out again, and what you skipped here is back. Undo takes this back."
@@ -569,17 +583,20 @@ V.TIP = "Flow Planner: your route as a few stops in order, each with why it come
 -- (26.53.256) The one way in, by the three ways to go: the button in the Flow Router and the row in the Flow menu. Opening it changes
 -- nothing. -> { text, tip, func, on }
 -- "It should be very clear and just say Build a custom route. When the user clicks it, it just starts with their current route."
+local function open() V.Show() end
 function V.Entry()
     local RM = ns.routeMode
     if RM.Order() == "custom" then
-        return { text = "Edit custom route", on = true, tip = ns.focus.StateText() .. ". Click: change it in Flow Planner.", func = V.Show }
+        return { text = "Edit custom route", on = true, tip = ns.focus.StateText() .. ". Click: change it in Flow Planner.", func = open }
     end
-    local lead = RM.Lead()
-    if lead and RM.CustomWaits() then
-        return { text = "Back to custom route", tip = lead.words .. " ends, and the route you made leads again. Flow Planner opens on it.",
-            func = function() RM.Choose("custom"); V.Show() end }
+    -- (26.53.271: it read "Back to custom route" and opened the window too. "I think it should just say Edit custom route, right?")
+    if RM.CustomWaits() then
+        local lead = RM.Lead()
+        return { text = "Edit custom route", func = open, tip = V.Waits()
+            and ("It waits while " .. (lead and lead.words or ns.nav.OrderName()) .. " leads. Click: Flow Planner opens, and \"" .. V.USE .. "\" there makes it lead again.")
+            or "Click: change it in Flow Planner." }
     end
-    return { text = "Build a custom route", func = V.Show, tip = "Opens Flow Planner on the route you're on: move, skip, take out or add what you like. Nothing changes until you do. "
+    return { text = "Build a custom route", func = open, tip = "Opens Flow Planner on the route you're on: move, skip, take out or add what you like. Nothing changes until you do. "
         .. "\"Do this first\" and \"Only this quest\" in any step's or quest's right-click menu make one too." }
 end
 ns.commands = ns.commands or {}

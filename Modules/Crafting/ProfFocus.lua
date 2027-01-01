@@ -355,6 +355,7 @@ local function changed(why)
     end
     PF.UpdateBar()
     PF.UpdateArrowLine()
+    ns.routeMode.Update()
 end
 
 function PF.Stop(quiet)   -- (quiet == true: you chose an order, which says it itself: RouteMode.lua RM.Choose)

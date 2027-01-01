@@ -877,7 +877,10 @@ a line of it. `FP.Wants(id)` has such a quest picked up (QuestData.lua, Goals.lu
 `Modules/Nav/PlanFind.lua` (`ns.planFind`) is the search box: `F.Pick` (pure) ranks dungeons and zones by name; the quests come from `ns.questFind` (Quests/QuestFind.lua), each with where it matched.
 
 **One way in** (26.53.256): `V.Entry()` has the words, the tip and the click of the button in the Flow Router (`FlowMapRoute.sorts[3]`) and the Flow menu's row: "Build a custom route", "Edit custom route" on one,
-"Back to custom route" while something else leads before it. Opening the window changes nothing.
+unmarked "Edit custom route" while something else leads before it (`V.Waits`): then the window's own button reads "Use my custom route" (`RM.Choose("custom")`). Opening the window changes nothing.
+
+**Which of the three is marked** (26.53.271): `Modules/Nav/OrderRow.lua` (`ns.orderRow`) makes them and `OR.Paint` marks them, in the frame of the change and not with the list, which is filled a few rows a frame. `F.UpdateBar` and `RM.Update` call it, so whatever changes what leads must
+end in one of those after it has set everything. `X:Mode()` is "custom" only while the custom route has a line or an entry. The tests (`Modules/Tests/OrderMark.lua`) read the buttons after each way of changing the route, in each of the three.
 
 **One list** (26.53.265). Every change of yours to the route you're on is an entry of `N.selection.queue` (`ns.picks`), wherever you make it, and the window reads only that (`PL.Seen` has `PK.Choice()` in it, so a change elsewhere redraws it).
 An entry leads (an order of yours, a ^), or is `free` (added: the planner puts it where it's the least way round, after what leads), or is a `skip` (a step taken off in the window: `how` is what's written to `nav.hidden`, `was` what was there).

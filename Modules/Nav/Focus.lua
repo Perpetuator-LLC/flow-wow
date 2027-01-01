@@ -1054,6 +1054,7 @@ end
 -------------------------------------------------------------------------------
 F.BACK = "x back"   -- (one press on the bar, whichever kind of custom route it is)
 function F.UpdateBar()
+    ns.orderRow.Paint()   -- (the three in the Flow Router say the same as this bar, in the same frame)
     local tracker = _G.FlowTracker
     if not tracker then return end
     local bar = F.bar
@@ -1127,7 +1128,7 @@ function F.ClearClick()
     if F.State() == "first" then ns.picks.Undo("you clicked clear") return end   -- (in a mode your lines wait: they stay)
     F.Clear("you clicked clear (the bar, the menu or /flow focus clear)")
     if ns.nav and ns.nav.ClearSelection then ns.nav:ClearSelection() end
-    if ns.xpValue and ns.xpValue:IsCustom() then ns.xpValue:SetMode(ns.xpValue:Base()) end
+    if ns.xpValue and F.Custom() then ns.xpValue:SetMode(ns.xpValue:Base()) end
     F.UpdateBar()
 end
 

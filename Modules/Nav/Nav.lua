@@ -5828,6 +5828,7 @@ function N:Select(key)
     ns.theme:UpdateRoute()
     N.ByHand()
     pinnedKey = nil
+    ns.routeMode.Update()   -- (the order is what it is now only here: the three in the Flow Router are marked by it)
 end
 
 function N:ClearSelection() self:Select(nil) end

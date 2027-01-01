@@ -3544,7 +3544,7 @@ local function leaveCustom(run)
     F.RemoveDungeon(run.key)
     -- (It was all of it, and the custom route that waited is back: out of that one too.)
     if F.HasDungeon(run.key) then F.RemoveDungeon(run.key) end
-    if F.State() == nil and ns.xpValue and ns.xpValue:IsCustom() then ns.xpValue:SetMode(ns.xpValue:Base()) end
+    if F.State() == nil and ns.xpValue and F.Custom() then ns.xpValue:SetMode(ns.xpValue:Base()) end
     return true
 end
 -- Its tick clicked: mode "with" (on your route) or "off". Either way it's no longer a line of your custom route, and its

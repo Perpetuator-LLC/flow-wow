@@ -817,7 +817,7 @@ ns:Register("test", "route colour shows its state: purple, blue, orange custom",
     local palette = ns.theme.palette
     ns.theme:UsePalette("standard")
     for mode, hex in pairs(want) do
-        with(ns.db.nav, "sorter", mode, function() ns.theme:UpdateRoute() end)
+        with(ns.db.nav, "sorter", mode, function() with(ns.db.nav, "focus", { { key = "test:step", title = "A test" } }, function() ns.theme:UpdateRoute() end) end)
         t:eq(ns.theme.route.hex, hex, mode .. (mode == "selected" and " (old save: Custom route)" or ""))
     end
     with(ns.xpValue, "Mode", function() return "auto" end, function() ns.theme:UpdateRoute() end)
@@ -1912,10 +1912,10 @@ ns:Register("test", "router: one button for your own route: Build a custom route
     for _, b in ipairs(f and f.sorts or {}) do if b.mode == "custom" then rb = b end end
     if not rb then t:ok(true, "(Flow Router not built yet)") return end
     local db = ns.db.nav
-    local saved = { sorter = db.sorter, shown = f:IsShown() }
+    local saved = { sorter = db.sorter, shown = f:IsShown(), focus = db.focus }
     local ok, err = pcall(function()
         for _, mode in ipairs({ "distance", "custom" }) do
-            db.sorter = mode
+            db.sorter, db.focus = mode, mode == "custom" and { { key = "test:step", title = "A test" } } or {}
             ns.mapOverlay._updateList()
             if f:IsShown() then
                 t:ok(rb:IsEnabled() and rb:IsShown(), mode .. ": it can always be clicked")
@@ -1924,7 +1924,7 @@ ns:Register("test", "router: one button for your own route: Build a custom route
             end
         end
     end)
-    db.sorter = saved.sorter
+    db.sorter, db.focus = saved.sorter, saved.focus
     pcall(ns.mapOverlay._updateList)
     if not saved.shown then f:Hide() end
     t:ok(ok, "ran" .. (ok and "" or (": " .. tostring(err))))

@@ -108,10 +108,11 @@ ns:Register("test", "click: route order: the Flow Router's three are unlit while
             ns.db.nav.sorter, ns.db.nav.focus = "custom", { { key = "test:step", title = "A test" } }
             t:ok(RM.CustomWaits(), "one waits")
             M._updateList()
-            if f:IsShown() then t:ok((by.custom:GetText() or ""):find("Back to custom route", 1, true) ~= nil, "and the button says so") end
+            if f:IsShown() then t:ok((by.custom:GetText() or ""):find("Edit custom route", 1, true) ~= nil and not by.custom:GetChecked(), "the button edits it, and isn't marked") end
             local opened = 0
             with(ns.planView, "Show", function() opened = opened + 1 end, function() t:runs("a click on it", by.custom:GetScript("OnClick"), by.custom) end)
-            t:eq(opened, 1, "Flow Planner opens on it")
+            t:ok(opened == 1 and PF.On(), "Flow Planner opens, and nothing ends by that")
+            RM.Choose("custom")
             t:ok(not PF.On() and ns.xpValue:Mode() == "custom" and #ns.db.nav.focus == 1, "the mode is off and your lines lead")
         end)
     end)

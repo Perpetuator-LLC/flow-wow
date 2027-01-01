@@ -170,6 +170,7 @@ local function lead(fn)
     ns.nav.RequestCollect("a test's end")
     if not ok then error(err, 0) end
 end
+FM._lead = lead   -- (OrderMark.lua's tests)
 
 ns:Register("test", "auto: its zones stand in for yours, and yours are never written", function(t)
     lead(function(s, _, nav)
@@ -388,8 +389,12 @@ ns:Register("test", "click: auto: one of the three orders in the Flow menu, and 
         FM.Changed("a test")
         o, lit = rows()
         t:ok(lit == "auto" and not o.custom.disabled, "Auto leads, and the custom route waits: it can be chosen")
-        t:eq(plain(o.custom.text), "Back to custom route", "and says so")
-        with(ns.planView, "Show", function() end, function() o.custom.func() end)
+        t:eq(plain(o.custom.text), "Edit custom route", "by the words it always has")
+        local opened = 0
+        with(ns.planView, "Show", function() opened = opened + 1 end, function() o.custom.func() end)
+        t:ok(opened == 1 and s.on and RM.Order() == "auto", "a click opens Flow Planner, and changes nothing")
+        t:ok(ns.planView.Waits(), "where \"Use my custom route\" stands")
+        RM.Choose("custom")
         t:ok(s.on == nil and ns.xpValue:Mode() == "custom" and #nav.focus == 1, "chosen: it leads")
         nav.sorter, nav.focus = "distance", {}
         RM.Choose("auto")
@@ -397,7 +402,7 @@ ns:Register("test", "click: auto: one of the three orders in the Flow menu, and 
         FM.Changed("a test")
         RM.Choose("custom"); RM.Choose("nonsense")
         t:ok(s.on and FM.On(), "no custom route to go to, or no such order: Auto goes on")
-        local opened
+        opened = nil
         with(ns.menu, "Open", function(_, items) opened = items end, function()
             local cover = RM.Cover(UIParent, UIParent)
             t:ok(pcall(cover:GetScript("OnClick"), cover), "a click on the line")

@@ -2585,46 +2585,7 @@ local function buildList(rest)
     -- Custom route (orange) is on from the moment you change the route yourself
     -- (a ^ in the list below) until nothing of yours is left in it; Auto or
     -- Shortest undoes it at once.
-    -- (26.53.256) The third is a button with words: "Build a custom route" opens Flow Planner on the route you have, "Edit custom route"
-    -- once you're on one. It's the one way in (there was a radio that did nothing until you had one, and "Plan" over it).
-    f.sorts = {}
-    local SORTS = {
-        { "auto", ns.focusMode.NAME, 6, ns.focusMode.TIP },
-        { "distance", "Shortest", 68, "Shortest path: the nearest steps first, in the zones you ticked. Quests 3 or more levels above you wait. Change the order yourself and it's a Custom route." },
-    }
-    for _, sdef in ipairs(SORTS) do
-        local rb = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
-        rb:SetSize(20, 20)
-        rb:SetPoint("TOPLEFT", sdef[3], -58)
-        rb.label = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        rb.label:SetPoint("LEFT", rb, "RIGHT", 1, 0)
-        rb.label:SetText(ns.theme:ModeText(sdef[1], sdef[2]))
-        rb.mode = sdef[1]
-        rb:SetScript("OnClick", function() ns.routeMode.Choose(sdef[1]); M:Redraw() end)
-        rb:SetScript("OnEnter", function(self)
-            ns.Tip(self, "ANCHOR_RIGHT")
-            GameTooltip:AddLine(sdef[4], 1, 1, 1, true)
-            local lead = ns.routeMode.Lead()
-            if lead and ns.routeMode.Order() ~= sdef[1] then GameTooltip:AddLine("Click: " .. lead.words .. " ends, and your route goes by this.", 1, 0.82, 0, true) end
-            GameTooltip:Show()
-        end)
-        rb:SetScript("OnLeave", function() GameTooltip:Hide() end)
-        f.sorts[#f.sorts + 1] = rb
-    end
-    local cb = ns.theme.PanelButton(f, "", 130, 20)
-    cb:SetPoint("TOPLEFT", M.CUSTOM_X, -58); cb:SetPoint("TOPRIGHT", -8, -58)
-    cb.mode, cb.label = "custom", cb:GetFontString()
-    cb.lit = cb:CreateTexture(nil, "OVERLAY")   -- (a line under it while you're on one, where the other two have their dot)
-    cb.lit:SetPoint("BOTTOMLEFT", 3, 0); cb.lit:SetPoint("BOTTOMRIGHT", -3, 0); cb.lit:SetHeight(2)
-    function cb:SetChecked(on)
-        local r = ns.theme:ModeColor("custom")
-        self.lit:SetColorTexture(r[1], r[2], r[3], 1)
-        self.lit:SetShown(on and true or false)
-    end
-    function cb:GetChecked() return self.lit:IsShown() end
-    cb:SetScript("OnClick", function() GameTooltip:Hide(); ns.planView.Entry().func(); M:Redraw() end)
-    ns.TipOnHover(cb, function() local e = ns.planView.Entry() return { e.text, e.tip } end)
-    f.sorts[#f.sorts + 1] = cb
+    f.sorts = ns.orderRow.Make(f, -58, M.CUSTOM_X, function() M:Redraw() end)   -- (OrderRow.lua: painted by every change of what leads)
 
     -- (26.53.195) What leads the route in place of the three, right under them: "Professions mode: Cooking". A click changes it.
     f.lead = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
@@ -3078,18 +3039,10 @@ local function updateList(rest)
     list.routeDrop:SetShown(not hidden)
     list.routeDrop:Update()
     -- (Following a party's shared route: that's what leads, and the title says so.)
-    local following = (ns.party and ns.party:Following()) or (ns.partyHelp and ns.partyHelp:Joined())
+    local following = ns.orderRow.Following()
     local lead = not following and ns.routeMode.Lead() or nil
-    local lit = following and ns.xpValue:Mode() or ns.routeMode.Order()
-    for _, rb in ipairs(list.sorts) do
-        local on = lit == rb.mode
-        rb:SetChecked(on)
-        rb:SetShown(not hidden); rb.label:SetShown(not hidden)
-        if rb.mode == "custom" then
-            local words = ns.theme:ModeText("custom", ns.planView.Entry().text)
-            if rb.said ~= words then rb.said = words; rb:SetText(words) end
-        end
-    end
+    for _, rb in ipairs(list.sorts) do rb:SetShown(not hidden); rb.label:SetShown(not hidden) end
+    ns.orderRow.Paint()
     ns.ui.Say(list.lead, lead and ns.routeMode.LeadText(lead) .. "  |cff888888(click: change)|r" or "")
     list.lead:SetShown(lead ~= nil and not hidden)
     list.modeBtn:SetShown(lead ~= nil and not hidden)

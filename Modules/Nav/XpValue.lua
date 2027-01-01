@@ -172,7 +172,8 @@ function X:Mode()
     if mode and mode.objective then return mode.objective end
     m = m == "selected" and "custom" or m
     -- (26.52.51: while a route mode is on, your custom route waits: its steps go in your last order.)
-    if m == "custom" then return mode and self:Base() or m end
+    -- (26.53.271: nor is it one with nothing left in it, until the steps are gathered again and your order is put back.)
+    if m == "custom" then return (mode or #ns.focus.Lines() == 0) and self:Base() or m end
     return known(m) and m or X.DEFAULT
 end
 function X:IsCustom() return self:Mode() == "custom" end
@@ -207,7 +208,7 @@ function X:SetMode(m)
     -- which waits, stays.
     local waits = ns.db.nav.sorter == "custom" and ns.routeMode.On() ~= nil and ns.picks.Any()
     if waits then ns.db.nav.baseSorter = m else ns.db.nav.sorter, ns.db.nav.baseSorter = m, m end
-    ns.nav:ClearSelection()
+    ns.nav:ClearSelection()   -- (and the three orders are marked anew)
     ns.nav.Ticked("what the route is for")
 end
 

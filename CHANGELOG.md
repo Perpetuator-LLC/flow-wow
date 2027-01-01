@@ -1,5 +1,13 @@
 # Changelog
 
+## 26.53.271
+
+Not checked in game yet:
+
+- **You see at once that you're on your custom route.** The moment you change something, with a ^, a move, a skip, an added quest or "Only this quest", Auto's or Shortest's tick is gone in the Flow Router and "Edit custom route" has one, in orange. It could take a second click before they said so. "x back" puts the tick back where it was, just as fast.
+- **The button never says "Back to custom route" any more.** That read as a way back and opened Flow Planner. It's "Edit custom route" whenever you have one, and opening it changes nothing. If Auto, Shortest or professions mode leads while yours waits, Flow Planner says so and has a button, "Use my custom route".
+- Taking the last thing out of your custom route marks your usual order at once.
+
 ## 26.53.270
 
 Not checked in game yet:

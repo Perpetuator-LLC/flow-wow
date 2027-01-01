@@ -308,6 +308,7 @@ function RM.UpdateArrowLine()
     RM.toggle:SetShown(on)
 end
 function RM.Update()
+    ns.orderRow.Paint()
     RM.UpdateBar()
     RM.UpdateArrowLine()
 end
