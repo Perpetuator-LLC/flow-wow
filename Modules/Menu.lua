@@ -15,7 +15,7 @@ local Menu = {}
 ns.menu = Menu
 -- (0.35.755) What each of Flow's windows is, for its entry under Windows (pointed at).
 Menu.WINDOW_TIPS = {
-    Settings = "Flow Settings: every option, grouped by when you'd use it.",
+    Settings = "Flow Settings: what touches all of Flow, and a search that finds every other option on the thing it's about.",
     Improvements = "Flow Improvements: what would help most now, best first: gear, bag room, skills, quests to hand in.",
     Professions = "Flow Professions: what to make next to skill up, what it takes, and where to get it.",
     Banker = "Flow Banker: what goes in and out of your bank, and what's in it. It opens at the bank by itself.",
@@ -823,7 +823,7 @@ function Menu._Rows() return rows, flyRows end
 
 -- (0.35.807) A group of kinds as menu rows (Nav.lua "routeKindGroup"): the group's tick, then a tick for
 -- each kind in it, indented. The group's tick off: none of them is on the route (they show unticked);
--- ticking one ticks the group again. The same rows are in Flow Settings (Menu.SettingsSections).
+-- ticking one ticks the group again.
 function Menu.GroupItems(group)
     local nav = ns.nav
     local gdef = ns:Get("routeKindGroup", group)
@@ -843,6 +843,34 @@ function Menu.GroupItems(group)
         end
     end
     return items
+end
+
+-- "How it's planned" (26.53.210): the rules the route goes by, here from Flow's page in the game's Options: the ticks whose
+-- home is the route (SettingsHomes.lua), a grey heading for each `under`. Those the menu has elsewhere (rows) stay there.
+function Menu.PlanItems(...)
+    local have = {}
+    for i = 1, select("#", ...) do
+        for _, it in ipairs(select(i, ...)) do
+            if it.text then have[it.text] = true end
+            if it.same then have[it.same] = true end
+        end
+    end
+    local S = ns.settings
+    local parts, by = {}, {}
+    for _, def in ipairs(S.HomeChecks("route")) do
+        if def.get and def.set and not have[def.label] then
+            local under = S.Under(def) or "More"
+            if not by[under] then by[under] = {}; parts[#parts + 1] = under end
+            table.insert(by[under], def)
+        end
+    end
+    local out = {}
+    for i, under in ipairs(parts) do
+        if i > 1 then out[#out + 1] = { rule = true } end
+        out[#out + 1] = { text = under, disabled = true, caption = true }
+        for _, def in ipairs(by[under]) do out[#out + 1] = S.TickRow(def, "route") end
+    end
+    return out
 end
 
 -- "Route includes": one tick per kind of step (Nav.lua N.Kinds; Goals.lua
@@ -936,6 +964,7 @@ end
 --
 --   Order                 how the route is sorted
 --   Route includes        which kinds of steps are on it; clear your skips
+--   How it's planned      the rules it goes by (26.53.210)
 --   Professions           professions mode (the route is only them), and how they fit your usual route
 --   Go to the nearest...  repair, vendor, flight master, inn, mailbox, bank
 --   Waypoint              set one, follow someone, clear it
@@ -951,7 +980,7 @@ end
 -- Every entry is under a title (nothing loose at the bottom), and no entry
 -- is in two places. A section with nothing in it is left out. The menu
 -- folds each section into one row (Menu.Fold).
-Menu.SECTIONS = { "Professions mode", "Custom route", "Order", "Route", "Professions", "Quests", "Nearest...", "Waypoint", "Dungeons", "Party",
+Menu.SECTIONS = { "Professions mode", "Custom route", "Order", "Route", "How it's planned", "Professions", "Quests", "Nearest...", "Waypoint", "Dungeons", "Party",
                   "Zones", "On the map", "Windows", "Dev" }   -- (0.35.1013: Dev, on a developer install only)
 
 -- Flow's buttons (0.35.564: "all those options for the buttons should just move to the buttons"):
@@ -967,27 +996,10 @@ end
 -- What left the menu for Flow Settings: each a group there, a small heading
 -- and the same entries (a tick stays a tick, an action becomes a button).
 function Menu.SettingsSections()
-    local nav = ns.nav
-    local function safe(fn, ...)
-        if not fn then return {} end
-        local ok, res = pcall(fn, ...)
-        return (ok and type(res) == "table") and res or {}
-    end
     local out = {}
-    out[#out + 1] = { group = "route", topic = "travel.arrow", title = "Arrow", build = function()   -- (0.35.610: "it should just say arrow")
-        local items = safe(nav.TravelMenuItems)
-        for _, it in ipairs(safe(nav.ArrowMenuItems, nav)) do items[#items + 1] = it end
-        return items
-    end }
-    -- (0.35.807) Flight paths: the route menu's group tick and the two under it (Menu.GroupItems).
-    out[#out + 1] = { group = "route", topic = "travel.flights", title = "Flight paths on the route", build = function()
-        return Menu.GroupItems("flights")
-    end }
-    -- (Hover-to-bind and "show keys bound to spells" are Flow Settings' own
-    -- buttons with the keys; text-to-speech is its own tick under Bonus mode.
-    -- 0.35.280: each was there twice.)
+    -- (26.53.210: the arrow's look and the flight paths stood here; they're in the arrow's menu and the Flow menu, Route.)
     -- (26.52.1) Any window's menu rows, registered: ns:Register("settingsSection", key, { group, topic, home, title,
-    -- build }). With `home` (a key of S.HOMES) they stand in that window's part of "On their windows".
+    -- build }). With `home` (a key of S.HOMES) they stand in that window's part of "On their windows", if it has one.
     for _, sec in ns:Each("settingsSection") do
         if type(sec) == "table" and type(sec.build) == "function" then out[#out + 1] = sec end
     end
@@ -1218,7 +1230,7 @@ function Menu:RouteItemsRaw()
     -- (0.35.495: "an option to follow paths, on by default ... I can toggle
     -- it off if it's causing problems." The same switch as in Flow Settings.)
     includes[#includes + 1] = { rule = true }
-    includes[#includes + 1] = { text = "Follow paths I've walked", stay = true, minor = true, paths = true,
+    includes[#includes + 1] = { text = "Follow paths I've walked", stay = true, minor = true, paths = true, same = "Arrow follows paths you've walked",
         checked = ns.db.nav.arrowPaths ~= false,
         tipLines = { "Follow paths I've walked", "On: where you've walked before, the arrow leads along that path (round a cliff, up a ramp, into a cave).",
             "Off: the arrow points straight at the step. Ways in and out of a city (a lift, a gate) are still used." },
@@ -1229,6 +1241,7 @@ function Menu:RouteItemsRaw()
     includes[#includes + 1] = { text = string.format("Clear all skips (%d)", nHidden), disabled = nHidden == 0,
         tip = "Every step you skipped is back on the route.", func = function() ns.commands.nav("unskip") end }
     section("Route", includes)
+    section("How it's planned", safe(Menu.PlanItems, order, includes))
     section("Professions", safe(Menu.ProfessionItems))
     -- How far above you a quest may be (0.35.379, QuestData.lua).
     -- (0.35.643: "Quests", was "Quest levels"; a grey heading inside says what its choices are.)

@@ -448,7 +448,7 @@ RW.THEMES = {
     gone = "the step itself wasn't there any more: what makes it had let it go (the record says why)",   -- (26.53.72)
     pass = "a later part of the plan put another step first, after the keep-first rule (the record says which)",   -- (26.53.97)
     login = "the step first when you logged out (or reloaded) wasn't first after it",       -- (0.35.927)
-    countdown = "a quicker way was taken by the countdown, not by your click (Flow Settings: Take a quicker way by itself)",   -- (0.35.945)
+    countdown = "a quicker way was taken by the countdown, not by your click (the Flow menu, How it's planned: Take a quicker way by itself)",   -- (0.35.945)
     other = "reordered, cause not known",
 }
 -- (0.35.945) A quicker way taken (BetterRoute.lua BR.Take): the hold on `held` ended, by "click" (Take it:

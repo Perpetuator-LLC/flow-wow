@@ -1126,6 +1126,6 @@ ns:Register("advisor", "clickBindings", {
 ns:Register("help", "clicks", { order = 49, title = "Clicks on unit frames", lines = {
     "/flow clicking: which of your clicks don't cast your best rank, and a button that opens the game's Click Casting. The tab on your spellbook opens both at once.",
     "/flow clicks: what each mouse button does on a party or player frame (the game's Click Bindings), and whether a plain click still targets.",
-    "/flow clicks macros: make your click-cast macros now (\"F Thorns\": one per heal, cure, buff for others and resurrection, cast by name so always your best rank), and bring back any you deleted. Flow keeps them up to date by itself out of a fight (Flow Settings, In a group: Keep click-cast macros up to date); drag each onto its click in Key Bindings > Click Casting, once.",
+    "/flow clicks macros: make your click-cast macros now (\"F Thorns\": one per heal, cure, buff for others and resurrection, cast by name so always your best rank), and bring back any you deleted. Flow keeps them up to date by itself out of a fight (right-click Flow Click Casting's title bar: Keep click-cast macros up to date); drag each onto its click in Key Bindings > Click Casting, once.",
     "/flow under: what is under the mouse right now (hover a frame that ignores your clicks first).",
 } })

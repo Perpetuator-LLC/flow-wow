@@ -420,7 +420,6 @@ ns:Register("routeKind", "hearth", { order = 60.5, default = true, label = H.LAB
     match = function(g) return g.provider == "hearth" end })
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck{ group = "route", topic = "travel.route", label = H.LABEL, tip = H.TIP, note = "(also in the route menu)",
-        general = "it's about your route, wherever you see it",
         synonyms = { "hearth", "inn", "innkeeper", "home", "set hearthstone" },
         get = H.On, set = function(on) H.SetOn(on) end }
 end

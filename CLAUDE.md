@@ -420,14 +420,16 @@ If anything is there, fix it before other work, even if nobody mentioned it:
    `Modules/TabComplete.lua`), so Tab finishes them: a self-test fails without. A new word of an old command goes in its registration too. The release's summary for
    players, `docs/RELEASE-NOTES.md`, is written when a release is cut (`docs/PUBLISHING.md`).
 5. One commit per change, message `Flow x.y.z: what changed`.
-6. **A new option** goes in the settings group where a player would look for it while doing
-   that thing (`S.GROUPS` in `Modules/Settings.lua`: Your easy key, In a group, Finding your
-   way, Quests, Loot and selling, New spells and professions, On your screen), not in a group
-   named after the part of Flow that implements it. From another file:
-   `ns.settings:AddCheck{ group = "route", topic = "travel.map", ... }`: `topic` is where it
-   stands when a player files the page by subject (`S.TOPICS`, the other choice since 0.35.850;
-   pull request 48), and the settings self-test fails on one that resolves to no subject. The
-   game's own settings stay apart, under "Suggested WoW settings".
+6. **A new option goes on the thing it changes** (26.53.210): in the menu of a right-click on it, or its window's (the cog),
+   never on Flow's page in the game's Options. `ns.settings:AddCheck{ window = "tracker", under = "In a dungeon", group = "group",
+   topic = "travel.map", ... }` does it: `window` is a home of `S.HOMES` (`Modules/SettingsHomes.lua`), `under` the named section of
+   its menu (none: the first, for the few everyday ones). The page's search finds it there by itself. Only what is **global** goes on
+   the page: it touches many parts of Flow, or has nothing on the screen to click. Say which: `general = "why"`; a self-test fails on a
+   tick with neither. Whether a thing is shown at all may stand in both (`shows = true`, "What Flow shows"): what's off can't be clicked.
+   On the page it stands in the group where a player would look for it while doing that thing (`S.GROUPS`), and by subject
+   (`topic`, `S.TOPICS`, the other filing since 0.35.850, pull request 48). Give a tick both, wherever it lives: the search goes by them.
+   One option, one place: a menu of your own that says it in shorter words says so with `same = "<the tick's label>"`.
+   The game's own settings stay apart, under "Suggested WoW settings". Where every option went: `docs/proposals/SETTINGS-MAP.md`.
 7. **A new Flow view that goes with one of the game's windows** gets a button on that window:
    one `ns:Register("gameButton", ...)` (`Modules/GameButtons.lua`). The view stays closed until
    it's clicked.

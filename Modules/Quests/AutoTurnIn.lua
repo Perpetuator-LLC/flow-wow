@@ -86,7 +86,7 @@ local function leftToYou(title, why)
         ns:Print(AT.LEFT_WORDS)
     end
 end
-AT.LEFT_WORDS = "Flow takes only the quests on your route. To take every quest you're offered, tick Accept everything in Flow Settings (Quests), or type /flow accept all."
+AT.LEFT_WORDS = "Flow takes only the quests on your route. To take every quest you're offered, tick Accept everything on Flow's bar over the quest window, or type /flow accept all."
 
 -- The first new quest worth opening in an NPC's list
 -- ({ { id, trivial, repeatable }, ... }): its position and id, or nil.

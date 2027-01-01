@@ -122,20 +122,4 @@ ns:Register("test", "bags: the gear set marks' diagnostics say what this client 
     t:ok(ok and lines[1]:find("GetItemIDs", 1, true) ~= nil, "it says whether GetItemIDs is there")
 end)
 
-ns:Register("test", "settings: Flow Settings' own arrow, map and Flow Seller rows stand on their windows", function(t)
-    if InCombatLockdown() then t:ok(true, "(not in a fight)") return end
-    local S = ns.settings
-    local ok, f = pcall(S._Build, "use")
-    t:ok(ok and f ~= nil, "the page builds")
-    if not (ok and f) then return end
-    local b = f.builtInHomes or {}
-    t:ok(#(b.arrow or {}) > 0, "the arrow's look: on the arrow")
-    t:ok(#(b.map or {}) > 0, "the route on the map and the minimap: on Flow Router")
-    t:ok(#(b.seller or {}) > 0, "auto-sell: on Flow Seller")
-    t:ok(f.homeTop and f.homeTop.arrow ~= nil and f.homeTop.map ~= nil and f.homeTop.seller ~= nil, "each has its part under On their windows")
-    local function has(label)
-        for _, c in ipairs(S:Checks()) do if (c.label:GetText() or ""):find(label, 1, true) == 1 then return true end end
-        return false
-    end
-    t:ok(has("Flow Seller: auto-sell at vendors") and has("Path moves along the route"), "still on the page, so the search finds them")
-end)
+

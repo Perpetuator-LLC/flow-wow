@@ -456,7 +456,7 @@ function SP.Lines()
 end
 
 if ns.settings and ns.settings.AddCheck then
-    ns.settings:AddCheck{ group = "route", topic = "travel.route", window = "arrow", label = "Lead me to spread-out quests too",
+    ns.settings:AddCheck{ group = "route", topic = "travel.route", window = "route", label = "Lead me to spread-out quests too",
         tip = "Off: a quest whose mobs or items are all over the area is done on the way to the steps that have one place, and the arrow leads to it when those are done. On: the arrow leads to it like any other step.",
         synonyms = { "spread", "all over the zone", "along the way", "on the way", "spiders" },
         get = function() return ns.db.nav.leadSpread == true end,

@@ -19,8 +19,8 @@
 -- moves, shows, hides or calls anything on the game's window (the same as GameButtons.lua). While the quest's
 -- page has one that starts an escort or a fight at once, a line over the bar says it's yours to accept (26.53.31,
 -- StartsNow.lua). "Flow buttons
--- on WoW's windows" (Flow Settings, On your screen) turns it off with the rest. The same two choices are in
--- Flow Settings (Quests) and /flow accept route | all | off.
+-- on WoW's windows" (Flow Settings, On your screen) turns it off with the rest. The same two choices, turning in and the
+-- rest of what Flow does at an NPC are in the bar's menu (right-click it, or its cog), and /flow accept route | all | off.
 
 local _, ns = ...
 local B = {}
@@ -60,6 +60,17 @@ local function say()
     if AT and AT.AcceptWords then ns:Print(AT.AcceptWords(AT.RouteOn(), AT.AllOn())) end
 end
 
+-- (26.53.210) The bar's ticks as settings too: its menu, the search, and what you share.
+ns.settings:AddCheck{ group = "quests", topic = "travel", label = "Turn in finished quests for you", synonyms = { "hand in", "auto turn in", "turnin" },
+    tip = "Talk to the NPC and Flow picks the finished quest, completes it and takes the reward. With several rewards to choose from, you pick (the green arrow is Flow's pick: its tooltip says why). Quests that take gold are left to you. Hold Ctrl as you click an NPC: that visit is yours.",
+    get = function() return ns.autoTurnIn.TurnInOn() end, set = function(on) ns.db.quests.autoTurnIn = on and true or false end }
+ns.settings:AddCheck{ group = "quests", topic = "travel", label = "Accept Flow's route quests for you", synonyms = { "auto accept", "pick up" },
+    tip = "Talk to a quest giver and Flow opens and accepts the quests your route has you pick up (after turning in any finished ones): in the zones you picked and near your level, and in a city your class quests and the ones that lead into your zones. Any other quest is left to you, and a line over this bar says why. The same as the bar's own tick.",
+    get = function() return ns.autoTurnIn.RouteOn() end, set = B.SetRoute }
+ns.settings:AddCheck{ group = "quests", topic = "travel", label = "Accept every quest for you", synonyms = { "auto accept", "pick up", "all quests" },
+    tip = "Flow takes every quest an NPC offers you, grey ones too, whether or not it's on your route. Repeatable hand-ins are left to you, for they use up what you carry. The same as the bar's own tick.",
+    get = function() return ns.autoTurnIn.AllOn() end, set = B.SetAll }
+
 local function tip(self)
     ns.Tip(self, "ANCHOR_TOP")
     for i, line in ipairs(self.tipLines or {}) do
@@ -91,12 +102,15 @@ function B.Build(frame)
     local bar = CreateFrame("Frame", nil, frame)
     bar:SetHeight(ns.theme.TITLE_H)
     bar.head = ns.theme:TitleBar(bar, "Flow", B.ICON)
+    bar:EnableMouse(true)   -- (for the right-click)
     bar.route = check(bar, "Accept Flow's route", B.ROUTE_TIP, B.SetRoute)
-    bar.route:SetPoint("LEFT", bar.head.text, "RIGHT", 8, 0)
+    -- (26.53.210) What Flow does for you at an NPC is set here: a right-click on the bar, or its cog (S.HOMES.questwindow).
+    local cog = bar.head.settingsCog
+    bar.route:SetPoint("LEFT", cog or bar.head.text, "RIGHT", 8, 0)
     bar.all = check(bar, "Accept everything", B.ALL_TIP, B.SetAll)
     bar.all:SetPoint("LEFT", bar.route.label, "RIGHT", 8, 0)
     local w = 9 + 16 + 6 + (bar.head.text:GetStringWidth() or 30) + 8 + 20 + (bar.route.label:GetStringWidth() or 110)
-        + 8 + 20 + (bar.all.label:GetStringWidth() or 100) + 10
+        + 8 + 20 + (bar.all.label:GetStringWidth() or 100) + 10 + (cog and 6 + 14 or 0)
     bar:SetWidth(w)
     -- Its bottom on the window's top edge, as every Flow tab (GB.PlaceTab, 0.35.834): nothing to stack.
     local GB = ns.gameButtons

@@ -1232,7 +1232,7 @@ ns:Register("help", "dungeonbosses", { order = 53, title = "Flow Dungeon Map's b
     "Right of the map: the dungeon's bosses, each with Flow's short note on how to beat it and a table of what it drops: the item, its slot, and how much better it is than what you wear.",
     "\"For:\" at the top ticks the specs the drops are judged for (any number of your class's); \"Upgrades only\" hides what's better for none of them.",
     "Click a note to copy it (Ctrl+C), or press Party / Raid beside the boss to say it in your group's chat. Right-click a boss or its note to edit the note: your words are kept for the account.",
-    "Drop chances (Flow Settings, Loot and selling; not tested yet) are learned from the corpses you loot: a count until Flow has seen enough, then a share.",
+    "Drop chances (right-click Flow Dungeon Map's title bar; not tested yet) are learned from the corpses you loot: a count until Flow has seen enough, then a share.",
     "The skulls on the picture have the list's numbers. Point at a boss or one of its drops: a circle shows where it stands (a wide one: about there). Click to keep it. One you've beaten this run is dimmed.",
     "The order is the one you beat them in, learned each run; until then, the loot list's.",
     "Point at a drop for the game's tooltip; shift-click it to link it in chat.",

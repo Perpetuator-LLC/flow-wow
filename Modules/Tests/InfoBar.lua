@@ -370,11 +370,6 @@ ns:Register("test", "click: every kind of row in Flow Top Bar's menus does what 
         click(row(rows, "push"), "Move the game's frames down, again")
         t:eq(d.infoBarPushOn, nil, "and off again")
 
-        local opened = false
-        with(ns.settings, "OpenFor", function(_, w) opened = (w == "infobar") end, function()
-            click(row(rows, "settings"), "Flow Settings")
-        end)
-        t:ok(opened, "Flow Settings opens")
 
         click(row(rows, "hide"), "Hide Flow Top Bar")
         local f = IB.Frame()

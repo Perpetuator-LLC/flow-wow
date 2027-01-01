@@ -198,6 +198,7 @@ function MB.LayerItem(key, def)
         return MB.Ticked(ns:Get("mapLayer", def.under))
     end
     local it = MB.LayerRow(key, def, MB.Ticked(def), parentOn())
+    it.same = def.same   -- (its tick's words: one setting, one row. SettingsHomes.lua)
     it.func = function() MB.SetLayer(key, not MB.Ticked(def)) end
     it.refresh = function(row)
         row.checked = MB.Ticked(def)
@@ -235,15 +236,31 @@ function MB.MenuItems()
         if ok and it then items[#items + 1] = it
         else ns:Log("menu", "the Flow map button's " .. tostring(e.key) .. ": " .. tostring(it)) end
     end
-    items[#items + 1] = { rule = true }
-    items[#items + 1] = { text = "Dungeons button on the minimap", checked = MB.DungeonMinimapOn(), stay = true,
-        tip = "A round button on the minimap's rim: click for Flow Dungeon Map, right-click to pick a dungeon. Hold the move key and drag to place it.",
-        func = function() MB.SetDungeonMinimap(not MB.DungeonMinimapOn()) end,
-        refresh = function(row) row.checked = MB.DungeonMinimapOn() end }
+    return items
+end
+-- (26.53.210) The whole menu (S.HOMES.map): what the map draws and its windows, then a part each for how much of the
+-- route, how its path looks, and the minimap. The map's ticks join by their `under` (SettingsHomes.lua).
+function MB.AllRows()
+    local items = MB.MenuItems()
+    local function part(title, rows)
+        items[#items + 1] = { title = true, text = title }
+        for _, it in ipairs(rows) do if not it.title then items[#items + 1] = it end end
+    end
+    local route = {}
+    for _, it in ipairs(ns.onMap.Items()) do if not it.layer then route[#route + 1] = it end end   -- (its two ticks are above)
+    if route[#route] and route[#route].rule then route[#route] = nil end
+    part("How much of the route", route)
+    part("The path", ns.mapOverlay.PathRows())
+    return items
+end
+-- As it opens: the map's ticks and the minimap's settings in it too. (Not in AllRows: the minimap's are its own, S.HOMES.minimap.)
+function MB.FullMenu()
+    local items = ns.settings:WindowItems("map", "Flow on the world map", MB.AllRows())
+    for _, it in ipairs(ns.settings.HomeSection("minimap", "Minimap")) do items[#items + 1] = it end
     return items
 end
 function MB.SafeMenuItems()
-    local ok, items = pcall(MB.MenuItems)
+    local ok, items = pcall(MB.FullMenu)
     if ok and type(items) == "table" then return items end
     ns:Log("menu", "the Flow map button's menu: " .. tostring(items))
     return { { title = true, text = "Flow on the world map" },
@@ -252,7 +269,7 @@ function MB.SafeMenuItems()
 end
 function MB.OpenMenu()
     if not (ns.menu and ns.menu.Open) then return false end
-    return ns.menu:Open(MB.SafeMenuItems())
+    return ns.menu:Open(MB.SafeMenuItems(), { again = MB.SafeMenuItems })
 end
 
 -- Flow Quest Log, from the map too (QuestReview.lua has its own tab on top of the map).
@@ -341,7 +358,7 @@ function MB.DungeonTipLines()
     return { "Flow Dungeons",
              "Click: the map of the dungeon you're in, or of your next run",
              "Right-click: pick a dungeon",
-             "(Optional: Flow button, right-click, \"Dungeons button on the minimap\")" }
+             "(To take it away: the Flow button on the world map, right-click, Minimap)" }
 end
 -- While the map is open: the button in its place (again now and then: another add-on's buttons
 -- in the corner may come or go), and its look kept up with the route's colour.
@@ -385,7 +402,7 @@ function MB.Lines()
         "Dungeons button on the minimap: " .. (MB.DungeonMinimapOn() and "on" or "off") }
 end
 
--- The minimap's Dungeons button in Flow Settings too, beside the map's other ticks: off until ticked.
+-- The minimap's Dungeons button: off until ticked.
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck{ group = "route", topic = "travel.map", label = "Dungeons button on the minimap",
         note = "(on the minimap's rim; hold the move key and drag to place it)",

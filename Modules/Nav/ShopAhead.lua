@@ -64,7 +64,7 @@ ns:Register("testAside", "shop ahead", { of = function() return SA end, empty = 
 ns:Register("testAside", "shop ahead, saved", { of = function() return ns.db and ns.db.nav end, none = { "shop", "questBuy" } })
 
 function SA.On() return ns.questBuy.On() end
-SA.HOW = "untick \"Buy what my route needs\" in the Flow Router's menu or Flow Settings"
+SA.HOW = "untick \"Buy what my route needs\" in the Flow menu, Route (right-click the arrow)"
 
 local function world(pt)
     if not pt then return nil end

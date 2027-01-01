@@ -48,7 +48,7 @@ list to walk through.
 - **0.35.1023** Flow Buttons: a press your swap moved (Dash to Ctrl when you put Faerie Fire on Alt) has a blue edge and the note "Moved here when you put ..."; the grid fits inside the window. *Flow Edit Mode, Flow Buttons.*
 - **0.35.1020** Flow Edit Mode's options window follows what you click: Flow Buttons, Flow Cooldowns, Flow Buffs, Flow Unit Frames (a switcher on its title bar); Cooldowns and Buffs: Grow up, down, left or right. *Flow Edit Mode, click an element.*
 - **0.35.1018** One Flow Edit Mode: buttons, cooldowns, buffs, unit frames, Flow Tracker, arrow and Flow Meters all stand with a quiet outline; drag to move, Ctrl + wheel to size; the note shows only on hover. *Right-click a Flow button, Flow Edit Mode.*
-- **0.35.1000** Flow Look targets the mob it picked by its nameplate: off at first, not tested. *Flow Settings, Finding your way*
+- **0.35.1000** Flow Look targets the mob it picked by its nameplate: off at first, not tested. *Right-click Flow Look's eye*
 - **0.35.999** Flow Look's key never targets a dead mob or one someone else tagged, never clears or flips your live target, and casts your tag spell only when it found one; "No live <name> in range" when all in sight are taken (not checked in game). *Flow Look's key, or the job "Flow Look's key"*
 - **0.35.996** Flow Buttons: every press can be changed (button 1's key too; "Follow Flow's pick" is a choice for any press), a View picker for the mode, a chosen spell swaps with what the press had, and "Using my changes / Flow's choices" per mode. "Cooldowns in a row" is Flow Cooldowns. *Right-click a Flow button, Edit buttons* (not checked in game).
 - **0.35.995** A utility key holds a spell only while its reason is true (someone dead, a curse or poison on you or your group, a buff missing), else the buff that comes off next; after Ravage, Q is Claw (not checked in game).
@@ -109,7 +109,7 @@ list to walk through.
 - **0.35.141** The keys that cast a spell directly, not from a bar. *`/flow keys`; Flow Settings, "Show keys bound to spells"*
 - **0.35.133** Button 2 (the self button): buffs, food, drink, bandages, heals between fights. *`/flow buffbutton on|off|why`, `/flow buffkey <key>`, `/flow buffkey2 <key>`*
 - **0.35.125** Status icons above the Flow key between fights (things to sort out). *The key's right-click menu*
-- **0.35.94** New spell ranks replace the old ones on your bars; a form's new spells go on that form's bar. *Flow Settings, New spells and professions; `/flow autoplace`*
+- **0.35.94** New spell ranks replace the old ones on your bars; a form's new spells go on that form's bar. *Flow Spells' cog; `/flow autoplace`*
 - **0.35.85** Four things on one key: Ctrl your second attack, Shift your heal, Alt your healthstone or potion, Ctrl + Shift one more. *Flow Settings, Easy keys*
 - **0.35.22** Out of a fight the key does your step's action: fish, gather, loot, skin, use a quest's item, open clams and crates. *`/flow action on|off`, `/flow action loot on|off`*
 - **0.18.0** Flow Key Bindings: point at any action button and press a key. *`/flow bind`; the Flow Key Bindings tab on the spellbook*
@@ -150,11 +150,11 @@ list to walk through.
 - **26.53.63** The eye on a step watches every mob that counts for it, however many; Flow Look's key looks for those in sight, then the nearest and the quickest for you by whole name, and the others by the word they share, never tagging one that doesn't count that way (not checked in game yet). *Flow Tracker, the eye; point at it for how many the key finds*
 - **26.53.63** A step's words and "from ..." in its tooltip and its area's name the quickest mobs for you first, in the order of "quickest first", changed only when another is clearly better (not checked in game yet). *Just happens*
 - **26.53.59** One eye on the Flow Tracker's title bar turns on every mob to kill or loot for the steps it shows where you are, or all off; the nearest steps' names go into Flow Look's macro first, others as you walk (not checked in game yet). *Flow Tracker, the eye on its title bar*
-- **26.53.59** Flow Look's key found a mob too far away: said large on the screen with a sound, once a mob, and a raid mark over it, the orange circle unless you pick another or none; none in a group unless ticked (not checked in game yet). *Right-click Flow Look's button, "Mark one that's too far away"; Flow Settings, On their windows, Flow Look*
+- **26.53.59** Flow Look's key found a mob too far away: said large on the screen with a sound, once a mob, and a raid mark over it, the orange circle unless you pick another or none; none in a group unless ticked (not checked in game yet). *Right-click Flow Look's button, "Mark one that's too far away"*
 - **26.53.5** Quest things that drop rarely from nearly every mob around are one step on the way, and one step to buy them when they're cheap against what the quests pay (not checked in game yet). In the Flow Tracker and the Flow Router; click it for what's missing. The Flow Tracker lists three things on the way at most; click "and 4 more on the way" for the rest. From 26.53.6 also right after a login, and a page on its own is never bought for more than its quest pays.
 - **26.53.9** Class training across the sea that's worth it is a trip there and back on the route: the cast, zeppelin or boat, the trainer, the way home, then your steps here; a spell you've never had says "new" (not checked in game yet). *Just happens; `/flow training` says where it is on the route, or why not*
-- **26.52.127** A step in the middle of elites says "(elites)", waits while you're alone and warns you once on the way; one you died at to an elite isn't sent again at that level (not checked in game yet). *Flow Settings, Finding your way: "Hold hard and elite quests while solo"; right-click the step to go anyway*
-- **26.52.114** A hand-in that opens a quest done where another step of yours is goes first, so one visit does both; the hand-in says what it opens and the other step what it waits for (not checked in game yet). *Point at either step; Flow Settings, Finding your way, "Look ahead to the quests a hand-in opens"*
+- **26.52.127** A step in the middle of elites says "(elites)", waits while you're alone and warns you once on the way; one you died at to an elite isn't sent again at that level (not checked in game yet). *The Flow menu, How it's planned: "Hold hard and elite quests while solo"; right-click the step to go anyway*
+- **26.52.114** A hand-in that opens a quest done where another step of yours is goes first, so one visit does both; the hand-in says what it opens and the other step what it waits for (not checked in game yet). *Point at either step; the Flow menu, How it's planned, "Look ahead to the quests a hand-in opens"*
 - **26.52.106** An eye beside everyone you go to talk to: Flow Look's key targets them and puts a star over their head (not checked in game yet). *Flow Tracker, the eye*
 - **26.52.106** The button with "Out in the world" does Flow Look too, so it needs no key of its own (not checked in game yet). *Flow Buttons; Flow Settings switches it off*
 - **26.52.105** Flow Look's key goes to the closest one: a press lets go of a far target for a free one that's closer and tags it (not checked in game yet). *Flow Look's key*
@@ -164,8 +164,8 @@ list to walk through.
 - **26.52.100** The eyes on the Flow Tracker are switches: several on at once and Flow Look's one key targets the nearest free mob of any of them; every mob of a quest on or off with one row (not checked in game yet). *Click an eye: on or off; Ctrl + click: only that one; right-click an eye or its step: "Every mob of ..."*
 - **26.52.99** Flow Look's key works in a fight whatever came before it, is ready as soon as a free mob is in range, still leaves someone else's alone out of a fight, and says why a press cast nothing (not checked in game yet). *Flow Look's key; the words under its button*
 - **26.52.97** Flow Look's key is pressed, not typed: click the Key box, then a key, a mouse button or the wheel; it's set at once with its macro (not checked in game yet). *`/flow look`, Key; right-click it: no key*
-- **26.52.94** An eye beside a step's mobs, common or named, or a walking quest giver on the Flow Tracker: click and Flow Look's key targets them, with a sound when a named one shows, until the step is done; again: off, and your own names come back with the last one off. Flow Look also says when the mob is someone else's, and what else its key does (not checked in game yet). *The eye at a row's right end; off in Flow Settings, Finding your way*
-- **26.52.95** A quest whose mobs or items are all over a zone is done on the way to the steps with one place; the arrow leads to what's left of it afterwards, before its hand-in (not checked in game yet). *Under "On your way" in the Flow Tracker, the arrow's panel and the Flow Router; click it to go there now; Flow Settings, Finding your way, "Lead me to spread-out quests too"*
+- **26.52.94** An eye beside a step's mobs, common or named, or a walking quest giver on the Flow Tracker: click and Flow Look's key targets them, with a sound when a named one shows, until the step is done; again: off, and your own names come back with the last one off. Flow Look also says when the mob is someone else's, and what else its key does (not checked in game yet). *The eye at a row's right end; off with a right-click on the Flow Tracker's title*
+- **26.52.95** A quest whose mobs or items are all over a zone is done on the way to the steps with one place; the arrow leads to what's left of it afterwards, before its hand-in (not checked in game yet). *Under "On your way" in the Flow Tracker, the arrow's panel and the Flow Router; click it to go there now; the Flow menu, How it's planned, "Lead me to spread-out quests too"*
 - **26.52.85** Focus: Flow picks the zone worth the most XP a minute at your level, finishes the area you're in before it leaves, skips far lower quests unless something needs them, and says why; the rest of your log is parked with its reason or safe to drop (not checked in game yet). *The Flow menu, Order, first row; click its line in the Flow Router or under the Flow Tracker to skip, stay, choose or stop; `/flow focusmode`*
 
 - **26.52.84** Quests in your log keep a place on the route when many new ones come up, and every step off the route says why (not checked in game yet). *`/flow nav why`*
@@ -185,8 +185,8 @@ list to walk through.
 - **26.52.41** By a boat or zeppelin, the route plans from the other side only once it has left with you aboard (not checked in game yet). *Just happens*
 - **26.53.198** A profession's materials are bought at an auction house or vendor your route passes; passing none, the step waits and says where the nearest is (not checked in game yet). *Just happens; the step names the place*
 - **26.53.194** What a step ahead asks for is kept in your bags, bought by hand or not; the bank step goes before the flight out of town, never before the step you came for (not checked in game yet). *Just happens; the thing's tooltip says what it's kept for*
-- **26.53.189** What the steps ahead ask for is bought on the way there, one stop before you leave town (not checked in game yet). *The route menu and Flow Settings: "Buy what my route needs"*
-- **26.52.40** Hearthstone suggestions: the inn that saves you the most travelling over the steps ahead, on the crossing's details when it's across the sea and as a step when you're there; a tick of its own (not checked in game yet). *The route menu; Flow Settings, Finding your way; `/flow hearth on|off`*
+- **26.53.189** What the steps ahead ask for is bought on the way there, one stop before you leave town (not checked in game yet). *The route menu; Flow Auctions' cog: "Buy what my route needs"*
+- **26.52.40** Hearthstone suggestions: the inn that saves you the most travelling over the steps ahead, on the crossing's details when it's across the sea and as a step when you're there; a tick of its own (not checked in game yet). *The route menu; `/flow hearth on|off`*
 - **26.52.50** A city you've walked into is a walk by your own trails, not a flight; a flight step goes once walking is as quick (not checked in game yet). *Just happens*
 - **26.52.39** The details of a zeppelin, boat or cast to another continent say why it comes when it does (by the order of the zones since 26.53.154) (not checked in game yet). *Just happens; the crossing step's card*
 - **26.52.39** Quests for dungeons across the sea that are given close by are steps before you cross; those further off are named on the crossing (not checked in game yet). *Just happens; the crossing step's card*
@@ -209,7 +209,7 @@ list to walk through.
 - **0.35.958** Flight connections are checked; doubtful ones aren't flown over by guesswork. *`/flow crossings`*
 - **0.35.954** The arrow has some give at a doorway and at the end of a trail. *Just happens*
 - **0.35.951** The arrow no longer goes back and forth between straight and along your trail in a doorway. *Just happens*
-- **0.35.945** A quicker way is taken by itself after 5 seconds (Keep mine cancels). *The bar under the Flow Tracker; Flow Settings, Finding your way*
+- **0.35.945** A quicker way is taken by itself after 5 seconds (Keep mine cancels). *The bar under the Flow Tracker; the Flow menu, How it's planned*
 - **0.35.944** A step that sends you to a person starts with that person: 'Sovik: accept "Chief Engineer Scooty"'. *Just happens*
 - **0.35.943** A flight is planned only where the game has shown it; a teleport or crossing is weighed by the way on from where it lands. *Just happens; `/flow crossings`*
 - **0.35.939** A quest chain you're in the middle of stays on the route, even when its next part is low level for you. *Just happens*
@@ -220,7 +220,7 @@ list to walk through.
 - **0.35.862** A /reload no longer changes where the route sends you. *Just happens*
 - **0.35.852** The route settles before it shows a new first step; it doesn't change its mind at the flight master. *Just happens*
 - **0.35.824** Flow learns the game's flight routes from each flight map you open ("Ratchet via Crossroads"). *Open a flight map*
-- **0.35.807** A flight the route takes you on is a step; "Flight paths" is one tick with two under it. *The route menu; Flow Settings, Finding your way*
+- **0.35.807** A flight the route takes you on is a step; "Flight paths" is one tick with two under it. *The route menu*
 - **0.35.793** Holiday quests leave the route when the event ends. *Just happens*
 - **0.35.789** Cities aren't picked: Flow brings in what you need from them, and accepts only your route's quests there. *Flow Router, Route, Zones*
 - **0.35.785** Flow offers the flight when the walk goes the long way round. *Just happens*
@@ -229,25 +229,25 @@ list to walk through.
 - **0.35.763** The arrow no longer swaps your next step for a far one that saves a few yards. *Just happens*
 - **0.35.741** Flow Look: a button and key that target and tag a named mob; it can watch for the mob your step names. *`/flow look [name]`, `/flow look key <key>`, `/flow look off`*
 - **0.35.710** A faint arrow of its own for profession steps. *`/flow nav profarrow on|off`*
-- **0.35.636** "A quicker way": an offer under the Flow Tracker while a step is held first (Show, Take it, Keep mine), asked once. *Flow Settings, Finding your way*
+- **0.35.636** "A quicker way": an offer under the Flow Tracker while a step is held first (Show, Take it, Keep mine), asked once. *The Flow menu, How it's planned*
 - **0.35.446** The game's own map pin on your next step. *`/flow gamepin on|off`*
 - **0.35.380** The minimap's tracking follows what your next step needs. *`/flow tracking on|off`*
 - **0.35.350** Trip times: Flow times your trips and plans by them. *`/flow legs [on|off|forget]`*
 - **0.35.325** From group to group in a quest's area; everything in one area together; quests done in the same place picked up first. *`/flow hop on|off`, `/flow areas`, `/flow overlap`*
-- **0.35.316** A note when you stand in a zone you haven't picked. *Flow Settings, Finding your way*
+- **0.35.316** A note when you stand in a zone you haven't picked. *The Flow menu, How it's planned*
 - **0.35.298** Where to go next: the zones for your level. *`/flow where`*
 - **0.35.251** How many of your next steps show. *`/flow nav steps 1|3|5|10|all`*
-- **0.35.175** Teleports and rides are ways to travel (Teleport: Moonglade, the druids' flight); the Flow key casts your teleport or hearthstone. *Flow Settings, Finding your way; `/flow rides`*
+- **0.35.175** Teleports and rides are ways to travel (Teleport: Moonglade, the druids' flight); the Flow key casts your teleport or hearthstone. *The Flow menu, How it's planned; `/flow rides`*
 - **0.35.172** Gates: lifts, city gates and passes Flow learns as you walk through them. *`/flow gates`, `/flow gates forget`*
 - **0.35.157** What the route includes: current, new and low-level quests, trainers, profession steps, repair and selling, repeatables, the bank, flight paths, crossings, battlegrounds. *The route menu; `/flow nav include all|none|<kind> on|off`*
 - **0.35.133** A repair step, and a warning before your gear wears out. *Flow Setup: "Warn early when gear wears out"*
 - **0.35.126** Steps near you first. *`/flow nearfirst on|off`*
-- **0.35.75** Finish a zone before leaving it (one setting in place of three since 26.53.154). *Flow Settings, Finding your way*
+- **0.35.75** Finish a zone before leaving it (one setting in place of three since 26.53.154). *The Flow menu, Order*
 - **0.35.60** A custom route: pick the steps yourself, add a quest line or a dungeon run. *Right-click a step; `/flow focus`, `/flow focus clear`*
 - **0.35.50** The nearest repair, vendor, flight master, inn, bank, auction house or mailbox. *`/flow way repair|vendor|flight|inn|bank|auction|mail`*
 - **26.52.65** Saving for your mount: 100g with the first mount in it (your riding trainer's own price once you've opened its window), what's left, and the zone that paid you best this week (not checked in game). *Flow Improvements, from 5 levels before riding*
 - **0.35.45** Mount, riding, weapon skill and class trainer steps, each with its price. *The route menu: "Trainers"*
-- **0.35.19** The arrow: points to the next step, with its name, distance and time; Modern, 3D or Flat. *`/flow nav arrow modern|3d|flat`, `/flow nav arrowcolor`; Flow Settings, Finding your way*
+- **0.35.19** The arrow: points to the next step, with its name, distance and time; Modern, 3D or Flat. *`/flow nav arrow modern|3d|flat`, `/flow nav arrowcolor`; right-click the arrow, The arrow*
 - **0.33.1** Flow Router: the route as a list beside the world map, with the route menu. *The square button by the map's quest log button*
 - **0.26.0** Most XP first, or the shortest path. *`/flow nav xp on|off`, `/flow nav sort <key>`*
 - **0.24.0** Skip a step, and clear your skips. *Right-click a step; `/flow nav skipped`, `/flow nav unskip`*
@@ -255,37 +255,37 @@ list to walk through.
 - **0.19.0** Hearthstone steps, and "set your hearthstone here" where your route is. *`/flow hearth on|off`*
 - **0.17.3** The route: your whole trip planned, objectives, hand-ins, pick-ups, trainers, vendors, in one order. *`/flow nav`, `/flow nav why`, `/flow nav on|off`*
 - **0.14.0** Waypoints of your own. *Ctrl- or Alt-click the world map; `/flow way <x> <y> [note]`, `/flow way clear`, `/way`*
-- **0.9.0** Trails: Flow learns the paths you walk and the arrow follows them. *`/flow nav learn|forget`; Flow Settings, Finding your way*
+- **0.9.0** Trails: Flow learns the paths you walk and the arrow follows them. *`/flow nav learn|forget`; the Flow menu, Route: "Follow paths I've walked"*
 
 ## The world map and the minimap
 
 - **26.53.170** Walked paths that cross without meeting (a bridge, a tunnel, a hall over a passage) are told from your walks: the second one in a pale colour round that spot (not checked in game yet). *The world map's Flow button, "Walked paths"; "--- trail levels" in the diagnostics*
 - **26.53.61** Pointing at something with no place known (a profession's tab, a kind, a step, a rare drop) clears the world map and the minimap while you point at it, and one line on the map says why (not checked in game). *The Flow Router and the Flow Tracker, with the map open: point at it*
 - **26.53.37** Whole regions: pointing at any step lights its region, filled and outlined, thicker where many stand together, with a dot at each spot; one place gets a small one; the step you're on shows its own (not checked in game yet). *Point at a row of the Flow Router or Flow Tracker, or at a point on the map; the Flow menu, On the map, "Quest areas" and "Paths you've walked"*
-- **26.52.125** Your professions are one row of tabs at the top of the Flow Router: the profession step, then each gathering profession with its icon and skill; rest on one to see it over the steps, click to keep it open, click again or the - to close (not checked in game yet). *The Flow Router, with the map open; Flow Settings, Finding your way, "Your professions at the top of the Flow Router"*
-- **26.52.108** Your gathering professions at the top of the Flow Router (a line each until 26.52.125), and a drawer under them with what this zone has: herbs, ore, beasts to skin with their levels and leather, beasts not tried yet, fish; pointing at a kind lights its places (not checked in game yet). *The Flow Router, with the map open: rest on a tab, click to keep it open; Flow Settings, Finding your way, "Your professions at the top of the Flow Router"; diagnostics "professions here"*
-- **26.52.109** The area of a step on the world map, with the clean trail too: the step you're on, and any you point at (not checked in game yet). *Flow Settings, "World map: quest areas"; the Flow button on the world map, right-click*
-- **26.52.96** Point at a step's area and a tooltip says what to look for there, every one where several lie over each other; it lights up and the rest fade, and each step's area has its own colour, the same in the lists (not checked in game yet). *The minimap; the world map; Flow Settings, Finding your way, "Step areas on the minimap"*
-- **26.52.81** "On the map": how many zones it marks zoomed out, how many steps it draws zoomed in, and which of the two your open map is on (not checked in game yet). *The Flow menu, On the map; Flow Settings, Finding your way*
+- **26.52.125** Your professions are one row of tabs at the top of the Flow Router: the profession step, then each gathering profession with its icon and skill; rest on one to see it over the steps, click to keep it open, click again or the - to close (not checked in game yet). *The Flow Router, with the map open; right-click the Flow button on the world map, "Your professions at the top of the Flow Router"*
+- **26.52.108** Your gathering professions at the top of the Flow Router (a line each until 26.52.125), and a drawer under them with what this zone has: herbs, ore, beasts to skin with their levels and leather, beasts not tried yet, fish; pointing at a kind lights its places (not checked in game yet). *The Flow Router, with the map open: rest on a tab, click to keep it open; right-click the Flow button on the world map, "Your professions at the top of the Flow Router"; diagnostics "professions here"*
+- **26.52.109** The area of a step on the world map, with the clean trail too: the step you're on, and any you point at (not checked in game yet). *Right-click the Flow button on the world map, "Quest areas"*
+- **26.52.96** Point at a step's area and a tooltip says what to look for there, every one where several lie over each other; it lights up and the rest fade, and each step's area has its own colour, the same in the lists (not checked in game yet). *The minimap; the world map; the Flow button on the world map, Minimap, "Step areas on the minimap"*
+- **26.52.81** "On the map": how many zones it marks zoomed out, how many steps it draws zoomed in, and which of the two your open map is on (not checked in game yet). *The Flow menu, On the map, or right-click the Flow button on the world map*
 - **26.52.81** A Flow Dungeon Map tab on top of the world map, beside Flow Quest Log's (not checked in game yet). *The world map; Dungeons in Flow Quest Log*
 - **26.52.64** Point at the professions line and the map shows where to go: the herb and ore spots it names, or the profession step's area, with how far, which zone and why in the tooltip; a click keeps a herb or vein there a while (not checked in game). *The Flow Router's professions line; the Flow Tracker's, with the map open*
-- **26.52.60** A city's fishing on the world map: on its zone's card, and on its own when you point at the city, on the continent's map or its zone's; the Fishing line is coloured by your skill, and a tooltip only takes the card away where they'd overlap (not checked in game). *Hover a zone or a city; hold Ctrl for the fish; Flow Settings, Finding your way*
+- **26.52.60** A city's fishing on the world map: on its zone's card, and on its own when you point at the city, on the continent's map or its zone's; the Fishing line is coloured by your skill, and a tooltip only takes the card away where they'd overlap (not checked in game). *Hover a zone or a city; hold Ctrl for the fish; right-click the Flow button on the world map, "Zone info card"*
 - **0.35.986** Every spot of the step you're on or point at, the checked ones greyed, a patrolling mob's path with the way it walks; near it the arrow says "On its path: 120 yd" (not checked in game). *Just happens; `/flow mob <npc id>`; diagnostics "area spots"*
-- **26.52.28** Shift+right-click the minimap for a Flow menu: the markers, the frame and its style (off until you tick it; not checked in game). *Flow Settings, Finding your way: "Shift+right-click the minimap for Flow's minimap options"*
-- **26.52.28** The minimap frame as a thin ring, the letters and marker arrows on its line (off until you tick it; not checked in game). *Flow Settings, Finding your way: "Minimap frame is a thin ring"; `/flow nav frame ring` or `full`*
-- **0.35.976** Markers in the minimap frame's groove: toward your step, your profession step, a party member, the entrance of a dungeon you prepared; dots or small arrows (each off until you tick it; not checked in game). *Flow Settings, Finding your way: "Minimap frame marker: ..."; `/flow nav markers dots` or `arrows`*
+- **26.52.28** Shift+right-click the minimap for a Flow menu: the markers, the frame and its style (off until you tick it; not checked in game). *Right-click the Flow button on the world map, Minimap: "Shift+right-click the minimap for Flow's minimap options"*
+- **26.52.28** The minimap frame as a thin ring, the letters and marker arrows on its line (off until you tick it; not checked in game). *Right-click the Flow button on the world map, Minimap, The frame: "Thin ring"; `/flow nav frame ring` or `full`*
+- **0.35.976** Markers in the minimap frame's groove: toward your step, your profession step, a party member, the entrance of a dungeon you prepared; dots or small arrows (each off until you tick it; not checked in game). *Right-click the Flow button on the world map, Minimap, Markers on the frame; `/flow nav markers dots` or `arrows`*
 - **0.35.959** A zone's level range is the game's own when it gives one. *Hover a zone*
-- **0.35.885** An optional Dungeons button on the minimap (the one on the world map is a tab since 26.52.81). *Flow Settings, Finding your way*
-- **0.35.882** The clean trail: still dashes, small numbered discs, a gold ring on the step you're heading to. *Flow Settings, Finding your way: "Clean trail on the world map"*
+- **0.35.885** An optional Dungeons button on the minimap (the one on the world map is a tab since 26.52.81). *Flow Settings, What Flow shows*
+- **0.35.882** The clean trail: still dashes, small numbered discs, a gold ring on the step you're heading to. *Right-click the Flow button on the world map: "Clean trail"*
 - **0.35.856** Every mark Flow draws says what to do there (the minimap pin too). *Point at one*
 - **0.35.810** One round Flow button on the world map: click to hide or show all Flow draws, right-click for each layer and Flow's map views. *The map's top left corner*
 - **0.35.782** Clicking a zone's numbered mark on a continent's map opens that zone. *Click it*
 - **0.35.682** Clean map: Questie's townsfolk icons off, Flow shows what your step needs. *`/flow cleanmap on|off|defaults`*
 - **0.35.550** The paths you've walked, on the world map (as cleaned roads if you like). *`/flow paths on|off|clean|tidy`*
-- **0.35.501** One mark a zone when zoomed out; zone info when you hover a zone, and your own zone's without hovering. *Flow Settings, Finding your way*
-- **0.35.314** Flight masters on the world map; a ring round your step's flight master on the flight map. *Flow Settings, Finding your way*
+- **0.35.501** One mark a zone when zoomed out; zone info when you hover a zone, and your own zone's without hovering. *Right-click the Flow button on the world map*
+- **0.35.314** Flight masters on the world map; a ring round your step's flight master on the flight map. *Right-click the Flow button on the world map; the ring: the Flow menu, How it's planned*
 - **0.35.170** The route on the world map: numbered steps, a dotted path, its strength and movement. *`/flow map on|off`, `/flow map opacity <10-100>`, `/flow map move on|off`*
-- **0.17.2** Step areas, a ring and profession nodes on the minimap. *Flow Settings, Finding your way; `/flow nodes seen <yards>`*
+- **0.17.2** Step areas, a ring and profession nodes on the minimap. *Right-click the Flow button on the world map, Minimap; `/flow nodes seen <yards>`*
 
 ## Quests
 
@@ -298,7 +298,7 @@ list to walk through.
 - **26.53.140** Every step of a quest when you point at it, start, objectives and hand-in, with places, prices and how far: in the game's quest list and objective tracker, on the line over a quest that's offered, in Flow Quest Log, Flow Quest Line and a step's tooltip with Ctrl; whatever its level (not checked in game yet).
 - **26.53.139** Craftsman's Writs and the quest that counts them ("Special Deliveries") are left to you, with what each costs, its customer and what it pays; put it on your route and Flow plans the cheapest ones and each customer (not checked in game yet). *Right-click the locked step; a writ's tooltip; diagnostics "writs"*
 - **26.53.122** A quest's crate is filled only with what your crafting plan can spare, and its step says how many more you have and what they're for; the cheapest crate is asked for first (not checked in game yet). *Just happens*
-- **26.53.119** A crate you've filled counts for "You're Hired!" and quests like it: with enough of them the step is the delivery, no more are asked for, your bags name the quest, and auto turn-in hands in one for each until it has enough (not checked in game yet). *Just happens; auto turn-in in Flow Settings, Quests; diagnostics "crates"*
+- **26.53.119** A crate you've filled counts for "You're Hired!" and quests like it: with enough of them the step is the delivery, no more are asked for, your bags name the quest, and auto turn-in hands in one for each until it has enough (not checked in game yet). *Just happens; auto turn-in: the cog of Flow's bar on the quest window; diagnostics "crates"*
 - **26.53.201** A step professions mode takes off your route says so, naming the mode, not a tick of yours; a failed quest is first beside its giver however long ago it failed (not checked in game yet). *Just happens; Flow Quest Log, diagnostics "off the route"*
 - **26.53.200** A quest that starts the moment you accept it leads your route until it's done or failed, its step says what to use on whom, and taking a failed one again comes first while its giver is near (not checked in game yet). *Just happens; its item is on the step's row in the Flow Tracker*
 - **26.53.191** A quest your route sends you to is accepted for you whatever kind of step it is (a profession's training, a recipe), and professions mode keeps that quest's own steps until it's handed in (not checked in game yet). *Just happens; "Accept Flow's route" on the quest window*
@@ -310,7 +310,7 @@ list to walk through.
 - **26.53.117** Find a quest by anything in it: name, objective, text, item, person, mob or zone, your quests first, then every other one; your filters step aside while you type (not checked in game yet). *The box at the top of Flow Quest Log, and Flow Plan's; `/flow findquest <words>`*
 - **26.53.35** Hold Ctrl as you click an NPC and the whole visit is yours: nothing is accepted, handed in or picked for you until you close it and click again; the tooltip and the quest window say so (not checked in game yet). *Hold Ctrl and right-click an NPC*
 - **26.53.35** An escort someone in your group starts is joined for you at once, and when you start one a line names who isn't on it (not checked in game yet). *Just happens, in a group*
-- **26.53.31** A quest that starts an escort or a fight the moment it's accepted waits for you: its page stays open, a line says why, the NPC's other quests go first (not checked in game yet). *Just happens; Flow Settings, Quests: "Wait for me before starting an escort"*
+- **26.53.31** A quest that starts an escort or a fight the moment it's accepted waits for you: its page stays open, a line says why, the NPC's other quests go first (not checked in game yet). *Just happens; the cog of Flow's bar on the quest window: "Wait for me before starting an escort"*
 - **26.53.2** A mob's tooltip says what it drops for you in three lines at most: things for one quest or with one name but a number are one line with the chance of any of them, and rare quest drops wait for Ctrl (not checked in game yet). *Point at a mob, hold Ctrl for the rest*
 - **26.52.122** A quest's thing in your bank or mail counts as one you have in every list: "in your bank: take it out before you hand it in", never "to do" (not checked in game yet). *Just happens*
 - **26.52.92** How long a drop takes you from each mob: its chance, your time a kill with looting and healing up, the quickest first, and on the step which one to go for (not checked in game yet). *Hold Ctrl and point at a quest mob; `/flow speed`*
@@ -329,13 +329,13 @@ list to walk through.
 - **26.51.26** Quest givers who walk a road (a caravan): Flow keeps when and where you saw them, moving or standing and which way; their step says where they offer it, which way they were heading, when last seen and how long until they came back by; a failed escort says why, when Flow can tell, and where it's offered again. Nothing about a reset nobody saw. *Just happens; diagnostics "escorts and givers"*
 - **26.51.7** Walking groups (a caravan): each quest's step names its end of the path, says when you've found them at the other end and what's offered there, and when they're next at its end once Flow has seen them go round; two escorts on one path in one trip. *Just happens; diagnostics "escorts and givers"*
 - **0.35.950** Tidy up: one list of what is ready to hand in, what Flow cannot place, what you could drop and every quest thing you hold. *`/flow tidy`; the ones to drop: "Worth dropping" in Flow Quest Log*
-- **0.35.950** Quests your party shares are chosen, not all taken. *Flow Settings, In a group: "Accept everything my party shares"; `/flow questshare all`*
+- **0.35.950** Quests your party shares are chosen, not all taken. *Flow Quest Log's cog: "Accept everything my party shares"; `/flow questshare all`*
 - **0.35.939** The bonuses worth a detour, as the game itself states them. *`/flow boons`*
 - **0.35.908** "You're Hired!" and other crate quests: a step for each crate, with where its missing materials come from. *Just happens*
 - **0.35.870** The quest window warns about a quest Flow isn't planning. *Just happens*
 - **0.35.867** Walking quest givers: the step goes where they give the quest, waits where their path starts, and the arrow walks you along it. *Just happens*
 - **0.35.861** A camp's kills are one row ("Kill Hatefury: 6 kinds (2 quests)"). *Flow Tracker*
-- **0.35.860** Escorts first, the kills along their path on the way; an escort waits until you're strong enough. *Flow Settings, Quests; `/flow escorts`*
+- **0.35.860** Escorts first, the kills along their path on the way; an escort waits until you're strong enough. *The Flow menu, How it's planned; `/flow escorts`*
 - **0.35.844** Rival quests: Flow knows when two quests can't both be finished. *Just happens*
 - **0.35.841** How much reputation a kill gives, and costs, on the creature's tooltip. *Point at it; `/flow rep`*
 - **0.35.835** One objective is one step, however many kinds of creature count; each wears Flow's skull. *Just happens*
@@ -346,20 +346,20 @@ list to walk through.
 - **0.35.802** A quest mob Flow holds off your route says so in its tooltip. *Point at it*
 - **0.35.791** Two ticks on the quest giver's window: Accept Flow's route, Accept everything. *The Flow bar on the quest window; `/flow accept route|all|off`*
 - **0.35.790** Flow Quest Log: every quest in your log and what to do with it (Do now, Later, Run, Could drop); a Zones tab ("am I done here?"); header filters; Show on map. *The Flow Quest Log tab on the world map; `/flow questlog [left|zones]`*
-- **0.35.790** Which quests you could drop when you change continent. *Flow Settings, Quests*
+- **0.35.790** Which quests you could drop when you change continent. *Flow Quest Log's cog*
 - **0.35.786** Flow Quest Line: a quest's whole chain in order; add the line to your custom route. *The 2/10 badge on a step in Flow Router; `/flow questline <quest number>`*
 - **0.35.780** A quest's objectives, and what it needs first, are held together. *Just happens*
 - **0.35.754** A mob's tooltip says what it drops for your quests and how often; hold Ctrl for every mob that drops it. *Point at a mob*
 - **0.35.542** Quests shared with your party. *`/flow questshare on|off`*
 - **0.35.413** The quest journal, learned quest spots and what Flow knows of a quest. *`/flow journal [n]`, `/flow spots`, `/flow questdata [number]`, `/flow questlevels`*
 - **0.35.344** Quest items in your bags, and what clears each. *`/flow questbags`*
-- **0.35.340** The auction house offered for a quest's materials (since 26.53.189 part of "Buy what my route needs"). *The route menu; Flow Settings, Finding your way*
-- **0.35.316** Hard and elite quests held while you're solo. *Flow Settings, Finding your way*
+- **0.35.340** The auction house offered for a quest's materials (since 26.53.189 part of "Buy what my route needs"). *The route menu*
+- **0.35.316** Hard and elite quests held while you're solo. *The Flow menu, How it's planned*
 - **0.35.217** Leftovers: quest items and quests with nothing left to do. *`/flow leftovers`; Flow Improvements*
 - **0.35.185** A quest's usable item as a button on the Flow Tracker; the Flow key uses it at its step. *Flow Tracker; `/flow questitems`*
 - **0.35.106** Repeatable hand-ins as one optional step, naming the one for your role. *The route menu; `/flow repeatables`*
 - **0.35.77** Marks on nameplates: what to kill, loot or talk to, with your count (on the game's own nameplates a skull, a diamond, a star; on Flow's its own signs, 26.53.153). *`/flow quest on|off`, `/flow quest plates`*
-- **0.35.66** Finished quests are turned in for you (Ctrl skips). *Flow Settings, Quests; `/flow turnin on|off`*
+- **0.35.66** Finished quests are turned in for you (Ctrl skips). *The cog of Flow's bar on the quest window; `/flow turnin on|off`*
 - **0.33.1** Class quests on the route, marked "(class quest)". *`/flow classquests`*
 - **0.9.0** Quests you skipped here. *`/flow missed`*
 
@@ -368,11 +368,11 @@ list to walk through.
 - **26.53.89** The panel in the arrow's place in a dungeon is low enough to stand above the game's red messages, with "What's next?" beside its last line (not checked in game yet). *Just happens where the arrow stands at the top; elsewhere it stays with the arrow*
 - **26.53.81** What's done in the dungeon you're in: bosses beaten and the last one, your quests done, what's still yours, the next boss; brought up to date after a boss and when a quest moves on, never in a fight or in between (not checked in game yet). *The panel in the arrow's place inside a dungeon or a raid; point at it for all that's still yours*
 - **26.53.47** Where each boss stands on Flow Dungeon Map's picture: numbered skulls, and a circle round the one you point at, wide where the spot is rough (not checked in game yet). *Flow Dungeon Map, "Bosses and loot": point at a boss, a drop or a skull; click to keep it*
-- **26.53.33** "What's next?": your next step outside and the ways to it, the quickest first (run out, hearthstone, travel spells, a mage's portal), with what you can hand in where each lands (not checked in game yet). *The panel in the arrow's place inside a dungeon or a raid, and Flow Dungeon Reminder; Flow Settings, "In a dungeon, a panel in the arrow's place"*
+- **26.53.33** "What's next?": your next step outside and the ways to it, the quickest first (run out, hearthstone, travel spells, a mage's portal), with what you can hand in where each lands (not checked in game yet). *The panel in the arrow's place inside a dungeon or a raid, and Flow Dungeon Reminder; right-click the arrow, More: "In a dungeon, a panel in the arrow's place"*
 - **26.53.32** Inside a dungeon or a raid the route and everything else about the outside waits, and is worked out once when you're out; bags are judged for what you loot only, never in a fight (not checked in game yet). *Just happens; "Ease off in raids, dungeons and battlegrounds" turns it off*
 - **26.53.10** A dungeon you pick is planned however low it is, and its entrance even with nothing left; a click on a quest in Flow Dungeon Map opens its quest line with what to do now and the way; the list says how far from your level each dungeon is, yours first; a waiting custom route says why (not checked in game yet). *`/flow dungeonmap`, Quests; the Flow Router's title*
 - **26.53.7** Flow Dungeon Map's list: a box on each dungeon puts it on your route; two filters, My dungeons and My level; counts in words ("all 5 quests done"). One tick and one custom route entry in place of three choices (not checked in game yet). *`/flow dungeonmap`, the list at the left; Ctrl + "Add this dungeon to my custom route" clears it first*
-- **26.52.120** Flow Dungeon Reminder: what your quests still want in this wing, before you leave it (its last boss dead, your hearthstone begun, the group breaking up, coming out), things to pick up first; the Flow Tracker marks them, the route keeps the wing, and where things lie is learned and shared (not checked in game yet). *Just happens; `/flow dungeonleft`; Flow Settings, In a group, "Say what's left before you leave a dungeon"*
+- **26.52.120** Flow Dungeon Reminder: what your quests still want in this wing, before you leave it (its last boss dead, your hearthstone begun, the group breaking up, coming out), things to pick up first; the Flow Tracker marks them, the route keeps the wing, and where things lie is learned and shared (not checked in game yet). *Just happens; `/flow dungeonleft`; right-click the Flow Tracker's title, In a dungeon, "Say what's left before you leave a dungeon"*
 - **26.52.81** Each dungeon's row in the Flow menu has a box that puts it on your route or takes it off; its name opens its menu; "Only those I have quests for" unticks the rest (not checked in game yet). *The Flow menu, Dungeons; Ctrl + click a row*
 - **26.52.74** Flow Dungeon Map and Flow Dungeon Quests in one window; wings named; pointing at a boss, drop or quest turns the picture to its floor; a quest given inside and done outside says where (not checked in game yet). *The map button on the Flow Tracker in a dungeon; `/flow dungeonmap [name or wing]`, `/flow dungeonwindow [name]`*
 - **26.52.73** Flow Dungeon Map and Flow Dungeon Quests open on the dungeon you're going to, and picking another is a short list: yours, near your level, the rest (not checked in game yet). *Right-click the Flow Tracker, Dungeons; "Dungeons..." on Flow Dungeon Map*
@@ -387,11 +387,11 @@ list to walk through.
 - **0.35.933** Flow Dungeon Quests shows how far you are with every dungeon, and puts one on your route. *`/flow dungeonwindow [name]`; the arrow menu's Dungeons; "Quests..." on Flow Dungeon Map*
 - **0.35.929** Every dungeon at your level is in the Dungeons menu, with its level and where its door is. *Right-click the Flow Tracker, Dungeons*
 - **0.35.928** Flow Dungeon Map in one press, on the quest you need next; a key for it. *The map button on the Flow Tracker inside a dungeon; `/flow bind`*
-- **0.35.916** Inside a dungeon the Flow Tracker shows that dungeon; leaving with a quest not done says so. *Flow Settings, In a group*
+- **0.35.916** Inside a dungeon the Flow Tracker shows that dungeon; leaving with a quest not done says so. *Right-click the Flow Tracker's title, In a dungeon*
 - **0.35.900** A custom route of one dungeon is just that dungeon. *A dungeon's menu: Ctrl + "Add this dungeon to my custom route" (26.53.7)*
 - **0.35.895** Dungeon entry says how your last run went. *Walk in*
-- **26.52.28** Flow Boss Drops: only what your class can use, your specs' drops first and another spec's faded (off by default, not tested); the panel comes up when you target the boss in a fight too. *Flow Settings, Loot and selling*
-- **0.35.895** Flow Boss Drops: a boss's drops during its fight (off by default, not tested). *Flow Settings, Loot and selling*
+- **26.52.28** Flow Boss Drops: only what your class can use, your specs' drops first and another spec's faded (off by default, not tested); the panel comes up when you target the boss in a fight too. *Flow Dungeon Map's cog*
+- **0.35.895** Flow Boss Drops: a boss's drops during its fight (off by default, not tested). *Flow Dungeon Map's cog*
 - **0.35.874** Flow Dungeon Map's loot as tables, a note for each boss, drops judged for any of your specs, "Upgrades only"; learned drop chances (off, not tested). *Flow Dungeon Map*
 - **0.35.850** Flow Dungeon Quests: every dungeon, every quest for it, and the way through. *`/flow dungeonwindow`*
 - **0.35.819** Flow Dungeon Map lists a dungeon's bosses in order and what each drops. *Flow Dungeon Map*
@@ -412,7 +412,7 @@ list to walk through.
 - **26.52.83** A gear set's icon on your bags shows what it would put on: those pieces light up in your bags, and its tooltip lists what goes on, what it replaces and what isn't with you (not checked in game yet). *Point at the icon*
 - **26.52.83** Your gear sets in your own order, and edited from your bags: a slot left alone, what you're wearing put in, saved, renamed, deleted (not checked in game yet). *Drag a set's icon; right-click it*
 - **26.52.80** What an item's tooltip says is read again until it's whole, so gear for a profession always has that profession's picture in your bags (not checked in game yet). *Your bags; "kept gear's tooltips" in the diagnostics*
-- **26.52.76** Sell an upgrade instead of wearing it: nothing of Flow's puts it on and it's listed on the auction house, never sold to a vendor; one that isn't bound yet and would leave you 5g or more (2g while you save for riding) isn't put on until you choose (not checked in game). *Right-click its row in Flow Improvements or in Flow Auctions, Sell; Shift-click it in Flow Banker, Deposit; Flow Settings, Loot and selling: "Ask before wearing an upgrade worth real gold"*
+- **26.52.76** Sell an upgrade instead of wearing it: nothing of Flow's puts it on and it's listed on the auction house, never sold to a vendor; one that isn't bound yet and would leave you 5g or more (2g while you save for riding) isn't put on until you choose (not checked in game). *Right-click its row in Flow Improvements or in Flow Auctions, Sell; Shift-click it in Flow Banker, Deposit; Flow Banker's cog: "Ask before wearing an upgrade worth real gold"*
 - **0.35.997** An item's tooltip says the creatures that drop it most, with their chance; hold Ctrl for every one, a line each with chance, rank and level, and how many stack on its own line (not checked in game). *Point at an item, hold Ctrl*
 - **0.35.982** Every spec's upgrade mark on your bags has a picture, for every class. *Your bags*
 - **0.35.941** See where the Need / Greed roll window comes up, and move it. *`/flow roll window`, `/flow roll window back`; Flow Edit Mode, "Roll window"*
@@ -438,31 +438,31 @@ list to walk through.
 - **26.53.76** Flow Banker's Withdraw shows your bank as a grid like Deposit's: green comes out, grey stays, a click switches one, and it's one choice for both; each button says how many stacks go now, or why none. The Summary has Deposit, Withdraw and Move all (not checked in game yet). *At a bank, Flow Banker; `/flow banker withdraw`*
 - **26.53.76** What you chose to sell or keep is a page of its own, with what Flow sells from your bags; click a thing in the Flow Seller to keep it (not checked in game yet). *Flow Seller, Overrides; the Flow menu, Windows, Seller overrides; `/flow banker sell`*
 - **26.53.70** Your bags keep nothing for a quest your route won't send you to: too high for your Quest levels setting, low-level with that tick off, or one you took off your route. Only what has a price and isn't soulbound goes (not checked in game yet). *Point at the item: the reason names the quest; Flow menu, Quest levels*
-- **26.53.11** One food: the one that heals about as well as your best and makes you Well Fed, for the bags, the Eat button and the XP bonuses alike; another stays only while you have fewer than 5 of it (not checked in game yet). *Point at a food in your bags; Flow Settings, Loot and selling: Keep only your best food and drink*
+- **26.53.11** One food: the one that heals about as well as your best and makes you Well Fed, for the bags, the Eat button and the XP bonuses alike; another stays only while you have fewer than 5 of it (not checked in game yet). *Point at a food in your bags; Flow Seller's cog: "Keep only your best food and drink"*
 - **26.53.11** What needs a profession you don't have (gear, bombs) goes, and so does what's cheap to buy back for a quest more than 5 levels away (not checked in game yet). *Point at the item: the reason says which*
-- **26.53.92** Buy the number a step needs from a vendor in one click, also more than a stack, or any other number (not checked in game yet). *At a vendor: the button under the items; Shift-click an item for a number of your own; Flow Settings, Loot and selling*
+- **26.53.92** Buy the number a step needs from a vendor in one click, also more than a stack, or any other number (not checked in game yet). *At a vendor: the button under the items; Shift-click an item for a number of your own; Flow Seller's cog*
 - **26.53.5** Flow Seller keeps things for quests you can take now, and buys back what it sold when a quest asks for it (not checked in game yet). At any vendor, while it's in the buyback tab.
 - **26.52.119** A bag bigger than one in your bank is kept and swapped in there: "Swap bag" on Flow Banker's Summary; the bag that comes out is sold or auctioned (not checked in game yet). *At a bank, Flow Banker*
 - **26.52.119** The last 200 vendor sales of each character, with when, the price and why, yours too (not checked in game yet). *The diagnostics, "vendor sales"*
 - **26.52.79** A locked box isn't on the Flow key: Flow Improvements and Flow Seller say what opens it (your Pick Lock, a key you have the skill for since 26.52.118, else a rogue) and what it fetches as it is; a press that opens nothing isn't offered again until your bags change (not checked in game yet). *`/flow bagroom`*
 - **26.52.79** Spell reagents by the rank you have, read from each spell: the one it takes now is kept, an outgrown one sold, and with none a line in Flow Improvements and a stop at a vendor on your way (not checked in game yet). *`/flow reagents`*
-- **26.52.11** Bags that stay clean: the best potion of each kind, the best bandage (a stack with you, a stack in the bank), the best food and the best drink are kept, a stack each, and the weaker ones are sold or posted; a quest item no quest in your log or on your route needs goes (or is marked to drop); something that begins a quest keeps one copy; a reagent nothing of yours uses goes; library books are a step to your faction's librarian; Flow Auctions stops posting what came back unsold 10 times; a crate keeps what fills it; a blue Flow can't tell is soulbound is never vendored as "not better than your gear" (not checked in game). *Flow Settings, Loot and selling: "Keep only your best potion of each kind", "... bandage", "... food and drink", "Let go of quest items no quest on your route needs", "Library books: a step to turn them in"; the diagnostics' "--- bag sweep"*
+- **26.52.11** Bags that stay clean: the best potion of each kind, the best bandage (a stack with you, a stack in the bank), the best food and the best drink are kept, a stack each, and the weaker ones are sold or posted; a quest item no quest in your log or on your route needs goes (or is marked to drop); something that begins a quest keeps one copy; a reagent nothing of yours uses goes; library books are a step to your faction's librarian; Flow Auctions stops posting what came back unsold 10 times; a crate keeps what fills it; a blue Flow can't tell is soulbound is never vendored as "not better than your gear" (not checked in game). *Flow Seller's cog, What may be sold: "Keep only your best potion of each kind", "... bandage", "... food and drink", "Let go of quest items no quest on your route needs", Flow Banker's: "Library books: a step to turn them in"; the diagnostics' "--- bag sweep"*
 - **26.52.4** What the route had you make or buy is kept while it's of use: the Well Fed dish Flow picked for you (and the food its buttons offer you to eat), up to 20; what a cook step just made; what a quest or your crafting plan had you buy. Over that, the usual rules; your own "sell" still wins. *Hold Ctrl over it in your bags* (not checked in game)
-- **26.51.10** A Waylaid Crate is sold empty unless a quest wants it or you'd spend its Merchant's Favor on recipes for your professions; then the cheapest crates are filled first. The reason gives the numbers: what it fetches empty, what filling it costs and what a Favor costs (not checked in game). *Hold Ctrl over a crate; Flow Improvements; Flow Settings, Loot and selling, "Fill every Waylaid Crate you have spare materials for"*
+- **26.51.10** A Waylaid Crate is sold empty unless a quest wants it or you'd spend its Merchant's Favor on recipes for your professions; then the cheapest crates are filled first. The reason gives the numbers: what it fetches empty, what filling it costs and what a Favor costs (not checked in game). *Hold Ctrl over a crate; Flow Improvements; Flow Banker's cog, Making room, "Fill every Waylaid Crate you have spare materials for"*
 - **26.51.2** One rule for "worth posting", in your bags and in Flow Auctions' Sell list: what one sold leaves after the cut and the deposit beats a vendor by a tenth; else marked for the vendor with the numbers; no price yet: "no auction price known yet", looked up first (not checked in game). *Your bags; Flow Auctions, Sell*
 - **0.35.1031** A food Flow sells says its Well Fed buff doesn't keep it on its own (not checked in game). *Hold Ctrl over it*
 - **0.35.1028** The top-right corner of a bag slot shows the one strongest reason Flow keeps it (profession, material, quest, gear set, spec, BoE); the top left only what Flow will do. Hold Ctrl over an item: the Flow Seller block says sell, list, keep or disenchant and every reason, the deciding one first. *Point at the item, hold Ctrl*
 - **0.35.1008** A piece kept for a gear set shows that set's picture in the top-right corner (top left until 0.35.1028) of its bag slot; the tooltip names the set(s). *Just happens*
-- **0.35.971** An NPC with one line has it picked: a banker, trainer, flight master or auctioneer opens at once; not with Ctrl or Shift held, not with a quest there (off until you tick it; not checked in game). *Flow Settings, Loot and selling: "Pick the only line when an NPC offers just one"; `/flow onechoice on`, `off`*
+- **0.35.971** An NPC with one line has it picked: a banker, trainer, flight master or auctioneer opens at once; not with Ctrl or Shift held, not with a quest there (off until you tick it; not checked in game). *The cog of Flow's bar on the quest window: "Pick the only line when an NPC offers just one"; `/flow onechoice on`, `off`*
 - **0.35.917** Vendor or auction house: Flow shows its numbers. *Point at the item*
-- **0.35.863** Flow Seller stands on top of the vendor window (or under it, your choice). *Flow Settings, Loot and selling*
-- **0.35.829** Items from a quest you dropped aren't kept forever; "Sell a quest item you chose to sell". *Flow Settings, Loot and selling*
+- **0.35.863** Flow Seller stands on top of the vendor window (or under it, your choice). *Flow Settings, What Flow shows; Flow Seller's cog*
+- **0.35.829** Items from a quest you dropped aren't kept forever; "Sell a quest item you chose to sell". *Flow Seller's cog*
 - **0.35.813** Flow Banker says why a quest item goes in the bank, and takes it out before the hand-in. *Flow Banker*
 - **0.35.783** What a quest gave you, left in your bank, comes out before the quest sends you anywhere. *Just happens*
 - **0.35.759** Your sell and keep choices from anywhere. *The Flow menu: Windows, Seller*
 - **0.35.752** Crafting materials never go to the vendor by themselves; "Also sell N crafting items to make room". *Flow Seller*
 - **0.35.675** Item goals: keep N of an item. *`/flow goal add <item> <count>`, `/flow goal remove <item>`, `/flow goal list`*
-- **0.35.639** The Flow key opens clams, crates and boxes. *Flow Settings, Loot and selling*
+- **0.35.639** The Flow key opens clams, crates and boxes. *Flow Settings, Easy keys*
 - **0.35.468** A vendor's shop opens as soon as you talk to them. *`/flow vendortalk on|off`*
 - **0.35.464** Marks on bag slots: equip now, better for another role, sell, auction, disenchant, quest, crafting material. *`/flow bags [on|off]`*
 - **0.35.449** Find an item in your bags and bank. *`/flow find <part of a name>`*
@@ -525,7 +525,7 @@ list to walk through.
 - **26.53.16** What makes you the most gold an hour: your zones and dungeons, the beasts you skin, and the herbs and ore you can gather, tried or not, each best first with how sure it is (not checked in game yet). *Flow Auctions, Gold (until 26.53.53 at the top of Market); point at a line for what it's made of; `/flow farming`*
 - **26.53.8** What's marked for the auction house is listed there, or held for one look at its price and then listed or sold to a vendor; the reason says which, with the numbers (not checked in game yet). *Point at the item in your bags; Flow Auctions, Sell: point at the line at the top*
 - **26.52.71** Auction lengths in the hours you really get (2, 8, 24), and Auto: 24 hours where the dearer deposit is worth it, else 8. *Flow Auctions, Sell, bottom left*
-- **26.52.69** Flow Auctions learns what to ask from your own sales: the price that has earned you most, a few of a stack a step dearer to find out, down when it stops selling. *Flow Auctions, Sell: point at a row's icon for why; `/flow pricing`; off in Flow Settings, Auctions and Prices*
+- **26.52.69** Flow Auctions learns what to ask from your own sales: the price that has earned you most, a few of a stack a step dearer to find out, down when it stops selling. *Flow Auctions, Sell: point at a row's icon for why; `/flow pricing`; off with Flow Auctions' cog*
 - **26.52.68** Alt + click an item in any of Flow's own lists for its price chart, as in your bags; it never posts, buys or sells (not checked in game). *Flow Auctions (Sell, Buy, Market, the bar's buttons), Flow Seller, Flow Banker, Flow Boss Drops, Flow Quest Text, Flow Batch, Flow Crafting Plan, Flow Improvements*
 - **26.52.35** A post counts only once the auction house has taken it: "Posting...", then "Posted", or "that one didn't go up. Press again."; Flow's look-ups wait while you post; Flow Price Ladder says how many it uses and what's left, and ends with "4 of 4 up." (not checked in game). *Flow Auctions, Sell, Post or Ladder; the game's own Sell page*
 - **26.52.30** Everything your route sends you to the auction house for is on Flow Auctions' list, by name and number ("Buy 9 [Rockscale Cod]"), XP-bonus food too; what you've bought comes off the step, which then sends you to the mailbox (not checked in game). *Flow Auctions, Summary or Buy, Buy for my route*
@@ -548,7 +548,7 @@ list to walk through.
 - **0.35.940** Flow Auctions has a Market view: the whole market in one table. *Flow Auctions, Market*
 - **0.35.932** What an hour of farming brings in, zone by zone. *`/flow farming [days]`*
 - **0.35.923** What sells, and how fast. *`/flow market [n]`*
-- **0.35.923** What you sell is looked up again every 5 minutes at the auction house. *Flow Settings, Loot and selling*
+- **0.35.923** What you sell is looked up again every 5 minutes at the auction house. *Flow Auctions' cog*
 - **0.35.921** Each post and what became of it; posts only from a price read at this visit; a neutral town's auction house keeps its own prices; how an item's listings stand. *`/flow posts [n]`, `/flow book <item>`*
 - **0.35.920** Flow Auctions is one window: Summary, Sell, Buy, Market. *The Flow Auctions tab on the auction house*
 - **0.35.772** The price history lives in a second add-on (FlowPrices), read only when needed. *Just happens*
@@ -602,27 +602,28 @@ list to walk through.
 
 ## In a group
 
-- **26.51.20** Click-cast macros kept up to date by themselves: one "F <spell>" macro per heal, cure, buff for others and resurrection, cast by name (your best rank); put each on its click once; also one for any spell a click holds at an old rank (26.53.71) (not checked in game). *Flow Settings, In a group: Keep click-cast macros up to date; `/flow clicks macros`*
+- **26.51.20** Click-cast macros kept up to date by themselves: one "F <spell>" macro per heal, cure, buff for others and resurrection, cast by name (your best rank); put each on its click once; also one for any spell a click holds at an old rank (26.53.71) (not checked in game). *Flow Click Casting's cog: "Keep click-cast macros up to date"; `/flow clicks macros`*
 - **0.35.272** Your buffs on a player's tooltip. *Flow Settings, In a group*
-- **0.35.84** The target button buffs your group; Ctrl + key heals or buffs a friend you target; the key resurrects. *Flow Settings, In a group*
+- **0.35.84** The target button buffs your group; Ctrl + key heals or buffs a friend you target; the key resurrects. *Flow Settings, Easy keys*
 - **0.35.73** The arrow follows a party member. *`/flow follow <name>`, `/flow follow off`*
 - **0.35.65** Group invites from friends accepted. *`/flow invites on|off`*
 - **0.16.0** A party route: join the party's, do one member's quests, or your own. *`/flow party join|leave|share`, `/flow party quests mine|party|<name>`*
 
 ## Settings, set-up and your screen
 
+- **26.53.210** Every option on the thing it changes: right-click it, or a window's title bar or cog. Flow Settings keeps what's global, with "What Flow shows"; its search finds the rest, says where it is and opens it (not checked in game yet). *Right-click what you see; `/flow settings`, the search box*
 - **26.53.208** Flow Top Bar: on the right the clock stands in the corner, the zone beside it, then the coordinates; a click on the zone opens the world map, another closes it; no tooltip says its title twice (not checked in game yet). *Click the zone; Ctrl + click with the minimap in the bar*
 - **26.53.199** Flow Top Bar: your reputation's tooltip says how far the next standing is, which quests raise it (or cost it), and what its vendors sell that you could use (not checked in game yet). *Point at the reputation strip or item, Ctrl for the lists; right-click the item for the game's reputation window*
 - **26.53.163** Tab finishes every word of a `/flow` command and lists what can follow; `config` opens the window to choose sizes and looks, where it was `sample` (not checked in game yet). *Type `/flow plates`, a space and Tab; `/flow plates config`, `/flow frames config`, `/flow threat config`*
 - **26.53.93** One style for every bar of Flow's, flat or shaded, changed at once everywhere (not checked in game yet). *Flow Settings, On your screen: "Bar style"; also at the top of `/flow threat config` and in Flow Unit Frames' right-click menu*
 - **26.53.79** An add-on's minimap button (or a part of the game's screen) that Flow hides stays in sight while a yellow hint hangs from it, so you can click the hint away (not checked in game yet). *The add-on buttons' item on Flow Top Bar: "Hide them on the minimap"*
-- **26.52.111** Every Flow piece lines up with every other while you move it (edges and middles, a small gap where two meet), and settles exactly in line whatever its size (not checked in game). *Flow Edit Mode: drag one near another; off: Flow Settings, "Alignment lines while you move Flow's buttons or arrow"*
+- **26.52.111** Every Flow piece lines up with every other while you move it (edges and middles, a small gap where two meet), and settles exactly in line whatever its size (not checked in game). *Flow Edit Mode: drag one near another; off: right-click the arrow, More: "Alignment lines while you move Flow's buttons or arrow"*
 - **26.52.111** Where the icons stand: Flow Buffs' left, center or right and top, middle or bottom of their room; Flow Cooldowns from the first icon or centered (not checked in game). *Right-click a buff: "Icons across", "Icons up and down"; right-click a cooldown icon: "Line up"*
 - **26.53.60** The auction house mark in your bags, Flow Auctions' Sell list, Flow Seller and the route's count go by one answer: what the list wouldn't take is a vendor's, and says why; "bought to resell" only for a real resale (not checked in game yet). *Point at the item in your bags; `/flow auctions`*
 - **26.53.75** Flow Top Bar: your professions, each with its icon and level, what gear, food or a lure adds beside it ("+8"), orange when the next rank is there to train; a click opens that profession, another closes it (not checked in game yet). *Right-click the bar and tick Professions; right-click one to leave some off*
 - **26.53.60** Flow Top Bar: beside your gold, about what the things Flow would sell now bring ("+2.4g"); its tooltip splits it, adds this session, an hour's farming and what riding still needs, Ctrl the dearest things and the prices' age; a click opens Flow Auctions to sell (not checked in game yet). *Point at the gold; right-click it, "What your bags would bring"*
 - **26.52.107** Flow Buffs: collapse always-on buffs (forms, tracking, auras) into plain icons at the bottom, under the ones with a timer (off until you tick it; not checked in game). *Right-click a buff: "Collapse always-on buffs"; or Flow Settings, On their windows, Flow Buffs*
-- **26.52.78** Flow Settings in a fight: a window of Flow's own with the same page (the game's Options can't be opened then; not checked in game). *Any window's cog; `/flow settings`*
+- **26.52.78** Flow Settings in a fight: a window of Flow's own with the same page (the game's Options can't be opened then; not checked in game). *Any window's cog in a fight; `/flow settings`*
 - **26.52.75** Flow Top Bar's bag slots have the profession pouch and the keyring too; "Show the keyring" and "Open the keyring" in the bag item's menu (not checked in game yet). *Right-click the bag item, "Show bag slots"; Shift-click it for the keyring*
 - **26.52.33** Every text box in Flow answers the same keys: Tab and Shift+Tab go round a window's boxes, Enter keeps, Escape puts back what was there (not checked in game). *Any Flow window with a box to type in*
 - **26.52.19** Flow Unit Frames keep WoW's own frames out of sight, each only while Flow's stands in for it; the hide tick is in their right-click menu and Flow Edit Mode too (not checked in game). *Flow Edit Mode, right-click a unit frame's handle, "Hide the game's own player and target frames"*
@@ -639,28 +640,28 @@ list to walk through.
 - **0.35.1052** Flow Top Bar's clock shows server time, local time or both, marked S or L; a click goes to the next. *Click the clock; right-click the bar, Clock*
 - **0.35.1051** The diagnostics' "--- top bar" says which game frames and functions Flow Top Bar finds, what it faded and how each of those stands (26.52.24). *`tools\read-diag.ps1`*
 - **0.35.1046** Flow's settings as sub-pages under Flow in the game's Options > AddOns: one a subject, On their windows, and Suggested WoW settings (not checked in game yet). *Options, AddOns, Flow; or `/flow settings travel` (any subject's word, `windows`, `suggest`)*
-- **0.35.1041** The auction house's progress lines are for developer mode only; the arrow's, the map's and Flow Seller's rows stand under "On their windows" (not checked in game). *Flow Settings, On their windows*
-- **0.35.1019** Each window's settings on that window: its right-click menu (or the cog beside its title) has its ticks and "All <window> settings in Flow Settings"; Flow Settings keeps the far-reaching ones in its groups and the rest under "On their windows". *Right-click a Flow window, or its title's cog*
+- **0.35.1041** The auction house's progress lines are for developer mode only; the arrow's, the map's and Flow Seller's rows stand under "On their windows" (not checked in game). *That window's cog, or right-click it*
+- **0.35.1019** Each window's settings on that window: its right-click menu (or the cog beside its title) has its ticks (since 26.53.210 all of them, and Flow Settings keeps only the far-reaching ones). *Right-click a Flow window, or its title's cog*
 - **0.35.1017** Flow Top Bar's Coordinates item: click for the chat box, Shift-click for Flow Copy; says which add-ons also show coordinates on the map. *Right-click the bar, Coordinates*
 - **0.35.1014** Flow Top Bar: the minimap pops out from the location item (Minimap: In the bar; pin it to stay); Mail, Calendar and Add-on buttons items, the add-on buttons in one menu. *Right-click the bar, Minimap; click the location item; `/flow infobar add mail`*
 - **0.35.1013** Developer mode: five taps on the button at the very bottom of Flow Settings (or `/flow dev on|off|auto`); then a Dev section in the Flow menu with every developer-only view and switch. *Flow Settings, the bottom; the Flow menu, Dev*
 - **0.35.1010** Flow Top Bar spans the screen at the top (0.35.1022: the minimap stays where the game or its Edit Mode puts it; "Under the bar" is gone). *Right-click the bar, Minimap; `/flow infobar minimap under or game`*
 - **0.35.1008** Developer mode: Flow's chat lines and checks for people building Flow, off on a release.
 - **0.35.1004** Flow Unit Frames: right-click a frame's handle in Flow Edit Mode for which frames show, numbers or percent, its size, lock and reset; "Lock Flow Unit Frames"; kept per character. *Flow Edit Mode, right-click a handle; `/flow frames menu`*
-- **0.35.1003** One bag button: click Flow Top Bar's free-slots item for every bag (Shift: the keyring); a tick folds the game's bag and keyring buttons into it. *Flow Settings, On your screen, "Fold the game's bag buttons into one"; right-click the bar*
-- **0.35.1002** Flow Top Bar shows thin XP (rested paler) and reputation strips; a tick hides the game's own XP and reputation bars while they're up. *Right-click the bar, "XP and reputation strips"; Flow Settings, On your screen, "Hide the game's XP and reputation bars"*
-- **0.35.1001** Flow Top Bar stops short of the minimap and your buffs at the top, or sits above the action bars at the bottom. *Flow Settings, On your screen, "Flow Top Bar at the bottom of the screen"; right-click the bar*
+- **0.35.1003** One bag button: click Flow Top Bar's free-slots item for every bag (Shift: the keyring); a tick folds the game's bag and keyring buttons into it. *Right-click the bar, Look: "Fold the game's bag buttons into one"*
+- **0.35.1002** Flow Top Bar shows thin XP (rested paler) and reputation strips; a tick hides the game's own XP and reputation bars while they're up. *Right-click the bar, "XP and reputation strips"; "Hide the game's XP and reputation bars"*
+- **0.35.1001** Flow Top Bar stops short of the minimap and your buffs at the top, or sits above the action bars at the bottom. *Right-click the bar, Position*
 - **0.35.998** The Meters tick in the Flow menu means "always shown": one tick brings them up to set up. *Flow menu, Windows, Meters*
 - **26.53.144** Flow Click Casting: one click opens the game's own Click Casting, with a small panel beside it: all your clicks cast your best ranks, or only those that don't, each with its macro to take; Flow's macros on no click as icons (not checked in game yet). *The tab on your spellbook beside Flow Key Bindings; `/flow clicking`; Windows in the Flow menu*
 - **26.53.113** The click-casting card is as wide as its longest spell, with the same room on every side (not checked in game yet). *Hold Shift, Ctrl or Alt over a unit frame*
 - **0.35.994** The click-casting card (hold Shift, Ctrl or Alt over a unit frame) comes up over Flow Unit Frames too. *Hold a modifier over Flow's player, target or party frame*
-- **0.35.993** Flow Unit Frames hide the game's own player and target frames while they're on (untick "Hide the game's own player and target frames" to keep them), and stand up to be dragged in Flow Edit Mode too; the Flow menu's Windows says Cooldowns, Buffs and Top Bar (Flow Cooldowns, Flow Buffs, Flow Top Bar). *Flow Settings, On your screen; Flow menu, Windows*
+- **0.35.993** Flow Unit Frames hide the game's own player and target frames while they're on (untick "Hide the game's own player and target frames" to keep them), and stand up to be dragged in Flow Edit Mode too; the Flow menu's Windows says Cooldowns, Buffs and Top Bar (Flow Cooldowns, Flow Buffs, Flow Top Bar). *Flow Settings, What Flow shows; Flow menu, Windows*
 - **0.35.987** The Flow menu's Windows lists every Flow window you'd open by hand, then a tick for each bar (Tracker, Meters, Cooldowns, Buffs, Top Bar, Unit Frames), the same switch as Flow Settings. *Right-click the Flow Tracker, Windows*
 - **0.35.980** Flow Unit Frames: Flow's own frames for you, your target, its target, your pet and your party; the game's own stay unless a second tick hides them (off until you tick it; not checked in game). *Flow Settings, On your screen: "Flow Unit Frames", "Flow Unit Frames: hide the game's own"; `/flow frames on`, `off`, `reset`, `scale`, `text`, `game hide`, `game show`; move and size them in edit mode (right-click a Flow button, Edit buttons)*
-- **0.35.979** Flow Top Bar: a bar at the top or bottom, or where you put it, with the items you pick: gold, bag room, durability, experience, the clock and more; a second tick moves the minimap and buffs down under a bar at the top (off until you tick it; not checked in game). *Flow Settings, On your screen: "Flow Top Bar"; `/flow infobar on`; click an item, right-click the bar*
+- **0.35.979** Flow Top Bar: a bar at the top or bottom, or where you put it, with the items you pick: gold, bag room, durability, experience, the clock and more; a second tick moves the minimap and buffs down under a bar at the top (off until you tick it; not checked in game). *Flow Settings, What Flow shows: "Flow Top Bar"; `/flow infobar on`; click an item, right-click the bar*
 - **0.35.970** Settings as a line of text: your on/off ticks as one line to copy, and Flow Settings Import lists every tick a pasted line would change before Apply. *`/flow export settings`, `/flow import settings`*
 - **0.35.969** A search box on the macro icon window: type part of the name of a spell you know or an item in your bags (off until you tick it; not checked in game). *Flow Settings, On your screen: "Search box on the macro icon window"*
-- **0.35.967** Flow Improvements off means off: nothing in chat by itself either; it stays on unless you turn it off. *Flow Settings, On your screen: "Flow Improvements: the ! button and its list in chat"; the ! button's menu; `/flow advice off`*
+- **0.35.967** Flow Improvements off means off: nothing in chat by itself either; it stays on unless you turn it off. *Flow Settings, What Flow shows: "Flow Improvements: the ! button and its list in chat"; the ! button's menu; `/flow advice off`*
 - **0.35.850** Search in Flow Settings; file the page by when you use a setting or by subject. *`/flow settings`*
 - **0.35.834** Flow's tabs stand on top of the game's windows like folder tabs (talents, spellbook, professions, character, bags, bank, auction house, world map). *`/flow buttons [on|off]`*
 - **0.35.827** Flow has a logo, on its map and minimap buttons and title bars. *Just there*
@@ -670,15 +671,15 @@ list to walk through.
 - **0.35.494** Tab completes `/flow` commands. *Type `/flow dun` and press Tab*
 - **0.35.433** A dark band behind the arrow's step name and the game's red messages. *`/flow errorband on|off`*
 - **0.35.327** Move anything of Flow's with Ctrl + drag, with alignment lines. *Hold Ctrl and drag*
-- **0.35.308** The sound restarted when your speakers change. *`/flow audioreset`; Flow Settings, More*
-- **0.35.170** Questie's tracker and the game's quest tracker, shown or hidden. *Flow Settings, On your screen*
+- **0.35.308** The sound restarted when your speakers change. *`/flow audioreset`; Flow Settings, On your screen*
+- **0.35.170** Questie's tracker and the game's quest tracker, shown or hidden. *Right-click the Flow Tracker's title*
 - **0.35.84** Bonus mode: NPCs read their words aloud (off). *`/flow bonus on|off`, `/flow bonus say`*
 - **0.35.80** Flow shows itself a piece at a time to a new player. *`/flow reveal [all|reset]`*
 - **0.35.62:** Help, by topic. *`/flow help` (or `/flow`)*
 - **0.18.0** Flow Setup: the game settings Flow suggests, each with a tick, and "Use Flow's suggestions". *`/flow setup`*
 - **0.15.1** Max camera zoom; the camera stays where you put it. *`/flow zoom on|off`; Flow Setup*
 - **0.14.0** Colour-blind route colours; a modern two-grey panel skin. *Flow Setup*
-- **0.11.0** Flow Settings: every option, in the game's own options. *`/flow settings`*
+- **0.11.0** Flow Settings: what's global, in the game's own options; the search there finds every option. *`/flow settings`*
 
 ## Chat, sharing and feedback
 
@@ -751,7 +752,7 @@ Every Flow window, with the quickest way to open it.
 | Flow Dungeon Map | its tab on the world map; `/flow dungeonmap`; its key | 0.35.481 |
 | Flow Self-Tests | by itself when `/flow test` starts | 26.53.51 |
 | Flow Dungeon Reminder | by itself before you leave a dungeon with something of yours left in it; `/flow dungeonleft` | 26.52.120 |
-| Flow Boss Drops | by itself in a boss fight, once ticked in Flow Settings | 0.35.895 |
+| Flow Boss Drops | by itself in a boss fight, once ticked with Flow Dungeon Map's cog | 0.35.895 |
 | Flow Look | `/flow look` | 0.35.741 |
 | Flow Buttons | right-click a Flow button, Set up this button; `/flow jobs` | 0.35.554 |
 | Flow Key Bindings | `/flow bind`; its tab on the spellbook | 0.18.0 |
@@ -806,15 +807,13 @@ Found while indexing; nothing was changed. For the maintainer to decide.
 - **`/flow buffbutton`, `/flow buffkey`, `/flow buffkey2` and `/flow selfbutton`, `/flow selfkey`,
   `/flow selfkey2`**: two names for each; the button itself is "button 2" in Flow Settings and
   "the self button" in several ticks.
-- **Three settings for one arrow**: the arrow's style and "colour by distance" are rows of
-  Flow Settings and are also mirrored there from the arrow's menu.
-- **Two switches for the Flow Seller's auto-sell**: in Flow Settings (Loot and selling) and in
+- **Accepting quests**: `/flow accept`, the two ticks on the quest giver's window and that bar's
+  own menu set the same two values (one job: probably wanted).
+- **Two switches for the Flow Seller's auto-sell**: in Flow Seller's own menu and in
   Flow Setup ("Auto-sell junk at vendors", "Auto-sell everything Flow marks to sell"), the same
   saved values, with different suggested states (Settings: off as it comes; Setup suggests on).
 - **Steps near you first**: `/flow nearfirst`, "Do everything
   in an area together" and "Lead me from group to group in a quest's area" each order nearby
   steps by a rule of their own.
-- **Accepting quests**: `/flow accept`, the two ticks on the quest giver's window and two rows
-  in Flow Settings set the same two values (one job, three places: probably wanted).
 - **Flow Look and the "target button for a named kill"** were two (pull request 48) and are one
   since 0.35.854; listed here because the setting's name still reads like a second feature.

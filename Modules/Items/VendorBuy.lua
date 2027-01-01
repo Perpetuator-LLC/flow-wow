@@ -488,7 +488,7 @@ if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck{ group = "loot", topic = "bags", label = "Buy what your route needs from a vendor in one click",
         tip = "At a vendor who sells what a step wants, a button in the vendor's window buys the number you still need, also when it's more than a stack. "
             .. "Shift-click an item there for any other number.",
-        synonyms = { "vendor", "merchant", "buy", "stack", "number" }, general = "its button stands in the game's vendor window",
+        synonyms = { "vendor", "merchant", "buy", "stack", "number" },
         get = W.On, set = function(on) ns.db.vendorBuy.on = on and true or false; W.Paint() end }
 end
 

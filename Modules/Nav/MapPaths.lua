@@ -646,7 +646,7 @@ P.TIP = "Every path Flow learned from your walking, bold where you walk often, f
     .. "Tracks walked close together join into one (how close: \"Walked tracks join within\"). The arrow follows these paths."
 ns:Register("mapLayer", "paths", {
     order = 30,
-    label = "Paths you've walked",
+    label = "Paths you've walked", same = "Show the paths you've walked on the world map",
     tip = P.TIP,
     get = P.On,
     set = P.Set,
@@ -654,7 +654,7 @@ ns:Register("mapLayer", "paths", {
 })
 ns:Register("mapLayer", "pathsClean", {
     order = 31, under = "paths",
-    label = "Made clean (roads)",
+    label = "Made clean (roads)", same = "Draw the walked paths made clean (roads)",
     tip = "Your walked paths as roads: tracks side by side as one, wanders off them gone. Off: every track as you walked it.",
     get = P.CleanOn,
     set = function(on) ns.db.nav.mapPathsClean = on and true or nil; P.Again() end,
@@ -662,7 +662,7 @@ ns:Register("mapLayer", "pathsClean", {
 
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck{ group = "route", topic = "travel.map", label = "Show the paths you've walked on the world map",
-        tip = "Also in the right-click menu of the Flow button on the world map. " .. P.TIP,
+        tip = P.TIP,
         get = P.On, set = P.Set }
 end
 if ns.settings and ns.settings.AddCheck then

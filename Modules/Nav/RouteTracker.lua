@@ -66,7 +66,7 @@ function RT.SetQuestieTracker(show)
     RT:Refresh()
     if not show and RT.GameTrackerWanted() and RT._gameTracker() then
         ns:Print("With Questie's tracker off, WoW's own quest tracker comes back at your next /reload. To hide that too: "
-            .. "untick \"Show WoW's quest tracker\" (the Flow Tracker's right-click menu, or Flow Settings).")
+            .. "untick \"Show WoW's quest tracker\" (right-click the Flow Tracker's title).")
     end
     return true
 end
@@ -341,9 +341,8 @@ function RT.HoverClear()
     if ns.mapOverlay and ns.mapOverlay.Hover then ns.mapOverlay.Hover(nil) end
 end
 
--- Right-click on the title: the tracker's own options, then the route's
--- (Steps on the map among them).
-function RT.MenuItems()
+-- The tracker's own rows (its ticks follow: S.HOMES.tracker).
+function RT.OwnRows()
     local items = {
         { text = "Open", checked = db().open == "flow",
           func = function() RT:Open(db().open == "flow" and "none" or "flow") end },
@@ -358,11 +357,13 @@ function RT.MenuItems()
         items[#items + 1] = { text = "Show WoW's quest tracker", checked = RT.GameTrackerWanted(),
             func = function() RT.SetGameTracker(not RT.GameTrackerWanted()) end }
     end
-    -- (0.35.609) Every Flow setting about the tracker, here too: told of the rows above, it leaves out the ones it
-    -- would only say again (Questie's and WoW's tracker were in here twice).
-    local okW, rows = pcall(ns.settings.WindowItems, ns.settings, "tracker", "Flow Tracker", items)
-    if okW then items = rows end
     items[#items + 1] = { text = "Hide the Flow Tracker (/flow tracker on)", func = function() ns.commands.tracker("off") end }
+    return items
+end
+-- Right-click on the title: the tracker's own options (0.35.609: every Flow setting about it), then the route's.
+function RT.MenuItems()
+    local okW, items = pcall(ns.settings.HomeRows, "tracker")
+    if not okW then items = RT.OwnRows() end
     items[#items + 1] = { sep = true }
     for _, it in ipairs(ns.menu:RouteItems()) do items[#items + 1] = it end
     return items

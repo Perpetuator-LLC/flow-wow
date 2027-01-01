@@ -7,7 +7,7 @@
 -- "+skill" when a node still raises your skill. Spawn spots come from
 -- Questie's object data (a spot where a node CAN appear, not one that's up
 -- right now: the game's Find Minerals / Find Herbs shows those).
--- Setting: "Profession nodes near you" in /flow settings (on by default).
+-- Setting: "Profession nodes near you" in the minimap's menu (on by default; SettingsHomes.lua).
 
 local _, ns = ...
 local NB = {}
@@ -90,6 +90,11 @@ end
 function NB.SkillUp(skill, rank) return rank < skill + 100 end
 
 function NB.Enabled() return ns.db.nav.nearbyNodes ~= false end
+ns.settings:AddCheck{ group = "route", topic = "travel.map", label = "Profession nodes near you",
+    tip = "Where ore and herbs your professions can gather spawn around you and your next step: tan (ore) and green (herb) clouds on the minimap, and \"Nearby: Iron Deposit x3\" under the Flow Tracker's steps (+skill when it still raises your skill).",
+    synonyms = { "herbalism", "mining", "tracking" },
+    get = NB.Enabled,
+    set = function(on) ns.db.nav.nearbyNodes = on and true or false; if ns.minimapPin then ns.minimapPin:Hide() end end }
 -- (0.35.635) Professions turned off (the Professions tick under Route): no herbs or ore anywhere.
 function NB.ProfsOn() return not (ns.nav and ns.nav.Includes and not ns.nav:Includes("professions")) end
 

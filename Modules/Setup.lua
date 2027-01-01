@@ -220,7 +220,7 @@ ns:On("PLAYER_LOGIN", function()
     ns.db.setup = ns.db.setup or {}
     if not ns.db.setup.cameraStaysOnce and cvar("cameraSmoothStyle") and cvar("cameraSmoothStyle") ~= "0" then
         SetCVar("cameraSmoothStyle", "0")
-        ns:Print("the camera now stays where you put it (Options > AddOns > Flow to change).")
+        ns:Print("the camera now stays where you put it (Options > AddOns > Flow, Suggested WoW settings, to change).")
     end
     ns.db.setup.cameraStaysOnce = true
 end)

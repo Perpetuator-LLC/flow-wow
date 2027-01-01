@@ -240,7 +240,7 @@ function BR.Take(how)
     end
     if ns.routeWatch and ns.routeWatch.Took then pcall(ns.routeWatch.Took, o.held, how, time()) end
     if how == "countdown" then
-        ns:Print(string.format("took the quicker way: %s first, about %d yd shorter. (Flow Settings, Finding your way, to be asked instead.)", tostring(o.text), o.saves))
+        ns:Print(string.format("took the quicker way: %s first, about %d yd shorter. (To be asked instead: right-click the arrow, How it's planned.)", tostring(o.text), o.saves))
     end
     N.trip, ns.db.nav.trip = nil, nil
     N.ByHand()
@@ -479,7 +479,7 @@ function BR.Lines()
     local o = BR.offer
     local N = ns.nav
     local out = { string.format("Flow: a quicker way: %s; held: %s",
-        (not BR.On()) and "offers are off (Flow Settings)"
+        (not BR.On()) and "offers are off (the Flow menu, How it's planned)"
             or o and string.format("%s first, %d yd shorter (than %s first)", tostring(o.text), o.saves, tostring(o.heldText)) or "none offered",
         (N and N.trip) and string.format("%s (%s)", tostring(N.trip.key), tostring(N.trip.why)) or "nothing") }
     -- (0.35.939: how often this hold asked, and why it isn't asking now.)
@@ -491,7 +491,7 @@ function BR.Lines()
             BR.last and ("; last look: " .. tostring(BR.last)) or "")
     end
     -- (0.35.945: the countdown, and who took the quicker ways so far.)
-    out[#out + 1] = string.format("  taken by itself after %d s: %s%s", BR.COUNT, BR.Auto() and "on" or "off (Flow Settings): an offer waits for a click",
+    out[#out + 1] = string.format("  taken by itself after %d s: %s%s", BR.COUNT, BR.Auto() and "on" or "off (the Flow menu, How it's planned): an offer waits for a click",
         (o and BR.Auto()) and string.format("; the countdown now: %s, %.1f s left", tostring(o.state or "not started"), tonumber(o.left) or BR.COUNT) or "")
     local n, lt = ns.db and ns.db.nav and ns.db.nav.quickerTakes or {}, BR.lastTake
     out[#out + 1] = string.format("  taken so far (any session): %d by the countdown, %d by a click%s", n.countdown or 0, n.click or 0,

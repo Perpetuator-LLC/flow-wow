@@ -838,7 +838,7 @@ hover; an objective in the bank goes by the bank step (`QP.Which`).
 `Modules/Nav/Leaving.lua` has both lines about leaving: training still to do here (your next step is in another zone), and, with a zone being finished,
 the quests you leave behind (`L.Depart`: a cast that takes you away, a flight of `L.LONG` yards, a crossing; once a departure; `L.Errand` when you'll be back).
 
-`Modules/Nav/OnTheMap.lua` (`ns.onMap`, 26.52.81) is the Flow menu's section "On the map" and the words of its two rows in Flow Settings: how
+`Modules/Nav/OnTheMap.lua` (`ns.onMap`, 26.52.81) is the Flow menu's section "On the map", also in the Flow button's menu on the world map: how
 many zones a continent's map marks (`nav.zonesShown`, MapOverlay.lua) and how many steps a zone's map draws (`nav.stopsShown`, Nav.lua).
 
 ### Flow Plan
@@ -1414,7 +1414,7 @@ yet: [UI.md](UI.md). A new shared part goes in `Modules/UI/`; `tools/lint.ps1` c
   says where a tick stands, filling one name from the other (`S.GROUP_TOPIC`, `S.TOPIC_GROUP`); the page's own
   rows are `addRow(group, topic, draw)` builders. A search box finds a row by its words, and by the names of the places it stands in filed either way (0.35.854) (`S.SearchMatch`;
   `synonyms` and `S.SYNONYMS` add other words for it); `window` ("arrow", "tracker", "buttons", "improvements", or a list) puts it in that
-  window's right-click menu too, in a section of its own (`ns.settings:WindowItems(window, title, extra)`).
+  window's right-click menu and not on the page ("Where a setting lives", below), `under` in the section of that name.
   No Flow menu opens in a fight (`ns.menu.CanOpen`), and nothing moves in one.
   (0.35.1046, pull request 78) Under Flow in Options > AddOns the left tree lists a sub-page for each topic of `S.TOPICS`, one
   for "On their windows" and one for the suggested WoW settings (`S.SUBPAGES`: `id`, `title`, `keys` the places it draws,
@@ -2801,16 +2801,28 @@ work under a name of its own is told (`ns.perf.Wrap`); the first 40 seconds' go 
 
 ## Where a setting lives (0.35.1019)
 
-A tick added with `ns.settings:AddCheck{...}` has a **home**, the window it belongs to (`S.Home(def)`: `window = "..."` on the
-tick, else `S.HOME_OF` by the start of its words, Modules/SettingsHomes.lua), or a reason to stay general
-(`general = "why"`, else `S.GENERAL_OF`). The windows are `S.HOMES[key] = { title, order }`. A tick with a home is in
-that window's menu (`S:WindowItems(window, title)`, which ends with `S.OpenRow(window)`, "All <window> settings in Flow
-Settings"), is left out of its group (`S.ExtrasFor`) and is drawn at the end of Flow Settings under "On their windows";
-`S:OpenFor(window)` opens the page there. A view whose title is a home's gets a cog beside its title (`ns.theme:TitleBar`,
-`S.HomeOfTitle`). Self-test "settings: every setting has a window or a reason to be general" fails on a tick with neither:
-add a line to SettingsHomes.lua (or `window =` / `general =` on the AddCheck). Flow Settings' own rows (in
-`build()`, `addRow`) take a home with `homeRow(key)` right after them (0.35.1044: the arrow's look, the map and minimap rows,
-Flow Seller's auto-sell): drawn under "On their windows" too; the keys, the route rules and the suggestions stay.
+**On the thing itself; the page is for globals** (26.53.210: "almost all of our options are on the elements where they impact the
+thing. The only ones that should show up in the main options are the globals"). Where each went: `docs/proposals/SETTINGS-MAP.md`.
+
+A tick added with `ns.settings:AddCheck{...}` has a **home**, what it's about (`S.Home(def)`: `window = "..."` on the tick, else
+`S.HOME_OF` by the start of its words, Modules/SettingsHomes.lua), or a reason to stay on the page (`general = "why"`, else
+`S.GENERAL_OF`): it touches many things, or nothing you could click. Self-test "settings: every setting has a window or a reason to be
+general" fails on a tick with neither, and "settings: every row on Flow's page says why it's global" on a row of the page's own
+(`addRow(group, topic, why, draw)` in `build()`) with no reason.
+
+- **The homes**: `S.HOMES[key] = { title, order, where, rows, bar, whole, sections, onPage }`. `where` is how you get there in words
+  ("right-click its title"); `rows` its menu's own rows; the other fields are told above `S.Under` in Settings.lua. `route` is the one that
+  isn't a thing on the screen: how the route is planned, in the Flow menu (`Menu.PlanItems`, "How it's planned").
+- **Its menu**: the home's `rows`, then its ticks, each in the section `under` names (`S.UNDER_OF`; none: the first). `S:WindowItems(key)`
+  gives the ticks for a menu built elsewhere, `S.HomeSection(key, title)` one section. A row that stands for a tick in shorter words has
+  `same = "<label>"`, so it isn't listed twice. The cog and a right-click on a title bar (`ns.theme:TitleBar`, `S.HomeOfTitle`), and
+  `S:OpenFor(key)`, open it (`S.OpenMenu(home, section, text)`).
+- **The search** on the page looks through the homes too (`S.Elsewhere`, `S.ElsewhereFind`) and lists at its foot what it finds there, with where
+  it is ("Flow Tracker: right-click its title"); a click opens that menu. No list of its own: a tick or a row is found by being there (`find` adds words).
+- **What Flow shows**, the page's second group: is it on the screen at all? Those ticks are in their thing's menu too (`shows = true`, or
+  `S.SHOWS`), since what's off can't be right-clicked.
+- **Not moved yet** (`onPage = true`): Flow Buttons, Flow Buffs, Flow Cooldowns and Flow Unit Frames stand on the page under "On their
+  windows" until their one window holds them; then take the field away and give the home a `where` and its `rows`.
 
 **In a fight** (26.52.78) Flow Settings opens in a window of Flow's own (`S.OpenOwn`, Modules/SettingsWindow.lua): the game's Options
 can't be opened by an add-on then (`Settings.OpenToCategory` runs the protected `OpenSettingsPanel`; blocked 27 Dec). `S:Open` and

@@ -655,6 +655,10 @@ function M.SetStyle(arrows)
     M:MarkersChanged()
 end
 if ns.settings and ns.settings.AddCheck then
+    ns.settings:AddCheck{ group = "route", topic = "travel.map", label = "Minimap frame", synonyms = { "border", "round", "square", "compass" },
+        tip = "Flow's own frame around the minimap: a two-grey metal ring with a gold pinstripe and the compass letters in the game's font, replacing the stock gold border. The letters turn with a rotating minimap. Off: the stock frame comes back exactly as it was. Its groove can carry small markers, each off until you set it.",
+        get = function() return ns.db.nav.minimapFrame == true end,
+        set = function(on) M.SetFrameOn(on) end }
     for _, kind in ipairs(M.KINDS) do
         ns.settings:AddCheck{ group = "route", topic = "travel.map", label = M.LABELS[kind],
             tip = TIPS[kind] .. NEEDS, synonyms = { "groove", "dot", "rim" },
@@ -700,28 +704,30 @@ local KIND_LABEL = {
 }
 
 local STYLE_TIP = "Shows while \"Flow frame\" is ticked."
--- The menu's rows for saved settings `nav`.
+M.MARKERS, M.FRAME = "Markers on the frame", "The frame"
+-- The menu's own rows for saved settings `nav` (S.HOMES.minimap; the minimap's other ticks join them).
 function M.MenuRows(nav)
-    local rows = { { title = true, text = "Flow minimap" } }
-    local function tick(text, radio, read, func, tip)
-        rows[#rows + 1] = { text = text, radio = radio, stay = true, checked = read(nav), func = func, tip = tip,
+    local rows = { { title = true, text = "Flow minimap" }, { title = true, text = M.MARKERS } }   -- (its everyday ticks come under the first)
+    local function tick(text, radio, read, func, tip, same)
+        rows[#rows + 1] = { text = text, radio = radio, stay = true, checked = read(nav), func = func, tip = tip, same = same,
+            choice = radio and "The minimap frame's look" or nil,
             refresh = function(it) it.checked = read(ns.db.nav) end }
     end
     for _, kind in ipairs(M.KINDS) do
         tick(KIND_LABEL[kind], nil, function(n) return M.KindOn(kind, n) end,
-            function() M.SetKind(kind, not M.KindOn(kind, ns.db.nav)) end)
+            function() M.SetKind(kind, not M.KindOn(kind, ns.db.nav)) end, nil, M.LABELS[kind])
     end
-    rows[#rows + 1] = { title = true, text = "Frame" }
+    rows[#rows + 1] = { title = true, text = M.FRAME }
     tick("Flow frame", nil, function(n) return type(n) == "table" and n.minimapFrame == true end,
-        function() M.SetFrameOn(ns.db.nav.minimapFrame ~= true) end)
+        function() M.SetFrameOn(ns.db.nav.minimapFrame ~= true) end, nil, "Minimap frame")
     tick("Full", true, function(n) return M.FrameStyle(n) == "full" end, function() M.SetFrameStyle("full") end, STYLE_TIP)
-    tick("Thin ring", true, function(n) return M.FrameStyle(n) == "ring" end, function() M.SetFrameStyle("ring") end, STYLE_TIP)
+    tick("Thin ring", true, function(n) return M.FrameStyle(n) == "ring" end, function() M.SetFrameStyle("ring") end, STYLE_TIP, M.RING_LABEL)
     return rows
 end
 
 function M:OpenMenu()
     if not (ns.menu and ns.menu.Open and ns.db and ns.db.nav) then return end
-    ns.menu:Open(M.MenuRows(ns.db.nav))
+    ns.settings:OpenFor("minimap")
 end
 
 function M.MenuOn() return (ns.db and ns.db.nav and ns.db.nav.minimapMenu == true) or false end

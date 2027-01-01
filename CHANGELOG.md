@@ -1,5 +1,22 @@
 # Changelog
 
+## 26.53.210
+
+Not checked in game yet:
+
+- **Right-click what you see to change it.** Flow's page in the game's Options had 252 rows, most of them about one thing on your screen. Those are on that thing now, and the page keeps what's global: 135 rows, 89 of them about the buttons, buffs, cooldowns and unit frames, which move later. Everything you had chosen stays as it was.
+- **Where they went:**
+  - The arrow's look, its text and the profession arrow: right-click the arrow.
+  - How your route is planned (elite quests held, escorts, areas and groups, a quicker way, trip times): the Flow menu, "How it's planned". "Finish each zone before leaving it" is under Order; flights and hearthstone suggestions are under Route.
+  - Questie's and the game's quest tracker, the eye beside mobs, nearby herbs, dungeons: right-click the Flow Tracker's title.
+  - The world map and the minimap: right-click the Flow button on the world map.
+  - Flow Top Bar and Flow Look: right-click them.
+  - Your bags and the bank, selling, the auction house, boss drops, your quest log, new spells, profession reminders, click casting: that window's cog, or a right-click on its title bar. The cog used to take you to the game's Options.
+  - Accepting, turning in, waiting before an escort: Flow's bar on the quest window, its cog or a right-click.
+- **The search box on the page still finds everything.** What's somewhere else is listed at the foot with where it is; a click opens that menu there.
+- **"What Flow shows"** is a short list on the page: what's on your screen at all. What's off can't be right-clicked.
+- **The menus are in order**: a few everyday choices first, the rest in named groups, nothing twice.
+
 ## 26.53.209
 
 Not checked in game yet:

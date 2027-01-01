@@ -1088,7 +1088,7 @@ ns:Register("action", "quest:item", { order = 43, get = function(ctx)
     return s
 end })
 if ns.settings and ns.settings.AddCheck then
-    ns.settings:AddCheck{ group = "quests", topic = "travel", label = "The Flow key uses a quest's item at its step",
+    ns.settings:AddCheck{ group = "key", topic = "travel", label = "The Flow key uses a quest's item at its step",
         note = "(the totem at the well, the dust at the stone)",
         tip = "Standing at a quest's step, out of a fight and with no enemy targeted, your Flow key uses the item the quest gave you. The same item is on the quest's row in the Flow Tracker: click it there any time.",
         get = function() return ns.db.actions.questItem ~= false end,
@@ -1434,12 +1434,12 @@ ns:Register("action", "res:target", { order = 0.3, get = function(ctx)
 end })
 
 if ns.settings and ns.settings.AddCheck then
-    ns.settings:AddCheck{ group = "loot", topic = "gear.loot", label = "The Flow key skins a looted corpse",
+    ns.settings:AddCheck{ group = "key", topic = "gear.loot", label = "The Flow key skins a looted corpse",
         note = "(and gathers from one, where a profession can)",
         tip = "After you've looted a kill, with its corpse still targeted: when the game says it's skinnable and you have Skinning (and the skill for it), the key skins it. The same for corpses Herbalism, Mining or Engineering gather from, on game versions that have those. It's the key of the button with \"Out in the world\".",
         get = function() return ns.db.actions.skin ~= false end,
         set = function(on) ns.db.actions.skin = on and true or false end }
-    ns.settings:AddCheck{ group = "group", topic = "party", label = "The Flow key resurrects a dead friend you target",
+    ns.settings:AddCheck{ group = "key", topic = "party", label = "The Flow key resurrects a dead friend you target",
         note = "(out of a fight)",
         tip = "With a dead player targeted, out of a fight, your key casts your resurrection on them (Revive, Resurrection, Redemption, Ancestral Spirit). Not on someone who has released: a ghost can't be raised.",
         get = function() return ns.db.actions.res ~= false end,

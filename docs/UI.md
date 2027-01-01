@@ -32,7 +32,7 @@ protected. They have their own rules: "Blocked actions" and "WoW: Forever quirks
 | Rows that light something when pointed at | `ns.hoverList` | `Modules/HoverList.lua` |
 | A row, line or button that shows an item | `ns.priceChart.AltClick(region, itemOf)`: Alt + click opens its price chart | `Modules/Items/PriceChart.lua` |
 | Rows, or things side by side (`across`), to drag into another order | `ns.ui.DragRows(list, opts)` | `Modules/UI/DragRows.lua` |
-| A setting | `ns.settings:AddCheck{ ... }` | `Modules/Settings.lua` |
+| A setting, on the thing it changes | `ns.settings:AddCheck{ window = "...", under = "...", ... }` | `Modules/Settings.lua`, `SettingsHomes.lua` |
 | A button on one of the game's windows | `ns:Register("gameButton", ...)` | `Modules/GameButtons.lua` |
 | A tick, or one of a few choices, with its words | `ns.ui.Check(parent, opts)`; a setting: `ns.settings:AddCheck` | `Modules/UI/Check.lua` |
 | A bar (health, a cast, time left) | `ns.ui.Bar(parent, { name, area })`: a status bar in the style the player picked. A plain texture whose length Flow sets: `ns.bars.Fill(texture, r, g, b, a)`. Never give either a picture of its own | `Modules/UI/Bar.lua` |
@@ -160,6 +160,13 @@ keeps the menu open. A line that can be ticked and opens a menu of its own takes
 line mustn't stop it opening.
 One entry with a few ways to do it is `{ section = true, entry = true, text = "Skip this step", sub = { ... } }`: one row that pulls out its `sub`, in plain
 words like the lines beside it (26.53.112). A list built elsewhere finds such an entry by a field of its own (`skip`), never by its words.
+
+**Every option stands in the menu of what it changes** (26.53.210): right-click what you see and change it. A few everyday choices
+first, the rest under named sections, which a menu opened with `ns.menu.Fold` shows as one row each. A window of Flow's gets its menu with its title bar
+(`ns.theme:TitleBar`): the cog and a right-click on the bar open it, filled by the ticks whose `window` is its home
+(`S:WindowItems(window)`). Rows of your own go first (`S.HOMES[window].rows`); one that stands for a tick in shorter words says
+`same = "<the tick's label>"`, and `find = { "words" }` helps the search. Flow's page in the game's Options is for globals only
+(docs/ARCHITECTURE.md, "Where a setting lives").
 
 A bar's right-click menu (Flow Buffs, Flow Cooldowns) is one list, `X.MenuRows()`, which its `editPane` and its `settingsSection`
 draw too. Its choices of a few are `ns.menu.Radio(kind, choice, text, isOn, set, tip)`, the way it grows

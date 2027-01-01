@@ -765,7 +765,7 @@ function LA.Lines()
 end
 
 if ns.settings and ns.settings.AddCheck then
-    ns.settings:AddCheck{ group = "route", topic = "travel.route", window = "arrow", label = "Look ahead to the quests a hand-in opens",
+    ns.settings:AddCheck{ group = "route", topic = "travel.route", window = "route", label = "Look ahead to the quests a hand-in opens",
         note = "(so one visit does both)",
         tip = "On: when a hand-in opens a quest that's done where another step of yours is, Flow has you hand it in first, then do both in one visit. "
             .. "Only when that's shorter or about as long. Off: the route goes by the quests you have.",

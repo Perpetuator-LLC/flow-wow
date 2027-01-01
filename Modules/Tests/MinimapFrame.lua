@@ -177,7 +177,7 @@ ns:Register("test", "click: the thin ring and the minimap menu: both off until t
     local gx, gy = M.GroovePoint(10, 0, 140, false, "ring")
     t:ok(math.abs(gx - (140 + M.RING_OUTSET) / 2 * M.RING_SHARE) < 0.01 and gy == 0, "a marker on the ring's line")
     local rows = M.MenuRows({})
-    t:ok(rows[1].title and #rows == #M.KINDS + 5, "the markers, a heading, the frame and its two styles")
+    t:ok(rows[1].title and #rows == #M.KINDS + 6, "its name, a heading and the markers, a heading, the frame and its two styles")
 
     local function tick(label)
         for _, d in ipairs(ns.settings.extraChecks) do if d.label == label then return d end end

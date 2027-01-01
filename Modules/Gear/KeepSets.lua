@@ -648,7 +648,7 @@ function K.WhyText(p)
     elseif why == "bank" then return "take it out of your bank first"
     elseif why == "train" then return "you haven't trained " .. tostring(p.skill or "that weapon") .. " (a weapon master teaches it)"
     elseif why == "level" then return "it needs level " .. tostring(p.level or "?")
-    elseif why == "off" then return "\"Gear sets keep up with your upgrades\" is off in Flow Settings" end
+    elseif why == "off" then return "\"Gear sets keep up with your upgrades\" is off (right-click Flow Banker's title bar)" end
     return "it didn't go on"
 end
 -- Pure: the chat line after a click. link: how it's named; choose: the link that opens the choice (or nil)

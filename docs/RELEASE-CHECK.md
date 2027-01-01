@@ -27,7 +27,13 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.209; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.210; unchecked)
+- [ ] (26.53.210) Options, AddOns, Flow. **See:** about half as long; "What Flow shows" near the top; a line near the top says the rest is on the thing itself; no empty heading. Switch "Settings filed" to the other way and back, and open each sub-page. **See:** no empty one, nothing twice. **(unchecked)**
+- [ ] (26.53.210) In its search box type "opacity", then "junk", "escort", "hearthstone". **See:** at the foot of the page what's on Flow's own things, each with where it is ("The world map: right-click the Flow button on the world map, The path"). Click one. **See:** that menu opens with the option in sight. Do it once in a fight, in Flow's own settings window. **(unchecked)**
+- [ ] (26.53.210) Right-click the title bar of Flow Banker, Flow Seller, Flow Auctions, Flow Quest Log, Flow Dungeon Map, Flow Spells, Flow Professions and Flow Click Casting, then click each one's cog. **See:** the same menu both ways, with that window's settings and nothing else's; the window still drags by its bar, folds and closes, and the buttons that stand on the bar still click. Flow Router's cog: the world map's. **(unchecked)**
+- [ ] (26.53.210) Right-click the arrow. **See:** the arrow's look and its text first; the Flow menu's "How it's planned" has the route's rules in three parts. Right-click the Flow Tracker's title, Flow Top Bar, the Flow button on the world map and its Minimap. **See:** a few everyday rows first, the rest in named groups, nothing twice. **(unchecked)**
+- [ ] (26.53.210) Talk to a quest giver and right-click Flow's bar on the quest window, or its cog. **See:** turning in, accepting, waiting before an escort, and "Pick the only line". Left-clicks on its two ticks still work, and a click beside them doesn't close the quest. **(unchecked)**
+- [ ] (26.53.210) Change one thing in each of those menus, then `/reload`. **See:** it's kept; whatever you had chosen before is as it was; "Blocked actions" is empty. **(unchecked)**
 - [ ] (26.53.209) Fishing on "Enough for the zone I'm in", quest over three minutes in a zone whose water asks more than you have. **See:** the line in Flow Improvements, and a step "Fish ... -> ..., any water in" the same place, taken in only when that's close to your way; its card says the zone and both numbers; no lure to buy. Go there when the arrow leads to it, fish, `/reload`. **See:** the step stays until your skill is enough. **(unchecked)**
 - [ ] (26.53.209) Right-click a craft's tab and the Fishing tab, and open the button beside each in `/flow professions`. **See:** the bullets stand further in than "Aim", the ticks level with it, no row cut short. The same under "How far above you a quest may be" in Flow's menu. **(unchecked)**
 - [ ] (26.53.208) Look at the right end of Flow Top Bar. **See:** the clock in the corner, the zone beside it, the coordinates next if you have them on, then the rest. Right-click the zone, untick "On the right side". **See:** it goes to the left (the coordinates with it, unless you chose a side for them); tick it again. **(unchecked)**
@@ -494,7 +500,7 @@ master. Parts 1 to 4 are the ones that must pass.
 - [ ] (26.53.59) With Flow Look's key press at a mob you see but can't reach with your tag spell. **See:** "Panther: too far" above the middle of the screen, once, with a ping. Press again. **See:** an orange circle over its head, and a third press leaves it there. Then `/reload`:
   "--- look" says how many marks were asked for and how many mobs had it. **(unchecked)**
 - [ ] (26.53.59) Run into reach and press. **See:** the spell goes off, nothing about too far. In a group, press at one too far. **See:** the words, no mark. **(unchecked)**
-- [ ] (26.53.59) Right-click Flow Look's button, "Mark one that's too far away", another mark; the same row in Flow Settings, On their windows, Flow Look. **See:** a row of eight pictures and None, the one in use lit; the next far mob gets that one. **(unchecked)**
+- [ ] (26.53.59) Right-click Flow Look's button, "Mark one that's too far away", another mark. **See:** a row of eight pictures and None, the one in use lit; the next far mob gets that one. **(unchecked)**
 - [ ] (26.53.58) With sharing on (`/flow share on`), open a vendor's window for a second, then `/reload`. **See:** `/flow problems` names no Share.lua, and `FlowDB.share.vendors` in the saved file has a line for each thing they sell. **(unchecked)**
 - [ ] (26.53.56) With Goblin Sponsorship and Cozzle's Key in your bags, look at the step in the Flow Tracker. **See:** "Loot Fuel Regulator Blueprints from Cozzle's Footlocker (you have the key)" and the arrow at the footlocker. **(unchecked)**
 - [ ] (26.53.56) Take another quest that needs a thing from a mob first (a key, a carcass), and loot it. **See:** before, "Get ... from ..." with the arrow at the mob; within a second of looting it, the step and the arrow go on to what
@@ -1149,8 +1155,7 @@ master. Parts 1 to 4 are the ones that must pass.
   button's words; no error with `/console scriptErrors 1`.
 - [ ] (26.52.36) `/reload`, wait a minute, `/flow perf`. **See:** "bags: the route's keep list" and "gather: xpbonus" both
   stay well under 50 ms at worst, and your bag icons come up as before.
-- [ ] (26.52.36) Flow Settings, "On their windows". **See:** "Minimap frame is a thin ring" and "Shift+right-click the
-  minimap" under Flow Router, "Boss drops: only what your class can use" under Flow Dungeon Map.
+
 
 - [ ] (26.52.35) Flow Auctions, Sell, something you hold 4 of: **Ladder**, 4 stacks of 1. **See:** the window says "Uses all
   4."; with 2 stacks, "Leaves 2 in your bags.". Start it, then press Post four times, as fast as it lets you. **See:** each
@@ -1553,11 +1558,9 @@ master. Parts 1 to 4 are the ones that must pass.
   them at both ends (or one end twice), the step says "Next at the north end in about N min". `/reload`: the
   diagnostics' "escorts and givers" lists "walking group of npc ...", each end's arrivals and any "came back (a new
   spawn)".
-- [ ] (26.51.6) Open Flow Router (the world map) and click the cog beside its title; then Flow Seller's and Flow
-  Tracker's. **See:** Options opens at Flow > On their windows, scrolled so that window's settings are at the top,
-  glowing orange for a few seconds; not the main Flow page. `/reload`, `tools\read-diag.ps1`: "--- settings cog" names
-  the window, "asked windows (as a sub-page yes ...)", "shown: On their windows" and a scroll "got" equal to "wanted"
-  (or the range, near the end). A window with no settings of its own (Flow Copy) has no cog.
+- [ ] (26.51.6, since 26.53.210) Click Flow Buttons' cog. **See:** Options opens at Flow > On their windows, scrolled so that its settings
+  are at the top, glowing orange for a few seconds. Every other window's cog opens its menu. A window with no settings of its own (Flow
+  Copy) has no cog.
 - [ ] (26.51.4) `/flow report`. **See:** its last line says to paste it into a new issue at
   https://github.com/Perpetuator-LLC/flow-wow/issues/new/choose, and chat names github.com/Perpetuator-LLC/flow-wow/issues.
   `/flow feedback`: a line under the text box names the same place; after Make the text, chat says it too.
@@ -1576,8 +1579,7 @@ master. Parts 1 to 4 are the ones that must pass.
   the step clears at once and stays gone until your skill rises 25 points or your cap goes up.
 - [ ] (0.35.1043) A druid before the Insect Swarm talent (or any class's talent spell). **See:** it isn't in Flow
   Improvements or on the class trainer step; take the talent: "Train Insect Swarm at your class trainer" shows.
-- [ ] (0.35.1041) Developer mode off at the auction house. **See:** no "reading every listing" lines in chat. The arrow,
-  map and Flow Seller rows of Flow Settings stand under "On their windows".
+- [ ] (0.35.1041) Developer mode off at the auction house. **See:** no "reading every listing" lines in chat.
 - [ ] (0.35.1009, 0.35.998) Flow Top Bar's "hide the game's XP, reputation and bag buttons" ticks. **See:** they hide
   them. Flow menu, Windows: Meters unticked while set to "in combat only"; one tick shows them always.
 
@@ -1659,9 +1661,9 @@ master. Parts 1 to 4 are the ones that must pass.
 
 ## 0n. Developer mode and gear set marks (0.35.1008; unchecked)
 
-- [ ] (0.35.1044) `/flow dev off`, `/reload`, wait a minute, `/reload`, `tools\read-diag.ps1`. **See:** "developer mode: off", "chat lines in the first 60 s after login, not typed for: 0" (each one named is a line to move behind developer mode); "gear set marks: ... GetItemIDs yes" with a count of game sets. Flow Settings: the arrow's look, the map rows and auto-sell stand under "On their windows".
+- [ ] (0.35.1044) `/flow dev off`, `/reload`, wait a minute, `/reload`, `tools\read-diag.ps1`. **See:** "developer mode: off", "chat lines in the first 60 s after login, not typed for: 0" (each one named is a line to move behind developer mode); "gear set marks: ... GetItemIDs yes" with a count of game sets.
 
-- [ ] (0.35.1019) Right-click the arrow, Flow Tracker and a Flow button. **See:** each menu has its settings and ends with "All <window> settings in Flow Settings"; click it: Flow Settings opens at "On their windows", that window's part. Open Flow Banker: a cog beside its title does the same. The cog doesn't cover anything on the title bar.
+- [ ] (0.35.1019) Right-click a Flow button. **See:** its menu ends with "All Flow Buttons settings in Flow Settings"; click it: Flow Settings opens at "On their windows", that window's part.
 
 - [ ] (0.35.1013) Flow Settings, scroll to the very bottom, tap "Tap 5 times for developer mode" five times. **See:** "4 more", "3 more", "2 more", "1 more", "Developer mode on"; the Flow menu has a Dev section (self-tests, problems, diagnostics...). Tap twice more: off, the Dev section gone.
 

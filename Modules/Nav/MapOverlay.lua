@@ -4177,7 +4177,7 @@ end
 -- (nav.mapLines), so everyone keeps their choice.
 ns:Register("mapLayer", "route", {
     order = 10,
-    label = "Route, steps and quest areas",
+    label = "Route, steps and quest areas", same = "Show the route on the world map",
     tip = "Your route on the map: the path between your steps, each step's point and label, the areas of your quests, your waypoint.",
     get = function() return ns.db.nav.mapLines ~= false end,
     set = function(on) ns.db.nav.mapLines = on and true or false end,
@@ -4188,7 +4188,7 @@ ns:Register("mapLayer", "route", {
 })
 ns:Register("mapLayer", "overview", {
     order = 11, under = "route",
-    label = "One mark a zone when zoomed out",
+    label = "One mark a zone when zoomed out", same = "World map: one mark a zone when zoomed out",
     tip = "On a continent's map (or the world's), the route is one numbered mark for each zone, in the order you visit them.",
     get = function() return M.OverviewOn() end,
     set = function(on) M.SetOverview(on) end,
@@ -4234,8 +4234,47 @@ M.Redraw = ns.perf.Wrap("world map (full redraw)", M.Redraw)
 M.ToMap, M.Canvas, M.CanvasScale, M.AboveMap = toMap, canvas, canvasScale, aboveMap
 function M.DrawerButton() return button end
 
+-- (26.53.210) How the path looks, in the Flow button's menu: two of Flow Settings' sliders, as a choice of a few. A value
+-- between them (an older choice, or one typed) is one more row.
+M.ALPHA_CHOICES = { 10, 25, 50, 75, 100 }
+M.JOIN_CHOICES = { 8, 12, 16, 24, 32, 40 }
+-- Pure: the choices with the one in use among them, smallest first.
+function M.WithNow(choices, now)
+    local out, seen = {}, false
+    for _, v in ipairs(choices) do out[#out + 1] = v; seen = seen or v == now end
+    if not seen then out[#out + 1] = now; table.sort(out) end
+    return out
+end
+function M.PathRows()
+    local out = {}
+    local function pct() return math.floor(M.PathAlpha() * 100 + 0.5) end
+    local function few(name, tip, find, choices, now, words, set)
+        out[#out + 1] = { text = name, disabled = true, caption = true, tip = tip }
+        for _, v in ipairs(M.WithNow(choices, now())) do
+            out[#out + 1] = { text = words(v), choice = name, radio = true, stay = true, indent = true, minor = true, tip = tip, find = find,
+                checked = now() == v, refresh = function(it) it.checked = now() == v end, func = function() set(v) end }
+        end
+    end
+    few("Path opacity", "How strongly the dotted path between your steps is drawn. 50% is the usual look. Any other: /flow map opacity 10-100.",
+        { "alpha", "faint", "strength" }, M.ALPHA_CHOICES, pct, function(v) return v .. "%" end, function(v) M:SetPathAlpha(v / 100) end)
+    out[#out + 1] = { rule = true }
+    few("Walked tracks join within", "Tracks you've walked closer than this become one path, in their middle. Smaller keeps side-by-side paths apart; larger joins more. From the next tidy on (after login, or /flow paths tidy).",
+        { "paths", "roads" }, M.JOIN_CHOICES, ns.nav.JoinRadius, function(v) return v .. " yd" end, function(v) ns.db.nav.pathJoin = v end)
+    out[#out + 1] = { rule = true }
+    return out
+end
+
 ns:OnLoad(function()
     if not (ns.settings and ns.settings.AddCheck) then return end
+    ns.settings:AddCheck{ group = "route", topic = "travel.map", label = "Show the route on the world map",
+        tip = "Your route on the map: the path between your steps, each step's point and label, the areas of your quests, your waypoint.",
+        get = function() return ns.db.nav.mapLines ~= false end,
+        -- (As its layer does it: ticked while the Flow button is off, it comes on with it.)
+        set = function(on) ns.mapButton.SetLayer("route", on) end }
+    ns.settings:AddCheck{ group = "route", topic = "travel.map", label = "Path moves along the route",
+        tip = "The dots of the path on the world map drift slowly from each step toward the next, so you can see which way the route goes. Off: they stand still. (The game moves them; it costs Flow nothing while they drift.)",
+        get = function() return ns.db.nav.pathMotion ~= false end,
+        set = function(on) ns.db.nav.pathMotion = on and true or false; M.PathChanged() end }
     ns.settings:AddCheck{ group = "route", topic = "travel.map", label = "World map: one mark a zone when zoomed out",
         tip = "On a continent's map (or the world's), the route is one numbered mark for each zone, in the order you visit them, "
             .. "joined by lines, in place of every step's own point. A zone's own map shows each step as before.",

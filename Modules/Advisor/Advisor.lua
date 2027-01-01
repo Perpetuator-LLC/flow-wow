@@ -1011,19 +1011,20 @@ end
 
 -- (0.35.609) The ! button's right-click: Flow Improvements' own section (open it, say it in chat, the
 -- button itself, and every Flow setting about it), then the Flow menu.
-function Adv.MenuItems()
+function Adv.OwnRows()
     local shown, hidden = Adv:Shown()
-    local own = {
+    return {
         { text = string.format("Open Flow Improvements (%d)", #shown), func = function() Adv:TogglePanel() end },
         { text = "Say them in chat", func = function() Adv:Print() end },
         { text = string.format("Hidden ones: %d (open the list to bring one back)", #hidden), disabled = true },
     }
-    local items
-    if ns.settings and ns.settings.WindowItems then
-        local ok, rows = pcall(ns.settings.WindowItems, ns.settings, "improvements", "Flow Improvements", own)
-        items = ok and rows or nil
+end
+function Adv.MenuItems()
+    local ok, items = pcall(ns.settings.HomeRows, "improvements")
+    if not ok then
+        items = Adv.OwnRows()
+        table.insert(items, 1, { title = true, text = "Flow Improvements" })
     end
-    items = items or { { title = true, text = "Flow Improvements" }, own[1], own[2] }
     -- (The first section shows as it is: a line after it, then the Flow menu's folded sections.)
     items[#items + 1] = { sep = true }
     for _, it in ipairs(ns.menu and ns.menu:RouteItems() or {}) do items[#items + 1] = it end

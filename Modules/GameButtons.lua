@@ -474,7 +474,7 @@ local function make(key, def, frame)
         GameTooltip:AddLine(def.label)
         if def.tip then GameTooltip:AddLine(def.tip, 1, 1, 1, true) end
         GameTooltip:AddLine(self.open and "Click to close it." or "Click to open it.", 0.6, 0.6, 0.6)
-        GameTooltip:AddLine("Flow Settings, On your screen: these buttons on or off.", 0.5, 0.5, 0.5, true)
+        GameTooltip:AddLine("These buttons on or off: Flow Settings, On your screen.", 0.5, 0.5, 0.5, true)
         GameTooltip:Show()
     end)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)

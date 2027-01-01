@@ -499,7 +499,7 @@ end
 -- -> WR.Pick's chosen, the house, why there are none
 function WR.Buy(family, n, has, me, bases)
     if n <= 0 then return {} end
-    if not ns.questBuy.On() then return {}, nil, "to buy one, tick \"" .. ns.questBuy.LABEL .. "\" in Flow Settings" end
+    if not ns.questBuy.On() then return {}, nil, "to buy one, tick \"" .. ns.questBuy.LABEL .. "\" in the Flow menu, Route" end
     WR.Look()
     local BW, kept = ns.buyWays, ns.db.writs.buying or {}
     local perHour, speed = BW.PerHour(), ns.nav.TripSpeed()

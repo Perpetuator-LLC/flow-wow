@@ -14,15 +14,22 @@
 --                  key) or pick another. Movement keys get an extra warning.
 --                  Then what the key does with Shift and Alt, and at
 --                  fishing and gathering steps.
---   In a group     Ctrl + key on a friend, group buffs, sharing quests, invites.
+--   What Flow shows
+--                  The things on your screen that can't be right-clicked while
+--                  they're off: the arrow, the Flow Tracker, the bar, the map.
+--   In a group     Ctrl + key on a friend, group buffs, invites.
 --   Finding your way
---                  The arrow, the order of the route, the path on the map.
---   Quests         Turning in and accepting at the NPC.
+--                  What touches every part of the route: its colours.
 --   Loot and selling
---   New spells and professions
---   On your screen Flow's windows, the quest trackers, Flow's buttons on the
---                  game's windows, tooltips.
+--                  Loot, which has nothing on the screen of Flow's.
+--   On your screen Chat, tooltips, nameplates, every Flow menu.
 --   Just for fun   Bonus mode.
+-- (A group with nothing in it has no heading.)
+--
+-- (26.53.210) The page is for what's GLOBAL. "I don't really want all these options for all this stuff in the game
+-- add-ons tab ... almost all of our options [should be] on the elements where they impact the thing." A setting of one
+-- thing is in that thing's own menu, which a right-click on it opens (S.HOMES, SettingsHomes.lua: "An element's own
+-- settings" below). The search finds those too, says where they are and opens them there.
 --
 -- BY SUBJECT (pull request 48, YourBIMpossible: Z-Flow's topics, its
 -- Settings/Topics.lua), S.TOPICS: General and Appearance (Windows and
@@ -40,8 +47,10 @@
 --                  loot, nameplates, target of target, ...), each with what
 --                  Flow suggests and why; "Use Flow's suggestions" sets all.
 --
--- A new option goes in the group where a player would look for it while
--- doing that thing, and names the subject it belongs to as well. From
+-- A new option about one thing goes on that thing (`window`, or a line in
+-- SettingsHomes.lua). A global one goes in the group where a player would look for it while
+-- doing that thing, and names the subject it belongs to as well, and says why
+-- it's global (`general`). From
 -- another file: S:AddCheck{ group = "route", topic = "travel.map", ... }
 -- (a topic's key, or the topic and one of its sections joined by a dot).
 -- Name only the group and the subject is its group's usual one
@@ -56,7 +65,8 @@
 -- Matching rows turn gold and the rest dim, and Enter goes to the next
 -- match: the page is built once at fixed positions, with hand-made rows
 -- (the keys, the buttons) between the rows the helpers make, so a search
--- lights and jumps rather than moving anything.
+-- lights and jumps rather than moving anything. What matches in an element's
+-- menu is listed at the bottom (S.FindPanel): a click opens it there.
 --
 -- Nothing here calls Blizzard's panel functions (ShowUIPanel/HideUIPanel on
 -- their frames): doing that from add-on code taints the game menu.
@@ -71,12 +81,13 @@ local frame
 -- shows when a file added a tick naming neither a group nor a subject.
 S.GROUPS = {
     { key = "key",    title = "Easy keys",                  note = "your buttons' keys, and what they cast" },
+    { key = "show",   title = "What Flow shows",            note = "what's off can't be right-clicked: turn it on here" },
     { key = "group",  title = "In a group",                 note = "playing with other people" },
     { key = "route",  title = "Finding your way",           note = "the arrow, the route and the map" },
     { key = "quests", title = "Quests",                     note = "at the NPC" },
     { key = "loot",   title = "Loot and selling",           note = "at a corpse, at a vendor" },
     { key = "learn",  title = "New spells and professions", note = "when you learn something" },
-    { key = "screen", title = "On your screen",             note = "Flow's windows, the trackers, Flow's buttons" },
+    { key = "screen", title = "On your screen",             note = "chat, tooltips, nameplates, every Flow menu" },
     { key = "fun",    title = "Just for fun" },
     { key = "more",   title = "More" },
 }
@@ -159,12 +170,11 @@ S.SUBPAGES[#S.SUBPAGES + 1] = { id = "windows", title = "On their windows", keys
 S.SUBPAGES[#S.SUBPAGES + 1] = { id = "suggest", title = "Suggested WoW settings", keys = {}, suggest = true }
 -- The topics the page's own rows (build's addRow, not S:AddCheck) are filed under. The self-test
 -- "settings: sub-pages ..." fails when a built row names a topic missing here (the page's f.rowTopics).
-S.ROW_TOPICS = { general = true, travel = true, combat = true, buffs = true, gear = true, bags = true,
-    professions = true, party = true }
+S.ROW_TOPICS = { general = true, combat = true, buffs = true, gear = true, professions = true, party = true }
 -- Pure: does a sub-page have anything to show? extras: the ticks (S.extraChecks).
 function S.SubpageHas(def, extras)
     if def.suggest or def.keyBlock then return true end
-    if def.windows then return true end   -- (the page's own arrow, map and seller rows live there: 0.35.1041)
+    if def.windows then return #S.HomesInUse(nil, true) > 0 end   -- (26.53.210: only what hasn't moved to its element yet)
     if S.ROW_TOPICS[def.topic or ""] then return true end
     for _, x in ipairs(extras or {}) do
         local p = S.PlaceOf(x, "subject")
@@ -184,7 +194,7 @@ end
 -- A tick that names only one of the two: where it goes in the other. A
 -- group's usual subject, and a subject's usual group (a section first,
 -- then its topic).
-S.GROUP_TOPIC = { key = "combat", group = "party", route = "travel.route", quests = "travel",
+S.GROUP_TOPIC = { key = "combat", show = "general.windows", group = "party", route = "travel.route", quests = "travel",
     loot = "bags", learn = "combat.spells", screen = "general", fun = "general" }
 S.TOPIC_GROUP = { general = "screen", travel = "route", ["travel.flights"] = "route", ["travel.arrow"] = "route",
     ["travel.route"] = "route", ["travel.map"] = "route", combat = "key", ["combat.spells"] = "learn",
@@ -303,6 +313,8 @@ end
 S.HOMES = {}         -- [key] = { title, order }: the windows (SettingsHomes.lua)
 S.HOME_OF = {}       -- { { prefix, home } }: a tick's home by the start of its words
 S.GENERAL_OF = {}    -- { { prefix, why } }: why a tick stays in Flow Settings
+S.UNDER_OF = {}      -- { { prefix, section } }: the section of its window's menu a tick stands in
+S.SHOWS = {}         -- { [label] = true }: also on the page, under "What Flow shows"
 -- (26.52.47) Each answer is kept for as long as the list has as many entries: the windows' order asks for every
 -- tick once a window, against some hundred beginnings each, and it was a sixth of all the self-tests' own work.
 local prefixKept = setmetatable({}, { __mode = "k" })   -- [list] = { n = its entries, by = { [label] = the answer or false } }
@@ -360,51 +372,229 @@ function S.PartChecks(window, part)
     end
     return out
 end
--- The windows that have ticks, by their order.
+-- The windows that have ticks, by their order. onPage: only those whose ticks still stand on Flow's page.
 -- builtIn: { [key] = rows } of Flow Settings' own rows with a home (0.35.1041), which count too.
-function S.HomesInUse(builtIn)
+function S.HomesInUse(builtIn, onPage)
     local out = {}
-    for key, h in pairs(S.HOMES) do if #S.HomeChecks(key) > 0 or #((builtIn or {})[key] or {}) > 0 then out[#out + 1] = { key = key, title = h.title, order = h.order or 50 } end end
+    for key, h in pairs(S.HOMES) do
+        if (not onPage or h.onPage) and (#S.HomeChecks(key) > 0 or #((builtIn or {})[key] or {}) > 0) then
+            out[#out + 1] = { key = key, title = h.title, order = h.order or 50 }
+        end
+    end
     table.sort(out, function(a, b) if a.order ~= b.order then return a.order < b.order end return a.title < b.title end)
     return out
 end
--- A view's title ("Flow Banker") -> its home's key, when it has ticks.
+-- A view's title ("Flow Banker"; `bar`, when its bar says something else) -> its home's key, when it has ticks.
 function S.HomeOfTitle(title)
     for key, h in pairs(S.HOMES) do
-        if h.title == title and #S.HomeChecks(key) > 0 then return key end
+        if (h.bar or h.title) == title and #S.HomeChecks(key) > 0 then return key end
     end
     return nil
 end
--- The row at the end of a window's menu: Flow Settings at that window's part.
+-- The last of the everyday rows in the menu of one that's still on the page (onPage): Flow Settings at its part.
 function S.OpenRow(window)
     local h = S.HOMES[window]
     return { text = "All " .. (h and h.title or "its") .. " settings in Flow Settings", openFor = window,
         tip = "Options > AddOns > Flow > On their windows, at this window's settings (they're also in this menu).",
         func = function() S:OpenFor(window) end }
 end
--- Pure (but for the ticks' own get and set): a window's settings as menu rows, under `title`.
---   defs: the ticks (S.extraChecks); extra: rows to put first (the window's own, like the arrow's look).
-function S.WindowRows(defs, window, title, extra)
-    local items = { { title = true, text = title } }
-    -- (0.35.1024) A setting the window's own rows already carry isn't listed again among its ticks
-    -- (the arrow's text above or below: in its look rows and, since 0.35.1019, homed on the arrow).
-    local have = {}
-    for _, it in ipairs(extra or {}) do
-        items[#items + 1] = it
-        if it.text then have[it.text] = true end
-    end
-    for _, def in ipairs(defs or {}) do
-        if S.InWindow(def, window) and def.get and def.set and not have[def.label] then
-            items[#items + 1] = { text = def.label, tip = def.tip, stay = true, setting = window,
-                checked = def.get() and true or false,
-                refresh = function(it) it.checked = def.get() and true or false end,
-                func = function() def.set(not def.get()) end }
+-------------------------------------------------------------------------------
+-- An element's own settings, as its menu (26.53.210). "These things are so detailed that they should just be on those
+-- UI elements in the game ... right-click what you see and edit it." S.HOMES[key], beside title and order:
+--   where   how you get there, in words: "right-click it"
+--   rows    function -> its menu's own rows, a flat list; a { title } in it starts a section. A row may say
+--           same = "<a tick's label>" (it stands for that tick, which isn't listed again) and find = { words }
+--   bar     the words on its title bar, when they aren't its title (the cog: S.HomeOfTitle)
+--   whole   its rows are a menu that has its ticks in it already (the Flow menu); sections = { [title] = true }
+--           are the ones the search looks through
+--   onPage  not moved yet: its ticks still stand on Flow's page, under "On their windows"
+-- Its ticks follow the rows: one with `under` ("Markers") in the section of that name, the others in the first.
+-------------------------------------------------------------------------------
+
+-- The section of its element's menu a tick stands in; nil: the first, with the everyday ones.
+function S.Under(def)
+    if type(def) ~= "table" then return nil end
+    return def.under or byPrefix(S.UNDER_OF, def.label)
+end
+-- Pure: a flat list of rows as its sections: { { title = the title's row or nil, rows } }.
+function S.Sections(items)
+    local out = {}
+    for _, it in ipairs(items or {}) do
+        if it.title then out[#out + 1] = { title = it, rows = {} }
+        elseif not it.sep then
+            if #out == 0 then out[1] = { rows = {} } end
+            table.insert(out[#out].rows, it)
         end
     end
-    if S.HOMES[window] then items[#items + 1] = S.OpenRow(window) end
+    return out
+end
+-- One tick as a menu's row.
+function S.TickRow(def, window)
+    return { text = def.label, tip = def.tip, stay = true, setting = window, def = def,
+        checked = def.get() and true or false,
+        refresh = function(it) it.checked = def.get() and true or false end,
+        func = function() def.set(not def.get()) end }
+end
+-- Pure (but for the ticks' own get and set): an element's settings as menu rows, under `title`.
+--   defs: the ticks (S.extraChecks); extra: rows to put first (the window's own, like the arrow's look).
+function S.WindowRows(defs, window, title, extra)
+    local h = S.HOMES[window]
+    if h and h.whole then return extra or {} end
+    local secs = S.Sections(extra)
+    if not secs[1] or not secs[1].title then
+        secs[1] = secs[1] or { rows = {} }
+        secs[1].title = { title = true, text = title }
+    end
+    -- (0.35.1024) A setting the element's own rows already carry isn't listed again among its ticks.
+    local have, named = {}, {}
+    for _, sec in ipairs(secs) do
+        named[sec.title.text] = named[sec.title.text] or sec
+        for _, it in ipairs(sec.rows) do
+            if it.text then have[it.text] = it end
+            if it.same then have[it.same] = it end
+        end
+    end
+    for _, def in ipairs(defs or {}) do
+        if S.InWindow(def, window) and def.get and def.set then
+            local own = have[def.label]
+            if own then
+                own.def = own.def or def
+                if not own.tipLines then own.tip = own.tip or def.tip end
+            else
+                local under = S.Under(def)
+                local sec = under and named[under] or not under and secs[1]
+                if not sec then
+                    sec = { title = { title = true, text = under }, rows = {} }
+                    secs[#secs + 1], named[under] = sec, sec
+                end
+                sec.rows[#sec.rows + 1] = S.TickRow(def, window)
+            end
+        end
+    end
+    if h and h.onPage then table.insert(secs[1].rows, S.OpenRow(window)) end
+    local items = {}
+    for _, sec in ipairs(secs) do
+        items[#items + 1] = sec.title
+        for _, it in ipairs(sec.rows) do items[#items + 1] = it end
+    end
     return items
 end
 function S:WindowItems(window, title, extra) return S.WindowRows(self.extraChecks, window, title, extra) end
+-- An element's menu: its own rows and its ticks. One that fails is said in the log, and its ticks still come.
+function S.HomeRows(window)
+    local h = S.HOMES[window]
+    if not h then return {} end
+    local own
+    if h.rows then
+        local ok, got = pcall(h.rows)
+        if ok and type(got) == "table" then own = got else ns:Log("settings", "the menu of " .. tostring(window) .. ": " .. tostring(got)) end
+    end
+    return S.WindowRows(S.extraChecks, window, h.title, own)
+end
+-- The same as one section of a bigger menu: its sections are grey headings in it, a line between.
+function S.HomeSection(window, title)
+    local out = { { title = true, text = title or (S.HOMES[window] or {}).title } }
+    for i, sec in ipairs(S.Sections(S.HomeRows(window))) do
+        if i > 1 and #sec.rows > 0 then
+            out[#out + 1] = { rule = true }
+            out[#out + 1] = { text = sec.title.text, disabled = true, caption = true }
+        end
+        for _, it in ipairs(sec.rows) do out[#out + 1] = it end
+    end
+    return out
+end
+-- Opens that menu at the cursor. section: the folded one to pop out; text: the row to show in gold (the search's).
+function S.OpenMenu(window, section, text)
+    if not (S.HOMES[window] and ns.menu and ns.menu.Open) then return false end
+    local function rows()
+        local items = S.HomeRows(window)
+        for _, it in ipairs(items) do
+            if text and it.text == text and not it.title and not it.caption then it.text = "|cffffd200" .. text .. "|r" end
+        end
+        return items
+    end
+    return ns.menu:Open(rows(), { section = section, again = rows }) ~= false
+end
+-- "Flow Tracker: right-click its title".
+function S.WhereText(window, section)
+    local h = S.HOMES[window] or {}
+    return (h.title or "?") .. ": " .. (h.where or "right-click it") .. (section and (", " .. section) or "")
+end
+
+-- What a search of the page finds elsewhere: every setting in an element's menu, in the search's own form (S.SearchMatch)
+-- with home and section. A run of round marks is one: its heading's words, found by its choices too.
+function S.ElsewhereIn(window)
+    local h = S.HOMES[window]
+    local out = {}
+    for i, sec in ipairs(S.Sections(S.HomeRows(window))) do
+        local title = sec.title and sec.title.text
+        if not h.sections or h.sections[title] then
+            local caption, run
+            for _, it in ipairs(sec.rows) do
+                if it.caption then caption, run = it.text, nil
+                elseif it.rule then run = nil
+                elseif not it.func or it.disabled and not it.find then run = nil
+                elseif it.radio then
+                    local name = it.choice or caption or (i > 1 or h.sections) and title or h.title
+                    name = S.Plain(name):gsub("%s*%(" .. ns.onMap.NOW .. "%)%s*$", "")   -- (which map is open: not its name)
+                    if not run or run.label ~= name then
+                        run = { label = name, tip = it.tip, synonyms = {}, home = window, section = i > 1 and title or nil, radio = true,
+                            groupWords = h.title .. " " .. tostring(title) }
+                        for _, w in ipairs(it.find or S.SearchSynonymsFor(name) or {}) do run.synonyms[#run.synonyms + 1] = w end
+                        out[#out + 1] = run
+                    end
+                    run.synonyms[#run.synonyms + 1] = S.Plain(it.text)
+                elseif it.checked ~= nil or it.find then
+                    run = nil
+                    local def = it.def
+                    local words = h.title .. " " .. tostring(title) .. " " .. (caption or "")
+                    if def then words = words .. " " .. S.PlaceWords(S.PlaceOf(def, "use")) .. " " .. S.PlaceWords(S.PlaceOf(def, "subject")) end
+                    local label = S.Plain(it.text)
+                    local more = {}
+                    for _, w in ipairs(it.find or {}) do more[#more + 1] = w end
+                    for _, w in ipairs(S.SearchSynonymsFor(def and def.label or label) or {}) do more[#more + 1] = w end
+                    if def and def.label ~= it.text then more[#more + 1] = S.Plain(def.label) end
+                    out[#out + 1] = { label = label, text = it.text, tip = it.tip or it.tipLines and table.concat(it.tipLines, " "), synonyms = more,
+                        home = window, section = i > 1 and title or nil, groupWords = words }
+                end
+            end
+        end
+    end
+    return out
+end
+-- All of them, in the elements' order.
+function S.Elsewhere()
+    local keys, out = {}, {}
+    for key, h in pairs(S.HOMES) do if not h.onPage then keys[#keys + 1] = key end end
+    table.sort(keys, function(a, b) return (S.HOMES[a].order or 50) < (S.HOMES[b].order or 50) end)
+    for _, key in ipairs(keys) do
+        local ok, list = pcall(S.ElsewhereIn, key)
+        for _, e in ipairs(ok and list or {}) do out[#out + 1] = e end
+        if not ok then ns:Log("settings", "the search of " .. key .. ": " .. tostring(list)) end
+    end
+    return out
+end
+-- Pure: those that match, best first, without the ones the page has itself (onPage: { [label] = true }).
+function S.ElsewhereFind(list, words, onPage)
+    local out = {}
+    for i, e in ipairs(list or {}) do
+        local score = not (onPage and onPage[e.label]) and S.SearchMatch(e, words)
+        if score then out[#out + 1] = { e = e, score = score, at = i } end
+    end
+    table.sort(out, function(a, b) if a.score ~= b.score then return a.score > b.score end return a.at < b.at end)
+    for i, r in ipairs(out) do out[i] = r.e end
+    return out
+end
+
+-- "What Flow shows": something on the screen whose off leaves nothing to right-click. It stands on the page too.
+function S.Shows(def)
+    return type(def) == "table" and (def.shows == true or S.SHOWS[def.label] == true)
+end
+function S.ShowChecks()
+    local out = {}
+    for _, def in ipairs(S.extraChecks) do if S.Shows(def) then out[#out + 1] = def end end
+    return out
+end
 
 -- The added ticks filed at one place, in the order they were added. key: a
 -- group's (filed by use) or a place's (by subject); filing: S.Filing()'s
@@ -466,6 +656,7 @@ local function searchPlain(text)
     s = s:gsub("|r", "")
     return s
 end
+S.Plain = searchPlain
 
 -- Other words a setting is found by, for the rows that name none of their
 -- own: keyed by the row's exact label. A starter pass, in Z-Flow's style:
@@ -581,6 +772,7 @@ local function searchPlaceWords(key)
     end
     return words
 end
+S.PlaceWords = searchPlaceWords
 
 -- Pure: how well a row matches a search, or nil when it doesn't. Every
 -- word must be found somewhere: a word in the label counts 4, one in the
@@ -708,16 +900,6 @@ local function fill(frame)
         local ok, v = pcall(row.get)
         for _, b in ipairs(row.buttons) do
             if ok and v == b.value then b:LockHighlight() else b:UnlockHighlight() end
-        end
-    end
-    -- Sliders: the handle and the value in words (filling: not a change of yours).
-    for _, s in ipairs(frame.sliders or {}) do
-        local ok, v = pcall(s.get)
-        if ok and type(v) == "number" then
-            s.filling = true
-            s:SetValue(v)
-            s.filling = false
-            s.value:SetText(s.fmt(v))
         end
     end
 end
@@ -987,50 +1169,74 @@ local function choices(f, y, text, tip, options, get, set, tipTitle)
     return row, y - 30
 end
 
--- A slider: its name, a handle to drag, the value in words on the right.
--- get() -> number, set(number), fmt(number) -> text. Built from plain parts
--- (no game template: which slider templates a client has varies).
-local function slider(f, y, text, tip, min, max, step, get, set, fmt)
-    local l = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    l:SetPoint("TOPLEFT", 18, y - 5)
-    l:SetText(text)
-    local s = CreateFrame("Slider", nil, f)
-    s:SetOrientation("HORIZONTAL")
-    s:SetSize(200, 18)
-    s:SetPoint("TOPLEFT", 250, y - 3)
-    s:EnableMouse(true)
-    s.track = s:CreateTexture(nil, "BACKGROUND")
-    s.track:SetPoint("LEFT", 0, 0); s.track:SetPoint("RIGHT", 0, 0)
-    s.track:SetHeight(4)
-    s.track:SetColorTexture(1, 1, 1, 0.2)
-    s:SetThumbTexture("Interface\\Buttons\\WHITE8X8")
-    local thumb = s:GetThumbTexture()
-    if thumb then thumb:SetSize(8, 18); thumb:SetVertexColor(1, 0.82, 0.25, 1) end
-    s:SetMinMaxValues(min, max)
-    s:SetValueStep(step)
-    if s.SetObeyStepOnDrag then s:SetObeyStepOnDrag(true) end
-    s.value = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    s.value:SetPoint("LEFT", s, "RIGHT", 10, 0)
-    s.label, s.get, s.fmt, s.name = l, get, fmt or tostring, text
-    s:SetScript("OnValueChanged", function(self, v)
-        v = math.max(min, math.min(max, math.floor(v / step + 0.5) * step))
-        self.value:SetText(self.fmt(v))
-        if self.filling then return end
-        local ok, err = pcall(set, v)
-        if not ok then ns:Log("settings", text .. ": " .. tostring(err)) end
-    end)
-    if tip then
-        s:SetScript("OnEnter", function(self)
-            ns.Tip(self, "ANCHOR_RIGHT")
-            GameTooltip:AddLine(text)
-            GameTooltip:AddLine(tip, 1, 1, 1, true)
+S.WHERE_LINE = "This page is for what touches all of Flow. |cffffd200Anything about one thing is on that thing: right-click it|r, or the cog on "
+    .. "its title bar. The search finds those too and opens them."
+-- What the search found in the elements' own menus (26.53.210), at the foot of the page: "Steps shown  Flow Tracker:
+-- right-click its title", a click opens that menu with the row in gold. At most S.FIND_MAX of them.
+S.FIND_MAX, S.FIND_ROW = 5, 18
+-- Pure: the rows to show, and the line under them.
+function S.FindRows(found, max)
+    max = max or S.FIND_MAX
+    local out = {}
+    for i = 1, math.min(#found, max) do out[i] = found[i] end
+    local more = #found - #out
+    return out, more > 0 and string.format("and %d more: another word narrows it", more) or nil
+end
+function S.FindPanel(parent, scroll)
+    local holder = CreateFrame("Frame", nil, parent)   -- (shown and hidden with the page; the panel in it comes and goes)
+    holder:SetPoint("BOTTOMLEFT", 8, 4); holder:SetPoint("BOTTOMRIGHT", -28, 4)
+    holder:SetHeight(1)
+    local p = CreateFrame("Frame", nil, holder)
+    p:SetPoint("BOTTOMLEFT"); p:SetPoint("BOTTOMRIGHT")
+    p:EnableMouse(true)
+    p.bg = p:CreateTexture(nil, "BACKGROUND"); p.bg:SetAllPoints()
+    ns.theme:PaintGround(p.bg, 0.95)
+    p.title = p:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    p.title:SetPoint("TOPLEFT", 8, -6)
+    p.title:SetText("On the thing itself (click to open)")
+    p.more = p:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    p.more:SetPoint("TOPRIGHT", -8, -8)
+    p.rows = {}
+    for i = 1, S.FIND_MAX do
+        local r = CreateFrame("Button", nil, p)
+        r:SetHeight(S.FIND_ROW)
+        r:SetPoint("TOPLEFT", 8, -22 - (i - 1) * S.FIND_ROW); r:SetPoint("RIGHT", -8, 0)
+        r.light = r:CreateTexture(nil, "HIGHLIGHT"); r.light:SetAllPoints(); r.light:SetColorTexture(1, 0.82, 0.25, 0.15)
+        r.place = r:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+        r.place:SetPoint("RIGHT", -2, 0); r.place:SetJustifyH("RIGHT")
+        r.text = r:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        r.text:SetPoint("LEFT", 2, 0); r.text:SetPoint("RIGHT", r.place, "LEFT", -8, 0)
+        r.text:SetJustifyH("LEFT"); r.text:SetWordWrap(false)
+        r:SetScript("OnClick", function(self) if self.e then S.OpenMenu(self.e.home, self.e.section, self.e.text) end end)
+        r:SetScript("OnEnter", function(self)
+            if not self.e then return end
+            ns.Tip(self, "ANCHOR_TOP")
+            GameTooltip:AddLine(self.e.label)
+            if self.e.tip then GameTooltip:AddLine(self.e.tip, 1, 1, 1, true) end
+            GameTooltip:AddLine(S.WhereText(self.e.home, self.e.section), 1, 0.82, 0.25, true)
             GameTooltip:Show()
         end)
-        s:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        r:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        p.rows[i] = r
     end
-    frame.sliders[#frame.sliders + 1] = s
-    noteSearchRow(text, nil, tip, l, y)
-    return s, y - 30
+    -- The page's last rows stay in reach: it ends above the panel.
+    function p:Fill(found)
+        local list, more = S.FindRows(found or {})
+        for i, r in ipairs(self.rows) do
+            local e = list[i]
+            r.e = e
+            r:SetShown(e ~= nil)
+            if e then r.text:SetText(e.label); r.place:SetText(S.WhereText(e.home, e.section)) end
+        end
+        self.more:SetText(more or "")
+        local h = #list > 0 and 28 + #list * S.FIND_ROW or 0
+        if h > 0 then self:SetHeight(h) end
+        self:SetShown(h > 0)
+        scroll:SetPoint("BOTTOMRIGHT", -28, 4 + h)
+    end
+    p:Hide()
+    holder.panel = p
+    return holder, p
 end
 
 -- One page of Flow Settings, filed by `filing` ("use" or "subject",
@@ -1056,7 +1262,7 @@ local function build(parent, filing, only, into)   -- (into: the table a main pa
     frame = f
     f.checks = {}
     f.choices = {}
-    f.sliders = {}
+
     searchRows = {}
     f.searchRows = searchRows
     buildingPlace = nil
@@ -1077,6 +1283,13 @@ local function build(parent, filing, only, into)   -- (into: the table a main pa
         { { "By when you use them", "use", 150 }, { "By subject", "subject", 90 } },
         function() return S.Filing() end,
         function(v) S.SetFiling(v) end)
+    -- (26.53.210) Where the rest is: said once, at the top.
+    local where = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    where:SetPoint("TOPLEFT", 18, y - 2)
+    where:SetWidth(WIDTH - 40); where:SetJustifyH("LEFT")
+    where:SetText(S.WHERE_LINE)
+    f.whereLine = where
+    y = y - 32
     end   -- (not only)
 
     -- The places' rows are drawn by the loop further down, from the
@@ -1163,10 +1376,11 @@ local function build(parent, filing, only, into)   -- (into: the table a main pa
     -- The built-in rows, each filed both ways: addRow(group, topic, draw) by
     -- use and by subject, in the order they're drawn within a place. A row
     -- added with after = true comes after the place's added ticks.
+    -- why: what makes it global (26.53.210: a setting of one thing goes on that thing, S:AddCheck with `window`).
     local rows = {}
-    local function addRow(group, topic, draw, after)
-        -- (A row whose home is one window is drawn under "On their windows" instead: homeRow below.)
-        rows[#rows + 1] = { group = group, topic = topic, draw = draw, after = after }
+    f.ownRows = rows
+    local function addRow(group, topic, why, draw, after)
+        rows[#rows + 1] = { group = group, topic = topic, why = why, draw = draw, after = after }
     end
     -- (0.35.1041) The row just added lives on one window (S.HOMES): drawn there, not in its group.
     local function homeRow(home)
@@ -1419,7 +1633,8 @@ local function build(parent, filing, only, into)   -- (into: the table a main pa
     -- Easy keys: what it casts in and around fights.
     -- Heals land on you when nobody friendly is targeted (the game's Auto
     -- Self Cast, in the setup suggestions); this key forces it on you anyway.
-    addRow("key", "buffs", function()
+    local KEYS = "what your keys cast, whichever button they press"
+    addRow("key", "buffs", KEYS, function()
         f.selfCastRow, y = choices(f, y, "Heal yourself: hold",
             "Hold this while casting a heal to put it on yourself even with someone else targeted. With nobody friendly targeted, heals land on you with no key at all (Auto Self Cast, in Flow's suggestions below).",
             { { "Alt", "ALT", 46 }, { "Ctrl", "CTRL", 46 }, { "Shift", "SHIFT", 50 }, { "None", "NONE", 50 } },
@@ -1440,7 +1655,7 @@ local function build(parent, filing, only, into)   -- (into: the table a main pa
             function() return ns.db.cast.altItem ~= false end,
             function(on) ns.db.cast.altItem = on; if ns.cast and ns.cast._setEmergency then ns.cast._setEmergency() end end)
     end)
-    addRow("key", "professions", function()
+    addRow("key", "professions", KEYS, function()
         _, y = check(f, y, "Flow key does fishing and gathering steps", "(/flow action)",
             "Out of combat at a fishing or gathering step, the key equips your pole, puts on a lure, casts and reels in; at veins and herbs it gathers. It's the key of the button with \"Out in the world\".",
             function() return ns.db.actions.enabled ~= false end,
@@ -1449,7 +1664,7 @@ local function build(parent, filing, only, into)   -- (into: the table a main pa
     -- Your role: what Flow plays you as (Roles.lua: one of your
     -- class's specs each). "Why don't we have a section or an option to
     -- set your spec?"
-    addRow("key", "combat", function()
+    addRow("key", "combat", KEYS, function()
         local cd = ns:ClassData()
         if cd and cd.specs then
             local opts, specNames = { { "Auto", "auto", 46 } }, {}
@@ -1471,7 +1686,7 @@ local function build(parent, filing, only, into)   -- (into: the table a main pa
     -- and the blessing Flow keeps on you.
     local pal = select(2, UnitClass("player")) == "PALADIN" and ns:Get("rotation", "PALADIN")
     if pal and pal.SetSeal then
-        addRow("key", "combat.spells", function()
+        addRow("key", "combat.spells", "your role: gear, spells, talents and the keys all go by it", function()
             local tip = "Auto (the usual): by your role (\"Your role\" above). Tanking: Fury; DPS: Command once you have it; healing in a group: Wisdom; otherwise Righteousness. Pick a seal and Flow suggests that one instead (until you know it, its usual one). Or just cast the seal you want: in Auto, Flow suggests that one from then on while you play that role, until you cast another (with a seal picked here, a cast lasts the fight). Auto goes back to your role's and forgets the seals you cast. Also /flow seal. This character only."
             local get = function() return ns.db.paladinSeal or "auto" end
             local set = function(v) pal.SetSeal(v ~= "auto" and v or nil) end
@@ -1482,7 +1697,7 @@ local function build(parent, filing, only, into)   -- (into: the table a main pa
                 { { "Light", "Seal of Light", 50 }, { "Justice", "Seal of Justice", 60 },
                   { "Crusader", "Seal of the Crusader", 70 }, { "Fury", "Seal of Fury", 46 } }, get, set, "Paladin seal")
         end)
-        addRow("key", "buffs", function()
+        addRow("key", "buffs", KEYS, function()
             local btip = "The blessing Flow keeps on you. Auto (the usual): by your role (\"Your role\" above). Healing: Wisdom; tanking: Kings once you have it; otherwise Might. In Auto you can also just cast the blessing you want on yourself: Flow keeps that one for the role you're playing (Salvation, Light and Sanctuary too); Auto here forgets it. Pick one here and it stays, whatever you cast. Blessings on your group are separate. Also /flow blessing. This character only."
             f.blessRow, y = choices(f, y, "Paladin blessing", btip,
                 { { "Auto", "auto", 46 }, { "Might", "Blessing of Might", 54 },
@@ -1493,7 +1708,7 @@ local function build(parent, filing, only, into)   -- (into: the table a main pa
     end
 
     -- In a group: what Flow does for and with the people you play with.
-    addRow("group", "party", function()
+    addRow("group", "party", "your keys on friends, and the game's own invites: nothing of Flow's to right-click", function()
         _, y = check(f, y, "Ctrl + easy key: on a friend you target", "(heals and buffs)",
             "Your buffs and heals always go on you, even with a friend targeted. Ticked: with a friendly player targeted, Ctrl + your easy key casts the shown heal or buff on them. Otherwise (and with this off) Ctrl + key casts your second attack, or the next way to heal up between fights.",
             function() return ns.db.cast.ctrlTarget ~= false end,
@@ -1505,152 +1720,30 @@ local function build(parent, filing, only, into)   -- (into: the table a main pa
                 ns.db.rotation.groupBuffs = on
                 if ns.buttons then ns.buttons.Noted("groupBuffs", on) end   -- (0.35.551: the group job: Buttons.lua)
             end)
-        _, y = check(f, y, "Share quests with your party", "(share yours, accept theirs; /flow questshare)",
-            "In a group: a quest you pick up is shared when a party member doesn't have it, and Flow players get your quests they're missing, one every few seconds. Quests your party shares with you are accepted when they fit you (your level, your zones or a dungeon, room in your log; the tick below takes them all). Each quest is offered to each person once.",
-            function() return ns.db.quests.share ~= false end,
-            function(on) ns.db.quests.share = on end)
         _, y = check(f, y, "Accept group invites from friends", "(/flow invites)",
             "Invites from your friends list and Battle.net friends are accepted for you. Anyone else gets the usual popup.",
             function() return ns.db.invites.friends ~= false end,
             function(on) ns.db.invites.friends = on end)
     end)
 
-    -- Finding your way: the arrow, the order of the route, and the map.
-    addRow("route", "travel.arrow", function()
-        f.arrowRow, y = choices(f, y, "Arrow",
-            "Modern (default): a glossy chevron floating over its shadow; when you arrive, a glowing ring with ripples and a beam of light. 3D: the chevron of lines over a ring of pillars. Flat: the plain line arrow. All turn left and right; WoW: Forever gives no heights, so none can point up or down. Also in the arrow's right-click menu and /flow nav arrow.",
-            { { "Modern", "modern", 64 }, { "3D", "3d", 40 }, { "Flat", "flat", 44 } },
-            function() return ns.nav:ArrowStyle() end,
-            function(v) ns.nav:SetArrowStyle(v) end)
-        _, y = check(f, y, "Arrow colour by distance", "(off = the route's colour)",
-            "Grey while the step is in another zone, red when it's far away turning yellow then green as you close in, blue once you're in its area. Off: the route's colour (purple / blue / orange), green for your own waypoint.",
-            function() return ns.nav:ArrowColorMode() == "distance" end,
-            function(on) ns.nav:SetArrowColorMode(on and "distance" or "route") end)
-        _, y = check(f, y, "Arrow follows paths you've walked", "(off = straight at the step)",
-            "On (default): the arrow follows a path you've walked before when that's at most half again as long as the straight line (round a cliff, along a road), and the world map's dotted path bends with it. Into caves and buildings, and into places with their own way in (up Thunder Bluff by its lifts, into the next zone by its pass), it always takes the way you've used. Off: straight at the step, except those.",
-            function() return ns.db.nav.arrowPaths ~= false end,
-            function(on) ns.db.nav.arrowPaths = on end)
-    end)
-    homeRow("arrow")
-    addRow("route", "travel.map", function()
-        _, y = check(f, y, "Show the route on the world map", nil, nil,
-            function() return ns.db.nav.mapLines ~= false end,
-            function(on) ns.db.nav.mapLines = on end)
-        -- (26.52.81) How much of it, by how far out the map is: the menu's "On the map", in its words (OnTheMap.lua).
-        local OM = ns.onMap
-        f.zonesRow, y = choices(f, y, OM.OUT_ROW, OM.OUT_TIP .. " Also under On the map in the right-click menu of the arrow and the Flow Tracker.",
-            { { "Next zone", 1, 84 }, { "3", 3 }, { "5", 5 }, { "10", 10 }, { "All", "all", 48 } },
-            function() return ns.mapOverlay.ZonesShown() or "all" end,
-            function(v) ns.mapOverlay.SetZonesShown(v) end)
-        -- 0 = all (nil can't sit in the options list). (The old "Area" choice is one with "Next step" since 0.35.485.)
-        f.stopsRow, y = choices(f, y, OM.IN_ROW, OM.IN_TIP .. " Also /flow nav steps.",
-            { { "Next + its area", 1, 110 }, { "3", 3 }, { "5", 5 }, { "10", 10 }, { "All", 0, 48 } },
-            function() return ns.nav:AreaMode() and 1 or ns.nav:StopsShown() or 0 end,
-            function(v) if v == "area" then ns.nav:SetArea(true) else ns.nav:SetStopsShown(v) end end)
-        f.pathAlpha, y = slider(f, y, "Path opacity",
-            "How strongly the dotted path between your steps is drawn on the world map. 50% is the usual look (the stretch to your next step a little stronger than the rest); 100% is solid, 10% barely there. Also /flow map opacity 10-100.",
-            0.1, 1, 0.05,
-            function() return ns.mapOverlay and ns.mapOverlay.PathAlpha() or 0.5 end,
-            function(v) if ns.mapOverlay then ns.mapOverlay:SetPathAlpha(v) end end,
-            function(v) return string.format("%d%%", v * 100 + 0.5) end)
-        _, y = check(f, y, "Path moves along the route", "(the dots drift toward your next steps)",
-            "The dots of the path on the world map drift slowly from each step toward the next, so you can see which way the route goes. Off: they stand still. (The game moves them; it costs Flow nothing while they drift.)",
-            function() return ns.db.nav.pathMotion ~= false end,
-            function(on) ns.db.nav.pathMotion = on; if ns.mapOverlay then ns.mapOverlay.PathChanged() end end)
-        _, y = check(f, y, "Clean trail on the world map", "(dashes and numbered discs)",
-            "The route on the world map drawn the Z-Flow way: the path as still dashes instead of drifting dots, each step a numbered disc (its number inside it) instead of a dot with words beside it, and a gold X on the step you're heading to. The route itself -- which steps, in which order, by which gates -- is worked out exactly as before, and a disc's tooltip says everything its label did. While it's on, \"Path moves along the route\" has nothing to move; \"Path opacity\" still sets how strongly the dashes draw.",
-            function() return ns.mapTrail and ns.mapTrail.On() end,
-            function(on) if ns.mapTrail then ns.mapTrail.SetOn(on) end end)
-        -- (0.35.550) Walked tracks joining into paths: Nav.lua N.Converge.
-        f.pathJoin, y = slider(f, y, "Walked tracks join within",
-            "Tracks you've walked closer than this become one path, in their middle (the busier one pulls harder), so your walks turn into a few clean paths. Smaller keeps side-by-side paths apart; larger joins more. Applied from the next tidy (after login, or /flow paths tidy).",
-            ns.nav.JOIN_MIN, ns.nav.JOIN_MAX, 2,
-            function() return ns.nav.JoinRadius() end,
-            function(v) ns.db.nav.pathJoin = v end,
-            function(v) return string.format("%d yd", v) end)
-        _, y = check(f, y, "Step areas on the minimap", nil,
-            "The area of the step the arrow points at, on the minimap (and the step you hover in the Flow Tracker). Point at the minimap over any step's area: it lights up, and a tooltip says what to look for there.",
-            function() return ns.db.nav.minimapAreas ~= false end,
-            function(on) ns.db.nav.minimapAreas = on; if ns.minimapPin then ns.minimapPin:Hide() end end)
-        _, y = check(f, y, "Minimap frame", nil,
-            "Flow's own frame around the minimap: a two-grey metal ring with a gold pinstripe and the compass letters in the game's font, replacing the stock gold border. The letters turn with a rotating minimap. Off: the stock frame comes back exactly as it was. Its groove can carry small markers: the \"Minimap frame marker\" ticks further down, each off until you set it.",
-            function() return ns.db.nav.minimapFrame == true end,
-            function(on) ns.db.nav.minimapFrame = on; if ns.minimapFrame then ns.minimapFrame:Refresh() end end)
-        _, y = check(f, y, "Profession nodes near you", "(minimap clouds, Flow Tracker line)",
-            "Where ore and herbs your professions can gather spawn around you and your next step: tan (ore) and green (herb) clouds on the minimap, and \"Nearby: Iron Deposit x3\" under the Flow Tracker's steps (+skill when it still raises your skill).",
-            function() return ns.db.nav.nearbyNodes ~= false end,
-            function(on) ns.db.nav.nearbyNodes = on; if ns.minimapPin then ns.minimapPin:Hide() end end)
-    end)
-    homeRow("map")
-    addRow("route", "travel.arrow", function()
+    addRow("screen", "general", "every colour of the route: the arrow, the map, the minimap and the lists", function()
         _, y = check(f, y, "Colour-blind route colours", "(safer colours)",
             "The arrow (and the trail to your next step) is coloured by distance: grey = in another zone, orange to green = closing in, blue = you're in the area. The route's colour shows its state: blue = Shortest path, purple = Most XP first, orange = Custom route (you picked the next step), green = your own waypoint (the arrow too, with \"Arrow colour by distance\" off). On: the same roles in colours that stay apart for the common kinds of colour blindness.",
             function() return ns.theme:ColorBlind() end, function(on) ns.theme:SetColorBlind(on) end)
     end)
 
-    -- Quests: at the NPC.
-    addRow("quests", "travel", function()
-        _, y = check(f, y, "Turn in finished quests for you", "(hold Ctrl as you click an NPC: that visit is yours)",
-            "Talk to the NPC and Flow picks the finished quest, completes it and takes the reward. With several rewards to choose from, you pick (the green arrow is Flow's pick: its tooltip says why). Quests that take gold are left to you.",
-            function() return ns.db.quests.autoTurnIn ~= false end,
-            function(on) ns.db.quests.autoTurnIn = on end)
-        -- (0.35.791) The same two ticks as on the quest window (Quests/AcceptBar.lua).
-        local function barNow() if ns.acceptBar and ns.acceptBar.Refresh then pcall(ns.acceptBar.Refresh) end end
-        _, y = check(f, y, "Accept Flow's route quests for you", "(hold Ctrl as you click an NPC: that visit is yours)",
-            "Talk to a quest giver and Flow opens and accepts the quests your route has you pick up (after turning in any finished ones): in the zones you picked and near your level, and in a city your class quests and the ones that lead into your zones. Any other quest is left to you, and a line at the top of the quest window says why; take one in a zone you haven't ticked and Flow asks if you want to quest there. Also a tick on the quest window.",
-            function() return ns.db.quests.autoAccept ~= false end,
-            function(on) ns.db.quests.autoAccept = on; barNow() end)
-        _, y = check(f, y, "Accept every quest for you", "(hold Ctrl as you click an NPC: that visit is yours)",
-            "Flow takes every quest an NPC offers you, grey ones too, whether or not it's on your route. Repeatable hand-ins are left to you, for they use up what you carry. Also a tick on the quest window.",
-            function() return ns.db.quests.acceptAll == true end,
-            function(on) ns.db.quests.acceptAll = on; barNow() end)
-    end)
-
-    -- Loot and selling: at a corpse, at a vendor.
-    addRow("loot", "gear.loot", function()
+    -- Loot and selling: at a corpse.
+    addRow("loot", "gear.loot", "what Flow does at a corpse: nothing of its own to right-click", function()
         _, y = check(f, y, "Leave junk behind when looting", "(Flow auto-loots the rest)",
             "Grey items stay in the corpse; everything else (money, quest items, gear, materials) is looted for you. The game's own Auto Loot can't skip junk, so Flow does the looting while this is on and gives it back when you turn this off. Hold Shift to loot by hand. With Skinning, leave it off: a corpse with junk still on it can't be skinned.",
             function() return ns.db.loot.skipJunk == true end,
             function(on) ns.lootFilter:SetEnabled(on) end)
     end)
-    addRow("loot", "bags", function()
-        _, y = check(f, y, "Flow Seller: auto-sell at vendors", "(also on the Flow Seller drawer)",
-            "When you open a vendor, sell everything Flow marks to sell: up to 12 a visit, so you can buy any back (Flow then never sells it again).",
-            function() return ns.db.sell.autoAll == true end,
-            function(on) ns.db.sell.autoAll = on end)
-        _, y = check(f, y, "Flow Seller: auto-sell grey junk", nil,
-            "Sells every grey item as soon as you open a vendor.",
-            function() return ns.db.sell.autoJunk == true end,
-            function(on) ns.db.sell.autoJunk = on end)
-        _, y = check(f, y, "Flow Seller: auto-cleanup after selling", "(also on the Flow Seller)",
-            "After the Flow Seller sells something, your bags are tidied with the game's Clean Up Bags (the broom on your bags).",
-            function() return ns.db.sell.autoCleanup ~= false end,
-            function(on) ns.db.sell.autoCleanup = on end)
-    end)
-    homeRow("seller")
 
-    -- New spells and professions: when you learn something.
-    addRow("learn", "combat.spells", function()
-        _, y = check(f, y, "New spells: offer to place or bind them", "(/flow newspell)",
-            "When you learn a spell, a small card shows it for 10 s: put it on your bar, drag it where you want it, bind a key to it (you confirm first), or say you don't want it on your bars (Flow then stops asking).",
-            function() return ns.db.spellbar.offer ~= false end,
-            function(on) ns.db.spellbar.offer = on end)
-        _, y = check(f, y, "Upgrade spell ranks on your bars", "(when you learn a rank)",
-            "When you learn a higher rank of a spell, every action bar slot with an older rank of it gets the new one (after the fight, if you're in one). A lower rank you put back on purpose stays until you learn the next rank.",
-            function() return ns.db.spellbar.upgradeRanks ~= false end,
-            function(on) ns.db.spellbar.upgradeRanks = on; ns.oldRanks.Dirty() end)
-    end)
-    addRow("learn", "professions", function()
-        _, y = check(f, y, "Profession reminders", "(/flow prof remind)",
-            "Now and then (after you log in, when you level up, when a skill reaches its cap, in a town with a trainer you need) a small card says what to learn or train next for your professions, and can point the arrow at the trainer. It closes by itself after 8 s.",
-            function() return ns.db.prof.remind ~= false end,
-            function(on) ns.db.prof.remind = on end)
-    end)
-
-    -- On your screen: Flow's windows (registry "window"), then what other
-    -- files add (the trackers, Flow's buttons on the game's windows), then
-    -- the tooltips.
-    addRow("screen", "general.windows", function()
+    -- What Flow shows: Flow's windows (registry "window"), then the ticks
+    -- that have no element to click while they're off (S.Shows). On your
+    -- screen: what other files add, then the tooltips.
+    addRow("show", "general.windows", "what's off can't be right-clicked", function()
         local wins = {}
         for _, w in ns:Each("window") do wins[#wins + 1] = w end
         table.sort(wins, function(a, b) return (a.order or 50) < (b.order or 50) end)
@@ -1660,8 +1753,11 @@ local function build(parent, filing, only, into)   -- (into: the table a main pa
                 function() local ok, h = pcall(w.hidden); return not (ok and h) end,
                 function(on) pcall(on and w.show or w.hide) end)
         end
+        for _, x in ipairs(S.ShowChecks()) do   -- (each also in its own menu)
+            _, y = check(f, y, x.label, x.note, x.tip, x.get, x.set)
+        end
     end)
-    addRow("screen", "general", function()
+    addRow("screen", "general", "every tooltip of Flow's", function()
         _, y = check(f, y, "Tooltips where WoW shows them", "(and the step card)",
             "Flow's tooltips and its step card open where WoW shows its own tooltips (the spot you set in Edit Mode or the interface options). Off: next to what you hover or click. A step card you dragged somewhere stays there. (The arrow's drawer opens beside the arrow, or where you Ctrl-dragged it.)",
             function() return ns.TipsAtGameSpot() end,
@@ -1671,7 +1767,7 @@ local function build(parent, filing, only, into)   -- (into: the table a main pa
     -- Just for fun: Bonus mode and its extras. (By subject it has no topic
     -- of its own: optional presentation, so General and Appearance.)
     if ns.bonus then
-        addRow("fun", "general", function()
+        addRow("fun", "general", "Bonus mode: sounds and words all over Flow", function()
             _, y = check(f, y, "Bonus mode: extras just for fun", "(off by default; /flow bonus)",
                 "Turns on Flow's fun extras, listed below (each has its own switch).",
                 function() return ns.bonus:On() end,
@@ -1686,8 +1782,8 @@ local function build(parent, filing, only, into)   -- (into: the table a main pa
 
     -- (26.52.1) A menu section with a home (Flow Buffs' options) is one more built-in row of that window's part.
     for _, sec in ipairs((ns.menu and ns.menu.SettingsSections and ns.menu.SettingsSections()) or {}) do
-        if sec.home and S.HOMES[sec.home] then
-            addRow(sec.group, sec.topic, function() drawSection(sec) end)
+        if sec.home and S.HOMES[sec.home] and S.HOMES[sec.home].onPage then   -- (26.53.210: one that isn't has them in its own menu)
+            addRow(sec.group, sec.topic, "on its window, until that holds them all", function() drawSection(sec) end)
             homeRow(sec.home)
         end
     end
@@ -1749,7 +1845,7 @@ local function build(parent, filing, only, into)   -- (into: the table a main pa
     local builtIn = {}
     for _, r in ipairs(rows) do if r.home then builtIn[r.home] = builtIn[r.home] or {}; table.insert(builtIn[r.home], r) end end
     f.builtInHomes = builtIn
-    local homes = S.HomesInUse(builtIn)
+    local homes = S.HomesInUse(builtIn, true)
     if #homes > 0 and (not only or only.windows) then   -- (on a sub-page: only "On their windows"' own)
         y = y - 10
         buildingPlace = nil
@@ -1905,7 +2001,7 @@ local function build(parent, filing, only, into)   -- (into: the table a main pa
     local applySearch, nextMatch
     local search = ns.ui.TextBox(parent, { search = true, width = 170, max = 40, tipSide = "ANCHOR_BOTTOM",
         tip = { "Find a setting",
-            "Type the words for the setting you want: the rows that match turn gold, the rest dim, and the page goes to the best match. Enter goes to the next one." },
+            "Type the words for the setting you want: the rows that match turn gold, the rest dim, and the page goes to the best match. Enter goes to the next one. Settings that are on the thing itself are listed at the bottom: click one to open it." },
         onChange = function() applySearch() end,
         onEnter = function(self) nextMatch(self) end })
     search:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -40, -18)
@@ -1921,6 +2017,12 @@ local function build(parent, filing, only, into)   -- (into: the table a main pa
     f.onParent[#f.onParent + 1] = search
     f.onParent[#f.onParent + 1] = searchLabel
     f.onParent[#f.onParent + 1] = searchCount
+    local holder, panel = S.FindPanel(parent, scroll)
+    f.onParent[#f.onParent + 1] = holder
+    f.findPanel = panel
+    local elsewhere   -- (built at a search's first letter, kept until the box is empty: the menus are read once, not at each key)
+    local onPage = {}
+    for _, r in ipairs(f.searchRows) do onPage[r.label] = true end
     f.searchMatches = {}
     f.searchAt = 0
     local function searchJump(at)
@@ -1941,8 +2043,14 @@ local function build(parent, filing, only, into)   -- (into: the table a main pa
         if #words == 0 then
             for _, r in ipairs(f.searchRows) do r.mark:SetTextColor(1, 1, 1) end
             searchCount:SetText("")
+            elsewhere = nil
+            panel:Fill()
             return
         end
+        elsewhere = elsewhere or S.Elsewhere()
+        local found = S.ElsewhereFind(elsewhere, words, onPage)
+        f.found = found
+        panel:Fill(found)
         local best = nil
         local bestScore = 0
         for _, r in ipairs(f.searchRows) do
@@ -1956,7 +2064,7 @@ local function build(parent, filing, only, into)   -- (into: the table a main pa
             end
         end
         if #f.searchMatches == 0 then
-            searchCount:SetText("no match")
+            searchCount:SetText(#found > 0 and "none here: see below" or "no match")
             return
         end
         searchJump(best or 1)
@@ -2343,9 +2451,11 @@ function S.CogPage()
     if canvas then return S.ShowPage(S.Filing()), "the main page" end
     return nil, "none"
 end
+-- (26.53.210) One that has its settings on itself opens its own menu, at the cursor (S.OpenMenu).
 -- fight: stands in for the game's lockdown (the self-tests).
 function S:OpenFor(window, fight)
     local h = S.HOMES[window]
+    if h and not h.onPage then return S.OpenMenu(window) end
     local rec = { window = window, title = h and h.title or tostring(window), at = time() }
     ns.db.settings = ns.db.settings or {}
     ns.db.settings.cogLast = rec
@@ -2399,9 +2509,7 @@ end
 function S:Choices()
     return frame and frame.choices or {}
 end
-function S:Sliders()
-    return frame and frame.sliders or {}
-end
+
 -- (Tests) the page's headings, top to bottom.
 function S:Headings()
     return frame and frame.headings or {}

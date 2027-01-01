@@ -7,7 +7,7 @@ local _, ns = ...
 -- in a continent view? What do you show in a zone view?" They are two choices, one for each kind of map:
 --   * zoomed out (a continent, the world): one numbered mark a zone; how many zones  (MapOverlay.lua, zonesShown)
 --   * zoomed in (a zone): the steps themselves; how many steps                       (Nav.lua, stopsShown)
--- Both stand here under a heading each, in the menu and in Flow Settings, in the same words. With the world map
+-- Both stand here under a heading each, in the Flow menu and the map button's, in the same words. With the world map
 -- open, the heading of the one that applies to it says so. What you chose before is kept: only the place and the
 -- words are new.
 local OM = {}
@@ -15,12 +15,12 @@ ns.onMap = OM
 
 OM.TITLE = "On the map"
 OM.OUT, OM.IN = "Zoomed out (a continent): how many zones", "Zoomed in (a zone): how many steps"
-OM.OUT_ROW, OM.IN_ROW = "Map zoomed out: zones", "Map zoomed in: steps"   -- (Flow Settings' rows)
+
 OM.OUT_TIP = "A continent's map (or the world's) draws one numbered mark for each zone, in the order you visit them, joined by lines. This is how many zones get a mark."
 OM.IN_TIP = "A zone's own map draws the steps themselves, with the path to each. This is how many. The Flow Tracker lists the same ones; the Flow Router always lists the whole route."
 OM.NOW = "your map now"
 OM.SAME = "Zoomed out (a continent): the same steps as zoomed in"
-OM.SAME_TIP = "\"One mark a zone when zoomed out\" is off (the Flow button on the map, or Flow Settings), so a continent's map draws the steps too. Turn it on to choose how many zones it marks instead."
+OM.SAME_TIP = "\"One mark a zone when zoomed out\" is off (right-click the Flow button on the map), so a continent's map draws the steps too. Turn it on to choose how many zones it marks instead."
 
 -- Which of the two the open world map is on: "out", "in", or nil (it's closed).
 function OM.ViewNow()

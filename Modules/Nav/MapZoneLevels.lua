@@ -614,7 +614,7 @@ end)
 -- (0.35.810) Ticks in the Flow button's right-click menu on the world map (MapButton.lua).
 ns:Register("mapLayer", "zones", {
     order = 40,
-    label = "Zone info card",
+    label = "Zone info card", same = "Zone info when hovering the world map",
     tip = "The zone under the cursor on the continent map: its level range, the Fishing its waters need, and its city's. Point at a city, there or on its zone's map, for the city's own.",
     get = ZL.On,
     set = ZL.Set,
@@ -622,7 +622,7 @@ ns:Register("mapLayer", "zones", {
 })
 ns:Register("mapLayer", "zonesHere", {
     order = 41, under = "zones",
-    label = "Your zone's card without hovering",
+    label = "Your zone's card without hovering", same = "World map: your zone's info without hovering",
     tip = "With nothing hovered, the card shows the zone or city you're in, on the continent map and on its own.",
     get = ZL.Here,
     set = function(on) ns.db.nav.mapZoneHere = on and true or false; hideCard() end,

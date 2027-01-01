@@ -265,7 +265,7 @@ function N.NoteFull(cont, count)
     local all = ns.db and ns.db.nav and ns.db.nav.graphs
     local stuck = N.StuckFull(all and all[cont], count, N.JoinRadius())
     local text = string.format("the trail network of continent %s is full (%d points): nothing new is learned there until it's tidied%s",
-        tostring(cont), count, stuck and " (joining its tracks made no room: a wider join in Flow Settings, Finding your way, would)" or "")
+        tostring(cont), count, stuck and " (joining its tracks made no room: a wider join would: right-click the Flow button on the world map, The path)" or "")
     ns:Log("nav", text)
     if ns.problems and ns.problems.Note then pcall(ns.problems.Note, "trails", "continent " .. tostring(cont), "full: " .. count .. " points" .. (stuck and ", a tidy made no room" or "")) end
     if N.ScheduleTidy and not stuck then N.ScheduleTidy(cont) end
@@ -4203,7 +4203,7 @@ end
 
 -- Pure: why the arrow's text is on the side it's on, in words.
 function N.StackWhyText(side, why, top, screenH, need)
-    if why == "locked" then return "the arrow's text is " .. side .. " it: you locked it there (Flow Settings, On your screen)" end
+    if why == "locked" then return "the arrow's text is " .. side .. " it: you locked it there (right-click the arrow: Arrow, Its text)" end
     if why == "bottom half" then return "the arrow's text is below it: the arrow is in the bottom half of your screen" end
     if why == "no room below" then return "the arrow's text is above it: the arrow is in the bottom half, but its text would run off the bottom of the screen. Drag the arrow up a little and the text goes below it" end
     if why == "no room above" then
@@ -8462,13 +8462,9 @@ local function buildArrow()
             end
             -- (0.35.609) The arrow's own settings, a section of their own here: its look and what it
             -- shows (N:ArrowMenuItems, N.TravelMenuItems), then every Flow setting about the arrow.
-            if ns.settings and ns.settings.WindowItems then
-                local look = {}
-                for _, fn in ipairs({ N.TravelMenuItems, function() return N:ArrowMenuItems(true) end }) do
-                    local okL, list = pcall(fn)
-                    for _, it in ipairs(okL and type(list) == "table" and list or {}) do look[#look + 1] = it end
-                end
-                local okW, rows = pcall(ns.settings.WindowItems, ns.settings, "arrow", "Arrow", look)
+            -- (26.53.210) One pop-out with a heading for each part (N.ArrowRows, SettingsHomes.lua).
+            if ns.settings and ns.settings.HomeSection then
+                local okW, rows = pcall(ns.settings.HomeSection, "arrow", "Arrow")
                 for _, it in ipairs(okW and rows or {}) do items[#items + 1] = it end
                 -- (0.35.632: the profession steps' four ways are under Route, Professions, in the menu below:
                 -- "arrow probably doesn't need those profession steps. Those can just go into the route options.")
@@ -10171,10 +10167,11 @@ ns.perf.PartsLabel("route: gather steps", "whole refreshes (each over some 16 fr
 function N:ArrowMenuItems(inMenu)
     local items = {}
     for _, st in ipairs(N.ARROW_STYLES) do
-        items[#items + 1] = { text = st[2], radio = true, checked = N:ArrowStyle() == st[1],
+        items[#items + 1] = { text = st[2], radio = true, checked = N:ArrowStyle() == st[1], choice = "How the arrow looks",
+            find = { "pointer", "needle", "style", "arrow look" },
             func = function() N:SetArrowStyle(st[1]) end }
     end
-    items[#items + 1] = { text = "Colour by distance", checked = N:ArrowColorMode() == "distance",
+    items[#items + 1] = { text = "Colour by distance", checked = N:ArrowColorMode() == "distance", same = "Arrow colour by distance",
         tip = "Ticked: grey in another zone, orange to green as you close in, blue in the area. Not ticked: the route's colour.",
         func = function() N:SetArrowColorMode(N:ArrowColorMode() == "distance" and "route" or "distance") end }
     local cfg = ns.db.nav
@@ -10186,10 +10183,6 @@ function N:ArrowMenuItems(inMenu)
         end
         -- (0.35.975) Tucked under the main arrow the echo takes no mouse: its own options here too.
         for _, it in ipairs(N.EchoMenuItems()) do items[#items + 1] = it end
-    elseif cfg.profArrow == true then
-        -- (The faint arrow itself is a tick under "Route includes".)
-        items[#items + 1] = { text = "Text under the faint profession arrow", checked = cfg.profArrowText ~= false,
-            func = function() cfg.profArrowText = (cfg.profArrowText == false) end }
     end
     -- (Only once you've Ctrl-dragged the drawer somewhere of its own.)
     if cfg.drawerPoint then
@@ -10201,13 +10194,46 @@ function N:ArrowMenuItems(inMenu)
     return items
 end
 
+-- (26.53.210) The arrow's own menu (S.HOMES.arrow): how it looks first, then its text and the profession arrow, a part
+-- each. The same rows as above, sorted; the arrow's ticks join them by their `under` (SettingsHomes.lua).
+function N.ArrowRows()
+    local first, text, echo = {}, { { title = true, text = "Its text" } }, { { title = true, text = "Profession arrow" } }
+    local sides = {}
+    for _, s in ipairs(N.TEXT_SIDES) do sides[s[2]] = true end
+    for _, it in ipairs(N.TravelMenuItems()) do first[#first + 1] = it end
+    local inEcho = false
+    for _, it in ipairs(N:ArrowMenuItems(true)) do
+        if it.rule then inEcho = true
+        elseif sides[it.text] then text[#text + 1] = it
+        elseif it.text == "Drawer next to the arrow (again)" then first[#first + 1] = it
+        elseif inEcho then if not it.caption then echo[#echo + 1] = it end
+        else first[#first + 1] = it end
+    end
+    for _, part in ipairs({ text, echo }) do for _, it in ipairs(part) do first[#first + 1] = it end end
+    return first
+end
+
 ns:Register("window", "arrow", { name = "Flow Arrow", order = 10,
     hidden = function() return ns.db.nav.enabled == false end,
     show = function() ns.commands.nav("on") end,
     hide = function() ns.commands.nav("off") end })
 
--- Options > AddOns > Flow, under "Flow".
+-- Its ticks (where each stands: SettingsHomes.lua).
 if ns.settings and ns.settings.AddCheck then
+    ns.settings:AddCheck({
+        group = "route", topic = "travel.arrow",
+        label = "Arrow colour by distance", synonyms = { "color" },
+        tip = "Grey while the step is in another zone, red when it's far away turning yellow then green as you close in, blue once you're in its area. Off: the route's colour (purple / blue / orange), green for your own waypoint.",
+        get = function() return N:ArrowColorMode() == "distance" end,
+        set = function(on) N:SetArrowColorMode(on and "distance" or "route") end,
+    })
+    ns.settings:AddCheck({
+        group = "route", topic = "travel.arrow",
+        label = "Arrow follows paths you've walked", synonyms = { "roads", "tracks" },
+        tip = "On (default): the arrow follows a path you've walked before when that's at most half again as long as the straight line (round a cliff, along a road), and the world map's dotted path bends with it. Into caves and buildings, and into places with their own way in, it always takes the way you've used. Off: straight at the step, except those.",
+        get = function() return ns.db.nav.arrowPaths ~= false end,
+        set = function(on) ns.db.nav.arrowPaths = on and true or false end,
+    })
     ns.settings:AddCheck({
         group = "route", topic = "travel.arrow",
         label = "Faint profession arrow", editMode = true,

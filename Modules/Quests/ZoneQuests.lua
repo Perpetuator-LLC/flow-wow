@@ -106,7 +106,7 @@ function ZQ.Word(i)
     if i.level and i.ceiling and i.level > i.ceiling then
         local back = i.level - (i.ceiling - (i.myLevel or i.level))
         return "high", string.format("level %d: hard for you yet", i.level),
-            string.format("You could take it, but at level %d it's hard for you (you're %s): Flow plans it from level %d. Flow Settings, Quests, sets how far above you.", i.level, tostring(i.myLevel or "?"), back)
+            string.format("You could take it, but at level %d it's hard for you (you're %s): Flow plans it from level %d. How far above you: right-click the arrow, Quests.", i.level, tostring(i.myLevel or "?"), back)
     end
     if i.level and i.floor and i.level < i.floor and not i.lowOn then
         return "low", "grey for you", "Low level for you: worth little XP. Low-level quests is off in the Flow Router's Route includes."

@@ -286,6 +286,9 @@ function P:Open()
 end
 
 ns:OnLoad(function(saved) saved.prof = saved.prof or {} end)
+ns.settings:AddCheck{ group = "learn", topic = "professions", label = "Profession reminders", synonyms = { "trainer" },
+    tip = "Now and then (after you log in, when you level up, when a skill reaches its cap, in a town with a trainer you need) a small card says what to learn or train next for your professions, and can point the arrow at the trainer. It closes by itself after 8 s. Also /flow prof remind.",
+    get = function() return ns.db.prof.remind ~= false end, set = function(on) ns.db.prof.remind = on and true or false end }
 ns:PerCharacter("prof")   -- your profession plan
 
 -------------------------------------------------------------------------------

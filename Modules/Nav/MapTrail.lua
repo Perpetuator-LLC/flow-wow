@@ -203,14 +203,17 @@ function MT:Hide()
 end
 MT._count = function() return nDash end   -- (tests)
 
--- The setting's row is in Flow Settings' "Finding your way", beside "Path moves along the route"
--- (Settings.lua). It was also registered here, so it showed twice.
 
 -- (0.35.810) A tick under the route's in the Flow button's right-click menu on the world map (MapButton.lua).
 ns:Register("mapLayer", "cleanTrail", {
     order = 12, under = "route",
-    label = "Clean trail (dashes and numbered discs)",
+    label = "Clean trail (dashes and numbered discs)", same = "Clean trail on the world map",
     tip = "The route drawn as still dashes, each step a numbered disc, a gold X on the step you're heading to.",
     get = function() return MT.On() end,
     set = function(on) MT.SetOn(on) end,
 })
+if ns.settings and ns.settings.AddCheck then
+    ns.settings:AddCheck{ group = "route", topic = "travel.map", label = "Clean trail on the world map",
+        tip = "The path as still dashes instead of drifting dots, each step a numbered disc instead of a dot with words beside it, and a gold X on the step you're heading to. The route itself is the same, and a disc's tooltip says everything its label did. \"Path moves along the route\" has nothing to move then.",
+        get = function() return MT.On() end, set = function(on) MT.SetOn(on) end }
+end

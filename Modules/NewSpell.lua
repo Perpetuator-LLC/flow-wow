@@ -24,6 +24,13 @@ local MOVEMENT = { MOVEFORWARD = 1, MOVEBACKWARD = 1, TURNLEFT = 1, TURNRIGHT = 
                    STRAFERIGHT = 1, JUMP = 1, TOGGLEAUTORUN = 1 }
 
 function NS.Enabled() return ns.db.spellbar.offer ~= false end
+ns.settings:AddCheck{ group = "learn", topic = "combat.spells", label = "New spells: offer to place or bind them", synonyms = { "trainer", "learn", "rank" },
+    tip = "When you learn a spell, a small card shows it for 10 s: put it on your bar, drag it where you want it, bind a key to it (you confirm first), or say you don't want it on your bars (Flow then stops asking). Also /flow newspell.",
+    get = NS.Enabled, set = function(on) ns.db.spellbar.offer = on and true or false end }
+ns.settings:AddCheck{ group = "learn", topic = "combat.spells", label = "Upgrade spell ranks on your bars", synonyms = { "trainer", "rank up", "higher rank" },
+    tip = "When you learn a higher rank of a spell, every action bar slot with an older rank of it gets the new one (after the fight, if you're in one). A lower rank you put back on purpose stays until you learn the next rank.",
+    get = function() return ns.db.spellbar.upgradeRanks ~= false end,
+    set = function(on) ns.db.spellbar.upgradeRanks = on and true or false; ns.oldRanks.Dirty() end }
 -- (Said of the one it took the place of counts: Replaced.lua.)
 function NS.Muted(spell)
     if not spell then return false end

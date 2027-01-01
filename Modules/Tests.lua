@@ -4193,7 +4193,7 @@ ns:Register("test", "route: the Flow Tracker shows your Steps on the map", funct
     ns.routeTracker:Refresh()   -- back to your real route
 end)
 
-ns:Register("test", "click: Steps on the map in the menu and on the settings page", function(t)
+ns:Register("test", "click: Steps on the map in the Flow menu and in the map button's", function(t)
     -- (Both restored after: the menu entries change your real setting.)
     with(ns.db.nav, "stopsArea", nil, function()
     with(ns.db.nav, "stopsShown", nil, function()
@@ -4209,27 +4209,20 @@ ns:Register("test", "click: Steps on the map in the menu and on the settings pag
         t:ok(not ns.nav:AreaMode(), "a number turns the area choice off")
         if all then pcall(all.func) end
         t:eq(ns.nav:StopsShown(), nil, "All steps: all of them")
-        local row
-        for _, r in ipairs(ns.settings:Choices()) do
-            if r.label and r.label:GetText() == ns.onMap.IN_ROW then row = r end
-        end
-        if not row then t:ok(true, "(settings page not built yet: open /flow settings once)") return end
+        -- (26.53.210) The same choice in the menu of the Flow button on the map, where Flow's page had it.
         local function click(value)
-            for _, b in ipairs(row.buttons) do
-                if b.value == value then
-                    local ok, err = pcall(b:GetScript("OnClick"), b, "LeftButton")
-                    t:ok(ok, "the " .. tostring(value) .. " button runs" .. (ok and "" or (": " .. tostring(err))))
+            for _, it in ipairs(ns.mapButton.SafeMenuItems()) do
+                if it.stepsShown == value then
+                    local ok, err = pcall(it.func)
+                    t:ok(ok, "the map button's row runs" .. (ok and "" or (": " .. tostring(err))))
                 end
             end
         end
         click(5)
-        t:eq(ns.nav:StopsShown(), 5, "settings button: next 5")
+        t:eq(ns.nav:StopsShown(), 5, "the map button's menu: next 5")
         t:ok(not ns.nav:AreaMode(), "(and not the area)")
-        local hasArea = false
-        for _, b in ipairs(row.buttons) do if b.value == "area" then hasArea = true end end
-        t:ok(not hasArea, "no separate Area button any more")
         click(1)
-        t:ok(ns.nav:StopsShown() == 1 and not ns.nav:AreaMode(), "settings button: the next step and its area")
+        t:ok(ns.nav:StopsShown() == 1 and not ns.nav:AreaMode(), "and the next step and its area")
     end)
     end)
     if ns.routeTracker then pcall(ns.routeTracker.Refresh, ns.routeTracker) end
@@ -9178,7 +9171,7 @@ ns:Register("test", "settings: options are grouped by when you use them; WoW's o
     local S = ns.settings
     local keys = {}
     for i, g in ipairs(S.GROUPS) do keys[i] = g.key end
-    t:eq(table.concat(keys, " "), "key group route quests loot learn screen fun more", "the groups, in the order they're shown")
+    t:eq(table.concat(keys, " "), "key show group route quests loot learn screen fun more", "the groups, in the order they're shown")
     local n = 0
     local homed = 0
     for _, g in ipairs(S.GROUPS) do n = n + #S.ExtrasFor(g.key, "use") end
@@ -9191,7 +9184,7 @@ ns:Register("test", "settings: options are grouped by when you use them; WoW's o
     t:eq(S.Home({ label = "Show Questie's tracker" }), "tracker", "Questie's tracker: on Flow Tracker (0.35.1019)")
     t:eq(S.Home({ label = "Show WoW's quest tracker" }), "tracker", "WoW's quest tracker: on Flow Tracker")
     t:ok(inGroup("Flow buttons on WoW's windows", "screen"), "Flow's buttons on WoW's windows: On your screen")
-    t:ok(inGroup("Finish each zone before leaving it", "route"), "finishing a zone: Finding your way")
+    t:ok(not inGroup("Finish each zone before leaving it", "route"), "finishing a zone: in the Flow menu (26.53.210)")
     t:eq(S.Home({ label = "Self button beside Flow's icon" }), "buttons", "the self button: on Flow Buttons")
     t:eq(S.Home({ label = "Flow Look watches for the mob your step names" }), "look", "Flow Look's step tick: on Flow Look")
     with(S, "extraChecks", { { label = "x", group = "nowhere" }, { label = "y" } }, function()
@@ -9203,8 +9196,7 @@ ns:Register("test", "settings: options are grouped by when you use them; WoW's o
     end)
     settingsPage(t, "use", function()
         local heads = table.concat(S:Headings(), " | ")
-        t:ok(heads:find("Easy keys | In a group | Finding your way | Quests | Loot and selling | New spells and professions | On your screen", 1, true) ~= nil,
-            "headings by use: " .. heads)
+        t:ok(heads:find("Easy keys | What Flow shows | In a group | Loot and selling | On your screen", 1, true) ~= nil, "headings by use, none of them empty: " .. heads)
         local wow, screen = heads:find("Suggested WoW settings", 1, true), heads:find("On your screen", 1, true)
         t:ok(wow and screen and wow > screen, "WoW's own settings come last, under their own heading")
         local function has(label)
@@ -9213,25 +9205,11 @@ ns:Register("test", "settings: options are grouped by when you use them; WoW's o
             end
             return false
         end
-        for _, label in ipairs({ "Path moves along the route", "Show WoW's quest tracker", "Flow buttons on WoW's windows",
-                                 "Turn in finished quests for you", "Shift + easy key heals you", "Show the Flow Tracker" }) do
+        for _, label in ipairs({ "Flow buttons on WoW's windows", "Shift + easy key heals you", "Show the Flow Tracker", "Show the route on the world map" }) do
             t:ok(has(label), "the page has \"" .. label .. "\"")
         end
-        -- click: the Path opacity slider.
-        local slider
-        for _, s in ipairs(S:Sliders()) do if s.name == "Path opacity" then slider = s end end
-        t:ok(slider ~= nil, "a Path opacity slider")
-        if slider then
-            with(ns.db.nav, "pathAlpha", nil, function()
-                local ran, why = pcall(slider:GetScript("OnValueChanged"), slider, 0.8)
-                t:ok(ran, "click: dragging it runs" .. (ran and "" or (": " .. tostring(why))))
-                t:near(ns.db.nav.pathAlpha or 0, 0.8, 1e-6, "and sets the path's opacity")
-                t:eq(slider.value:GetText(), "80%", "shown as a percentage")
-                slider.filling = true
-                pcall(slider:GetScript("OnValueChanged"), slider, 0.3)
-                slider.filling = false
-                t:near(ns.db.nav.pathAlpha or 0, 0.8, 1e-6, "the page filling itself in isn't a change of yours")
-            end)
+        for _, label in ipairs({ "Path moves along the route", "Show WoW's quest tracker", "Turn in finished quests for you" }) do
+            t:ok(not has(label), "on its own thing, not here (26.53.210): \"" .. label .. "\"")
         end
     end)
 end)
@@ -9255,13 +9233,9 @@ ns:Register("test", "settings: filed by subject, the other way to read the page"
     end
     t:ok(not inPlace("Self button beside Flow's icon", "buffs"), "the self button: on its window, not in a subject (0.35.1019)")
     t:eq(S.Home({ label = "Cooldowns", window = "buttons" }), "buttons", "the cooldown row: on Flow Buttons")
-    local trailAdded = false
-    for _, x in ipairs(S.extraChecks) do
-        if x.label:find("Clean trail on the world map", 1, true) then trailAdded = true end
-    end
-    t:ok(not trailAdded, "the clean trail: a built-in row of The map and minimap, not added a second time")
+    t:eq(S.Home({ label = "Clean trail on the world map" }), "map", "the clean trail: in the map button's menu (26.53.210)")
     t:ok(not inPlace("Show Questie's tracker", "general.windows"), "Questie's tracker: on its window")
-    t:ok(inPlace("Finish each zone before leaving it", "travel.route"), "finishing a zone: The way there")
+    t:ok(not inPlace("Finish each zone before leaving it", "travel.route"), "finishing a zone: in the Flow menu, with the route's rules")
     t:ok(inPlace("Restart WoW's sound when your speakers change", "advanced"), "the sound restart: Advanced and Diagnostics")
     t:eq(S.Home({ label = "Make money at the auction house (experimental)" }), "auctions", "the auction helper: on Flow Auctions")
     with(S, "extraChecks", { { label = "x", group = "nowhere" }, { label = "y" } }, function()
@@ -9285,16 +9259,18 @@ ns:Register("test", "settings: filed by subject, the other way to read the page"
             end
             return false
         end
-        for _, label in ipairs({ "Path moves along the route", "Show WoW's quest tracker", "Turn in finished quests for you",
-                                 "Shift + easy key heals you", "Show the Flow Tracker" }) do
+        for _, label in ipairs({ "Leave junk behind when looting", "Shift + easy key heals you", "Show the Flow Tracker", "Minimap frame" }) do
             t:ok(has(label), "the page has \"" .. label .. "\"")
         end
+        for _, label in ipairs({ "Path moves along the route", "Show WoW's quest tracker", "Turn in finished quests for you" }) do
+            t:ok(not has(label), "on its own thing, not here (26.53.210): \"" .. label .. "\"")
+        end
         -- The search works on this page too, with the topics' words.
-        local minimap
-        for _, r in ipairs(S:SearchRows()) do if r.label == "Minimap frame" then minimap = r end end
-        t:ok(minimap and minimap.groupWords:find("The map and minimap", 1, true) ~= nil, "search: a row knows its topic's words")
+        local junk
+        for _, r in ipairs(S:SearchRows()) do if r.label == "Leave junk behind when looting" then junk = r end end
+        t:ok(junk and junk.groupWords:find("Gear and Loot", 1, true) ~= nil, "search: a row knows its topic's words")
         -- (0.35.854) and the group it's under filed by use: a search finds it by either grouping's names.
-        t:ok(minimap and minimap.groupWords:find("Finding your way", 1, true) ~= nil, "search: and its group's words, filed the other way")
+        t:ok(junk and junk.groupWords:find("Loot and selling", 1, true) ~= nil, "search: and its group's words, filed the other way")
     end)
 end)
 
@@ -9350,7 +9326,7 @@ ns:Register("test", "settings: sub-pages under Flow in Options > AddOns, one per
         local ok, f = pcall(S._BuildSub, def.id)
         t:ok(ok and f ~= nil, "sub-page " .. def.id .. " builds" .. (ok and "" or (": " .. tostring(f))))
         if ok and f then
-            local n = #(f.checks or {}) + #(f.choices or {}) + #(f.sliders or {})
+            local n = #(f.checks or {}) + #(f.choices or {})
             t:ok(n > 0 or f.suggestTop ~= nil, def.id .. ": something to set on it (an empty one isn't listed)")
             t:ok(f.status ~= nil, def.id .. ": a line for what can't change in a fight (every tick uses it)")
             t:ok(f.search == nil, def.id .. ": no search box of its own (the main page searches them all)")
@@ -9365,7 +9341,7 @@ ns:Register("test", "settings: sub-pages under Flow in Options > AddOns, one per
     local stays = { label = "y", topic = "auctions", general = "far-reaching" }
     t:eq(S.SubpageHas(auctions, { homed }), false, "every tick of the topic on its window: not listed")
     t:eq(S.SubpageHas(auctions, { homed, stays }), true, "one that stays in Flow Settings: listed")
-    t:eq(S.SubpageHas({ id = "windows", windows = true, keys = {} }, {}), true, "On their windows: always (the arrow's, the map's and Flow Seller's own rows live there)")
+    t:eq(S.SubpageHas({ id = "windows", windows = true, keys = {} }, {}), true, "On their windows: while something still waits there")
     main = S._Build()
     t:ok(main and main.keyValue ~= nil and main.search ~= nil, "the main page keeps the keys and the search")
     t:eq(_G.FlowSettings, main, "and the global name stays the main page's")
@@ -10847,14 +10823,15 @@ ns:Register("test", "flow menu: clean sections in one order, nothing loose, noth
     t:ok(titles[1] == "Order" or (titles[1] == "Custom route" and titles[2] == "Order"), "Order first (after the way out of a custom route, while you're on one)")
     t:ok(seen.Order and seen["Route"] and seen["Nearest..."] and seen["Waypoint"]
         and seen["On the map"] and not seen["Steps"] and seen["Windows"] and not seen.Buttons, "the sections every Flow menu has (0.35.580: Buttons is one of the Windows)")
-    t:ok(not seen.Arrow and not seen.Keys and not seen.Extras, "the arrow's look, the keys and the extras are in Flow Settings now")
+    t:ok(not seen.Arrow and not seen.Keys and not seen.Extras, "the arrow's look is the arrow's; the keys and the extras are in Flow Settings")
+    t:ok(seen["How it's planned"] and texts["Hold hard and elite quests while solo"], "the rules the route goes by are in it (26.53.210)")
     t:ok(texts["Settings"] and texts["Improvements"] and texts["Buttons"] and texts["Meters"], "Flow's windows are a click away, named without \"Flow\" (0.35.580)")
     local inSettings = {}
     for _, sec in ipairs(M.SettingsSections()) do
         inSettings[sec.title] = true
         for _, it in ipairs(sec.build()) do if it.text then inSettings[it.text] = true end end
     end
-    t:ok(inSettings["Arrow"] and inSettings["Flat lines"] and inSettings["Colour by distance"], "the arrow's look is a part of Flow Settings")
+    t:ok(not inSettings["Arrow"] and not inSettings["Flat lines"], "nor is the arrow's look: it's in the arrow's own menu (26.53.210)")
     t:ok(not inSettings["Key bindings"], "the key bindings are Flow Settings' own buttons, not listed a second time")
     -- Folded: one row a section, none of them the catch-all.
     local more, rows = false, 0
@@ -15530,8 +15507,8 @@ ns:Register("test", "click: what left the Flow menu is in Flow Settings, as tick
     end
     -- (0.35.850 kept both filings: a section stands in its group by use, and under its subject. This test
     -- came from pull request 48, where subjects had replaced groups; it failed in game until 0.35.859.)
-    t:eq(groups["Arrow"], "route", "the arrow's look: under Finding your way")
-    t:eq(topics["Arrow"], "travel.arrow", "and filed by subject: Travel and Questing, The arrow")
+    t:eq(groups["Arrow"], nil, "the arrow's look: in the arrow's own menu (26.53.210)")
+    t:ok(topics["Nameplate numbers"] == nil or S.PlaceKnown(topics["Nameplate numbers"]), "a section names a subject Flow knows")
     t:eq(groups["Key bindings"], nil, "key bindings aren't a second section: they're with the keys already")
     -- The page builds with them, and each button there runs.
     local f = S._Build and S._Build()
@@ -15593,23 +15570,23 @@ ns:Register("test", "settings search: words find a setting by its label, its oth
     local f = S._Build and S._Build("use")   -- (filed by use: the groups' words below)
     t:ok(f ~= nil and f.search ~= nil, "the page has its search box")
     local rows = S:SearchRows()
-    t:eq(#rows, #S:Checks() + #S:Choices() + #S:Sliders(), "the search sees every row the helpers made (" .. #rows .. ")")
-    local minimap, seller = nil, nil
+    t:eq(#rows, #S:Checks() + #S:Choices(), "the search sees every row the helpers made (" .. #rows .. ")")
+    local minimap, junk = nil, nil
     for _, r in ipairs(rows) do
         if r.label == "Minimap frame" then minimap = r end
-        if r.label == "Flow Seller: auto-sell grey junk" then seller = r end
+        if r.label == "Leave junk behind when looting" then junk = r end
         t:ok(r.mark ~= nil and type(r.y) == "number", "every row the search sees can be lit and jumped to")
     end
     t:ok(minimap ~= nil, "a built-in row is there (Minimap frame)")
-    t:ok(seller ~= nil, "the seller's tick is there")
-    if seller then
-        t:eq(S.SearchMatch(seller, S.SearchWords("junk")), 4, "on the page, junk finds the grey-junk tick by its label")
-        t:eq(S.SearchMatch(seller, S.SearchWords("trash")), 2, "and trash finds it by its other words")
+    t:ok(junk ~= nil, "looting's tick is there")
+    if junk then
+        t:eq(S.SearchMatch(junk, S.SearchWords("junk")), 4, "on the page, junk finds it by its label")
+        t:eq(S.SearchMatch(junk, S.SearchWords("trash")), 2, "and trash finds it by its other words")
+        t:ok(junk.groupWords:find("Loot and selling", 1, true) ~= nil, "a row knows its group's words")
+        -- (0.35.854) and its subject's: "gear" finds it on the page filed by use too.
+        t:ok(junk.groupWords:find("Gear and Loot", 1, true) ~= nil, "and its subject's words, filed the other way")
     end
     if minimap then
-        t:ok(minimap.groupWords:find("Finding your way", 1, true) ~= nil, "a row knows its group's words")
-        -- (0.35.854) and its subject's: "map" finds it on the page filed by use too.
-        t:ok(minimap.groupWords:find("The map and minimap", 1, true) ~= nil, "and its subject's words, filed the other way")
         t:eq(S.SearchMatch(minimap, S.SearchWords("compass")), 2, "compass finds the minimap frame by its other words")
     end
     pcall(S._Build)   -- (back to the page as you file it)

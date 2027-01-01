@@ -27,7 +27,7 @@ ns.questBuy = QB
 -- (Crafting/ProfChoice.lua). It was "Offer the auction house for a quest's materials": off there is off here.
 QB.LABEL = "Buy what my route needs"
 QB.TIP = "What a step ahead asks for is bought on the way there, when that's worth it: one stop, before you leave town."
-QB.HOW = "untick \"" .. QB.LABEL .. "\" in the Flow Router's menu or Flow Settings"
+QB.HOW = "untick \"" .. QB.LABEL .. "\" in the Flow menu, Route (right-click the arrow)"
 function QB.On() return not (ns.db and ns.db.nav and ns.db.nav.questBuy == false) end
 function QB.Set(on)
     ns.db.nav.questBuy = on and true or false

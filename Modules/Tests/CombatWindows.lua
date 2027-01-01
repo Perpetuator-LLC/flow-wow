@@ -90,7 +90,7 @@ ns:Register("test", "taint: in a fight Flow Settings opens in Flow's own window 
             for _, at in ipairs({ "suggest", S.COG_PAGE, "general" }) do
                 t:ok(S:Open(at, true) == true and S.SectionTop(S.ShowPage(at == "general" and "subject" or S.Filing()), at) ~= nil, "at " .. at .. ": that part is on it")
             end
-            t:ok(S:OpenFor("tracker", true) == true, "a window's cog, in a fight: its own part")
+            t:ok(S:OpenFor("buttons", true) == true, "a window's cog, in a fight: its own part")
             local rec = ns.db.settings.cogLast or {}
             t:ok(rec.fight == true and rec.how == "Flow's own window" and rec.top ~= nil, "said in the cog's record: " .. tostring(rec.how))
             t:eq(asked, 0, "the game's Options were never asked for")

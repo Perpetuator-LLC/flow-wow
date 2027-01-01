@@ -2357,14 +2357,6 @@ function IB.BarRows()
             IB.Refresh()
         end, { tip = "\"21.8g Gold\" instead of \"21.8g\". Click an item to set it for that item alone." })
     end
-    parts[#parts + 1] = function() return { title = true, text = "Clock" } end
-    for _, m in ipairs(IB.CLOCK_MODES) do
-        parts[#parts + 1] = function()
-            return { kind = "clockmode", mode = m[1], text = m[2], radio = true, stay = true, checked = IB.ClockMode() == m[1],
-                refresh = function(it) it.checked = IB.ClockMode() == m[1] end,
-                func = function() IB.SetClockMode(m[1]) end }
-        end
-    end
     parts[#parts + 1] = function()
         return tick("progress", IB.PROGRESS_LABEL, IB.ProgressOn, IB.SetProgress,
             { tip = "Two thin strips along the bar: your experience (rested paler, ahead of it) and the faction you watch. Hover them for the numbers." })
@@ -2377,13 +2369,30 @@ function IB.BarRows()
         return tick("fold", IB.FOLD_LABEL, IB.FoldOn, IB.SetFold,
             { minor = true, tip = "The game's backpack, bag and keyring buttons go see-through and not clickable while the bag item is on this bar; click it to open every bag, Shift-click for the keyring. Off: back as they were. " .. IB.NOT_CHECKED })
     end
+    parts[#parts + 1] = function() return { title = true, text = "Clock" } end
+    for _, m in ipairs(IB.CLOCK_MODES) do
+        parts[#parts + 1] = function()
+            return { kind = "clockmode", mode = m[1], text = m[2], radio = true, stay = true, checked = IB.ClockMode() == m[1],
+                refresh = function(it) it.checked = IB.ClockMode() == m[1] end,
+                func = function() IB.SetClockMode(m[1]) end }
+        end
+    end
     parts[#parts + 1] = function() return { title = true, text = "Position" } end
     for _, p in ipairs(IB.DOCK_NAMES) do
         parts[#parts + 1] = function()
             return { kind = "dock", dock = p[1], text = p[2], radio = true, stay = true, checked = dock() == p[1],
+                same = p[1] == "bottom" and IB.BOTTOM_LABEL or nil,
                 refresh = function(it) it.checked = dock() == p[1] end,
                 func = function() IB.SetDock(p[1]) end }
         end
+    end
+    parts[#parts + 1] = function()
+        return tick("lock", "Lock the free bar", function() return saved().infoBarLocked == true end,
+            function(on) db().infoBarLocked = on and true or nil end, { minor = true })
+    end
+    parts[#parts + 1] = function()
+        return tick("push", "At the top: move the game's frames down", function() return saved().infoBarPushOn == true end,
+            IB.SetPush, { minor = true, tip = IB.PUSH_TIP, same = IB.PUSH_LABEL })
     end
     parts[#parts + 1] = function() return { title = true, text = "Minimap" } end
     for _, m in ipairs(IB.MINIMAP_MODES) do
@@ -2393,23 +2402,11 @@ function IB.BarRows()
                 func = function() IB.SetMinimap(m[1]) end }
         end
     end
-    parts[#parts + 1] = function()
-        return tick("lock", "Lock the free bar", function() return saved().infoBarLocked == true end,
-            function(on) db().infoBarLocked = on and true or nil end, { minor = true })
-    end
-    parts[#parts + 1] = function()
-        return tick("push", "At the top: move the game's frames down", function() return saved().infoBarPushOn == true end,
-            IB.SetPush, { minor = true, tip = IB.PUSH_TIP })
-    end
     parts[#parts + 1] = function() return { title = true, text = "More" } end
     parts[#parts + 1] = function()
-        return { kind = "settings", text = "Settings (Flow Settings, at this bar's)",   -- (26.51.47: in a fight too)
-            func = function() ns.settings:OpenFor("infobar") end }
-    end
-    parts[#parts + 1] = function()
-        return { kind = "hide", text = "Hide " .. IB.NAME, func = function()
+        return { kind = "hide", text = "Hide " .. IB.NAME, same = IB.LABEL, func = function()
             IB.SetShown(false)
-            ns:Print(IB.NAME .. " is hidden. To show it again: Flow Settings, On their windows; or /flow infobar on.")
+            ns:Print(IB.NAME .. " is hidden. To show it again: Flow Settings, What Flow shows; or /flow infobar on.")
         end }
     end
     return rowsFrom(parts)

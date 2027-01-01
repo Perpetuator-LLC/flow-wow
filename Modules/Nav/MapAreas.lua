@@ -90,7 +90,7 @@ function MA.Plan(o)
 end
 
 -- Under the route's tick in the Flow button's right-click menu on the world map (MapButton.lua).
-ns:Register("mapLayer", "areas", { order = 11.5, under = "route", label = MA.NAME, tip = MA.TIP, get = MA.On, set = MA.SetOn })
+ns:Register("mapLayer", "areas", { order = 11.5, under = "route", label = MA.NAME, same = MA.LABEL, tip = MA.TIP, get = MA.On, set = MA.SetOn })
 
 ns:OnLoad(function()
     if not (ns.settings and ns.settings.AddCheck) then return end

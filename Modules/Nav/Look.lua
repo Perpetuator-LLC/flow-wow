@@ -1276,18 +1276,18 @@ function L.MenuItems(d, more)
     -- (A button with the job "Flow Look's key" watches it too, whatever this tick says: the row says so.)
     local host = L.Host()
     items[#items + 1] = { text = "The mob your step names" .. (host and string.format(" (on: button %d has Flow Look's key)", host) or ""),
-        checked = d.step == true or host ~= nil, func = function() L.SetStep(not L.StepOn()) end }
+        same = "Flow Look watches for the mob your step names", checked = d.step == true or host ~= nil, func = function() L.SetStep(not L.StepOn()) end }
     local key = L.KeyText(L.KeyNow(d))
     items[#items + 1] = { text = "Key: " .. (key ~= "" and key or "none") .. " (set it...)", func = function() L.OpenAsk(true) end }
     items[#items + 1] = { text = "Set up its macro and key (Flow Look)...", func = function() L.OpenAsk() end }
     if #names > 0 then items[#items + 1] = { text = "Stop looking", func = function() ns.commands.look("stop") end } end
     items[#items + 1] = { text = "Put Flow Look away", func = function() ns.commands.look("off") end }
-    if ns.settings and ns.settings.OpenRow then items[#items + 1] = ns.settings.OpenRow("look") end
+
     for _, it in ipairs(L.MarkRows()) do items[#items + 1] = it end   -- (its title makes it a pop-out)
     return items
 end
 function L.Menu(more)
-    if ns.menu and ns.menu.Open then ns.menu:Open(L.MenuItems(db(), more)) end
+    if ns.menu and ns.menu.Open then ns.menu:Open(ns.settings:WindowItems("look", "Flow Look", L.MenuItems(db(), more))) end
 end
 
 -- Pure: a pressed key with the modifiers held, as a binding ("CTRL-SHIFT-F12"); nil for a modifier

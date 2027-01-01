@@ -648,6 +648,11 @@ P.hoverCost = { hand = true, cost = 0 }
 -- the route is on the minimap, no area, ring, dot or arrow, so nothing there passes for its place. All of it is put away
 -- and back at once, not at the next look.
 P.empty = nil
+ns.settings:AddCheck{ group = "route", topic = "travel.map", label = "Step areas on the minimap", synonyms = { "circles", "quest areas" },
+    tip = "The area of the step the arrow points at, on the minimap (and the step you hover in the Flow Tracker). Point at the minimap over any step's area: it lights up, and a tooltip says what to look for there.",
+    get = function() return ns.db.nav.minimapAreas ~= false end,
+    set = function(on) ns.db.nav.minimapAreas = on and true or false; ns.minimapPin:Hide() end }
+
 ns:Register("testAside", "minimap, no place", { of = function() return P end, none = { "empty" } })
 local stepNow, profNow = {}, {}   -- what P:Update and P:UpdateProf were last told
 function P:SetEmpty(on)

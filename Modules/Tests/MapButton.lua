@@ -288,7 +288,7 @@ ns:Register("test", "map button: the minimap Dungeons button is optional and off
     with(ns.db.nav, "dungeonMinimap", nil, function()
         t:ok(not MB.DungeonMinimapOn(), "off by default")
         local found
-        for _, it in ipairs(MB.MenuItems()) do if it.text == "Dungeons button on the minimap" then found = it end end
+        for _, it in ipairs(MB.SafeMenuItems()) do if it.text == "Dungeons button on the minimap" then found = it end end
         t:ok(found ~= nil and found.checked == false, "a tick in the Flow button's menu, unticked")
         for _, it in ipairs(MB.MenuItems()) do t:ok(it.text ~= "Dungeons button on the map", "the one on the map is a tab now (26.52.81): " .. tostring(it.text)) end
     end)

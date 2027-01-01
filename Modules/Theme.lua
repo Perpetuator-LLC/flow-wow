@@ -232,7 +232,9 @@ function ns.theme:TitleBar(parent, title, icon, frameType)
     -- (0.35.987) Every title given, so a self-test can check each view is in the Flow menu's Windows.
     self.titles = self.titles or {}
     if type(title) == "string" and title ~= "" then self.titles[title] = true end
-    -- (0.35.1019) A view whose settings live on it gets a cog beside its title: Flow Settings at its part.
+    -- (0.35.1019) A view whose settings live on it gets a cog beside its title, and a right-click on the bar does the
+    -- same: its own menu (26.53.210, S:OpenFor; Flow's page for the few still there). A bar that's a button has clicks
+    -- of its own: it opens the menu in its OnClick.
     local S = ns.settings
     local home = S and S.HomeOfTitle and type(title) == "string" and S.HomeOfTitle(title)
     if home then
@@ -245,12 +247,19 @@ function ns.theme:TitleBar(parent, title, icon, frameType)
         cog:SetScript("OnEnter", function(b)
             ns.Tip(b, "ANCHOR_RIGHT", GameTooltip)
             GameTooltip:SetText(title .. ": its settings")
-            -- (26.51.6) The page and the part it opens at (S:OpenFor): its settings, not the general page.
-            GameTooltip:AddLine("Opens Options > AddOns > Flow > On their windows, at " .. title .. "'s settings. In a fight: Flow Settings, in a window of its own.", 0.8, 0.8, 0.8, true)
+            GameTooltip:AddLine(S.HOMES[home].onPage and "Opens Flow's page in the game's Options, at these."
+                or "Click, or right-click the title bar.", 0.8, 0.8, 0.8, true)
             GameTooltip:Show()
         end)
         cog:SetScript("OnLeave", function() GameTooltip:Hide() end)
         h.settingsCog, h.settingsHome = cog, home
+        if frameType ~= "Button" and not S.HOMES[home].onPage then
+            -- (The window takes the click, not the bar: the bar is lifted over its contents, and would take the clicks of
+            -- what stands on it, and the window's own drag.)
+            parent:HookScript("OnMouseUp", function(_, button)
+                if button == "RightButton" and h:IsVisible() and h:IsMouseOver() then S:OpenFor(home) end
+            end)
+        end
     end
     -- (0.35.817) A panel with a title bar is a Flow window: it stacks whole above or
     -- under the others (Modules/Windows.lua).

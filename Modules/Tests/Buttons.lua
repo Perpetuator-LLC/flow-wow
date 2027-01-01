@@ -1272,7 +1272,7 @@ ns:Register("test", "windows: each one's right-click has a section of its own se
         { window = "tracker", label = "Not this one", get = function() return true end, set = function() end } }, "arrow", "The arrow", { { text = "Its look" } })
     t:ok(rows[1].title and rows[1].text == "The arrow" and rows[2].text == "Its look", "the window's title, then its own rows")
     t:ok(rows[3].text == "A test tick" and rows[3].checked == false, "then its settings, ticked as they are")
-    t:eq(#rows, S.HOMES.arrow and 4 or 3, "and last the way to all its settings in Flow Settings (0.35.1019)")
+    t:eq(#rows, 3, "and nothing else: they're all here (26.53.210)")
     rows[3].func()
     t:ok(on, "a click sets it")
     local mine = 0

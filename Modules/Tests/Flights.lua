@@ -93,22 +93,8 @@ ns:Register("test", "click: the route menu's Flight paths tick and the two under
         pcall(M.Click, learn)
         t:ok(N:Includes("flightpaths"), "and on again")
         M:Close()
-        -- The same three in Flow Settings, Finding your way.
-        local sec
-        for _, s in ipairs(M.SettingsSections()) do if s.title == "Flight paths on the route" then sec = s end end
-        t:ok(sec and sec.group == "route", "Flow Settings has them under Finding your way")
-        local rows = sec and sec.build() or {}
-        local S = ns.settings
-        local row = S.FindMenuItem(rows, "Add flights to the route")
-        t:ok(row and S.MenuRowKind(row) == "check", "Add flights to the route is a tick there")
-        if row then
-            t:ok(pcall(row.func), "its click runs")
-            t:ok(not N:Includes("flights"), "and turns flights off")
-            pcall(S.FindMenuItem(sec.build(), "Add flights to the route").func)
-            t:ok(N:Includes("flights"), "and on again")
-        end
-        local top = S.FindMenuItem(rows, "Flight paths")
-        t:ok(top and S.MenuRowKind(top) == "check", "Flight paths is a tick there too")
+        -- (26.53.210) They're in this menu alone now; Flow's page finds them (Tests/SettingsHomes.lua).
+        for _, s in ipairs(M.SettingsSections()) do t:ok(s.title ~= "Flight paths on the route", "not on Flow's page a second time") end
     end)
 end)
 

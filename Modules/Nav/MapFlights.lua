@@ -793,7 +793,7 @@ MF.TIP = "Green: flight paths you have. Light blue: ones you don't have yet (fre
     .. "the flights from it; right-click one: point Flow's arrow there."
 ns:Register("mapLayer", "flights", {
     order = 20,
-    label = "Flight masters",
+    label = "Flight masters", same = "Flight masters on the world map",
     tip = MF.TIP,
     get = MF.On,
     set = MF.Set,
@@ -802,6 +802,6 @@ ns:Register("mapLayer", "flights", {
 
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck{ group = "route", topic = "travel.flights", label = "Flight masters on the world map",
-        tip = "Also in the right-click menu of the Flow button on the world map. " .. MF.TIP,
+        tip = MF.TIP,
         get = MF.On, set = MF.Set }
 end

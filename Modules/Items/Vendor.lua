@@ -533,8 +533,12 @@ local function build()
     f.head.pm = f.head:CreateTexture(nil, "ARTWORK")
     f.head.pm:SetSize(16, 16); f.head.pm:SetPoint("RIGHT", -8, 0)
     f.head.hl = f.head:CreateTexture(nil, "HIGHLIGHT"); f.head.hl:SetAllPoints(); f.head.hl:SetColorTexture(1, 1, 1, 0.06)
-    f.head:SetScript("OnClick", function() V.visitCollapsed = not f.collapsed; V:Refresh() end)
-    -- Auto-sell on/off, right in the header (also in Options > AddOns > Flow).
+    f.head:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    f.head:SetScript("OnClick", function(_, button)
+        if button == "RightButton" then ns.settings:OpenFor("seller") return end   -- (26.53.210: its settings, as its cog)
+        V.visitCollapsed = not f.collapsed; V:Refresh()
+    end)
+    -- Auto-sell on/off, right in the header (also in its menu).
     f.auto = CreateFrame("CheckButton", nil, f.head, "UICheckButtonTemplate")
     f.auto:SetSize(20, 20)
     f.auto:SetPoint("RIGHT", f.head.pm, "LEFT", -6, 0)
@@ -549,7 +553,7 @@ local function build()
     f.auto:SetScript("OnEnter", function(self)
         ns.Tip(self, "ANCHOR_RIGHT")
         GameTooltip:AddLine("Auto-sell", 1, 1, 1)
-        GameTooltip:AddLine("When you open a vendor, sell what Flow marks to sell (up to 12, so you can buy any back). Grey junk has its own switch in Options.", 0.8, 0.8, 0.8, true)
+        GameTooltip:AddLine("When you open a vendor, sell what Flow marks to sell (up to 12, so you can buy any back). Grey junk has its own switch: right-click this title bar.", 0.8, 0.8, 0.8, true)
         GameTooltip:Show()
     end)
     f.auto:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -1054,6 +1058,19 @@ function V.SpotWords(spot, want)
 end
 
 if ns.settings and ns.settings.AddCheck then
+    -- (26.53.210: here from Flow Settings' own rows. The header's two ticks follow.)
+    local function header() if panel then panel.auto:SetChecked(ns.db.sell.autoAll == true); panel.clean:SetChecked(ns.db.sell.autoCleanup ~= false) end end
+    ns.settings:AddCheck{ group = "loot", topic = "bags", label = "Flow Seller: auto-sell at vendors",
+        tip = "When you open a vendor, sell everything Flow marks to sell: up to 12 a visit, so you can buy any back (Flow then never sells it again).",
+        synonyms = { "junk", "sell all", "trash" },
+        get = function() return ns.db.sell.autoAll == true end, set = function(on) ns.db.sell.autoAll = on and true or false; header() end }
+    ns.settings:AddCheck{ group = "loot", topic = "bags", label = "Flow Seller: auto-sell grey junk",
+        tip = "Sells every grey item as soon as you open a vendor.", synonyms = { "junk", "trash", "greys" },
+        get = function() return ns.db.sell.autoJunk == true end, set = function(on) ns.db.sell.autoJunk = on and true or false end }
+    ns.settings:AddCheck{ group = "loot", topic = "bags", label = "Flow Seller: auto-cleanup after selling",
+        tip = "After the Flow Seller sells something, your bags are tidied with the game's Clean Up Bags (the broom on your bags).",
+        synonyms = { "tidy", "clean up", "broom" },
+        get = function() return ns.db.sell.autoCleanup ~= false end, set = function(on) ns.db.sell.autoCleanup = on and true or false; header() end }
     ns.settings:AddCheck{ group = "loot", topic = "bags", label = "Flow Seller under the vendor window",
         tip = "Ticked: Flow Seller stands under the vendor window, below its Merchant and Buyback tabs. "
             .. "Unticked (the default): on top of it. Where there's no room on the screen, it stands beside the window.",

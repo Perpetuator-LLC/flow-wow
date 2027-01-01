@@ -276,7 +276,7 @@ function QS.LeftText(list)
     local parts = {}
     for i = 1, math.min(4, #list) do parts[#parts + 1] = string.format("%s (%s)", tostring(list[i].title), tostring(list[i].why)) end
     local more = #list - #parts
-    return string.format("Flow left %d quest%s your party shared for you to decide: %s%s. Want one? Have it shared again and click Accept. Flow Settings, In a group: \"Accept everything my party shares\" takes them all.",
+    return string.format("Flow left %d quest%s your party shared for you to decide: %s%s. Want one? Have it shared again and click Accept. \"Accept everything my party shares\" takes them all: right-click Flow Quest Log's title bar.",
         #list, #list == 1 and "" or "s", table.concat(parts, "; "), more > 0 and string.format(" and %d more", more) or "")
 end
 local leftTick = 0
@@ -354,6 +354,10 @@ ns.commands.questshare = function(arg)
 end
 
 if ns.settings and ns.settings.AddCheck then
+    ns.settings:AddCheck{ group = "group", topic = "party", label = "Share quests with your party",
+        note = "(share yours, accept theirs; /flow questshare)",
+        tip = "In a group: a quest you pick up is shared when a party member doesn't have it, and Flow players get your quests they're missing, one every few seconds. Quests your party shares with you are accepted when they fit you (your level, your zones or a dungeon, room in your log; \"Accept everything my party shares\" takes them all). Each quest is offered to each person once.",
+        get = QS.Enabled, set = function(on) ns.db.quests.share = on and true or false end }
     ns.settings:AddCheck{ group = "group", topic = "party", label = "Accept everything my party shares",
         note = "(off: only the quests that fit you)",
         tip = "Off: a quest your party shares is accepted when it's on your route, or it's about your level (up to 3 above, 5 below), your quest log keeps more than 10 slots free, "

@@ -180,7 +180,7 @@ function FS.Goal(fly, node, master, target, way, fmt)
     -- (0.35.852) A step near you that the flight put off: named here, not switched to.
     local also = ns.routeSettle and ns.routeSettle.AlsoWords(fly.also)
     if also then details[#details + 1] = also end
-    details[#details + 1] = "It leaves the route once you've taken off. Off: untick \"Add flights to the route\" (Flight paths, in the route menu or Flow Settings)."
+    details[#details + 1] = "It leaves the route once you've taken off. Off: untick \"Add flights to the route\" (right-click the arrow: Route, Flight paths)."
     return {
         key = "fly:" .. tostring(fly.from) .. ">" .. tostring(fly.to), kind = "flight", weight = 1,
         npcs = master and master.name and { master.name } or nil,

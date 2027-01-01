@@ -281,5 +281,5 @@ ns.commands.tracking = function(arg)
 end
 ns:Register("help", "tracking", { order = 39, title = "The minimap shows your next step's townsfolk", lines = {
     "While your next step is at a banker, auctioneer, trainer, flight master, repairer, innkeeper or mailbox, Flow ticks that kind in the game's minimap tracking and unticks it after. What you ticked yourself stays on.",
-    "Turn it off at the bottom of the game's tracking menu or in Flow Settings (Finding your way). /flow tracking lists the kinds.",
+    "Turn it off at the bottom of the game's tracking menu or in the minimap's (right-click the Flow button on the world map, Minimap). /flow tracking lists the kinds.",
 } })
