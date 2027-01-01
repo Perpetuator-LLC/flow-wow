@@ -851,7 +851,7 @@ the quests you leave behind (`L.Depart`: a cast that takes you away, a flight of
 `Modules/Nav/OnTheMap.lua` (`ns.onMap`, 26.52.81) is the Flow menu's section "On the map", also in the Flow button's menu on the world map: how
 many zones a continent's map marks (`nav.zonesShown`, MapOverlay.lua) and how many steps a zone's map draws (`nav.stopsShown`, Nav.lua).
 
-### Flow Plan
+### Flow Planner
 
 Your route, stop by stop (26.53.121; the design: `docs/proposals/FLOW-PLAN.md`): `Modules/Nav/PlanList.lua` (`ns.planList`) reads the route's plan (`N.plan`)
 and changes nothing. `PL.Stops` (pure) gathers steps that follow each other in one place, `PL.Words`, `PL.Why` and `PL.Order` (pure) say what's to do, why it comes there and
@@ -872,14 +872,21 @@ One thing is kept here: the quests added by name (`ns.db.plan.quests`, per chara
 `Modules/Nav/PlanView.lua` (`ns.planView`) is the window; `V.Wishes` (pure) makes the left list's rows.
 `Modules/Nav/PlanFind.lua` (`ns.planFind`) is the search box: `F.Pick` (pure) ranks dungeons and zones by name; the quests come from `ns.questFind` (Quests/QuestFind.lua), each with where it matched.
 
-`/flow plan why` tells it in chat: the stops with their reasons, and what isn't on the route.
+**One way in** (26.53.256): `V.Entry()` has the words, the tip and the click of the button in the Flow Router (`FlowMapRoute.sorts[3]`) and the Flow menu's row: "Build a custom route", "Edit custom route" on one,
+"Back to custom route" while something else leads before it. Opening the window changes nothing.
+
+**Pointing at a row** (26.53.256) shows it on the world map and the minimap by the Flow Router's own calls, never a second drawing: `M.PointAt` (a step), `M.PointAtSteps` (a stop: the first step leads, the others are `M.also`, for
+`M.SoloAlso` and `mapAreas.Plan`) and `M.PointAtQuest` (its steps, else one that waits or is skipped, else `ns.questPlaces`). `V.Places` (pure) says what a line is about, `V.OnMap` shows it, `V.OffMap` ends it; Flow Quest Log and Flow Quest
+Line call the same. The other way, a pin pointed at calls `M.PinPointed(key)`, and each list that added itself to `M.onPin` lights the row.
+
+`/flow planner why` tells it in chat: the stops with their reasons, and what isn't on the route.
 
 ### Route modes: something else decides what's on the route
 
 (A mode with `custom = true`, as `only` is since 26.53.214, is the player's custom route: `F.Active()`, `F.State()` and `X:Mode()` answer as for
 any, `RM.Lead()` and `RM.Said()` say nothing for it, so there is one bar and one name. It is a mode only for what it lets through: `filter`, `keys`, `last`.)
 
-`Modules/Nav/RouteMode.lua` (`ns.routeMode`, 26.52.51), registry kind `routeMode`: "Only this quest" and Auto (below). (Flow Plan was one until 26.53.132.) A mode never writes your zones
+`Modules/Nav/RouteMode.lua` (`ns.routeMode`, 26.52.51), registry kind `routeMode`: "Only this quest" and Auto (below). (Flow Planner was one until 26.53.132.) A mode never writes your zones
 (`nav.zonesOn`), dungeon runs (`nav.dungeonRun`), custom route (`nav.focus`) or order: readers ask `N.ZonesSel()`, `D.RunRec()`,
 `F.Active()` and `X:Mode()`, which give the mode's answer while one is on (`RM.On()`), and yours otherwise. (A step put first by a click goes first within the mode, which goes on: `F.State()` is `"first"` then too, 26.52.101.) So there is nothing to put
 back, whatever ends it. **Read those four, never the saved fields.** A list with a tick a
@@ -889,7 +896,7 @@ would; an answer that fails is logged and yours is used. While self-tests run no
 Professions mode is older and goes in front of any of them but `only`, for which it waits. The last one you asked for leads: ticking
 Auto stops professions mode and puts the custom route aside; starting one of those puts Auto aside until it ends.
 **`RM.Lead()` (26.53.195) is the one answer to "what leads the route in place of your own order?"**, professions mode included: its key, its
-name in words, its colour, how it ends. Whatever names or chooses the order asks it (the Flow Router's row, the menu's Order, Flow Plan), and
+name in words, its colour, how it ends. Whatever names or chooses the order asks it (the Flow Router's row, the menu's Order, Flow Planner), and
 choosing an order goes through `RM.Choose(order)`, which ends what leads first; `X:SetMode` alone doesn't. A new mode gives `title` and `stop`
 (a self-test asks for it), and `color` if it has one.
 
@@ -901,7 +908,7 @@ are the custom route's own lines (`F.Lines()`, `nav.focus`), so whatever asks wh
 (`ran`) or set to longer chains (`long`). `OQ.Only(fill, after)` is the one way in: it puts your route aside, lets `fill()` add with `F.AddQuest` / `AddStep` / `AddLine` /
 `AddDungeon`, and if nothing was added all is as it was. `OQ.Start(id)` is that for a quest: a line with `alone = true`, what must be done before it and never what follows.
 `OQ.Stop(how)` gives it all back: "back" (x back, or its last line taken off), "done", "dropped", "other" (another whole route was asked for). One added while it's on joins, and what waits stays.
-A line that's done leaves by itself at two gatherings (`OQ.Over`); the last one ends it. `OQ.Keep()` is for an undo (Flow Plan). `OQ.Carry` reads what older versions saved.
+A line that's done leaves by itself at two gatherings (`OQ.Over`); the last one ends it. `OQ.Keep()` is for an undo (Flow Planner). `OQ.Carry` reads what older versions saved.
 **Every entry is `OQ.Item(id, title, after)` or `OQ.StepItem(goal, after)`** ("Only go here" for a step with no quest), and `OQ.Said(id)` is the line a window shows at once.
 Of the mode's fields, `whole(g)` keeps a round trip or the party's quests from cutting it, and `keys` makes its steps count as picked (`N.PickedIn`): no zone, tick, level or elites take them off.
 In a test it works only inside `ns.tests.Only(fn)`, which leaves the player's waypoint, party and quests alone.
@@ -1046,7 +1053,7 @@ yet: [UI.md](UI.md). A new shared part goes in `Modules/UI/`; `tools/lint.ps1` c
   turn of the wheel only asks for `PC.Draw`. The plot takes the wheel only while Ctrl is down (`PC.TakeWheel`): a frame that takes it takes every turn, and without Ctrl it's the
   game's. Do the same for any window where only Ctrl + wheel means something. The zoom isn't saved; a `testAside` puts it back after a self-test.
 - `ns.ui.DragRows(list, opts)` (`Modules/UI/DragRows.lua`, 26.52.52): rows you drag into another order. `U.DropAt` (pure) says
-  where a thing let go lands; the name goes with the mouse and a line shows the place. Flow Plan's stops use it.
+  where a thing let go lands; the name goes with the mouse and a line shows the place. Flow Planner's stops use it.
 - Flow Unit Frames (`Modules/UnitFrames.lua`, `ns.unitFrames`; pull request 77, review 0.35.981; off until
   ticked, `ns.db.screen.unitFrames == true`, and with it off nothing is made, registered or touched):
   `SecureUnitButtonTemplate` buttons for the units of `C.KINDS`, made out of combat
@@ -1404,7 +1411,7 @@ yet: [UI.md](UI.md). A new shared part goes in `Modules/UI/`; `tools/lint.ps1` c
   take off (`F.OffItem`). In menus it's `N.CustomStepItem`. What a picked step waits for (`goal.deps`, not `softDeps`) comes with it through every cut and stays on the route itself: `ns.picks.WithDeps` / `WaitedFor`, pure.
 - A step's right-click menu (`Modules/Nav/StepMenu.lua`, `ns.stepMenu`, 26.53.42): `SM.Items(goal, o)` is the one list of a step's own entries, for the
   map's marks and areas, both windows' rows and the arrow; each adds its extras after it. `SM.ForQuest(id, o)` (26.53.214) is the same menu for a quest in a list
-  (Flow Quest Log, Flow Quest Line, Flow Plan), whether it has a step now or not: never write those entries out again. "Open in WoW's quest log" (Open it, with Ctrl) and
+  (Flow Quest Log, Flow Quest Line, Flow Planner), whether it has a step now or not: never write those entries out again. "Open in WoW's quest log" (Open it, with Ctrl) and
   "Show on the map" have `arm(row)`: Menu.lua lays the game's own button over the row pointed at (`MapOpen.lua`), since Flow may not open those windows itself. In a fight the click names the key. `SM.AddProf` adds the profession's choices and folds the
   others; `N.OpenProfMenu({ goal, point, prof, owner })` opens both for what a profession's tab, line, arrow or mark shows.
   "Skip this step" is `N.SkipItem(goal)` (26.53.112), one entry with its three ways in `sub`: find it in a list by `skip`, never by its words. The saved table is still `ns.db.nav.hidden`.
@@ -2481,8 +2488,8 @@ character), and one dungeon at a time (`LL.Next`: the run that's next, worked ou
 did, else the saved one, else `LL.Before`'s order). `LL.Judge()` gives a function for a batch of quests, `judge(id, raw, continues)` -> the
 words and "log" / "run", or nil; every exception is in it. A source of pickups that has judged a quest writes `goal.lean` (`{ words, code }`,
 or false); `LL.Hold` in `N:Collect`, after your zones, takes the waiting ones off as held steps (`blockedBy`, and `goal.leanHeld`, by which the
-crossings, `HearthWhere` and Flow Plan pass them over). What you were walking to when a rule began stays (`LL.Walking`, `lean.keep`). `LL.Own` and
-`LL.OwnRuns` name what chooses its quests itself (Flow Plan, Auto, professions mode, a party's route, a custom route). Auto accept has the
+crossings, `HearthWhere` and Flow Planner pass them over). What you were walking to when a rule began stays (`LL.Walking`, `lean.keep`). `LL.Own` and
+`LL.OwnRuns` name what chooses its quests itself (Flow Planner, Auto, professions mode, a party's route, a custom route). Auto accept has the
 verdict "lean" (`LL.Offer`), the quest window `LL.PageLine`, the Flow Router `LL.RouterLine`, a waiting run `LL.After` / `LL.RunTip`, the
 diagnostics' "quest log" `LL.Lines`. A self-test has room and no next run (`LL.stand`, a `testAside`).
 `Modules/Nav/LogRoom.lua` (`ns.logRoom`, 26.53.46): the log's room along the route. `LR.Gather` in `N:Collect` (after Overlap; `LR.Fit`, pure) sets the
@@ -2599,7 +2606,7 @@ always off the route (`blockedBy`), since the game counts it when a writ's own q
 Cheap is `WR.CHEAP` and `ns.rareDrops.Fits(cost, quest)`. For one in the log, too dear blocks its steps and takes out its `qbuy:` (`WR.Block`), and one
 yours to make gets `writ:make:<quest>:<item>`. None of these steps has a `useItem`: the Flow key opens and reads no writ.
 Since 26.53.139 all of it is left to the player ("left to you: ...", `goal.canPick`) unless `WR.Asked()` has the quest (put first, a custom route, "Only
-this quest", Flow Plan) or a writ that can be done has its customer within `WR.NEAR` of a step of the plan (`WR.IsNear`; it stays within
+this quest", Flow Planner) or a writ that can be done has its customer within `WR.NEAR` of a step of the plan (`WR.IsNear`; it stays within
 `WR.NEAR_KEEP`, or while it leads: `ns.db.writs.near`, per character). Asked for, `WR.Buy` finds what's missing: the writs among Flow's prices
 (`WR.Look`, by name from the quest data, a few a frame), each at one house's prices, chosen by `WR.Pick` (pure: writ + items + `BW.Fare` of the trip, a
 customer beside one already chosen costs none; `ns.db.writs.buying` keeps the choice), as `writ:buy:`, `writ:item:` and `writ:to:` steps. Those and

@@ -1970,7 +1970,7 @@ function D:Best()
     return best
 end
 
--- (26.52.51) The runs on your route now: a route mode's (Flow Plan, RouteMode.lua) while one is on, else those you
+-- (26.52.51) The runs on your route now: a route mode's (Flow Planner, RouteMode.lua) while one is on, else those you
 -- prepared. Every reader asks here; only what you prepare by hand writes nav.dungeonRun.
 function D.RunRec() return ns.routeMode.Ask("runs") or ns.db.nav.dungeonRun end
 function D:Prepared() local rec = D.RunRec() return rec and rec.key end

@@ -1259,11 +1259,9 @@ function Menu.OrderItems()
         { text = ns.theme:ModeText("distance", "Shortest path"), radio = true, checked = lit == "distance",
             tip = (lit ~= "distance" and ends) or "The nearest steps first, in the zones you ticked. Quests 3 or more levels above you wait.", func = function() RM.Choose("distance") end },
     }
-    -- On while you've changed the route yourself (a ^, Add to my custom route). Nothing of yours in it: greyed, and its tooltip says how one starts.
-    local has = lit == "custom" or RM.CustomWaits()
-    order[2] = { text = has and ns.theme:ModeText("custom", "Custom route") or "Custom route", radio = true, checked = lit == "custom", disabled = not has or nil,
-        tip = has and (lit ~= "custom" and ends or ns.focus.StateText()) or "You build it yourself. Right-click a quest or a step anywhere: \"Do this first\" or \"Only this quest\".",
-        func = function() RM.Choose("custom") end }
+    -- On while you've changed the route yourself (a ^, Add to my custom route, Flow Planner). (26.53.256) It opens Flow Planner, the one way in.
+    local entry = ns.planView.Entry()
+    order[2] = { text = ns.theme:ModeText("custom", entry.text), radio = true, checked = entry.on or false, plan = true, tip = entry.tip, func = entry.func }
     if lead and not lead.row then
         table.insert(order, 1, { text = RM.LeadText(lead), radio = true, checked = true, func = lead.menu,
             tip = "It leads your route now. Choose another order below to end it, or click here to change it." })
@@ -1275,8 +1273,6 @@ function Menu.OrderItems()
           tip = "On: one zone at a time: the one you're in, then the one you can be done with soonest, on any continent. What you started comes before new quests elsewhere, in a ticked zone or not; what's too hard for now doesn't keep you. "
             .. "Off: the zone you're in comes first, then the shortest trip, and an unticked zone is left out. Either way Flow never offers a quest to pick up in a zone you haven't ticked.",
           func = function() ns.nav.SetZonesFirst(not ns.nav.ZonesFirstSet()) end }
-    -- (26.52.49) What you want to do, as a few stops (PlanView.lua).
-    for _, it in ipairs(items(ns.planView.MenuItems)) do order[#order + 1] = it end
     return order
 end
 

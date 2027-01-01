@@ -1309,7 +1309,7 @@ end
 --   offered: an NPC has it on their window for you now: you stand in its zone, and can take it (Q:WhyNot)
 -- -> "take", or why not: "zone", "level", "notDoable"
 -- (0.35.1030) A boon's chain goes to zones you haven't quested in (Westfall, Loch Modan): with "Get my XP bonuses"
--- ticked its quests count wherever they are (Nav/XpBonuses.lua). So does one you added by name in Flow Plan, and one you
+-- ticked its quests count wherever they are (Nav/XpBonuses.lua). So does one you added by name in Flow Planner, and one you
 -- dropped for now that it's time for (ForNow.lua).
 function Q.AskedAnywhere(id)
     return ((ns.xpBonus and ns.xpBonus.Allows(id)) or ns.flowPlan.Wants(id) or ns.forNow.Due(id)) and true or false

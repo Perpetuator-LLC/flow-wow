@@ -24,6 +24,7 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Build a custom route, and see it on the map** (26.53.256, not checked in game yet): one button beside Auto and Shortest opens Flow Planner (Flow Plan until now) on the route you're on, to move, skip, take out and add. Point at a stop or a quest there, and the open map shows its steps and their areas.
 - **How full your quest log is, and your bank** (26.53.254, not checked in game yet): on Flow Top Bar, "32/40" quests, amber when nearly full; click it for the quest log. Ctrl-click the free bag slots for your bank's, or both.
 - **Buffs that stand still, debuffs beside them** (26.53.247, not checked in game yet): in Flow Buffs a heal over time comes and goes at the end that grows and nothing else moves. Debuffs can stand at the right or the left of your buffs, bigger, in a look of their own. Right-click a buff: Order, Debuffs.
 - **Nine fills for your bars, picked by eye** (26.53.252, not checked in game yet): flat, with a soft edge, rounded, polished and more, in a dropdown that shows each. Point at one and the samples show it; click and every bar of Flow's follows. Nameplates and unit frames can have one of their own. Flow HUD, Nameplates, "Bars".
@@ -95,14 +96,14 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 - **A zone at a time** (26.53.126, not checked in game yet): with "Finish each zone before leaving it" on, one zone is finished at a time, and what you started before new quests
   elsewhere. The Flow Router says how many quests are left there and what comes next, and a line in chat says how many you leave behind.
 - **Only this quest** (26.53.125, not checked in game yet): one click makes a quest your whole route, with what must be done first for it, and says where to go. Right-click it in Flow Quest Log
-  or on any of its steps, or use the button on Flow Quest Line, Flow Plan's search or the game's own quest text. "x back" under the Flow Tracker brings your route back as it was.
+  or on any of its steps, or use the button on Flow Quest Line, Flow Planner's search or the game's own quest text. "x back" under the Flow Tracker brings your route back as it was.
 - **Flow Copy says when it's copied** (26.53.120, not checked in game yet): "Selected. Press Ctrl+C.", then "Copied: 42 lines", or that the keyboard has left the
   text and how to get it back. Flow Self-Tests has "View to Copy" at the end of every run, and the results say which run they are.
 - **Filled crates count** (26.53.119, not checked in game yet): with enough sealed crates in your bags for "You're Hired!", the route says
   "hand in 2 sealed crates to Dokimi" and stops asking you to fill more.
 - **Find a quest by anything in it** (26.53.117, not checked in game yet): Flow Quest Log has a search box that looks through names, objectives, texts, items, people, mobs
-  and zones, your quests first, then every other one, with your filters set aside while you type. Flow Plan's box does the same. `/flow findquest <words>`.
-- **Flow Plan is your route, and you change it there** (26.53.121 to 26.53.132, not checked in game yet): it opens on the steps the Flow Router has, in the same order, gathered by place, each stop
+  and zones, your quests first, then every other one, with your filters set aside while you type. Flow Planner's box does the same. `/flow findquest <words>`.
+- **Flow Planner is your route, and you change it there** (26.53.121 to 26.53.132, not checked in game yet): it opens on the steps the Flow Router has, in the same order, gathered by place, each stop
   with why it comes there; then what you skipped, what waits, and the quests for later or to drop. Move, drag, skip or undo on the right, tick dungeons, zones and quests on the left: the arrow follows
   at once, with nothing to start. `/flow plan`.
 - **Flow Click Casting** (26.53.144, not checked in game yet): a tab on your spellbook opens the game's own Click Casting, with a small panel of Flow's beside it: "All your clicks cast your best ranks",
@@ -314,7 +315,7 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
   quests to hand in there. They go first, with a stop at a merchant while your bags are nearly full, and the flight comes
   straight after. Your own pick and an open flight map still stay first.
 - **Why it's here** (26.52.63, not checked in game yet): every step's card, and its tooltip with Ctrl, says why it's on your route and names
-  each choice of yours it matches (a dungeon run, your zones, your quest log, Flow Plan ...). A step outside your zones says so,
+  each choice of yours it matches (a dungeon run, your zones, your quest log, Flow Planner ...). A step outside your zones says so,
   and how to change it. Click or point at a step.
 - **Flow Buttons, a tab for each button** (26.52.57, not checked in game yet): its jobs with Flow's own marked, each job's options
   under it, what each press casts, its keys and when it shows, with a reset for that button; and *All buttons* for how many, where
@@ -862,10 +863,10 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   profession or a quest at your level needs it; the step says which. Hand-ins and errands elsewhere are done when they're on the way.
   Flow Quest Log says what's parked and why, and what nothing needs. Click its line for other zones or to turn it
   off; your own zones, runs and custom route are never changed. The Flow menu, Order or Zones; Auto in the Flow Router; `/flow auto`.
-- **Flow Plan**: your route as a few stops, a place each, in the route's own order, with why each comes there and what isn't on it. Move a stop or a step, skip it, bring it back, undo:
+- **Flow Planner**: your route as a few stops, a place each, in the route's own order, with why each comes there and what isn't on it. Move a stop or a step, skip it, bring it back, undo:
   the route follows at once. On the left are the route's own ticks: which quests, Auto, the dungeons at your level and your zones, each saying how much there is for you; or type a part of
   a name in Find. What has to come first stays first, and Flow's order is one press away. With a custom route on you see its lines and can take one out. `/flow plan`, the Flow menu,
-  Plan in the Flow Router, or the button in Flow Quest Log; `/flow plan why` tells it in chat (not checked in game yet).
+  "Build a custom route" in the Flow Router, or the button in Flow Quest Log; `/flow planner why` tells it in chat (not checked in game yet).
 - **Hearthstone suggestions**: Flow weighs every inn you can use by the travelling your hearthstone would save from it over
   the steps ahead of you, going by what you really have to get about: your flights, boats and teleports. An inn your own
   teleport gets you to is worth little; a town with a bank and a boat goes before a village about as good. When the best one
@@ -1220,7 +1221,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   its quest line to my custom route", which adds what's left of its line without making it next.
 - **Only this quest** (26.53.125, not checked in game yet): makes one quest your whole route, with the quests that must be done before it and what they need, and nothing else. It says at once
   where to go first. It's in the right-click menu of a Flow Quest Log row and of any quest step (Flow Router, Flow Tracker, arrow, map), a button on Flow Quest Line, a line under
-  a quest found in Flow Plan, a tab on the game's quest text and an entry in the game's own quest menu; Focus there does the same. Your custom route, zones, what you put first, your waypoint and Flow Plan wait
+  a quest found in Flow Planner, a tab on the game's quest text and an entry in the game's own quest menu; Focus there does the same. Your custom route, zones, what you put first, your waypoint and Flow Planner wait
   untouched: "x back" on the bar under the Flow Tracker, or handing the quest in, brings them back.
   When it can't go on right now, one step on top says what it waits for and what to do (26.53.130).
 - **Flow Quest Line**: a quest step in the Flow Router wears a badge: D for a dungeon's quest (a click

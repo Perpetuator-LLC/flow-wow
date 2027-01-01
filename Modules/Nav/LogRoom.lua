@@ -18,7 +18,7 @@
 --     freed later. So one on the way anyway stays where it is, and one across the world is no detour.
 --     The route keeps its promises: a step you picked, one held first, a costly one, or one you're on your way to stays first; and
 --     a group that went forward keeps its place more easily than it got it (LR.on).
--- With your custom route, Flow Plan, a party's route and the like (LL.Own) only the first part holds.
+-- With your custom route, Flow Planner, a party's route and the like (LL.Own) only the first part holds.
 -------------------------------------------------------------------------------
 
 local _, ns = ...

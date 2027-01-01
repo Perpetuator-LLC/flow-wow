@@ -1,6 +1,6 @@
 -------------------------------------------------------------------------------
 -- Flow - Nav/PlanFind.lua
--- Flow Plan's search box (26.52.52): a dungeon or a zone by a part of its name, or a quest by anything in it, to tick.
+-- Flow Planner's search box (26.52.52): a dungeon or a zone by a part of its name, or a quest by anything in it, to tick.
 --
 -- "Allow the user to state their intent clearly and easily." The lists show what Flow can see: dungeons at your level,
 -- zones with something of yours. What you type finds the rest: every dungeon, every zone with quests you haven't done,

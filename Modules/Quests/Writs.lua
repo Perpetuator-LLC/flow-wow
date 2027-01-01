@@ -13,7 +13,7 @@
 --     and where its customer is, what it pays. What's off the route holds nothing: no crossing, no hand-in, and buys nothing.
 --   * One that can be done now (you have what it asks for, can make it, or it's cheap to buy) and whose customer stands
 --     beside a step you go to anyway (WR.NEAR) is a step.
---   * You put it on your route yourself ("Add to my custom route", "Only this quest", Flow Plan): all of it is planned. The
+--   * You put it on your route yourself ("Add to my custom route", "Only this quest", Flow Planner): all of it is planned. The
 --     writs you have first; for the rest the cheapest at the auction house, the writ and what it asks for and the trip to
 --     its customer added up (WR.Pick), at WR.CHEAP each at most; then each customer, and the hand-in once all are done.
 --     A writ's own quest put on it stands as it is, whatever it costs: you asked for that very one.

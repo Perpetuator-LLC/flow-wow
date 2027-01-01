@@ -1,4 +1,4 @@
--- Self-tests for rows you drag (UI/DragRows.lua) and Flow Plan's search (Nav/PlanFind.lua, 26.52.52). Same harness as Modules/Tests.lua.
+-- Self-tests for rows you drag (UI/DragRows.lua) and Flow Planner's search (Nav/PlanFind.lua, 26.52.52). Same harness as Modules/Tests.lua.
 
 local _, ns = ...
 
@@ -51,7 +51,7 @@ end)
 
 -- (26.53.146: the numbers are nobody's, and whether the quest is done is the test's own. It was quest 900, a real one: the test
 -- failed for whoever had done it.)
-ns:Register("test", "click: Flow Plan: the search box finds, a tick adds, and the list comes back", function(t)
+ns:Register("test", "click: Flow Planner: the search box finds, a tick adds, and the list comes back", function(t)
     local shown = V._Frame() and V._Frame():IsShown()
     local QUEST, ZONE, done = 900001, 990001, false
     PL._with(PL._case.route(), function()

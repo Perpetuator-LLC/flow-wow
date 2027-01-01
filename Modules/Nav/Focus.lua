@@ -453,7 +453,7 @@ function F.Custom()
     return m == "custom" or m == "selected"
 end
 -- (26.52.3: in professions mode, ProfFocus.lua, it waits: its lines are kept and back when you stop.)
--- (26.52.51: and while a route mode is on, RouteMode.lua: Flow Plan.)
+-- (26.52.51: and while a route mode is on, RouteMode.lua: Flow Planner.)
 -- (26.53.214: one that's "only" something, with your own waiting behind it, is a custom route like any: OnlyQuest.lua.)
 function F.Active()
     if #lines() == 0 or not F.Custom() or ns.profFocus and ns.profFocus.On() then return false end

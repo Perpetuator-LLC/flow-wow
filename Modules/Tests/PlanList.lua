@@ -1,4 +1,4 @@
--- Self-tests for Flow Plan's list of your route (Nav/PlanList.lua, 26.53.121). Same harness as Modules/Tests.lua.
+-- Self-tests for Flow Planner's list of your route (Nav/PlanList.lua, 26.53.121). Same harness as Modules/Tests.lua.
 
 local _, ns = ...
 
@@ -158,7 +158,7 @@ function PL._with(steps, fn)
     if not ok then error(err, 0) end
 end
 
-ns:Register("test", "click: Flow Plan opens on the route you have, and opening and closing it changes nothing", function(t)
+ns:Register("test", "click: Flow Planner opens on the route you have, and opening and closing it changes nothing", function(t)
     local shown = V._Frame() and V._Frame():IsShown()
     local asked = 0
     local ok, err = pcall(PL._with, route(), function()
@@ -192,7 +192,7 @@ ns:Register("test", "click: Flow Plan opens on the route you have, and opening a
     if shown then V.Show() end
 end)
 
-ns:Register("test", "click: Flow Plan: Bring back takes the skip off a step", function(t)
+ns:Register("test", "click: Flow Planner: Bring back takes the skip off a step", function(t)
     local shown = V._Frame() and V._Frame():IsShown()
     local back
     local ok, err = pcall(PL._with, route(), function()

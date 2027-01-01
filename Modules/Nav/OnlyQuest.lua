@@ -23,7 +23,7 @@
 -- Inside, it's a route mode (RouteMode.lua, `custom`: it is your custom route, not something in its place).
 --
 -- One entry, one wording, everywhere a quest is shown: OQ.Item. Other files: the steps' menus (StepMenu.lua), Flow Quest
--- Log's rows (QuestReview.lua), Flow Quest Line's button, Flow Plan's found quests (PlanView.lua V.Found), and the
+-- Log's rows (QuestReview.lua), Flow Quest Line's button, Flow Planner's found quests (PlanView.lua V.Found), and the
 -- game's own quest list (GameFocus.lua). Ctrl on anything that adds: Nav.lua N.CustomAdd -> OQ.Only.
 --
 -- ns.db.nav.only = { at, lines, sorter (your custom route and order as they were), first (the step that led before), pick
@@ -484,7 +484,7 @@ function OQ.Toggle(id, title, after)
     if OQ.Is(id) then return OQ.Stop("back") end
     return OQ.Start(id, title, after)
 end
--- Your custom route as it is now, to have it again after it was changed or ended by hand (Flow Plan's undo) -> fn(), or nil: it's off
+-- Your custom route as it is now, to have it again after it was changed or ended by hand (Flow Planner's undo) -> fn(), or nil: it's off
 function OQ.Keep()
     local s = S()
     if not s then return nil end
@@ -609,7 +609,7 @@ local function endsIt(tbl, fn)
     end
 end
 for _, e in ipairs({ { ns.focusMode, "Start" }, { ns.profFocus, "Start" } }) do endsIt(e[1], e[2]) end
--- A quest you want by name is one to pick up and keep, wherever it is and however hard (Flow Plan's own question, asked
+-- A quest you want by name is one to pick up and keep, wherever it is and however hard (Flow Planner's own question, asked
 -- by the quest data, the log's room and the lean log).
 local wanted = ns.flowPlan.Wants
 function ns.flowPlan.Wants(id) return OQ.Wants(id) or wanted(id) end

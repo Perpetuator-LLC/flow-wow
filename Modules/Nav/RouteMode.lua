@@ -54,7 +54,7 @@
 -- (without yourTicks).
 --
 -- One leads at a time, the last you asked for: ticking Auto stops professions mode and puts the custom route aside;
--- starting either of those puts Auto aside until they end. (Until 26.53.132 Flow Plan was a mode too: now it's the route itself.)
+-- starting either of those puts Auto aside until they end. (Until 26.53.132 Flow Planner was a mode too: now it's the route itself.)
 -------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -112,7 +112,7 @@ function RM.AskZoned(what, ...) return ask(RM.Zoned(), what, ...) end
 -- there in its own colour, and choosing an order ends it and goes there.
 -------------------------------------------------------------------------------
 -- What leads: a route mode or professions mode -> { key, words ("Professions mode: Cooking"), hex, stop, menu(), tip(), row }, or nil.
--- The one answer for every place that names the order (the Flow Router, the Flow menu, Flow Plan).
+-- The one answer for every place that names the order (the Flow Router, the Flow menu, Flow Planner).
 function RM.Lead()
     local def, key = RM.On()
     if def and def.custom then return nil end

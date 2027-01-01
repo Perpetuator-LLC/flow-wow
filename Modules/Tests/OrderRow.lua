@@ -39,7 +39,7 @@ end
 local function orders()
     local out = {}
     for _, it in ipairs(ns.menu.OrderItems()) do
-        for _, words in ipairs({ "Professions mode: Cooking", "Shortest path", "Custom route" }) do
+        for _, words in ipairs({ "Professions mode: Cooking", "Shortest path", "custom route" }) do
             if it.radio and not it.minor and tostring(it.text):find(words, 1, true) then out[words] = out[words] or it end
         end
         if it.focusMode then out.Auto = out.Auto or it end
@@ -51,7 +51,7 @@ ns:Register("test", "route order: what leads the route is named in one way every
     led({ "Cooking" }, function(RM, PF)
         local lead = RM.Lead()
         t:ok(lead and lead.words == "Professions mode: Cooking" and lead.hex == ns.theme.profPointer.hex, "professions mode, in its colour")
-        t:eq(ns.planList.OrderWords(), "Professions mode: Cooking", "Flow Plan's line")
+        t:eq(ns.planList.OrderWords(), "Professions mode: Cooking", "Flow Planner's line")
         t:ok(PF.BarText(2):find("^Professions mode: Cooking") ~= nil, "the Flow Tracker's bar")
         t:eq(PF.Tip()[1], "Professions mode: Cooking", "its tooltip")
         PF.Start("all")
@@ -75,7 +75,7 @@ ns:Register("test", "click: route order: in the Flow menu the mode is ticked, an
         local o = orders()
         t:ok(o["Professions mode: Cooking"] and o["Professions mode: Cooking"].checked, "the mode is the one ticked")
         t:ok(o["Shortest path"] and not o["Shortest path"].checked and o.Auto and not o.Auto.checked, "no order is")
-        t:ok(o["Custom route"] and o["Custom route"].disabled and not o["Custom route"].checked, "no custom route waits: greyed")
+        t:ok(o["custom route"] and tostring(o["custom route"].text):find("Build a custom route", 1, true) and not o["custom route"].checked, "no custom route waits: one can be built")
         t:ok(tostring(o["Shortest path"].tip):find("Professions mode: Cooking ends", 1, true) ~= nil, "pointing at one says what a click does")
         t:runs("a click on Shortest path", o["Shortest path"].func)
         t:ok(not PF.On() and ns.xpValue:Mode() == "distance", "the mode is off and the route goes by it")
@@ -98,7 +98,7 @@ ns:Register("test", "click: route order: the Flow Router's three are unlit while
             for mode, b in pairs(by) do t:ok(not b:GetChecked(), mode .. ": not lit") end
             t:ok(f.lead:IsShown() and tostring(f.lead:GetText()):find("Professions mode: Cooking", 1, true) ~= nil, "the mode's name stands there")
             t:ok(not tostring(f.title:GetText()):find("Professions mode", 1, true) or f.title:GetText() == PF.EmptyText(), "once, not again in the line under it")
-            t:ok(not by.custom:IsEnabled(), "no custom route waits: greyed out as always")
+            t:ok((by.custom:GetText() or ""):find("Build a custom route", 1, true) ~= nil, "no custom route waits: one can be built")
         end
         with(M, "Redraw", function() end, function()
             t:runs("a click on Shortest", by.distance:GetScript("OnClick"), by.distance)
@@ -107,7 +107,11 @@ ns:Register("test", "click: route order: the Flow Router's three are unlit while
             PF.Start({ "Cooking" })
             ns.db.nav.sorter, ns.db.nav.focus = "custom", { { key = "test:step", title = "A test" } }
             t:ok(RM.CustomWaits(), "one waits")
-            t:runs("a click on Custom route", by.custom:GetScript("OnClick"), by.custom)
+            M._updateList()
+            if f:IsShown() then t:ok((by.custom:GetText() or ""):find("Back to custom route", 1, true) ~= nil, "and the button says so") end
+            local opened = 0
+            with(ns.planView, "Show", function() opened = opened + 1 end, function() t:runs("a click on it", by.custom:GetScript("OnClick"), by.custom) end)
+            t:eq(opened, 1, "Flow Planner opens on it")
             t:ok(not PF.On() and ns.xpValue:Mode() == "custom" and #ns.db.nav.focus == 1, "the mode is off and your lines lead")
         end)
     end)

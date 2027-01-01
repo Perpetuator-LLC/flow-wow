@@ -1,9 +1,9 @@
 -------------------------------------------------------------------------------
 -- Flow - Quests/QuestFind.lua
--- Finding a quest by anything in it (26.53.117): the one search behind Flow Quest Log's box and Flow Plan's.
+-- Finding a quest by anything in it (26.53.117): the one search behind Flow Quest Log's box and Flow Planner's.
 --
 -- "I can just type way, and it'll find the waylaid crates delivered. So it's searching through the names of the quest,
--- the text of the quest, the items, the deliverables, the people." Flow Plan's box looked at names only: "way" found
+-- the text of the quest, the items, the deliverables, the people." Flow Planner's box looked at names only: "way" found
 -- nothing, "hire" did.
 --
 -- What is looked through, and how a match is said (QF.KINDS, best first):

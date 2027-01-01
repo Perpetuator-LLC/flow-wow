@@ -1,6 +1,6 @@
 -------------------------------------------------------------------------------
 -- Flow - Nav/PlanList.lua
--- Your route as Flow Plan lists it (26.53.121): the Flow Router's steps, in its order, gathered by place.
+-- Your route as Flow Planner lists it (26.53.121): the Flow Router's steps, in its order, gathered by place.
 --
 -- "What I would expect it to do is to show me all of the stuff that I already have in my route ... it should be the same
 -- route I already have ... why do I have a different route? Like, which one's optimal?" There is one route: the plan
@@ -357,7 +357,7 @@ function PL.Look(after)
         if me then res.secs, res.by = PL.Way(me, spots, FP.KeptCost(), N.RUN_SPEED, pause) end
         return res
     end, PL.SLICE_MS)
-    local timed = ns.perf.Wrap("Flow Plan: your route's list", function() return step() end)
+    local timed = ns.perf.Wrap("Flow Planner: your route's list", function() return step() end)
     running = true
     local function go()
         local ok, fin, res = pcall(timed)

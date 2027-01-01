@@ -1906,7 +1906,7 @@ ns:Register("test", "turn-ins: quests you've done have a place to hand them in",
     t:ok(turnins == 0 or placed > 0, string.format("turn-ins on the map: %d of %d", placed, turnins))
 end)
 
-ns:Register("test", "router: Custom route button greyed out on Shortest", function(t)
+ns:Register("test", "router: one button for your own route: Build a custom route, and Edit once you're on one", function(t)
     local f = _G.FlowMapRoute
     local rb
     for _, b in ipairs(f and f.sorts or {}) do if b.mode == "custom" then rb = b end end
@@ -1918,7 +1918,8 @@ ns:Register("test", "router: Custom route button greyed out on Shortest", functi
             db.sorter = mode
             ns.mapOverlay._updateList()
             if f:IsShown() then
-                t:eq(rb:IsEnabled() and true or false, mode == "custom", mode .. ": Custom route " .. (mode == "custom" and "on" or "greyed out"))
+                t:ok(rb:IsEnabled() and rb:IsShown(), mode .. ": it can always be clicked")
+                t:ok((rb:GetText() or ""):find(mode == "custom" and "Edit custom route" or "Build a custom route", 1, true) ~= nil, mode .. ": " .. tostring(rb:GetText()))
                 t:eq(rb:GetChecked() and true or false, mode == "custom", mode .. ": ticked only when on")
             end
         end
@@ -5064,7 +5065,7 @@ ns:Register("test", "click: Flow Quest Log's header menus stay open, tick the Sh
     if b and b:IsShown() then
         local ok = pcall(b:GetScript("OnEnter"), b)
         t:ok(ok and (f.details:GetText() or ""):find(tostring(b.row.title), 1, true) ~= nil, "pointing at a row fills the details panel")
-        t:eq(b:GetScript("OnLeave"), nil, "and no tooltip to hide")
+        t:runs("and leaving it", b:GetScript("OnLeave"), b)
     end
     -- The Zones tab (the quest data isn't gone through here: Flow's own scan is stood in for).
     local ZQ = ns.zoneQuests
@@ -10634,13 +10635,14 @@ ns:Register("test", "route menu: Go to the nearest..., and the three orders: Aut
         if it.title and text:find("your waypoint", 1, true) then old = i end
         if it.focusMode then auto = auto or i end
         if text:find("Shortest path", 1, true) then shortest = shortest or i end
-        if it.radio and text:find("Custom route", 1, true) then custom = custom or i end
+        if it.radio and it.plan then custom = custom or i end
         t:ok(not text:find("Most XP", 1, true), "no Most XP any more")
     end
     t:ok(nearest ~= nil, "its section is called \"Nearest...\"")
     t:eq(old, nil, "with no \"(your waypoint)\" after it")
     t:ok(auto and shortest and custom and auto < shortest and shortest < custom, "the three, in that order")
-    t:ok(items[custom].disabled and not items[custom].checked and tostring(items[custom].tip):find("Right-click", 1, true), "none of your own: greyed, and its tooltip says how one starts")
+    t:ok(items[custom].plan and not items[custom].disabled and not items[custom].checked and tostring(items[custom].tip):find("Nothing changes until you do", 1, true),
+        "none of your own: it opens Flow Planner, and says that changes nothing")
     -- Folded, the section's row reads the same.
     local row
     for _, it in ipairs(ns.menu.Fold(items)) do
@@ -12124,7 +12126,6 @@ ns:Register("test", "map: pointing at a step in a list shows it alone, between i
     t:ok(#s == 1 and s[1] == 1, "the first step: itself")
     s = M.SoloStops(4, 4)
     t:ok(#s == 1 and s[1] == 4, "the last step: itself")
-    t:ok(M.SOLO_FADE < 1, "the neighbours are muted")
     -- The tracker's hover and back, with the map as it is: nothing errors.
     local was = M._HoverKey()
     local key = ns.nav.plan and ns.nav.plan[1] and ns.nav.plan[1].goal.key or "none"

@@ -1,4 +1,4 @@
--- Self-tests for the left side of Flow Plan, the route's own ticks (Nav/FlowPlan.lua, 26.53.132), and for what became of the
+-- Self-tests for the left side of Flow Planner, the route's own ticks (Nav/FlowPlan.lua, 26.53.132), and for what became of the
 -- plans of before. Same harness as Modules/Tests.lua.
 
 local _, ns = ...
@@ -137,7 +137,7 @@ ns:Register("test", "flow plan: a quest added by name keeps its steps through ti
         t:ok(both.x == 1 and both.y and a.y == nil and FP.Both(nil, b) == b and FP.Both(a) == a, "two sets as one, neither changed")
     end)
     local r = ns.whyHere.Reasons({ quest = true, pickup = true, asked = true, zone = { name = "Hills", on = false } })
-    t:ok(r[1] and r[1].code == "asked" and r[1].how:find("Flow Plan", 1, true), "its card says you added it, and where to take it out")
+    t:ok(r[1] and r[1].code == "asked" and r[1].how:find("Flow Planner", 1, true), "its card says you added it, and where to take it out")
 end)
 
 ns:Register("test", "flow plan: a quest added by name leaves when it's handed in, and is listed until then", function(t)
@@ -222,12 +222,12 @@ ns:Register("test", "flow plan: a plan that was running becomes ticks and an ord
     end)
 end)
 
-ns:Register("test", "click: Flow Plan: every tick on the left answers, changes your route, and is seen", function(t)
+ns:Register("test", "click: Flow Planner: every tick on the left answers, changes your route, and is seen", function(t)
     local shown = V._Frame() and V._Frame():IsShown()
     mine({ plan = { quests = { [3] = "Third" }, old = { runs = {}, zones = { [990003] = "Far Test" }, quests = {} } } }, function(nav)
         with(N, "plan", {}, function() with(PL, "Look", function() end, function() with(ns.whereNext, "byUi", {}, function() with(V, "offset", { left = 0, right = 0 }, function()
             local f = V.Show()
-            t:eq(f.head.text:GetText(), "Flow Plan", "its title")
+            t:eq(f.head.text:GetText(), "Flow Planner", "its title")
             local function row(has) return rowWith("left", has) end
             local function click(has, what)
                 local b = row(has)
@@ -277,12 +277,12 @@ ns:Register("test", "click: Flow Plan: every tick on the left answers, changes y
     if shown then V.Show() end
 end)
 
-ns:Register("test", "click: Flow Plan opens from the Flow menu, the Flow Router, Flow Quest Log and /flow plan", function(t)
+ns:Register("test", "click: Flow Planner opens from the Flow menu, the Flow Router, Flow Quest Log and /flow plan", function(t)
     local n = 0
     with(V, "Show", function() n = n + 1 end, function()
-        local item
-        for _, it in ipairs(ns.menu:RouteItemsRaw()) do if it.plan then item = it end end
-        t:ok(item ~= nil, "a line in the Flow menu")
+        local item, lines = nil, 0
+        for _, it in ipairs(ns.menu:RouteItemsRaw()) do if it.plan then item, lines = it, lines + 1 end end
+        t:ok(item ~= nil and lines == 1 and tostring(item.text):find("custom route", 1, true), "one line in the Flow menu, among the three ways to go: " .. tostring(item and item.text))
         if item then item.func() end
         local QR = ns.questReview
         local was = QR._Frame() and QR._Frame():IsShown()
@@ -297,9 +297,10 @@ ns:Register("test", "click: Flow Plan opens from the Flow menu, the Flow Router,
     n = 0
     with(V, "Toggle", function() n = n + 1 end, function()
         ns.commands.plan("")
+        ns.commands.planner("")
         ns:Get("menuWindow", "plan").open()
     end)
-    t:eq(n, 2, "/flow plan and the menu's Windows open and close it")
+    t:eq(n, 3, "/flow plan, /flow planner and the menu's Windows open and close it")
     PL._with(PL._case.route(), function()
         local lines = FP.Lines()
         t:ok(#lines > 6 and table.concat(lines, "\n"):find("Test Hills", 1, true) and not table.concat(lines, "\n"):find("|c", 1, true), "/flow plan why has the stops, plain")

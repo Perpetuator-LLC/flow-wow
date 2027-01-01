@@ -1,4 +1,4 @@
--- Self-tests for changing the route in Flow Plan (Nav/PlanMoves.lua, 26.53.124). Same harness as Modules/Tests.lua.
+-- Self-tests for changing the route in Flow Planner (Nav/PlanMoves.lua, 26.53.124). Same harness as Modules/Tests.lua.
 
 local _, ns = ...
 
@@ -142,7 +142,7 @@ ns:Register("test", "plan moves: a party's shared route isn't yours to order", f
     end) end)
 end)
 
-ns:Register("test", "click: Flow Plan: arrows, a drag, Skip, Undo and Flow's order change your route and nothing else", function(t)
+ns:Register("test", "click: Flow Planner: arrows, a drag, Skip, Undo and Flow's order change your route and nothing else", function(t)
     local shown = V._Frame() and V._Frame():IsShown()
     local asked, hidden, zones, kinds = nil, nil, ns.db.nav.zonesOn, ns.db.nav.kinds
     local list, gave = {}, 0

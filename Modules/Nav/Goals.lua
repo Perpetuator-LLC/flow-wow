@@ -1958,7 +1958,7 @@ function ns.quests.PickupRules(just)
     function R.wants(q, ahead)
         if not (q.starter and q.starter.spawns) then return false, "Flow knows no giver to walk to" end
         if R.boonOf(q) and R.within(q) then return true end
-        if ns.flowPlan.Wants(q.id) then return true end   -- (26.52.52: added by name in Flow Plan)
+        if ns.flowPlan.Wants(q.id) then return true end   -- (26.52.52: added by name in Flow Planner)
         if ns.forNow.Due(q.id) then return true end       -- (dropped for now, and it's time: ForNow.lua)
         if not (new or low) then return false, "\"New quests\" isn't ticked" end
         if not ((q.level or 0) >= R.floor or R.continues(q)) then return false, "low level for you" end

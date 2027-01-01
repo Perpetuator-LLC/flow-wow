@@ -67,7 +67,7 @@ step for them. A level gained or a better zone never moves you. You can say "not
 where its XP goes down (`X.Share`, the same line as `PS.GREY` and `N.StepAtLevel`).
 
 **What a quest is needed for.** `QP.Of` (Quests/Purpose.lua) walks forward through what can only be taken after it: a quest for your
-class, a run you ticked, an XP bonus, a profession you have, or a quest at your level at most three further on. Flow Plan's "Level as
+class, a run you ticked, an XP bonus, a profession you have, or a quest at your level at most three further on. Flow Planner's "Level as
 fast as I can", Flow Quest Log and "Why it's here" ask the same function.
 
 **Leaving.** While there's a quest step you can do in the area you're in, every step elsewhere waits, crossings too (`FK.Split`). Only
@@ -81,9 +81,9 @@ hand-ins anywhere were full steps of the route. With Auto off all of that is as 
 **Errands** (vendor, bank, repair, crafting) and hand-ins elsewhere are the planner's optional steps: worth 800 and 1,300 yards out of
 the way. Errands that need each other are weighed as one. Urgent ones stay as they are. Auto adds no gathering.
 
-## Beside Flow Plan, professions mode and your custom route
+## Beside Flow Planner, professions mode and your custom route
 
-One leads at a time, the last you asked for. Ticking Auto stops professions mode and puts the custom route aside. (Flow Plan is the route itself since 26.53.132.)
+One leads at a time, the last you asked for. Ticking Auto stops professions mode and puts the custom route aside. (Flow Planner is the route itself since 26.53.132.)
 Starting professions mode, or adding to your custom route, puts Auto aside; it goes on when that ends. The line under the
 Flow Tracker says which leads and what waits. Nothing of yours is written by Auto: zones, runs, ticks and custom route count
 again when it's off. (A zone ticked meanwhile is Auto's; until 26.53.216 it changed yours too, which would have left you with every zone you'd gone through.)

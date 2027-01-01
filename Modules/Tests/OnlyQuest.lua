@@ -402,7 +402,7 @@ end)
 local function find(items, words)
     for _, it in ipairs(items) do if it.text == words then return it end end
 end
-ns:Register("test", "click: Only this quest from a step's menu, Flow Quest Line, Flow Plan and the game's quest window", function(t)
+ns:Register("test", "click: Only this quest from a step's menu, Flow Quest Line, Flow Planner and the game's quest window", function(t)
     world(t, function(st)
         st.steps = steps()
         local it = find(ns.stepMenu.Items(st.steps[2]), OQ.WORDS)
@@ -430,12 +430,12 @@ ns:Register("test", "click: Only this quest from a step's menu, Flow Quest Line,
             t:ok(opened and opened[3].text == OQ.WORDS and opened[4].customAdd, "a part has the menu of any quest")
         end)
         if was then QL:Show(was) else QL:Hide() end
-        -- Flow Plan's found quests.
+        -- Flow Planner's found quests.
         local V, line = ns.planView, nil
         local found = { runs = {}, zones = {}, more = {}, quests = { { id = 90501, name = "Crates for the Bay", words = "in your log" } } }
         for _, l in ipairs(V.Found(found)) do if l.only == 90501 then line = l end end
         t:ok(line ~= nil and line.link and line.text:find(OQ.WORDS, 1, true) ~= nil, "a line of its own under the quest")
-        with(V, "Paint", function() end, function() t:runs("Flow Plan's click", line.set) end)
+        with(V, "Paint", function() end, function() t:runs("Flow Planner's click", line.set) end)
         t:ok(OQ.Is(90501), "on")
         for i = 1, V.ONLY_MOST do found.quests[i + 1] = { id = 90777, name = "Elsewhere", words = "" } end
         line = nil

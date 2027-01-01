@@ -1249,7 +1249,7 @@ function N:Collect(gathered, rest)
         if okF and type(cut) == "table" then list = cut
         elseif not okF then ns:Log("nav", "custom route: " .. tostring(cut)) end
     end
-    -- (26.53.132) Nor does a mode or a custom route take off a quest you added by name in Flow Plan.
+    -- (26.53.132) Nor does a mode or a custom route take off a quest you added by name in Flow Planner.
     if not profsOnly then list = ns.flowPlan.Keep(list, whole) end
     list = PK.Keep(list, whole, ns.startedQuest.Asked(whole))   -- (26.53.200: nor a quest that has begun)
     -- (26.52.101) What you put first stays on whatever route you're on: a mode's, a dungeon run's, your own.
@@ -6294,7 +6294,7 @@ function N:Options(sel, rests)
     -- Any urgent step (goal.urgentYards: full bags, broken gear) comes first once you're within its reach,
     -- the nearest of them: "It's suggesting that my bags are full so that I go sell one item ... and that I
     -- use my Hearthstone to get there." Further off it's planned where it fits. A step you picked still wins.
-    -- (26.53.124: before an order you made in Flow Plan too, which can be the whole route: PlanMoves.lua.)
+    -- (26.53.124: before an order you made in Flow Planner too, which can be the whole route: PlanMoves.lua.)
     local ordered = picks and queue[1].own and picks.top == queue[1] and by ~= ns.startedQuest.BY
     if (not first and not picks) or ordered then
         local p = self:PlayerPos()

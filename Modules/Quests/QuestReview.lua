@@ -1048,7 +1048,12 @@ local function rowEnter(self)
     if not r then return end
     QR.ShowDetails(QR.DetailLines(r))
     if ns.questPlaces and WorldMapFrame and WorldMapFrame:IsShown() then pcall(ns.questPlaces.Show, r.id) end
+    -- (26.53.256) And its step on your route, as the Flow Router's row shows it; gone when the mouse leaves.
+    QR.hover:Enter(self)
+    if ns.mapOverlay.QuestSteps(r.id)[1] then QR.lit = true; ns.mapOverlay.PointAtQuest(r.id) else QR.OffMap() end
 end
+function QR.OffMap() if QR.lit then QR.lit = nil; ns.mapOverlay.HoverClear() end end
+QR.hover = ns.hoverList.New("Flow Quest Log", function() QR.OffMap() end)
 
 -- A row clicked: Flow Quest Line on its quest. (QuestText.lua: with this window open, the quest beside the list instead.)
 function QR.RowClick(row)
@@ -1121,7 +1126,10 @@ local function build()
     local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
     close:SetPoint("TOPRIGHT", 2, 2)
     close:SetScript("OnClick", function() f:Hide() end)   -- (our own: the game's handler can't close an add-on window in a fight)
-    f:HookScript("OnHide", function() if ns.questPlaces then pcall(ns.questPlaces.Clear) end end)
+    f:HookScript("OnHide", function()
+        QR.OffMap()
+        if ns.questPlaces then pcall(ns.questPlaces.Clear) end
+    end)
     -- The two views, a tab each.
     f.tabs = {}
     for i, e in ipairs(VIEWS) do
@@ -1249,6 +1257,7 @@ local function build()
             else QR.RowClick(self.row) end
         end)
         b:SetScript("OnEnter", rowEnter)
+        b:SetScript("OnLeave", function(self) QR.hover:Leave(self) end)
         b:Hide()
         f.rows[i] = b
     end
@@ -1269,8 +1278,8 @@ local function build()
     f.all:SetSize(140, 22)
     f.all:SetText("Show every quest")
     f.all:SetScript("OnClick", function() QR.only, QR.onlyWords = nil, nil; QR.Refresh() end)
-    -- (26.52.49) Flow Plan: these quests as a few stops, in order (PlanView.lua).
-    f.plan = ns.theme.PanelButton(f, "Flow Plan", 90, 22)
+    -- (26.52.49) Flow Planner: your route as a few stops, to change as you like (PlanView.lua).
+    f.plan = ns.theme.PanelButton(f, "Flow Planner", 100, 22)
     f.plan:SetPoint("BOTTOMLEFT", 10, 10)
     -- Drop for now: what can wait (ForNowWindow.lua).
     f.wait = ns.theme.PanelButton(f, "Drop for now", 130, 22)
@@ -1280,7 +1289,7 @@ local function build()
     f.wait:SetScript("OnLeave", function() QR.ShowDetails(QR.DETAILS_HINT) end)
     f.all:SetPoint("LEFT", f.wait, "RIGHT", 6, 0)
     f.plan:SetScript("OnClick", function() ns.planView.Show() end)
-    f.plan:SetScript("OnEnter", function() QR.ShowDetails({ "|cffffffffFlow Plan|r", ns.planView.TIP }) end)
+    f.plan:SetScript("OnEnter", function() QR.ShowDetails({ "|cffffffffFlow Planner|r", ns.planView.TIP }) end)
     f.plan:SetScript("OnLeave", function() QR.ShowDetails(QR.DETAILS_HINT) end)
     f.more = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     f.more:SetPoint("BOTTOMRIGHT", -12, 16)

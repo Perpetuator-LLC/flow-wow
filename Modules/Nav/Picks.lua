@@ -20,7 +20,7 @@
 -- The list: N.selection = { first = the step that leads now (nil: a whole quest line or dungeon run does), tour, queue },
 -- queue = { entry, ... }, the last clicked first and the earlier ones after it in their order. An entry is
 --   { key = a step's key, title }, { quest = a quest of the line, title } or { dungeon = a run's key, title, ran },
--- (ran: adding it turned the run on, so undoing it turns it off; own: part of an order you made in Flow Plan, PlanMoves.lua). The rest of the route is planned from where they
+-- (ran: adding it turned the run on, so undoing it turns it off; own: part of an order you made in Flow Planner, PlanMoves.lua). The rest of the route is planned from where they
 -- leave you (Planner.lua OPT.lead). An entry goes when its step is done or gone; one that waits (locked, across the
 -- sea) stays, and the next one leads meanwhile. The last gone: your usual order again, said once.
 -------------------------------------------------------------------------------
@@ -135,7 +135,7 @@ function PK.Put(entry)
     local N, now = ns.nav, #PK.List()
     before()
     local tour = entry.key and entry.key:find("^pickup:") and N:PickupKeys() or nil
-    PK.Set(PK.With(PK.List(), entry, now > PK.MOST and now + 1 or PK.MOST), tour)   -- (an order made in Flow Plan can be longer: it stays whole)
+    PK.Set(PK.With(PK.List(), entry, now > PK.MOST and now + 1 or PK.MOST), tour)   -- (an order made in Flow Planner can be longer: it stays whole)
 end
 function PK.Titles()
     local out = {}
@@ -207,7 +207,7 @@ local function changed(why)
     N.RequestCollect(why)
     ns.focus.UpdateBar()
 end
--- (26.53.124) The whole list at once, in the order given and as long as it is: Flow Plan (PlanMoves.lua). None: Flow's order.
+-- (26.53.124) The whole list at once, in the order given and as long as it is: Flow Planner (PlanMoves.lua). None: Flow's order.
 function PK.Arrange(list, why)
     if not list[1] then return PK.Undo(why) end
     before()

@@ -1,6 +1,6 @@
 -------------------------------------------------------------------------------
 -- Flow - Nav/FlowPlan.lua
--- What you tick on the left of Flow Plan (26.53.132): the route's own choices, so a tick changes your route at once.
+-- What you tick on the left of Flow Planner (26.53.132): the route's own choices, so a tick changes your route at once.
 --
 -- "It should be the same route I already have." Until 26.53.124 the window kept ticks of its own, made stops of them, and
 -- none of it counted until "Start this plan". Now a dungeon ticked here is the run ticked in the Flow Router
@@ -80,7 +80,7 @@ function FP.Tidy()
     for id in pairs(quests or NONE) do if over(id) then quests[id] = nil end end
 end
 ns:On("PLAYER_ENTERING_WORLD", function(isLogin, isReload)
-    if isLogin or isReload then ns.startUp.Queue("Flow Plan: quests you've handed in", "rest", FP.Tidy, 10) end
+    if isLogin or isReload then ns.startUp.Queue("Flow Planner: quests you've handed in", "rest", FP.Tidy, 10) end
 end)
 
 -------------------------------------------------------------------------------
@@ -240,7 +240,7 @@ function FP.CarryOver(st, nav)
         end
         ns.picks.Set(list[1] and list or nil)
     end
-    ns:Print("Flow Plan is your route itself now, with nothing to start or stop. The plan you were on goes on: its dungeons, zones and quests are ticked on your route, in the plan's order. /flow plan shows it, and Flow's order there drops that order.")
+    ns:Print("Flow Planner is your route itself now, with nothing to start or stop. The plan you were on goes on: its dungeons, zones and quests are ticked on your route, in the plan's order. /flow plan shows it, and Flow's order there drops that order.")
     return how
 end
 ns:OnLoad(function(saved)

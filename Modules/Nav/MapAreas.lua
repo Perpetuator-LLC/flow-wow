@@ -54,7 +54,7 @@ end
 
 -- Pure: whose areas are drawn, how solid, in what order (the last is on top).
 -- o: plan; on: the switch; clean: the clean trail; pointed: the key of the step pointed at; soloAt: its place in the plan
---   when it's shown alone; none: a map with no areas (your waypoint alone, a continent's marks);
+--   when it's shown alone; also: { [key] = true }, the steps shown with it (a stop of Flow Planner: M.PointAtSteps); none: a map with no areas (your waypoint alone, a continent's marks);
 --   visible(i): within the steps the map shows; follows(s): done where you stand; members(goal): the steps on its row
 --   (several quests' mobs in one area: Areas.lua), or nil.
 -- -> { { i, level (MapOverlay's AREA_LEVELS), all (every place, not only the one the route goes to), spots } }
@@ -70,6 +70,7 @@ function MA.Plan(o)
     local at
     for i, s in ipairs(plan) do if o.pointed ~= nil and s.goal.key == o.pointed then at = i end end
     local lit, next_ = row(at and plan[at].goal), row(plan[1] and plan[1].goal)
+    for key in pairs(at and o.also or {}) do lit[key] = true end
     local function add(i)
         local s, key = plan[i], plan[i].goal.key
         if o.follows and o.follows(s) then return end

@@ -349,7 +349,7 @@ ns:Register("test", "click: auto: one of the three orders in the Flow menu, and 
         local function rows()
             local out, lit = {}, {}
             for _, it in ipairs(ns.menu.OrderItems()) do
-                local key = it.focusMode and "auto" or it.radio and not it.minor and (plain(it.text) == "Shortest path" and "distance" or plain(it.text) == "Custom route" and "custom")
+                local key = it.focusMode and "auto" or it.plan and "custom" or it.radio and not it.minor and plain(it.text) == "Shortest path" and "distance"
                 if key then out[key] = it; if it.checked then lit[#lit + 1] = key end end
             end
             return out, table.concat(lit, " ")
@@ -388,7 +388,8 @@ ns:Register("test", "click: auto: one of the three orders in the Flow menu, and 
         FM.Changed("a test")
         o, lit = rows()
         t:ok(lit == "auto" and not o.custom.disabled, "Auto leads, and the custom route waits: it can be chosen")
-        o.custom.func()
+        t:eq(plain(o.custom.text), "Back to custom route", "and says so")
+        with(ns.planView, "Show", function() end, function() o.custom.func() end)
         t:ok(s.on == nil and ns.xpValue:Mode() == "custom" and #nav.focus == 1, "chosen: it leads")
         nav.sorter, nav.focus = "distance", {}
         RM.Choose("auto")

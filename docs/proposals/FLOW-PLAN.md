@@ -1,9 +1,9 @@
-# Flow Plan: the route you have, and where you change it
+# Flow Planner: the route you have, and where you change it
 
 Rewritten 2026-12-31. "I click plan. What I would expect it to do is to show me all of the stuff that I already have in my
 route. And then I can just adjust it ... it should be the same route I already have ... why do I have a different route? Like,
 which one's optimal?" Until now the window worked out stops of its own from its ticks, in another order than the Flow Router's,
-and none of it counted until "Start this plan". Two answers to one question. Now there is one route, and Flow Plan is the
+and none of it counted until "Start this plan". Two answers to one question. Now there is one route, and Flow Planner is the
 window where you see all of it and change it. (What it was, and why it was built so, is under "Until 26.53.120" below.)
 
 ## What you see on opening
@@ -46,7 +46,7 @@ becomes the same ticks on your route and an own order of the steps it had left; 
 Four routes from saves, each order costed the same way (`FP.Cost`: running, flights, boats and zeppelins, travel spells), in
 yards of running (420 yd a minute). "Shortest found" is a search over the same steps, with what must come first kept.
 
-| Route | The route's order | Flow Plan's stops | Shortest found | The planner now, no zone rule | ... your zones first |
+| Route | The route's order | Flow Planner's stops | Shortest found | The planner now, no zone rule | ... your zones first |
 |---|---|---|---|---|---|
 | Level 43 druid, 31 December, 13 steps | 26,941 | 27,610 | 26,259 | 26,990 | 28,461 |
 | The same, if a zone weren't split by the crossing | - | 22,961 | 22,127 | 22,430 | 23,812 |
@@ -190,7 +190,7 @@ in the first seconds after a login.
 - **Auto accept** by the route takes only quests that are steps, so "only for this plan" holds by itself.
   "Accept everything" and quests you take by hand are untouched.
 
-The core asks a new registry kind, `routeMode`, and never names Flow Plan (but for its section in the Flow menu).
+The core asks a new registry kind, `routeMode`, and never names Flow Planner (but for its section in the Flow menu).
 
 As built (26.52.51):
 

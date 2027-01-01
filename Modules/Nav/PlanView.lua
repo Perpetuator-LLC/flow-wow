@@ -1,6 +1,6 @@
 -------------------------------------------------------------------------------
 -- Flow - Nav/PlanView.lua
--- Flow Plan's window (26.52.49): on the left what you want to do, on the right your route, stop by stop (26.53.121, PlanList.lua).
+-- Flow Planner's window (26.52.49): on the left what you want to do, on the right your route, stop by stop (26.53.121, PlanList.lua).
 --
 -- "Allow the user to state their intent clearly and easily": ticks, not sentences (nothing in the game can understand
 -- those), each saying how much it covers. A tick is the route's own (FlowPlan.lua, 26.53.132), so the right side shows what it does.
@@ -12,6 +12,7 @@ local _, ns = ...
 local FP, PL, PM = ns.flowPlan, ns.planList, ns.planMoves
 local V = {}
 ns.planView = V
+local frame
 
 V.WIDTH, V.LEFT_W = 790, 286
 V.ROWS, V.ROW_H = 22, 18
@@ -135,7 +136,6 @@ end
 -------------------------------------------------------------------------------
 -- The window
 -------------------------------------------------------------------------------
-local frame
 function V._Frame() return frame end   -- (tests)
 
 function V.ShowDetails(lines)
@@ -162,10 +162,69 @@ local function makeRow(parent, side)
     b.text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     b.text:SetJustifyH("LEFT"); b.text:SetWordWrap(false)
     b:SetScript("OnClick", function(self, button) V.Click(self.line, button, self) end)
-    b:SetScript("OnEnter", function(self) V.Point(self.line) end)
-    b:SetScript("OnLeave", function() V.ShowDetails() end)
+    b.lit = ns.mapOverlay.RowLight(b)
+    b:SetScript("OnEnter", function(self)
+        V.hover:Enter(self)
+        V.Point(self.line)
+        V.OnMap(self.line)
+    end)
+    b:SetScript("OnLeave", function(self)
+        V.ShowDetails()
+        V.hover:Leave(self)
+    end)
     return b
 end
+
+-- (26.53.256) What a line is about, shown on the world map and the minimap as the Flow Router shows a row's step (MapOverlay.lua
+-- M.PointAt): a stop's steps together, one step alone, a quest's steps or its places. "It's not showing anything on the map when the
+-- map's open ... if we showed the actual steps and areas on the map as the user hovered over them."
+-- Pure: -> the steps, or nil and a quest; nothing: the line is about no place.
+function V.Places(line)
+    if not line then return nil end
+    if line.step then return { line.step.goal } end
+    if line.skipped or line.waits then return { line.skipped or line.waits } end
+    if line.stop then
+        local out = {}
+        for i, s in ipairs(line.stop.steps) do out[i] = s.goal end
+        return out
+    end
+    if line.rest then return nil, line.rest.id end
+    return nil, line.quest or line.only
+end
+local shownSig   -- what's shown for the line under the mouse
+function V.OnMap(line)
+    local M = ns.mapOverlay
+    local goals, quest = V.Places(line)
+    local sig = quest and "quest:" .. quest or nil
+    if goals then
+        local keys = {}
+        for i, g in ipairs(goals) do keys[i] = tostring(g.key) end
+        sig = table.concat(keys, " ")
+    end
+    if sig == shownSig then return end
+    if shownSig then V.OffMap() end
+    shownSig = sig
+    if goals then M.PointAtSteps(goals) elseif quest then M.PointAtQuest(quest) end
+end
+function V.OffMap()
+    if not shownSig then return end
+    if shownSig:find("^quest:") then ns.questPlaces.Clear() end
+    shownSig = nil
+    ns.mapOverlay.HoverClear()
+end
+V.hover = ns.hoverList.New("Flow Planner", V.OffMap)
+-- The step pointed at on the map: its row, and its stop's.
+function V.LightPin(key)
+    if not (frame and frame:IsShown()) then return end
+    for _, b in ipairs(frame.lists.right.rows) do
+        local line, on = b.line, false
+        if key and line and not line.why and b:IsShown() then
+            for _, g in ipairs(V.Places(line) or {}) do if g.key == key then on = true end end
+        end
+        b.lit:SetShown(on)
+    end
+end
+ns.mapOverlay.onPin[#ns.mapOverlay.onPin + 1] = V.LightPin
 
 -- What pointing at a line says, at the window's foot.
 function V.Point(line)
@@ -218,7 +277,7 @@ local function build()
     f:EnableMouse(true)
     f.bg = f:CreateTexture(nil, "BACKGROUND"); f.bg:SetAllPoints()
     ns.theme:PaintGround(f.bg, 0.95)
-    f.head = ns.theme:TitleBar(f, "Flow Plan", "Interface\\Icons\\INV_Misc_Map_01")
+    f.head = ns.theme:TitleBar(f, "Flow Planner", "Interface\\Icons\\INV_Misc_Map_01")
     local p = FP.State().point
     if p then f:ClearAllPoints(); f:SetPoint(p[1], UIParent, p[2], p[3], p[4]) end
     ns:MakeMovable(f, ns.PointIn(FP.State, "point"), true)
@@ -332,6 +391,8 @@ local function build()
     f:Hide()   -- (before what closing it does: that isn't for a window just made)
     f:HookScript("OnHide", function()
         V.note, V.typed = nil, nil
+        V.hover.row, V.hover.waiting = nil, nil
+        V.OffMap()
         ns.ui.Put(f.find, "")
         ns.planFind.Forget()
         PM.Forget()
@@ -422,6 +483,10 @@ function V.Paint(side)
         for i = 1, V.ROWS do paintRow(l.rows[i], list[i + V.offset[name]]) end
         l.more:SetText(#list > V.ROWS and string.format("%d-%d of %d: scroll for more", V.offset[name] + 1, math.min(#list, V.offset[name] + V.ROWS), #list) or "")
     end
+    -- (Another line under the mouse now: scrolled, or the route changed.)
+    local at = V.hover.row
+    if at then V.OnMap(at:IsShown() and at.line or nil) end
+    V.LightPin(ns.mapOverlay.pinKey)
     local plan = PL.Plan()
     local _, n = PL.Stops(plan, PL.PlaceOf)
     f.rightTitle:SetText("Your route: " .. plural(n, "stop", "stops") .. ", " .. plural(#plan, "step", "steps"))
@@ -454,10 +519,22 @@ end
 -------------------------------------------------------------------------------
 -- Opening it
 -------------------------------------------------------------------------------
-V.TIP = "Flow Plan: your route as a few stops in order, each with why it comes there, and what isn't on it. Change it there: tick, move, skip."
--- The Flow menu's section (Menu.lua).
-function V.MenuItems()
-    return { { text = "Flow Plan: your route, stop by stop...", tip = V.TIP, plan = true, func = function() V.Show() end } }
+V.TIP = "Flow Planner: your route as a few stops in order, each with why it comes there, and what isn't on it. Change it there: tick, move, skip."
+-- (26.53.256) The one way in, by the three ways to go: the button in the Flow Router and the row in the Flow menu. Opening it changes
+-- nothing. -> { text, tip, func, on }
+-- "It should be very clear and just say Build a custom route. When the user clicks it, it just starts with their current route."
+function V.Entry()
+    local RM = ns.routeMode
+    if RM.Order() == "custom" then
+        return { text = "Edit custom route", on = true, tip = ns.focus.StateText() .. ". Click: change it in Flow Planner.", func = V.Show }
+    end
+    local lead = RM.Lead()
+    if lead and RM.CustomWaits() then
+        return { text = "Back to custom route", tip = lead.words .. " ends, and the route you made leads again. Flow Planner opens on it.",
+            func = function() RM.Choose("custom"); V.Show() end }
+    end
+    return { text = "Build a custom route", func = V.Show, tip = "Opens Flow Planner on the route you're on: move, skip, take out or add what you like. Nothing changes until you do. "
+        .. "\"Do this first\" and \"Only this quest\" in any step's or quest's right-click menu make one too." }
 end
 ns.commands = ns.commands or {}
 V.GONE = { start = true, go = true, pause = true, stop = true, skip = true, done = true }   -- (until 26.53.132)
@@ -465,14 +542,15 @@ ns.commands.plan = function(arg)
     arg = (arg or ""):lower()
     if arg == "why" then for _, l in ipairs(FP.Lines()) do print(l) end return end
     if V.GONE[arg] then
-        ns:Print("Flow Plan is your route itself: there's nothing to start, pause or stop any more. Tick, move and skip there, and the route follows.")
+        ns:Print("Flow Planner is your route itself: there's nothing to start, pause or stop any more. Tick, move and skip there, and the route follows.")
         V.Show()
         return
     end
     V.Toggle()
 end
-ns:Register("help", "plan", { order = 8, title = "Flow Plan", lines = {
-    "/flow plan - your route, stop by stop, with why each comes there and what isn't on it; tick, move and skip there (the Flow menu, the Flow Router and Flow Quest Log open it too)",
-    "/flow plan why - the same in chat: each stop and why it comes there, and what isn't on the route",
+ns.commands.planner = ns.commands.plan
+ns:Register("help", "plan", { order = 8, title = "Flow Planner", lines = {
+    "/flow planner (or /flow plan) - build a custom route: it opens on the route you're on, stop by stop; move, skip, tick and add there (\"Build a custom route\" in the Flow Router and the Flow menu, and Flow Quest Log's button open it too)",
+    "/flow planner why - the same in chat: each stop and why it comes there, and what isn't on the route",
 } })
-ns:Register("menuWindow", "plan", { label = "Plan", title = "Flow Plan", order = 33, tip = V.TIP, open = function() V.Toggle() end })
+ns:Register("menuWindow", "plan", { label = "Planner", title = "Flow Planner", order = 33, tip = V.TIP, open = function() V.Toggle() end })

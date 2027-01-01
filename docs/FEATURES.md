@@ -119,6 +119,7 @@ list to walk through.
 
 ## The route and the arrow
 
+- **26.53.256** Flow Plan is Flow Planner, opened by one button, "Build a custom route" ("Edit custom route" once you're on one); point at a row in it, in Flow Quest Log or in Flow Quest Line and the map shows the steps and their areas, and a step pointed at on the map lights its row (not checked in game yet). *The third of the three in the Flow Router; the Flow menu, Order; `/flow planner`*
 - **26.53.240** A route that one filter of yours emptied says which, in one line (not checked in game yet). *Just happens; click the line in the Flow Tracker to tick them again*
 - **26.53.236** A dungeon run takes you to its quests before its entrance, whatever is ticked, in every mode and right after a login; what to fetch is named with where, and the run's numbers are right (not checked in game yet). *Just happens; hover the dungeon in the Flow menu, Ctrl for all*
 - **26.53.228** Auto, Shortest and Custom route: three ways to go, one on at a time, each with its colour. Auto (Focus until now) has a tick at the top of the Zones list too, "Auto: Flow manages your zones": none of yours is ticked while it's on, and they're back as they were when it's off. Most XP is part of it (not checked in game yet). *The Flow Router, the row under "Route"; the Flow menu, Order and Zones; `/flow auto on|off|skip`*
@@ -784,7 +785,7 @@ Every Flow window, with the quickest way to open it.
 | Flow Quest Log | its tab on the world map; `/flow questlog` | 0.35.790 |
 | Flow Quest Text | a quest, or Text on its row, in Flow Quest Log; a step card's "Open in Flow Quest Log" | 26.52.26 |
 | Flow Drop for Now | Drop for now in Flow Quest Log; `/flow fornow` | 26.53.150 |
-| Flow Plan | `/flow plan`; the Flow menu; Plan in Flow Router; the button in Flow Quest Log | 26.52.49 |
+| Flow Planner (Flow Plan until 26.53.256) | `/flow planner`; "Build a custom route" in the Flow Router and the Flow menu; the button in Flow Quest Log | 26.52.49 |
 | Flow Quest Line | a 2/10 badge in Flow Router; `/flow questline <quest number>` | 0.35.786 |
 | Flow Dungeon Quests (part of Flow Dungeon Map) | `/flow dungeonwindow` | 0.35.850 |
 | Flow Dungeon Map | its tab on the world map; `/flow dungeonmap`; its key | 0.35.481 |

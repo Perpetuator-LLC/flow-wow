@@ -626,7 +626,7 @@ end
 
 -- (26.53.134) A click on a quest in Flow Quest Log shows all of it in one place, here: its steps, its quest line, its text. It
 -- opened Flow Quest Line too, a window more for the same quest. That one follows only while it's up already; asked for with no
--- log open (Flow Plan's rows), it's the one that opens.
+-- log open (Flow Planner's rows), it's the one that opens.
 local click = QR.RowClick
 function QR.RowClick(row, ...)
     local log, QL = QR._Frame(), ns.questLine._Frame()

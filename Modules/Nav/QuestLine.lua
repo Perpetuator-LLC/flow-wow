@@ -301,8 +301,24 @@ local function rowTip(self)
     GameTooltip:Show()
 end
 
+-- (26.53.256) A quest of the line pointed at: its step or its places on the map, as from any other list.
+function QL.OnMap(row)
+    if not (row and row.id) then QL.OffMap() return end
+    QL.OffMap()
+    QL.lit = row.id
+    ns.mapOverlay.PointAtQuest(row.id)
+end
+function QL.OffMap()
+    if not QL.lit then return end
+    QL.lit = nil
+    ns.questPlaces.Clear()
+    ns.mapOverlay.HoverClear()
+end
+QL.hover = ns.hoverList.New("Flow Quest Line", QL.OffMap)
+
 local function build()
     local f = CreateFrame("Frame", "FlowQuestLine", UIParent)
+    f:SetScript("OnHide", QL.OffMap)
     f:SetSize(380, 96 + QL.ROWS * QL.ROW_H)
     f:SetFrameStrata("DIALOG")
     f:SetPoint("CENTER", UIParent, "CENTER", 0, 80)
@@ -348,13 +364,20 @@ local function build()
         b.text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         b.text:SetPoint("LEFT", b.icon, "RIGHT", 5, 0); b.text:SetPoint("RIGHT", b.lv, "LEFT", -6, 0)
         b.text:SetJustifyH("LEFT"); b.text:SetWordWrap(false)
-        b:SetScript("OnEnter", rowTip)
+        b:SetScript("OnEnter", function(self)
+            rowTip(self)
+            QL.hover:Enter(self)
+            QL.OnMap(self.row)
+        end)
         b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
         b:SetScript("OnClick", function(self, button)
             if not self.row then return end
             if button == "RightButton" then QL.RowMenu(self.row, self) else QL.Pick(self.row.n) end
         end)
-        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        b:SetScript("OnLeave", function(self)
+            GameTooltip:Hide()
+            QL.hover:Leave(self)
+        end)
         b:Hide()
         f.rows[i] = b
     end

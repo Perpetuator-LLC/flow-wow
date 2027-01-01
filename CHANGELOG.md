@@ -1,5 +1,14 @@
 # Changelog
 
+## 26.53.256
+
+Not checked in game yet:
+
+- **Flow Plan is called Flow Planner now, and there's one button for it: "Build a custom route".** It stands beside Auto and Shortest in the Flow Router, in place of the "Custom route" that was greyed out until you had one and of "Plan" above it. Once you're on a custom route it says "Edit custom route". It opens on the route you're on, and opening it changes nothing. The Flow menu has the same one line, under Order, and `/flow planner` and `/flow plan` both open it.
+- **Point at a row in Flow Planner and the map shows it:** a stop's steps with their areas, one step alone, or a quest's places when it isn't on your route. With the map closed the minimap shows where it is. Move away, scroll or close the window and the map is as it was.
+- Flow Quest Log and Flow Quest Line do the same for the quest you point at. Flow Quest Log's own marks (where you take it, its objectives, where you hand it in) stay as they did.
+- Point at a step on the map and its row lights up in the Flow Router and in Flow Planner.
+
 ## 26.53.255
 
 Not checked in game yet:

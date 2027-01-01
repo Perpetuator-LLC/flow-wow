@@ -302,6 +302,7 @@ function M.NewPin(c)
         p:SetScript("OnEnter", function(self)
             hoverKey = self.stop.goal.key
             hoverSolo = false
+            M.PinPointed(hoverKey)
             ns.nav:ClickCursor(true)
             stepTip(self)
             -- Highlight in place (redrawing would move the point under the mouse).
@@ -314,6 +315,7 @@ function M.NewPin(c)
         p:SetScript("OnLeave", function(self)
             ns.nav:ClickCursor(false)
             hoverKey = nil
+            M.PinPointed(nil)
             pcall(M.Brighten, nil)
             GameTooltip:Hide()
             if trailOn() then
@@ -1232,7 +1234,6 @@ end
 -- all the other things and routes and show just that one objective; leave
 -- the previous and the next, without their area, a little muted, so I see
 -- the flow to it", 0.35.204).
-M.SOLO_FADE = 0.5
 -- Pure: where in the plan the step you point at is (nil: not on the route).
 function M.SoloAt(plan, key)
     if not key then return nil end
@@ -1249,10 +1250,17 @@ function M.SoloStops(n, at)
     if at and at >= 1 and at <= (n or 0) then return { at } end
     return {}
 end
+-- (26.53.256) also: { [key] = true }, more steps shown with it: a stop of Flow Planner is several (M.PointAtSteps).
+function M.SoloAlso(plan, at, also)
+    local out = M.SoloStops(#(plan or {}), at)
+    if not (out[1] and also) then return out end
+    for i, s in ipairs(plan) do if i ~= at and s.goal and also[s.goal.key] then out[#out + 1] = i end end
+    return out
+end
 local function drawSolo(c, mapID, plan, at, T)
     local labels = ns.nav:PlanLabels(plan)
     local pts = {}
-    for _, j in ipairs(M.SoloStops(#plan, at)) do
+    for _, j in ipairs(M.SoloAlso(plan, at, M.also)) do
         local s = plan[j]
         if not M.FollowsYou(s) then
             local x, y = toMap(ns.nav.LeadSpot(s), mapID)   -- (0.35.984: where the arrow goes, Nav.lua)
@@ -1266,10 +1274,9 @@ local function drawSolo(c, mapID, plan, at, T)
         if e.j == at then
             pin(c, e.x, e.y, icon .. labels[e.j], T.hover, e.s, true)
             pins[nPins].order = e.j   -- (its own number, so the trail in and out stays red)
-        else
-            pin(c, e.x, e.y, icon .. labels[e.j], T.route, e.s)
+        else   -- (another step of the same stop)
+            pin(c, e.x, e.y, icon .. labels[e.j], T.hover, e.s)
             pins[nPins].order = e.j
-            pins[nPins]:SetAlpha(M.SOLO_FADE)
         end
     end
 end
@@ -1306,6 +1313,7 @@ end
 --   -> { wp, way, prof, tabs (nil: not there), drawer (where it opens), ways (its first row), foot (where its panel ends; nil:
 --        nothing under the heading), rows } as offsets from the Router's top
 M.LEAD_H = 16
+M.CUSTOM_X = 146   -- where "Build a custom route" starts, after Auto and Shortest
 M.TITLE_TOP, M.TITLE_GAP = 84, 5   -- the title's own offset, and the room under one line of it
 M.WAY_HEAD = 18                    -- the heading of "On your way", a bar you click
 M.WAY_IN = 3                       -- inside its panel, over and under what's in it
@@ -2534,12 +2542,7 @@ local function buildList(rest)
     for _, cb in ipairs({ f.modeQuests, f.modeOptimal, pc, rc }) do cb:Hide(); cb.label:Hide(); cb.retired = true end
     local dd = CreateFrame("Button", nil, f)
     dd:SetHeight(22)
-    dd:SetPoint("TOPLEFT", 8, -30); dd:SetPoint("TOPRIGHT", -62, -30)
-    -- (26.52.49) Beside it: Flow Plan, what you want to do as a few stops (PlanView.lua).
-    f.planBtn = ns.theme.PanelButton(f, "Plan", 50, 22)
-    f.planBtn:SetPoint("TOPRIGHT", -8, -30)
-    f.planBtn:SetScript("OnClick", function() ns.planView.Toggle() end)
-    ns.TipOnHover(f.planBtn, function() return { "Flow Plan", ns.planView.TIP } end)
+    dd:SetPoint("TOPLEFT", 8, -30); dd:SetPoint("TOPRIGHT", -8, -30)
     dd.bg = dd:CreateTexture(nil, "BACKGROUND"); dd.bg:SetAllPoints()
     dd.bg:SetColorTexture(1, 1, 1, 0.06)
     dd.hl = dd:CreateTexture(nil, "HIGHLIGHT"); dd.hl:SetAllPoints()
@@ -2582,11 +2585,12 @@ local function buildList(rest)
     -- Custom route (orange) is on from the moment you change the route yourself
     -- (a ^ in the list below) until nothing of yours is left in it; Auto or
     -- Shortest undoes it at once.
+    -- (26.53.256) The third is a button with words: "Build a custom route" opens Flow Planner on the route you have, "Edit custom route"
+    -- once you're on one. It's the one way in (there was a radio that did nothing until you had one, and "Plan" over it).
     f.sorts = {}
     local SORTS = {
         { "auto", ns.focusMode.NAME, 6, ns.focusMode.TIP },
         { "distance", "Shortest", 68, "Shortest path: the nearest steps first, in the zones you ticked. Quests 3 or more levels above you wait. Change the order yourself and it's a Custom route." },
-        { "custom", "Custom route", 154, "On when you've changed the route yourself. Right-click a quest or a step anywhere: \"Do this first\" puts it at the top and everything else stays after it (so does a click on its ^ below); \"Only this quest\" makes it your whole route. When it's done, or you press x back under the Flow Tracker, you're back where you were. Greyed out while you're on one of the other two." },
     }
     for _, sdef in ipairs(SORTS) do
         local rb = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
@@ -2607,6 +2611,20 @@ local function buildList(rest)
         rb:SetScript("OnLeave", function() GameTooltip:Hide() end)
         f.sorts[#f.sorts + 1] = rb
     end
+    local cb = ns.theme.PanelButton(f, "", 130, 20)
+    cb:SetPoint("TOPLEFT", M.CUSTOM_X, -58); cb:SetPoint("TOPRIGHT", -8, -58)
+    cb.mode, cb.label = "custom", cb:GetFontString()
+    cb.lit = cb:CreateTexture(nil, "OVERLAY")   -- (a line under it while you're on one, where the other two have their dot)
+    cb.lit:SetPoint("BOTTOMLEFT", 3, 0); cb.lit:SetPoint("BOTTOMRIGHT", -3, 0); cb.lit:SetHeight(2)
+    function cb:SetChecked(on)
+        local r = ns.theme:ModeColor("custom")
+        self.lit:SetColorTexture(r[1], r[2], r[3], 1)
+        self.lit:SetShown(on and true or false)
+    end
+    function cb:GetChecked() return self.lit:IsShown() end
+    cb:SetScript("OnClick", function() GameTooltip:Hide(); ns.planView.Entry().func(); M:Redraw() end)
+    ns.TipOnHover(cb, function() local e = ns.planView.Entry() return { e.text, e.tip } end)
+    f.sorts[#f.sorts + 1] = cb
 
     -- (26.53.195) What leads the route in place of the three, right under them: "Professions mode: Cooking". A click changes it.
     f.lead = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
@@ -2660,6 +2678,7 @@ local function buildList(rest)
         r.hl = r:CreateTexture(nil, "HIGHLIGHT")
         r.hl:SetAllPoints()
         r.hl:SetColorTexture(1, 1, 1, 0.1)
+        r.lit = M.RowLight(r)
         r.go = M.MakeHandle(r, ROW_H - 2, down)
         r.go:SetPoint("LEFT", 0, 0)
         -- The ^'s own words, again as Ctrl goes down and up (M.PaintUp).
@@ -3057,7 +3076,6 @@ local function updateList(rest)
     list.title:SetShown(not hidden)
     list.hint:SetShown(not hidden)
     list.routeDrop:SetShown(not hidden)
-    list.planBtn:SetShown(not hidden)
     list.routeDrop:Update()
     -- (Following a party's shared route: that's what leads, and the title says so.)
     local following = (ns.party and ns.party:Following()) or (ns.partyHelp and ns.partyHelp:Joined())
@@ -3066,13 +3084,10 @@ local function updateList(rest)
     for _, rb in ipairs(list.sorts) do
         local on = lit == rb.mode
         rb:SetChecked(on)
+        rb:SetShown(not hidden); rb.label:SetShown(not hidden)
         if rb.mode == "custom" then
-            -- Greyed out on Auto or Shortest: a Custom route starts by
-            -- adding a step (Add to my custom route, or its ^), not here. (Its tooltip says how.)
-            -- (While something else leads: a click goes back to the one that waits, when there is one.)
-            on = on or not following and ns.routeMode.CustomWaits()
-            rb:SetEnabled(on)
-            ns.ui.Say(rb.label, on and ns.theme:ModeText("custom", "Custom route") or "|cff777777Custom route|r")
+            local words = ns.theme:ModeText("custom", ns.planView.Entry().text)
+            if rb.said ~= words then rb.said = words; rb:SetText(words) end
         end
     end
     ns.ui.Say(list.lead, lead and ns.routeMode.LeadText(lead) .. "  |cff888888(click: change)|r" or "")
@@ -3303,7 +3318,7 @@ function M.FillRows(hand, now)
     local plan, first = ns.nav.plan, now
     local mine = ns.perf.Spread("world map: the Flow Router's rows", updateList, function(ok, err)
         filling = nil
-        if ok then M.rowsPlan = plan else M.NoteError("the Flow Router's list", err) end
+        if ok then M.rowsPlan = plan; if M.pinKey then M.onPin[1](M.pinKey) end else M.NoteError("the Flow Router's list", err) end
         local more = again or ok and ns.nav.plan ~= plan
         again = nil
         if more and M.MapOpen() then M.FillRows() end
@@ -3338,9 +3353,9 @@ end
 -- does. nil: none.
 -- goal: the step itself, for one that isn't in the route's order (M.OffPlan).
 function M.Hover(key, goal)
-    local off, none = offStop, M.none
+    local off, none, had = offStop, M.none, M.also
     M.LeaveProf()
-    if hoverKey == key and (key or not none) then
+    if hoverKey == key and (key or not none) and not had then
         if off and off.goal.key == key then offStop = off end   -- (the same row again: still shown)
         M.none = none
         return
@@ -3396,13 +3411,60 @@ function M.ZoneName(pt)
     local info = zone and C_Map and C_Map.GetMapInfo and C_Map.GetMapInfo(zone)
     return info and info.name or nil
 end
--- The same from a row of the Flow Router, on the minimap too.
-function M.PointAt(key, goal)
+-- The same from a row of the Flow Router, on the minimap too. (26.53.256: and from Flow Planner, Flow Quest Log and Flow Quest Line.)
+-- also: { [key] = true }, the other steps of the same stop
+function M.PointAt(key, goal, also)
     M.LeaveProf()
+    M.also = also
     hoverKey, hoverSolo, previewKey = key, true, nil   -- (a dot's preview, from this row or the last, goes)
     M.OffPlan(goal)
     if ns.minimapPin then ns.minimapPin:SetHover(ns.onYourWay.Placed(goal, (ns.nav:PlayerPos() or {}).map)) end
     M.Pointed()
+end
+-- Several steps at once: a stop of Flow Planner (26.53.256). The first with a place is the one the minimap shows.
+function M.PointAtSteps(goals)
+    local lead, also = nil, nil
+    for _, g in ipairs(goals) do
+        if not lead and not g.anywhere and g.points and g.points[1] then lead = g end
+    end
+    lead = lead or goals[1]
+    if not lead then M.HoverClear() return end
+    for _, g in ipairs(goals) do if g ~= lead then also = also or {}; also[g.key] = true end end
+    M.PointAt(lead.key, lead, also)
+end
+-- A quest's row in any list (26.53.256): its steps on your route; one that waits or is skipped: that; none at all: where the quest
+-- data has it (QuestPlaces.lua), while the map is open. -> how it was shown: "route", "step", "places"
+function M.QuestSteps(id)
+    local N, F, out = ns.nav, ns.focus, {}
+    for _, s in ipairs(N.plan or {}) do if F.QuestOf(s.goal.key) == id then out[#out + 1] = s.goal end end
+    if out[1] then return out, "route" end
+    for _, l in ipairs({ N.alongGoals or {}, N.blockedGoals or {}, N.hiddenGoals or {} }) do
+        for _, g in ipairs(l) do if F.QuestOf(g.key) == id and g.points and g.points[1] then return { g }, "step" end end
+    end
+    return out, "places"
+end
+function M.PointAtQuest(id)
+    local goals, how = M.QuestSteps(id)
+    if goals[1] then M.PointAtSteps(goals) return how end
+    M.HoverClear()
+    pcall(ns.questPlaces.Show, id)
+    return how
+end
+-- And back: the step pointed at on the map lights its row in every list that shows it. fn(key, or nil: none any more)
+M.onPin = {}
+function M.PinPointed(key)
+    M.pinKey = key
+    for _, fn in ipairs(M.onPin) do pcall(fn, key) end
+end
+M.onPin[1] = function(key)   -- (the Flow Router's own rows)
+    for _, r in ipairs(list and list.rows or {}) do if r.lit then r.lit:SetShown(key ~= nil and r.key == key) end end
+end
+-- A row's own light for it.
+function M.RowLight(row)
+    local t = row:CreateTexture(nil, "BACKGROUND", nil, 1)
+    t:SetAllPoints(); t:SetColorTexture(1, 1, 1, 0.14)
+    t:Hide()
+    return t
 end
 function M._HoverKey() return hoverKey end
 function M._PreviewKey() return previewKey end
@@ -3459,7 +3521,7 @@ end
 -- The line isn't pointed at any more (what a click holds stays until its time is up).
 local heldStop   -- what a click holds: back when the mouse leaves another kind's line
 function M.LeaveProf()
-    M.profHover, M.none = nil, nil
+    M.profHover, M.none, M.also = nil, nil, nil
     if heldStop and not (focusKey == heldStop.goal.key and GetTime() < focusUntil) then heldStop = nil end
     offStop = heldStop
 end
@@ -3535,6 +3597,7 @@ local function changed(st, c, mapID, pointed)
     d = setv(st, "pointed", pointed or false) or d
     d = setv(st, "preview", previewKey or false) or d
     d = setv(st, "none", M.none or false) or d
+    d = setv(st, "also", M.also or false) or d
     d = setv(st, "lines", ns.db.nav.mapLines ~= false) or d
     d = setv(st, "palette", T.palette or false) or d
     d = setv(st, "r", route[1]) or d
@@ -3884,6 +3947,7 @@ local function fullDraw(mapOnly)
         for _, e in ipairs(ns.mapAreas.Plan({ plan = plan, on = ns.mapAreas.On(), clean = trailOn(), pointed = pointed, soloAt = soloAt,
             none = wayOnly or overview or offAlone or none, follows = M.FollowsYou,
             visible = function(i) return ns.nav:StopVisible(i, false) end,
+            also = soloAt and M.also or nil,
             members = function(g) return ns.areas and ns.areas.MembersOf(plan, g) end })) do
             local s = plan[e.i]
             drawArea(c, mapID, s.goal, e.level, labels[e.i], ns.nav.LeadSpot(s), e.all)

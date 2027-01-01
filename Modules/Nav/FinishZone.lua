@@ -621,7 +621,7 @@ end
 -- Words
 -------------------------------------------------------------------------------
 local function count(n, one, many) return string.format("%d %s", n, n == 1 and one or many) end
--- Pure: "7 quests to go, 2 too hard for now" (Flow Plan says it too).
+-- Pure: "7 quests to go, 2 too hard for now" (Flow Planner says it too).
 function FZ.Go(now)
     return (now.n > 0 and count(now.n, "quest", "quests") .. " to go" or count(now.new, "new quest", "new quests") .. " left")
         .. (now.hard > 0 and (", " .. now.hard .. " too hard for now") or "")

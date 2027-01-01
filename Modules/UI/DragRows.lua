@@ -1,6 +1,6 @@
 -------------------------------------------------------------------------------
 -- Flow - UI/DragRows.lua
--- (26.52.52) Rows you drag to put in another order: Flow Plan's stops, the first to use it.
+-- (26.52.52) Rows you drag to put in another order: Flow Planner's stops, the first to use it.
 --
 --   ns.ui.DragRows(list, { rows = rows, item = fn(row) -> 3 or nil, name = fn(3) -> "Undercity",
 --                          onMove = fn(from, to), onScroll = fn(-1 or 1) })

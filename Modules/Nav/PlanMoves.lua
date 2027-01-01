@@ -1,6 +1,6 @@
 -------------------------------------------------------------------------------
 -- Flow - Nav/PlanMoves.lua
--- What you change in Flow Plan changes the route, at once (26.53.124): move, skip, bring back, undo.
+-- What you change in Flow Planner changes the route, at once (26.53.124): move, skip, bring back, undo.
 --
 -- "And then I can just adjust it, move things up, down, change the order, pick things, skip things, add things. But it
 -- should be the same route I already have."
@@ -124,7 +124,7 @@ function PM.Undo()
     if not e then return nil end
     PM.ahead = nil
     if e.back then e.back() end
-    if choice(e.picks) ~= choice(ns.picks.List()) then ns.picks.Arrange(e.picks, "undone in Flow Plan: " .. e.what) end
+    if choice(e.picks) ~= choice(ns.picks.List()) then ns.picks.Arrange(e.picks, "undone in Flow Planner: " .. e.what) end
     return e.what
 end
 
@@ -146,7 +146,7 @@ function PM.Move(blocks, from, to)
     local before, after = PM.Flat(blocks), PM.Flat(list)
     local what = wordsOf(blocks[from].name and { text = blocks[from].name } or blocks[from].steps[1].goal)
     note("moving " .. what)
-    ns.picks.Arrange(PM.Entries(before, after, ns.picks.List(), skipped), "Flow Plan: " .. what .. " moved")
+    ns.picks.Arrange(PM.Entries(before, after, ns.picks.List(), skipped), "Flow Planner: " .. what .. " moved")
     PM.ahead = { steps = after, version = ns.nav.planVersion, at = GetTime() }
     return at, why
 end
@@ -160,7 +160,7 @@ function PM.FlowsOrder()
     if not ns.picks.Any() then return end
     note("your own order")
     for _, e in ipairs(ns.picks.List()) do e.ran = nil end   -- (only the order goes: a dungeon run stays ticked)
-    ns.picks.Undo("Flow's order, in Flow Plan")
+    ns.picks.Undo("Flow's order, in Flow Planner")
 end
 
 -- how: "clear" (until you bring it back), "time", "level". goals: a stop's steps, or one.
@@ -180,7 +180,7 @@ function PM.Skip(goals, how, what)
     end
     if not next(now) then return end
     note("skipping " .. what, function() put(was, "a skip undone") end)
-    put(now, "skipped in Flow Plan")
+    put(now, "skipped in Flow Planner")
     if how == "time" then C_Timer.After(N.LATER_SECS + 1, function() N.planDirty = true; N.RequestCollect("a step skipped for a while is back") end) end
 end
 function PM.Back(goal)
