@@ -7788,13 +7788,14 @@ end
 -- the plain yards. "It's suggesting that I go into Stonetalon Mountains, and I don't even think there's a passage
 -- through those mountains ... if it follows the path back, it would know that going back to Splintertree
 -- Post, there's a repair person there." For Nearest... (Services.lua).
-function N.PathYards(a, b)
+-- rest (26.53.291): called on the way, for a search spread over frames; its trails changed meanwhile: nil, as when they don't join.
+function N.PathYards(a, b, rest)
     if not (a and b and a.wx and b.wx and a.cont and a.cont == b.cont and N.TrailsOn()) then return nil end
     local s, sd = nearestNode(a.cont, a.wx, a.wy, 60)
     local t, td = nearestNode(a.cont, b.wx, b.wy, 80)
     if not (s and t) then return nil end
     if s == t then return (sd or 0) + (td or 0), (sd or 0) + (td or 0) end
-    local nodes, length, _, cost = astar(a.cont, s, t)
+    local nodes, length, _, cost = astar(a.cont, s, t, rest)
     if not nodes then return nil end
     local off = (sd or 0) + (td or 0)
     return cost + off, length + off

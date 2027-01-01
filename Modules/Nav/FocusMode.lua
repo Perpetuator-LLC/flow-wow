@@ -677,7 +677,10 @@ function FM.Tick()
     if not FM.OnTaxi() then
         local lead = N.plan and N.plan[1] and N.plan[1].goal
         local was = FM.AreaZone()
-        FM.area = FK.Area(FM.area or (was and { zone = was }), me and N.ZoneOf(me.map), lead and N.GoalZone(lead), now, { settle = FM.SETTLE, out = FM.OUT })
+        local zone = me and N.ZoneOf(me.map)
+        ns.carried.Look()
+        FM.area = FK.Area(FM.area or (was and { zone = was }), zone, lead and N.GoalZone(lead), now,
+            { settle = FM.SETTLE, out = FM.OUT, carried = ns.carried.Here(zone) })
         s.area = FM.area.zone
         if FM.area.zone ~= was then N.RequestCollect("Auto: you're in " .. tostring(N.ZoneNameOf(FM.area.zone))) end
     end

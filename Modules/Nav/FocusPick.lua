@@ -247,9 +247,12 @@ end
 -- `out` seconds while that step is anywhere else.
 --   st = { zone, next, since } (nil at first), now; zone: where you are (nil: not known, or flying); lead: the zone of
 --   the route's next step -> the state to keep
+-- (26.53.291) o.carried: you brought yourself here, and not for the route (Carried.lua: your own hearthstone, a portal, a flight of your
+-- choice). That's no walking through: it's the area at once, unless the next step is in a third zone.
 function FK.Area(st, zone, lead, now, o)
     if not st or st.zone == nil then return { zone = zone } end
     if zone == nil or zone == st.zone then return { zone = st.zone } end
+    if o.carried and (lead == nil or lead == zone or lead == st.zone) then return { zone = zone } end
     local since = st.next == zone and st.since or now
     if now - since >= ((lead == nil or lead == zone) and o.settle or o.out) then return { zone = zone } end
     return { zone = st.zone, next = zone, since = since }

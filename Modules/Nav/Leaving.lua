@@ -145,6 +145,7 @@ function L.Look()
         L.ground = { zone = zone, cont = p.cont, wx = p.wx, wy = p.wy }
         if L.gone and L.gone.zone ~= zone then L.gone = nil end
     end
+    ns.carried.Look()
     ns.finishZone.Look(zone, onTaxi or ab ~= nil, GetTime())
 end
 -- Where a spell takes you: { zone, cont, wx, wy }, or nil when it isn't one that takes you anywhere (false: not known where).

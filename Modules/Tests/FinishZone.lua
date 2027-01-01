@@ -297,6 +297,19 @@ ns:Register("test", "finish zone: away on an errand, and back to it", function(t
     t:eq(ns.db.nav.finishing.errand, nil, "back in it, the errand is over")
     FZ.now, FZ.stood, ns.db.nav.finishing = nil, nil, {}
     t:eq(go(list[2]), HILLS, "gone for good and staying: the zone you're in")
+    -- (26.53.291) Your own hearthstone took you there, with a craft at hand next: no errand, and no minute to wait.
+    FZ.now, FZ.stood, ns.db.nav.finishing = nil, nil, {}
+    live({ me = { cont = 1, wx = 10, wy = 0, map = VALE } }, function() FZ.Look(VALE, false, 10) FZ.Hold(list, {}, {}, {}) end)
+    live({ me = there }, function()
+        ns.nav.plan = { { goal = { key = "craft:x", anywhere = true, points = {} }, point = {} } }
+        ns.carried.own = { zone = HILLS, since = time() }
+        FZ.Look(HILLS, false, GetTime())
+        t:eq(ns.db.nav.finishing.errand, nil, "no errand")
+        ns.nav.plan = nil
+        FZ.Hold(list, {}, {}, {})
+        t:eq(FZ.now.zone, HILLS, "the zone you brought yourself to, at once")
+        ns.carried.own = nil
+    end)
 end)
 
 ns:Register("test", "leaving a zone: how many quests you leave, once a departure", function(t)

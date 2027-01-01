@@ -15,6 +15,8 @@
 --     and says so ("its item is in your bank: Undercity is the nearest", BF.Hold), and the bank step comes when the route
 --     passes a bank (BF.Pass). Not when you picked it, were sent to the bank already, or nothing else is left to do here.
 --     A cut that keeps one of the two keeps both (BF.Bring).
+--   * The bank you were sent to stays the one you're sent to (26.53.291). First until now, it stays first by the rule every first
+--     step has (P.StaysFirst), at that bank, over a /reload too (BF.sent, BF.on); and a flight to it has it right after.
 --   * Skipped is skipped (BF.Stand): the step, Withdraw, the tidy list and Flow Quest Log all go by the one skip.
 --     The quest reads as finished and waiting, and its right-click menu there brings the step back (BF.MenuItem).
 --
@@ -26,7 +28,7 @@ local BF = {}
 ns.bankFetch = BF
 local P = ns.planner
 
-BF.MORE = 400        -- yards a later bank may cost over the cheapest, and what the bank you're sent to now is kept for
+BF.MORE = 400        -- yards a later bank may cost over the cheapest, and the least the bank you're sent to now is kept for
 BF.FIRST = 1000      -- a step asked to go first keeps its place unless the bank after it costs this many yards more
 BF.WAY = 1300        -- yards out of the way a bank may be before what needs it waits (as Auto has it for a hand-in, FM.HAND_YARDS)
 BF.STAY = 1.5        -- times that, for one that's on the route already: a step or two doesn't take it off
@@ -93,8 +95,9 @@ function BF.NeededAt(plan, key)
 end
 
 -- Pure: where it goes. plan: { { goal, point } } without it; me: where you stand; o = { far(a, b) -> yards, first (the step
--- asked to go first), picks ({ [key] = true }: your own), kept (it was the first step until now), rest,
--- lands(point) -> where a step there puts you down }
+-- asked to go first), picks ({ [key] = true }: your own), kept (it was the first step until now: true, or
+-- the bank it was at), stays(best, cost) -> bool: does it stay first for these yards (P.StaysFirst), rest, lands(point) -> where a step there
+-- puts you down }
 -- -> the place in the plan it goes before, the bank, the yards it costs there; or nil
 function BF.Place(plan, goal, me, o)
     local need = BF.NeededAt(plan, goal.key)
@@ -103,11 +106,31 @@ function BF.Place(plan, goal, me, o)
     local low = 1
     for i = 1, need - 1 do
         local g = plan[i].goal
+        -- (26.53.291) What takes you to the bank: the bank right after it, the one nearest to where you land. (The flight to Booty Bay
+        -- was first, and the bank there 23 steps later.)
+        if P.LeadsTo(g) == goal.key then
+            local a, b, near = from(plan[i].point), plan[i + 1].point, nil
+            for _, pt in ipairs(goal.points or NONE) do
+                if pt.wx and pt.cont == a.cont and (not near or yards(a, pt) < yards(a, near)) then near = pt end
+            end
+            if near then
+                local cost = o.far(a, near) + (b.cont == a.cont and o.far(near, b) - o.far(a, b) or 0)
+                return i + 1, near, max(0, cost)
+            end
+        end
         -- Never before a crossing that comes first, nor before a step of your own choice.
         if g.provider == "crossing" or (o.picks and o.picks[g.key]) then low = i + 1 end
     end
     local banks = BF.Banks(goal, plan[need].point)
     if #banks == 0 then return nil end
+    local sent = o.kept and low == 1 and type(o.kept) == "table" and o.kept or nil
+    local function isSent(pt) return sent ~= nil and pt.cont == sent.cont and yards(pt, sent) <= BF.TOWN end
+    if sent then   -- (the bank you were sent to stays in the running, however many are nearer to where its things are needed)
+        local there, mine = false, nil
+        for _, pt in ipairs(banks) do there = there or isSent(pt) end
+        for _, pt in ipairs(goal.points or NONE) do if pt.wx and isSent(pt) then mine = mine or pt end end
+        if mine and not there then banks[#banks + 1] = mine end
+    end
     local best, list = huge, {}
     local start = max(low, need - BF.GAPS)
     for i = (o.kept and low == 1 and start > 1) and start - 1 or start, need do
@@ -126,15 +149,22 @@ function BF.Place(plan, goal, me, o)
         end
         if o.rest then o.rest() end
     end
-    -- The bank you were sent to until now, while it's near enough the best; else the last place that is, and there the
-    -- bank nearest to the step.
+    -- First until now: it stays, at the bank you were sent to, while that costs little or by the rule every first step has.
+    if o.kept and low == 1 then
+        local one, same
+        for _, c in ipairs(list) do
+            if c.at == 1 then
+                if not one or c.cost < one.cost then one = c end
+                if isSent(c.bank) and (not same or c.cost < same.cost) then same = c end
+            end
+        end
+        one = same or one   -- (another bank is another step to be sent to: by the same margin)
+        if one and (one.cost <= best + BF.MORE or o.stays and o.stays(best, one.cost)) then return 1, one.bank, one.cost end
+    end
+    -- Else the last place that's near enough the best, and there the bank nearest to the step.
     local won
     for _, c in ipairs(list) do
-        if c.cost <= best + BF.MORE then
-            if o.kept and c.at == 1 then
-                if not (won and won.at == 1) or c.cost < won.cost then won = c end
-            elseif not (won and o.kept and won.at == 1) and (not won or c.at > won.at or (c.at == won.at and c.k < won.k)) then won = c end
-        end
+        if c.cost <= best + BF.MORE and (not won or c.at > won.at or (c.at == won.at and c.k < won.k)) then won = c end
     end
     if not won then return nil end
     return won.at, won.bank, won.cost
@@ -370,15 +400,39 @@ function BF.Ready(g, byKey)
     return #(g.deps or NONE) > 0
 end
 
+-- Pure: what became of the step that was first until now, when the keep-first rule had nothing to weigh. last: the rows of BF.last
+-- -> as P.keepWhy
+function BF.KeptWhy(key, out, last)
+    if out[1] and out[1].goal.key == key then return { key = key, code = "first" } end
+    local row
+    for _, r in ipairs(last) do if r.key == key then row = r end end
+    local text = "no bank is near enough on the way"
+    if row and row.at then text = string.format("it can't go before the steps in front of it: it comes as step %d", row.at)
+    elseif not (row and row.waits) and not BF.NeededAt(out, key) then text = "nothing on the route needs its things now" end
+    return { key = key, code = "bank", text = text }
+end
+
+-- Of these ({ [bank step] = ... }), the ones there's still a step for. Just after a load, all: the game says what's in your bank, and
+-- your quests, a little late, so what isn't there yet isn't done.
+function BF.Still(list, goals)
+    if BF.loadedAt and GetTime() - BF.loadedAt <= ns.loginPromise.WAIT then return list end
+    local out = {}
+    for _, g in ipairs(goals) do if g.toHand then out[g.key] = list[g.key] end end
+    return out
+end
+
 BF.last = {}      -- what the last plan did with each (the diagnostics)
 BF.on = {}        -- { [bank step] = true }: on the route, or what needs it is
-BF.sent = {}      -- { [bank step] = true }: it has led the route: you were sent there, and that holds until it's done
+BF.sent = {}      -- { [bank step] = the bank's spot }: it has led the route: you were sent there, and that holds until it's done
 BF.waiting = {}   -- { [step] = true }: waits for its things (FinishZone.lua: it's nothing you can do in its zone)
 local plan = P.Plan
 function P.Plan(self, me, goals, opts)
     local mine, rest = nil, nil
     if me and me.wx and goals then mine, rest = BF.Take(goals, opts) end
-    if not mine then return plan(self, me, goals, opts) end
+    if not mine then
+        if opts and opts.main and me and me.wx and goals then BF.sent, BF.on = BF.Still(BF.sent, goals), BF.Still(BF.on, goals) end
+        return plan(self, me, goals, opts)
+    end
     local o, kept = {}, nil
     for k, v in pairs(opts or NONE) do o[k] = v end
     local function way(a, b) return P._Far(a, b, o) end
@@ -400,7 +454,10 @@ function P.Plan(self, me, goals, opts)
         if o.keepElse and off[o.keepElse] then o.keepElse = nil end
     end
     for _, g in ipairs(mine) do
-        if o.keep == g.key then kept, o.keep, o.keepCostly = g.key, nil, nil end
+        if o.keep == g.key then
+            -- (Its margin and the settling of what would take its place are asked here, P.StaysFirst, not in the plan made without it.)
+            kept, o.keep, o.keepCostly, o.challenger = g.key, nil, nil, nil
+        end
         if o.keepElse == g.key then o.keepElse = nil end
     end
     -- (No pcall round it: a plan made over frames stands still in there, PlanJob.lua.)
@@ -413,7 +470,11 @@ function P.Plan(self, me, goals, opts)
     local last = {}
     local ask = { far = way, first = o.first, picks = o.picks, rest = o.due and function() P.Rest(o) end or nil }
     for _, g in ipairs(mine) do
-        ask.kept = kept == g.key
+        ask.kept, ask.stays = false, nil
+        if kept == g.key then
+            ask.kept = type(BF.sent[g.key]) == "table" and BF.sent[g.key] or true
+            ask.stays = function(best, cost) return P.StaysFirst(opts, out, g, best, cost) end
+        end
         local h = hold and hold[g.key]
         local at, bank, cost = (h and BF.Pass or BF.Place)(out, g, me, ask)
         -- No bank for it after all, and what needs it is on this side: off, like the rest.
@@ -446,8 +507,8 @@ function P.Plan(self, me, goals, opts)
         if opts.keep == lost then P.keepWhy = { key = lost, code = "waits", text = text } end
     end
     if kept and P.keepWhy == nil then
-        local first = out[1] and out[1].goal.key == kept
-        P.keepWhy = { key = kept, code = first and "first" or "bank", text = not first and "another bank on the way is nearer to where its things are needed" or nil }
+        P.keepWhy = BF.KeptWhy(kept, out, last)
+        if opts.challenger then pcall(opts.challenger, nil) end   -- (nothing was weighed: the settling starts again)
     end
     if opts and opts.main then
         BF.last, BF.on, BF.waiting = last, {}, {}
@@ -456,8 +517,9 @@ function P.Plan(self, me, goals, opts)
         local to = lead and (P.LeadsTo(lead) or lead.key)
         for _, r in ipairs(last) do
             BF.on[r.key] = (r.at or not r.waits) and true or nil
-            sent[r.key] = (BF.sent[r.key] or to == r.key) and true or nil
+            sent[r.key] = to == r.key and r.bank and { cont = r.bank.cont, wx = r.bank.wx, wy = r.bank.wy } or BF.sent[r.key]
         end
+        for key, spot in pairs(BF.Still(BF.sent, goals)) do sent[key] = sent[key] or spot end
         BF.sent = sent
     end
     return out
@@ -544,4 +606,16 @@ function BF.Lines()
     if #out > 0 then table.insert(out, 1, "  quest things to take out of the bank:") end
     return out
 end
-ns:Register("testAside", "quest things in the bank", { of = function() return BF end, empty = { "last", "on", "sent", "waiting" } })
+-- (26.53.291) Where you were sent, over a logout and a /reload. Lost, the bank step you were on your way to was weighed as a new one.
+function BF.Save(nav) nav.bankSent, nav.bankOn = BF.sent, BF.on end
+function BF.Load(nav)
+    BF.sent, BF.on, BF.loadedAt = nav.bankSent or {}, nav.bankOn or {}, GetTime()
+end
+ns:On("PLAYER_LOGOUT", function() if ns.db and ns.db.nav then BF.Save(ns.db.nav) end end)
+ns:OnLoad(function(saved)
+    saved.nav = saved.nav or {}
+    BF.Load(saved.nav)
+end)
+ns:PerCharacter("nav.bankSent")
+ns:PerCharacter("nav.bankOn")
+ns:Register("testAside", "quest things in the bank", { of = function() return BF end, empty = { "last", "on", "sent", "waiting" }, none = { "loadedAt" } })

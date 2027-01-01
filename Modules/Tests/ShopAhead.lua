@@ -100,6 +100,22 @@ ns:Register("test", "shop ahead: in a town with an auction house, what the cook 
     end)
 end)
 
+ns:Register("test", "shop ahead: the shop you were on your way to stays first by the rule every first step has", function(t)
+    local SA = ns.shopAhead
+    local plan = {}
+    for i, x in ipairs({ 1000, 5000, 12000 }) do plan[i] = { goal = { key = "s" .. i }, point = at(x) } end
+    local asked
+    local function place(o)
+        o.far, o.most, o.keys = function(a, b) return math.abs(a.wx - b.wx) end, 3000, { s3 = true }
+        local i, pt = SA.Place(plan, { at(-800), at(11900) }, 3, at(0), o)
+        return i .. " " .. pt.wx
+    end
+    t:eq(place({}), "3 11900", "on the way, by what needs it")
+    t:eq(place({ kept = true, stays = function(best, cost) asked = string.format("%d %d", best, cost) return true end }), "1 -800", "you were going to the first: it stays while the rule says so")
+    t:eq(asked, "0 1600", "the yards it's asked about")
+    t:eq(place({ kept = true, stays = function() return false end }), "3 11900", "and not when it doesn't")
+end)
+
 ns:Register("test", "shop ahead: Flow Auctions lists every thing of the step, and what's in your mail isn't bought again", function(t)
     game({ held = { [EGG] = { mail = 5 }, [CLAM] = { bags = 10 } } }, function()
         local goals = { cook() }

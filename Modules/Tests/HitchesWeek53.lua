@@ -189,6 +189,78 @@ ns:Register("test", "route: the arrow's own search along your trails is spread o
     N._ForgetGrid(C)
 end)
 
+-- (26.53.291) "arrow + minimap (2/s): one run took 50 ms or more", "travel icon, 64 ms of 68", four times (1 Jan): a hearthstone had
+-- landed with the next step 10,857 yards away, and the walk it's weighed against was looked for in one go.
+ns:Register("test", "travel icon: the walk your hearthstone is weighed against is looked for over frames, once, and never for nothing", function(t)
+    local N, PJ, turns = ns.nav, ns.planJob, ns.turns
+    local now, me, queued, searches, weighed = 1000, { cont = C, wx = 0, wy = 5, map = 1411 }, nil, 0, {}
+    local pt = { cont = C, wx = 599 * 15, wy = 5, map = 1411, x = 0.5, y = 0.5 }
+    local function frames()
+        local n = 0
+        while queued and n < 500 do local go = queued; queued = nil; go(); n = n + 1 end
+        return n
+    end
+    local look, path = N._HearthSaving, N.PathYards
+    local function go()
+        t:eq(look("test:far", pt, 8985), nil, "a far step: nothing to offer yet")
+        t:ok(queued and searches == 1 and #weighed == 0, "its walk is being looked for")
+        now = now + 4
+        look("test:far", pt, 8985)
+        t:eq(searches, 1, "asked again: the same search")
+        t:ok(frames() >= 10 and #weighed == 1, "many frames, a little in each")
+        t:near(weighed[1], 8995, 20, "along the trail")
+        t:eq(look("test:far", pt, 8985), 300, "then what it saves")
+        now = now + 4
+        t:ok(look("test:far", pt, 8985) == 300 and searches == 1 and #weighed == 2, "standing there: the walk is known, only the weighing is new")
+        now, me = now + 4, { cont = C, wx = 100, wy = 5, map = 1411 }
+        t:ok(look("test:far", pt, 8885) == 300 and searches == 2 and queued, "you walked on: looked for again, and the answer stands meanwhile")
+        frames()
+        now, me = now + 4, { cont = C, wx = 4000, wy = 5, map = 1411 }
+        t:ok(look("test:far", pt, 4985) == nil and queued, "carried far off: the old answer says nothing here")
+        -- Another step: the old search is dropped.
+        look("test:other", { cont = C, wx = 7500, wy = 5, map = 1411, x = 0.4, y = 0.4 }, 3500)
+        local n = #weighed
+        frames()
+        t:ok(#weighed == n + 1 and weighed[#weighed] < 3600, "only the new step's is weighed")
+        -- Your trails change under it: no answer from old ones, and it's asked again at once.
+        now = now + 40
+        look("test:other", { cont = C, wx = 7500, wy = 5, map = 1411, x = 0.4, y = 0.4 }, 3500)
+        n = #weighed
+        N.NetworkChanged(C, "a test")
+        frames()
+        t:eq(#weighed, n, "the trails changed: nothing weighed")
+        n = searches
+        look("test:other", { cont = C, wx = 7500, wy = 5, map = 1411, x = 0.4, y = 0.4 }, 3500)
+        t:eq(searches, n + 1, "looked for anew")
+        -- Nothing is worked out whose answer wouldn't be shown.
+        local arrow = { SetAlpha = function() end, ClearAllPoints = function() end, SetPoint = function() end, SetSize = function() end, SetScale = function() end }
+        n, now = searches, now + 40
+        with(N, "travelAct", nil, function() with(N, "travelKey", nil, function() with(N, "travelSkip", { ["test:other"] = true }, function()
+            with(N, "port", nil, function() N.ShowTravel({ arrow = arrow }, "test:other", pt, 3500) end)
+        end) end) end)
+        t:ok(searches == n and N.HearthWalk() ~= nil, "a step you walk to by your own choice: no search")
+        local was = #weighed
+        frames()
+        t:eq(#weighed, was, "and the one under way is dropped")
+    end
+    local hearth = ns.hearth
+    with(ns.db.nav, "graphs", { [C] = line(600) }, function() with(ns.db.nav, "arrowPaths", true, function() with(N, "noPath", nil, function()
+        with(N, "PlayerPos", function() return me end, function() with(hearth, "Saves", function(_, _, _, _, walk) weighed[#weighed + 1] = walk; return 300, "Test Inn" end, function()
+            with(N, "PathYards", function(...) searches = searches + 1; return path(...) end, function()
+                with(ns.gates, "Walk", function() return nil end, function() with(PJ, "stand", true, function()
+                    with(turns, "Share", function() return 0 end, function() with(turns, "Next", function(fn) queued = fn end, function()
+                        N._ForgetGrid(C)
+                        N._HearthClock(function() return now end)
+                        t:runs("the travel icon", go)
+                        N._HearthClock(nil)
+                    end) end)
+                end) end)
+            end)
+        end) end)
+    end) end) end)
+    N._ForgetGrid(C)
+end)
+
 ns:Register("test", "perf: a hitch says whether a clean-up of memory began with it", function(t)
     local P = ns.perf
     local m = { made = 0, cleaned = 0, peak = 0, n = 0 }

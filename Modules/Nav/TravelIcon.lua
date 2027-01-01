@@ -69,27 +69,76 @@ local function iconOf(act)
     return (ns.api.ItemIcon and ns.api.ItemIcon(6948)) or HEARTH_ICON
 end
 
+-- (26.53.291) The walk it's weighed against is a search along your trails, and a far step's looks at thousands of points: 64 ms in
+-- the arrow's own turn, right after a hearthstone landed with the next step 10,857 yards away (1 Jan). So it's looked for as the
+-- arrow's own way is (N.LookForTrail): it begins at once, a short one is done as before, a longer one goes on in the next frames.
+-- Until it's known, the step keeps the answer it had and a new one offers nothing. A walk found stands until you're
+-- N.HEARTH_MOVED yards on, your trails change or N.HEARTH_OLD seconds are gone.
+N.HEARTH_ROW = "arrow: the walk your hearthstone is weighed against"
+N.HEARTH_MOVED, N.HEARTH_OLD = 40, 30
+N.HEARTH_FAR = 500   -- yards from where it was answered: that answer says nothing here (you were carried)
 local saves = { key = nil, at = 0 }
+local function dropLook()
+    if saves.job then saves.job.Stop() end
+    saves.job = nil
+end
+-- What it saves, the walk known.
+local function weigh(map, x, y)
+    local ok, saving, bind = pcall(ns.hearth.Saves, ns.hearth, map, x, y, saves.walk)
+    saves.saving, saves.bind = ok and saving or nil, ok and bind or nil
+end
+local clock = GetTime
+function N._HearthClock(fn) dropLook(); saves = { at = 0 }; clock = fn or GetTime end   -- (tests: a clock of their own, and nothing of yours left)
 local function hearthSaving(key, pt, yards)
-    local now = GetTime()
+    local now = clock()
     if saves.key == key and now - saves.at < 3 then return saves.saving, saves.bind end
-    saves.key, saves.at, saves.saving, saves.bind = key, now, nil, nil
+    if saves.key ~= key then
+        dropLook()
+        saves = { key = key }
+    end
+    saves.at = now
     local H = ns.hearth
+    local here = N:PlayerPos()
     -- (26.51.25) A step Flow has only world yards for (a cooking fire found before fires kept their map)
     -- is placed on its zone's map, so the hearthstone is weighed for it too.
     local map, x, y = pt and pt.map, pt and pt.x, pt and pt.y
-    if pt and not map and pt.wx and N.SpotMap then
-        local here = N:PlayerPos()
-        if here then map, x, y = N.SpotMap(pt.cont, pt.wx, pt.wy, here.map) end
+    if pt and not map and pt.wx and N.SpotMap and here then map, x, y = N.SpotMap(pt.cont, pt.wx, pt.wy, here.map) end
+    if not (H and H.Saves and map and x) then
+        dropLook()
+        saves.saving, saves.bind = nil, nil
+        return nil
     end
-    if H and H.Saves and map and x then
-        local okW, walk = pcall(N.WalkYards, pt, yards)
-        saves.walk = okW and walk or yards
-        local ok, saving, bind = pcall(H.Saves, H, map, x, y, saves.walk)
-        if ok then saves.saving, saves.bind = saving, bind end
+    local function trails() return here and N.graphVersion[here.cont] or 0 end
+    local gen, from = trails(), saves.from
+    local moved = from and here and here.wx and from.cont == here.cont and ns.api.Dist(from.wx, from.wy, here.wx, here.wy) or math.huge
+    if from and moved > N.HEARTH_FAR then saves.saving, saves.bind = nil, nil end
+    if moved <= N.HEARTH_MOVED and from.gen == gen and from.map == map and from.x == x and from.y == y and now - from.at < N.HEARTH_OLD then
+        dropLook()
+        weigh(map, x, y)
+        return saves.saving, saves.bind
+    end
+    if saves.job then return saves.saving, saves.bind end   -- (still being looked for)
+    local mine = saves
+    local function found(ok, walk)
+        if saves ~= mine then return end
+        mine.job = nil
+        if trails() ~= gen then mine.at = 0 return end   -- (your trails changed under it: asked again at the arrow's next turn)
+        mine.walk = ok and walk or yards
+        mine.from = here and here.wx and { cont = here.cont, wx = here.wx, wy = here.wy, gen = gen, map = map, x = x, y = y, at = now } or nil
+        weigh(map, x, y)
+    end
+    if not ns.planJob.On() then
+        found(pcall(N.WalkYards, pt, yards))
+    else
+        local first = true
+        local job = ns.perf.Spread(N.HEARTH_ROW, function(rest) return N.WalkYards(pt, yards, rest) end, found, function(_, go, h)
+            if first then first = false; go() else ns.turns.Next(go, h) end
+        end)
+        if not job.over then mine.job = job end
     end
     return saves.saving, saves.bind
 end
+N._HearthSaving = hearthSaving   -- (tests)
 -- (0.35.738) How far the walk really is: along the paths you've walked when they join you to the step,
 -- never less than the straight line. "I'm being told to head back to Freewind Post ... I can just
 -- hearth there, and I'm wondering why Flow's not telling me." The straight line to Freewind (562 yd)
@@ -97,7 +146,8 @@ end
 -- Post winds round the mesa.
 -- (26.51.25) And by the ways between maps (Gates.lua G.Walk), as the arrow and the walk-or-fly choice
 -- count it: from Desolace to Thunder Bluff that's by Stonetalon and the Barrens, not over the mountains.
-function N.WalkYards(pt, yards)
+-- rest: called between the points looked at, for a search spread over frames (never inside a pcall)
+function N.WalkYards(pt, yards, rest)
     local here = N.PlayerPos and N:PlayerPos()
     local spot
     if pt.wx and pt.cont then spot = { cont = pt.cont, wx = pt.wx, wy = pt.wy, map = pt.map }
@@ -106,11 +156,11 @@ function N.WalkYards(pt, yards)
         if wx then spot = { cont = cont, wx = wx, wy = wy, map = pt.map } end
     end
     if not (here and spot) then return yards end
-    return N.WalkBetween(here, spot, yards)
+    return N.WalkBetween(here, spot, yards, rest)
 end
 -- The same between any two spots ({ cont, wx, wy, map }); yards: the straight line. (26.53.15, RoundTrip.lua)
-function N.WalkBetween(a, b, yards)
-    local path = N.PathYards and N.PathYards(a, b) or nil
+function N.WalkBetween(a, b, yards, rest)
+    local path = N.PathYards and N.PathYards(a, b, rest) or nil
     local G = ns.gates
     local gate = G and G.Walk and G.Walk(a, b) or nil
     return N.LongerWalk(N.LongerWalk(yards, path), gate)
@@ -155,7 +205,8 @@ function N.ShowTravel(frame, key, pt, yards)
     if not (frame and frame.arrow) then return nil end
     local flying = N.OnFlight()
     local saving, bind
-    if not flying then saving, bind = hearthSaving(key, pt, yards) end
+    -- (26.53.291: nothing to weigh when its answer wouldn't be shown: in the air, walking by your own choice, a spell that gets you there.)
+    if flying or N.port or N.travelSkip[key] then dropLook() else saving, bind = hearthSaving(key, pt, yards) end
     local act = N.TravelAction(N.port, saving, bind, N.travelSkip[key], flying)
     -- A crossing done by a cast (0.35.379, Crossings.lua): the step is the cast.
     local cast = not flying and ns.crossings and ns.crossings.CastOf and ns.crossings.CastOf(key)

@@ -105,6 +105,10 @@ ns:Register("test", "auto: the area changes only when you've really left it", fu
     t:eq(FK.Area(st, "arathi", "badlands", 200, o).zone, "hills", "passing through on the way to another: it doesn't hold you")
     t:eq(FK.Area(st, "arathi", "arathi", 60, o).zone, "arathi", "where your next step is")
     t:eq(FK.Area(st, nil, nil, 500, o).zone, "hills", "flying: nothing changes")
+    o.carried = true
+    t:eq(FK.Area(st, "arathi", nil, 31, o).zone, "arathi", "you brought yourself here: at once, with nothing that leads elsewhere")
+    t:eq(FK.Area(st, "arathi", "hills", 31, o).zone, "arathi", "or only back to where you left")
+    t:eq(FK.Area(st, "arathi", "badlands", 31, o).zone, "hills", "on to a third zone: a stop on the way")
 end)
 
 ns:Register("test", "auto: a zone is done after a few looks with nothing left, never at once", function(t)

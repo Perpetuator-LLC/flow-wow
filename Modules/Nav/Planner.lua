@@ -1476,6 +1476,34 @@ end
 -- to a flight master and being sent elsewhere at the last moment costs far more than a few yards.
 P.COSTLY_FRAC = 0.4
 P.COSTLY_YARDS = 1000
+-- (26.53.291) The same rule for a step that's put into the plan once it's made (BankFetch.lua, ShopAhead.lua), and was the first one
+-- until now. Each had a few yards of its own instead (400, 150), so what had led for minutes was let go at the next plan.
+-- opts: the plan's (keepCostly, challenger); out: the plan without it; goal: the step; best, kept: the yards it costs at its
+-- cheapest place and as the first step. Asked once a plan. -> does it stay first? (P.keepWhy and P.steady say how it went)
+function P.StaysFirst(opts, out, goal, best, kept)
+    local lead, total = out[1] and out[1].goal, out[#out] and out[#out].cum or 0
+    local costly, settling = opts.keepCostly, nil
+    local keep = P.KeepFirst(total + best, total + kept, costly and P.COSTLY_FRAC or nil, costly and P.COSTLY_YARDS or nil)
+    if opts.challenger then
+        if keep then pcall(opts.challenger, nil)
+        else
+            local allowed, plans = opts.challenger(lead and lead.key)
+            if not allowed then keep, settling = true, plans or 1 end
+        end
+    end
+    P.keepWhy = { key = goal.key, code = "weighed" }
+    P.NoteSteady({ kept = keep, key = goal.key, keptText = goal.text or goal.key, newKey = lead and lead.key, newText = lead and (lead.text or lead.key),
+        newCost = total + best, keptCost = total + kept, costly = costly, settling = settling })
+    return keep
+end
+-- What the rule answered, in the log as it changes.
+function P.NoteSteady(steady)
+    local was = P.steady
+    if not (was and was.key == steady.key and was.newKey == steady.newKey and was.kept == steady.kept and (was.settling ~= nil) == (steady.settling ~= nil)) then
+        ns:Log("nav", "steady: " .. tostring(P.SteadyWords(steady)))
+    end
+    P.steady = steady
+end
 -- Pure: the step a travel step (a flight, a zeppelin or boat) leads to: its goal.before, or nil.
 function P.LeadsTo(goal)
     if type(goal) ~= "table" or not goal.before then return nil end
@@ -1738,14 +1766,9 @@ local function makePlan(p, goals, opts)
         end
         local keptText
         for _, s in ipairs(alt) do if s.key == OPT.keep then keptText = s.goal and s.goal.text break end end
-        local steady = { kept = keep and true or false, key = OPT.keep, keptText = keptText or OPT.keep,
+        P.NoteSteady({ kept = keep and true or false, key = OPT.keep, keptText = keptText or OPT.keep,
             newKey = order[1].key, newText = order[1].goal and order[1].goal.text or order[1].key,
-            newCost = newCost, keptCost = keptCost, costly = costly, settling = settling }
-        if not (P.steady and P.steady.key == steady.key and P.steady.newKey == steady.newKey and P.steady.kept == steady.kept
-                and (P.steady.settling ~= nil) == (settling ~= nil)) then
-            ns:Log("nav", "steady: " .. tostring(P.SteadyWords(steady)))
-        end
-        P.steady = steady
+            newCost = newCost, keptCost = keptCost, costly = costly, settling = settling })
         if not fits then P.keepWhy = { key = OPT.keep, code = "unfit", text = "no order that starts with it keeps the other rules" } end
         if keep then order, keptFirst = alt, true
         else OPT.first, OPT.after = nil, nil end

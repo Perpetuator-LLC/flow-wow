@@ -158,7 +158,8 @@ end
 
 -- plan: without it; points: where it can be got; need: the place of the step that needs it; me; o = { far(a, b) -> yards, most = yards
 -- it may cost, first (a step asked to go first), picks = { [key] = true }, keys = { [key] = true } the steps that need it,
--- kept (it was the first step until now), left = a place it isn't asked at again, late (a bank: the last one before it's needed) }
+-- kept (it was the first step until now), stays(best, cost) -> bool: does it stay that for these yards (P.StaysFirst),
+-- left = a place it isn't asked at again, late (a bank: the last one before it's needed) }
 -- need: the step it's needed by; one more than the plan has: by none of them (BuyWhere.lua)
 -- -> the place in the plan it goes before, the spot, the yards it costs, is there another town to get it in after that; or nil, nil, yards
 function SA.Place(plan, points, need, me, o)
@@ -183,23 +184,27 @@ function SA.Place(plan, points, need, me, o)
         if x.guess ~= y.guess then return x.guess < y.guess end
         return x.at < y.at
     end)
-    local straight, best = {}, nil
+    local straight, best, cheap, one = {}, nil, nil, nil
     for i = 1, min(#list, SA.TRY) do
         local c = list[i]
         straight[c.at] = straight[c.at] or c.b and o.far(c.a, c.b) or 0
         c.cost = max(0, o.far(c.a, c.pt) + (c.b and o.far(c.pt, c.b) or 0) - straight[c.at])
         if c.at == 1 and need > 1 and o.first and not (o.keys[o.first] or towards(plan[1].goal)) then c.cost = c.cost + SA.FIRST end
+        cheap = min(cheap or huge, c.cost)
+        if c.at == 1 and o.kept and (not one or c.cost < one.cost) then one = { c = c, cost = c.cost } end
         if c.at == 1 and o.kept then c.cost = max(0, c.cost - SA.SAME) end
         best = min(best or huge, c.cost)
     end
     if not best or best > o.most then return nil, nil, best end
-    local won
-    for i = 1, min(#list, SA.TRY) do
+    -- (26.53.291) First until now, and dearer there than its cheapest place: the rule every first step has says whether it stays.
+    local won = one and one.cost > cheap + SA.SAME and one.cost <= o.most and o.stays and o.stays(cheap, one.cost) and one.c or nil
+    local stays = won ~= nil
+    for i = 1, stays and 0 or min(#list, SA.TRY) do
         local c = list[i]
         if not won or c.cost < won.cost or c.cost == won.cost and c.at < won.at then won = c end
     end
     -- Another town that's as near, sooner: there. What's bought is bought. (A bank keeps it as well: the last one.)
-    for i = 1, min(#list, SA.TRY) do
+    for i = 1, stays and 0 or min(#list, SA.TRY) do
         local c = list[i]
         if o.late then
             if not (o.kept and won.at == 1) and c.cost <= best + SA.SAME and (c.at > won.at or c.at == won.at and c.cost < won.cost) then won = c end
@@ -820,7 +825,7 @@ function SA.Put(plan, g, group, me, o)
         end
         local most = (must and SA.MUST_SECS or SA.SECS) * o.speed * (o.offered and SA.STAY or 1)
         local i, pt, cost, later = SA.Place(plan, group.points, at[needs[first].id], me,
-            { far = o.far, most = most, first = o.first, picks = o.picks, kept = o.kept, keys = keys, left = group.left, late = o.late })
+            { far = o.far, most = most, first = o.first, picks = o.picks, kept = o.kept, stays = o.stays, keys = keys, left = group.left, late = o.late })
         if i then
             local goal, for1 = g, needs
             if dropped > 0 or #needs < #g.needs then goal, for1 = SA.Make(group, only) end
@@ -854,7 +859,7 @@ function P.Plan(self, me, goals, opts)
     for _, g in ipairs(mine) do
         if o.keep == g.key then
             -- (The step it came before keeps its place.)
-            kept, o.keep, o.keepCostly = g.key, SA.after, nil
+            kept, o.keep, o.keepCostly, o.challenger = g.key, SA.after, nil, nil
         end
         if o.keepElse == g.key then o.keepElse = nil end
     end
@@ -866,7 +871,8 @@ function P.Plan(self, me, goals, opts)
         local ok, r, why
         if group then
             ok, r, why = ns.fallBack.Try("shop ahead", SA.Put, out, g, group, me, { far = function(a, b) return P._Far(a, b, o) end, speed = ns.nav.TripSpeed(),
-                first = o.first, picks = o.picks, kept = kept == g.key, offered = offers[g.key] ~= nil, late = g.shop == "bank" })
+                first = o.first, picks = o.picks, kept = kept == g.key,
+                stays = kept == g.key and function(best, cost) return P.StaysFirst(opts, out, g, best, cost) end or nil, offered = offers[g.key] ~= nil, late = g.shop == "bank" })
         end
         if ok and r then
             ns.bankFetch.Put(out, r.at, r.goal, r.pt, me)
@@ -879,7 +885,8 @@ function P.Plan(self, me, goals, opts)
         SA.last = last
         SA.after = out[1] and out[1].goal.shop and out[2] and out[2].goal.key or nil
     end
-    if kept and P.keepWhy == nil then
+    if kept and not (P.keepWhy and P.keepWhy.key == kept) then
+        if opts.challenger then pcall(opts.challenger, nil) end   -- (nothing was weighed: the settling starts again)
         local first = out[1] and out[1].goal.key == kept
         P.keepWhy = { key = kept, code = first and "first" or "shop", text = not first and "what it buys is got somewhere else on the way, or not at all" or nil }
     end

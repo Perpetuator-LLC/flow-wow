@@ -768,6 +768,8 @@ ahead" section prints the last decision.
 - A job that needs what another works out stands still for it with `wait()`, the third argument of `P.Spread`'s function (Flow Improvements and the route's steps wait for the verdicts on the bags: `D.Warmed`, `D.Hurry` when somebody looks).
 - The arrow's search along your trails (26.53.222): `N.LookForTrail` begins it in the arrow's own turn and goes on in the next frames (`P.Spread`); `N.looking` is the one under way, dropped for another step or changed trails
   (`N.StillLooking`). Meanwhile `steerTo` keeps the trail it's on or goes straight, with `N.wayLooking` set: no way is chosen, so neither the hold (`N.NextWay`) nor the record of flips (`RW.NoteHow`) is told.
+- The walk the travel icon weighs your hearthstone against is looked for the same way (26.53.291, `hearthSaving` in TravelIcon.lua, row `N.HEARTH_ROW`): one search at a time, its answer kept until you're `N.HEARTH_MOVED` yards
+  on, your trails change or `N.HEARTH_OLD` seconds are gone; nothing is looked for when the icon wouldn't show it. `N.WalkYards`, `N.WalkBetween` and `N.PathYards` take `rest` last, for a search over frames.
 - Work that waits out a fight: `P.Spread(name, fn, done, P.OutOfFights(secs))` (26.53.68). A number of things a frame (150 quests) isn't a share: what one costs differs a hundredfold (the last scans that counted go by time since 26.53.145: ClassQuests, ZoneQuests, ZonesLeft, Services, the dungeon index, DungeonLevels, SpellReagents, DungeonArt). What is made of them at the end rests too: pass `breathe` on as `rest`, and
   use `P.Try` for what may rest inside (`W.Scan`'s `finish`, `W.FinishEvery`, `SP.NodesHere`). A list the player can change while it's gone through (quests done, the log) is copied first.
 - `V.WhenReady` (Vendor.lua): a vendor's opening goes on once every bag slot has its verdict and the route's keep list is whole, `V.READY` seconds at most; a sale waits for that list before each item (`V.CanJudge`). `V.RefreshSoon` for what changes by itself, `V:Refresh` for a click.
@@ -846,8 +848,11 @@ planned behind the crossing that gets no row back is noted by `WW.NoteOff` (`pla
 `Modules/Nav/BankFetch.lua` (`ns.bankFetch`, 26.53.137) is the step that takes a quest's things out of the bank (`<quest>:bank`, made in `Goals.lua` with
 `goal.toHand`): its words (`BF.Text`), its place and what a skip of it means. It wraps `P.Plan` (last, after LookAhead): the plan is made without such steps
 (`BF.Take`; one you picked or that's asked for first is a step like any other), then each goes in before the first step that waits for it, at the last place and
-the nearest bank within `BF.MORE` yards of the cheapest (`BF.Place`, `BF.Put`). The bank you're already sent to is kept by the same margin, and says so in
-`P.keepWhy`. With nothing on the route that waits for it, it's off the route (`plan.left`, code "bank").
+the nearest bank within `BF.MORE` yards of the cheapest (`BF.Place`, `BF.Put`). With nothing on the route that waits for it, it's off the route (`plan.left`, code "bank").
+(26.53.291) **The bank you were sent to stays.** A bank step that was first until now stays first, at the same bank (`BF.sent` has its spot), by `P.StaysFirst`: the keep-first rule
+(15% and 200 yd, 40% and 1000 yd when costly, then the settling) for a step that's put into the plan once it's made; ShopAhead.lua asks it too. Its answer is in `P.keepWhy` and
+`P.steady`, and where nothing was weighed `BF.KeptWhy` says what happened. A flight to the bank has the bank right after it. `BF.sent` and `BF.on` are saved at logout (`nav.bankSent`,
+`nav.bankOn`), and for `LP.WAIT` seconds after a load a step that isn't there yet isn't taken for done (`BF.Still`).
 (26.53.217) **What needs a thing from the bank never leads before the step that takes it out.** `BF.Hold` runs before the plan is made: when the nearest bank is more than
 `BF.WAY` yards out of the way (`BF.Detour`), the steps that wait for it, and what waits for those (`BF.Chain`), are left out of the plan, whatever put them first
 (`o.first`, `o.keep`), with `plan.left` code "bank", `wait = true` (`BF.WaitWords`). Such a bank step is placed by `BF.Pass` where the route passes a bank. Not held: your own
@@ -974,6 +979,9 @@ old name, so who had it on has it on. Every name a player reads is `FM.NAME` and
 - `Modules/Nav/FocusPick.lua` (`ns.focusPick`) is the arithmetic, all pure: `FK.Pick` the zones, `FK.Judge` a quest step, `FK.Split` the rule about
   leaving (`FK.BREAKS` lists what may), `FK.Area` which zone you're in, `FK.Done` when a zone is done. `FK.Order` is the order of the zones the
   player ticked, `FK.Stays` keeps them where they are unless another zone is a clear gain (`FK.GAIN`).
+- `Modules/Nav/Carried.lua` (`ns.carried`, 26.53.291): did you bring yourself to this zone, and not because the route asked (your own hearthstone, a portal, a flight you chose)? `CA.Look`
+  sees a place you couldn't have walked to since you last stood somewhere (`CA.Jumped`) and that no trip was held for (`CA.Asked`); `CA.Here(zone)` is the answer. Then the zone is the one
+  you're in at once: `FK.Area` doesn't wait its 30 s or 5 min (unless the next step is in a third zone), nor does `FZ.Settled` its minute, and `FZ.Look` takes no craft at hand for an errand.
 - The player's ticks under Auto (26.53.216) are `ns.db.focusMode.pin`, read only through `FM.Picks()`. `FM.SetPick`, `FM.SetPicks` and `FM.LetFlow` change
   them; `FM.Settle` chooses once, after the last click with the menu closed. `FM.Watched` is what `FM.Tick` asks "done?" of: the zones worked, and the
   ticked ones that wait, by `N.ZoneWork` and `N.SpentZones` on the counts `FM.Filter` made (`FM.waits`).

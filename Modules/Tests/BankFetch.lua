@@ -99,6 +99,63 @@ ns:Register("test", "quest things in the bank: they come out at the last bank on
     t:eq(place(plan, bankStep(-100, 9150)), 2, "the bank behind you costs 200, the other 300: the later one")
     t:eq(place(plan, bankStep(-100, 9150), { kept = true }), 1, "but you were sent to the first already: it stays")
     t:eq(place(plan, bankStep(-900, 9150), { kept = true }), 2, "until the other is clearly better")
+    local asked
+    i, bank = place(plan, bankStep(-900, 9150), { kept = true, stays = function(best, cost) asked = string.format("%d %d", best, cost) return true end })
+    t:ok(i == 1 and bank == -900 and asked == "300 1800", "and how much better is for the rule every first step has: " .. tostring(asked))
+    i, bank = place(plan, bankStep(-250, -100), { kept = at(-250) })
+    t:ok(i == 1 and bank == -250, "kept at the bank you were sent to, not one a little nearer")
+    local many = bankStep(-900, 8700, 8800, 8900, 9100, 9200, 9300)
+    i, bank = place(plan, many, { kept = at(-900), stays = function() return true end })
+    t:ok(i == 1 and bank == -900, "however many banks there are where its things are needed")
+    i, bank = place({ step("fly:A>B", -50, { before = KEY, points = { at(-50) } }), step("a", 1000), step(DONE, 9000, HAND) }, bankStep(-60, 9100))
+    t:ok(i == 2 and bank == -60, "a flight that takes you to the bank: the bank right after it")
+end)
+
+-- (26.53.291) On 1 Jan, 15:17, a flight to the bank in Booty Bay was first; nine seconds and a /reload later another step was, "another bank
+-- on the way is nearer". It was the same bank, 400 yards its margin, and that it had been sent to was forgotten.
+ns:Register("test", "quest things in the bank: the step and its bank are the same after a /reload, with the bank's data late", function(t)
+    local BF, P, LP = ns.bankFetch, ns.planner, ns.loginPromise
+    local bank, rest = bankStep(-1500, 3100), {}
+    for _, e in ipairs({ step("a", 500), step("b", 3000), step(DONE, 20000, HAND) }) do rest[#rest + 1] = e.goal end
+    local function all() local out = { bank } for _, g in ipairs(rest) do out[#out + 1] = g end return out end
+    local function plan(goals, opts)
+        opts.areaFirst, opts.main = false, true
+        return P:Plan(at(0), goals, opts)
+    end
+    local function first(p) return p and p[1] and p[1].goal.key .. " " .. p[1].point.wx or "nothing" end
+    with(P, "keepWhy", nil, function() with(P, "steady", nil, function()
+        t:eq(first(plan(all(), {})), "a 500", "nothing sent you there yet: it's for later")
+        BF.sent = { [KEY] = at(-1500) }
+        t:eq(first(plan(all(), { keep = KEY, keepCostly = "a flight" })), KEY .. " -1500", "you were on your way to it: it stays, 3000 yards though it costs")
+        t:ok(P.keepWhy.code == "weighed" and P.steady.kept and P.steady.costly == "a flight", "by the rule of every first step")
+        -- The /reload: what's kept is what was saved, and the bank isn't read yet.
+        local nav = {}
+        BF.Save(nav)
+        BF.sent, BF.on = {}, {}
+        BF.Load(nav)
+        plan(rest, {})
+        t:ok(BF.sent[KEY] and BF.sent[KEY].wx == -1500, "its step isn't there yet: where you were sent isn't forgotten")
+        local key = LP.KeepKey({ key = "fly:A>B", leads = KEY }, { [KEY] = bank }, 9)
+        t:eq(first(plan(all(), { keep = key, keepCostly = "a flight" })), KEY .. " -1500", "the step and the bank you had")
+        -- Later on, one that's really gone is let go.
+        BF.loadedAt = GetTime() - LP.WAIT - 1
+        plan(rest, {})
+        t:eq(next(BF.sent), nil, "the things are out: nothing to remember")
+        -- Clearly worse: it goes, once what takes its place has settled, and it says by how much.
+        bank = bankStep(-4000, 3100)
+        BF.sent = { [KEY] = at(-4000) }
+        local asked, may = nil, false
+        local function challenger(k) asked = k; return may, 1 end
+        t:eq(first(plan(all(), { keep = KEY, challenger = challenger })), KEY .. " -4000", "8000 yards for nothing: it stays while the other settles")
+        t:ok(asked == "a" and P.steady.settling == 1, "the other was asked about: " .. tostring(asked))
+        may = true
+        t:eq(first(plan(all(), { keep = KEY, challenger = challenger })), "a 500", "then it goes")
+        t:ok(tostring(LP.Because(KEY, "a", nil, P.keepWhy, P.steady, P.SteadyWords)):find("saves 8000 yd", 1, true) ~= nil, "and the yards are said: "
+            .. tostring(LP.Because(KEY, "a", nil, P.keepWhy, P.steady, P.SteadyWords)))
+        bank = bankStep(-100, 3100)
+        plan({ bank, rest[1], rest[2] }, { keep = KEY, challenger = challenger })
+        t:ok(P.keepWhy.text == "nothing on the route needs its things now" and asked == nil, "no hand-in on the route: said so, never \"another bank\": " .. tostring(P.keepWhy.text))
+    end) end)
 end)
 
 ns:Register("test", "quest things in the bank: the route is planned without the step and has it in its place", function(t)

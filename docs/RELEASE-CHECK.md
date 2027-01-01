@@ -27,7 +27,10 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.290; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.291; unchecked)
+- [ ] (26.53.291) With Auto on and steps to do in two zones, use your hearthstone by yourself, without the arrow asking, into the other zone. **See:** within a few seconds the route is that zone's steps, not a flight or a bank for the zone you left. In the log a line "carried: to ..., by your own choice". **(unchecked)**
+- [ ] (26.53.291) With a quest's thing in your bank and "Take ... out of your bank", or the flight to it, first on the route, `/reload`. **See:** the same step at the same bank after it, and under "logout and login" in the diagnostics "kept first". **(unchecked)**
+- [ ] (26.53.291) With your hearthstone ready, put a step far away on the same continent first, then walk on. **See:** the hearthstone in the arrow's place as before when it's clearly quicker, perhaps a moment later. After an hour `/reload`: under "--- problems" no new "arrow + minimap ... travel icon"; the row "arrow: the walk your hearthstone is weighed against" has the work, a few ms at a time. **(unchecked)**
 - [ ] (26.53.290) With Flow Cast Bar on, make five or more of something. **See:** one bar: "Charred Wolf Meat 0/5", the time left for all five at the right, the bar filling for each, and a thin light line along its foot that runs evenly from the first to the last. No second bar, no blue end. Between two it stays up, full and quiet, no blink. After the last it goes within a second. **(unchecked)**
 - [ ] (26.53.290) Make five and move after two. **See:** "Stopped at 2/5" in grey for a moment, then no bar. The same with Escape in the middle of one. **(unchecked)**
 - [ ] (26.53.290) Make ten where something will attack you, outdoors, and once in a dungeon if you can. **See:** "Stopped at n/10" as the fight starts, and no bar left up after it. **(unchecked)**

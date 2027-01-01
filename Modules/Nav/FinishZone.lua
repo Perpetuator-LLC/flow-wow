@@ -402,7 +402,9 @@ function FZ.Look(zone, aloft, now)
         if zone == s.zone then s.errand = nil
         elseif FZ.stood == s.zone and s.zone then
             local next = ns.flightStep.Target(ns.nav.plan)
-            s.errand = FZ.IsErrand(next and next.goal) or nil
+            -- (26.53.291: not when you brought yourself here and what's next isn't here: a craft at hand read as an errand.)
+            local at = next and next.point and next.point.map and ns.nav.ZoneOf(next.point.map)
+            s.errand = FZ.IsErrand(next and next.goal) and not (ns.carried.Here(zone) and at ~= zone) or nil
         end
         FZ.stood = zone
     end
@@ -415,7 +417,10 @@ function FZ.Look(zone, aloft, now)
         ns.nav.RequestCollect("you've stayed in another of your zones")
     end
 end
-function FZ.Settled(zone, now) return FZ.stay ~= nil and FZ.stay.zone == zone and now - FZ.stay.at >= FZ.SETTLE end
+-- (26.53.291: at once when you brought yourself here: Carried.lua.)
+function FZ.Settled(zone, now)
+    return FZ.stay ~= nil and FZ.stay.zone == zone and (now - FZ.stay.at >= FZ.SETTLE or ns.carried.Here(zone))
+end
 
 local function wayFn()
     local on = ns.crossings.OnwardFn()

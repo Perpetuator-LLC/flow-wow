@@ -1,5 +1,14 @@
 # Changelog
 
+## 26.53.291
+
+Not checked in game yet:
+
+- **Use your hearthstone by your own choice and the route is about where you land, at once.** Hearthed from Arathi Highlands to Stranglethorn Vale, Flow went on planning Arathi's steps for half a minute and sent you on a flight to the bank in Booty Bay, with 25 steps to do right there. A zone you brought yourself to (hearthstone, a mage's portal, a summons, a flight you picked) now counts as the one you're in straight away.
+- **A bank or a shop you're on your way to stays your next step, over a `/reload` too.** It had a small margin of its own, and Flow forgot at a reload that it had sent you there. It goes by the same rule as every other first step now: another goes first only when it saves a good part of the trip.
+- When such a step does give way, Flow says why in yards. It said "another bank on the way is nearer" when it was the same bank.
+- **No more hitch from the hearthstone icon at the arrow.** With a step thousands of yards away, working out whether your hearthstone is quicker took 64 ms in one go. It's done a little a frame now, and not at all when the icon wouldn't show.
+
 ## 26.53.290
 
 Not checked in game yet:

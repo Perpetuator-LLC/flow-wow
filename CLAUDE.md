@@ -251,6 +251,8 @@ by its 5-second countdown, a setting doing what it says: counted, not a problem)
    what carries you to where a flight begins (the druids' flight, a flight to the first flight master) is on the way to it: that flight and its step stay (`FS.Leg`, 26.53.184);
    once the keep-first rule has answered, whoever leads keeps the place through the rest of the plan ("finish this area first" made the
    order anew after it), and every change of first step carries the rule's answer (`P.KeepWords`, 26.53.97).
+   a step put into the plan after it's made (a bank for a quest's things, a shop) asks the same rule (`P.StaysFirst`), never a margin of its own, and what it remembers of where you were sent is saved over a reload; and
+   the zone you brought yourself to (your own hearthstone, a portal) is the one you're in at once (`Modules/Nav/Carried.lua`, 26.53.291).
    a step done where you stand (a cast, `goal.anywhere`) is never arrived at (`RW.InPlace`), and a mode or an order switched on and off gives back the step that led before it (`Modules/Nav/ModeBack.lua`, 26.53.157).
    Theme `pass`: a later part of the plan put another step first (`P.led`, `P.PASSES`): that part's own "are you on your way to it?" is the rule to look at.
    Theme `gone`: the step wasn't there any more, and the record says why; its source has to keep it, not the planner.
