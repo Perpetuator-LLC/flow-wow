@@ -1,5 +1,15 @@
 # Changelog
 
+## 26.53.170
+
+Not checked in game yet:
+
+- **A bridge over a road no longer looks like a crossroads on the world map.** With "Walked paths" ticked in the map's Flow button, Flow now tells from your own walks where two paths cross but you can't get from the one to the other: a bridge, a tunnel, a cave that winds under itself, a hall over a passage. Round such a spot the second path is pale blue, rose or sage, with a small gap where it goes under, and it fades back to the usual yellow. Everything else stays yellow.
+- **If you ever walk from the one to the other, it's one path again, for good.** Where Flow can't be sure yet, the two stay one path as before: a road walked once or twice across another isn't enough.
+- **The arrow doesn't go by this yet.** That comes next.
+- **From now on your walks also keep what the game calls the place, and the time now and then**, as the game gives add-ons no height. That will tell floors apart sooner, in the Undercity above all. Walks from before stay as they are and still count.
+- **For reports:** "--- trail levels" in the diagnostics lists each such crossing near you, with how sure Flow is and why.
+
 ## 26.53.169
 
 Not checked in game yet:

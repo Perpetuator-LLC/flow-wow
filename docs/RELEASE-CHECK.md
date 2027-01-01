@@ -27,7 +27,9 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.169; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.170; unchecked)
+- [ ] (26.53.170) Tick "Walked paths" in the world map's Flow button, play a minute or two out of fights, and open the map of Thousand Needles, Thunder Bluff or the Undercity, wherever you've walked bridges often. **See:** yellow everywhere, and where a bridge goes over a path the lower one pale blue, rose or sage with a gap under the bridge, back to yellow about 50 yards on. No crossroads you've really turned at is coloured. The route's line and the arrow are easy to tell from it. **(unchecked)**
+- [ ] (26.53.170) Walk from the bridge down to the path under it without a flight, near the crossing, then go on walking for a few minutes and open the map. **See:** if that walk turned at the crossing itself the colour is gone; if it went round, it stays. In the diagnostics "--- trail levels" lists the crossings near you with the reasons and how long the look took; "--- pauses" and "--- turns" no worse than before. **(unchecked)**
 - [ ] (26.53.169) With 10 Gorilla Fangs, point at the step at Witch Doctor Unbagwa, then hand in. **See:** the warning (uses up all 10, who comes first, group up); then "Kill Mokk the Savage" stays first while the gorillas and Konda come. If it fails: within about five minutes "Get Gorilla Fang 0/10". **(unchecked)**
 - [ ] (26.53.168) With Stranglethorn Fever in your log and too few Gorilla Fangs, point at a gorilla that drops them. **See:** "Flow: Gorilla Fang (Stranglethorn Fever, 7/10): ...% from it" and the loot sign with the same count on its nameplate. With enough: neither. **(unchecked)**
 - [ ] (26.53.168) Hand in, kill Mokk, loot him, `/reload`. **See** in the diagnostics, "--- hand-in first", under "what happened": the number by the page, the hand-in and what it took, Mokk in sight, dead, the objective done, each with the route's first step then and a moment later. **(unchecked)**

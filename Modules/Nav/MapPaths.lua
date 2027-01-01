@@ -230,6 +230,51 @@ function P.JoinsOf(g, version, rest)
 end
 local function inside(x, y) return x and y and x >= -0.02 and x <= 1.02 and y >= -0.02 and y <= 1.02 end
 
+-- (26.53.170) Where two paths cross and no walk went from the one to the other (a bridge over a road: TrailLevels.lua), the
+-- second has a colour of its own round that spot: the joins of the network left out there, and the lines instead of them.
+-- Kept until the network or what's known of its levels changes. Each line's place on the map shown: [8] to [11].
+local paintKept = {}
+function P.PaintOf(g, cont, version, rest)
+    P.JoinsOf(g, version, rest)
+    local TL = ns.trailLevels
+    local key = joinsKept.key .. ":" .. tostring(cont) .. ":" .. TL.gen
+    if paintKept.key ~= key then
+        local paint = TL.Paint(g, TL.List(cont), rest)
+        paintKept.key, paintKept.paint = key, paint or false
+    end
+    return paintKept.paint or nil
+end
+-- pr: the network's points on this map (project), by whose sum the lines are placed.
+local function place(paint, pr, cont, mapID)
+    if not paint or paint.base == pr.base then return paint end
+    for _, l in ipairs(paint.lines) do
+        if pr.k then
+            l[8], l[9] = P.Apply(pr.k, l[1], l[2])
+            l[10], l[11] = P.Apply(pr.k, l[3], l[4])
+        else
+            l[8], l[9] = gamePos(cont, l[1], l[2], mapID)
+            l[10], l[11] = gamePos(cont, l[3], l[4], mapID)
+        end
+    end
+    paint.base = pr.base
+    return paint
+end
+P._place = place   -- (tests)
+P.OVER_THICK, P.OVER_ALPHA = 2, 0.6   -- a second way's line, at least: a colour can't be told on a hair
+-- Pure: how such a line looks. l: one of ns.trailLevels.Paint's -> thickness, opacity, colour
+local shades = {}
+function P.OverLook(l)
+    local thick, alpha = P.Look(l[5])
+    local from, to = ns.theme.walked, ns.theme.walkedOver[l[6]]
+    if l[7] == 0 then return thick, alpha, from end
+    local n = l[6] * 100 + l[7]
+    if not shades[n] then
+        local k = l[7] / ns.trailLevels.SHADES
+        shades[n] = { from[1] + (to[1] - from[1]) * k, from[2] + (to[2] - from[2]) * k, from[3] + (to[3] - from[3]) * k }
+    end
+    return math.max(thick, P.OVER_THICK), math.max(alpha, P.OVER_ALPHA), shades[n]
+end
+
 -- (0.35.634) The paths made clean (PathClean.lua) instead of the trails as walked: "I would expect us
 -- to ... create the walkways ... We want the optimal paths between things." On by default; Flow
 -- Settings turns it back to the trails as walked.
@@ -252,6 +297,7 @@ local function line()
     if not l then l = host:CreateLine(nil, "ARTWORK"); lines[nLines] = l end
     l.fThick, l.fAlpha, l.fCol = nil, nil, nil   -- (the clean paths set their own look: the walked draw sets it again)
     l.fsx = nil                                   -- (and their own ends: P.DrawSlice places it again)
+    if l.fTop then l.fTop = nil; l:SetDrawLayer("ARTWORK", 0) end
     return l
 end
 local function drawClean(clean, cont, mapID, c, M)
@@ -301,26 +347,37 @@ P.SLICE_MS = 6
 P.CHECK_EVERY = 32   -- joins between looks at the clock
 -- Pure (the lines and the clock passed in): draws job's joins from job.i on, into pool[job.n + 1 ...] (make()
 -- makes a line), until `budget` ms have gone by clock(), or all are drawn, or P.MAX_LINES.
---   job: { joins, i, n, pr = { x, y }, c, w, h, scale, col }  -> done, lines drawn so far
+--   job: { joins, i, n, pr = { x, y }, c, w, h, scale, col, paint (P.PaintOf, or nil) }  -> done, lines drawn so far
+--   (26.53.170: then paint's lines, over the others, however many those are)
 function P.DrawSlice(job, pool, make, budget, clock)
     local t0 = clock()
     local joins, pr, c = job.joins, job.pr, job.c
     local w, h, scale, col = job.w, job.h, job.scale, job.col
     local px, py = pr.x, pr.y
-    local i, n, last = job.i, job.n, #joins
+    local hide, over = job.paint and job.paint.hide, job.paint and job.paint.lines
+    local i, n, nj = job.i, job.n, #joins
+    local last = nj + (over and #over or 0)
     while i <= last do
-        local j = joins[i]
+        local j, top = joins[i], i > nj
+        local ax, ay, bx, by
+        if top then
+            j = over[i - nj]
+            ax, ay, bx, by = j[8], j[9], j[10], j[11]
+        elseif not (hide and hide[j[1] * P.KEY_N + j[2]]) then
+            ax, ay, bx, by = px[j[1]], py[j[1]], px[j[2]], py[j[2]]
+        end
         i = i + 1
-        local ax, ay, bx, by = px[j[1]], py[j[1]], px[j[2]], py[j[2]]
         if ax and bx and (inside(ax, ay) or inside(bx, by)) then
             n = n + 1
             local l = pool[n]
             if not l then l = make(); pool[n] = l end
-            local thick, alpha = P.Look(j[3])
+            local thick, alpha, ink
+            if top then thick, alpha, ink = P.OverLook(j) else thick, alpha = P.Look(j[3]); ink = col end
+            if (l.fTop or false) ~= top then l.fTop = top; l:SetDrawLayer("ARTWORK", top and 1 or 0) end
             -- (only what changed: most lines keep their look, and their place, from one draw to the next)
             thick = thick / scale
             if l.fThick ~= thick then l.fThick = thick; l:SetThickness(thick) end
-            if l.fAlpha ~= alpha or l.fCol ~= col then l.fAlpha, l.fCol = alpha, col; l:SetColorTexture(col[1], col[2], col[3], alpha) end
+            if l.fAlpha ~= alpha or l.fCol ~= ink then l.fAlpha, l.fCol = alpha, ink; l:SetColorTexture(ink[1], ink[2], ink[3], alpha) end
             local sx, sy, ex, ey = ax * w, -ay * h, bx * w, -by * h
             if l.fsx ~= sx or l.fsy ~= sy or l.fex ~= ex or l.fey ~= ey or l.fc ~= c then
                 l.fsx, l.fsy, l.fex, l.fey, l.fc = sx, sy, ex, ey, c
@@ -328,7 +385,7 @@ function P.DrawSlice(job, pool, make, budget, clock)
                 l:SetEndPoint("TOPLEFT", c, ex, ey)
             end
             l:Show()
-            if n >= P.MAX_LINES then i = last + 1 break end
+            if n >= P.MAX_LINES and not top then i = nj + 1 end
         end
         if i % P.CHECK_EVERY == 0 and clock() - t0 >= budget then break end
     end
@@ -363,7 +420,7 @@ function P.DrawSoon()
     local mine
     mine = ns.perf.Spread("world map (walked paths)", function(rest)
         project(g, cont, mapID, rest)
-        P.JoinsOf(g, ns.nav.graphVersion and ns.nav.graphVersion[cont], rest)
+        P.PaintOf(g, cont, ns.nav.graphVersion and ns.nav.graphVersion[cont], rest)   -- (and the joins)
     end, function()
         if readying ~= mine then return end
         readying = nil
@@ -414,9 +471,11 @@ function P.Draw()
     -- were drawing it": each join a line, bold where walked often.)
     local joins = P.JoinsOf(g, ns.nav.graphVersion and ns.nav.graphVersion[cont])
     drawMark("joins")
+    local paint = place(P.PaintOf(g, cont, ns.nav.graphVersion and ns.nav.graphVersion[cont]), pr, cont, mapID)
+    drawMark("second ways")
     -- (26.51.30) Drawn a slice a frame (P.Continue): the lines on screen from before stay until each is drawn
     -- again or the draw ends. P.shown says this map from the start, so another map chosen meanwhile stops it.
-    job = { joins = joins, i = 1, n = 0, pr = pr, c = c, w = w, h = h, scale = scale, col = col,
+    job = { joins = joins, i = 1, n = 0, pr = pr, c = c, w = w, h = h, scale = scale, col = col, paint = paint,
             old = nLines, points = #g.x, cont = cont, map = mapID }
     P.shown = { lines = 0, points = #g.x, cont = cont, map = mapID, drawing = true }
     local n = P.Continue()
@@ -452,7 +511,7 @@ function P.Tick()
     local g = graphOf(cont)
     local base = table.concat({ tostring(mapID), c and math.floor(c:GetWidth()) or 0, M and M.CanvasScale and string.format("%.3f", M.CanvasScale()) or 0,
         (ns.nav.graphVersion and ns.nav.graphVersion[cont]) or 0,
-        tostring(P.CleanOn()), ns.pathClean and ns.pathClean.gen or 0 }, ":")   -- (0.35.634: the clean paths, once made)
+        tostring(P.CleanOn()), ns.pathClean and ns.pathClean.gen or 0, ns.trailLevels.gen }, ":")   -- (0.35.634: the clean paths, once made)
     local key = base .. ":" .. (g and #g.x or 0)
     if key == P.last then return end
     if P.last and not P.Due(P.lastBase, base, P.drawnAt, GetTime()) then return end   -- (P.last nil: asked to redraw)

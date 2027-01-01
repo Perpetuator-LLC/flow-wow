@@ -1828,7 +1828,9 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   8 to 40 yd), so your walks shrink to a few clean paths, which the arrow follows. The route's dotted
   line on the map follows them too, and a path you walk often is followed even round to a gate. Flow Settings'
   "Draw the walked paths made clean (roads)" draws them as roads instead (tracks side by side as one). `/flow paths`,
-  `/flow paths tidy`, `/flow paths clean`.
+  `/flow paths tidy`, `/flow paths clean`. Where two paths cross but you never got from the one to the other (a bridge, a tunnel,
+  a hall over a passage), the second is pale blue, rose or sage round that spot, until a walk of yours joins them (26.53.170, not
+  checked in game yet; the arrow doesn't go by it yet).
 - **Drops (one-way ground)**: a fall of a second or more (off a cliff or a ledge) is remembered as a
   drop, and the arrow never leads you back up it, nor down one long enough to hurt.
   Nothing is drawn for it: it only steers the route. `/flow drops`.

@@ -253,6 +253,7 @@ list to walk through.
 
 ## The world map and the minimap
 
+- **26.53.170** Walked paths that cross without meeting (a bridge, a tunnel, a hall over a passage) are told from your walks: the second one in a pale colour round that spot (not checked in game yet). *The world map's Flow button, "Walked paths"; "--- trail levels" in the diagnostics*
 - **26.53.61** Pointing at something with no place known (a profession's tab, a kind, a step, a rare drop) clears the world map and the minimap while you point at it, and one line on the map says why (not checked in game). *The Flow Router and the Flow Tracker, with the map open: point at it*
 - **26.53.37** Whole regions: pointing at any step lights its region, filled and outlined, thicker where many stand together, with a dot at each spot; one place gets a small one; the step you're on shows its own (not checked in game yet). *Point at a row of the Flow Router or Flow Tracker, or at a point on the map; the Flow menu, On the map, "Quest areas" and "Paths you've walked"*
 - **26.52.125** Your professions are one row of tabs at the top of the Flow Router: the profession step, then each gathering profession with its icon and skill; rest on one to see it over the steps, click to keep it open, click again or the - to close (not checked in game yet). *The Flow Router, with the map open; Flow Settings, Finding your way, "Your professions at the top of the Flow Router"*

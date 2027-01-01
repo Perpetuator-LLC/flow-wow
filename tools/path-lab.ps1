@@ -122,7 +122,7 @@ public static class PathLab {
     foreach(var tv in tracks.Values){ var t = tv as Dictionary<object,object>; object so; if(t==null || !t.TryGetValue("s", out so)) continue;
       var str = (string)so; var m = Regex.Match(str, @"^(-?\d+),(-?\d+):(.*)$"); if(!m.Success) continue; k++;
       double x=double.Parse(m.Groups[1].Value), y=double.Parse(m.Groups[2].Value); string rest=m.Groups[3].Value; bool indoor=false;
-      for(int i=0;i<rest.Length;){ if(rest[i]=='\''){ indoor=!indoor; i++; continue; } if(i+1>=rest.Length) break;
+      for(int i=0;i<rest.Length;){ if(rest[i]=='\''){ indoor=!indoor; i++; continue; } if(rest[i]=='~' || rest[i]==':'){ i+=3; continue; } if(i+1>=rest.Length) break;   // (a place's name, a time: 26.53.170)
         double nx = x + CODES.IndexOf(rest[i]) - range, ny = y + CODES.IndexOf(rest[i+1]) - range; i+=2;
         if(!indoor && (nx!=x || ny!=y)) segs.Add(new Seg{ ax=x, ay=y, bx=nx, by=ny, w=1 }); x=nx; y=ny; n++; } }
     log.Add(string.Format("walks: {0} tracks, {1} steps", k, n));

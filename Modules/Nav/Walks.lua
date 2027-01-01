@@ -15,12 +15,15 @@
 -- Barrens and all of Stonetalon were never kept.
 --
 -- This keeps the walks themselves, apart from the network, never tidied:
---   ns.db.nav.walks[continent] = { tracks = { { t = when, s = "x,y:..." } }, n = points }
+--   ns.db.nav.walks[continent] = { tracks = { { t = when, s = "x,y:..." } }, n = points, names = { "map:sub-zone" } }
 -- A track is where you went, a point every few yards: its first point in
 -- whole yards, then each step as two characters (how far east-west and
 -- north-south, -44..44 yards each); a ' marks going in or out of doors. A
 -- track ends at a flight, a teleport or another continent. The oldest go first
 -- once a continent holds Walks.MAX_POINTS (several hundred hours of walking).
+-- (26.53.170) The game gives an add-on no height, so a track also says what it does know: what the place is called, at each
+-- change (the hall and the city under it have other names), and how long it took, once a minute and after a stand (a lift).
+-- "~" or ":" and two characters: W.Mark. Tracks from before have none and read as they did.
 -- Anything that turns walks into paths can be run again on them (a better way
 -- to join tracks, tools\path-lab.ps1 offline).
 -------------------------------------------------------------------------------
@@ -36,6 +39,11 @@ W.MAX_POINTS = 150000   -- per continent; the oldest tracks go first
 W.CODES = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz!#$%&()*+,-./;<=>?@[]^_`{|}"
 W.RANGE = (#W.CODES - 1) / 2   -- 44: a step's reach each way
 W.INDOOR = "'"
+-- (26.53.170) What the game calls the place, and the time: a mark and two characters each, which older tracks don't have.
+W.NAME, W.TIME = "~", ":"
+W.MINUTE, W.STOOD = 60, 8   -- seconds: a time mark this often while you walk, and after a stand this long (a lift, a fight)
+W.BIG = #W.CODES * #W.CODES - 1   -- the biggest number two characters hold (7920)
+W.NAMES = 2000                    -- names a continent holds at most
 
 local codeOf, valueOf = {}, {}
 for i = 1, #W.CODES do
@@ -61,6 +69,16 @@ function W.Step(dx, dy)
     return codeOf[dx] .. codeOf[dy]
 end
 
+-- Pure: a mark with its number as text (kind: W.NAME or W.TIME), and the number of the mark at s[i] (nil: not one).
+function W.Mark(kind, v)
+    v = math.max(0, math.min(W.BIG, round(v)))
+    return kind .. codeOf[floor(v / #W.CODES) - W.RANGE] .. codeOf[v % #W.CODES - W.RANGE]
+end
+function W.MarkOf(s, i)
+    local a, b = valueOf[s:sub(i + 1, i + 1)], valueOf[s:sub(i + 2, i + 2)]
+    return a and b and (a + W.RANGE) * #W.CODES + b + W.RANGE or nil
+end
+
 -- Pure: the steps from (ax, ay) to (bx, by), whole yards, each within reach
 -- (a long one is cut in equal parts). -> { { dx, dy } }
 function W.Steps(ax, ay, bx, by)
@@ -75,56 +93,45 @@ function W.Steps(ax, ay, bx, by)
     return out
 end
 
--- Pure: a track's points. -> { { x, y, indoor } } or nil (not a track)
+-- Pure: a track's points. -> { { x, y, indoor, name, secs } } or nil (not a track)
+--   name: the number of the place's name (c.names), nil where none is kept; secs: since the last time mark, where there is one
 function W.Decode(s)
-    if type(s) ~= "string" then return nil end
-    local x, y, rest = s:match("^(%-?%d+),(%-?%d+):(.*)$")
-    if not x then return nil end
-    x, y = tonumber(x), tonumber(y)
-    local indoor = false
     local out = {}
-    local i = 1
-    if rest:sub(1, 1) == W.INDOOR then indoor = true; i = 2 end
-    out[1] = { x, y, indoor }
-    while i <= #rest do
-        local c = rest:sub(i, i)
-        if c == W.INDOOR then
-            indoor = not indoor
-            i = i + 1
-        else
-            local dx, dy = valueOf[c], valueOf[rest:sub(i + 1, i + 1)]
-            if not (dx and dy) then break end
-            x, y = x + dx, y + dy
-            out[#out + 1] = { x, y, indoor }
-            i = i + 2
-        end
-    end
-    return out
+    local ok = W.Read(s, function(x, y, indoor, name, secs) out[#out + 1] = { x, y, indoor, name, secs } end)
+    return ok and out or nil
 end
 
--- Pure (26.53.25): the same points, one call each: fn(x, y, indoor). No table a point: TrailWalk.lua reads every walk you've
--- kept at once.
+-- Pure (26.53.25): the same points, one call each: fn(x, y, indoor, name, secs). No table a point: TrailWalk.lua reads every
+-- walk you've kept at once. -> true, or nil (not a track)
 function W.Read(s, fn)
-    if type(s) ~= "string" then return end
+    if type(s) ~= "string" then return nil end
     local x, y, rest = s:match("^(%-?%d+),(%-?%d+):()")
-    if not x then return end
+    if not x then return nil end
     x, y = tonumber(x), tonumber(y)
-    local indoor, i, n = false, rest, #s
-    if s:sub(i, i) == W.INDOOR then indoor = true; i = i + 1 end
-    fn(x, y, indoor)
+    local indoor, name, secs, first, i, n = false, nil, nil, true, rest, #s
     while i <= n do
         local c = s:sub(i, i)
         if c == W.INDOOR then
+            if first and i > rest then first = false; fn(x, y, indoor, name) end   -- (right at the start: it began indoors)
             indoor = not indoor
             i = i + 1
+        elseif c == W.NAME or c == W.TIME then
+            local v = W.MarkOf(s, i)
+            if not v then break end
+            if c == W.NAME then name = v else secs = v end
+            i = i + 3
         else
+            if first then first = false; fn(x, y, indoor, name) end
             local dx, dy = valueOf[c], valueOf[s:sub(i + 1, i + 1)]
-            if not (dx and dy) then return end
+            if not (dx and dy) then break end
             x, y = x + dx, y + dy
-            fn(x, y, indoor)
+            fn(x, y, indoor, name, secs)
+            secs = nil
             i = i + 2
         end
     end
+    if first then fn(x, y, indoor, name) end
+    return true
 end
 
 -- Pure: how many points a track holds (without reading it all).
@@ -132,7 +139,8 @@ function W.Count(s)
     local rest = type(s) == "string" and s:match(":(.*)$")
     if not rest then return 0 end
     local _, toggles = rest:gsub(W.INDOOR, "")
-    return 1 + floor((#rest - toggles) / 2)
+    local _, marks = rest:gsub("[~:]", "")
+    return 1 + floor((#rest - toggles - marks * 3) / 2)
 end
 
 -- Pure: drops the oldest tracks until the continent holds at most `max`
@@ -158,6 +166,25 @@ local function store(cont)
     local c = all[cont]
     if not c then c = { tracks = {}, n = 0 }; all[cont] = c end
     return c
+end
+
+-- (26.53.170) Pure: a place's name as its number in a continent's list (c.names), written in when it's new.
+--   -> number, or nil (no name, or the list is full)
+function W.NameOf(c, name)
+    if not name then return nil end
+    c.names = c.names or {}
+    for i, known in ipairs(c.names) do if known == name then return i end end
+    if #c.names >= W.NAMES then return nil end
+    c.names[#c.names + 1] = name
+    return #c.names
+end
+-- What the game calls the place you're at: its map's number and its sub-zone ("1458:The Trade Quarter"), or nil. The halls
+-- over the Undercity are another map than the city under them, and a city's floors often have sub-zones of their own.
+function W.PlaceName()
+    local map = C_Map and C_Map.GetBestMapForUnit and ns.api.Safe(C_Map.GetBestMapForUnit("player"))
+    local sub = GetSubZoneText and ns.api.Safe(GetSubZoneText())
+    if not map then return nil end
+    return tostring(map) .. ":" .. (type(sub) == "string" and sub or "")
 end
 
 local function begin(p, indoor)
@@ -186,8 +213,25 @@ end
 
 function W.End() cur = nil end
 
--- p: Nav's PlayerPos (cont, wx, wy); moving, aloft, indoor as the game says.
-function W.Note(p, moving, aloft, indoor)
+-- Pure: the marks that go before the next step: a new name's, and the time's when a minute is gone or you stood still.
+--   k: the walk being kept ({ name, marked = when the last time mark was, last = when the last point was }); name: the
+--   place's number now (nil: not known); now: seconds. Brings k up to date. -> text ("" for none)
+function W.Marks(k, name, now)
+    local out = ""
+    if name and name ~= k.name then
+        k.name = name
+        out = W.Mark(W.NAME, name)
+    end
+    if now and k.marked and (now - k.marked >= W.MINUTE or now - (k.last or now) >= W.STOOD) then
+        out = out .. W.Mark(W.TIME, now - k.marked)
+        k.marked = now
+    end
+    k.last = now
+    return out
+end
+
+-- p: Nav's PlayerPos (cont, wx, wy); moving, aloft, indoor as the game says; name, now: for the tests (else W.PlaceName(), GetTime()).
+function W.Note(p, moving, aloft, indoor, name, now)
     if not (p and p.cont and p.wx and p.wy) then return end
     if not (ns.db.nav and ns.db.nav.walks) then return end
     if aloft then cur = nil return end
@@ -201,7 +245,12 @@ function W.Note(p, moving, aloft, indoor)
     if cur.points >= W.TRACK_POINTS then
         begin({ cont = cur.cont, wx = cur.x, wy = cur.y }, cur.indoor)
     end
-    local add = {}
+    -- (The name is asked for only here, where a point is kept: every W.STEP yards.)
+    local okN, place = true, name
+    if place == nil then okN, place = pcall(W.PlaceName) end
+    now = now or GetTime()
+    cur.marked = cur.marked or now
+    local add = { W.Marks(cur, W.NameOf(c, okN and place or nil), now) }
     if indoor ~= cur.indoor then add[#add + 1] = W.INDOOR; cur.indoor = indoor end
     local steps = W.Steps(cur.x, cur.y, p.wx, p.wy)
     for _, st in ipairs(steps) do add[#add + 1] = W.Step(st[1], st[2]) end

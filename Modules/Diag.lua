@@ -392,6 +392,7 @@ function D:Snapshot(reason, spread)
         { "set copies", function() if c.sets then c.sets("") end end },
         { "paths", function() if c.paths then c.paths("") end end },   -- (0.35.553: walked paths, MapPaths.lua)
         { "walks", function() if ns.walks then for _, l in ipairs(ns.walks.Lines()) do print(l) end end end },   -- (0.35.630: Walks.lua)
+        { "trail levels", function() for _, l in ipairs(ns.trailLevels.Lines()) do print(l) end end },   -- (26.53.170: TrailLevels.lua)
         { "drops", function() if ns.drops then for _, l in ipairs(ns.drops.Lines()) do print(l) end end end },   -- (0.35.728: Drops.lua)
         { "button jobs", function() if c.jobs then c.jobs("print") end end },
         { "developer mode", function() if ns.devMode and ns.devMode.Lines then for _, l in ipairs(ns.devMode.Lines()) do print(l) end end end },   -- (0.35.1044: DevMode.lua)

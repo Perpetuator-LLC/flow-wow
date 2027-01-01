@@ -72,6 +72,9 @@ ns.theme = {
     houseOwn = rgb("E69F00"),
     houseNeutral = rgb("C69BFF"),
     walked = rgb("FFD23F"),       -- warm yellow: the paths you've walked, on the world map (MapPaths.lua; 0.35.570: "more of a yellow")
+    -- (26.53.170) Round a spot where two such paths cross and nobody can go from the one to the other (a bridge, a tunnel: TrailLevels.lua), the
+    -- second one: pale blue, rose, sage, the next one where two such spots are close. Pale, so none reads as the route's purple, blue or orange.
+    walkedOver = { rgb("9CCBE3"), rgb("E3A7A7"), rgb("B5D3A0") },
 }
 
 -- Panel skins: the look of Flow's own windows, chosen by the player and

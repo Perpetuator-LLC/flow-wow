@@ -1174,7 +1174,27 @@ yet: [UI.md](UI.md). A new shared part goes in `Modules/UI/`; `tools/lint.ps1` c
   the raw material: anything that turns walks into paths can be run again on it, in game or
   offline (`tools/path-lab.ps1`: thicken the tracks into roads, fill small holes, thin to middle
   lines, prune short dead ends, keep the shortest ways between known places; a picture of each
-  stage). The diagnostics' "walks" section counts points per zone.
+  stage). The diagnostics' "walks" section counts points per zone. Since 26.53.170 a track also holds marks, three characters
+  each (`W.Mark`): "~" the place's name at each change (a number in `walks[cont].names`, "map:sub-zone"), ":" the seconds since
+  the last one, once a minute and after a stand of `W.STOOD`. Read tracks only through `W.Read` / `W.Decode` / `W.Count`.
+- Trail levels (`Modules/Nav/TrailLevels.lua`, `ns.trailLevels`, 26.53.170): trails that cross on the map but not in the world.
+  One rule, for every map, from the walks alone, as the game gives no height. Round each 8-yard spot you've walked, every time you
+  came through is a pass (`TL.At`); passes that share an end of the circle are one way, and so is all that's reached from there, so
+  one walk that turns joins two ways for good (`joined`). Two ways left apart are believed to be on two levels by `TL.Judge`: the
+  doubt is 0.8 for each pass after the first of each, less when one is always walked in one line (under 2 yd wide, four passes),
+  when both are indoors, when a loop was gone round in and out, and when the game's names differ all along; 0.25 is the most. "cross"
+  is two ways through each other in 32 yd; "over" is two on one line for 24 yd or more, apart at both ends (48 or 56 yd). Unsure
+  means one place, as before.
+  **Measured** on 83,000 points of real walks (31 December 2026, `tools/trail-levels.ps1`): 551 places where two ways go through
+  each other and no walk turned; 12 believed apart. A bridge is walked 0.8 to 1.5 yd wide over 64 yd, an open road 2.3 to 17: that
+  tells most. By place (such crossings / believed apart): the Undercity 6 / 3, Thunder Bluff 7 / 2 (two more bridges were walked only
+  twice, and wait), Thousand Needles 14 / 4, Orgrimmar 2 / 0, the Barrens 6 / 0. None looks plainly wrong: ten look right, one (in
+  Desolace) can't be told from the picture, and one is right only in part: in the Undercity's lift room a walk changes level in the middle
+  of its pass, so some of the floor below is coloured too. The names kept from now on are there to settle that.
+  Kept in `ns.db.nav.levels[cont] = { v, seen, list, joined, at }`; a background job (`TL.Start` / `TL.Slice`, never in a fight or a
+  dungeon) looks at ground walked since (`TL.New`, `TL.Spots`) after every `TL.AGAIN` points. `TL.gen` rises with each answer.
+  MapPaths draws it: `TL.Paint` says which joins of the network to leave out and which lines to draw instead, in `ns.theme.walkedOver`
+  (a picture "made clean" doesn't show it). The arrow doesn't go by it yet, nor do PathClean and TrailWalk.
 - Drops (`Modules/Nav/Drops.lua`, 0.35.728; a "fall" faster than anything falls is a teleport and no drop, `D.Real`, 26.53.25): ground you can go down but not back up. The game gives
   no height, so a fall gives a cliff away: `IsFalling` is looked at every `D.TICK` seconds, and a fall
   of `D.SECS` or more (not on a flight, not starting in water) is kept as
