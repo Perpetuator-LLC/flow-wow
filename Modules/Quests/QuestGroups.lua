@@ -604,7 +604,7 @@ function GR.PaintHead(b, line)
         b.headText:SetText(g.say)
         return
     end
-    b.pm:SetTexture(GR.Folded(g, GR.Folds()) and "Interface\\Buttons\\UI-PlusButton-Up" or "Interface\\Buttons\\UI-MinusButton-Up")
+    ns.ui.FoldSign(b.pm, GR.Folded(g, GR.Folds()))
     b.headText:SetFontObject(line.depth == 1 and GameFontNormal or GameFontNormalSmall)
     b.headText:SetText(GR.Title(g))
 end

@@ -117,6 +117,9 @@ ns.theme.BAR = { 0.11, 0.09, 0.06, 0.92 }   -- the current skin's bar (classic v
 -- A list in blocks (Flow Quest Log's zones): one shade, then the other, over the panel's ground. And the line that holds blocks together.
 ns.theme.BANDS = { { 0, 0, 0, 0.28 }, { 1, 1, 1, 0.055 } }
 ns.theme.BRACKET = { 0.62, 0.56, 0.42, 0.85 }
+-- (26.53.167) A heading that opens like a drawer (UI/Drawer.lua): its bar, the panel under it and the line that ends it, one
+-- warm tint in three strengths over whatever ground the window has.
+ns.theme.DRAWER = { lid = { 0.95, 0.80, 0.50, 0.20 }, panel = { 0.95, 0.80, 0.50, 0.10 }, edge = { 0.95, 0.80, 0.50, 0.40 } }
 
 -- Weak registries so UseSkin can repaint what is already on screen, the
 -- way UsePalette recolours live references.

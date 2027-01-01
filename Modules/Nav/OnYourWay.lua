@@ -22,7 +22,7 @@ local NONE = {}
 
 OW.TITLE = "On your way"
 OW.FEW = 3            -- steps listed before "and N more on the way" (the Flow Tracker's RT.WAYS)
-OW.HEAD_H = 14        -- the heading's height, in both windows
+OW.HEAD_H = 14        -- the heading's height in the Flow Tracker (the Flow Router's is a bar you click: M.WAY_HEAD)
 OW.NAMES = 5          -- kinds of herb, ore and hide the Flow Tracker's line names
 OW.ZONE_EVERY = 30    -- seconds the zone's kinds are kept (they change with the zone and your skill, not as you walk)
 OW.SPOTS = 80         -- spots a group of rare things puts on the map (each has its dot: MobSpots.lua, PIN_MAX)

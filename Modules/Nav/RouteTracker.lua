@@ -293,7 +293,25 @@ function RT.Places(top, steps, ways, prof)
     out.tail = y
     return out
 end
-RT.HEAD_GAP = 1
+RT.HEAD_GAP = 3
+-- (26.53.167) What's under that heading stands in the light panel it has in the Flow Router (UI/Drawer.lua), fainter and
+-- without the line at its end: the tracker ends there, and it stays quiet over the world. Nothing folds here. places:
+-- RT.Places', nil: none.
+-- One that can't be drawn is left out: the rows stand without it.
+function RT.PaintWay(body, places)
+    local ok, err = pcall(function()
+        if not (places and places.head) then
+            if body.wayDrawer then body.wayDrawer:Hide() end
+            return
+        end
+        body.wayDrawer = body.wayDrawer or ns.ui.Drawer(body, { left = 4, right = 3, faint = 0.6 })
+        body.wayDrawer:Put(-places.head, ns.onYourWay.HEAD_H, -places.tail)
+    end)
+    if ok then return true end
+    ns.problems.Note("data", "the Flow Tracker's panel of On your way", tostring(err))
+    if body.wayDrawer then pcall(body.wayDrawer.Hide, body.wayDrawer); body.wayDrawer.flowLooks = nil end
+    return false
+end
 -- A row's step lights up on the minimap and, when it's open, on the world map.
 function RT.Light(row)
     local g = row.goal
@@ -824,7 +842,7 @@ function RT:Refresh()
         h.icon:SetShown(not busy)
         if busy then h.spin.Show() else h.spin.Hide() end
     end
-    h.pm:SetTexture(open and "Interface\\Buttons\\UI-MinusButton-Up" or "Interface\\Buttons\\UI-PlusButton-Up")
+    ns.ui.FoldSign(h.pm, not open)
     frame.body:SetShown(open)
     local shown, nWays = 0, 0
     local area   -- (the steps here: the title bar's eye)
@@ -954,6 +972,7 @@ function RT:Refresh()
     end
     frame.way:SetShown(P.head ~= nil)
     if P.head then place(frame.way, P.head) end
+    RT.PaintWay(frame.body, P)
     if line then
         nb.text:SetText(top > 0 and ("|cffd0b070Nearby:|r " .. line) or line)   -- (alone over the steps it says what it is)
         nb.counts, nb.drop, nb.kinds = counts, drop, kinds

@@ -693,7 +693,7 @@ function V:Refresh()
     local nSell = (ns.db.sell.junkAll ~= false and #junk or 0) + #proposed
     f.title:SetText(string.format("Flow Seller  |cff%s%d item%s to sell|r", nSell > 0 and "ffffff" or "888888",
         nSell, nSell == 1 and "" or "s"))
-    f.head.pm:SetTexture(collapsed and "Interface\\Buttons\\UI-PlusButton-Up" or "Interface\\Buttons\\UI-MinusButton-Up")
+    ns.ui.FoldSign(f.head.pm, collapsed)
     f.auto:SetChecked(ns.db.sell.autoAll == true)
     f.clean:SetChecked(ns.db.sell.autoCleanup ~= false)
     f.clean:SetEnabled(V.CanCleanup())

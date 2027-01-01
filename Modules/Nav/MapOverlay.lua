@@ -1300,11 +1300,14 @@ end
 -- professions' stood at a fixed height, on the title's second line).
 --   titleHeight: the title's words as they stand; wp, prof: whether each standing line is there; tabs: whether your
 --   professions' row of tabs is (ProfDrawer.lua); drawer: how tall their open drawer is when it's kept open;
---   way: "On your way" (26.53.37, OnYourWay.lua), nil: no such section, else { rows = steps done in passing listed in it }:
---   its heading stands over the professions, its rows under them
---   -> { wp, way, prof, tabs (nil: not there), drawer (where it opens), ways (its first row), rows } as offsets from the Router's top
+--   way: "On your way" (26.53.37, OnYourWay.lua), nil: no such section, else { rows = steps done in passing listed in it, folded }:
+--   its heading stands over the professions, its rows under them; (26.53.167) all of it in one panel under the heading
+--   -> { wp, way, prof, tabs (nil: not there), drawer (where it opens), ways (its first row), foot (where its panel ends; nil:
+--        nothing under the heading), rows } as offsets from the Router's top
 M.TITLE_TOP, M.TITLE_GAP = 84, 5   -- the title's own offset, and the room under one line of it
-M.WAY_PAD = 5                      -- under the section, before the steps in order
+M.WAY_HEAD = 18                    -- the heading of "On your way", a bar you click
+M.WAY_IN = 3                       -- inside its panel, over and under what's in it
+M.WAY_PAD = 7                      -- under the section, before the steps in order
 function M.HeadLayout(titleHeight, wp, prof, tabs, drawer, way)
     local out = {}
     local y = M.TITLE_TOP + M.TITLE_LINE + M.TITLE_GAP + M.TitleExtra(titleHeight, M.TITLE_LINE)
@@ -1312,8 +1315,9 @@ function M.HeadLayout(titleHeight, wp, prof, tabs, drawer, way)
     if way then
         y = y + M.PROF_PAD
         out.way = -y
-        y = y + ns.onYourWay.HEAD_H + 2
+        y = y + M.WAY_HEAD + (way.folded and 0 or M.WAY_IN)
     end
+    local top = y
     if prof then
         if not way then y = y + M.PROF_PAD end
         out.prof = -y
@@ -1328,7 +1332,13 @@ function M.HeadLayout(titleHeight, wp, prof, tabs, drawer, way)
     end
     if way then
         out.ways = -y
-        y = y + (way.rows or 0) * M.ROW_H + M.WAY_PAD
+        y = y + (way.rows or 0) * M.ROW_H
+        if not way.folded then
+            local any = y > top
+            y = y + M.WAY_IN
+            if any then out.foot = -y end
+        end
+        y = y + M.WAY_PAD
     end
     out.rows = -y
     return out
@@ -2082,28 +2092,35 @@ end
 
 -- (26.52.101) Pure: the ^'s tooltip: the words of every "Add to my custom route" as Ctrl goes (Nav.lua
 -- N.CustomAddLabel), then a line a click. route: the route that carries on after the step, in words
--- (N.OrderWords); ctrl: Ctrl is held; lines: you're on a custom route of picked lines, which it joins.
-function M.UpTipLines(route, ctrl, lines)
+-- (N.OrderWords); ctrl: Ctrl is held; lines: you're on a custom route of picked lines, which it joins; down: a row of
+-- "On your way", whose chevron points down: the steps it goes to the top of are under it.
+M.DOWN_ADDS = "Click: it goes to the top of your steps below, and they all stay after it."
+M.DOWN_JOINS = "Click: it joins your custom route, at the top of your steps below."
+function M.UpTipLines(route, ctrl, lines, down)
     local N = ns.nav
+    local adds, joins = down and M.DOWN_ADDS or N.CLICK_ADDS, down and M.DOWN_JOINS or N.CLICK_JOINS
     return {
         N.CustomAddLabel(ctrl),
-        lines and N.CLICK_JOINS or (N.CLICK_ADDS .. " When it's done you're back on " .. tostring(route or "your route") .. "."),
+        lines and joins or (adds .. " When it's done you're back on " .. tostring(route or "your route") .. "."),
         N.CTRL_SETS .. " (Its quest line too.)",
     }
 end
 
 -- The row handle: a ^ chevron ("add it at the top"; with Ctrl held and the mouse on it, a line under it: the
 -- list is cleared first), or Flow's (o) target marker on the active step. Also drawn in the help legend, so they look the same.
-function M.MakeHandle(parent, size)
+-- down (26.53.167): the chevron points down. "Normally that means it's going to become the top item, but they're above the
+-- current item. So maybe we do a down chevron, so it's really clear that you're pushing it down into the top list."
+function M.MakeHandle(parent, size, down)
     local go = CreateFrame("Button", nil, parent)
     go:SetSize(size, size)
     go.bg = go:CreateTexture(nil, "BACKGROUND")
     go.bg:SetAllPoints()
+    go.down = down and true or false
     go.arms = { go:CreateLine(nil, "ARTWORK"), go:CreateLine(nil, "ARTWORK") }
     for k, l in ipairs(go.arms) do
         l:SetThickness(2)
-        l:SetStartPoint("CENTER", go, (k == 1 and -1 or 1) * 4, -2)
-        l:SetEndPoint("CENTER", go, 0, 3)
+        l:SetStartPoint("CENTER", go, (k == 1 and -1 or 1) * 4, down and 3 or -2)
+        l:SetEndPoint("CENTER", go, 0, down and -2 or 3)
     end
     go.under = go:CreateTexture(nil, "ARTWORK")
     go.under:SetSize(10, 2); go.under:SetPoint("CENTER", 0, -6)
@@ -2326,7 +2343,7 @@ local function buildHelp(f)
     q.text:SetPoint("CENTER"); q.text:SetText("?")
 
     local pop = CreateFrame("Frame", nil, f, BackdropTemplateMixin and "BackdropTemplate" or nil)
-    pop:SetSize(250, 82)
+    pop:SetSize(250, 108)
     pop:SetPoint("TOPRIGHT", q, "BOTTOMRIGHT", 0, -4)
     pop:SetFrameStrata("TOOLTIP")
     if pop.SetBackdrop then
@@ -2335,18 +2352,19 @@ local function buildHelp(f)
     end
     local function line(y, handle, text)
         local fs = pop:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        fs:SetPoint("TOPLEFT", handle and 30 or 8, y - 2); fs:SetPoint("RIGHT", -8, 0)
+        fs:SetPoint("TOPLEFT", handle and 30 or 8, y - 2); fs:SetPoint("TOPRIGHT", -8, y - 2)
         fs:SetJustifyH("LEFT"); fs:SetText(text)
         if handle then
-            local h = M.MakeHandle(pop, ROW_H - 2)
+            local h = M.MakeHandle(pop, ROW_H - 2, handle == "down")
             h:SetPoint("TOPLEFT", 8, y); h:EnableMouse(false)
             h.active = handle == "active"
             pop[handle] = h
         end
     end
     line(-8, "go", "Add to my custom route, at the top (Ctrl+click: clear the rest first)")
-    line(-28, "active", "Where you're heading: always the top row")
-    line(-50, nil, "Click a step's name to open it. Right-click to skip it or for more.")
+    line(-36, "down", "The same, for a step on your way")
+    line(-56, "active", "Where you're heading: always the top row")
+    line(-76, nil, "Click a step's name to open it. Right-click to skip it or for more.")
     pop:Hide()
     function q:Paint(hot)
         local c = theme().route
@@ -2356,7 +2374,7 @@ local function buildHelp(f)
     q:Paint(false)
     q:SetScript("OnEnter", function(self)
         self:Paint(true)
-        pop.go:Paint(false); pop.active:Paint(false)  -- follow the current route colour
+        pop.go:Paint(false); pop.down:Paint(false); pop.active:Paint(false)  -- follow the current route colour
         pop:Show()
     end)
     q:SetScript("OnLeave", function(self) self:Paint(false); pop:Hide() end)
@@ -2615,7 +2633,8 @@ local function buildList(rest)
     local hover = M.hover
     f.way = M.MakeWayHead(f)   -- (26.53.37: "On your way", over the professions and what's done in passing)
     f.ways = {}
-    function f.NewRow(i)
+    -- down: a row of "On your way": its chevron points down, at the steps
+    function f.NewRow(i, down)
         local r = CreateFrame("Button", nil, f)
         r:SetHeight(ROW_H - 2)
         r:SetPoint("TOPLEFT", 8, -102 - (i - 1) * ROW_H)
@@ -2624,12 +2643,12 @@ local function buildList(rest)
         r.hl = r:CreateTexture(nil, "HIGHLIGHT")
         r.hl:SetAllPoints()
         r.hl:SetColorTexture(1, 1, 1, 0.1)
-        r.go = M.MakeHandle(r, ROW_H - 2)
+        r.go = M.MakeHandle(r, ROW_H - 2, down)
         r.go:SetPoint("LEFT", 0, 0)
         -- The ^'s own words, again as Ctrl goes down and up (M.PaintUp).
         function r.go:UpTip()
             ns.Tip(self, "ANCHOR_RIGHT")
-            for n, l in ipairs(M.UpTipLines(ns.nav.OrderWords(), ns.nav.CtrlHeld(), ns.focus.State() == "lines")) do
+            for n, l in ipairs(M.UpTipLines(ns.nav.OrderWords(), ns.nav.CtrlHeld(), ns.focus.State() == "lines", self.down)) do
                 if n == 1 then GameTooltip:AddLine(l) else GameTooltip:AddLine(l, 1, 1, 1, true) end
             end
         end
@@ -2785,17 +2804,20 @@ end
 
 -- (26.53.37) The Flow Router's "On your way": its heading (a click folds the section away, and brings it back), your
 -- professions' tabs under it, then the steps done in passing. What's in it is OnYourWay.lua's, the same as in the Flow Tracker.
+-- (26.53.167) The heading is a bar, and all of it stands in a light panel under it (UI/Drawer.lua).
 M.waysOpen = false     -- "and N more" clicked
 M.WAY_LEAVE = 4        -- rows of the ordered steps there's always room for under it
 function M.WayFolded() return ns.db.nav.wayFolded == true end
 function M.MakeWayHead(f)
     local w = CreateFrame("Button", nil, f)
-    w:SetHeight(ns.onYourWay.HEAD_H)
+    w:SetHeight(M.WAY_HEAD)
+    w.sign = w:CreateTexture(nil, "ARTWORK")
+    w.sign:SetSize(14, 14); w.sign:SetPoint("LEFT", 5, 0)
     w.text = w:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    w.text:SetPoint("LEFT", 0, 0); w.text:SetPoint("RIGHT", 0, 0)
+    w.text:SetPoint("LEFT", w.sign, "RIGHT", 5, 0); w.text:SetPoint("RIGHT", -4, 0)
     w.text:SetJustifyH("LEFT"); w.text:SetWordWrap(false)
     w.hl = w:CreateTexture(nil, "HIGHLIGHT"); w.hl:SetAllPoints()
-    w.hl:SetColorTexture(1, 1, 1, 0.08)
+    w.hl:SetColorTexture(1, 1, 1, 0.12)
     w:SetScript("OnClick", function()
         ns.db.nav.wayFolded = not M.WayFolded() or nil
         GameTooltip:Hide()
@@ -2807,6 +2829,23 @@ function M.MakeWayHead(f)
     end)
     w:Hide()
     return w
+end
+-- The section's bar and panel, where head (M.HeadLayout's) puts them; nil: none. One that can't be drawn is left out: the
+-- heading and the rows stand without it.
+M.WAY_X = 4   -- from the Router's sides: a little wider than the rows
+function M.PaintWay(f, head)
+    local ok, err = pcall(function()
+        if not (head and head.way) then
+            if f.wayDrawer then f.wayDrawer:Hide() end
+            return
+        end
+        f.wayDrawer = f.wayDrawer or ns.ui.Drawer(f, { left = M.WAY_X, right = M.WAY_X, edge = true })
+        f.wayDrawer:Put(head.way, M.WAY_HEAD, head.foot)
+    end)
+    if ok then return true end
+    M.NoteError("the panel of On your way", err)
+    if f.wayDrawer then pcall(f.wayDrawer.Hide, f.wayDrawer); f.wayDrawer.flowLooks = nil end
+    return false
 end
 -- Pure: the section's rows. list: OnYourWay.lua's OW.List; open: "and N more" clicked; most: rows there's room for
 -- -> { { goal, i } | { more = its words, tip = its tooltip's lines } }
@@ -3003,7 +3042,7 @@ local function updateList(rest)
     local hidden = collapsed()
     ns.ui.Say(list.toggle.text, "Flow Router")
     if ns.ui.Say(list.toggle.state, hidden and "show" or "hide") then
-        list.toggle.pm:SetTexture(hidden and "Interface\\Buttons\\UI-PlusButton-Up" or "Interface\\Buttons\\UI-MinusButton-Up")
+        ns.ui.FoldSign(list.toggle.pm, hidden)
     end
     list.bg:SetShown(not hidden)
     list.title:SetShown(not hidden)
@@ -3027,6 +3066,7 @@ local function updateList(rest)
         list.wp:Hide()
         if list.profRow then list.profRow:Hide() end
         list.way:Hide()
+        M.PaintWay(list, nil)
         for _, r in ipairs(list.ways) do r:Hide() end
         if ns.profDrawer then ns.profDrawer.HideAll() end
         if list.more then list.more:Hide() end
@@ -3076,7 +3116,7 @@ local function updateList(rest)
     local anyProf = profShown
     if folded then list.profRow:Hide(); profShown = false end
     local function layout(tabs, kept, n)
-        return M.HeadLayout(tall, wpShown, profShown, tabs, kept, (anyProf or tabs or #wayList > 0) and { rows = n } or nil)
+        return M.HeadLayout(tall, wpShown, profShown, tabs, kept, (anyProf or tabs or #wayList > 0) and { rows = n, folded = folded } or nil)
     end
     -- (26.52.125) Your professions, a tab each in one row, and the drawer under them (ProfDrawer.lua).
     local PD = ns.profDrawer
@@ -3105,12 +3145,14 @@ local function updateList(rest)
     if head.prof then put(list.profRow, head.prof) end
     list.way:SetShown(head.way ~= nil)
     if head.way then
-        put(list.way, head.way)
-        ns.ui.Say(list.way.text, (folded and "+ " or "- ") .. ns.onYourWay.TITLE .. (folded and #wayList > 0 and string.format(" (%d)", #wayList) or ""))
+        put(list.way, head.way, M.WAY_X)
+        ns.ui.FoldSign(list.way.sign, folded)
+        ns.ui.Say(list.way.text, ns.onYourWay.TITLE .. (folded and #wayList > 0 and string.format(" (%d)", #wayList) or ""))
     end
+    M.PaintWay(list, head)
     for k, e in ipairs(wayRows) do
         local r = list.ways[k]
-        if not r then r = list.NewRow(k); list.ways[k] = r end
+        if not r then r = list.NewRow(k, true); list.ways[k] = r end
         put(r, head.ways - (k - 1) * ROW_H)
         M.FillWayRow(r, e)
     end

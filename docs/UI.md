@@ -37,6 +37,8 @@ protected. They have their own rules: "Blocked actions" and "WoW: Forever quirks
 | A tick, or one of a few choices, with its words | `ns.ui.Check(parent, opts)`; a setting: `ns.settings:AddCheck` | `Modules/UI/Check.lua` |
 | A bar (health, a cast, time left) | `ns.ui.Bar(parent, { name, area })`: a status bar in the style the player picked. A plain texture whose length Flow sets: `ns.bars.Fill(texture, r, g, b, a)`. Never give either a picture of its own | `Modules/UI/Bar.lua` |
 | A row of tabs with icons, one line tall, that always fits | `ns.ui.Tabs(parent, opts)` | `Modules/UI/Tabs.lua` |
+| The + or - of a heading that folds | `ns.ui.FoldSign(texture, folded)`: a picture, never a typed "+" or "-" before the words | `Modules/UI/Drawer.lua` |
+| A heading that opens like a drawer: a bar, and a light panel round what belongs to it | `ns.ui.Drawer(parent, { left, right, edge, faint })`, `d:Put(top, lid, bottom)`: see [below](#a-drawer-under-a-heading) | `Modules/UI/Drawer.lua` |
 | Words, a place or a look written again and again | `ns.ui.Say(fs, words)`, `ns.ui.Across(f, y, x)`, `ns.ui.New(f, key, ...)`: only what's new is written | `Modules/UI/Same.lua` |
 | An icon whose click waits for something (a fight's end) | `ns.ui.WaitMark(button, true)`: a pulsing gold glow and a small clock; `false` takes it off | `Modules/UI/WaitMark.lua` |
 | A close button, a scroll area, a list | not shared yet: see [below](#not-shared-yet) | |
@@ -256,6 +258,19 @@ They always fit: the names go first, then the numbers, the icons stay (`U.TabFit
 others leave, `mark` puts a letter in gold after its icon. The chosen one has a gold line under it and gold words. `Put` can be called as
 often as you like: a key keeps its frame (`row.tabs[key]`), so nothing flickers under the mouse. The Flow Router's professions are one
 (`Modules/Nav/ProfDrawer.lua`, 26.52.125). The tabs of Flow Buttons, Flow Banker, Flow Auctions and Flow Quest Log are still their own.
+
+## A drawer under a heading
+
+```lua
+local d = ns.ui.Drawer(f, { left = 4, right = 4, edge = true })   -- edge: a thin line where it ends; faint = 0.6: only that much of the tint
+d:Put(top, lid, bottom)                                           -- from f's top, down is minus: where the bar starts, its height, where the panel ends
+d:Put(top, lid, nil)                                              -- folded: the bar alone
+```
+
+Two flat tints of one colour (`ns.theme.DRAWER`) and no border. They are pictures on `f` itself: the heading you click (a button of its own, the
+whole bar), the rows and what lights up under the mouse stand over them. Leave a few pixels between `bottom` and what comes next, and give what's
+inside 3 over and under it. It only decorates: draw it in a `pcall` and let the rows stand without it. The Flow Router's "On your way" is one
+(`M.PaintWay`), and the Flow Tracker's, fainter because the world shows through (`RT.PaintWay`), 26.53.167. Folding itself stays the window's.
 
 ## Not shared yet
 

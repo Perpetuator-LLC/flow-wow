@@ -326,13 +326,19 @@ end)
 -------------------------------------------------------------------------------
 
 ns:Register("test", "on your way: the Flow Router's section over the steps takes room only when it's there", function(t)
-    local M, OW = ns.mapOverlay, ns.onYourWay
+    local M = ns.mapOverlay
     t:eq(M.HeadLayout(13).rows, -102, "nothing standing: the steps begin where they did")
     local h = M.HeadLayout(13, false, false, true, 0, { rows = 3 })
     t:ok(h.way > h.tabs and h.tabs > h.ways and h.ways > h.rows, "heading, your professions, what's on the way, then the steps")
-    t:eq(h.rows, h.ways - 3 * M.ROW_H - M.WAY_PAD, "room for three rows")
-    local folded = M.HeadLayout(13, false, false, false, 0, { rows = 0 })
-    t:ok(folded.tabs == nil and folded.rows == folded.way - OW.HEAD_H - 2 - M.WAY_PAD, "folded: its heading only")
+    t:ok(h.foot < h.ways - 3 * M.ROW_H and h.rows == h.foot - M.WAY_PAD and M.WAY_PAD > 2, "room for three rows, the panel's end under them, and a gap before the steps")
+    local folded = M.HeadLayout(13, false, false, false, 0, { rows = 0, folded = true })
+    t:ok(folded.tabs == nil and folded.foot == nil and folded.rows == folded.way - M.WAY_HEAD - M.WAY_PAD, "folded: its heading only, no panel")
+    t:eq(M.HeadLayout(13, false, false, false, 0, { rows = 0 }).foot, nil, "open with nothing there's room for: no empty panel")
+    t:eq(M.HeadLayout(13, false, false, true, 0, { rows = 0 }).foot, h.ways - M.WAY_IN, "professions only: the panel is round them")
+    t:eq(M.HeadLayout(13, false, false, true, 60, { rows = 3 }).foot, h.foot - 60, "a profession's list kept open: the panel is as much taller")
+    local more = M.HeadLayout(13, false, false, true, 0, { rows = 8 })
+    t:ok(more.way == h.way and more.tabs == h.tabs and more.ways == h.ways and more.rows == h.rows - 5 * M.ROW_H, "a longer list: only what's under it moves")
+    t:eq(M.HeadLayout(13, false, false, true).foot, nil, "no section: no panel")
     t:ok(M.HeadLayout(13, true, false, true, 40, { rows = 1 }).ways < h.ways, "your waypoint and an open drawer move it down")
 end)
 
@@ -395,11 +401,25 @@ ns:Register("test", "click: on your way: the Flow Router lists it over the steps
         for _, r in ipairs(ways) do if r:IsShown() then n = n + 1 end end
         t:ok(M.waysOpen and n > 4, "all of them: " .. n .. " rows")
         -- Folded away, and back.
+        local d, SIGN = _G.FlowMapRoute.wayDrawer, ns.ui.FOLD_SIGN
+        t:ok(d and d.lid:IsShown() and d.panel:IsShown() and d.edge:IsShown(), "a panel under the heading, with an end")
+        t:ok(head.sign.flowLooks.fold[1] == false and not head.text:GetText():find("^[-+]"), "its fold sign is a picture, not a letter")
         t:runs("the heading pointed at", head:GetScript("OnEnter"), head)
         t:runs("the heading clicked", head:GetScript("OnClick"), head, "LeftButton")
         t:ok(M.WayFolded() and head:IsShown() and not ways[1]:IsShown(), "folded: only the heading")
+        t:ok(d.lid:IsShown() and not d.panel:IsShown() and not d.edge:IsShown(), "no empty panel under it")
+        t:ok(head.sign.flowLooks.fold[1] == true and SIGN.shut ~= SIGN.open and head.text:GetText():find("(6)", 1, true) ~= nil, "a +, and how many: " .. tostring(head.text:GetText()))
         t:runs("clicked again", head:GetScript("OnClick"), head, "LeftButton")
-        t:ok(not M.WayFolded() and ways[1]:IsShown(), "and back")
+        t:ok(not M.WayFolded() and ways[1]:IsShown() and d.panel:IsShown(), "and back")
+        -- A panel that can't be drawn: the rows stand without it.
+        local put, noted = d.Put, nil
+        d.Put = function() error("test: no panel", 0) end
+        with(M, "NoteError", function(what) noted = what end, function() t:runs("the list", M._updateList) end)
+        d.Put = put
+        t:ok(noted ~= nil, "an error in the panel is noted, and stops nothing")
+        t:ok(head:IsShown() and ways[1]:IsShown() and look()["test:step3"] and not d.lid:IsShown() and not d.panel:IsShown(), "heading, rows and steps are there, without it")
+        M._updateList()
+        t:ok(d.lid:IsShown() and d.panel:IsShown(), "and it's back with the next fill")
     end)
     router(t, (planned(3, 0)), {}, {}, function(_, ways, head)
         t:ok(not head:IsShown() and not (ways[1] and ways[1]:IsShown()), "nothing in passing and no professions: no section")
@@ -407,6 +427,78 @@ ns:Register("test", "click: on your way: the Flow Router lists it over the steps
     router(t, (planned(3, 0)), {}, { tabs = true }, function(_, _, head) t:ok(head:IsShown(), "professions only: under the same heading") end)
     plan, along = planned(3, 1)
     router(t, plan, along, { tabs = false }, function(_, ways, head) t:ok(head:IsShown() and ways[1]:IsShown(), "the tabs' setting off: only they are gone") end)
+end)
+
+ns:Register("test", "click: on your way: its chevrons point down, a step's up; a click puts it at the top, with Ctrl it's all of it", function(t)
+    local M, N = ns.mapOverlay, ns.nav
+    local plan, along = planned(3, 2)
+    router(t, plan, along, {}, function(look, ways)
+        local go, own = ways[1].go, look()["test:step2"].go
+        t:ok(go.down and not own.down, "down to the steps under it; up on a step's own row")
+        t:ok(go:IsShown() and go.arms[1]:IsShown(), "it's there")
+        for _, ctrl in ipairs({ false, true }) do
+            local put, clear, lines
+            with(N, "CtrlHeld", function() return ctrl end, function() with(N, "PutFirst", function(_, key, all) put, clear = key, all end, function()
+                local tip = M.UpTipLines
+                with(M, "UpTipLines", function(...) lines = tip(...) return lines end, function()
+                    t:runs("pointed at", go:GetScript("OnEnter"), go)
+                    t:eq(go.under:IsShown(), ctrl, "the line under it with Ctrl only")
+                    t:runs("clicked", go:GetScript("OnClick"), go, "LeftButton")
+                    t:runs("left", go:GetScript("OnLeave"), go)
+                end)
+            end) end)
+            t:ok(put == "77:1" and (clear and true or false) == ctrl, "what a click did before")
+            t:ok(lines and lines[1] == N.CustomAddLabel(ctrl) and (lines[2]:find("top of your steps", 1, true)) ~= nil, "its words: " .. tostring(lines and lines[2]))
+        end
+    end)
+    t:eq(M.UpTipLines("x", false, true, true)[2], M.DOWN_JOINS, "on a custom route of picked lines: it joins them, under it")
+    t:ok(M.UpTipLines("x", false, false)[2]:find(N.CLICK_ADDS, 1, true) ~= nil, "a step's own ^ says what it did")
+    M:Preview(nil)
+end)
+
+ns:Register("test", "on your way: the Flow Tracker has the same panel round it, and no more than that", function(t)
+    local RT = ns.routeTracker
+    local plan, along = planned(2, 2)
+    tracker(t, plan, along, { line = "Goldthorn x3" }, function(f)
+        local d = f.body.wayDrawer
+        t:ok(d and d.lid:IsShown() and d.panel:IsShown() and d.edge == nil, "a panel, without the line at its end")
+        local put = d.Put
+        d.Put = function() error("test: no panel", 0) end
+        with(ns.problems, "Note", function() end, function() t:ok(RT.PaintWay(f.body, { head = 10, tail = 50 }) == false and not d.panel:IsShown(), "one that can't be drawn is left out") end)
+        d.Put = put
+    end)
+    tracker(t, (planned(2, 0)), {}, {}, function(f)
+        local d = f.body.wayDrawer
+        t:ok(not d or not (d.lid:IsShown() or d.panel:IsShown()), "nothing in passing: no panel")
+    end)
+end)
+
+ns:Register("test", "ui: a drawer: its bar, its panel, folded, and written again only when it moves", function(t)
+    local U, f = ns.ui, CreateFrame("Frame", nil, UIParent)
+    f:SetSize(200, 200); f:SetPoint("CENTER", UIParent, "CENTER", 0, -3000)   -- (off the screen)
+    local d = U.Drawer(f, { left = 4, right = 4, edge = true })
+    t:ok(not d.lid:IsShown() and not d.panel:IsShown(), "nothing before it's put somewhere")
+    d:Put(-10, 18, -80)
+    t:near(d.lid:GetHeight(), 18, 0.5, "the bar")
+    t:near(d.panel:GetHeight(), 52, 0.5, "the panel, from the bar to its end")
+    t:near(f:GetTop() - d.panel:GetBottom(), 80, 0.5, "ends where it's told")
+    t:near(d.edge:GetBottom(), d.panel:GetBottom(), 0.5, "the line is its last one")
+    local n = 0
+    d.panel.SetPoint = function() n = n + 1 end
+    d:Put(-10, 18, -80)
+    d.panel.SetPoint = nil
+    t:eq(n, 0, "the same again: nothing written")
+    d:Put(-10, 18, nil)
+    t:ok(d.lid:IsShown() and not d.panel:IsShown() and not d.edge:IsShown(), "folded: the bar alone")
+    d:Put(-10, 18, -28)
+    t:ok(not d.panel:IsShown(), "nothing in it: no panel")
+    d:Hide()
+    t:ok(not d.lid:IsShown(), "gone")
+    local tex = f:CreateTexture()
+    t:ok(U.FoldSign(tex, true) and not U.FoldSign(tex, true) and U.FoldSign(tex, nil), "the fold sign: +, the same, -")
+    local L = ns.theme.DRAWER
+    t:ok(L.panel[4] < L.lid[4] and L.panel[4] >= 0.06 and L.lid[4] <= 0.3, "a light tint, the bar a little stronger")
+    f:Hide()
 end)
 
 -------------------------------------------------------------------------------

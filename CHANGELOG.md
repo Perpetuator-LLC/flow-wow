@@ -1,5 +1,13 @@
 # Changelog
 
+## 26.53.167
+
+Not checked in game yet:
+
+- **"On your way" in the Flow Router is a drawer now.** Its heading is a bar you click, with a + or -, and it lights up under the mouse. What belongs to it, your profession tabs and the steps you do in passing, stands in a lightly tinted panel under it, with a clear end and a gap before your route. Folded, only the bar is left, with how many there are.
+- **The arrows on those rows point down,** since a click puts the step at the top of your steps below. What a click and Ctrl+click do is as it was; on your route's own steps the arrow still points up. The ? at the top of the Flow Router shows both.
+- The Flow Tracker has the same panel round "On your way", fainter, so it stays quiet over the world.
+
 ## 26.53.166
 
 Not checked in game yet:

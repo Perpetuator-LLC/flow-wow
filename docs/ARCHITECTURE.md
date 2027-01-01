@@ -584,6 +584,8 @@ taken along, then the groups of rare drops; `OW.Row` words a row (no "On the way
 - The Flow Router (`M.WayRows`, `M.FillWayRow`, a place in `M.HeadLayout`): the heading, the profession tabs, the steps, over the numbered list. `OW.Is(s, i)` leaves them out of that list; the
   numbers are the plan's own, so one is missing where such a step was. The plan, the export and "why it's here" don't know of any of this.
 - The Flow Tracker (`RT.Places`, `RT.WayEntry`): the heading, `RT.WAYS` of them, the professions' line (`OW.Prof`: `OW.Kinds` puts what you need or raises a skill first, near you before the zone's).
+- In both the section stands in one light panel under its heading (`ns.ui.Drawer`, 26.53.167): `M.PaintWay` from `head.way` to `head.foot`, `RT.PaintWay` from `head` to `tail`. In the Flow Router the heading is a
+  bar you click (`M.WAY_HEAD`), and the rows' chevron points down (`M.MakeHandle(parent, size, true)`, `go.down`): a click puts the step at the top of the steps under it.
 - `goal.points` of a group is empty: `OW.Placed(goal, map)` gives a stand-in with the places of its parts on one map, which the map draws. The tooltip's "most of them" line is the `stepNote` "thickest" (`OW.Thickest`).
 - Tests: `Modules/Tests/OnYourWay.lua`.
 
@@ -958,6 +960,8 @@ yet: [UI.md](UI.md). A new shared part goes in `Modules/UI/`; `tools/lint.ps1` c
   Lint refuses a status bar made anywhere else.
 - `ns.ui.Tabs(parent, opts)` (`Modules/UI/Tabs.lua`, 26.52.125): a row of tabs one line tall, `row:Put(list, width)`, `row:Choose(chosen, lit)`,
   one frame a key in `row.tabs`. `U.TabFit` (pure) says what fits: names, numbers or icons alone. The Flow Router's professions use it.
+- `ns.ui.FoldSign(texture, folded)` and `ns.ui.Drawer(parent, opts)` (`Modules/UI/Drawer.lua`, 26.53.167): the + or - of a heading that folds (the Flow Router's, the Flow Tracker's,
+  Flow Seller's and Flow Quest Log's), and the bar and light panel of a heading that opens like a drawer, in `ns.theme.DRAWER`'s tints. `d:Put(top, lid, bottom)` writes only what moved.
 - `ns.priceChart.AltClick(region, itemOf)` (`Modules/Items/PriceChart.lua`, 26.52.68): Alt + click on a row, line or button of
   Flow's that shows an item opens Flow Prices instead of the region's own click. `PC.WorksOn(owner, id)` says whether that click works on what a
   tooltip belongs to (such a region, a bag slot, a row of the auction house's lists): the item tooltip's words go by it. `PC.Held()`
@@ -1063,7 +1067,7 @@ yet: [UI.md](UI.md). A new shared part goes in `Modules/UI/`; `tools/lint.ps1` c
   on hover uses both; the self-test "hover list: neighbouring rows' mouse areas touch" checks the lists.
   `HL.WidestGap(rows, all, heads)`: the space a heading stands in between two groups of rows is no gap (26.53.43).
 - The Flow Router's head (`Modules/Nav/MapOverlay.lua`, 26.52.64): `M.HeadLayout(titleHeight, wp, prof, tabs, drawer, way)` says where your
-  waypoint's line, the heading "On your way", the one line for professions, their row of tabs, its drawer, the steps done in passing and the rows go, each under the one before, and `M.HeadFit` how many rows fit.
+  waypoint's line, the heading "On your way", the one line for professions, their row of tabs, its drawer, the steps done in passing and the rows go, each under the one before, and `foot`, where the panel round "On your way" ends; `M.HeadFit` how many rows fit.
   `updateList` asks once the title has its final words. A new standing line goes in there, never at a height of its own.
 - `ns.profTarget` (`Modules/Nav/ProfTarget.lua`, 26.52.64): where your professions send you now, one answer for the
   profession arrow and the minimap's pointer (`updateProf`), the Flow Router's professions line, its tooltip and the map.
