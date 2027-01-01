@@ -51,7 +51,7 @@ ns:Register("test", "house fees: the cut and the deposit are learned a house at 
         t:near(HF.Cut("Neutral"), 0.15, 0.001, "the neutral one's by its own")
         t:near(L.Cut(own), 0.04, 0.001, "the ledger's cut is this one")
         t:near(L.DepositRateOf(e, nil, own), 0.2, 0.001, "25 posts at the neutral house since: your own deposit is still a fifth")
-        t:near(L.DepositRateOf(e, nil, "Neutral"), 3, 0.001, "and the neutral one 3 times the vendor's price")
+        t:near(L.DepositRateOf(e, nil, "Neutral"), 0.6, 0.001, "and the neutral one, for what stacks, a fifth of the 3 times quoted")
         t:near(L.DepositRateOf({}, nil, "Neutral", 1), 1, 0.001, "no post there: what the house is first taken for")
         -- What the purse says, once it was measured twice.
         e[#e + 1] = ledgerPost("Neutral", 3, 100, 10, 0.2)
@@ -75,6 +75,8 @@ end)
 ns:Register("test", "house fees: a letter finds its house and its post, and says what was kept of the deposit", function(t)
     local HF, PL = ns.houseFees, ns.postLog
     local own = HF.Own()
+    ns.tests.WithLedger({ entries = {} }, function()   -- (the houses' first figures, not your own)
+    HF.Dirty()
     local list = {
         posted(1, 4304, "Thick Leather", 12, 489, 300, own, 3), posted(2, 4304, "Thick Leather", 12, 489, 300, "Neutral", 3, 2000),
         posted(3, 5763, "Red Woolen Bag", 1, 1332, 700, "Neutral", 3),
@@ -83,7 +85,7 @@ ns:Register("test", "house fees: a letter finds its house and its post, and says
     PL.Letter(list, e)
     t:ok(list[2].out == "sold" and list[1].sold == 0, "the same thing up at both for the same price: the 15% letter is the neutral post's")
     t:ok(e.house == "Neutral" and e.com, "and the ledger's entry is that house's")
-    t:ok(e.quoted == 10800 and e.back == 2160 and e.kept == 8640, "1.08g quoted, 21.6s back: the rest counted as kept (" .. tostring(e.kept) .. ")")
+    t:ok(e.quoted == 10800 and e.back == 2160 and e.kept == nil, "1.08g quoted, 21.6s back: that's all that was paid, nothing kept (" .. tostring(e.kept) .. ")")
     local bag = letter(LETTERS[5])
     PL.Letter(list, bag)
     t:ok(bag.back == 2100 and bag.quoted == 2100 and bag.kept == nil and not bag.com, "the bag: all 21s back, nothing kept")
@@ -92,7 +94,40 @@ ns:Register("test", "house fees: a letter finds its house and its post, and says
     local back = { kind = "expired", name = "Kingsblood", qty = 8, t = 9 * HOUR, deposit = 1 }
     PL.Letter(list, back)
     t:ok(list[2].out ~= nil and list[1].out == nil, "after 9 hours it's the 8-hour one's, not the 24-hour one's")
-    t:ok(back.house == "Neutral" and back.deposit == 240, "with the deposit of that post: " .. tostring(back.deposit))
+    t:ok(back.house == "Neutral" and back.deposit == 48, "with what that post's deposit cost, a fifth of 240: " .. tostring(back.deposit))
+    end)
+    HF.Dirty()
+end)
+
+ns:Register("test", "house fees: a deposit never paid doesn't have a thing given up at the neutral house", function(t)
+    local HF, P, AH, L = ns.houseFees, ns.posting, ns.auction, ns.ledger
+    local ID, NAME = 990022, "Test Blossom"
+    swaps({ { ns.db.ah, "postsNeutral", {} }, { AH, "house", "Neutral" }, { ns.api, "ItemInfo", function() return NAME end } }, function()
+        ns.tests.WithLedger({ entries = {} }, function()
+            HF.Dirty()
+            t:near((HF.Cost({ dep = 240, qty = 8, house = "Neutral" })), 48, 0.001, "a stack there: a fifth of the quote")
+            t:near((HF.Cost({ deposit = 2100, qty = 1, house = "Neutral" })), 2100, 0.001, "a single thing: the quote, as far as is known")
+            t:near((HF.Cost({ dep = 240, qty = 8 })), 240, 0.001, "at home: the quote")
+            local c, known = HF.Cost({ dep = 240, paid = 50, qty = 8, house = "Neutral" })
+            t:ok(c == 50 and known, "measured: what your purse lost")
+            -- Kingsblood, 30 Dec 2026: 8 came back, 2.4s quoted, 64c to be gained.
+            local e = ns.db.ledger.entries
+            e[1] = { kind = "expired", name = NAME, qty = 8, deposit = 240, house = "Neutral", com = true, t = 10 }
+            e[2] = { kind = "sale", name = "B", qty = 12, quoted = 10800, back = 2160, kept = 8640, house = "Neutral", com = true, t = 11 }
+            e[3] = { kind = "expired", name = "Bag", qty = 1, deposit = 2100, house = "Neutral", t = 12 }
+            e[4] = { kind = "expired", name = NAME, qty = 8, deposit = 240, house = HF.Own(), com = true, t = 13 }
+            e[5] = { kind = "expired", name = NAME, qty = 8, deposit = 48, house = "Neutral", com = true, t = 30 }
+            P.Records("Neutral")[ID] = { name = NAME, posted = 2, lastGain = 110, postedAt = 20 }
+            t:ok(P.GaveUp(ID), "as it was kept: the deposits had eaten the gain")
+            t:eq(HF.MendCosts(e, { { name = NAME, house = "Neutral", paid = 48, t = 20 } }), 2, "two letters put right")
+            t:ok(e[1].deposit == 48 and e[2].kept == nil, "2.4s quoted was 48c; nothing was kept of the sale's")
+            t:ok(e[3].deposit == 2100 and e[4].deposit == 240 and e[5].deposit == 48, "a single thing, your own side's, and one after a measured post: as they were")
+            e[6] = { kind = "buy", name = "C", t = 40 }   -- (something new, so it's reckoned again)
+            t:eq(select(2, L.BackSince(NAME)), 96, "what was really lost there")
+            t:ok(not P.GaveUp(ID), "so it's listed there again")
+        end)
+    end)
+    HF.Dirty()
 end)
 
 ns:Register("test", "house fees: what's lost at one house never gives a thing up at the other", function(t)
@@ -287,7 +322,11 @@ ns:Register("test", "price learn: the length and the deposit go by the house you
     local LN, HF = ns.priceLearn, ns.houseFees
     local list = { posted(1, 1, "A", 10, 50, 10, HF.Own(), 2, 10), posted(2, 1, "A", 10, 50, 10, "Neutral", 3, 20) }
     t:near(LN.Visit(list, 1, 0, HF.Own()).dep, 2, 0.001, "at home: a fifth of a vendor's price, not the last post's")
-    t:near(LN.Visit(list, 1, 0, "Neutral").dep, 10, 0.001, "at the neutral house: its own")
+    ns.tests.WithLedger({ entries = {} }, function()
+        HF.Dirty()
+        t:near(LN.Visit(list, 1, 0, "Neutral").dep, 2, 0.001, "at the neutral house: the same for what stacks, a fifth of the 10 quoted")
+    end)
+    HF.Dirty()
     t:eq(LN.Length(1000, 0.4, 1, 0, 200), 2, "a deposit that isn't given back: the long one costs three times that even sold")
     t:near(ns.posting.Gain(100, 50, 2, 0.05, 20), 50, 0.001, "and it comes off the gain")
 end)

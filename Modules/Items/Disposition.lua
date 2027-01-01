@@ -443,7 +443,7 @@ function D:Decide(bag, slot, link)
     return decideNew(self, bag, slot, link, key)
 end
 
--- (26.53.73) At a neutral house every price and fee is that house's, and its deposit is five times your own side's: what doesn't
+-- (26.53.73) At a neutral house every price and fee is that house's: a cut of 15% and, for a single thing, a higher deposit. What doesn't
 -- pay there may pay at home. Such a thing isn't a vendor's: it's judged once more as you'd find it away from there, and
 -- one for the auction house then stays so (v.elsewhere: Flow Auctions doesn't offer it here, and says so).
 -- Pure: which of the two stands. v: the verdict at the neutral house; w: at home.

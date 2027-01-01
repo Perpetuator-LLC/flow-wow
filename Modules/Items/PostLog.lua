@@ -115,7 +115,8 @@ local function left(p) return p.qty - (p.sold or 0) - (p.back or 0) end
 -- (26.53.73) The deposit of `n` of a post: as quoted, and as your purse says where that was measured.
 local function share(p, n)
     local q = math.max(1, p.qty or 1)
-    return p.dep and p.dep * n / q, (p.paid or p.dep) and (p.paid or p.dep) * n / q
+    local cost = ns.houseFees.Cost(p)
+    return p.dep and p.dep * n / q, cost and cost * n / q
 end
 local function sum(at, p, n)
     local quoted, cost = share(p, n)

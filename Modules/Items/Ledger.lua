@@ -351,7 +351,8 @@ function L.DepositRateOf(entries, look, house, none)
     local rates, HF = {}, ns.houseFees
     for i = #(entries or {}), 1, -1 do
         local e = entries[i]
-        local d, v, q = tonumber(e.paid) or tonumber(e.deposit), tonumber(e.vendor), tonumber(e.qty) or 1
+        local d, v, q = nil, tonumber(e.vendor), tonumber(e.qty) or 1
+        if e.kind == "post" then d = HF.Cost(e) end
         if e.kind == "post" and d and v and v > 0 and q > 0 and e.src ~= "game" and (house == nil or HF.Side(e.house) == HF.Side(house)) then rates[#rates + 1] = d / (v * q) end
         if #rates >= (look or 20) then break end
     end
@@ -377,11 +378,10 @@ end
 -- (26.53.73: only until the post log says which post it was, whose own deposit is put in its place: PostLog.lua.)
 function L.DepositOf(entries, name, qty)
     local p = L.LastPost(entries, name)
-    local d = p and tonumber(p.deposit)
+    local d = p and ns.houseFees.Cost(p)   -- (26.53.178: what it cost, not what was quoted)
     if not d then return nil end
     local pq = math.max(1, tonumber(p.qty) or 1)
     qty = math.max(1, tonumber(qty) or pq)
-    if qty == pq then return d end
     return math.floor(d * qty / pq + 0.5)
 end
 -- What a vendor pays for one: the last post's note of it, else the game's.

@@ -286,7 +286,7 @@ function LN.Visit(list, id, since, house)
                 if p.plan == "try" then o.tried = true elseif p.plan == "main" then o.mainQty = (o.mainQty or 0) + (p.qty or 1) end
             end
             -- (Its deposit for the middle length: a long one's is LN.LONG_DEP times that.)
-            if not o.dep and p.dep and p.dur ~= 1 and HF.Side(p.house) == HF.Side(house) then o.dep = (p.paid or p.dep) / math.max(1, p.qty or 1) / (p.dur == 3 and LN.LONG_DEP or 1) end
+            if not o.dep and p.dep and p.dur ~= 1 and HF.Side(p.house) == HF.Side(house) then o.dep = HF.Cost(p) / math.max(1, p.qty or 1) / (p.dur == 3 and LN.LONG_DEP or 1) end
             if o.lastSold == nil then
                 local r = LN.Result(p)
                 if r then o.lastSold = r >= 0.5 end

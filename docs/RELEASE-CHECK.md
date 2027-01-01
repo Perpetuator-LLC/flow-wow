@@ -27,7 +27,8 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.177; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.178; unchecked)
+- [ ] (26.53.178) `/reload`, then in Booty Bay with Kingsblood in your bags open Flow Auctions, Sell. **See:** it's listed when its price pays there, never "didn't sell at auction 1 time(s)". In the diagnostics: one line "fees by house: ... letter(s) from the neutral house put right", once and not again after the next `/reload`, and "deposits lost" under your sales several silver to gold lower than before. **(unchecked)**
 - [ ] (26.53.177) With Flow Unit Frames on, `/flow test unitframes broken`, out of a fight. **See:** all pass, and your own frames are as they were. Should one of Flow's frames ever have an error while you play: **See:** one chat line that names it, WoW's own frame in its old place at once (in a fight a plain bar stays where Flow's was, and a click on it targets), every other Flow frame as before. "unit frames" in the diagnostics names it. **(unchecked)**
 - [ ] (26.53.176) `/flow frames`, Unit frames: change a few things on Target, then on Focus press Copy from, Your target. **See:** the sample is as your target's at once; what you changed on Target stays. "As it came" puts Focus back. **(unchecked)**
 - [ ] (26.53.176) A boss in a dungeon with the frames on. **See:** Flow's boss frame with its name, health and casts where the game's would be, and no second one; a click targets it; gone after the fight. "Blocked actions" stays empty. **(unchecked)**

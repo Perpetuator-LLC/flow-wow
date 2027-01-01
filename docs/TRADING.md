@@ -216,6 +216,12 @@ The game named no side for Kresky, as for the other two. Flow had it right and h
 - **For things that stack, the neutral house's quote is five times what it takes.** Seven posts with the purse read before and after: 45s quoted and 9s paid, 12s and 2.4s,
   1.8s and 36c, 10.5s and 2.1s, the rest the same fifth. Seventeen letters brought that fifth back with the sale. So a stack's deposit costs the same at both houses, and comes back at both.
   What's really dearer at the neutral house is the cut: 10s more on each 1g.
+- **No other money made those numbers.** The purse before each post is to the copper the purse after the one before it, from 13.689g at 22:28:13 to 13.5484g at 22:28:40, ten posts in a row.
+- **Posts from before the purse was read counted at the quote until 26.53.178:** the 26 of 29 Dec. The ledger had 3.36g "kept" by the neutral house of 16 stacks that sold (none was), and returns at five times
+  their cost. So Kingsblood (8 back once, "2.4s lost", really 48c, 64c to be gained) would have been given up there from the next visit on. Now `HF.Cost(post)` answers for every post: what was measured, else the house's usual
+  share of the quote; the old letters are put right once (`HF.MendCosts`).
+- **What the measured deposit changes in what goes up there:** a stack pays from about 1.5 times a vendor's price instead of 2.5. Of 34 stacking things posted before and priced at the neutral house that night, 7 paid by the cheapest
+  listing either way and none fell between the two, so that evening's list is the same but for Kingsblood. The 10% rule is as it was.
 - **Still open: single things** (a bag, a piece of gear). One letter brought the whole quote back (Red Woolen Bag, 21s), so Flow takes it that the whole quote is paid. No purse was read for one yet.
   Post one at a neutral house with nothing else going on: "--- posts" has "quoted" and "paid".
 - **Flow looks for itself now** (`Modules/Items/HouseCheck.lua`): the deposit quoted as you post tells a house whatever its auctioneer says, and so does the length of the whole list when the two

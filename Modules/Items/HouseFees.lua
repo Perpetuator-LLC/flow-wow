@@ -16,6 +16,7 @@
 --   HF.Back(house, com)         what a sale's letter brings back, as a share of that quote
 --   HF.Dep(house, dur, com)     so: what a post costs that doesn't sell, as a share of a vendor's price
 --   HF.Sunk(house, dur, com)    and what it costs even when it sells
+--   HF.Cost(post)               what the deposit of one post really cost, copper
 -- house: "Neutral", or your side's name (nil: the house you're at, else your side's). dur: 1, 2, 3 (Posting.lua P.HOURS).
 -- com: a commodity (things that stack), or a single item. The two are apart because their letters differ: at the neutral
 -- house a bag's whole deposit came back with its sale, but four stacks of leather and herbs brought back a fifth of the
@@ -123,6 +124,17 @@ function HF.Back(house, com) local m, g = of(house) local k = kind(com) return m
 function HF.Dep(house, dur, com) return HF.Quote(house, dur) * (HF.Paid(house, com)) end
 function HF.Sunk(house, dur, com) return HF.Quote(house, dur) * math.max(0, (HF.Paid(house, com)) - (HF.Back(house, com))) end
 
+-- (26.53.178) What one post's deposit really cost, copper: what left your purse where that was measured, else the house's usual
+-- share of what the game quoted. The quote itself was taken: 26 posts at Booty Bay from before your purse was read counted five
+-- times what they cost, so what came back "had eaten the gain", and what sold "lost" 3.36g that was never paid.
+-- p: the post log's record (dep) or the ledger's entry (deposit). -> copper or nil, was it measured?
+function HF.Cost(p)
+    local paid, quoted = tonumber(p.paid), tonumber(p.dep) or tonumber(p.deposit)
+    if paid then return paid, true end
+    if not quoted then return nil, false end
+    return quoted * (HF.Paid(p.house or HF.Own(), p.com or (tonumber(p.qty) or 1) > 1 or HF.Commodity(p.id))), false
+end
+
 -- Is it a commodity? The game says so at an auction house (HF.Saw, from a post); else what stacks is one.
 HF.kinds, HF.stacks = {}, {}
 function HF.Saw(id, com) if id then HF.kinds[id] = com and true or false end end
@@ -212,7 +224,37 @@ function HF.TagOnce()
     local moved = HF.PartRecords(P.Records(HF.Own()), P.Records("Neutral"), log.list, function(p) return L.VendorOf(p.name) end, HF.Cut(HF.Own()))
     if n + moved > 0 then ns:Log("ah", string.format("fees by house: %d post(s) and sale(s) were a neutral house's; %d item record(s) parted (26.53.73)", n, moved)) end
 end
-ns:On("PLAYER_LOGIN", function() pcall(HF.TagOnce) end)
+-- Pure but for the share (26.53.178): the letters put in the ledger while an unmeasured post counted at the quote. What the neutral
+-- house kept of a sale's deposit (kept) and what a return lost (deposit), for things that stack. A thing's letters from after its
+-- first measured post there are right already. -> how many were put right
+function HF.MendCosts(entries, posts)
+    local first, n, share = {}, 0, (HF.Paid("Neutral", true))
+    for _, p in ipairs(posts or {}) do
+        if p.name and p.paid and side(p.house) == "Neutral" then first[p.name] = math.min(first[p.name] or math.huge, p.t or 0) end
+    end
+    for _, e in ipairs(entries or {}) do
+        if type(e) == "table" and e.com and side(e.house) == "Neutral" and (e.t or 0) < (first[e.name] or math.huge) then
+            if e.kind == "sale" and e.kept and e.quoted then
+                local kept = e.quoted * share - (e.back or 0)
+                e.kept, n = kept > ns.postLog.ROUNDS and math.floor(kept + 0.5) or nil, n + 1
+            elseif (e.kind == "expired" or e.kind == "cancelled") and e.deposit then
+                e.deposit, n = math.floor(e.deposit * share + 0.5), n + 1
+            end
+        end
+    end
+    return n
+end
+-- Once a character. (A new one is marked too: its letters are right from the start.)
+function HF.MendOnce()
+    ns.db.postLog = ns.db.postLog or {}
+    local log = ns.db.postLog
+    if log.costs then return end
+    log.costs = 1
+    local n = HF.MendCosts(ns.db.ledger and ns.db.ledger.entries, log.list)
+    HF.Dirty()
+    if n > 0 then ns:Log("ah", string.format("fees by house: %d letter(s) from the neutral house put right: a fifth of the quoted deposit was paid (26.53.178)", n)) end
+end
+ns:On("PLAYER_LOGIN", function() pcall(HF.TagOnce) pcall(HF.MendOnce) end)
 
 -- (The words for all this are made in HouseWords.lua. The old line kept when you were last at a neutral house:)
 ns:OnLoad(function(saved) if saved.ah then saved.ah.neutralAt = nil end end)

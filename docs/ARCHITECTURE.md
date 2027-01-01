@@ -1737,7 +1737,7 @@ Sell page scrolls with the wheel (`P.offset`, `P.Scroll`, `P.MoreText`).
 its own for that. "Bought to resell" is `D.ResaleOf(item)`: a resale deal (`h.resale`), not every Flow Trader buy.
 
 (26.53.73) **What a house keeps is asked in one place**: `Modules/Items/HouseFees.lua` (`ns.houseFees`): `HF.Cut(house)`, `HF.Quote(house, dur)`,
-`HF.Paid` / `HF.Back(house, com)`, `HF.Dep` (what a post costs unsold, as a share of a vendor's price) and `HF.Sunk` (what it costs even sold). house nil: the one
+`HF.Paid` / `HF.Back(house, com)`, `HF.Dep` (what a post costs unsold, as a share of a vendor's price) and `HF.Sunk` (what it costs even sold). What one post already made cost is `HF.Cost(post)` (26.53.178), never its `dep` or `deposit`: those are the game's quote, five times too high for a stack at the neutral house. house nil: the one
 you're at, else your own side's. Learned from the ledger, whose posts and letters carry `house`, `dur`, `com`, `paid` (your purse, `PostSent.lua` `PS.PaidOf`), `quoted`,
 `back` and `kept` (`PostLog.lua` `PL.Letter` puts a letter on its post and names its house). Item records are by house (`P.Records(house)`), and so is `L.BackSince`. `HF.Home(fn)` runs fn as if away
 from any auction house: at the neutral one the bag marks ask it for what doesn't pay there (`D.Elsewhere`, `v.elsewhere`). Never use a cut or a deposit of your own.

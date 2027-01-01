@@ -1,5 +1,13 @@
 # Changelog
 
+## 26.53.178
+
+Not checked in game yet:
+
+- **Flow no longer gives a thing up at a neutral auction house over a deposit you never paid.** Stacks posted in Booty Bay before Flow read your gold at each post were kept at the deposit the game had named, five times what it took. So 8 Kingsblood that came back once counted as 2.4s lost, more than they'd have earned, where 48c was lost. They're listed there again.
+- **Your records are put right once, by themselves.** Flow's count of lost deposits had the neutral house keeping most of the deposit of every stack you sold there. It gave all of it back. "Deposits lost" goes down by that much.
+- What Flow asks for a stack at a neutral house, and for how long it goes up, goes by the real deposit too.
+
 ## 26.53.177
 
 Not checked in game yet:
