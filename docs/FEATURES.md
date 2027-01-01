@@ -601,6 +601,7 @@ list to walk through.
 
 ## Settings, set-up and your screen
 
+- **26.53.199** Flow Top Bar: your reputation's tooltip says how far the next standing is, which quests raise it (or cost it), and what its vendors sell that you could use (not checked in game yet). *Point at the reputation strip or item, Ctrl for the lists; right-click the item for the game's reputation window*
 - **26.53.163** Tab finishes every word of a `/flow` command and lists what can follow; `config` opens the window to choose sizes and looks, where it was `sample` (not checked in game yet). *Type `/flow plates`, a space and Tab; `/flow plates config`, `/flow frames config`, `/flow threat config`*
 - **26.53.93** One style for every bar of Flow's, flat or shaded, changed at once everywhere (not checked in game yet). *Flow Settings, On your screen: "Bar style"; also at the top of `/flow threat config` and in Flow Unit Frames' right-click menu*
 - **26.53.79** An add-on's minimap button (or a part of the game's screen) that Flow hides stays in sight while a yellow hint hangs from it, so you can click the hint away (not checked in game yet). *The add-on buttons' item on Flow Top Bar: "Hide them on the minimap"*

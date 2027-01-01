@@ -7,7 +7,8 @@
 --
 -- Add a source:
 --   ns:Register("questSource", key, { order = n, available = fn() -> bool,
---       get = fn(id) -> quest, allIds = fn() -> list, doable = fn(id) -> bool|nil })
+--       get = fn(id) -> quest, allIds = fn() -> list, doable = fn(id) -> bool|nil,
+--       rep = fn(id) -> { { faction, amount } } or nil })   -- (optional: what its reward does to reputations)
 -- quest = { id, name, level, minLevel, zoneId, starter = { name, zoneId } }
 
 local _, ns = ...
@@ -507,6 +508,16 @@ ns:Register("questSource", "questie", {
         end
         local ok, name = pcall(db.QueryQuestSingle, id, "name")
         return ok and name or nil
+    end,
+    -- The reputations alone, for a look through every quest (RepGood.lua).
+    rep = function(id)
+        local db = questieDB()
+        if type(db.QueryQuestSingle) ~= "function" then
+            local ok, q = pcall(db.GetQuest, id)
+            return ok and q and q.reputationReward or nil
+        end
+        local ok, list = pcall(db.QueryQuestSingle, id, "reputationReward")
+        return ok and list or nil
     end,
     allIds = function()
         local db = questieDB()

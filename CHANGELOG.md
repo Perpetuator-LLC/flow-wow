@@ -1,5 +1,14 @@
 # Changelog
 
+## 26.53.199
+
+Not checked in game yet:
+
+- **Your reputation says what it's good for.** Point at the reputation strip on Flow Top Bar, or at the Reputation item: how far the next standing is ("Friendly: 1,390 to Honored"), which quests in your log raise it, and how many more you could take now and where most of them are. A quest in your log that costs you a lot of it is named too.
+- **And what its vendors sell.** Flow reads what a vendor asks a standing for when you open the vendor, and keeps it for all your characters: "At Honored: 2 things you could use" means an upgrade for a spec you keep gear for, or a recipe for your profession. Until you've opened one it says nothing has been seen yet.
+- Hold Ctrl for the lists: each quest with its level and zone, each thing with its price and why it's for you.
+- Right-click the Reputation item: "Open the game's reputation window", where you choose which one is shown.
+
 ## 26.53.198
 
 Not checked in game yet:

@@ -22,6 +22,7 @@
 --       detail = function(v, ctx) return "Gold: 21.8g" end, -- the tip's main line
 --       extra = function(v, ctx) return { "more tip lines" } end,
 --       aside = function(v, ctx) return "+2.4g" end,       -- a second value after it, smaller and muted (nil: none)
+--       tip = function(v, ctx) return { heading, lines... } end,   -- instead of title, detail and extra
 --       hover = function(ctx) ... end })                  -- as its tip opens: put in ctx what only the tip needs
 -- An item that is several things side by side (your professions, InfoBarProfs.lua) has `parts` too:
 --       parts = function(v, ctx) return { { key = "Fishing", icon = path, text = "123", aside = "+8", label = "Fishing" } } end
@@ -213,6 +214,14 @@ IB.CLICK = "Click: this item's options"
 function IB.ItemTip(id, v, ctx)
     local def = item(id)
     if not def then return {} end
+    -- (`tip`: all of it in the item's own words, but for the click's line.)
+    if type(def.tip) == "function" then
+        local ok, own = pcall(def.tip, v, ctx)
+        if ok and type(own) == "table" and #own > 0 then
+            own[#own + 1] = type(def.clickTip) == "string" and def.clickTip or IB.CLICK
+            return own
+        end
+    end
     local head = nameOf(id)
     if type(def.title) == "function" then
         local ok, s = pcall(def.title, v, ctx)
@@ -539,7 +548,7 @@ function IB.RepFromData(t, labelOf)
     local name = str(t.name)
     if not name then return false end
     local reaction = num(t.reaction)
-    return { name = name, label = reaction and labelOf and str(labelOf(reaction)) or nil,
+    return { name = name, id = num(t.factionID), reaction = reaction, label = reaction and labelOf and str(labelOf(reaction)) or nil,
         min = num(t.currentReactionThreshold), max = num(t.nextReactionThreshold), value = num(t.currentStanding) }
 end
 local function standingLabel(n) return _G["FACTION_STANDING_LABEL" .. n] end
@@ -551,7 +560,7 @@ function IB.RepApis()
     return out
 end
 local function readClassic()
-    local rawName, standing, min, max, value = GetWatchedFactionInfo()
+    local rawName, standing, min, max, value, id = GetWatchedFactionInfo()
     local name = str(rawName)
     if not name then
         -- Hidden by the game: unknown. Really none: say so.
@@ -561,7 +570,7 @@ local function readClassic()
     end
     standing = num(standing)
     local label = standing and standingLabel(standing)
-    return { name = name, label = str(label), min = num(min), max = num(max), value = num(value) }
+    return { name = name, id = num(id), reaction = standing, label = str(label), min = num(min), max = num(max), value = num(value) }
 end
 -- The first API that names a faction wins; with none naming one, false if any said "none", else nil.
 function IB.WatchedFaction()
@@ -579,6 +588,19 @@ function IB.WatchedFaction()
     end
     return best
 end
+-- What the strip's tooltip and the item's both say under the faction's name: RepGood.lua's lines (how far the next standing
+-- is, the quests that raise it, what its vendors sell for a standing; the lists with Ctrl). With more found out while the
+-- tooltip is up, it's written again.
+function IB.RepAgain()
+    local bar = IB.Frame()
+    local owner = bar and GameTooltip:IsShown() and GameTooltip:GetOwner()
+    if owner and (owner == bar.prog or owner.id == "rep") then return ns.TipAgain({ owner }) end
+end
+function IB.RepLines(v)
+    local ok, lines = pcall(ns.repGood.TipLines, v, ns.hands.Ctrl(), IB.RepAgain)
+    if not ok then ns:Log("infobar", "reputation: " .. tostring(lines)) end
+    return ok and lines or {}
+end
 reg("rep", { name = "Reputation", icon = "Interface\\Icons\\INV_Banner_01", order = 50, alias = { "reputation" },
     events = { "UPDATE_FACTION" },
     read = function() return IB.WatchedFaction() end,
@@ -595,7 +617,16 @@ reg("rep", { name = "Reputation", icon = "Interface\\Icons\\INV_Banner_01", orde
         if str(v.label) then parts[#parts + 1] = v.label end
         parts[#parts + 1] = string.format("%d / %d", have, width)
         return "Reputation: " .. table.concat(parts, ", ")
-    end })
+    end,
+    -- (Its tip: the same as the strip's, under the faction's name.)
+    tip = function(v)
+        local name = rep(v)
+        if not name then return nil end
+        local out = { "Reputation: " .. name }
+        for _, l in ipairs(IB.RepLines(v)) do out[#out + 1] = l end
+        return out
+    end,
+    hover = function() end })   -- (written again when Ctrl changes)
 
 reg("location", { name = "Location", icon = "Interface\\Icons\\INV_Misc_Map_01", order = 60, alias = { "zone" },
     events = { "ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "ZONE_CHANGED_NEW_AREA" }, timed = true,
@@ -737,12 +768,13 @@ IB.OPEN = {
         { "click", "SocialsMicroButton" } },
     friends = { label = "friends list", { "func", "ToggleFriendsFrame" }, { "click", "FriendsMicroButton" },
         { "click", "SocialsMicroButton" }, { "click", "QuickJoinToastButton" } },
+    reputation = { label = "reputation window", { "func", "ToggleCharacter", "ReputationFrame" } },
 }
 -- The one place that touches the game (tests stand in for this, never for a game function). -> true when it ran
-function IB.CallGame(kind, name)
+function IB.CallGame(kind, name, arg)
     local x = _G[name]
     if kind == "func" then
-        return type(x) == "function" and pcall(x) and true or false
+        return type(x) == "function" and pcall(x, arg) and true or false
     end
     if type(x) ~= "table" or type(x.Click) ~= "function" then return false end
     return pcall(x.Click, x) and true or false
@@ -757,7 +789,7 @@ function IB.OpenGameWindow(what, combat)
         return nil
     end
     for _, way in ipairs(ways) do
-        if IB.CallGame(way[1], way[2]) then return way[2] end
+        if IB.CallGame(way[1], way[2], way[3]) then return way[2] end
     end
     ns:Print(IB.NAME .. ": this game has no " .. ways.label .. " to open.")
     return nil
@@ -1143,6 +1175,8 @@ ns:On("MODIFIER_STATE_CHANGED", function(key)
     if (key == "LCTRL" or key == "RCTRL") and tipOf and GameTooltip:IsShown() and GameTooltip:IsOwned(tipOf) then
         local def = item(tipOf.id)
         if def and def.hover then pcall(showTip, tipOf) end
+    elseif (key == "LCTRL" or key == "RCTRL") and bar and bar.prog and GameTooltip:IsShown() and GameTooltip:IsOwned(bar.prog) then
+        pcall(bar.prog:GetScript("OnEnter"), bar.prog)   -- (the strips' tooltip)
     end
 end)
 
@@ -1711,11 +1745,10 @@ function IB.ProgressSections(xv, rv)
         s[#s + 1] = string.format("Each mark: %d%% of a level", 100 / IB.XP_SEGMENTS)
         out[#out + 1] = s
     end
-    local name, have, width, pct = rep(rv)
-    if name then
-        local line = string.format("%d / %d (%d%%)", have, width, pct)
-        if str(rv.label) then line = rv.label .. ", " .. line end
-        out[#out + 1] = { "Reputation: " .. name, line, string.format("Each mark: %d%% of a standing", 100 / IB.REP_SEGMENTS) }
+    if rep(rv) then
+        local s = { "Reputation: " .. rv.name }
+        for _, l in ipairs(IB.RepLines(rv)) do s[#s + 1] = l end
+        out[#out + 1] = s
     end
     return out
 end
@@ -2838,7 +2871,10 @@ local function hideBarsRow()
     return tick("hidebars", IB.HIDE_BARS_LABEL, IB.HideBarsOn, IB.SetHideBars, { tip = IB.HIDE_BARS_TIP .. " " .. IB.NOT_CHECKED })
 end
 addMenu("xp", { hideBarsRow })
-addMenu("rep", { hideBarsRow })
+addMenu("rep", { function()
+    return { kind = "repWindow", text = "Open the game's reputation window", func = function() IB.OpenGameWindow("reputation") end,
+        tip = "All your reputations. There you choose the one shown here. " .. IB.NOT_CHECKED }
+end, hideBarsRow })
 -- The hearth item: which to use when you have more than one.
 local hearthMenu = {
     function()

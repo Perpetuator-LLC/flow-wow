@@ -384,6 +384,7 @@ function D:Snapshot(reason, spread)
         { "dropped for now", function() for _, l in ipairs(ns.forNow.Lines()) do print(l) end end },   -- (ForNow.lua)
         { "tidy", function() if ns.tidy and ns.tidy.Lines then for _, l in ipairs(ns.tidy.Lines()) do print(l) end end end },   -- (0.35.950: Tidy.lua)
         { "quest text", function() if ns.questText then for _, l in ipairs(ns.questText.Lines()) do print(l) end end end },   -- (26.52.26: QuestText.lua)
+        { "reputation", function() if ns.repGood then for _, l in ipairs(ns.repGood.DiagLines()) do print(l) end end end },   -- (RepGood.lua)
         { "rival quests", function() if ns.rivals and ns.rivals.Lines then for _, l in ipairs(ns.rivals.Lines()) do print(l) end end end },   -- (0.35.844: Rivals.lua)
         { "quest mobs' sides", function() if ns.mobSides then for _, l in ipairs(ns.mobSides.Lines()) do print(l) end end end },   -- (26.52.41: MobSides.lua)
         { "repeatables", function() if c.repeatables then c.repeatables("") end end },

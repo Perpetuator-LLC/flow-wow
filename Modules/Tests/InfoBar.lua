@@ -582,14 +582,15 @@ ns:Register("test", "info bar: the strips' tooltip: Experience and the faction, 
     local IB = ns.infoBar
     t:eq(IB.STRIP, 5, "the strips are 5 px (3 until 26.51.15)")
     local xv = { cur = 250, max = 1000, rested = 0 }
-    local rv = { name = "Stormwind", label = "Friendly", min = 3000, max = 9000, value = 6000 }
-    local s = IB.ProgressSections(xv, rv)
+    local rv = { name = "Stormwind", label = "Friendly", reaction = 5, min = 3000, max = 9000, value = 6000 }
+    local s
+    with(ns.repGood, "Label", function(n) return n == 6 and "Honored" or nil end, function() s = IB.ProgressSections(xv, rv) end)
     t:eq(#s, 2, "both strips: two sections")
     t:eq(s[1] and s[1][1], "Experience", "XP's heading first")
     t:eq(s[1] and s[1][2], "250 / 1000 (25%)", "then its numbers")
     t:eq(s[2] and s[2][1], "Reputation: Stormwind", "the faction's heading")
-    t:eq(s[2] and s[2][2], "Friendly, 3000 / 6000 (50%)", "its standing and numbers")
-    t:ok(s[1] and s[1][#s[1]]:find("5%%") and s[2] and s[2][#s[2]]:find("10%%"), "each says what one of its marks is worth")
+    t:eq(s[2] and s[2][2], "Friendly: 3,000 to Honored", "how far the next standing is (RepGood.lua has the rest)")
+    t:ok(s[1] and s[1][#s[1]]:find("5%%"), "XP says what one of its marks is worth")
     s = IB.ProgressSections(xv, false)
     t:ok(#s == 1 and s[1][1] == "Experience", "no faction watched: XP alone")
     s = IB.ProgressSections(nil, rv)

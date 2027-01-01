@@ -24,6 +24,7 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Your reputation says what it's good for** (26.53.199, not checked in game yet): point at the reputation strip on Flow Top Bar for how far the next standing is, the quests that raise it, and what its vendors sell that you could use. Hold Ctrl for the lists.
 - **Which zone has better rewards for you** (26.53.197, not checked in game yet): each zone in the Flow Router's Zones list says how many upgrades its quests give, for the specs you keep a set for. Point at it for the best two, with Ctrl for all of them.
 - **A profession at its cap says how to go on** (26.53.196, not checked in game yet): its window and "On your way" in the Flow Router name what to train, who teaches it and where, and "Take me there" puts that first on your route.
 - **The Flow Router says what leads your route** (26.53.195, not checked in game yet): in professions mode, Focus or "Only this quest" none of the three orders is lit, the mode's name stands under them, and a click on an order ends the mode and goes there.
@@ -1781,6 +1782,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   a Coordinates item puts them in chat on a click, in Flow Copy on Shift-click (0.35.1017); "Flow Top Bar at the bottom of the screen" puts it above the
   action bars (0.35.1001). Thin XP and reputation strips run along it, and "Hide the game's XP and reputation
   bars" fades the game's own while they do (0.35.1002). A Professions item has a tile for each of yours: level, bonus, and a click that opens it (26.53.75).
+  Point at the reputation strip or item for what that reputation is good for: the quests that raise it, and what its vendors sell for a standing, learned as you open them (26.53.199, not checked in game yet).
   Right-click any item for its own options: the bags' slots strip (drag bags on and off) and "Hide the game's bag bar", which hearth to use, when durability warns; click the hearthstone's icon to use it, Friends online for the friends list; durability's tooltip lists each item and a repair estimate (26.51.5).
   Click the calendar for the game's calendar, Guild online for the guild window; "Other add-ons' minimap buttons" gathers only real ones, by name and icon (26.51.3).
   Beside your gold stands about what the things Flow would sell now bring; hold Ctrl over it for the dearest and the prices' age, click it for Flow Auctions, right-click it to turn that off (26.53.60, not checked in game yet).
