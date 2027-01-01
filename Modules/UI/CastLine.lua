@@ -30,7 +30,9 @@ function C.NewStats() return { own = 0, game = 0, eased = 0 } end
 C.stats = C.NewStats()
 ns:Register("testAside", "cast lines", {
     of = function() return C end, keep = { "stats", "refused" }, start = function(t) t.stats, t.refused = t.NewStats(), {} end,
+    empty = { "running", "following" },         -- (26.53.279) the casts under way are the player's: a test neither sees nor ends them
 })
+ns:Register("testAside", "cast lines go on", { take = function() end, back = function() C.Wake() end })
 
 local function hidden(v) return issecretvalue ~= nil and issecretvalue(v) and true or false end
 function C.Hidden(v) return hidden(v) end
@@ -173,9 +175,16 @@ function C.Move(now)
         if c.way ~= "game" and bar:IsVisible() then one(bar, c, grow, now) end
     end
 end
+-- (26.53.279: all that are over in one look. It ended one and left the rest to the next. From a list of its own: one that ends may begin another.)
+local bars = {}
 function C.Look(now)
-    for bar, c in pairs(C.running) do
-        if one(bar, c, look1, now) then break end              -- (one a look: the list changed)
+    local n = 0
+    for bar in pairs(C.running) do n = n + 1; bars[n] = bar end
+    for i = 1, n do
+        local bar = bars[i]
+        bars[i] = nil
+        local c = C.running[bar]
+        if c then one(bar, c, look1, now) end
     end
 end
 ns.perf.SetOnUpdate(every, function() C.Move(GetTime()) end)

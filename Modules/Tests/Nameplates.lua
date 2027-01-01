@@ -135,6 +135,32 @@ ns:Register("test", "nameplates: nothing chosen is on, its health in its bar, ev
     end)
 end)
 
+-- (The test below failed in the game on 1 January: something else was casting, and one look ended only one of them.)
+ns:Register("test", "nameplates: casts that are over at the same time all end at once, and a test has none of yours (26.53.279)", function(t)
+    local now, ended = GetTime() * 1000, 0
+    local all = {}
+    for i = 1, 6 do
+        all[i] = CreateFrame("StatusBar", nil, UIParent)
+        C.Run(all[i], { name = "A spell", start = now - 1000, finish = now + (i == 6 and 60000 or 500), after = function(bar)
+            ended = ended + 1
+            if bar == all[1] then C.Run(bar, { name = "The next", start = now, finish = now + 60000 }) end
+        end })
+    end
+    C.Look(GetTime() + 2)
+    t:eq(ended, 5, "all that are over, in one look")
+    t:ok(C.On(all[1]) and not C.On(all[2]) and not C.On(all[5]) and C.On(all[6]), "the one begun meanwhile runs, and the one that isn't over")
+    -- A test inside this one: what runs here is to it what yours is to this.
+    ns.testAside.Take()
+    local none = next(C.running) == nil
+    C.Run(all[2], { name = "The test's", start = now, finish = now + 500 })
+    C.Look(GetTime() + 99)
+    local off = not C._look:IsShown()
+    ns.testAside.Back()
+    t:ok(none and off, "a test starts with no cast under way, and ends only its own")
+    t:ok(C.On(all[1]) and C.On(all[6]) and not C.On(all[2]) and C._look:IsShown(), "after it yours go on, and are looked at")
+    for i = 1, 6 do C.Stop(all[i]) end
+end)
+
 -- "I really like how the name switches to the spell they're casting. That helps us keep the cast bar really small."
 ns:Register("test", "nameplates: a cast over thin bars is a thin line, and the spell with its seconds stands in the name's place, whole (26.53.269)", function(t)
     kept(function(db)
@@ -156,7 +182,9 @@ ns:Register("test", "nameplates: a cast over thin bars is a thin line, and the s
         S.Cast(f, { name = ("A spell with a very long name "):rep(4), start = now, finish = now + 1000, locked = true })
         t:eq(f.what, "", "a very long one: no number at all")
         C.Look(GetTime() + 5)
-        t:ok(f.name:IsShown() and not f.spell:IsShown() and f.what == what and f.lay.above == above, "over: the name and the numbers again")
+        t:ok(f.name:IsShown() and not f.spell:IsShown(), "over: the name again")
+        t:eq(f.what, what, "over: the numbers again")
+        t:eq(f.lay.above, above, "over: as high as before")
         S.all[f] = nil
         f:Hide()
         db.words = "health"

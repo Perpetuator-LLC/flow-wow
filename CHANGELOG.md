@@ -1,5 +1,12 @@
 # Changelog
 
+## 26.53.279
+
+Not checked in game yet:
+
+- **Casts that are over at the same moment go at the same moment:** when several enemies finished or stopped casting together, their cast bars went one after another, a tenth of a second apart, and their names came back just as late.
+- A self-test about a nameplate's cast failed while somebody near you was casting; the self-tests now leave the casts under way alone.
+
 ## 26.53.278
 
 Not checked in game yet:
