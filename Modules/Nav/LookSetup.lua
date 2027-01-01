@@ -166,13 +166,13 @@ function L.TagWarn(isMatch, tapped, dead, guid, lastGuid)
     if not isMatch or dead or not tapped then return false end
     return guid == nil or guid ~= lastGuid
 end
--- Flow Top Bar's words, the key short. v: { looking, who = { names }, key (as it's bound) } -> text (nil: not read, "n/a")
+-- Flow Top Bar's words, the key short. v: { looking, who = { names }, key (as it's bound), tail (L.KeyTail's) } -> text (nil: not read, "n/a")
 function L.BarText(v)
     if type(v) ~= "table" or type(v.looking) ~= "boolean" then return nil end
     if not v.looking then return "Off" end
     local who = v.who or {}
     local s = tostring(who[1] or "?") .. (#who > 1 and (" +" .. (#who - 1)) or "")
-    if type(v.key) == "string" and v.key ~= "" then s = s .. " · " .. ns.keyNames.Short(v.key) end
+    if type(v.key) == "string" and v.key ~= "" then s = s .. " · " .. ns.keyNames.Short(v.key) .. (v.tail and (" " .. v.tail) or "") end
     return s
 end
 
@@ -227,10 +227,10 @@ function L.IsKept(have, entries, spell)
     return have ~= nil and L.macroBody ~= nil and L.macroNames == L.EntriesKey(entries) and L.macroSpell == spell
         and (L.SameBody(have, L.macroBody) or L.macroOdd == L.macroBody)
 end
--- The macro named L.MACRO now. -> index (0: none), its lines (nil: none), this character's (true) or the account's
-function L.MacroNow()
+-- The macro named L.MACRO (or name) now. -> index (0: none), its lines (nil: none), this character's (true) or the account's
+function L.MacroNow(name)
     if not GetMacroIndexByName then return 0, nil, nil end
-    local okI, idx = pcall(GetMacroIndexByName, L.MACRO)
+    local okI, idx = pcall(GetMacroIndexByName, name or L.MACRO)
     idx = okI and tonumber(idx) or 0
     if idx <= 0 then return 0, nil, nil end
     local okM, _, _, body = pcall(GetMacroInfo, idx)
@@ -389,6 +389,10 @@ function L.RefreshSetup(f)
     local owner, host = L.KeyOwner(form.key)
     paintStep(f.step2, L.KeyStep(form.key, action, L.ActionNow(action), owner, host))
     f.keyBtn:SetText(form.key and ns.keyNames.Full(form.key) or "Click, then press a key")
+    -- (26.53.278) What each press does, the one that only marks too, or what has that key.
+    local people = #(info.entries or {}) > 0
+    for _, e in ipairs(info.entries or {}) do people = people and L.IsPerson(e.name) end
+    f.presses:SetText(table.concat(L.KeyLinesNow({ key = form.key }, people), "\n"))
     f.want = body
     f.lines:SetText(body and body:gsub("\n", "  |  ") or "")
     if combat then f.combat:SetText("In a fight: the game lets Flow change a macro or a key only after it.") else f.combat:SetText("") end
@@ -515,7 +519,7 @@ end
 local function build()
     if win then return win end
     local f = CreateFrame("Frame", "FlowLookAsk", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
-    f:SetSize(400, 410)
+    f:SetSize(400, 444)
     f:SetPoint("CENTER", 0, 80)
     f:SetMovable(true); f:EnableMouse(true); f:SetClampedToScreen(true)
     if f.SetBackdrop then
@@ -625,14 +629,16 @@ local function build()
     end
     f.step1 = stepRow(-212, 1, function() L.DoStep1(f) end)
     f.step2 = stepRow(-250, 2)
-    f.lines = label("", 14, -290, "GameFontDisableSmall")
+    f.presses = label("", 14, -286)
+    f.presses:SetWidth(372); f.presses:SetWordWrap(true)
+    f.lines = label("", 14, -324, "GameFontDisableSmall")
     f.lines:SetWidth(372); f.lines:SetWordWrap(true)
     f.note = label("Its macro is this character's. Its key is lent: your own again when it looks for nothing. Flow changes its lines "
         .. "between fights when the mob or the spell changes. A macro can't tell a mob someone else tagged: Flow says so "
         .. "(a line and a sound) when your target is one. With another enemy targeted and none of these in reach, the "
-        .. "spell goes on your target.", 14, -322, "GameFontDisableSmall")
+        .. "spell goes on your target.", 14, -356, "GameFontDisableSmall")
     f.note:SetWidth(372); f.note:SetWordWrap(true)
-    f.combat = label("", 14, -386, "GameFontRedSmall")
+    f.combat = label("", 14, -420, "GameFontRedSmall")
     local ok = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
     ok:SetSize(90, 22); ok:SetPoint("BOTTOMRIGHT", -12, 10); ok:SetText("Look")
     ok:SetScript("OnClick", function()
@@ -746,7 +752,8 @@ function L.BarState()
         local entries = L.MacroEntries(names, exact, fromStep, d.full)
         for _, e in ipairs(entries) do who[#who + 1] = e.name end
     end
-    return { looking = #names > 0, who = who, key = L.AnyKey(), noRoom = L.macroDropped, macro = L.MacroWord(), step = fromStep, taken = L.KeyNote() }
+    return { looking = #names > 0, who = who, key = L.AnyKey(), noRoom = L.macroDropped, macro = L.MacroWord(), step = fromStep, taken = L.KeyNote(),
+        tail = #names > 0 and L.KeyTail() or nil, presses = L.KeyLinesNow() }
 end
 ns:Register("infoBarItem", "look", { name = "Flow Look", short = "Look", icon = L.EYE_OPEN, order = 68, alias = { "flowlook" },
     timed = true,
@@ -761,6 +768,7 @@ ns:Register("infoBarItem", "look", { name = "Flow Look", short = "Look", icon = 
         if type(v) ~= "table" then return {} end
         local out = {}
         out[#out + 1] = (type(v.key) == "string" and v.key ~= "") and ("Key: " .. ns.keyNames.Full(v.key)) or "No key yet"
+        for _, l in ipairs(v.presses or {}) do out[#out + 1] = l end
         if v.taken then out[#out + 1] = v.taken end
         if v.macro then out[#out + 1] = "Its macro: " .. v.macro end
         if #(v.noRoom or {}) > 0 then out[#out + 1] = "No room in the macro now for " .. L.Few(v.noRoom, 4) .. ": it goes in once one is in sight, out of a fight." end

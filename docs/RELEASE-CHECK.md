@@ -27,7 +27,12 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.277; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.278; unchecked)
+- [ ] (26.53.278) Prowling, a mob you look for in reach of your tag spell: hold Ctrl. **See:** "(mark only)" on Flow Top Bar and Flow Look's button at once, gone as you let go; with nothing held "(breaks stealth)". Press Ctrl + the key. **See:** it's your target with the mark, you're still in stealth, nothing cast. Press again, and let Ctrl go very quickly once. **See:** the same, the mark stays. **(unchecked)**
+- [ ] (26.53.278) The same with one out of reach, and with one whose nameplate isn't there yet. **See:** targeted and marked; if it only targets (another of its name had a mark), the next press marks. Then the key without Ctrl. **See:** it tags as before. **(unchecked)**
+- [ ] (26.53.278) In town, friendly nameplates off: click the eye beside a step to hand in, buy or train, and press Flow Look's key near them, then again. **See:** targeted, a star over their head, nothing cast, still there after the second press; no "(breaks stealth)" in stealth. Do the step. **See:** the eye goes off by itself. **(unchecked)**
+- [ ] (26.53.278) Ctrl + the key in a group, and in a fight. **See:** in a group the mark comes; in a fight it only targets. No "blocked" message. **(unchecked)**
+- [ ] (26.53.278) `/flow look`: bind something of yours to Ctrl + the key in the game's key bindings, open the window again. **See:** it says what has it, and that press still does your thing. Then a Look key with Ctrl in it. **See:** the lines say Shift. After a `/reload` read "--- look": mark-only presses, and "a spell went with 0". **(unchecked)**
 - [ ] (26.53.277) Words: Above, thin bars, the smallest Thin lines, Casting ticked. **See:** the cast's line is as high as the threat line. **(unchecked)**
 - [ ] (26.53.276) `/flow hud nameplates`. **See:** three samples under Tanking and three under Not tanking: gray bands with a thinner coloured line through the middle, each with two or three words; gray to be seen over and under the line at every size under Thin lines and every choice of Words. **(unchecked)**
 - [ ] (26.53.276) A dungeon as a cat, with a tank in the group. **See:** gray from end to end on each enemy the tank has; your line in it grows from the left, green, yellow as it gets near the end, red just before it turns on you; on you: a red line from end to end, the tank's gray behind it. Is a red line seen soon enough in a big pull? Say if not. **(unchecked)**

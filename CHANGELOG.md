@@ -1,5 +1,18 @@
 # Changelog
 
+## 26.53.278
+
+Not checked in game yet:
+
+- **Ctrl with Flow Look's key only targets and marks; it never casts.** So you stay in stealth, walk up and hit from behind. Without Ctrl the key tags, as before.
+- It marks a mob near or far, and in a group too, since you ask for it yourself. In a raid only the leader and assistants can. The mark is the one you chose for mobs that are too far (the orange circle if you chose none). Press it again: your target and its mark stay.
+- **Hold Ctrl and you see it:** "Marez Cowl · MB5 (mark only)" on Flow Top Bar, and the same on Flow Look's button. In stealth with nothing held it says "(breaks stealth)".
+- The tooltips and the Flow Look window have a line for each press. If your key has Ctrl in it, Shift does this (then Alt). If something else has that combination already, Flow leaves it alone and the window says what has it.
+- **An eye beside everyone a step sends you to**, also to buy, train, fly or talk, not only to take a quest or hand it in. Flow Look's key targets them and puts a star over their head, with nothing cast. It ends when the step is done.
+- The name of a person you typed yourself works the same way: they stay your target when you press again, and get the star.
+- A mark the game keeps hidden counts as a mark, so a second press no longer takes the star off.
+- Flow makes a second macro for this, "Flow Look mark". If your macros are full, Ctrl + the key does nothing, rather than tag.
+
 ## 26.53.277
 
 Not checked in game yet:

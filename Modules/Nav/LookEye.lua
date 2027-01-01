@@ -62,7 +62,7 @@ function E.On() local d = db(); return d ~= nil and d.noEyes ~= true end
 -- Pure: which step, which mobs
 -------------------------------------------------------------------------------
 -- What a step stands for, from its key: { quest, what = "objective" | "done" | "pickup" | "item" | "giver", n }, or nil
--- (not a quest's step of your own: nothing would say when it's done).
+-- (not a quest's step of your own; someone to buy from or learn from has one all the same: E.Errand).
 function E.StepOf(key)
     if type(key) ~= "string" then return nil end
     local q, n = key:match("^(%d+):(%d+)$")
@@ -87,15 +87,31 @@ function E.Named(rank, spots, need, alone, inside)
     if spots >= 1 and spots <= E.FEW_SPOTS then return true end
     return alone == true and need == 1 and spots <= E.ONE_SPOTS
 end
+-- (26.53.278) The other steps that end at a person: to buy, sell, learn, fly, or a quest taken or handed in under a key of its own.
+-- "I want to find that NPC." They're over once the route has no such step any more.
+E.PEOPLE = { merchant = true, vendor = true, proftrainer = true, classtrainer = true, train = true, accept = true, turnin = true, talk = true,
+    flight = true, bank = true }
+E.ERRAND_MOST = 3   -- many sell the same: the nearest few are enough, and the macro has no room for more
+-- near(names) -> the same, the nearest first.
+function E.Errand(goal, near)
+    if not (type(goal.key) == "string" and E.PEOPLE[goal.kind]) then return nil end
+    local list, names = type(goal.npcs) == "table" and goal.npcs or {}, {}
+    if type(goal.trainer) == "string" then list = { goal.trainer } elseif #list > 1 and near then list = near(list) end
+    for _, n in ipairs(list) do
+        if type(n) == "string" and n ~= "" and not n:find("\n", 1, true) and #names < E.ERRAND_MOST then names[#names + 1] = n end
+    end
+    if #names == 0 then return nil end
+    return { key = goal.key, step = { what = "errand", key = goal.key }, names = names, friendly = true }
+end
 -- The mobs or people a step is about. goal: the route's step; o.need: how many it asks for; o.npc(id) -> { rank, spawns }
--- (Nav/MobSpots.lua's); o.order(goal) -> its mobs, who to kill first at the front (KillFirst.lua).
+-- (Nav/MobSpots.lua's); o.near: E.Errand's; o.order(goal) -> its mobs, who to kill first at the front (KillFirst.lua).
 -- -> { key, step, names, common (true: ordinary mobs, watched without a sound), friendly (people: targeted and
 -- marked, nothing cast) }, or nil (nobody to look for)
 function E.Spec(goal, o)
     if type(goal) ~= "table" or goal.helping or goal.blockedBy then return nil end
     local step = E.StepOf(goal.key)
-    if not step then return nil end
     o = o or {}
+    if not step then return E.Errand(goal, o.near) end
     local names, seen = {}, {}
     local function add(name)
         if type(name) ~= "string" or name == "" or name:find("\n", 1, true) or seen[name] then return end
@@ -230,9 +246,10 @@ function E.DropOwn(names, exact, specs)
     return out
 end
 -- Has a watched step ended? step: E.StepOf's; g: the game's word: inLog(quest), finished(quest, n), completed(quest),
--- has(item). -> "done", "gone" (its quest isn't in your log), or nil (still to do: a wait for it to come back too)
+-- has(item), onRoute(key) (nil: no route yet). -> "done", "gone" (its quest isn't in your log), or nil (still to do: a wait for it to come back too)
 function E.Ended(step, g)
     if type(step) ~= "table" then return "gone" end
+    if step.what == "errand" then return g.onRoute and g.onRoute(step.key) == false and "gone" or nil end
     if step.what == "pickup" then
         return (g.inLog(step.quest) or g.completed(step.quest)) and "done" or nil
     end
@@ -263,7 +280,8 @@ function E.For(goal)
     if s == nil then
         local ok, r = pcall(function()
             local need = ns.areas and select(2, ns.areas.Count(goal)) or nil
-            return E.Spec(goal, { need = need, npc = npcOf, order = ns.killFirst.Of })
+            return E.Spec(goal, { need = need, npc = npcOf, order = ns.killFirst.Of,
+                near = function(names) return (ns.places:NearestFirst(names)) end })
         end)
         s = ok and r or false
         if s then s.text, s.title = goal.text or goal.title, goal.title end
@@ -755,7 +773,25 @@ function E.IsFriend(name)
     return false
 end
 
+-- Is this one of the mobs they look for, or your step's own (26.53.278: LookOnly.lua L.IsPerson)?
+function E.IsMob(name)
+    local names, _, fromStep = L.Names()
+    if fromStep then return L.Match(name, names, true) ~= nil end
+    for _, e in ipairs((E.Track() or {}).list or {}) do
+        if not e.friendly and L.Match(name, e.names, true) then return true end
+    end
+    return false
+end
+
 local game = {
+    onRoute = function(key)
+        local goals = ns.nav and ns.nav:Goals()
+        if not goals or #goals == 0 then return nil end
+        for _, list in ipairs({ goals, ns.nav.alongGoals or {} }) do
+            for _, g in ipairs(list) do if g.key == key then return true end end
+        end
+        return false
+    end,
     inLog = function(id) return ns.quests ~= nil and ns.quests:InLog(id) end,
     completed = function(id) return ns.quests ~= nil and ns.quests:IsCompleted(id) end,
     has = function(id) return (tonumber(A.Count(id)) or 0) > 0 end,
@@ -805,7 +841,7 @@ function E.Check(g, now, ready)
     end
     if #ended == 0 then return weeded end
     for _, x in ipairs(ended) do
-        E.Note((x.how == "done" and "done: " or "its quest left your log: ") .. E.Join(x.e.names) .. " (" .. x.e.key .. ")")
+        E.Note((x.how == "done" and "done: " or x.e.step and x.e.step.what == "errand" and "off your route: " or "its quest left your log: ") .. E.Join(x.e.names) .. " (" .. x.e.key .. ")")
     end
     E.Set(left, tr.keepOwn)
     return #ended
@@ -868,11 +904,11 @@ function E.TipLines(v)
     else out[#out + 1] = "No key targets it yet. Right-click: set one." end
     if v.keyNote then out[#out + 1] = v.keyNote end
     if v.platesOff then
-        out[#out + 1] = v.friendly and v.platesOff .. " Flow sees them come only with those on."
+        out[#out + 1] = v.friendly and v.platesOff .. " The key finds them all the same; Flow sees them come only with those on."
             or "Enemy nameplates are off (V): Flow sees it come back only with those on."
     end
     if v.fight then out[#out + 1] = "In a fight: the watching changes now, the key's macro as the fight ends." end
-    out[#out + 1] = "Right-click: every mob of its quest, and Flow Look's menu."
+    out[#out + 1] = v.friendly and "Right-click: Flow Look's menu." or "Right-click: every mob of its quest, and Flow Look's menu."
     return out
 end
 function E.Tip(rowSpecs)
@@ -975,7 +1011,7 @@ function E.QuestItems(rowSpecs, all)
     all = all or E.All()
     for _, r in ipairs(rowSpecs or {}) do
         local id = r.step.quest
-        if not had[id] then
+        if id and not had[id] then
             had[id] = true
             local list = E.OfQuest(all, id)
             if #list > 1 then
@@ -1035,7 +1071,7 @@ if ns.settings and ns.settings.AddCheck then
         group = "route", topic = "combat", window = "tracker",
         label = "An eye beside mobs on the Flow Tracker",
         note = "(a click: Flow Look looks for them)",
-        tip = "On a step for a mob, or someone who walks about: click the eye and Flow Look looks for it: its key targets it, "
+        tip = "On a step for a mob, or someone you go to: click the eye and Flow Look looks for it: its key targets it, "
             .. "and a sound says when a named one shows. Click again: off. Several can be on at once; Ctrl + click: only that one. "
             .. "The eye on its title bar does every mob to kill or loot in your area at once. "
             .. "Off: no eyes; the step's right-click menu still has it.",

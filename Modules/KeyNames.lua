@@ -8,6 +8,7 @@
 --
 --   ns.keyNames.Short("SHIFT-BUTTON5")   "S-MB5"                          on a button, a bar, in a line of text
 --   ns.keyNames.Words("SHIFT-BUTTON5")   "Shift + mouse button 5"         within a sentence
+--   ns.keyNames.Line("CTRL-BUTTON5")     "Ctrl + MB5"                     in a line of text, where what's held is the point (26.53.278)
 --   ns.keyNames.Full("BUTTON5")          "Mouse button 5 (MB5)"           in a tooltip, once: the mouse's with its short name, a key's without
 --   ns.keyNames.FullOf({ "Q", "F" }), ShortOf(keys)                       several: "Q / F"
 -- No key: "". tools\lint.ps1 refuses the game's GetBindingText anywhere else.
@@ -64,6 +65,11 @@ function K.Words(key)
     if WHEEL[base] then return held .. WHEEL[base], true end
     local name = #base > 1 and _G["KEY_" .. base] or nil          -- (the game's words: KEY_SPACE is "Spacebar", in your language)
     return held .. (type(name) == "string" and name ~= "" and name or base), false
+end
+function K.Line(key)
+    if type(key) ~= "string" or key == "" then return "" end
+    local held, base = apart(key, 2)
+    return held .. K.Short(base)
 end
 function K.Full(key)
     local words, mouse = K.Words(key)

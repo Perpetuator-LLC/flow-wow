@@ -116,6 +116,9 @@ local function mob(at, o)
     return m
 end
 
+-- (Tests/LookOnly.lua plays the key that only marks on the same field.)
+ns.tests.lookField = { press = press, mob = mob, pickNow = pickNow }
+
 ns:Register("test", "look key: the report: a taken mob targeted, a free one you run up to, a fight that starts anywhere on the way", function(t)
     for _, plates in ipairs({ false, true }) do
         local how = plates and "by nameplate" or "by name"

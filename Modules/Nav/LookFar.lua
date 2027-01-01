@@ -193,15 +193,16 @@ end
 function L.MarkResult(last)
     local a = L.markAsk
     if not a then return nil end
-    local m, now = a.m, false
+    local m, now, hid = a.m, false, false
     for _, unit in ipairs({ "target", m.unit }) do
         local g = L.GuidOf(unit)
-        if g ~= nil and g == m.guid then now = L.MarkOf(unit) break end
+        if g ~= nil and g == m.guid then now = L.MarkOf(unit); hid = now == false; break end
     end
-    if now ~= m.mark and not last then return nil end
+    -- (26.53.278) Only one that surely had none is asked for, and the game hides a mark it has: hidden now is there now.
+    if now ~= m.mark and not hid and not last then return nil end
     L.markAsk = nil
     local got
-    if now == m.mark then got = true elseif now == nil then got = false end   -- (another mark, or it's out of sight: not known)
+    if now == m.mark or hid then got = true elseif now == nil then got = false end   -- (another mark, or it's out of sight: not known)
     a.press.markHad = got
     if got == nil then return nil end
     local log = L.MarkLog(m)

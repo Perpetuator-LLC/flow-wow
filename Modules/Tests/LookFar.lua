@@ -276,10 +276,14 @@ ns:Register("test", "look far: a mark is asked for once, and whether the mob had
             ask()
             t:eq(L.MarkResult(true), nil, "out of sight: not known")
             t:ok(d.marks.target.asked == 3 and d.marks.target.no == 1, "and said so, not as a no")
+            guid, mark = "far one", false
+            ask()
+            t:eq(L.MarkResult(), true, "there, and the game hides which: it had none before, so it came")
+            mark = nil
             guid, L.markWorked, L.markFails = "far one", nil, nil
             for i = 1, L.MARK_TRIES do ask(); L.MarkResult(true); t:eq(L.markNever == true, i == L.MARK_TRIES, "none of " .. i) end
             local lines = table.concat(L.FarLines(), "\n")
-            t:ok(lines:find("asked for on your target: 6 time(s); it had it after 1, not after 4, not known 1", 1, true) and lines:find("never yet", 1, true), "the diagnostics: " .. lines)
+            t:ok(lines:find("asked for on your target: 7 time(s); it had it after 2, not after 4, not known 1", 1, true) and lines:find("never yet", 1, true), "the diagnostics: " .. lines)
         end)
     end)
     local e = {}

@@ -27,6 +27,7 @@ each marked "not checked in game yet": reports are very welcome.
 ## New lately
 
 - **Threat you can read at a glance:** under each enemy's health a gray band is the other player's threat, the thinner line in its middle is yours: green, yellow when it's close, red when it's trouble. The same whether you tank or not (not checked in game yet).
+- **Mark a mob without leaving stealth:** Flow Look's key targets and tags the mob you look for; with Ctrl it only targets and marks it, so you can walk up and hit from behind (not checked in game yet).
 - **Flow Cast Bar:** your casts in place of the game's bar, with a blue end that says when your next press already counts, so you lose no time between two spells. `/flow castbar on` (not checked in game yet).
 - **See what comes after a step:** its tooltip says what to do, why in one line, and the rest of its quest with how far; hold Ctrl for everything, each thing once (not checked in game yet).
 - **Wider tooltips, wider still with Ctrl:** Flow's long tooltips are easier to read and not so tall; hold Ctrl for more room (not checked in game yet).

@@ -143,6 +143,8 @@ end
 -- With your own target too far the names aren't looked for, so they may be written shorter for it.
 -- words (26.53.63): function(word) -> may it be in now (L.WordsNow; nil: none may, as in a fight): what several of the names
 -- begin with, for those that don't fit, after the cast (LookWords.lua). An entry the eyes set has eye = true: only those.
+-- only (26.53.278, LookOnly.lua): { mark }: the lines of the key that only marks: nothing that casts or attacks, its own click, and the
+-- mark (nil: none this time) where the cast stood. star = false: no star over people this time.
 -- -> body (nil: nobody to look for), names it can't find, fits, the mark's line is in, the words in it, the whole names in it.
 --
 --             out of a fight                                       in a fight, whatever it was written for
@@ -187,14 +189,16 @@ function L.KeyBody(pick, entries, info, opts)
         or hold and "/cleartarget [combat,dead][combat,noharm]"
         or (how == "keep" or pick and pick.blind) and "/cleartarget [dead][noharm]"
         or "/cleartarget [nocombat][dead][noharm]"
-    local mark = people > 0 and not hold and not (pick and pick.marked) and not (how == "keep" and not pick.friend)
-    local cast = people < #list and L.CastLine((hold or careful and how ~= "plate") and "combat," or "", info) or nil
-    local far = nil   -- (the line that marks one too far)
+    local only = opts.only
+    local mark = people > 0 and not hold and not (pick and pick.marked) and not (how == "keep" and not pick.friend) and opts.star ~= false
+    local cast = people < #list and not only and L.CastLine((hold or careful and how ~= "plate") and "combat," or "", info) or nil
+    -- (The line that marks one too far; the key that only marks has its own from the start: it's shorter than any cast.)
+    local far = only and only.mark and people < #list and L.MarkLine({ target = true, mark = only.mark }) or nil
     local put, words = list, nil   -- (the names' lines, in the order they're asked for; the beginnings after them)
     local function build(n, o)
         local lines = {}
         if o.show then lines[#lines + 1] = "#showtooltip" end
-        if o.click then lines[#lines + 1] = L.CLICK_LINE end
+        if o.click then lines[#lines + 1] = only and L.ONLY_CLICK or L.CLICK_LINE end
         lines[#lines + 1] = clear
         if plate then lines[#lines + 1] = "/target [nocombat] " .. tostring(plate) end
         if leave then
@@ -266,7 +270,7 @@ function L.KeyBody(pick, entries, info, opts)
     put, words = best.put, best.words
     local said = {}
     for i, w in ipairs(words or {}) do said[i] = w.word end
-    if opts.far and o.click then
+    if opts.far and o.click and not only then
         far = L.MarkLine(opts.far)
         local more = build(best.n, o)
         if #more > L.MACRO_MAX then more = more:gsub("%] ", "]") end
@@ -332,7 +336,9 @@ function L.Watch()
     end
     local cands = L.Candidates(w.names, w.exact, w.spell, pool)
     local pick = L.PickMob(cands, false, poolPick, w.pick and w.pick.unit)
-    if L.SamePick(pick, w.pick) and L.MarkKey(L.MarkNow(pick, cands)) == w.mark then return false end
+    -- (26.53.278: what the key that only marks would do, and whether the star may go in.)
+    local same = w.only == nil or select(4, L.OnlyNow(cands, pick, w.names, w.exact)) == w.only
+    if same and L.SamePick(pick, w.pick) and L.MarkKey(L.MarkNow(pick, cands)) == w.mark then return false end
     L.Ask()
     return true
 end

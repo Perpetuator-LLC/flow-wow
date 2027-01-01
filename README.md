@@ -25,6 +25,7 @@ where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
 - **Threat you can read at a glance** (26.53.276, not checked in game yet): on each enemy's nameplate a gray band is the other player's threat and the thinner line in its middle is yours. Green is fine, yellow is close, red is trouble, and where the shorter one catches up the enemy turns. The same whether you tank or not; `/flow hud nameplates` shows each.
+- **Mark a mob without leaving stealth** (26.53.278, not checked in game yet): hold Ctrl with Flow Look's key and it only targets the mob and marks it, nothing is cast. Flow Top Bar says "(mark only)" while you hold it. And the eye stands beside everyone a step sends you to: a vendor, a trainer, a flight master.
 - **Flow Cast Bar: see when your next press already counts** (26.53.272, not checked in game yet): your casts in place of the game's bar, with a blue end. From its line on the game keeps your next press and casts it as soon as it can, so no time is lost between two spells. `/flow castbar on`
 - **Your custom route is one list, wherever you change it** (26.53.265, not checked in game yet): move, skip or add one thing in Flow Planner and it's your custom route; "Back to Auto" or "Back to Shortest" gives back what you had. Add a quest from Flow Quest Log and it lights up in the list, where it's the least way round.
 - **A step's tooltip, each thing once** (26.53.258, not checked in game yet): what to do, one line of why, what comes after it in its quest and how far, and what the clicks do. Hold Ctrl for the rest: the step you point at stands in its quest's list as "this step".
@@ -1344,11 +1345,13 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   nameplate or the game's rare mark on your minimap shows: a raid-warning sound, a line in chat, and the
   arrow points at it. A button under the arrow (or `/flow look key <KEY>`) targets it and casts your tag
   spell on it, in a fight too (26.52.99, not checked in game yet: someone else's is left alone out of a fight, and a press that casts nothing says why; one too far away is said, and marked by the macro, 26.53.59). Its key shows beside it; Ctrl over it says more; Ctrl + drag moves it. `/flow look off` puts it away.
+  **Ctrl with its key only targets and marks** (26.53.278, not checked in game yet): nothing is cast, so stealth holds; near or far, in a group too. With Ctrl in the key
+  itself it is Shift, then Alt. Flow Top Bar and the button say "(mark only)" while you hold it, and the Flow Look window what each press does.
   **The mob your step names** (off until you tick it, in its right-click menu): when the
   step you're heading to is killing one named mob, Flow Look watches for it by its whole name, quietly, whenever you've
   typed no name of your own. From YourBIMpossible's pull request 48 (its target button for a named kill).
-  **The eye on the Flow Tracker** (26.52.93, not checked in game yet): a step for a mob, or a quest giver who
-  walks about, has an eye at its row's end. Click: Flow Look watches for it until the step is done; click again: off. The eyes are
+  **The eye on the Flow Tracker** (26.52.93, not checked in game yet): a step for a mob, or someone you go to (since 26.53.278 also to buy,
+  train, fly or talk), has an eye at its row's end. Click: Flow Look watches for it until the step is done; click again: off. The eyes are
   switches (26.52.100): several can be on, Ctrl + click is only that one, a right click has every mob of its quest; names you
   typed yourself come back when the last goes off. Common mobs (26.52.94) make no sound. Every mob that counts for the step is watched, however many
   (26.53.63); the eye's tooltip says how many of them the key finds.
