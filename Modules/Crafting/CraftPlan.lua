@@ -160,7 +160,7 @@ function CP.Plans()
                     local stock = {}
                     for _, s in ipairs(g.steps) do
                         for id in pairs(s.mats or {}) do
-                            if stock[id] == nil then stock[id] = (A.Count(id) or 0) + (SP.BankCount and SP.BankCount(id) or 0) end
+                            if stock[id] == nil then stock[id] = ns.shopAhead.Bags(id) + ns.shopAhead.Bank(id) end   -- (not what a step of the route hands in)
                         end
                     end
                     local have = {}

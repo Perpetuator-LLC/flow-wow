@@ -18,7 +18,8 @@
 -- One step a place, whatever it's for. It says what it buys (`parts`, each with goal.buys), so Flow Auctions lists it all.
 --
 -- A step that has come up stays until it's bought or you leave that place (SA.Track). Leave without buying and it doesn't come back
--- there. What's bought is kept until the quest is done (routeKeep "shopAhead"). One switch: "Buy what my route needs" (QuestBuy.lua).
+-- there. What a step takes is kept, however it got into your bags, and what's bought for it until the quest is done (SA.Spoken).
+-- One switch: "Buy what my route needs" (QuestBuy.lua); off, nothing is bought, and what you have is kept all the same.
 -------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -59,7 +60,7 @@ SA.looked = {}   -- the last look: a line for each need (the diagnostics)
 SA.last = {}     -- [step's key] = where the last plan put it
 SA.way = {}      -- [item] = "ah" or "vendor", chosen last
 SA.why = {}      -- [the key of a step that needs things] = why they aren't bought, when it's the price
-ns:Register("testAside", "shop ahead", { of = function() return SA end, empty = { "asks", "how", "each", "groups", "looked", "last", "why", "way" }, none = { "after" } })
+ns:Register("testAside", "shop ahead", { of = function() return SA end, empty = { "asks", "how", "each", "groups", "looked", "last", "why", "way" }, none = { "after", "spoken", "spokenLast" } })
 ns:Register("testAside", "shop ahead, saved", { of = function() return ns.db and ns.db.nav end, none = { "shop", "questBuy" } })
 
 function SA.On() return ns.questBuy.On() end
@@ -117,8 +118,8 @@ end
 --   gather = { secs (nil: no other way known), along } or nil (being looked at) }
 -- -> bool, why: a word (SA.WHY)
 function SA.Judge(need, o)
+    if need.short <= 0 then return true, "have" end   -- (buying on or off: what's in the bank comes out)
     if need.off then return false, "off" end
-    if need.short <= 0 then return true, "have" end
     if need.missing then return false, "nowhere" end
     if o.cost > o.budget then return false, "dear" end
     if o.offered then return true, "offered" end
@@ -130,6 +131,7 @@ function SA.Judge(need, o)
     if o.cost + ns.buyWays.Fare(o.secs, o.cost, o.perHour) < o.gather.secs / 3600 * o.perHour then return true, "quicker" end
     return false, "gather"
 end
+SA.PART = { gather = true, along = true, pay = true }   -- (got some other way: what the bank has of it still comes along)
 SA.WHY = {
     off = "buying is off for it", have = "you have it all", nowhere = "nobody known sells %s, and no price has been seen",
     dear = "more than you can spare", offered = "it has come up already", must = "you're raising the profession, with buying on",
@@ -156,7 +158,7 @@ end
 
 -- plan: without it; points: where it can be got; need: the place of the step that needs it; me; o = { far(a, b) -> yards, most = yards
 -- it may cost, first (a step asked to go first), picks = { [key] = true }, keys = { [key] = true } the steps that need it,
--- kept (it was the first step until now), left = a place it isn't asked at again }
+-- kept (it was the first step until now), left = a place it isn't asked at again, late (a bank: the last one before it's needed) }
 -- -> the place in the plan it goes before, the spot, the yards it costs, is there another town to get it in after that; or nil, nil, yards
 function SA.Place(plan, points, need, me, o)
     local low = 1
@@ -195,10 +197,12 @@ function SA.Place(plan, points, need, me, o)
         local c = list[i]
         if not won or c.cost < won.cost or c.cost == won.cost and c.at < won.at then won = c end
     end
-    -- Another town that's as near, sooner: there. What's bought is bought.
+    -- Another town that's as near, sooner: there. What's bought is bought. (A bank keeps it as well: the last one.)
     for i = 1, min(#list, SA.TRY) do
         local c = list[i]
-        if c.at < won.at and c.cost <= best + SA.SAME and apart(c.pt, won.pt) > SA.GONE then won = c end
+        if o.late then
+            if not (o.kept and won.at == 1) and c.cost <= best + SA.SAME and (c.at > won.at or c.at == won.at and c.cost < won.cost) then won = c end
+        elseif c.at < won.at and c.cost <= best + SA.SAME and apart(c.pt, won.pt) > SA.GONE then won = c end
     end
     local later = false
     for _, c in ipairs(list) do if c.at >= won.at and apart(c.pt, won.pt) > SA.GONE and c.guess <= o.most then later = true end end
@@ -446,11 +450,14 @@ end
 -------------------------------------------------------------------------------
 -- From the game, before each plan
 -------------------------------------------------------------------------------
--- What a need is for isn't sold or banked from now on (SA.Wants).
-function SA.Keep(need)
-    local items = {}
+-- What a need takes is kept from now on (SA.Spoken). live: only while a step of the route needs it; else bought for it, and
+-- kept until the quest is done.
+function SA.Keep(need, live)
+    local kept, items = store().kept, {}
     for _, it in ipairs(need.items) do items[it.id] = it.want end
-    store().kept[need.id] = { quest = need.quest, title = need.title, t = time(), items = items }
+    local had = kept[need.id]
+    kept[need.id] = { quest = need.quest, title = need.title, t = time(), items = items, live = live and (not had or had.live) or nil }
+    SA.spoken = nil
 end
 -- A step you've been offered, and a place you've left: me, now.
 function SA.Track(me, now)
@@ -510,6 +517,7 @@ local function addNeed(job, g, need)
     need.routeKind = ns.nav.StepKind(g)
     local cont = ns.nav.AwayCont(g, job.me.cont)
     need.cont = cont
+    if not SA.On() then need.off = true end   -- (what you have of it is kept, and comes out of the bank, all the same)
     need.points = g.points
     for _, had in ipairs(job.needs) do if had.id == need.id then had.keys[g.key] = true; had.at = min(had.at, need.at) return end end
     job.needs[#job.needs + 1] = need
@@ -677,8 +685,11 @@ function pieces.steps(job)
         grp.must, grp.routeKind = grp.must or need.must, grp.routeKind or need.routeKind
     end
     for _, need in ipairs(job.needs) do
-        if need.ok or need.skipped and (need.cost or 0) > 0 then
+        -- (Got some other way: what the bank has of it still comes along.)
+        local part = not need.ok and SA.PART[need.why]
+        if need.ok or part or need.skipped and (need.cost or 0) > 0 then
             for _, it in ipairs(need.items) do
+                if part then it.way = nil end
                 if it.left > 0 and it.way == "ah" then row("ah", function() return { kind = "ah", points = placed(job.house.points) } end, need, it, it.left, it.each)
                 elseif it.left > 0 and it.way then
                     local v = job.things[it.id].vendor
@@ -734,8 +745,15 @@ function pieces.steps(job)
     end
     ns.buySteps.NoteBags(made)
     SA.why, SA.looked = job.why or {}, job.needs
-    -- (What the quest of a profession you raise asks for isn't sold either when you had it already.)
-    for _, need in ipairs(job.needs) do if s.kept[need.id] or need.must and need.ok then SA.Keep(need) end end
+    -- (26.53.194) What a step of the route takes is kept, however it got into your bags: bought by hand, looted, there already. (A
+    -- quest in your log has rules of its own for that.) A step that's gone needs nothing any more.
+    local now = {}
+    for _, need in ipairs(job.needs) do
+        now[need.id] = true
+        if not need.log or s.kept[need.id] then SA.Keep(need, true) end
+    end
+    for id, r in pairs(s.kept) do if r.live and not now[id] then s.kept[id] = nil end end
+    SA.spoken = nil
     -- (A step that's gone because all of it is bought isn't one you left.)
     for key in pairs(s.offers) do if not SA.groups[key] and not hidden[key] then s.offers[key] = nil end end
     job.stage = nil
@@ -751,7 +769,7 @@ SA.timed = ns.perf.Wrap("shop ahead: what the steps ask for", SA.Piece)
 -- From Nav.lua's Collect, on the route's own steps. rest: lets the frame end between two pieces. An error leaves the steps as they were.
 function SA.Apply(goals, rest)
     local me = ns.nav:PlayerPos()
-    if not SA.On() or ns.Paused() or not (me and me.wx) then SA.groups, SA.looked, SA.why = {}, {}, {} return end
+    if ns.Paused() or not (me and me.wx) then SA.groups, SA.looked, SA.why = {}, {}, {} return end
     local ok, job = ns.fallBack.Try("shop ahead", SA.Begin, goals)
     while ok and job do
         local more
@@ -802,7 +820,7 @@ function SA.Put(plan, g, group, me, o)
         end
         local most = (must and SA.MUST_SECS or SA.SECS) * o.speed * (o.offered and SA.STAY or 1)
         local i, pt, cost, later = SA.Place(plan, group.points, at[needs[first].id], me,
-            { far = o.far, most = most, first = o.first, picks = o.picks, kept = o.kept, keys = keys, left = group.left })
+            { far = o.far, most = most, first = o.first, picks = o.picks, kept = o.kept, keys = keys, left = group.left, late = o.late })
         if i then
             local goal, for1 = g, needs
             if dropped > 0 or #needs < #g.needs then goal, for1 = SA.Make(group, only) end
@@ -848,7 +866,7 @@ function P.Plan(self, me, goals, opts)
         local ok, r, why
         if group then
             ok, r, why = ns.fallBack.Try("shop ahead", SA.Put, out, g, group, me, { far = function(a, b) return P._Far(a, b, o) end, speed = ns.nav.TripSpeed(),
-                first = o.first, picks = o.picks, kept = kept == g.key, offered = offers[g.key] ~= nil })
+                first = o.first, picks = o.picks, kept = kept == g.key, offered = offers[g.key] ~= nil, late = g.shop == "bank" })
         end
         if ok and r then
             ns.bankFetch.Put(out, r.at, r.goal, r.pt, me)
@@ -871,13 +889,47 @@ end
 -------------------------------------------------------------------------------
 -- Kept until it's handed in
 -------------------------------------------------------------------------------
-function SA.Wants()
-    local out = {}
-    for _, r in pairs(store().kept) do
+-- "I bought the items by hand, and the bank step asked me to put those very items in the bank, right beside the quest giver."
+-- What's spoken for, all steps together: { [item] = { n, reason } }. The one list: the keep rule (Items/RouteKeep.lua, and with it
+-- what's sold, posted and put away), the food your buttons offer (Rotation/BuffItems.lua) and the crafts (SA.Bags, SA.Bank).
+function SA.Spoken()
+    if SA.spoken and GetTime() - SA.spokenAt < 5 then return SA.spoken end
+    local out, ids = {}, {}
+    local kept = store().kept
+    for id in pairs(kept) do ids[#ids + 1] = id end
+    table.sort(ids)
+    for _, key in ipairs(ids) do
+        local r = kept[key]
         if not (r.quest and ns.quests:IsCompleted(r.quest)) then
-            for id, n in pairs(r.items or NONE) do out[#out + 1] = { id = id, count = n, reason = "for the quest " .. tostring(r.title) } end
+            local mine = r.quest and ns.quests:InLog(r.quest)
+            for id, n in pairs(r.items or NONE) do
+                local e = out[id]
+                if e then e.n, e.quests = e.n + n, e.quests + 1; e.reason = string.format("for %d quests your route goes to", e.quests)
+                else out[id] = { n = n, quests = 1, reason = "for " .. tostring(r.title) .. (mine and "" or ", which you're about to take") } end
+            end
         end
     end
+    -- (Another list: who picks food by it picks again.)
+    local was, moved = SA.spokenLast or NONE, false
+    for id, e in pairs(out) do moved = moved or not was[id] or was[id].n ~= e.n end
+    for id in pairs(was) do moved = moved or not out[id] end
+    if moved then SA.spokenGen = SA.spokenGen + 1 end
+    SA.spoken, SA.spokenLast, SA.spokenAt = out, out, GetTime()
+    return out
+end
+SA.spokenGen = 0
+-- How many of it in your bags, and in your bank, aren't spoken for.
+function SA.Bags(id)
+    local e, n = SA.Spoken()[id], ns.api.Count(id) or 0
+    return e and max(0, n - e.n) or n
+end
+function SA.Bank(id)
+    local e, n = SA.Spoken()[id], ns.skillPlan.BankCount(id) or 0
+    return e and max(0, n - max(0, e.n - (ns.api.Count(id) or 0))) or n
+end
+function SA.Wants()
+    local out = {}
+    for id, e in pairs(SA.Spoken()) do out[#out + 1] = { id = id, count = e.n, reason = e.reason } end
     return out
 end
 ns:Register("routeKeep", "shopAhead", { wants = SA.Wants })

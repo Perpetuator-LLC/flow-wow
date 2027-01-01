@@ -122,11 +122,12 @@ function FS.Target(plan)
             if e.goal and e.goal.key == leads then return e end
         end
     end
+    local stops = true
     for _, e in ipairs(plan or {}) do
         local k = e.goal and e.goal.key
         -- (26.53.189) A stop in this town to buy something comes before the flight; the flight is still for what comes after it.
-        local stop = e == plan[1] and e.goal and e.goal.shop and plan[2] and (e.leg or 0) <= FS.STOP
-        if type(k) == "string" and not k:find("^fly:") and not k:find("^ride:") and not stop then return e end
+        stops = stops and e.goal and (e.goal.shop or e.goal.errand) and (e.leg or 0) <= FS.STOP
+        if type(k) == "string" and not k:find("^fly:") and not k:find("^ride:") and not (stops and e ~= plan[#plan]) then return e end
     end
     return nil
 end

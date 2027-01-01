@@ -27,7 +27,10 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.193; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.194; unchecked)
+- [ ] (26.53.194) With a quest to pick up on the route that asks for things you can buy (Clamlette Surprise), buy them yourself at the auction house and take them out of the mailbox. **See:** their tooltips say "for Clamlette Surprise, which you're about to take (Flow keeps 12)"; Flow Banker doesn't list them, no button offers the cheese to eat, Flow Batch doesn't count the eggs. **(unchecked)**
+- [ ] (26.53.194) Four or more stacks to put away, in a town with a bank, the route about to fly off. **See:** the bank step is before the flight from the start. Fly without it: where you land, the step you came for is first and the bank after it. **(unchecked)**
+- [ ] (26.53.194) Put one of those things in the bank. **See:** a step "Take 12 Giant Egg out of your bank: Clamlette Surprise" at the last bank before the cook. **(unchecked)**
 - [ ] (26.53.193) `/flow test small icons linger`, pressed with Enter a second or two after letting go of Shift, a few times. **See:** it passes each time. **(unchecked)**
 - [ ] (26.53.192) `/flow test nameplates`, `/flow test friendly nameplates`, `/flow test arrow's menu`, `/flow test map paths`, each once while the arrow is on a profession's training step. **See:** all pass. **(unchecked)**
 - [ ] (26.53.192) A quest that has you heal a hurt NPC, the people's nameplates off in the game's options (Nameplates), nobody attacking you: walk up to it. **See:** the people's nameplates come on, one chat line says so, and Flow's button heals the NPC; away from it, or done, they're off again. Do it once more and switch them off by hand meanwhile: they stay off. "Blocked actions" has nothing new. **(unchecked)**

@@ -20,6 +20,7 @@ local A = ns.api
 local MAX_POINTS = 60
 
 local function count(id) return A.Count(id) end
+local function free(id) return ns.shopAhead.Bags(id) end   -- (26.53.194: not what a step of the route hands in)
 
 local SIMPLE_WOOD = 4470                                  -- Basic Campfire uses one
 local BAG_ICON = "Interface\\Icons\\INV_Misc_Bag_08"
@@ -557,7 +558,7 @@ function simulate(prof, steps, rank, target, have)
     local crafts, order, spans = {}, {}, {}   -- spans: step -> { from, to } skill it covers
     local left = {}
     local function bag(id)
-        if left[id] == nil then left[id] = (have and have[id]) or (not have and count(id)) or 0 end
+        if left[id] == nil then left[id] = (have and have[id]) or (not have and free(id)) or 0 end
         return left[id]
     end
     local function canMake(s)
@@ -1916,11 +1917,11 @@ local function planProfession(prof, t, out, pause)
     local bankPts, bankNames = SP.BankerPoints()
     local bankYards = SP.YardsTo(bankPts)
     local function bankOf(id)
-        local inBank = SP.BankCount(id)
+        local inBank = ns.shopAhead.Bank(id)
         if SP.UseBank(bankYards, SP.FarmableHere(id), inBank) then return inBank end
         return 0
     end
-    local stock = SP.Stock(count, bankOf, smeltOf)
+    local stock = SP.Stock(free, bankOf, smeltOf)
     local bankPull, smeltWant, smeltBankOre = {}, {}, {}
     local bankNeeded, smeltNeeded = false, {}   -- false: only an optional upgrade wants it
     local function pull(r, id, optional)

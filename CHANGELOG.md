@@ -1,5 +1,13 @@
 # Changelog
 
+## 26.53.194
+
+Not checked in game yet:
+
+- **What a step ahead asks for stays in your bags, however it got there.** Eggs and cheese you bought yourself for a quest you were flying to were put on the bank's list, right beside the cook who wanted them. Now whatever a step of your route takes is kept as soon as you have it, before you've taken the quest: bought by Flow's step, by hand, looted or there already. It isn't sold, put up for auction, banked, offered to eat or counted for a craft, up to the number needed. Its tooltip says why: "for Clamlette Surprise, which you're about to take". What's over that goes by the usual rules. This holds with "Buy what my route needs" off too.
+- If such a thing is in your bank, the route has you take it out at the last bank before it's needed.
+- **Putting things in the bank no longer comes before what you travelled for.** In a town you're leaving, the bank is before the flight, in one order from the start: shop, bank, fly. Where you land, the step you came for is first and the bank after it. Once Flow has sent you to the flight, the bank doesn't take its place any more. With your bags full it still goes first.
+
 ## 26.53.193
 
 Nothing changes in how Flow plays:

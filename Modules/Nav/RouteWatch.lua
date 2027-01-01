@@ -510,7 +510,8 @@ function RW.WayTo(goals, newKey, oldKey)
     if not (newKey and oldKey) then return false end
     for _, g in ipairs(goals or {}) do
         -- (26.53.107: the bank visit is the way to each craft that waits for it.)
-        if type(g) == "table" and g.key == newKey then return g.before == oldKey or (g.serves ~= nil and g.serves[oldKey] == true) end
+        -- (26.53.194: an errand before you leave town, Errands.lua.)
+        if type(g) == "table" and g.key == newKey then return g.before == oldKey or (g.serves ~= nil and g.serves[oldKey] == true) or g.errand == true and ns.errands.OnTheWay(newKey) end
     end
     return false
 end

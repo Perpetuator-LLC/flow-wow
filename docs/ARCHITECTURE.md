@@ -1743,7 +1743,12 @@ once for each thing, less what other steps keep and finished quests hand in; `BW
 session in the background line; until then it isn't bought. **Where it goes is decided in the plan, not by `deps`**: `P.Plan` is wrapped, plans without these steps, and `SA.Place` (pure) puts each where it costs the least way before the first step that
 needs it, at most `SA.MUST_SECS` (a profession you raise) or `SA.SECS` of travel out of the way; over the sea that's before the crossing, unless an auction house of yours is near where it lands. With no such place it's in `plan.left` with code "shop".
 So no flight or crossing ever waits for a step that can't be made. `ns.db.nav.shop` (per character): `offers` (steps that came up, with what they're for: they keep their key, and the price no longer takes them away), `left` (a town left
-without buying: not asked there for `SA.DAYS`), `kept` (routeKeep `shopAhead`, until the quest is done). An error in it leaves the route without it (`ns.fallBack`). Nothing of it runs in a dungeon. Diagnostics: "--- shop ahead".
+without buying: not asked there for `SA.DAYS`), `kept`. An error in it leaves the route without it (`ns.fallBack`). Nothing of it runs in a dungeon. Diagnostics: "--- shop ahead".
+**What a step takes is spoken for** (26.53.194): every need of the route goes into `kept` (`SA.Keep`; `live`: only while a step needs it; else bought for it, until the quest is done), with the switch off too, and `SA.Spoken()` is the one list,
+`{ [item] = { n, reason } }`, all needs added up. Read it, don't check again: the routeKeep `shopAhead` (so what's sold, posted and, by the rule's name, put away: `B.Banks`, `B.Pick`), the food your buttons offer (`BuffItems.lua`) and the
+crafts' stock (`SA.Bags(id)`, `SA.Bank(id)`: what's over). `SA.spokenGen` moves when the list does. Its bank step takes the last bank before the step (`o.late`).
+**Errands** (26.53.194, `Modules/Nav/Errands.lua`, `ns.errands`): a goal with `errand = true` (the Banker's "put away") helps nothing the route is doing. `P.Plan` is wrapped once more: the route is planned without it, then `ER.Place` (pure) puts it
+in where it costs at most `goal.detour`: before the flight, ship or long walk out of a town, else between steps; never before a step in the town you're in or land in, never before a flight you were sent to without it; `goal.pressing` (bags full) may go first.
 
 A vendor or the auction house (26.53.129, `Modules/Nav/BuyWays.lua`, `ns.buyWays`): a step whose `goal.buys.profs` names the
 professions it's for may be bought either way. `BS.Apply` calls `BW.Apply` first: all the steps for one item become one (the first

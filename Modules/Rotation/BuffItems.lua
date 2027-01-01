@@ -443,7 +443,17 @@ end
 -- makes you Well Fed. Kept until your bags change (or an item's details
 -- arrive, or you level): the buff steps ask several times a second.
 local carriedCache
+-- (26.53.194) A food a step of the route hands in isn't offered to eat: 20 Alterac Swiss, bought for the cook (Nav/ShopAhead.lua).
+-- Only what you have over that. The lists below are made again when it changes.
+local spokenGen
+local function spokenMoved()
+    ns.shopAhead.Spoken()
+    if spokenGen == ns.shopAhead.spokenGen then return false end
+    spokenGen = ns.shopAhead.spokenGen
+    return true
+end
 local function carried()
+    if spokenMoved() then carriedCache = nil; BI.healAgain = true end
     if carriedCache then return carriedCache end
     local out, seen = {}, {}
     local C = C_Container
@@ -454,7 +464,7 @@ local function carried()
     for bag = 0, 4 do
         for slot = 1, (slots(bag) or 0) do
             local id = itemAt(bag, slot)
-            if id and not seen[id] then
+            if id and not seen[id] and ns.shopAhead.Bags(id) > 0 then
                 seen[id] = true
                 local _, _, _, _, _, classID, subID = instant(id)
                 local name = nameOf(id)
@@ -1165,11 +1175,13 @@ end
 -- your bags change; not kept while the game is still loading a name).
 local healCache
 local function healItems()
+    carried()   -- (it asks whether what's spoken for has changed)
+    if BI.healAgain then healCache, BI.healAgain = nil, nil end
     if healCache then return healCache end
     local out, complete = {}, true
     eachBagItem(function(id)
         local _, _, _, _, _, classID, subID = instant(id)
-        if classID ~= 0 then return end
+        if classID ~= 0 or ns.shopAhead.Bags(id) <= 0 then return end
         local name = nameOf(id)
         if not name then complete = false return end
         local lines

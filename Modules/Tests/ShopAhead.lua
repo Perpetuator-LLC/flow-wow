@@ -134,7 +134,7 @@ ns:Register("test", "shop ahead: nothing to buy, half in the bank, too little go
         for _, g in ipairs(made) do by[g.shop] = g end
         t:ok(by.bank and by.bank.fetch[EGG] == 4 and by.bank.text == "Take 4 Test Egg out of your bank: A Test of Taste", "the bank's four: " .. tostring(by.bank and by.bank.text))
         t:ok(by.ah and by.ah.parts[1].buys.need == 6, "six to buy")
-        t:eq(planned(goals), "bank ah fly:Test A>Test B train:Cooking", "both before the flight")
+        t:eq(planned(goals), "ah bank fly:Test A>Test B train:Cooking", "both before the flight")
     end)
     game({ spare = 5000 }, function()
         local goals = { fly(), cook() }
@@ -473,5 +473,90 @@ ns:Register("test", "shop ahead: a profession's buying goes by the switch until 
         set = nil
         PC.Aimed("Cooking", "cap")
         t:eq(set, nil, "you had chosen not to buy: another aim doesn't change that")
+    end)
+end)
+
+-------------------------------------------------------------------------------
+-- What a step takes is kept (26.53.194)
+-------------------------------------------------------------------------------
+ns:Register("test", "shop ahead: what you bought by hand for a step ahead is kept: not sold, not banked, not eaten, not used up in a craft", function(t)
+    local SA, RK, B = ns.shopAhead, ns.routeKeep, ns.banker
+    local held = { [EGG] = { bags = 12 }, [CLAM] = { bags = 10 }, [CHEESE] = { bags = 25, bank = 5 } }
+    local function look(o, fn) o.held = o.held or held game(o, function()
+        stand({ ns.skillPlan, "BankCount", function(id) return (o.held[id] or {}).bank or 0 end, ns.quests, "InLog", function() return false end }, fn) end) end
+    for _, o in ipairs({ {}, { on = false }, { fast = false } }) do
+        look(o, function()
+            t:eq(#apply({ cook() }), 0, "nothing to buy, nothing to fetch")
+            local wants = RK.Merge({ SA.Wants() })
+            t:ok(wants[EGG] and wants[EGG].n == 12 and wants[CLAM].n == 10 and wants[CHEESE].n == 20, "all three are kept, with buying on or off")
+            t:eq(wants[EGG].reason, "for A Test of Taste, which you're about to take", "and why")
+            local v = RK.Verdict({ id = EGG }, wants, true)
+            t:ok(v.action == "keep", "the seller and the auction house leave them")
+            -- The bank: a material a profession keeps for later goes in, one the route takes doesn't, and what's over does.
+            local function row(rule, count, stacks) return { id = EGG, name = "Test Egg", action = "keep", rule = rule, reason = v.reason, kind = "Trade Goods: Meat", count = count, stacks = stacks } end
+            t:eq(#B.Pick({ row("professionMaterial", 12, 1) }, {}, {}), 1, "before: kept for Cooking, so put away")
+            t:eq(#B.Pick({ row("routeKeep", 12, 1) }, {}, {}), 0, "now: it stays with you")
+            local list = B.Pick({ row("routeKeep", 12, 1), row("professionMaterial", 40, 2) }, {}, {})
+            t:ok(#list == 1 and list[1].stacks == 2 and list[1].keepStacks == 1, "40 more of them: those go, one stack stays")
+            t:ok(SA.Bags(EGG) == 0 and SA.Bags(CHEESE) == 5 and SA.Bank(CHEESE) == 5, "crafts and your food buttons see only what's over")
+            t:eq(SA.Bags(HERB), 0, "a thing nobody asks for: as many as you have")
+        end)
+    end
+    look({}, function()
+        apply({ cook() })
+        apply({ step("somewhere", 500) })
+        t:eq(#SA.Wants(), 0, "the step is gone: the usual rules again")
+    end)
+    -- Two quests that want eggs: both are counted.
+    look({ asks = { [900620] = { name = "Test Omelette", items = { { id = EGG, name = NAMES[EGG], want = 4 } } } }, how = { [900620] = { items = {}, others = {} } } }, function()
+        apply({ cook(), step("pickup:900620", 300) })
+        t:eq(RK.Merge({ SA.Wants() })[EGG].n, 16, "12 and 4")
+    end)
+end)
+
+ns:Register("test", "shop ahead: Batch and the food buttons go by what's over", function(t)
+    local SA = ns.shopAhead
+    stand({ SA, "Bags", function(id) return id == EGG and 3 or 0 end }, function()
+        local rows = ns.craftBatch.Rows({ ["Test Omelet"] = { reagents = { [EGG] = 1 } }, ["Test Soup"] = { reagents = { [CLAM] = 1 } } })
+        t:ok(#rows == 1 and rows[1].count == 3, "three over: three omelets, and no soup of the cook's clams")
+    end)
+    local gen = SA.spokenGen
+    game({ held = { [CHEESE] = { bags = 20 } } }, function()
+        apply({ cook() })
+        SA.Spoken()
+        t:ok(SA.spokenGen > gen, "another list: the food is picked again")
+    end)
+end)
+
+ns:Register("test", "shop ahead: what's in the bank comes out at the last bank before it's needed, buying on or off", function(t)
+    local held = { [EGG] = { bank = 12 }, [CLAM] = { bags = 10 }, [CHEESE] = { bags = 20 } }
+    game({ held = held, on = false }, function()
+        local goals = { fly(), cook() }
+        t:eq(#apply(goals), 1, "a step to take them out")
+        t:eq(planned(goals), "bank fly:Test A>Test B train:Cooking", "the only bank is here: before you fly")
+    end)
+    game({ held = held }, function()
+        stand({ ns.skillPlan, "BankerPoints", function() return { at(60, 0, { npc = "Test Banker" }), at(12250, 0, { npc = "Test Banker Two" }) }, { "Test Banker" } end }, function()
+            local goals = { fly(), cook() }
+            apply(goals)
+            t:eq(planned(goals), "fly:Test A>Test B bank train:Cooking", "one beside the cook: there")
+        end)
+    end)
+end)
+
+ns:Register("test", "shop ahead: the whole trip: shop, bank, fly, and over there the cook first", function(t)
+    local function errand() return { key = "bank", provider = "banker", optional = true, errand = true, points = { at(60), at(12260) } } end
+    game({}, function()
+        local goals = { fly(), cook(), errand() }
+        apply(goals)
+        t:eq(planned(goals, { main = true }), "ah bank fly:Test A>Test B train:Cooking", "in the first town, in one order from the start")
+    end)
+    -- Landed, the things in the bags (bought by hand: Flow never saw it).
+    local held = { [EGG] = { bags = 12 }, [CLAM] = { bags = 10 }, [CHEESE] = { bags = 20 } }
+    game({ held = held, me = at(12200) }, function()
+        local goals = { cook(), errand() }
+        t:eq(#apply(goals), 0, "nothing to buy or fetch")
+        t:eq(planned(goals, { main = true }, at(12200)), "train:Cooking bank", "the cook, then the bank")
+        t:eq(ns.shopAhead.Bags(EGG), 0, "and the eggs are spoken for")
     end)
 end)

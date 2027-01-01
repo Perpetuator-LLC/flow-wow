@@ -68,6 +68,9 @@ function B.Banks(row, needed, rules, waits, whys)
     if mine == "bank" then return true, "you chose to bank it" end
     local need = needed and row.id and needed[row.id]
     if need then return false, type(need) == "string" and need or "a step on your route uses it" end
+    -- (26.53.194) What the route has you carry stays with you, whatever kind of thing it is: eggs for a quest you're about to take
+    -- were "for later, for Cooking", and to be banked beside who asks for them. (RouteKeep.lua: only as many as it takes.)
+    if row.rule == "routeKeep" then return false, row.reason or "your route needs it" end
     -- Quest things (0.35.344). Nothing to do with it on this continent: the
     -- bank holds it as well as your bags. A leftover that waits for a quest
     -- you don't have: the same. What a quest in your log asks for stays with
@@ -126,6 +129,7 @@ function B.Spare(row, needed, rules, bestBandage, away)
     if not kind:find("^Consumable") then return 0 end
     if rules and rules[row.id] then return 0 end           -- your own choice decides for all of it
     if needed and needed[row.id] then return 0 end         -- a step on your route uses it
+    if row.rule == "routeKeep" then return 0 end
     local stacks = row.stacks or 1
     if kind == B.BANDAGES and bestBandage and row.id ~= bestBandage then return stacks, B.LESSER_WHY end
     if away and away[row.id] then return stacks, away[row.id] end
@@ -154,8 +158,16 @@ end
 function B.Pick(rows, needed, rules, waits, whys, shorts)
     local out = {}
     local best, away = B.BestBandage(rows), ns.xpFood.PutAway(rows)
+    local stay = {}   -- (the stacks of a thing your route keeps; what's over them goes by itself)
+    for _, r in ipairs(rows or {}) do if r.id and r.rule == "routeKeep" then stay[r.id] = (stay[r.id] or 0) + (r.stacks or 1) end end
     for _, r in ipairs(rows or {}) do
         local banks, bankWhy, forQuest = B.Banks(r, needed, rules, waits, whys)
+        if banks and stay[r.id] and not (rules and rules[r.id]) then
+            local c = {}
+            for k, v in pairs(r) do c[k] = v end
+            c.spare, c.keepStacks = true, stay[r.id]
+            r = c
+        end
         if banks and forQuest then
             local c = {}
             for k, v in pairs(r) do c[k] = v end
@@ -2422,6 +2434,7 @@ ns:Register("navGoal", "banker", {
         bags = okB and bags or nil
         cache.goals = { {
             key = "bank", kind = "merchant", optional = true, weight = 1, points = points,
+            errand = true, pressing = free ~= nil and free <= 2 or nil,   -- (26.53.194: never in front of what you came for, Nav/Errands.lua)
             title = "Flow Banker", text = B.StepText(stacks, out, bags), because = B.Because(stacks, out, bags),
             details = { "Things Flow keeps for later that nothing on your route uses now. At the banker, Flow Banker lists them: one click puts them in.",
                         out > 0 and "And things in your bank Flow would sell now (a material your skill has moved past): Withdraw takes them out, and the Flow Seller sells them at the next vendor." or nil,

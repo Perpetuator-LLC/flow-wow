@@ -71,7 +71,7 @@ function H.MaterialLines(g, left, bagsOf, bankOf)
         reagents = known and known[g.recipe] and known[g.recipe].reagents
     end
     if not (SP and reagents and next(reagents)) then return {}, left end
-    bagsOf, bankOf = bagsOf or A.Count, bankOf or SP.BankCount
+    bagsOf, bankOf = bagsOf or ns.shopAhead.Bags, bankOf or ns.shopAhead.Bank   -- (26.53.194: not what a step of the route hands in)
     local function smeltOf(id)
         local s = ns:Get("itemSource", id)
         return s and s.smelt

@@ -46,7 +46,7 @@ end
 -- Every recipe you can make at least one of now, by name:
 -- { recipe, count, reagents, diff }. known: ns.recipes:Known(prof).
 function B.Rows(known, bagsOf)
-    bagsOf = bagsOf or A.Count
+    bagsOf = bagsOf or ns.shopAhead.Bags   -- (26.53.194: not what a step of the route hands in)
     local out = {}
     for name, r in pairs(known or {}) do
         local n = B.CanMake(r, bagsOf)
