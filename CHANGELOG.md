@@ -1,5 +1,18 @@
 # Changelog
 
+## 26.53.147
+
+Not checked in game yet:
+
+- **Each enemy's level, kind and raid mark in one square at the left of Flow's nameplates**, as tall as the whole plate. The level is always there, in the game's own colours for how hard it is for you: grey, green, yellow, orange, red; a skull for a boss or one whose level the game won't say. An elite has a gold dragon over it, a rare one a star, a rare elite both.
+- **A raid mark fills the square**, and the level and its sign go small, always in the same corners. The square keeps its room, so names and bars never move. Flow's marks for your quests stay above the plate.
+- **Your target's picture**, if you want one: none (as it comes), still or moving, in a square of its own beside the first. Where the game keeps the moving one from add-ons, the still one shows.
+- **Flow's nameplates are on for everyone who hasn't chosen**, in sizes 4, 3, 2, with dashes for combo points and numbers on every enemy. One tick, "Use these nameplates" in `/flow threat sample` or Flow Settings, or `/flow plates off`, brings the game's own back at once, with Flow's threat bar and combo points on them as before. What you chose yourself stays. Only if you had ticked them on and off again before this version does Flow not know it: switch them off once more. With another nameplate add-on running they stay off until you tick them.
+- **Special bosses have Flow's nameplate too**, with the skull. Players and friends keep the game's.
+- **The threat line has its own tick** beside it, on as it comes.
+- **Flow Threat Bars shows a sample of each:** your level, far above and far below you, elite, rare, rare elite, boss, a raid mark, a raid mark on an elite, and your target with its picture.
+- **An enemy's own buffs** stand a step further left, beside the square, for as long as Flow draws its plate.
+
 ## 26.53.146
 
 Not checked in game yet:

@@ -4,17 +4,20 @@
 -- the next dungeon. (26.53.99) The samples are Flow's own slim nameplates, drawn by their own code (PlateSlim.lua) with
 -- made-up numbers, and the window is where you try things: the style of the bars, the sizes, how combo points look, what a
 -- cast looks like, the threat in numbers. Each changes every sample at once, and the real ones when you use them.
+-- (26.53.147) A third column: what can stand in the square at the left (PlateSquare.lua), for a made-up you of level X.MINE.
 -- /flow threat sample; shown by Flow Edit Mode too.
 -------------------------------------------------------------------------------
 
 local _, ns = ...
 local P = ns.plateThreat
-local B, S, O = P.bar, ns.plateSlim, ns.plateOwn
+local B, S, O, Q = P.bar, ns.plateSlim, ns.plateOwn, ns.plateSquare
 local X = {}
 P.sample = X
 
 X.TITLE = "Flow Threat Bars"
-X.W, X.COL, X.ROW = 664, 324, 34
+X.COL, X.ROW = 330, 34
+X.W = 14 + 3 * X.COL
+X.ROOM = { 26, 26, 50 }        -- at the left of each column's plates: the square, and in the third your target's picture too
 
 -- What each sample shows. back: the threat behind, as a share of a full track (nil: none); vals: the bars in front;
 -- dots: combo points { how many, a finisher is ready }; target: this one is your target (one in each column, and the ones
@@ -32,18 +35,31 @@ X.ROWS = {
     { mode = "pull", back = 0.55, vals = { 94 }, says = "About to turn on you: stop." },
     { mode = "loose", vals = {},                 says = "The tank hasn't touched it." },
     { mode = "onyou", back = 0.55, vals = { 60 }, says = "It's on you. Blue fills the red: the tank has it back." },
+    -- The square. level, class, mark: what it is (level X.MINE, normal, none). unit: whose picture stands in for your target's.
+    { square = true, says = "Your own level: yellow." },
+    { square = true, level = 46, says = "Far above you: red." },
+    { square = true, level = 28, says = "Far below you: grey." },
+    { square = true, level = 42, class = "elite", says = "Elite: the dragon." },
+    { square = true, level = 39, class = "rare", says = "Rare: the star." },
+    { square = true, level = 43, class = "rareelite", says = "Rare elite: the star and the dragon." },
+    { square = true, level = -1, class = "worldboss", says = "A boss, or a level the game won't say." },
+    { square = true, mark = 7, says = "A raid mark: the level goes small." },
+    { square = true, mark = 8, level = 42, class = "elite", says = "A raid mark on an elite." },
+    { square = true, level = 41, unit = "player", mode = "pull", back = 0.80, vals = { 35 }, dots = { 4, true }, says = "Your target, with its picture if you choose one." },
 }
+X.MINE, X.RANGE = 40, 8
 X.HP = { { 2010, 2010 }, { 1902, 2010 }, { 1249, 2010 }, { 12345, 45600 }, { 640, 1880 }, { 1880, 1880 },
-    { 1249, 2010 }, { 187, 2010 }, { 1500, 1920 }, { 123456, 456000 }, { 2010, 2010 }, { 95, 1880 } }
+    { 1249, 2010 }, { 187, 2010 }, { 1500, 1920 }, { 123456, 456000 }, { 2010, 2010 }, { 95, 1880 },
+    { 1900, 1900 }, { 2610, 2610 }, { 310, 640 }, { 5210, 6100 }, { 1700, 1850 }, { 6800, 6800 }, { 190000, 200000 }, { 1420, 1900 }, { 6100, 6100 }, { 1249, 2010 } }
 for i, row in ipairs(X.ROWS) do
     row.hp = X.HP[i]
     row.target = row.dots ~= nil or i == 3 or i == 4 or i == 10
 end
-X.LINES = 6
+X.LINES, X.SQUARES = 6, 10       -- how many stand under each other, in the first two columns and in the third
 X.TOP = 1000
 X.CAST_SECS = 3
 
-X.NOTE = "Blue: the tank's threat, drawn to one scale on every enemy. In front: yours, or while you tank, the closest player's. Where the blue ends, the enemy turns. Combo points turn green when a finisher is ready. The brighter samples are your target, with its numbers. Without the tick above, the bar stands under the health bar of the game's own nameplates."
+X.NOTE = "Blue: the tank's threat, drawn to one scale on every enemy. In front: yours, or while you tank, the closest player's. Where the blue ends, the enemy turns. Combo points turn green when a finisher is ready. The brighter samples are your target, with its numbers. With the game's own nameplates, the bar stands under the health bar of the game's own nameplates."
 
 -------------------------------------------------------------------------------
 -- What you can try: a line for each choice, then the ticks
@@ -69,13 +85,16 @@ X.CHOICES = {
       options = listed(S.LOOKS) },
     { key = "numbers", label = "Numbers", get = function() return S.Numbers() end, set = function(k) S.Choose("numbers", k) end,
       options = listed(S.NUMBERS) },
+    { key = "picture", label = "Target's picture", get = function() return S.PictureKind() end, set = function(k) S.Choose("picture", k) end,
+      options = listed(S.PICTURES) },
 }
 X.casting = false       -- the samples cast (only while the window is looked at)
 X.TICKS = {
     { key = "casting", label = "Casting", width = 90, tip = "Shows every sample casting. Amber can be interrupted, grey can't. The seconds left stand where its health was.",
       get = function() return X.casting end, set = function(on) X.casting = on end },
-    { key = "use", label = "Use these nameplates", width = 300, words = "Use these nameplates (not checked in game yet)", tip = O.TIP,
-      get = function() return ns.db.plateOwn.on == true end, set = function(on) O.Set(on) end },
+    { key = "use", label = "Use these nameplates", width = 170, tip = O.TIP, get = function() return O.Chosen() end, set = function(on) O.Set(on) end },
+    { key = "threat", label = "Threat line", width = 120, tip = "The thin line under the health: who has how much threat, in a group and in a fight. Off, the game's own nameplates have none of Flow's either.",
+      get = function() return P.On() end, set = function(on) P.Set(on) end },
 }
 X.CHOICE_H, X.CHOICE_X, X.CHOICE_W, X.TICK_H = 18, 100, 96, 24
 function X.TicksAt() return ns.theme.TITLE_H + 6 + #X.CHOICES * X.CHOICE_H + 2 end
@@ -103,14 +122,17 @@ function X.Fill()
         c:Put(c.option[2], c.option[4] or X.CHOICE_W, c.choice.get() == c.option[1], { c.option[2], c.option[3] })
     end
     for _, c in ipairs(f.ticks) do
-        c:Put(c.tick.words or c.tick.label, c.tick.width, c.tick.get(), { c.tick.label, c.tick.tip })
+        c:Put(c.tick.label, c.tick.width, c.tick.get(), { c.tick.label, c.tick.tip })
     end
     for i, p in ipairs(f.plates) do
         local row = X.ROWS[i]
         if X.casting and not S.Casting(p) then castAgain(p) elseif not X.casting then S.CastOver(p) end
-        local r = X.Made(row)
-        B.Paint(p.bar, r, row.target)
-        S.Threat(p, r)
+        if row.mode and P.On() then
+            local r = X.Made(row)
+            B.Paint(p.bar, r, row.target)
+            S.Threat(p, r)
+        else S.Threat(p, nil) end
+        if p.unit and not (p.picture and p.picture.shows) then S.Picture(p) end
         if row.dots then S.Combo(p, row.dots[1], 5, row.dots[2]) end
     end
 end
@@ -120,12 +142,16 @@ end
 -------------------------------------------------------------------------------
 local function plate(f, i)
     local row = X.ROWS[i]
-    local col, line = row.tank and 0 or 1, (i - 1) % X.LINES
+    local first = 2 * X.LINES                                -- (the two columns of the threat bar, then the square's)
+    local col = row.square and 2 or row.tank and 0 or 1
+    local line = row.square and i - first - 1 or (i - 1) % X.LINES
     local p = S.New(f)
     p.index = i
-    S.Wide(p, math.max(90, math.min(140, O.Wide())))
-    p:SetPoint("TOPLEFT", 14 + col * X.COL, -(X.Top() + 34 + line * X.ROW))
-    S.Name(p, "Sample enemy", "")
+    S.Wide(p, math.max(90, math.min(S.WIDTH, O.Wide())))
+    p:SetPoint("TOPLEFT", 14 + X.ROOM[col + 1] + col * X.COL, -(X.Top() + 34 + line * X.ROW))
+    S.Name(p, "Sample enemy")
+    S.Square(p, { level = row.level or X.MINE, mine = X.MINE, range = X.RANGE, class = row.class or "normal", mark = row.mark })
+    p.unit = row.unit
     p.tell = function(q) S.Health(q, nil, row.hp[1], row.hp[2]) end
     S.Target(p, row.target)
     p.tell(p)
@@ -133,7 +159,7 @@ local function plate(f, i)
     p.health:SetMinMaxValues(0, row.hp[2]); p.health:SetValue(row.hp[1])
     p.says = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     p.says:SetPoint("LEFT", p, "RIGHT", 34, 2)        -- (past the threat in numbers)
-    p.says:SetWidth(X.COL - p.wide - 44)
+    p.says:SetWidth(X.COL - X.ROOM[col + 1] - p.wide - 44)
     p.says:SetJustifyH("LEFT")
     p.says:SetText(row.says)
     return p
@@ -167,7 +193,7 @@ end
 
 local function build()
     local f = CreateFrame("Frame", "FlowThreatBars", UIParent)
-    f:SetSize(X.W, X.Top() + 34 + X.LINES * X.ROW + 54)
+    f:SetSize(X.W, X.Top() + 34 + X.SQUARES * X.ROW + 4)
     f:SetPoint("CENTER", 0, 120)
     f:EnableMouse(true)
     f.bg = f:CreateTexture(nil, "BACKGROUND"); f.bg:SetAllPoints()
@@ -180,7 +206,7 @@ local function build()
     f.close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
     f.close:SetPoint("TOPRIGHT", 2, 2)
     f.close:SetScript("OnClick", function() f:Hide() end)
-    for i, words in ipairs({ "Tanking", "Not tanking" }) do
+    for i, words in ipairs({ "Tanking", "Not tanking", "The square at the left" }) do
         local h = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
         h:SetPoint("TOPLEFT", 14 + (i - 1) * X.COL, -X.Top())
         h:SetText(words)
@@ -189,12 +215,16 @@ local function build()
     f.plates = {}
     for i = 1, #X.ROWS do f.plates[i] = plate(f, i) end
     f.note = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    f.note:SetPoint("BOTTOMLEFT", 14, 10); f.note:SetPoint("BOTTOMRIGHT", -14, 10)
+    f.note:SetPoint("TOPLEFT", 14, -(X.Top() + 34 + X.LINES * X.ROW + 8))
+    f.note:SetWidth(2 * X.COL - 40)
     f.note:SetText(X.NOTE)
     f.note:SetJustifyH("LEFT")
     f:SetScript("OnHide", function(self)
         X.casting = false
-        for _, p in ipairs(self.plates) do B.Off(p.bar); S.CastOver(p) end   -- (nothing left pulsing or running)
+        for _, p in ipairs(self.plates) do                                  -- (nothing left pulsing or running)
+            B.Off(p.bar); S.CastOver(p)
+            if p.picture then Q.Picture(p.picture, nil) end
+        end
     end)
     f:Hide()
     return f
@@ -215,6 +245,7 @@ function X.Toggle() X.Show(not X.Shown()) end
 local function follow() if X.Shown() then X.Fill() end end
 ns.bars.OnChange(follow)
 S.OnChange(follow)
+X.Follow = follow
 
 -- Flow Edit Mode shows it with everything else, and it's gone when edit mode ends.
 ns:Register("editEntry", "threatbars", {

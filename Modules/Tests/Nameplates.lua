@@ -1,7 +1,7 @@
 -- Flow - Tests/Nameplates.lua: Flow's own slim nameplates (Modules/PlateSlim.lua, PlateOwn.lua) and the window where they're
 -- tried (PlateThreatSample.lua). Stands in only for Flow's own functions, never the game's.
 local _, ns = ...
-local S, O = ns.plateSlim, ns.plateOwn
+local S, O, Q = ns.plateSlim, ns.plateOwn, ns.plateSquare
 
 local function with(tbl, over, fn)
     local was = {}
@@ -11,14 +11,14 @@ local function with(tbl, over, fn)
     for k in pairs(over) do tbl[k] = was[k] end
     if not ok then error(err, 0) end
 end
--- What you chose, put back whatever happens.
+-- What you chose, put back whatever happens. It starts off, with nothing else chosen and the threat line on.
 local function kept(fn)
-    local was = ns.db.plateOwn
-    ns.db.plateOwn = {}
-    local broken = O.broken
-    O.broken = nil
+    local was, threat = ns.db.plateOwn, ns.db.plateThreat.off
+    ns.db.plateOwn, ns.db.plateThreat.off = { on = false }, nil
+    local broken, refused = O.broken, Q.refused
+    O.broken, Q.refused = nil, nil
     local ok, err = pcall(fn, ns.db.plateOwn)
-    ns.db.plateOwn, O.broken = was, broken
+    ns.db.plateOwn, ns.db.plateThreat.off, O.broken, Q.refused = was, threat, broken, refused
     S.Again()
     O.All()
     if not ok then error(err, 0) end
@@ -68,19 +68,11 @@ ns:Register("test", "nameplates: which line stands where, and a cast moves nothi
     t:eq(says(false, "none", true), "name ", "none: nothing")
 end)
 
-ns:Register("test", "nameplates: the level when it says something, the colour, and whose stays the game's (26.53.99)", function(t)
-    t:eq(S.Level(42, 42, "normal"), "", "your level: not said")
-    t:eq(S.Level(38, 42, "normal"), "", "below you: not said")
-    t:eq(S.Level(45, 42, "normal"), "45", "three above you")
-    t:eq(S.Level(41, 42, "elite"), "41+", "an elite")
-    t:eq(S.Level(41, 42, "rare"), "41 rare", "a rare one")
-    t:eq(S.Level(-1, 42, "elite"), "??+", "one the game won't say")
-    t:eq(S.Level(nil, 42), "", "a hidden one: nothing")
+ns:Register("test", "nameplates: the colour, and whose stays the game's (26.53.99)", function(t)
     t:ok(S.Tone(2) == S.HOSTILE and S.Tone(4) == S.NEUTRAL and S.Tone(2, true) == S.TAPPED and S.Tone(nil) == S.HOSTILE, "red, yellow, grey when it's someone else's")
     local function whose(k) k.attack = k.attack ~= false; return (O.Whose(k)) end
-    t:ok(whose({ class = "elite", level = 43 }) and whose({}), "enemies: Flow's")
+    t:ok(whose({}), "enemies: Flow's, the special bosses too (26.53.147)")
     t:ok(not whose({ attack = false }) and not whose({ player = true }) and not whose({ widget = true }), "friends, players and widgets: the game's")
-    t:ok(not whose({ class = "worldboss" }) and not whose({ class = "elite", level = -1 }), "special bosses: the game's")
 end)
 
 ns:Register("test", "nameplates: which share is written, and a hidden one is never compared (26.53.99)", function(t)
@@ -102,36 +94,52 @@ ns:Register("test", "nameplates: which share is written, and a hidden one is nev
     t:ok(share("loose", { 500 }) == nil and share("pull", {}) == nil and S.Share(nil, hidden) == nil, "an amount, or nothing: no share")
 end)
 
-ns:Register("test", "nameplates: nothing chosen is the slimmest, off; a choice is kept and an unknown one isn't followed (26.53.99)", function(t)
+ns:Register("test", "nameplates: nothing chosen is on, in 4 3 2 with everyone's numbers; what you chose stays (26.53.147)", function(t)
     kept(function(db)
-        t:ok(not O.On() and S.Size().key == "321" and S.Look() == "dashes" and S.Numbers() == "mine", "off, 3 2 1, dashes, numbers on your target")
+        t:ok(not O.On() and not O.Chosen(), "switched off: off")
+        db.on = nil
+        with(O, { Loaded = function(a) return a == "Plater" end }, function()
+            O.AskAgain()
+            t:ok(not O.On() and O.Other() == "Plater", "another add-on draws nameplates: off, until you say")
+            db.on = true
+            t:ok(O.On(), "said: on")
+            db.on = nil
+        end)
+        with(O, { Loaded = function() return false end }, function() O.AskAgain(); O.On() end)
+        t:ok(O.On() and S.Size().key == "432" and S.Look() == "dashes" and S.Numbers() == "all" and S.PictureKind() == "none", "nothing chosen: on, 4 3 2, dashes, numbers on all, no picture")
+        t:ok(ns.plateThreat.On(), "and the threat line")
+        O.broken = "made up"
+        t:ok(not O.On() and O.Chosen(), "an error keeps them off, and isn't your choice")
+        O.broken = nil
+        O.AskAgain()
         S.Choose("size", "642"); S.Choose("combo", "dots"); S.Choose("numbers", "all")
         t:ok(db.size == "642" and S.Look() == "dots" and S.Numbers() == "all", "kept")
-        S.Choose("size", "321"); S.Choose("combo", "dashes"); S.Choose("numbers", "mine")
-        t:ok(next(db) == nil, "Flow's own choice again: nothing saved")
+        S.Choose("size", "432")
+        t:eq(db.size, "432", "Flow's own first choice, chosen: kept as yours too")
         db.numbers = true
         t:eq(S.Numbers(), "mine", "the tick of 26.53.98: your target's")
         db.size = "a size that's gone"
-        t:eq(S.Size().key, "321", "a size there isn't any more")
+        t:eq(S.Size().key, "432", "a size there isn't any more")
     end)
 end)
 
 ns:Register("test", "nameplates: a cast takes the name's line and gives it back (26.53.99)", function(t)
     kept(function()
         local f = S.New(UIParent)
-        S.Name(f, "Sample enemy", "45+")
-        t:ok(f.name:GetText() == "Sample enemy" and f.level:IsShown() and not f.cast:IsShown(), "its name and level")
+        S.Name(f, "Sample enemy")
+        S.Square(f, { level = 45, mine = 40, range = 8, class = "elite" })
+        t:ok(f.name:GetText() == "Sample enemy" and f.square.level:GetText() == "45" and not f.cast:IsShown(), "its name and level")
         local now = GetTime() * 1000
         S.Cast(f, { name = "Shadow Bolt", start = now - 500, finish = now + 1500, locked = false })
-        t:ok(f.name:GetText() == "Shadow Bolt" and not f.level:IsShown() and f.cast:IsShown() and f.right:IsShown(), "the spell, with the seconds at the right")
+        t:ok(f.name:GetText() == "Shadow Bolt" and f.square.level:GetText() == "45" and f.cast:IsShown() and f.right:IsShown(), "the spell, with the seconds at the right; the level stays")
         t:eq(f.right:GetText(), "1.5", "how long it still takes")
         t:near((f.name:GetTextColor()), S.AMBER[1], 0.02, "amber: you can interrupt it")
-        S.Name(f, "Another name", "45+")
+        S.Name(f, "Another name")
         t:eq(f.name:GetText(), "Shadow Bolt", "a new name doesn't take the line from it")
         S.Cast(f, { name = "Mind Blast", start = now, finish = now + 1000, locked = true })
         t:near((f.name:GetTextColor()), S.GREY[1], 0.02, "grey: you can't")
         S.CastLook(GetTime() + 5)
-        t:ok(not S.Casting(f) and not f.cast:IsShown() and f.name:GetText() == "Another name" and f.level:IsShown(), "over: the name again")
+        t:ok(not S.Casting(f) and not f.cast:IsShown() and f.name:GetText() == "Another name", "over: the name again")
         S.Combo(f, 3, 5, false)
         t:ok(f.dots:IsShown() and #f.dots.lines == 5, "five dashes")
         S.Choose("combo", "dots")
@@ -151,6 +159,11 @@ local function madeUp()
     local uf = CreateFrame("Frame", nil, plate)
     plate.UnitFrame = uf
     for _, key in ipairs({ "HealthBarsContainer", "CastBarsContainer", "LevelFrame", "AurasFrame" }) do uf[key] = CreateFrame("Frame", nil, uf) end
+    uf.RaidTargetFrame = CreateFrame("Frame", nil, uf)
+    uf.RaidTargetFrame:Hide()
+    local list = CreateFrame("Frame", nil, uf.AurasFrame)
+    list:SetPoint("RIGHT", uf.HealthBarsContainer, "LEFT", -5, 0)
+    uf.AurasFrame.BuffListFrame = list
     uf.name = uf:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     uf.selectionHighlight = uf:CreateTexture()
     uf.selectionHighlight:SetAlpha(0.25)
@@ -160,7 +173,7 @@ end
 ns:Register("test", "nameplates: the game's own goes see-through and comes back as it was (26.53.99)", function(t)
     kept(function(db)
         local plate, uf = madeUp()
-        local facts = { attack = true, class = "normal", level = 20 }
+        local facts = { attack = true }
         local casting = false
         with(O, { PlateOf = function() return plate end, Facts = function() return facts end, CastNow = function() return casting end }, function()
             O.Take("player")
@@ -175,12 +188,12 @@ ns:Register("test", "nameplates: the game's own goes see-through and comes back 
             local back = O.stats.nameBack
             O.Look(plate)
             t:ok(uf.name:GetAlpha() == 0 and O.stats.nameBack == back + 1, "a name the game shows again goes again, and is counted")
-            facts.level = -1
+            facts.attack = false
             O.Take("player")
-            t:ok(O.Of(plate) == nil and not f:IsShown(), "a boss now: the game's own")
+            t:ok(O.Of(plate) == nil and not f:IsShown(), "a friend now: the game's own")
             t:ok(uf.HealthBarsContainer:GetAlpha() == 1 and uf.name:GetAlpha() == 1, "seen again")
             t:near(uf.selectionHighlight:GetAlpha(), 0.25, 0.01, "each as visible as it was")
-            facts.level = 20
+            facts.attack = true
             O.Take("player")
             t:eq(O.Of(plate), f, "the same drawing, used again")
             O.Failed("a slip, made up by a self-test")
@@ -266,9 +279,13 @@ ns:Register("test", "click: every choice on Flow Threat Bars, and the nameplates
         t:ok(#rows == 3 and pcall(ns.commands.plates, "numbers all") and S.Numbers() == "all", "three in Flow Settings, and /flow plates numbers all")
         t:ok(not X.casting and not S.Casting(f.plates[1]) and f.plates[1].name:GetText() == "Sample enemy", "and stops")
         click(f.ticks, "use")
-        t:ok(db.on == true, "Use these nameplates: on")
+        t:ok(db.on == true and O.On(), "Use these nameplates: on")
         click(f.ticks, "use")
-        t:ok(db.on == nil, "and off again")
+        t:ok(db.on == false and not O.On(), "and off again, kept as your choice")
+        click(f.ticks, "threat")
+        t:ok(not ns.plateThreat.On() and not f.plates[1].bar:IsShown() and not f.plates[1].has.threat, "Threat line: off, on the samples too")
+        click(f.ticks, "threat")
+        t:ok(ns.plateThreat.On() and f.plates[1].bar:IsShown(), "and on")
         local row
         for _, d in ipairs(ns.settings.extraChecks) do if d.label == O.LABEL then row = d end end
         t:ok(row and pcall(row.set, true) and row.get() == true and O.On(), "the row in Flow Settings")
@@ -277,6 +294,168 @@ ns:Register("test", "click: every choice on Flow Threat Bars, and the nameplates
         click(f.ticks, "casting")
         X.Show(false)
         t:ok(not X.casting and next(S._casts) == nil or not S.Casting(f.plates[1]), "closed: nothing goes on running")
+    end)
+    X.Show(shown)
+end)
+
+ns:Register("test", "nameplates: the square says how strong, what kind and which mark (26.53.147)", function(t)
+    local function tones(mine, ...) local o = {} for _, l in ipairs({ ... }) do o[#o + 1] = Q.Tone(l, mine, 8) end return table.concat(o, " ") end
+    t:eq(tones(40, 31, 32, 37, 38, 40, 42, 43, 44, 45, 60), "grey green green yellow yellow yellow orange orange red red", "the game's own steps for a level beside yours")
+    t:ok(Q.Tone(-1, 40, 8) == "red" and Q.Tone(nil, 40) == "plain" and Q.Tone(40, nil) == "plain", "one it won't say, and one that's hidden")
+    local r, g, b = Q.Color("green", { EASY_DIFFICULTY_COLOR = { r = 0.1, g = 0.2, b = 0.3 } })
+    t:ok(r == 0.1 and g == 0.2 and b == 0.3, "the game's own colour")
+    t:eq((Q.Color("green", {})), 0.25, "Flow's copy of it where there's none")
+    local function what(...) local fills, text, signs = Q.What(...); return tostring(fills) .. " " .. text .. " " .. (signs and table.concat(signs, "+") or "-") end
+    t:eq(what(42, "normal"), "level 42 -", "a level")
+    t:eq(what(42, "elite"), "level 42 dragon", "an elite")
+    t:eq(what(42, "rare"), "level 42 star", "a rare one")
+    t:eq(what(42, "rareelite"), "level 42 star+silver", "both")
+    t:eq(what(-1, "worldboss"), "skull skull -", "a boss")
+    t:eq(what(42, "elite", true), "mark 42 dragon", "a raid mark fills it, the rest stays")
+    t:eq(what(nil, "elite"), "sign  dragon", "a hidden level: the sign alone")
+    t:eq(what(nil, nil), "nil  -", "nothing known: nothing")
+    local w, h = Q.Fit(40, 20, 10)
+    t:ok(w == 10 and h == 5 and Q.Fit(nil, nil, 7) == 7, "a picture keeps its shape")
+end)
+
+ns:Register("test", "nameplates: the square is drawn in its place, and its room is the same whatever it says (26.53.147)", function(t)
+    kept(function()
+        local L = S.Lay(S.SIZES[2], 1, { threat = true, combo = true })
+        t:eq(L.side, L.above + L.under, "as tall as the whole plate")
+        t:eq(S.Lay(S.SIZES[2], 1, {}).side, L.side, "with no threat and no points too")
+        t:eq(S.Lay(S.SIZES[2], 1, { casting = true }).side, L.side, "and while it casts")
+        with(Q, { Info = function() return 32, 32 end }, function()
+            Q.Forget()
+            local f = S.New(UIParent)
+            local q = f.square
+            local function at(region) local _, _, _, x, y = region:GetPoint(1); return x, y end
+            local wide = f.name:GetWidth()
+            S.Square(f, { level = 42, mine = 40, range = 8, class = "normal" })
+            t:ok(q.level:GetText() == "42" and not q.signs[1].pic:IsShown() and not q.mark:IsShown(), "a level alone")
+            t:near((q.level:GetTextColor()), (Q.Color("yellow")), 0.01, "in its colour")
+            S.Square(f, { level = 46, mine = 40, range = 8, class = "elite" })
+            t:ok(q.signs[1].pic:IsShown() and not q.signs[2].pic:IsShown(), "an elite: the dragon with it")
+            S.Square(f, { level = 46, mine = 40, range = 8, class = "rareelite" })
+            t:ok(q.signs[1].pic:IsShown() and q.signs[2].pic:IsShown(), "a rare elite: two signs")
+            S.Square(f, { level = 46, mine = 40, range = 8, class = "elite", mark = 8 })
+            local x, y = at(q.level)
+            t:ok(q.mark:IsShown() and q.signs[1].pic:IsShown() and q.level:GetText() == "46" and x > 0 and y < 0, "a mark over all of it, the level small in the corner")
+            S.Square(f, { level = 30, mine = 40, range = 8, class = "normal", mark = 1 })
+            local x2, y2 = at(q.level)
+            t:ok(x2 == x and y2 == y and not q.signs[1].pic:IsShown(), "the same corner for the next")
+            S.Square(f, { level = -1, mine = 40, range = 8, class = "worldboss" })
+            t:ok(q.skull:IsShown() and (q.level:GetText() or "") == "" and not q.mark:IsShown(), "a boss: the skull")
+            S.Square(f, {})
+            t:ok(not q.skull:IsShown() and (q.level:GetText() or "") == "" and q:IsShown(), "nothing known: empty, and still there")
+            t:near(f.name:GetWidth(), wide, 0.01, "the name has kept its room all along")
+            S.all[f] = nil
+            f:Hide()
+        end)
+        with(Q, { Info = function() end }, function()
+            Q.Forget()
+            local q = Q.New(UIParent)
+            Q.Put(q, { level = 42, mine = 40, range = 8, class = "rareelite" })
+            t:ok(q.signs[1].word:GetText() == "R" and q.signs[2].word:GetText() == "+" and not q.signs[1].pic:IsShown(), "a client without the pictures: letters")
+            q:Hide()
+        end)
+        Q.Forget()
+    end)
+end)
+
+ns:Register("test", "nameplates: the raid mark is drawn once, by Flow or by the game, hidden or not (26.53.147)", function(t)
+    kept(function(db)
+        db.on = true
+        local plate, uf = madeUp()
+        local its, list = uf.RaidTargetFrame, uf.AurasFrame.BuffListFrame
+        local wears, refuse
+        with(O, { PlateOf = function() return plate end, Facts = function() return { attack = true } end, CastNow = function() return false end,
+            MarkOf = function() return wears end, Kind = function() return 20, "elite" end }, function()
+            with(Q, { Hidden = hidden, Cell = function() if refuse then error("not allowed") end end }, function()
+                O.Take("player")
+                local f = O.Of(plate)
+                local q, rec = f.square, O._mine[plate]
+                local heard = rec.ev:GetScript("OnEvent")
+                t:ok(its:GetAlpha() == 0 and not q.mark:IsShown() and q.fills == "level", "no mark: the level")
+                local _, _, _, x = list:GetPoint(1)
+                t:near(x, -5 - S.Side(f) * f:GetEffectiveScale() / list:GetEffectiveScale(), 0.6, "the enemy's own buffs stand beside the square")
+                wears = 8; its:Show(); heard(rec.ev, "RAID_TARGET_UPDATE")
+                t:ok(q.mark:IsShown() and q.fills == "mark" and its:GetAlpha() == 0, "a mark: Flow's, the game's can't be seen")
+                wears = HID; heard(rec.ev, "RAID_TARGET_UPDATE")
+                t:ok(q.cell:IsShown() and not q.mark:IsShown() and q.fills == "mark" and its:GetAlpha() == 0, "one whose number is hidden: handed on")
+                its:Hide(); heard(rec.ev, "RAID_TARGET_UPDATE")
+                t:ok(not q.cell:IsShown() and q.fills == "level", "hidden, and the game shows none: none")
+                its:Show(); refuse = true; heard(rec.ev, "RAID_TARGET_UPDATE")
+                t:ok(Q.refused and not q.cell:IsShown() and q.fills == "mark" and its:GetAlpha() == 1, "refused: the game's own mark, and the room for it")
+                O.Look(plate)
+                t:eq(its:GetAlpha(), 1, "and it stays seen")
+                wears = nil; its:Hide(); heard(rec.ev, "RAID_TARGET_UPDATE")
+                t:ok(q.fills == "level" and its:GetAlpha() == 0, "gone: the level again")
+                O.Give(plate)
+                local _, _, _, back = list:GetPoint(1)
+                t:ok(its:GetAlpha() == 1 and math.abs(back + 5) < 0.01, "given back: the game's mark and its buffs as they were")
+            end)
+        end)
+        plate:Hide()
+    end)
+end)
+
+ns:Register("test", "nameplates: your target's picture, still, moving, or the still one where the game won't (26.53.147)", function(t)
+    kept(function(db)
+        local drew, may = {}, true
+        with(Q, { Portrait = function(_, unit) drew[#drew + 1] = "still " .. unit end, Seen = function() return true end,
+            Model = function(_, unit) if may == nil then error("not allowed") end drew[#drew + 1] = "moving " .. unit return may end }, function()
+            local f = S.New(UIParent)
+            f.unit = "player"
+            local room = S.Side(f)
+            S.Target(f, true)
+            t:ok(not f.picture and #drew == 0, "None: nothing made")
+            db.picture = "still"
+            S.Picture(f)
+            t:ok(f.picture.shows == "still" and drew[1] == "still player" and f.picture:IsShown(), "still")
+            t:near(S.Side(f), 2 * room, 0.01, "in a square of its own, the same size")
+            db.picture = "moving"
+            S.Picture(f)
+            t:ok(f.picture.shows == "moving" and drew[2] == "moving player" and not f.picture.still:IsShown(), "moving")
+            may = nil
+            S.Picture(f)
+            t:ok(f.picture.shows == "still" and f.picture.still:IsShown() and not f.picture.model:IsShown(), "the game won't: the still one")
+            may = false
+            S.Picture(f)
+            t:eq(f.picture.shows, "still", "or says it can't: the same")
+            S.Target(f, false)
+            t:ok(not f.picture:IsShown() and f.picture.shows == nil and S.Side(f) == room, "not your target any more: none")
+            S.all[f] = nil
+            f:Hide()
+        end)
+    end)
+end)
+
+ns:Register("test", "click: a target's picture on the samples, and a sample for each thing in the square (26.53.147)", function(t)
+    local X = ns.plateThreat.sample
+    local shown = X.Shown()
+    kept(function(db)
+        with(Q, { Portrait = function() end, Model = function() return true end, Seen = function() return true end }, function()
+            X.Show(true)
+            local f = X.frame
+            local has = {}
+            for i, row in ipairs(X.ROWS) do
+                if row.square then
+                    local q = f.plates[i].square
+                    has[(q.fills or "none") .. " " .. (q.class or "") .. " " .. q.tone] = true
+                end
+            end
+            for _, want in ipairs({ "level normal yellow", "level normal red", "level normal grey", "level elite yellow", "level rare yellow", "level rareelite orange", "skull worldboss red", "mark normal yellow", "mark elite yellow" }) do
+                t:ok(has[want], "a sample: " .. want)
+            end
+            local last = f.plates[#X.ROWS]
+            for _, kind in ipairs({ "still", "moving", "none" }) do
+                for _, c in ipairs(f.choices) do
+                    if c.choice.key == "picture" and c.option[1] == kind then t:runs("a click on " .. kind, c:GetScript("OnClick"), c) end
+                end
+                t:ok(db.picture == kind and (last.picture and last.picture.shows or "none") == kind, kind .. ": on the sample of your target")
+            end
+            X.Show(false)
+        end)
     end)
     X.Show(shown)
 end)

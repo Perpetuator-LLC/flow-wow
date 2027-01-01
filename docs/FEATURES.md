@@ -530,8 +530,9 @@ list to walk through.
 
 ## Fights, meters and nameplates
 
+- **26.53.147** A square at the left of each of Flow's nameplates: the level in the game's colours, a dragon for an elite, a star for a rare one, a skull for a boss, a raid mark over all of it; your target's picture if you like. Flow's nameplates are on unless you switch them off (not checked in game yet). *`/flow threat sample`, "Use these nameplates", "Threat line", "Target's picture"; `/flow plates on|off`*
 - **26.53.101** Numbers on Flow's nameplates: your target's health and threat, or none, or every enemy's health in percent; at most three digits and a letter, there and in Flow Unit Frames and Flow Meters (not checked in game yet). *`/flow threat sample`, "Numbers"; `/flow plates numbers none`, `target`, `all`*
-- **26.53.99** Flow's own slim nameplates: name, health, threat and combo points as thin lines, a cast in the name's line; three sizes to try (not checked in game yet, off at first). *`/flow threat sample`, "Use these nameplates"; `/flow plates on|off`*
+- **26.53.99** Flow's own slim nameplates: name, health, threat and combo points as thin lines, a cast in the name's line; three sizes to try (on unless you switch them off since 26.53.147). *`/flow threat sample`, "Use these nameplates"; `/flow plates on|off`*
 - **26.53.87** Slim threat bars: the tank's threat on each enemy in blue, to one scale, with yours (or while you tank, the closest player's) in front; where the blue ends the enemy turns. Up as soon as anyone in the group fights it. *Just happens in a group; `/flow threat sample` shows each picture*
 - **26.53.87** Combo points as small dots under your target's bar, green when a finisher is ready. *Just happens; `/flow combo on|off`*
 - **26.53.88** With nothing going on (no fight, no enemy targeted) your buttons, cooldown row and advice look once a second, and at once when something happens; in a fight as often as before, with less for the game to clear up (not checked in game yet). *By itself*

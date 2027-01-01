@@ -3,8 +3,8 @@
 Agreed 2026-12-30. The player, a tank or a cat in five-player dungeons: the plates stood too tall and lay over each other, and "I want to see how much
 threat the tank has on each mob, so I know which one I can hit."
 
-**Step 1 is built (26.53.87), and step 2 (26.53.99, off at first); of step 3 only the shared style (26.53.93). None is checked in game yet. The rest of
-step 3 isn't approved: ask before building it.**
+**Step 1 is built (26.53.87), and step 2 (26.53.99; on for everyone since 26.53.147, with the square at the left). Step 3, the unit frames, was approved on
+2026-12-31: the shared style is built (26.53.93), the rest is next.** Step 2 has been used outdoors, not yet in a dungeon.
 
 ## Step 1: slim bars on the game's own plates (built)
 
@@ -24,7 +24,7 @@ itself to the pull: two mobs past a full track look the same, and at the start a
   undone (it takes no nil). One try in a fight could leave the plates wrong until a `/reload`.
 - It isn't needed: the game keeps 18 units under a health bar for the cast bar, and the bar with its dots takes 16. The diagnostics ("threat") say what the size is.
 
-## Step 2: Flow's own plates (built, off at first)
+## Step 2: Flow's own plates (built, on unless switched off)
 
 "3 on the health, 2 on the threat, 1 on the combo, and then if they start casting, I think it should be 2 pixels tall."
 
@@ -32,10 +32,17 @@ itself to the pull: two mobs past a full track look the same, and at the start a
 - A cast takes the name's line (the spell, the seconds left) with a line of 2 under it. The other layout shown, a taller cast bar with the words in it, would be a change to `S.Lay` and `S.Words`.
 - The game's plate is made see-through part by part (alpha only), never hidden: it's still what you click. Read in the game's own UI source; blocked actions are to be watched for in the game.
 - Debuffs are left to the game's own row, as it is.
-- Special bosses, players and friends keep the game's plates.
-- Numbers (26.53.101): none, my target (the start) or all enemies. Your target's health at the right end of the name's line, its threat outside beside the threat bar, the others' health in percent, a cast's seconds always.
+- Players and friends keep the game's plates. Special bosses did too until 26.53.147: the square has the skull for them now.
+- Sizes 4 3 2, dashes and numbers on all enemies are the start (26.53.147); only who chose otherwise has otherwise.
+- Numbers (26.53.101): none, my target or all enemies (the start). Your target's health at the right end of the name's line, its threat outside beside the threat bar, the others' health in percent, a cast's seconds always.
   Health at the left end was drawn too: names then start further in on your target than on the others and jump when you change target.
 - In dungeons a hidden threat number can be written only when there's one player to write it for: several can't be compared. Hidden health is written by the game itself.
+- **The square at the left** (26.53.147). As tall as all the lines together, its room always kept. One thing fills it: the level (in the game's difficulty colours; a skull for a boss), with its
+  dragon or star over it; or the raid mark, and then the level is small at the lower right and the sign at the lower left, always. Before, a level showed only when it said something, which left you to guess what its absence meant.
+- **Your target's picture** (26.53.147): none (the start), still, moving. In a second square of the same size, further left, so the level and the mark are never under it. The moving one is the game's model, for one target, started
+  once for each change of target; where the game hides who it is, the still one.
+- The raid mark is Flow's own drawing, the game's is see-through. Where its number is hidden it's cut out of the game's sheet by the hidden number; should the game refuse that, its own mark is left to show.
+- The enemy's own buffs stood where the square is: they're moved left by its width, the one thing of the game's that moves.
 - Not built: your interrupt's cooldown beside a cast. In a fight the game hides cooldown times: the seconds could be written, but not whether they're fewer than the cast's.
 - Not built: energy and the global cooldown on your target.
 

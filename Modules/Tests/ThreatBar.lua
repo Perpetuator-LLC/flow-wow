@@ -262,10 +262,10 @@ ns:Register("test", "threat bar: each sample is drawn as it says (26.53.87)", fu
         { 0.80, "blue", 0.35, "green", "none" }, { 0.15, "blue", 0.40, "green", "none" }, { 0.55, "blue", 0.82, "orange", "warn" }, { 0.55, "blue", 0.94, "red", "alert" },
         { 0, "none", 0, "none", "none" }, { 0.55, "taken", 0.60, "blue", "none" },
     }
-    t:eq(#X.ROWS, #want, "a sample for each thing it can say")
+    t:eq(2 * X.LINES, #want, "a sample for each thing it can say")
     alone(function(f)
-        for i, row in ipairs(X.ROWS) do
-            local w = want[i]
+        for i, w in ipairs(want) do
+            local row = X.ROWS[i]
             t:eq(B.Paint(f, X.Made(row), true), row.mode, row.says .. " drawn")
             local back, backKey, far, key, tinted = seen(f)
             t:ok(math.abs(back - w[1]) < 0.01 and backKey == w[2], string.format("%s: behind %s at %.2f, wanted %s", row.says, backKey, back, w[2]))
@@ -409,20 +409,22 @@ end)
 
 ns:Register("test", "click: Flow Threat Bars shows every sample; its X, /flow threat sample and Flow Edit Mode", function(t)
     local X = ns.plateThreat.sample
-    local shown = X.Shown()
+    local shown, off = X.Shown(), ns.db.plateThreat.off
     X.Show(false)
+    ns.db.plateThreat.off = nil
     t:ok(pcall(ns.commands.threat, "sample"), "/flow threat sample runs")
     t:ok(X.Shown() and #X.frame.plates == #X.ROWS, "all samples show")
     local dots = 0
-    for _, p in ipairs(X.frame.plates) do
-        t:ok(p.bar:IsShown(), "drawn: " .. tostring(p.says:GetText()))
+    for i, p in ipairs(X.frame.plates) do
+        t:eq(p.bar:IsShown() and true or false, X.ROWS[i].mode ~= nil, "drawn: " .. tostring(p.says:GetText()))
         if p.dots and p.dots:IsShown() then dots = dots + 1 end
     end
-    t:eq(dots, 2, "combo dots on two of them, one with a finisher ready")
+    t:eq(dots, 3, "combo points on three of them")
     t:ok(pcall(X.frame.close:GetScript("OnClick"), X.frame.close) and not X.Shown(), "the X closes it")
     local e = ns:Get("editEntry", "threatbars")
     t:ok(e and e.sample and pcall(e.set, true) and e.get() == true, "Flow Edit Mode shows it")
     t:ok(pcall(e.set, false) and e.get() == false, "and puts it away")
+    ns.db.plateThreat.off = off
     X.Show(shown)
 end)
 

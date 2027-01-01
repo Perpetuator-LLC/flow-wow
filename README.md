@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Level, elite, rare and raid mark on Flow's nameplates** (26.53.147, not checked in game yet): one square at the left, as tall as the plate: the level in the game's own colours for how hard it is, a dragon for an elite, a star for a rare one, a skull for a boss.
+  A raid mark fills it and the level goes small. Your target's picture beside it, still or moving, if you like. Flow's nameplates are on now unless you switch them off: "Use these nameplates" in `/flow threat sample`, or `/flow plates off`.
 - **Point at a quest, see all of it** (26.53.140, not checked in game yet): in the game's quest list, on its objective tracker and before you accept, Flow says where the quest starts, where each objective is or what it costs to buy, and who takes it, where and how far. Ctrl has the rest.
 - **A quest's things stay in the bank until you need them** (26.53.137, not checked in game yet): the step to take them out comes at the last bank on the way to the hand-in and says which quest and who takes it.
   Skip it and neither Flow Banker, the tidy list nor Flow Quest Log asks again; click the quest in Flow Quest Log to bring it back.
@@ -62,9 +64,9 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
   and up to two stacks more while you hold too little of the next one.
 - **Button 1 stays while there's something to fight** (26.53.100, not checked in game yet): with an enemy targeted, auto attack on or in a fight, in every form. The auto-attack badge
   beside it can be clicked off and on, the swing line shows only when you're in reach, and the crossed swords in a fight are bigger.
-- **Flow's own slim nameplates** (26.53.99, numbers 26.53.101, not checked in game yet; off until you tick them): name, health, threat and combo points as thin lines without borders; a cast takes the name's line, with the seconds left.
+- **Flow's own slim nameplates** (26.53.99, numbers 26.53.101): name, health, threat and combo points as thin lines without borders; a cast takes the name's line, with the seconds left.
   Your target's health ("1.24K/2.01K") and threat in numbers, or none, or every enemy's health in percent.
-  Try the sizes and looks in `/flow threat sample`, then "Use these nameplates".
+  Try the sizes and looks in `/flow threat sample`.
 - **What am I aiming at?** (26.53.98, not checked in game yet): each craft has one aim, "Use what I carry", "Keep pace with my level", "Push to the cap" or "Not now", in every profession menu, on the buttons in
   Flow Professions and in the box under Flow Cooking and Flow First Aid; choose it in one and all show it. "Buy what's missing at the auction house" is a tick beside it.
 - **Where to fish, and whether a lure is worth it** (26.53.96, not checked in game yet): with Fishing in focus its step's card and the Fishing tab of the Flow Router name the best place to level, the best for the
@@ -1546,11 +1548,13 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   red-orange from 90%, and where the blue ends the enemy turns. Red behind: it's on someone it shouldn't be on
   (flashing: on you). It works where the game hides threat numbers (dungeons). `/flow threat on|off`,
   `/flow threat sample` to see each picture, `/flow threat badge` for a small number at the side instead.
-- **Flow's own slim nameplates** (not checked in game yet; off at first): each enemy as a few thin lines: name, health, threat, and
+- **Flow's own slim nameplates** (on unless you switch them off): each enemy as a few thin lines: name, health, threat, and
   your combo points on your target. While it casts, the spell's name takes the name's line with the seconds left: amber
   you can interrupt, grey you can't. Three sizes, combo points as dashes or dots. Numbers (26.53.101) for none, your target or all
   enemies: your target's health at the end of its name's line ("1.24K/2.01K") and its threat beside the threat bar; "all" adds the others' health in percent.
-  Your debuffs and all marks stay the game's; players, friends and special bosses keep the game's nameplates.
+  At the left a square as tall as the plate (26.53.147, not checked in game yet): the level in the game's own colours for how hard it is for you, a skull for a boss,
+  a dragon for an elite, a star for a rare one; a raid mark fills it and the level goes small. Your target's picture beside it, still or moving, if you choose one.
+  Your debuffs and the quest marks stay as they are; players and friends keep the game's nameplates. The threat line has a tick of its own.
   Try them in `/flow threat sample`; `/flow plates on|off`, or Flow Settings, On your screen.
 - **How many you have**: every item's tooltip says how many you have, split between your bags
   and your bank.

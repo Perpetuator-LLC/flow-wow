@@ -1404,7 +1404,9 @@ What the player agreed to, and the steps after this one: [proposals/NAMEPLATES.m
 - `Modules/PlateThreatBar.lua` (`P.bar`, B): `B.Read` turns one mob into a mode, the threat behind and the shares in front; `B.Style` says what a mode looks like; `B.Paint` draws it.
   The modes: `hold`, `lost` (you're the tank), `pull`, `loose`, `onyou` (you aren't); the file's heading has each.
 - `Modules/PlateSlim.lua` (`ns.plateSlim`, S; 26.53.99): how Flow's own nameplate is drawn. Pure: `S.Lay` (where each line stands), `S.Px` (whole pixels, never less than one), `S.Words` (what
-  the name's line says, casting or not), `S.Level`, `S.Share`. The choices are `S.SIZES`, `S.LOOKS` and `S.Choose`, saved in `plateOwn`. Its cast line runs in every frame, only while something casts.
+  the name's line says, casting or not), `S.Share`. The choices are `S.SIZES`, `S.LOOKS` and `S.Choose`, saved in `plateOwn`. Its cast line runs in every frame, only while something casts.
+- `Modules/PlateSquare.lua` (`ns.plateSquare`, Q; 26.53.147): the square at its left. Pure: `Q.Tone` (the difficulty colour), `Q.What` (what fills it). `Q.Put(q, s)` draws one from `{ level, mine, class, mark, theirs }`;
+  `Q.Picture` a target's picture, still or moving, in a second square. The game's calls are `Q.Info`, `Q.Cell`, `Q.Portrait`, `Q.Model`, `Q.Range`.
 - `Modules/PlateOwn.lua` (`ns.plateOwn`, O; 26.53.99): that drawing on the real nameplates. `O.Whose` says which stay the game's. See "Flow's own nameplates" below.
 - `Modules/PlateThreatSample.lua` (`P.sample`): the same drawing from made-up numbers, with every choice at the top (Flow Threat Bars). A new choice is a row in `X.CHOICES` or `X.TICKS`.
 
@@ -1427,12 +1429,13 @@ The combo dots (`Modules/PlateCombo.lua`) hang under it (`plate.FlowThreatBar`),
 (`ns.fightKinds.Of`) whose rule is met by `E.lastCtx` and that `E:Ready` could cast.
 The badge at the side (`P.Read`, `P.PaintBadge`, `P.PaintHidden`) is a choice (`plateThreat.badge`), and what's left if the game won't fill a bar.
 
-**Flow's own nameplates** (26.53.99, off at first). The game's plate stays, and stays what you click. `O.Clear` sets the alpha of its visible parts (`O.PARTS`) to 0 and `O.Restore` puts back
-what each had; nothing is hidden, moved, hooked or written into the game's tables, and a protected or forbidden part means that plate is left alone. Not `UnitFrame` itself: the game sets its
+**Flow's own nameplates** (26.53.99; since 26.53.147 on unless `plateOwn.on` is false, or nothing is chosen and another nameplate add-on is loaded: `O.Chosen`). The game's plate stays, and stays what you click. `O.Clear` sets the alpha of its visible parts (`O.PARTS`) to 0 and `O.Restore` puts back
+what each had; nothing is hidden, hooked or written into the game's tables (one thing moves: the enemy's own buffs, left of the square, `O.Beside`), and a protected or forbidden part means that plate is left alone. Not `UnitFrame` itself: the game sets its
 alpha again, and the debuffs would go too. The game colours the name again on many events, which brings its alpha back, so each plate's own event frame, registered after the game's, clears it
 in the same frame; `O.Keep` looks at all parts with each look at the threat and counts what was found visible ("--- nameplates" in the diagnostics). `B.Update` and `PC.Update` draw on
 `O.Of(plate)` when there is one. An error of Flow's gives every plate back and keeps them off until a reload (`O.Failed`).
-Hidden values go to `SetValue`, `SetText` and `SetFormattedText` only. Measured outside the game with 8 mobs in a fight: 0.36 ms a second and no garbage, against 0.29 for the threat bar alone.
+Hidden values go to `SetValue`, `SetText` and `SetFormattedText` only. Measured outside the game with 8 mobs in a fight: 0.36 ms a second and no garbage, against 0.29 for the threat bar alone; the square adds nothing in between, it's drawn when a plate comes and when its level, kind or mark changes.
+Which raid mark it is may be hidden (`O.Mark`): whether there is one is told by the game's own mark being shown, see-through as it is, and the number goes to `SetSpriteSheetCell`. A refusal (`Q.refused`) leaves the game's mark to be seen.
 
 **Numbers** (26.53.101). `Modules/Numbers.lua` (`ns.numbers`, NU) is the one way to write a health or threat number: `NU.Short` (three digits and a letter, rounded down) and `NU.Share` (percent) are pure;
 `NU.Health` and `NU.Percent` put one in a text, hidden or not. A hidden one is shortened by the game (`AbbreviateNumbers` with `NU.Points`, checked first on numbers anyone may read) or turned into a percent by a

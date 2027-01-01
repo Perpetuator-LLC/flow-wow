@@ -3,12 +3,16 @@
 -- (26.53.99) How Flow's own nameplate is drawn: "really thin ... no borders ... 3 on the health, 2 on the threat, 1 on the
 -- combo, and then if they start casting, I think it should be 2 pixels tall." One plate, top to bottom:
 --
---   the name's line     the name, its level when that matters, and its health in numbers at the right end
+--   the name's line     the name, and its health in numbers at the right end
 --   the cast line       only while it casts: the spell's name takes the name's line, the seconds left the number's place
 --   health
 --   threat              the threat bar's own picture (PlateThreatBar.lua), without its edge; your target's share stands
 --                       outside the plate at its right, so it takes no height
 --   combo points        five short dashes across the plate, or the round dots (PlateCombo.lua); your target's only
+--
+-- At its left, as tall as all of it, stands the square with its level, sign and raid mark (26.53.147, PlateSquare.lua), and
+-- your target's picture beside that if you want one. The square's room is always there and as high as every line together,
+-- whichever of them show now.
 --
 -- Each has a dark track and stands one unit from the next. While a mob casts only the name's line moves, up by the cast
 -- line; nothing under it does. (A taller cast bar with the words inside would be another S.Lay and another place for
@@ -26,10 +30,11 @@
 local _, ns = ...
 local A = ns.api
 local P = ns.plateThreat
-local B, PC = P.bar, ns.plateCombo
+local B, PC, Q = P.bar, ns.plateCombo, ns.plateSquare
 local S = {}
 ns.plateSlim = S
 
+-- What's saved is what you chose yourself, Flow's own first choice too: then that can change without changing yours.
 ns:OnLoad(function(saved) saved.plateOwn = saved.plateOwn or {} end)
 local function cfg() return ns.db and ns.db.plateOwn or {} end
 
@@ -46,11 +51,12 @@ S.LOOKS = {
     { key = "dots", label = "Dots", tip = "Small round ones in the middle." },
 }
 S.NUMBERS = {
-    { key = "none", label = "None", tip = "Only the seconds of a cast." },
+    { key = "none", label = "None", tip = "Only the seconds of a cast. The level stays." },
     { key = "mine", label = "My target", tip = "Your target's health, as 1.24K/2.01K, and the share of threat at which it turns, beside the threat bar: yours, or while you tank the closest player's. The seconds of every cast." },
     { key = "all", label = "All enemies", tip = "The same, and each other enemy's health in percent." },
 }
 S.CAST, S.GAP, S.NAME, S.FONT = 2, 1, 10, 9     -- the cast line, between two lines, the name's line and its letters
+S.BESIDE = 2                                     -- between the plate and the square at its left
 S.SMALL = 8                                      -- the letters of the others' health
 S.WIDTH = 124                                    -- how wide, where the game doesn't say
 S.HOSTILE, S.NEUTRAL, S.TAPPED = { 0.80, 0.14, 0.12 }, { 0.88, 0.76, 0.12 }, { 0.50, 0.50, 0.50 }
@@ -62,11 +68,16 @@ function S.Of(list, key)
     for _, d in ipairs(list) do if d.key == key then return d end end
     return list[list.start or 1]
 end
-S.NUMBERS.start = 2
-S.LISTS = { size = S.SIZES, combo = S.LOOKS, numbers = S.NUMBERS }
+S.SIZES.start, S.NUMBERS.start = 2, 3          -- (26.53.147: 4, 3, 2 and every enemy's; it was 3, 2, 1 and your target's)
+S.PICTURES = Q.KINDS
+S.LISTS = { size = S.SIZES, combo = S.LOOKS, numbers = S.NUMBERS, picture = S.PICTURES }
 function S.Size() return S.Of(S.SIZES, cfg().size) end
 function S.Look() return S.Of(S.LOOKS, cfg().combo).key end
-function S.Numbers() return S.Of(S.NUMBERS, cfg().numbers).key end      -- (26.53.98's tick saved true: "mine", as it is now)
+function S.Numbers()
+    local v = cfg().numbers
+    return S.Of(S.NUMBERS, v == true and "mine" or v).key      -- (true: the tick of 26.53.98)
+end
+function S.PictureKind() return S.Of(S.PICTURES, cfg().picture).key end
 
 -------------------------------------------------------------------------------
 -- The rules (pure)
@@ -95,6 +106,9 @@ function S.Lay(size, k, has, out)
     out.under = y - gap
     out.castY = -(gap + out.cast)
     out.nameY = has.casting and out.castY - gap or -gap       -- the bottom of the name's line
+    -- The square: from the top of the name's line (no cast) to the bottom of the last line, if all of them showed.
+    out.above = S.Px(S.NAME, k) + gap
+    out.side = out.above + out.health + gap + out.threat + gap + (has.dots and gap or 0) + out.combo
     out.gap = gap
     return out
 end
@@ -105,17 +119,6 @@ function S.Words(casting, numbers, target)
     local mine = target and numbers ~= "none" or false
     if casting then return "spell", "secs", mine end
     return "name", mine and "health" or (numbers == "all" and "percent") or "", mine
-end
-
--- The level, only when it says something: an elite or a rare one, one that's three levels or more above you, one whose
--- level the game won't say.
-function S.Level(level, mine, class)
-    level, mine = tonumber(level), tonumber(mine)
-    if not level then return "" end
-    local mark = (class == "elite" or class == "rareelite") and "+" or class == "rare" and " rare" or ""
-    if level < 0 then return "??" .. mark end
-    if mark == "" and not (mine and level >= mine + 3) then return "" end
-    return level .. mark
 end
 
 -- The health bar's colour. reaction: the game's 1 to 8; tapped: someone else's.
@@ -195,7 +198,8 @@ function S.New(parent, up)
     local f = CreateFrame("Frame", nil, parent)
     f:SetFrameLevel((parent:GetFrameLevel() or 0) + (up or 1))
     f:SetSize(S.WIDTH, 3)
-    f.level, f.name = words(f, "LEFT"), words(f, "LEFT")
+    f.square = Q.New(f)
+    f.name = words(f, "LEFT")
     f.right = words(f, "RIGHT")                                       -- the seconds of a cast
     f.nums = { health = words(f, "RIGHT"), percent = words(f, "RIGHT", S.SMALL) }
     f.nums.percent:SetTextColor(0.66, 0.66, 0.66)
@@ -245,16 +249,9 @@ local function placeWords(f)
         text:SetWidth(right)
         right = right + 2
     end
-    local left = 0
-    if not casting and f.levelWords and f.levelWords ~= "" then
-        left = (tonumber(A.Safe(f.level:GetStringWidth())) or 14) + 3
-    end
-    f.level:SetShown(left > 0)
-    f.level:ClearAllPoints()
-    f.level:SetPoint("BOTTOMLEFT", f, "TOPLEFT", 0, y)
     f.name:ClearAllPoints()
-    f.name:SetPoint("BOTTOMLEFT", f, "TOPLEFT", left, y)
-    f.name:SetWidth(math.max(20, f.wide - left - right))
+    f.name:SetPoint("BOTTOMLEFT", f, "TOPLEFT", 0, y)
+    f.name:SetWidth(math.max(20, f.wide - right))
 end
 -- Every line in its place (after a change of size, scale, or of what shows).
 function S.Place(f)
@@ -273,6 +270,19 @@ function S.Place(f)
         else line(f, L.comboY, L.combo, d) end
     end
     placeWords(f)
+    if f.sideNow ~= L.side then
+        f.sideNow = L.side
+        Q.Size(f.square, L.side)
+        f.square:ClearAllPoints()
+        f.square:SetPoint("TOPRIGHT", f, "TOPLEFT", -S.BESIDE, L.above)
+        if f.put then Q.Put(f.square, f.put) end
+        if f.picture then f.picture:SetSize(L.side, L.side) end
+        if f.moved then f.moved(f) end
+    end
+end
+-- How much room the square takes at the left, and your target's picture with it. (f.moved(f): called when that changes.)
+function S.Side(f)
+    return f.lay.side + S.BESIDE + (f.picture and f.picture.shows and f.lay.side + S.BESIDE or 0)
 end
 -- Its scale may have changed since (the game grows your target's plate).
 function S.Fit(f)
@@ -293,15 +303,28 @@ end
 -------------------------------------------------------------------------------
 -- What it shows
 -------------------------------------------------------------------------------
-function S.Name(f, name, level)
+function S.Name(f, name)
     f.said = name                       -- (may be hidden: only ever handed on)
-    if f.levelWords ~= level then
-        f.levelWords = level
-        f.level:SetText(level)
-        f.level:SetTextColor(1, 0.82, 0.2)
-        placeWords(f)
-    end
     if not f.has.casting then f.name:SetText(name) end
+end
+-- What stands in the square (Q.Put's table; kept, for a change of size). -> false: a mark Flow can't draw
+function S.Square(f, s)
+    f.put = s
+    return Q.Put(f.square, s)
+end
+-- Your target's picture. f.unit: whose it is (nil: nobody's).
+function S.Picture(f)
+    local kind = S.PictureKind()
+    local unit = f.target and f.unit or nil
+    if not f.picture then
+        if kind == "none" or not unit then return end
+        f.picture = Q.NewPicture(f)
+        f.picture:SetSize(f.lay.side, f.lay.side)
+        f.picture:SetPoint("TOPRIGHT", f.square, "TOPLEFT", -S.BESIDE, 0)
+    end
+    local was = f.picture.shows
+    Q.Picture(f.picture, kind, unit)
+    if (was == nil) ~= (f.picture.shows == nil) and f.moved then f.moved(f) end
 end
 local function nameColor(f)
     if f.has.casting then return end
@@ -315,6 +338,7 @@ function S.Target(f, target)
     nameColor(f)
     placeWords(f)
     if not target then S.Write(f, nil) end
+    S.Picture(f)
     if f.tell then f.tell(f) end
 end
 -- Its health in numbers, in the place it has now. cur, max: the game's (they may be hidden). f.tell(f) is whoever draws
@@ -541,15 +565,15 @@ function S.Again()
         S.Place(f)
         if points then S.Combo(f, points, max, ready) end
         if S.Numbers() == "none" then S.Write(f, nil) end
+        S.Picture(f)
         if f.tell then f.tell(f) end
     end
 end
 S.heard = {}
 function S.OnChange(fn) S.heard[#S.heard + 1] = fn end
--- what: "size", "combo", "numbers"; Flow's own first choice is kept as none.
+-- what: "size", "combo", "numbers", "picture".
 function S.Choose(what, value)
-    if value == S.Of(S.LISTS[what], nil).key then value = nil end
-    ns.db.plateOwn[what] = value
+    ns.db.plateOwn[what] = S.Of(S.LISTS[what], value).key
     S.Again()
     for _, fn in ipairs(S.heard) do fn() end
 end

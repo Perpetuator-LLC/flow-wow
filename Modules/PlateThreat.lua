@@ -632,7 +632,8 @@ end
 -------------------------------------------------------------------------------
 function P.Set(on)
     cfg().off = (not on) or nil
-    if not on then stop() end
+    if not on then stop() elseif not ticker and ns.InFight() then P.Start() end      -- (ticked in a fight: at once)
+    if P.sample then P.sample.Follow() end
 end
 -- (0.35.799) "It doesn't show the threat thing unless we're in a party ... a way to toggle it on
 -- permanently in options." On your own too: every mob is yours (the badge reads 100% on red, the bar is your own blue);
