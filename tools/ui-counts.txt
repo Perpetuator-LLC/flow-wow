@@ -94,3 +94,14 @@ scroll Modules\Nav\DungeonWindow.lua 2
 scroll Modules\Quests\QuestText.lua 1
 scroll Modules\Settings.lua 1
 scroll Modules\SettingsShare.lua 2
+unnamed Modules\AskClaude.lua 1
+unnamed Modules\BuffsFight.lua 1
+unnamed Modules\Diag.lua 1
+unnamed Modules\Frames\IconTime.lua 1
+unnamed Modules\Menu.lua 1
+unnamed Modules\Nav\MapOverlay.lua 2
+unnamed Modules\PlateSquare.lua 1
+unnamed Modules\Rotation\ButtonPreview.lua 1
+unnamed Modules\Rotation\Cast.lua 1
+unnamed Modules\Rotation\Display.lua 1
+unnamed Modules\Rotation\Sheen.lua 1

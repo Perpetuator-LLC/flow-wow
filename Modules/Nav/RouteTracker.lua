@@ -445,8 +445,7 @@ local function build()
     h:RegisterForDrag("LeftButton")  -- Ctrl-drag the header to move the tracker
     -- Ctrl-drag the header to move it. Docked under Questie's tracker, the
     -- drag undocks it; drop it just under Questie's tracker to dock again.
-    h:SetScript("OnDragStart", function()
-        if not (ns.MoveKeyDown() and ns.MovableNow(f)) then return end   -- (26.51.47: in a fight too; 0.35.608 kept it still)
+    local function undock()
         if f.docked then
             local l, tp = f:GetLeft(), f:GetTop()
             db().dock = false
@@ -456,18 +455,29 @@ local function build()
                 f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", l, tp)
             end
         end
+    end
+    h:SetScript("OnDragStart", function()
+        if not (ns.MoveKeyDown() and ns.MovableNow(f)) then return end   -- (26.51.47: in a fight too; 0.35.608 kept it still)
+        undock()
         f:StartMoving()
     end)
-    h:SetScript("OnDragStop", function()
+    local function dropped(was)
         f:StopMovingOrSizing()
         f.pinTop()
         local q = _G.Questie_BaseFrame
         if q and q:IsShown() and q:GetLeft() and f:GetLeft()
             and math.abs(f:GetLeft() - q:GetLeft()) < 40 and math.abs(f:GetTop() - q:GetBottom()) < 40 then
             db().dock = true
-            ns:Print("Flow Tracker docked under Questie's tracker again.")
+            if not was then ns:Print("Flow Tracker docked under Questie's tracker again.") end
             RT:Refresh()
         end
+    end
+    h:SetScript("OnDragStop", function() dropped() end)
+    -- (26.53.293) Its handle in Flow Edit Mode drags the whole of it and then asks this: what it did wasn't kept, and a docked one went back.
+    f:SetScript("OnDragStop", function()
+        local was = f.docked
+        undock()
+        dropped(was)
     end)
     f:SetMovable(true); f:SetClampedToScreen(true)
     f.header = h
@@ -819,6 +829,11 @@ end
 function RT.Title(count, busy, nBlocked, leading)
     return string.format("%s  |cff888888%s|r", leading or "Flow Tracker", busy and "updating route..." or tostring(count or "")),
         (nBlocked or 0) > 0 and string.format("|T%s:12:12|t|cffff7070%d|r", RT.LOCK, nBlocked) or ""
+end
+-- Back to where it was at first: under Questie's tracker, or at the right.
+function RT.Home()
+    db().point, db().dock = nil, nil
+    if frame then frame.docked = nil; RT:Refresh() end
 end
 function RT:Refresh()
     if not frame then return end

@@ -34,14 +34,11 @@ local frame
 local function build()
     local f = CreateFrame("Frame", "FlowDungeonReminder", UIParent)
     f:SetSize(DN.WIDTH, 140)
-    f:SetPoint("CENTER", 0, 160)
     f:EnableMouse(true)
     f.bg = f:CreateTexture(nil, "BACKGROUND"); f.bg:SetAllPoints()
     ns.theme:PaintGround(f.bg, 0.95)
     f.head = ns.theme:TitleBar(f, "Flow Dungeon Reminder", "Interface\\Icons\\INV_Misc_Book_09")
-    local p = DN.Save().point
-    if p then f:ClearAllPoints(); f:SetPoint(p[1], UIParent, p[2], p[3], p[4]) end
-    ns:MakeMovable(f, ns.PointIn(DN.Save, "point"), true)
+    ns.notePlaces.Put("dungeonleft", f)
     local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
     close:SetPoint("TOPRIGHT", 2, 2)
     close:SetScript("OnClick", function() ns.dungeonLeft.Close() end)
@@ -83,6 +80,8 @@ function DN.Save()
     ns.db.tracker.reminder = ns.db.tracker.reminder or {}
     return ns.db.tracker.reminder
 end
+ns.notePlaces.Add("dungeonleft", { name = "Flow Dungeon Reminder", says = "what's left before you leave", w = DN.WIDTH, high = 140, at = { "CENTER", 0, 160 },
+    tick = "Say what's left before you leave a dungeon", save = DN.Save })
 function DN._Frame() return frame end
 
 -- at: DN.Text's, and name: the dungeon's (for the map button).

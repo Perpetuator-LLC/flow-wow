@@ -197,6 +197,12 @@ local function plain(parent)
     o.reset = ns.theme.PanelButton(o, "Reset size", 100, 20)
     o.reset:SetPoint("LEFT", o.size, "RIGHT", 12, 0)
     o.reset:SetScript("OnClick", function() P.ResetSize() end)
+    o.home = ns.theme.PanelButton(o, "Back to its first place", 170, 20)
+    o.home:SetPoint("TOPLEFT", 14, -88)
+    o.home:SetScript("OnClick", function()
+        local fr = ns:Get("editFrame", P.selected)
+        if fr and fr.home then fr.home(); P.Fill() end
+    end)
     return o
 end
 local function fillPlain(o, key)
@@ -205,6 +211,7 @@ local function fillPlain(o, key)
     o.name:SetText(name:sub(1, 1):upper() .. name:sub(2))
     local sized = not (fr and fr.noSize)   -- (0.35.1037: Flow Top Bar's height is its own setting)
     o.size:SetShown(sized); o.reset:SetShown(sized)
+    o.home:SetShown(fr ~= nil and fr.home ~= nil)
     o.size:SetText(string.format("Size: %d%%", math.floor((h and h.target and h.target:GetScale() or 1) * 100 + 0.5)))
 end
 

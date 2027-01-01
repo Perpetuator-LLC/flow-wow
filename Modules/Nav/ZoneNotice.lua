@@ -100,7 +100,6 @@ local function build()
     local f = CreateFrame("Frame", "FlowZoneNotice", UIParent)
     f:SetSize(440, 62)
     f:SetFrameStrata("HIGH")
-    f:SetClampedToScreen(true)
     f.bg = f:CreateTexture(nil, "BACKGROUND")
     f.bg:SetAllPoints()
     f.bg:SetColorTexture(T.BAR[1], T.BAR[2], T.BAR[3], 0.95)
@@ -151,20 +150,13 @@ local function build()
         GameTooltip:Show()
     end)
     f.later:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    ns.db.nav.zoneNoteSpot = ns.db.nav.zoneNoteSpot or {}
-    if ns.db.nav.zoneNoteSpot.point and ns.RestorePlace then
-        ns.RestorePlace(f, ns.db.nav.zoneNoteSpot)
-    else
-        f:SetPoint("TOP", UIParent, "TOP", 0, Z.TOP)
-    end
-    if ns.MoveHandle then ns:MoveHandle(f, { name = "the zone note", save = function() return ns.db.nav.zoneNoteSpot end }) end
-    -- (0.35.547: put back after login and when the screen changes: ScreenChange.lua.)
-    if ns.Placed then
-        ns.Placed(f, function() if ns.db.nav.zoneNoteSpot.point then ns.RestorePlace(f, ns.db.nav.zoneNoteSpot) end end)
-    end
+    ns.notePlaces.Put("zonenote", f)
     f:Hide()
     return f
 end
+
+ns.notePlaces.Add("zonenote", { name = "Flow's zone note", says = "a zone you haven't picked", w = 440, high = 62, at = { "TOP", 0, Z.TOP }, tick = "Say when you're in a zone you haven't picked",
+    save = function() ns.db.nav.zoneNoteSpot = ns.db.nav.zoneNoteSpot or {}; return ns.db.nav.zoneNoteSpot end })
 
 local function stopPulse()
     if not (bar and ns.pulse) then return end

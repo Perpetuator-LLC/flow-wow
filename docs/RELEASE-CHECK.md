@@ -27,7 +27,9 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.292; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.293; unchecked)
+- [ ] (26.53.293) `/flow edit`. **See:** strips named Flow Spells, Flow's zone note, Flow Dungeon Reminder, Party route, Join a party route, Profession reminder (Flow Boss Drops only when ticked), and Flow Meters though you're alone. Drag Profession reminder, Done, `/flow prof remind`: the card is there. Right-click the strip, "Back to its first place": it goes back. **(unchecked)**
+- [ ] (26.53.293) In Flow Edit Mode drag the Flow Tracker by its handle, Done, `/reload`. **See:** it's where you left it. Click it in Flow Edit Mode, "Back to its first place": under Questie's tracker, or at the right. **(unchecked)**
 - [ ] (26.53.292) `/flow hud castbar`. **See:** a tab "Cast bar" between Buffs and Unit frames; in the box a spell with its blue end and the next spell's icon at its end, then "Charred Wolf Meat 0/3" to 3/3 in the same bar, again and again, smooth. Untick each tick and pick a width and a height: the sample goes by it at once, and so does your real bar at the next cast. **(unchecked)**
 - [ ] (26.53.292) There, untick "Whole batch". **See:** a second bar under the sample while it makes things; "Flow Crafting Bar" can be unticked now and takes it away. **(unchecked)**
 - [ ] (26.53.292) "Move them" at the lower right, then click Flow Cast Bar's handle, a unit frame's, and Flow Cast Bar's again. **See:** the tab goes along. On Unit frames, You, "Cast bar" has only In the frame, Below it, On its own and Off. **(unchecked)**

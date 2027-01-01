@@ -1,5 +1,14 @@
 # Changelog
 
+## 26.53.293
+
+Not checked in game yet:
+
+- **The cards that come up by themselves can be put where you want them.** A new spell, a zone you haven't picked, what's left in a dungeon, a boss's drops, the profession reminder, and the two about a party's route: in Flow Edit Mode (`/flow edit`) each has a strip with its name. Drag it, or Ctrl + wheel for its size. Right-click it for its switch and "Back to its first place". Ctrl + drag on the card itself works too.
+- **The Flow Tracker stays where you drag it in Flow Edit Mode.** Its place wasn't kept when you moved it by its handle there.
+- Flow Meters stand in Flow Edit Mode when you're alone too, while they're on.
+- "Back to its first place" in Flow HUD for the Flow Tracker, the arrow and Flow Meters: click the thing in Flow Edit Mode.
+
 ## 26.53.292
 
 Not checked in game yet:

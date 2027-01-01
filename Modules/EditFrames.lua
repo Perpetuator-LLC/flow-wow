@@ -11,6 +11,7 @@
 --   ns:Register("editFrame", key, { name = "Flow Tracker", frame = "FlowTracker" })
 -- A drag on the handle moves the frame and then calls the frame's own OnDragStop, so the place is saved
 -- where it always was. One that isn't always on the screen says how a made-up one is put there to move it by:
+--   home = fn()      (26.53.293) back to its first place: a button on its page
 --   sample = fn()    (26.53.290) called as Flow Edit Mode begins and ends (ns.ButtonsEditing() says which)
 -- Ctrl + wheel sizes it; that size is kept here (ns.db.editScale[key]).
 -------------------------------------------------------------------------------
@@ -21,9 +22,10 @@ ns.editFrames = EF
 
 ns:OnLoad(function(db) db.editScale = db.editScale or {} end)
 
-ns:Register("editFrame", "tracker", { name = "Flow Tracker", frame = "FlowTracker" })
-ns:Register("editFrame", "arrow", { name = "the arrow", frame = "FlowNavArrow" })
-ns:Register("editFrame", "meters", { name = "Flow Meters", frame = "FlowMeters" })
+ns:Register("editFrame", "tracker", { name = "Flow Tracker", frame = "FlowTracker", home = function() ns.routeTracker.Home() end })
+ns:Register("editFrame", "arrow", { name = "the arrow", frame = "FlowNavArrow", home = function() ns.nav.ArrowHome() end })
+ns:Register("editFrame", "meters", { name = "Flow Meters", frame = "FlowMeters", home = function() ns.meters.Home() end,
+    sample = function() ns.meters.Update() end })        -- (they stand while it's on: M.Wanted)
 -- (0.35.1037) Flow Top Bar: a handle only while it's free (docked at the top or bottom it spans the screen and
 -- has nowhere to go) and not locked. Its own OnDragStop saves only a drag it began (self.moving), so that's set
 -- first. No size: its height is its own setting (right-click it).

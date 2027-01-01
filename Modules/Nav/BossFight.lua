@@ -194,16 +194,23 @@ local function build()
     -- (which makes it a Flow window, Windows.lua), named "Flow Boss Drops". Still look only: no clicks.
     local f = CreateFrame("Frame", "FlowBossFight", UIParent)
     f:SetSize(F.WIDTH, 40)
-    f:SetPoint("RIGHT", UIParent, "RIGHT", -24, 60)
     f:EnableMouse(false)
     f.bg = f:CreateTexture(nil, "BACKGROUND"); f.bg:SetAllPoints(); ns.theme:PaintGround(f.bg, 0.85)
     f.head = ns.theme:TitleBar(f, F.TITLE, "Interface\\Icons\\INV_Misc_Bag_10")
     f.title = f.head.text
     f.rows = {}
     f:Hide()
+    ns.notePlaces.Put("bossdrops", f)
     frame = f
     return f
 end
+
+ns.notePlaces.Add("bossdrops", { name = F.TITLE, says = "in a boss fight", w = F.WIDTH, at = { "RIGHT", -24, 60 }, tick = "Show a boss's drops during its fight",
+    save = function()
+        ns.db.screen = ns.db.screen or {}
+        ns.db.screen.bossDrops = ns.db.screen.bossDrops or {}
+        return ns.db.screen.bossDrops
+    end })
 
 local function row(f, i)
     local fs = f.rows[i]

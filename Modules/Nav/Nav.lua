@@ -8584,6 +8584,15 @@ function N:ShowStop(goal, anchor)
     if ns.textFit then ns.textFit.SweepSoon(card) end   -- (a link past its edge goes on Flow Problems)
 end
 
+-- Its first place again. (What stands in its place inside a dungeon goes along.)
+function N.ArrowHome()
+    local f = _G.FlowNavArrow
+    ns.db.nav.point = nil
+    if not f then return end
+    f:ClearAllPoints()
+    f:SetPoint("TOP", UIParent, "TOP", 0, -120)
+    f.stackSig = nil
+end
 local function buildArrow()
     local f = CreateFrame("Button", "FlowNavArrow", UIParent)
     f:SetSize(N.ARROW_SIZE, N.ARROW_SIZE)

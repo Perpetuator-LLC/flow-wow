@@ -367,11 +367,16 @@ ns:Register("navGoal", "party", {
 
 local button = ns.theme.PanelButton
 
+ns.notePlaces.Add("partyroute", { name = "Party route", says = "somebody shares theirs", w = 340, at = { "TOP", 0, -200 },
+    save = function()
+        ns.db.screen = ns.db.screen or {}
+        ns.db.screen.partyRouteNote = ns.db.screen.partyRouteNote or {}
+        return ns.db.screen.partyRouteNote
+    end })
 function P:ShowPrompt(sender, n)
     if not self.prompt then
         local f = CreateFrame("Frame", "FlowPartyPrompt", UIParent)
         f:SetSize(340, 78)
-        f:SetPoint("TOP", 0, -200)
         f:SetFrameStrata("DIALOG")
         f.bg = f:CreateTexture(nil, "BACKGROUND")
         f.bg:SetAllPoints()
@@ -389,6 +394,8 @@ function P:ShowPrompt(sender, n)
         local mine = button(f, "Keep my route", 140)
         mine:SetPoint("BOTTOMRIGHT", -20, 10)
         mine:SetScript("OnClick", function() P:Join(false) end)
+        f:Hide()
+        ns.notePlaces.Put("partyroute", f)
         self.prompt = f
     end
     self.prompt.text:SetText(string.format("%s's party route: %d steps.\nFollow it? You can switch back to your own any time.", sender, n))

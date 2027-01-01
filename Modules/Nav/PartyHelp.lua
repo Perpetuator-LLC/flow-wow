@@ -557,12 +557,17 @@ end
 
 local button = ns.theme.PanelButton
 
+ns.notePlaces.Add("partyjoin", { name = "Join a party route", says = "somebody with Flow in your group", w = 400, at = { "TOP", 0, -290 },
+    save = function()
+        ns.db.screen = ns.db.screen or {}
+        ns.db.screen.partyJoinNote = ns.db.screen.partyJoinNote or {}
+        return ns.db.screen.partyJoinNote
+    end })
 -- The question. joined: they're on the party route already ("join them?").
 function H:ShowPrompt(name, todo, joined)
     if not self.prompt then
         local f = CreateFrame("Frame", "FlowHelpPrompt", UIParent)
         f:SetSize(400, 84)
-        f:SetPoint("TOP", 0, -290)
         f:SetFrameStrata("DIALOG")
         f.bg = f:CreateTexture(nil, "BACKGROUND")
         f.bg:SetAllPoints()
@@ -583,6 +588,8 @@ function H:ShowPrompt(name, todo, joined)
         local no = button(f, "Not now", 90)
         no:SetPoint("BOTTOMRIGHT", -12, 10)
         no:SetScript("OnClick", function() f:Hide() end)
+        f:Hide()
+        ns.notePlaces.Put("partyjoin", f)
         self.prompt = f
     end
     local f = self.prompt

@@ -439,6 +439,7 @@ $uiKinds = @(
     @{ kind = 'tooltip'; pattern = 'GameTooltip:SetOwner\('; skip = @(); say = 'open it with ns.Tip(region, anchor), or give the region ns.TipOnHover(region, lines)' }
     @{ kind = 'close'; pattern = '"UIPanelCloseButton"'; skip = @(); say = '' }
     @{ kind = 'tick'; pattern = 'CreateFrame\("CheckButton"'; skip = @(); say = 'make it with ns.ui.Check(parent, { onClick = ... }), or ns.settings:AddCheck for a setting' }
+    @{ kind = 'unnamed'; pattern = 'CreateFrame\("\w+",\s*nil,\s*UIParent'; skip = @('Modules\MoveHandle.lua'); say = 'give it a name that begins with Flow, and say in Modules\Tests\ScreenPieces.lua how you move it, or why you need not' }
     @{ kind = 'scroll'; pattern = 'CreateFrame\("ScrollFrame"'; skip = @(); say = '' }
 )
 $uiList = Join-Path $PSScriptRoot 'ui-counts.txt'
@@ -475,6 +476,17 @@ if ($uiFewer.Count -gt 0 -and $LowerUiCounts) {
     "fewer made by hand than tools\ui-counts.txt says ({0} line(s)): run tools\lint.ps1 -LowerUiCounts and commit it" -f $uiFewer.Count
 }
 if ($uiUp -eq 0) { "no more buttons, tooltips, close buttons, ticks or scroll frames made by hand" } else { $ui = 1 }
+
+# (26.53.293) What Flow puts on the screen can be moved there, or Modules\Tests\ScreenPieces.lua says why not: seven cards stood at a fixed
+# place for months. Every name given to a frame on UIParent is in its list. (Its self-test looks at the ones with a handle.)
+$pieces = 0
+$pieceList = @(Select-String -Path (Join-Path $root 'Modules\Tests\ScreenPieces.lua') -CaseSensitive -Pattern '^\s+(Flow\w+) = "' | ForEach-Object { $_.Matches[0].Groups[1].Value })
+foreach ($s in ($luaFiles | Where-Object { $_.FullName -notlike "*\Modules\Tests*" } | Select-String -CaseSensitive -Pattern '^(?!\s*--).*?CreateFrame\(\s*"\w+",\s*"(Flow\w+)"[^,]*,\s*UIParent')) {
+    if ($pieceList -ccontains $s.Matches[0].Groups[1].Value) { continue }
+    "{0}:{1}: {2} stands on the screen: give it a handle in Flow Edit Mode (editFrame, or ns.notePlaces for a card) and a line in Modules\Tests\ScreenPieces.lua, or say there why it needs none" -f $s.Path.Substring($root.Length + 1), $s.LineNumber, $s.Matches[0].Groups[1].Value
+    $pieces = 1
+}
+if ($pieces -eq 0) { "everything Flow puts on the screen has a handle, or a reason why not" }
 
 # The add-on's own version is the newest one in the changelog. 26.52.111 was pushed with Flow.toc still at
 # 26.52.110: the game had that one down as tested whole, so it would have run none of the new tests. A pull request's
@@ -516,5 +528,5 @@ if ($stamp -eq 0) {
 }
 if ($stamp -eq 0) { "the files say the version Flow.toc says" }
 
-if ($stamp -ne 0 -or $itemNo -ne 0 -or $noval -ne 0 -or $selnum -ne 0 -or $safeor -ne 0 -or $version -ne 0 -or $ui -ne 0 -or $toplevel -ne 0 -or $andor -ne 0 -or $lua -ne 0 -or $tex -ne 0 -or $taint -ne 0 -or $asks -ne 0 -or $held -ne 0 -or $goes -ne 0 -or $near -ne 0 -or $most -ne 0 -or $plates -ne 0 -or $apart -ne 0 -or $catches -ne 0 -or $binds -ne 0 -or $named -ne 0 -or $ownBars -ne 0 -or $dupes -ne 0 -or $closes -ne 0 -or $cmds -ne 0 -or $tables -ne 0 -or $untimed -ne 0) { "LINT FAILED: fix the lines above before committing."; exit 1 }
+if ($pieces -ne 0 -or $stamp -ne 0 -or $itemNo -ne 0 -or $noval -ne 0 -or $selnum -ne 0 -or $safeor -ne 0 -or $version -ne 0 -or $ui -ne 0 -or $toplevel -ne 0 -or $andor -ne 0 -or $lua -ne 0 -or $tex -ne 0 -or $taint -ne 0 -or $asks -ne 0 -or $held -ne 0 -or $goes -ne 0 -or $near -ne 0 -or $most -ne 0 -or $plates -ne 0 -or $apart -ne 0 -or $catches -ne 0 -or $binds -ne 0 -or $named -ne 0 -or $ownBars -ne 0 -or $dupes -ne 0 -or $closes -ne 0 -or $cmds -ne 0 -or $tables -ne 0 -or $untimed -ne 0) { "LINT FAILED: fix the lines above before committing."; exit 1 }
 "lint OK"

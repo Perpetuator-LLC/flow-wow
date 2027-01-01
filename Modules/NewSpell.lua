@@ -181,15 +181,21 @@ local function place(e)
     return true, string.format("%s is on %s, slot %d%s.", e.name, bar, pos, seeIt)
 end
 
+ns.notePlaces.Add("newspell", { name = "Flow Spells", says = "a spell you've just learned", w = 440, at = { "TOP", 0, -140 }, tick = "New spells: offer to place or bind them",
+    save = function()
+        ns.db.screen = ns.db.screen or {}
+        ns.db.screen.newSpell = ns.db.screen.newSpell or {}
+        return ns.db.screen.newSpell
+    end })
 local function build()
     local f = CreateFrame("Frame", "FlowNewSpell", UIParent)
     f:SetSize(440, 120)
-    f:SetPoint("TOP", 0, -140)
     f:SetFrameStrata("DIALOG")
     f:EnableMouse(true)
     f.bg = f:CreateTexture(nil, "BACKGROUND"); f.bg:SetAllPoints(); ns.theme:PaintGround(f.bg, 0.95)
     f.head = ns.theme:TitleBar(f, "Flow Spells", "Interface\\Icons\\INV_Misc_Book_09")
-    ns:MakeMovable(f, {}, true)   -- (Ctrl-drag; it opens in the same place each time)
+    f:Hide()
+    ns.notePlaces.Put("newspell", f)
     local x = CreateFrame("Button", nil, f, "UIPanelCloseButton")
     x:SetPoint("TOPRIGHT", 2, 2)
     x:SetScript("OnClick", function() NS:Close() end)

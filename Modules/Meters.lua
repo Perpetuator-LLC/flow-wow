@@ -465,6 +465,7 @@ function M.SetWhen(key)
 end
 function M.Wanted()
     if not M.On() then return false end
+    if ns.ButtonsEditing() then return true end          -- (26.53.293: alone and out of a fight too, to be moved)
     local grouped = ((IsInGroup and IsInGroup()) or (IsInRaid and IsInRaid())) and true or false
     local fighting = (InCombatLockdown() or Yes(UnitAffectingCombat("player"), false)) and true or false
     return M.ShowNow(M.WhenKey(cfg()), grouped, fighting, M.IsDummy(A.Safe(UnitName("target"))))
@@ -694,12 +695,17 @@ local function fill(l, entries, rows, empty)
     l:SetHeight(13 + rows * M.ROW_H)
 end
 
+function M.First(f) f:SetPoint("RIGHT", UIParent, "RIGHT", -220, -120) end
+function M.Home()
+    cfg().point = nil
+    if frame then frame:ClearAllPoints(); M.First(frame) end
+end
 local function build()
     local f = CreateFrame("Frame", "FlowMeters", UIParent)
     f:SetSize(M.WIDTH, 2 * (13 + 3 * M.ROW_H) + 2)
     f:SetFrameStrata("LOW")
     local p = cfg().point
-    if p then f:SetPoint(p[1], UIParent, p[2], p[3], p[4]) else f:SetPoint("RIGHT", UIParent, "RIGHT", -220, -120) end
+    if p then f:SetPoint(p[1], UIParent, p[2], p[3], p[4]) else M.First(f) end
     f.bg = f:CreateTexture(nil, "BACKGROUND", nil, -1)
     f.bg:SetAllPoints()
     f.bg:SetColorTexture(0.03, 0.03, 0.05, 0.55)

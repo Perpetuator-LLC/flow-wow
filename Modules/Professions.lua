@@ -571,10 +571,15 @@ local function closeCard()
     if remindCard then remindCard:Hide() end
 end
 
+ns.notePlaces.Add("profreminder", { name = "Profession reminder", says = "what to learn or train next", w = 420, at = { "TOP", 0, -260 }, tick = "Profession reminders",
+    save = function()
+        ns.db.screen = ns.db.screen or {}
+        ns.db.screen.profReminder = ns.db.screen.profReminder or {}
+        return ns.db.screen.profReminder
+    end })
 local function buildCard()
     local f = CreateFrame("Frame", "FlowProfReminder", UIParent)
     f:SetSize(420, 118)
-    f:SetPoint("TOP", 0, -260)
     f:SetFrameStrata("DIALOG")
     f:EnableMouse(true)
     f.bg = f:CreateTexture(nil, "BACKGROUND"); f.bg:SetAllPoints(); ns.theme:PaintGround(f.bg, 0.95)
@@ -636,6 +641,7 @@ local function buildCard()
         if self.left <= 0 then self:Hide() end
     end)
     f:Hide()
+    ns.notePlaces.Put("profreminder", f)
     return f
 end
 
