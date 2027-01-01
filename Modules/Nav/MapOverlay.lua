@@ -3081,7 +3081,7 @@ local function updateList(rest)
     local fold = ns.areas and ns.areas.FoldOf and ns.areas.FoldOf(plan)
     -- (26.53.5) Things that drop rarely from everything around: one step for all of them, after the route's (RareDrops.lua).
     local rare = ns.rareDrops.OnWay()
-    local wayList = ns.onYourWay.List(plan, ns.rareDrops.OnWay(true))   -- (26.53.37: the groups found here; one elsewhere stays after the steps)
+    local wayList = ns.onYourWay.List(plan, ns.onYourWay.Groups())   -- (26.53.37: the groups found here; one elsewhere stays after the steps)
     local title = string.format("%s: %d steps, about %d yd%s%s%s",
         following and "Party route" or modeTitle or (profsOnly and ("|cff" .. ns.theme.profPointer.hex .. "Professions mode (no quests)|r")) or (ns.xpValue:IsCustom() and ns.theme:ModeText("custom", "Custom route")) or "Your route",
         (fold and #fold.rows or #plan) + #rare, ns.wholeWay.HeadYards(plan) or 0, plan.tailAt and " to the crossing" or "",

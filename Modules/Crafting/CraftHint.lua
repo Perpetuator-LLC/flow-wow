@@ -393,9 +393,9 @@ local function build()
         if not (CA and panel.prof) then return end
         tipUnderGoal(self)
         GameTooltip:AddLine("What Flow aims for in " .. panel.prof, 1, 1, 1)
-        for _, x in ipairs(CA.AIMS) do
-            local on = x.key == CA.Get(panel.prof)
-            GameTooltip:AddLine((on and "> " or "") .. x.text .. ": " .. CA.Tip(panel.prof, x.key), on and 0.6 or 0.8, on and 0.9 or 0.8, on and 1 or 0.8, true)
+        for _, key in ipairs(CA.List(panel.prof) or {}) do
+            local on = key == CA.Get(panel.prof)
+            if key ~= CA.NOT.key then GameTooltip:AddLine((on and "> " or "") .. CA.Text(key, panel.prof) .. ": " .. CA.Tip(panel.prof, key), on and 0.6 or 0.8, on and 0.9 or 0.8, on and 1 or 0.8, true) end
         end
         GameTooltip:Show()
     end)
@@ -664,7 +664,8 @@ local function checkReached()
     for prof, t in pairs(ns.skillPlan and ns.skillPlan.lastTargets or {}) do
         local rank = A.Skill(prof)
         local crafting = GetTime() - lastCraftAt < 60
-        if rank and t.target and rank >= t.target and crafting and announced[prof] ~= t.target then
+        local guide = ns:Get("profGuide", prof)   -- (not one that gathers: you weren't making anything for it)
+        if rank and t.target and rank >= t.target and crafting and guide and guide.kind == "craft" and announced[prof] ~= t.target then
             announced[prof] = t.target
             local nextStop = H.NextStop()
             -- (0.35.720) By what you aim for: with materials in your bags and "Use what I carry", go on.

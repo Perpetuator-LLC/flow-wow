@@ -693,7 +693,13 @@ function SP.Pace(prof, level)
     if ns.profChoice and prof and ns.profChoice.IsFast(prof) and ns.craftAim.Get(prof) == "cap" then return SP.FAST_TARGET end
     local g = prof and ns:Get("profGuide", prof)
     local marks = g and g.pace
-    if not marks then return A.ProfessionTarget(level) end
+    -- (26.53.172) Fishing by its aim: its own marks are "Keep up with the water".
+    local aim = g and g.aims and ns.craftAim.Get(prof)
+    if aim == "cap" then
+        local _, max = A.Skill(prof)
+        return type(max) == "number" and max > 0 and max or SP.FAST_TARGET
+    end
+    if not marks or aim == "pace" then return A.ProfessionTarget(level) end
     if level <= marks[1][1] then return marks[1][2] end
     for i = 2, #marks do
         local a, b = marks[i - 1], marks[i]
@@ -702,6 +708,18 @@ function SP.Pace(prof, level)
         end
     end
     return marks[#marks][2]
+end
+-- What Flow Improvements says of a profession well behind its aim ({ name, rank, unsure }), or nil. (26.53.172: by the number of
+-- the aim you chose, the one the steps go to; on "Not now" nothing.)
+function SP.Behind(p, level)
+    local aims = ns.craftAim.Has(p.name)
+    if p.unsure or aims and ns.profChoice.IsNotNow(p.name) then return nil end
+    local want = SP.Pace(p.name, level)
+    if p.rank + 15 >= want then return nil end
+    if aims and ns.profChoice.GATHER[p.name] and ns.craftAim.Get(p.name) == "cap" and not ns.profFocus.Picked(p.name) then
+        return string.format("%s is %d; your training cap is %d", p.name, p.rank, want)
+    end
+    return string.format("%s is %d; aim for about %d at level %d", p.name, p.rank, want, level)
 end
 function SP:Targets()
     -- Professions switched off (map list, arrow menu): no profession steps at all,
@@ -766,11 +784,13 @@ function SP:Targets()
             -- keeps going there (gathering and buying included).
             local aim = ns.craftAim and ns.craftAim.Get(p.name)
             local _, cap = A.Skill(p.name)
-            if g and g.kind == "craft" and rank and not out[p.name] and aim == "cap" and type(cap) == "number" and cap > rank then
+            -- (26.53.172) Fishing too, once it has an aim past the water where you quest: what stood before it is Goals.lua's own.
+            local climbs = g and (g.kind == "craft" or g.aims and aim ~= g.aims[1])
+            if climbs and rank and not out[p.name] and aim == "cap" and type(cap) == "number" and cap > rank then
                 -- (26.53.98: bought for, it plans on past the cap, the next tier's training too, as "Level it fast" did.)
                 out[p.name] = { target = ns.profChoice.IsFast(p.name) and math.max(cap, want) or cap, optional = true, aim = "cap" }
             end
-            if g and g.kind == "craft" and rank and not out[p.name] then
+            if climbs and rank and not out[p.name] then
                 if rank + 10 < want then
                     out[p.name] = { target = want, optional = true }
                     active[p.name] = want
@@ -1076,6 +1096,7 @@ function SP.PlannedCatch(targets)
     local t = targets and targets.Fishing
     local rank, max = A.Skill("Fishing")
     if not (t and rank) or rank >= t.target then return 0 end
+    if t.optional then return 0 end   -- (26.53.172: only on your way, by its aim: those fish may never come, and Cooking would wait for them)
     -- (26.52.3: professions mode aims at 300: past your cap none come until you've trained.)
     local to = (t.mode and max and max > 0) and math.min(t.target, max) or t.target
     return math.max(0, math.floor((to - rank) * CATCH_PER_POINT))
@@ -1835,7 +1856,7 @@ local function planProfession(prof, t, out, pause)
         -- FishSpots.lua, the nearest water your skill can fish), in place of the spots above.
         local source, place = ns:Get("profSpots", prof), nil
         if source then
-            local okS, res = pcall(source, rank)
+            local okS, res = pcall(source, rank, t.optional == true)
             if okS and type(res) == "table" and res.points then place, points = res, res.points
             elseif not okS then ns:Log("skillplan", prof .. " spots: " .. tostring(res)) end
         end
@@ -1859,7 +1880,8 @@ local function planProfession(prof, t, out, pause)
             for _, d in ipairs(place.details or {}) do placeDetails[#placeDetails + 1] = d end
         end
         add({ key = "skill:" .. prof, kind = "skill", prof = prof, points = points, area = (#points > 1) or nil,
-              anywhere = place and place.anywhere or nil, deps = #deps > 0 and deps or nil, fishZone = place and place.zone or nil,
+              anywhere = place and place.anywhere or nil, along = place and place.passing or nil, inPassing = place and place.passing or nil, canPick = place and place.passing or nil,
+              deps = #deps > 0 and deps or nil, fishZone = place and place.zone or nil,
               text = (what and ("Pick " .. what .. ": ") or "") .. string.format("%s %d -> %d", prof == "Fishing" and "Fish" or prof, rank, t.target)
                   .. (t.zone and string.format(t.ahead and (" (%s in " .. t.ahead .. " needs %d)") or " (%s here needs %d)", t.zone, t.target)
                       or (place and place.where and (", " .. place.where)) or ""),

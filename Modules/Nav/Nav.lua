@@ -1476,6 +1476,7 @@ function N:Collect(gathered, rest)
     -- step of their own, so the route never sends you off to grind them.
     -- They're listed in the arrow panel and step cards, and their mobs are
     -- worth looting when you meet them anyway.
+    ns.onYourWay.Settle(shown)   -- (26.53.172: fishing where you are, for its aim)
     local routed, along = {}, {}
     for _, g in ipairs(shown) do
         if g.along then along[#along + 1] = g else routed[#routed + 1] = g end

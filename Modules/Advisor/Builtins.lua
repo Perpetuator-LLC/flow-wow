@@ -416,8 +416,6 @@ ns:Register("advisor", "professions", {
     check = function()
         local out = {}
         local level = UnitLevel("player")
-        -- Where the levelling guide has a profession at your level (26.51.37: Compat.lua's, not a copy).
-        local target = ns.api.ProfessionTarget(level)
         local primaries = 0
         local skills, collapsed = professionSkills()
         for _, p in ipairs(skills) do
@@ -437,10 +435,10 @@ ns:Register("advisor", "professions", {
                         return SP.TierAdvice(p.name, p.rank, p.max, tier, book, sellers)
                     end)(),
                     improves = { "Professions" }, goalKey = "train:" .. p.name }
-            elseif not p.unsure and p.rank + 15 < (ns.skillPlan and ns.skillPlan.Pace(p.name, level) or target) then
-                out[#out + 1] = { importance = 30,
-                    text = string.format("%s is %d; aim for about %d at level %d", p.name, p.rank, ns.skillPlan and ns.skillPlan.Pace(p.name, level) or target, level),
-                    improves = { "Professions" }, goalKey = "skill:" .. p.name }
+            else
+                local behind = ns.skillPlan.Behind(p, level)
+                if behind then out[#out + 1] = { importance = 30, text = behind,
+                    improves = { "Professions" }, goalKey = "skill:" .. p.name } end
             end
         end
         -- Planned professions (class data) you haven't learned yet.

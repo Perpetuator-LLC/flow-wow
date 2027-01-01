@@ -247,6 +247,49 @@ ns:Register("test", "fish plan: the route with Fishing in focus, with a lure ste
     end)
 end)
 
+-- (26.53.172) A step for its aim alone: on your way, and nothing bought for it.
+ns:Register("test", "fish plan: for its aim alone it's done where you are, when the water there suits you, and asks for no lure", function(t)
+    local SP = ns.skillPlan
+    local lure = { setmetatable({ at = { map = 1434, x = 0.3, y = 0.3 }, who = "Nerrist" }, { __index = BAUBLE }) }
+    local book = { key = "train:Fishing", text = "Buy the book", cost = 1, points = { { cont = 0, wx = 100, wy = 0 } } }
+    local function route()
+        local by = {}
+        with(SP, "Targets", function() return { Fishing = { target = 240, optional = true } } end, function() with(SP, "ToolGoal", function() end, function()
+            with(ns, "ActiveProfessionPlan", function() return { { name = "Fishing" } } end, function()
+                local list = {}
+                ns.nav._gatherFrom("skillplan", ns:Get("navGoal", "skillplan"), list)
+                for _, g in ipairs(list) do by[g.key] = g end
+            end)
+        end) end)
+        return by
+    end
+    -- Stranglethorn's water at 130: nearly all gets away. The best one is elsewhere: optional, so only when it's on the way.
+    plan({ sold = lure, train = book }, function(FP)
+        t:eq(FP.Passing(FP.Now()), nil, "5 of 100 stay on the hook here: not here")
+        local fish = route()["skill:Fishing"]
+        t:ok(fish and fish.optional and not fish.along and fish.fishZone == 1458, "the best place, an optional step")
+        t:ok(fish and not fish.deps, "waiting for nothing: you can gain points up to your cap as you are")
+        has(t, fish and fish.text, "Fish 130 -> 150", "up to the cap; training is a step of its own")
+    end)
+    -- The water where you are suits you: there, though another is better.
+    local near = places(); near[3].need, near[3].clean = 55, 150; near[1].sec = 30
+    plan({ places = near, sold = lure }, function(FP)
+        t:eq(FP.Now().zone, 1458, "the best one to level in is another")
+        local by = route()
+        local fish = by["skill:Fishing"]
+        t:ok(fish and fish.fishZone == 1434 and fish.along and fish.inPassing and fish.canPick, "where you are, on your way")
+        has(t, fish and fish.text, "any water in Stranglethorn Vale", "which it says")
+        t:ok(FP.Spots(130, 150).passing == nil and FP.Spots(130, 150).zone == 1458, "on a trip to fish, the best one still")
+    end)
+    -- Some get away there: a lure on a trip, none for this.
+    local far = places(); table.remove(far, 1)
+    plan({ own = 100, places = far, sold = lure }, function(FP)
+        t:ok(FP.Spots(100, 150).buy and not FP.Spots(100, 150, true).buy, "a lure to buy on a trip to fish, none for its aim alone")
+        t:eq(route()["buy:6529"], nil, "so no step for one")
+    end)
+    t:eq(SP.PlannedCatch({ Fishing = { target = 9999, optional = true } }), 0, "fish that may never come aren't counted on for Cooking")
+end)
+
 ns:Register("test", "fish plan: a click on another place goes there, and again is Flow's own choice", function(t)
     plan({ train = { key = "train:Fishing", text = "Buy the book", points = { { cont = 0, wx = 100, wy = 0 } } } }, function(FP)
         local a = FP.Spots(130, 150)

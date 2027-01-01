@@ -102,8 +102,8 @@ ns:Register("test", "step menu: your other professions are one entry, each with 
     local five = { { name = "Herbalism" }, { name = "Skinning" }, { name = "First Aid" }, { name = "Fishing" }, { name = "Cooking" } }
     with(N, "Goals", function() return {} end, function() with(ns.api, "Professions", function() return five end, function()
         local shown = ns.menu.Fold(SM.Prof({ prof = "Fishing" }))
-        t:eq(shown[1].text .. "," .. shown[2].text .. "," .. shown[3].text, "Fishing,Focus on Fishing,Keep fish for Cooking" .. (ns.api.Skill("Cooking") and "" or " (for later)"),
-            "Fishing's tab, with no step: focusing on it first")
+        t:eq(shown[1].text .. "," .. shown[2].text .. "," .. shown[3].text, "Fishing,Focus on Fishing," .. ns.profChoice.AIM,
+            "Fishing's tab, with no step: focusing on it first, then its aim")
         local others
         for _, s in ipairs(shown) do if s.section and s.text == SM.OTHERS then others = s end end
         t:ok(others ~= nil, "one entry for the others")

@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **Fishing keeps pace with your level:** choose its aim as for your crafts; fishing for it is on your way, never before your quests, and whether the fish are kept for Cooking is a tick of its own (not checked in game yet).
 - **Mobs that somebody has to call up first:** some quest mobs only come once you hand something in, as Mokk for Gorilla Fangs. Flow plans it in order: get the things, hand them in, kill it.
 - **One route over both continents:** a zeppelin, boat or hearthstone is just travel that costs time, and the Flow Router shows the whole way in order. Tick "Finish each zone before leaving it" and it finishes the zone you're in, then goes to the one you can be done with soonest, on either side of the sea (not checked in game yet).
 - **Nameplates that say what you want of a mob:** the level as a plain number, the game's own dragon for an elite, the raid mark, and a small sign to kill, loot, talk to or use it, with your count and Flow's (o) when it's for the step you're on. A big size with the words in the bars, for all or for elites and bosses. Health as an amount, a percent, or both, and casts that grow smoothly. `/flow frames` has every choice, with a sample of each look (not checked in game yet).

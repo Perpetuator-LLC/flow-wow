@@ -41,6 +41,7 @@ FP.GUESS = 1.15            -- a place not fished before counts as this much furt
 FP.DANGER = 0.1            -- each level a zone's lowest is above yours makes it this much worse
 FP.TOO_HIGH = 10           -- ... and this many rule it out, unless you've fished there
 FP.HOUR = 3600
+FP.PASSING = 0.5           -- on your way: the zone you're in will do when this share is landed there
 FP.OWN = 20                -- things you fished somewhere before they say what it's worth
 
 -- Home zones and cities: whose guards are after you there.
@@ -547,7 +548,9 @@ function FP.SpotWords(p)
     if p.known then return "A guess: a fishing trainer stands there, mostly by the water." end
     return "Flow knows no spot there yet: the arrow leads to the middle of the zone. Any water you pass does."
 end
-function FP.Details(a)
+-- p: the place the step is for (nil: the best one, a.lead)
+function FP.Details(a, p)
+    p = p or a.lead
     local out = {}
     for _, r in ipairs(FP.Rows(a)) do
         out[#out + 1] = string.format("%s: %s, %s. %s", FP.HEAD[r.what], r.p.name, FP.Away(r.p), r.words)
@@ -561,23 +564,33 @@ function FP.Details(a)
         for i, b in ipairs(a.c.timed) do names[i] = string.format("%s (+%d)", b.name, b.amount) end
         out[#out + 1] = "Use what you have: " .. table.concat(names, ", ") .. ". Fewer get away."
     end
-    local uses = a.mine and FP.Uses(a.zone, a.mine)
+    local uses = a.mine and FP.Uses(p.zone, a.mine)
     if uses then out[#out + 1] = uses end
-    out[#out + 1] = FP.SpotWords(a.lead)
-    if not a.lead.seen then out[#out + 1] = "What gets away is the first game's rule until you've had 20 fish on the hook there." end
+    out[#out + 1] = FP.SpotWords(p)
+    if not p.seen then out[#out + 1] = "What gets away is the first game's rule until you've had 20 fish on the hook there." end
     return out
 end
--- Where the Fishing step goes: what "profSpots" asks for.
-function FP.Spots(own, max)
+-- (26.53.172) A step for its aim alone ("Keep pace with my level"), not one you're on a trip for: the zone you're in, when its
+-- water suits you. That's on your way, in no order with your quests. -> its place, or nil: none here (the best one, then)
+function FP.Passing(a)
+    for _, e in ipairs(a.level) do
+        if e.p.here then return FP.Landed(e.p, a.c.own + a.c.gear) >= FP.PASSING and e.p or nil end
+    end
+end
+-- Where the Fishing step goes: what "profSpots" asks for. optional: for its aim alone. Then it asks for no lure (one is worth
+-- its price on a trip, not for a cast in passing) and waits for no training.
+function FP.Spots(own, max, optional)
     local a = FP.Now(own, max)
     if not a then return nil end
     if not a.lead then
         return { points = {}, details = {}, blockedBy = "Flow knows no water on this continent your skill can fish" }
     end
-    local p = a.lead
+    local here = optional and FP.Passing(a) or nil
+    local p = here or a.lead
+    local lure = not optional and a.lure or nil
     return { points = { p.anywhere and ns.nav:PlayerPos() or p.pt }, anywhere = p.anywhere, zone = p.zone,
-             where = ((p.known and not p.anywhere) and "" or "any water in ") .. p.name, details = FP.Details(a),
-             buy = a.lure and a.lure.b, buyN = a.lure and a.lure.n, lure = a.lure, train = a.train and a.train.when == "first" and a.train.key or nil }
+             where = ((p.known and not p.anywhere) and "" or "any water in ") .. p.name, details = FP.Details(a, p), passing = here and true or nil,
+             buy = lure and lure.b, buyN = lure and lure.n, lure = lure, train = not optional and a.train and a.train.when == "first" and a.train.key or nil }
 end
 -- One line for the step's tooltip.
 function FP.Line()

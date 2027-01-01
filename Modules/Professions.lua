@@ -151,7 +151,7 @@ local function build()
             if not PC then return end
             ns.Tip(self, "ANCHOR_RIGHT")
             GameTooltip:AddLine(self.prof, 1, 0.82, 0)
-            if not PC.GATHER[self.prof] then GameTooltip:AddLine(PC.AIM .. ": " .. ns.craftAim.Text(ns.craftAim.Get(self.prof)), 1, 0.82, 0) end
+            if ns.craftAim.Has(self.prof) then GameTooltip:AddLine(PC.AIM .. ": " .. ns.craftAim.Text(ns.craftAim.Get(self.prof), self.prof), 1, 0.82, 0) end
             GameTooltip:AddLine(PC.Effect(self.prof), 1, 1, 1, true)
             GameTooltip:AddLine("Click: change it.", 0.6, 0.6, 0.6)
             -- (26.53.11) "We're just not cooking. Like, what's going on there?": what waits for a recipe (BetterRecipe.lua).
@@ -259,8 +259,9 @@ function P:Fill(plan)
     for _, c in ipairs(frame.checks) do
         local have, _, unsure = ns.api.Skill(c.name)
         -- (26.53.95) A gathering profession that has no steps ("Not now", from before) shows so here, where you tick it back.
+        -- (Not one with an aim: its button says "Not now", and unticked here, Save would take it out of your plan.)
         local PC = ns.profChoice
-        c:SetChecked(on[c.name] and not (PC.GATHER[c.name] and PC.IsNotNow(c.name)) or false)
+        c:SetChecked(on[c.name] and not (not ns.craftAim.Has(c.name) and PC.IsNotNow(c.name)) or false)
         -- (A profession you have whose skill the game doesn't report here: "(yours)", not "(0)".)
         c.label:SetText(c.name .. (unsure and " |cff888888(yours)|r" or (have and string.format(" |cff888888(%d)|r", have) or "")))
     end

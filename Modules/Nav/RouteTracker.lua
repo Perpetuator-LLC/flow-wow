@@ -830,7 +830,7 @@ function RT:Refresh()
     local fold = ns.areas and ns.areas.FoldOf and ns.areas.FoldOf(plan)
     -- (26.53.5: and what drops rarely from everything around is one step, not on the plan: RareDrops.lua.)
     local nSteps = (fold and #fold.rows or #plan) + #ns.rareDrops.OnWay()
-    local rareHere = ns.rareDrops.OnWay(true)
+    local rareHere = ns.onYourWay.Groups()
     -- (0.35.916) A group in place of the route: inside a dungeon, its quests and bosses (DungeonTracker.lua).
     local group, groupTitle, _, groupDef = RT.Group(ROWS)
     RT.groupShown, RT.groupStill = group ~= nil, group and groupDef.still or nil

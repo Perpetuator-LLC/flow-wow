@@ -461,6 +461,7 @@ list to walk through.
 
 ## Professions
 
+- **26.53.172** Fishing has an aim as the crafts do: "Keep up with the water", "Keep pace with my level", "Push to the cap" or "Not now", beside the tick for its fish; fishing for it is on your way, never before your quests (not checked in game yet). *Right-click the Fishing tab; Flow Professions, the button beside Fishing; `/flow profchoice fishing pace`*
 - **26.53.158** The bar for a whole batch, under your cast bar, fills evenly from the first to the last, with the count and the time left (not checked in game yet). *Make two or more of something*
 - **26.53.129** What your professions need is bought where it costs least in all, a vendor or the auction house, with the way there counted; one step for each thing, its tooltip says the other way and its price (not checked in game yet). *Just happens, for a craft with "Buy what's missing at the auction house" ticked; point at the step.*
 - **26.53.107** A craft whose materials lie in your bank says the bank first, in every place that names it ("Bank in Booty Bay: take out ..., then cook ..."); one visit for all your crafts, on your route when you pass a bank, with only what you can use and have room for (not checked in game yet). *Just happens; the professions line, the profession tabs, Flow Banker's Withdraw*

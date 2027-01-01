@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Fishing has an aim too** (26.53.172, not checked in game yet): "Keep up with the water" where you quest, as before, "Keep pace with my level", "Push to the cap" or "Not now", beside the tick for its fish.
+  Fishing for it is on your way, never before your quests. Right-click the Fishing tab, or the button beside Fishing in Flow Professions.
 - **Mobs that somebody has to call up first** (26.53.166; checked with Mokk, the others not yet): Mokk only comes when Witch Doctor Unbagwa gets his Gorilla Fangs. Flow plans that in order now: get them, hand them in, kill it.
 - **Tab finishes every word of a `/flow` command** (26.53.163, not checked in game yet): type `/flow plates`, a space and Tab, and Flow lists what can follow. Nameplates and unit frames have `config` there, the window to choose sizes and looks.
 - **One route over both continents** (26.53.154, not checked in game yet): a zeppelin, boat or hearthstone is travel that costs time, and nothing more. The Flow Router shows the whole way in order.
@@ -1256,7 +1258,8 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   price, for keeping pace or for the cap; off, only what you gather or loot. Without the profession that gathers for it, a
   line says that those two buy its materials. A gathering profession has a tick for each craft that uses what it brings: **Keep herbs for Alchemy**, Keep ore for
   Engineering; the rest is sold, also for a craft you don't have yet ("for later": what its first points take). Fish can
-  be sold while Cooking goes on with meat. **Focus on Fishing** makes your route that profession alone until you click it
+  be sold while Cooking goes on with meat. Fishing has an aim too (26.53.172): **Keep up with the water** where you quest, **Keep pace with my
+  level**, **Push to the cap** or **Not now**; fishing for it is on your way, never before your quests. **Focus on Fishing** makes your route that profession alone until you click it
   again. A line says what a tick does ("Alchemy: not now: 38 materials will be sold, worth about 4g").
   `/flow profchoice alchemy carry | pace | cap | off | buy | nobuy`. With buying on, pointing at its button with Ctrl held (or `/flow profchoice alchemy plan`)
   shows the plan from your skill, in order: the recipes to learn and where, what to buy and where it's cheaper, what to

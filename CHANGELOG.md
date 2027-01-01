@@ -1,5 +1,14 @@
 # Changelog
 
+## 26.53.172
+
+Not checked in game yet:
+
+- **Fishing has an aim, as your crafts have.** "Keep up with the water" is what Flow did until now: enough for the water where you quest. Beside it are "Keep pace with my level", "Push to the cap" and "Not now: no steps for it". Right-click the Fishing tab in the Flow Router, or use the button beside Fishing in Flow Professions.
+- With "Keep pace with my level" Fishing gets a step once it's more than 10 behind, by the same rule as your crafts. In a zone whose water suits you it stands under "On your way", and never goes before your quests. Elsewhere it's a step only when the water is close to your way. No lure is asked for.
+- "Keep fish for Cooking" stays a tick of its own: whether the fish are kept or sold doesn't change with the aim.
+- Flow Improvements names the number of the aim you chose.
+
 ## 26.53.171
 
 Not checked in game yet:

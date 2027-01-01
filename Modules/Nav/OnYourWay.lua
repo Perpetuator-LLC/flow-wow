@@ -9,6 +9,8 @@
 --   OW.List      the steps done in passing: the route's spread-out ones (Spread.lua, s.along) and the things nearly
 --                everything here drops (RareDrops.lua's groups). The arrow leads to none of them. Where they stand in the
 --                plan isn't changed: this is only where they're listed.
+--   OW.Groups    what's on your way and has no place in the plan: those groups, and a step done in passing (goal.inPassing:
+--                fishing where you are, for its aim: FishPlan.lua, FP.Passing).
 --   OW.Row       one's words. The heading says it's on the way, so the row doesn't.
 --   OW.Thickest  where most of its mobs stand, in words (its tooltip, everywhere: a stepNote).
 --   OW.StopFor   what the world map shows for a step that isn't in the route's order: its spots, and one to begin with.
@@ -67,10 +69,24 @@ function OW.Cut(n, open, most)
     return math.max(0, math.min(OW.FEW, most - 1)), "more"
 end
 
+-- (26.53.172) A step done in passing: on your way while anything that isn't optional is left; then, or once you put it first
+-- yourself, a step like any other. chosen(key): you did (nil: asked of your picks)
+function OW.Settle(steps, chosen)
+    local busy = false
+    for _, g in ipairs(steps) do busy = busy or not (g.along or g.optional) end
+    chosen = chosen or function(key) return ns.picks.Is(key) or ns.picks.At(key) ~= nil end
+    for _, g in ipairs(steps) do if g.inPassing then g.along = busy and not chosen(g.key) or nil end end
+end
+function OW.Groups()
+    local out = ns.rareDrops.OnWay(true)
+    for _, g in ipairs(ns.nav.alongGoals or NONE) do if g.inPassing then out[#out + 1] = g end end
+    return out
+end
 function OW.Row(goal) return ns.nav:FormatStop(0, goal, nil, nil, true) end
 -- The same without colours or pictures, for a tooltip's list.
 function OW.Plain(goal)
     if goal.rare then return (ns.rareDrops.What(goal)) end
+    if goal.inPassing then return goal.text end
     return (ns.spread.What(goal))
 end
 -- The row that opens the rest, or closes them again: words, tooltip lines. goals: those it stands for.
@@ -94,6 +110,7 @@ local gathered = {}   -- [group's key .. zone] = { n (places of its steps), poin
 -- The step with its places. A group of rare things (RareDrops.lua) has none of its own: those of the steps in it, in the
 -- zone of this map, thinned out (nearly everything drops them). -> the step, or one that reads like it with points and area
 function OW.Placed(goal, map)
+    if goal.inPassing and goal.anywhere then return setmetatable({ points = {} }, { __index = goal }) end   -- (any water here: no place to show)
     if not goal.parts or (goal.points and goal.points[1]) then return goal end
     local N = ns.nav
     local zone = map and N.ZoneOf(map) or nil
