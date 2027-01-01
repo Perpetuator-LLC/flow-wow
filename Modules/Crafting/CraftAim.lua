@@ -180,7 +180,7 @@ end
 
 -- Pure: the goal box past (or short of) your level's skill.
 --   v: { prof, rank, cap, pace, aim, best = { recipe, count, chance, diff, reagents } or nil,
---        perPoint (copper a point, nil: unpriced), elsewhere = { [itemID] = recipe }, nameOf(itemID) }
+--        perPoint (copper a point, nil: unpriced), elsewhere = { [itemID] = recipe }, nameOf(itemID), next = the next tier's words }
 -- -> { title, sub, recipe, count, lines } (recipe nil: nothing to make)
 local DIFF = { optimal = "orange", medium = "yellow", easy = "green" }
 function CA.Past(v)
@@ -191,7 +191,9 @@ function CA.Past(v)
     elseif ahead == 0 then out.title = string.format("%s %d: right for your level", prof, rank)
     else out.title = string.format("%s %d: your level's skill is %d", prof, rank, pace) end
     if cap and rank >= cap then
-        out.sub = string.format("At your training cap (%d): train for more before it can climb.", cap)
+        -- (26.53.185: what to train next, and where: CraftCap.lua)
+        out.sub = string.format("At your training cap (%d): more gives no points. ", cap)
+            .. (v.next and string.format("Next: %s.", v.next) or "Train for more before it can climb.")
         return out
     end
     local b = v.best
@@ -243,12 +245,15 @@ function CA.View(prof, known, nameOf)
     end
     local elsewhere = best and CA.WantedElsewhere(best.reagents, SP.lastStops, best.recipe) or {}
     return CA.Past({ prof = prof, rank = rank, cap = (type(cap) == "number" and cap > 0) and cap or nil, pace = pace,
+        next = type(cap) == "number" and cap > 0 and rank >= cap and ns.craftCap.Next(prof) or nil,
         aim = CA.Get(prof), best = best, perPoint = perPoint, elsewhere = elsewhere, nameOf = nameOf })
 end
 
 -- When the skill reaches its target while you craft: the words, by aim. carryMore: what the bags still
--- make for points (0: nothing).
-function CA.ReachedWords(prof, rank, aim, carryMore)
+-- make for points (0: nothing); act: what happens to the run you made it with (CraftCap.lua CC.Act).
+function CA.ReachedWords(prof, rank, aim, carryMore, act)
+    if act == "stop" then return string.format("Flow: %s is %d. That's enough for now: Flow stops the crafting.", prof, rank) end
+    if act == "more" then return string.format("Flow: %s is %d. That's enough for now, but the rest is wanted, so it goes on.", prof, rank) end
     if aim == "carry" and (carryMore or 0) > 0 then
         return string.format("Flow: %s is %d, right for your level. Your bags make %d more for skill: carry on, or stop (the box under the window says what it gives).",
             prof, rank, carryMore)

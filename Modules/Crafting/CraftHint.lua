@@ -21,8 +21,6 @@ local panel   -- under the window: what you can do (make now, cheapest, upgrades
 local goal    -- right of the window: the plan's goal (make N x, its materials, Make)
 H.upgradesOpen = false   -- the upgrades fold-out is open
 local made = {}        -- recipe -> crafted since Flow suggested the count
-local announced = {}   -- prof -> target already announced as reached
-local lastCraftAt = 0  -- you crafted a planned recipe this recently (GetTime)
 
 -- Which profession window is open (name), and its frame.
 local function openProfession()
@@ -247,9 +245,16 @@ function H.NextStop(exceptKey)
     end
 end
 
--- Crafts n of a recipe by name, through the game's own call.
-function H.Craft(recipe, n)
+-- Crafts n of a recipe by name, through the game's own call. info: what the run is for (CraftCap.lua CC.Begin), so that it
+-- stops at your training cap.
+function H.Craft(recipe, n, info)
     if InCombatLockdown() then return false end
+    if info then ns.fallBack.Try("craft cap", ns.craftCap.Begin, recipe, n, info) end   -- (an error there never keeps the craft from you)
+    local found = H.Send(recipe, n)
+    if info then ns.fallBack.Try("craft cap", ns.craftCap.Sent, found) end
+    return found
+end
+function H.Send(recipe, n)
     ns.craftForm.Sent(recipe)
     -- The new-style window still has the old calls, but they make nothing
     -- there: only use them for the old-style window.
@@ -271,6 +276,16 @@ end
 
 local function remaining(g)
     return math.max(0, (g.makeCount or 0) - (made[g.recipe] or 0))
+end
+-- The most one press makes of a step for skill: none past its limit (CraftCap.lua). -> how many, and the words when that's fewer
+function H.Most(g, n, prof)
+    local CC = ns.craftCap
+    if not CC.Purpose({ goal = g }) then return n end
+    local rank, cap, unsure = A.Skill(prof)
+    if not rank or unsure then return n end
+    local limit = CC.Limit(cap, g.target, ns.craftAim.Get(prof))
+    local most = CC.Fit(n, rank, limit, CC.CanStop())
+    return most, most > 0 and most < n and string.format("%d at a time, so none is made past %d.", most, limit) or nil
 end
 -- (26.53.107) "make 3 x Goblin Deviled Clams", its button dead, the clams in the bank: what comes first is said instead.
 -- Pure but for the names. holds: H.MaterialLines' third answer. town: the bank's
@@ -370,7 +385,7 @@ local function build()
             ns:Print("You don't have the materials in your bags to make " .. g.recipe .. " yet.")
         elseif ns.craftForm.Stops(self, g.recipe, panel.prof) then
             return   -- (26.53.90: in a form that forbids it; Flow said what to do)
-        elseif not H.Craft(g.recipe, n) then
+        elseif not H.Craft(g.recipe, n, { by = "Make", goal = g, prof = panel.prof }) then
             ns:Print("Couldn't find " .. g.recipe .. " in this profession window.")
         end
     end)
@@ -403,9 +418,20 @@ local function build()
     panel.aimBtn:Hide()
     panel:EnableMouse(true)
     goal:EnableMouse(true)
-    goal:SetScript("OnEnter", function(self) if panel.goal then tooltip(self, panel.goal) end end)
+    -- (26.53.185) With nothing to make, the button says why it's off.
+    local function tip(self)
+        if panel.goal then tooltip(self, panel.goal)
+        elseif panel.off then
+            tipUnderGoal(self)
+            GameTooltip:AddLine(panel.text:GetText() or "", 1, 1, 1, true)
+            GameTooltip:AddLine(panel.off, 0.8, 0.8, 0.8, true)
+            GameTooltip:Show()
+        end
+    end
+    if panel.btn.SetMotionScriptsWhileDisabled then panel.btn:SetMotionScriptsWhileDisabled(true) end
+    goal:SetScript("OnEnter", tip)
     goal:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    panel.btn:SetScript("OnEnter", function() if panel.goal then tooltip(panel.btn, panel.goal) end end)
+    panel.btn:SetScript("OnEnter", tip)
     panel.btn:SetScript("OnLeave", function() GameTooltip:Hide() end)
     -- (26.53.90) In a form that forbids crafting, the click takes you out of it first (CraftForm.lua).
     ns.craftForm.Cover(panel.btn, function()
@@ -565,8 +591,12 @@ function H:Refresh()
         and ns.skillPlan.lastWaiting[prof] and ns.skillPlan.lastWaiting[prof][1] or nil
     local SPm = ns.skillPlan
     local known = prof and ns.recipes and ns.recipes:Known(prof) or nil
-    local cheap = (known and SPm and SPm.CheapSkillUps) and H.CheapRows(SPm.CheapSkillUps(known), 3) or {}
-    local nowRows = (known and SPm and SPm.MakeNowSkillUps) and H.MakeNowRows(SPm.MakeNowSkillUps(known, nil, ns.betterRecipe.Skipper(prof)), 3) or {}
+    -- (26.53.185: both lists are for points: none of it at your training cap, and no more than it takes to get there.)
+    local rankNow, capNow, unsure = A.Skill(prof or "")
+    if unsure then rankNow = nil end
+    local function forSkill(rows) return ns.craftCap.ForSkill(rows, rankNow, capNow) end
+    local cheap = (known and SPm and SPm.CheapSkillUps) and H.CheapRows(forSkill(SPm.CheapSkillUps(known)), 3) or {}
+    local nowRows = (known and SPm and SPm.MakeNowSkillUps) and H.MakeNowRows(forSkill(SPm.MakeNowSkillUps(known, nil, ns.betterRecipe.Skipper(prof))), 3) or {}
     -- (0.35.720) Past your level's skill (no plan step left, or its target reached): the box stays and
     -- says what more crafting gives, by the aim you picked (CraftAim.lua).
     local rank0 = prof and A.Skill(prof)
@@ -581,7 +611,7 @@ function H:Refresh()
     if not panel then build() end
     panel.goal = g
     panel.prof = prof
-    panel.makeNow = 0
+    panel.makeNow, panel.off = 0, nil
     panel:ClearAllPoints()
     panel:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 0, -2)
     goal:ClearAllPoints()
@@ -601,11 +631,14 @@ function H:Refresh()
         panel.text:SetText(past.title)
         panel.sub:SetText(past.sub or "")
         matLines = past.lines or {}
-        local n = past.count or 0
+        local n, few = past.count or 0, nil
+        if past.recipe then n, few = H.Most({ past = true }, n, prof) end
+        if few then panel.sub:SetText((past.sub or "") .. " " .. few) end
         panel.goal = past.recipe and { recipe = past.recipe, makeCount = n + (made[past.recipe] or 0), details = past.lines, past = true } or nil
         panel.makeNow = n
         panel.btn:SetText("Make " .. n)
         panel.btn:SetEnabled(n > 0)
+        panel.off = past.off or past.sub
     elseif not g then
         panel.text:SetText("Flow: nothing to make here for your skill right now.")
         local nextStop = H.NextStop()
@@ -622,6 +655,11 @@ function H:Refresh()
         local now, holds
         matLines, now, holds = H.MaterialLines(g, left)
         local why = H.NowWords(now, left, holds, soldByVendor)
+        if now > 0 then
+            local few
+            now, few = H.Most(g, now, prof)
+            why = few or why
+        end
         panel.makeNow = now
         panel.text:SetText(string.format("Flow: make %s%d|r x %s", GOLD, left, g.recipe))
         panel.sub:SetText((g.extra == "upgrade" and "An upgrade for you, not needed for the skill (hover for more).")
@@ -634,6 +672,12 @@ function H:Refresh()
         end
         panel.btn:SetText("Make " .. now)
         panel.btn:SetEnabled(now > 0)
+    end
+    -- (26.53.185) The next tier can be learned already: said before the materials go into points that stop at the cap.
+    local doing = waiting or past and past.recipe and { past = true } or not past and g or nil
+    if doing and (doing == waiting or ns.craftCap.Purpose({ goal = doing })) then
+        local soon = ns.craftCap.SoonWords(prof, doing.target)
+        if soon then table.insert(matLines, 1, GOLD .. soon .. "|r") end
     end
     -- (26.53.90) What to do after a click that took you out of a form, or couldn't.
     local said = panel.goal and ns.craftForm.Said(panel.goal.recipe)
@@ -659,45 +703,19 @@ function H:Refresh()
     ns.craftForm.Look(panel.btn)
 end
 
--- The skill reached its target while you craft: say step, and where next.
-local function checkReached()
-    for prof, t in pairs(ns.skillPlan and ns.skillPlan.lastTargets or {}) do
-        local rank = A.Skill(prof)
-        local crafting = GetTime() - lastCraftAt < 60
-        local guide = ns:Get("profGuide", prof)   -- (not one that gathers: you weren't making anything for it)
-        if rank and t.target and rank >= t.target and crafting and guide and guide.kind == "craft" and announced[prof] ~= t.target then
-            announced[prof] = t.target
-            local nextStop = H.NextStop()
-            -- (0.35.720) By what you aim for: with materials in your bags and "Use what I carry", go on.
-            local CA = ns.craftAim
-            local more = 0
-            if CA then
-                local known = ns.recipes and ns.recipes:Known(prof)
-                local okV, v = pcall(CA.View, prof, known, itemName)
-                more = okV and type(v) == "table" and v.count or 0
-            end
-            local msg = CA and CA.ReachedWords(prof, rank, CA.Get(prof), more)
-                or string.format("Flow: %s is %d. That's enough for now, stop crafting.", prof, rank)
-            ns:Print(msg .. (nextStop and ("  Next: " .. nextStop) or ""))
-            if UIErrorsFrame then UIErrorsFrame:AddMessage(msg, 0.25, 1, 0.25) end
-            if SOUNDKIT and SOUNDKIT.UI_QUEST_ROLLING_FORWARD_01 then pcall(PlaySound, SOUNDKIT.UI_QUEST_ROLLING_FORWARD_01) end
-        end
-    end
-end
-
+-- (The skill reached its target or its cap while you craft: CraftCap.lua says stop, and what's next.)
 ns:On("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, spellID)
     if unit ~= "player" then return end
     local name = A.SpellInfo(A.Safe(spellID) or 0)
     if not name then return end
     for _, g in ipairs(ns.skillPlan and ns.skillPlan.lastStops or {}) do
-        if g.recipe == name then made[name] = (made[name] or 0) + 1; lastCraftAt = GetTime() end
+        if g.recipe == name then made[name] = (made[name] or 0) + 1; ns.craftCap.Crafting() end
     end
     if anyShown() then H:Refresh() end
 end)
 
 
-ns:On("SKILL_LINES_CHANGED", function() checkReached(); if anyShown() then H:Refresh() end end)
-ns:On("CHAT_MSG_SKILL", function() ns.perf.Later(0.2, checkReached) end)
+ns:On("SKILL_LINES_CHANGED", function() if anyShown() then H:Refresh() end end)
 for _, ev in ipairs({ "TRADE_SKILL_SHOW", "TRADE_SKILL_LIST_UPDATE", "TRADE_SKILL_UPDATE" }) do
     ns:On(ev, function() ns.perf.Later(0.4, function() pcall(H.Refresh, H) end) end)
 end

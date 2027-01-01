@@ -342,6 +342,7 @@ ns:Register("advisor", "craftNow", {
             if known then
                 local list = SP.MakeNowSkillUps(known, function(id) return (A.Count(id) or 0) + (SP.BankCount(id) or 0) end,
                     ns.betterRecipe.Skipper(p.name))
+                if not p.unsure then list = ns.craftCap.ForSkill(list, p.rank, p.max) end   -- (26.53.185: none past your training cap)
                 local top = list[1]
                 if top and (top.points or 0) >= K.CRAFT_MIN then
                     local bank = false

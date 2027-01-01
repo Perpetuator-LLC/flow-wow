@@ -304,7 +304,10 @@ function D:Snapshot(reason, spread)
         end },
         { "profession choices", function() if ns.profChoice and ns.profChoice.DiagLines then for _, l in ipairs(ns.profChoice.DiagLines()) do print(l) end end end },   -- (0.35.1040: ProfChoice.lua)
         { "held materials", function() if ns.heldMats then for _, l in ipairs(ns.heldMats.Lines()) do print(l) end end end },   -- (0.35.952: HeldMats.lua)
-        { "skills", function() if c.skills then c.skills("") end end },
+        { "skills", function()   -- (26.53.185: and each run Flow started, CraftCap.lua)
+            if c.skills then c.skills("") end
+            for _, l in ipairs(ns.craftCap.Lines()) do print(l) end
+        end },
         { "recipes read", function() if ns.recipes and ns.recipes.Lines then for _, l in ipairs(ns.recipes.Lines(nil, time())) do print(l) end end end },   -- (0.35.922: Recipes.lua)
         { "talents", function() c.talents("dump") end },
         { "spell reagents", function() if ns.spellReagents then for _, l in ipairs(ns.spellReagents.Lines()) do print(l) end end end },   -- (26.52.79: SpellReagents.lua: what each spell's tooltip says it takes)

@@ -2796,6 +2796,11 @@ can't be opened by an add-on then (`Settings.OpenToCategory` runs the protected 
 - **What the key asks of your bags all the time is kept until they move** (26.53.89): `CR.ForKey()` (`Crates.lua`; worked out over frames, never in a fight or a dungeon, the last list standing meanwhile) and `BR.OpensNow()` (`BagRoom.lua`).
 - **What a recipe is short of** is `SP.Stock` (bags, bank, bars from ore), also for Flow Batch's "Almost"
   (`Modules/Crafting/Shortfall.lua`, `S.Short`) and the "Used in" tooltip lines (`S.TipLines`, off).
+- **Crafting stops at the training cap** (26.53.185) is `Modules/Crafting/CraftCap.lua` (`ns.craftCap`). `H.Craft(recipe, n, info)` with what the run is for (`{ by, prof, goal, asked }`) starts one (`CC.Begin`);
+  `CC.Purpose` says whether it's for skill, `CC.Wanted` how many a quest or another step wants of it, `CC.Act` what happens at the limit (`CC.Limit`: the cap, or the plan's target): stop, ask, go on, only say. The stop is
+  `C_TradeSkillUI.StopRecipeRepeat` (in the client, not in Blizzard's documentation), asked once and judged by what follows: `crafting.stop` keeps "works", "no", "blocked" or "error" for this build of the game, and while it can't be counted on
+  (`CC.CanStop`) a press makes no more than the points left (`CC.Fit`). A craft the game is told of by anything but Flow's button ends Flow's run (`CC.Started`, from CraftBar.lua's hooks). `CC.Next(prof)` is the next tier in words
+  (by `SP.Tier` and `SP.TierGoal`), `CC.SoonWords` the line before you craft. The last ten runs of a character are in `crafting.runs`, in the diagnostics under "skills".
 - **Making things in a form** (26.53.90) is `Modules/Crafting/CraftForm.lua` (`ns.craftForm`). `CancelShapeshiftForm()` is protected, so while the mouse is on a covered Make button (`F.Cover(button, job, draw)`) and `F.Plan` says "leave", a secure
   button lies over it: its press casts the form's own spell, which leaves the form, and its release runs the button's own click. If the form is still on at the release nothing is sent; the box says to press again (`F.Said`), since a craft
   needs a click. It's never a child of a panel or anchored to one, and hides as a fight starts. A click that could still be refused asks `F.Stops` first; the Flow key's step is `F.KeyStep`. Which recipes: `F.Refuses`, from what `FormSpells.lua`

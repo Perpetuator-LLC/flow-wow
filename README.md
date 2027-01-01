@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Crafting stops at your training cap** (26.53.185, not checked in game yet): when your skill can't rise any more, Flow stops the run you started with its Make button, so no materials are wasted,
+  and says what to train next and where. What a quest or an upgrade wants goes on.
 - **Your specs, in your order** (26.53.181, not checked in game yet): only the specs ticked in "Keep set for" under your bags have an icon on gear. Drag the ticks: the first one's upgrade is picked first, and a quest's reward or a loot roll says which spec it's best for and why.
 - **The green arrow says which spec it's for** (26.53.180, not checked in game yet): with several ticked, the spec's small icon stands beside it. On quest rewards, loot rolls, what you can make and Flow Improvements.
 - **Balance and Elemental are specs of their own** (26.53.179, not checked in game yet): a druid's and a shaman's second kind of damage has its own gear scores, icon, set and "Keep set for" tick. Until you play or tick it, nothing of it shows.
@@ -1408,6 +1410,8 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
 - **Missed quests**: quests you skipped in zones you've quested in (`/flow missed`).
 
 ### Professions
+- **Crafting for skill stops at your training cap** (26.53.185): the run you started with Flow's Make button or Flow Batch ends when the skill can't rise any more, and Flow names the next tier and who
+  teaches it. Before you craft it says if that tier can be learned already; at the cap the button is off, with the reason. Dishes for a quest, a writ or an upgrade go on, and so does anything you start yourself.
 - **What this zone has for each gathering profession** (26.52.108, tabs since 26.52.125, not checked in game yet): one row of tabs at the top of the Flow Router,
   your profession step first, then Herbalism, Mining, Skinning and Fishing. Rest the mouse on one and a drawer opens over the steps: herbs and ore, the beasts
   you've skinned with their levels and leather, the beasts you've met and not tried, the zone's fish. Pointing at one lights its places on the map.

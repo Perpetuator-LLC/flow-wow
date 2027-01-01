@@ -56,6 +56,28 @@ function B.Rows(known, bagsOf)
     return out
 end
 
+-- (26.53.185) A recipe your plan makes for skill: "all you can" is as many as it takes to your training cap, or what
+-- something else wants of it if that's more (row.most). A number you type is made, whatever it gives.
+-- steps: H.CraftStops; wanted(recipe) -> how many something else wants.
+function B.ForSkill(rows, steps, rank, cap, canStop, wanted)
+    local plan = {}
+    for _, g in ipairs(steps or {}) do if ns.craftCap.Purpose({ goal = g }) then plan[g.recipe] = g end end
+    for _, row in ipairs(rows) do
+        row.goal = plan[row.recipe]
+        if row.goal and rank and cap and cap > rank then
+            local n = ns.craftAim.ToCap(row.count, ns.skillPlan.CHANCE[row.diff] or 1, rank, cap)
+            n = math.min(row.count, math.max(ns.craftCap.Fit(n, rank, cap, canStop), wanted and wanted(row.recipe) or 0))
+            if n < row.count then row.most, row.cap = n, cap end
+        end
+    end
+    return rows
+end
+-- The line over the list at your training cap, when what's ticked would give points below it.
+function B.CapWords(prof, rank, cap, queue)
+    if not (rank and cap and cap > 0 and rank >= cap and queue[1]) then return nil end
+    return string.format("%s is at its training cap (%d): no points from these.", prof, cap)
+end
+
 -- What the ticks make, in the list's order: { { recipe, n } }. A count over
 -- what your bags make is cut to that; "all" (or no number) is all of it.
 function B.Queue(rows, picks)
@@ -63,8 +85,9 @@ function B.Queue(rows, picks)
     for _, row in ipairs(rows or {}) do
         local want = picks and picks[row.recipe]
         if want then
-            local n = (want == "all" or not tonumber(want)) and row.count or math.min(row.count, math.floor(tonumber(want)))
-            if n > 0 then out[#out + 1] = { recipe = row.recipe, n = n } end
+            local asked = want ~= "all" and tonumber(want) and math.floor(tonumber(want)) or nil
+            local n = asked and math.min(row.count, asked) or row.most or row.count
+            if n > 0 then out[#out + 1] = { recipe = row.recipe, n = n, asked = asked, goal = row.goal } end
         end
     end
     return out
@@ -113,7 +136,9 @@ function B.CurrentRows()
     local R = ns.recipes
     if R and R.OpenIsMine and R.OpenIsMine(prof) == false then return {}, prof, win end
     local known = R and R:Known(prof)
-    return B.Rows(known), prof, win
+    local rank, cap, unsure = A.Skill(prof)
+    return B.ForSkill(B.Rows(known), ns.craftHint.CraftStops(prof), not unsure and rank or nil, cap, ns.craftCap.CanStop(),
+        function(recipe) return (ns.craftCap.WantedNow(recipe, prof)) end), prof, win
 end
 
 -- One press of Make: starts the next ticked recipe and unticks it, so the
@@ -128,7 +153,7 @@ function B.MakeNext(rows, craft, prof)
     if not q then return false end
     -- (26.53.90) In a form that forbids it: said, not sent, and it stays ticked (CraftForm.lua).
     if frame and ns.craftForm.Stops(frame.make, q.recipe, prof) then return false end
-    if not (craft and craft(q.recipe, q.n)) then
+    if not (craft and craft(q.recipe, q.n, prof and { by = "Flow Batch", prof = prof, goal = q.goal, asked = q.asked })) then
         ns:Print("Flow Batch: couldn't start " .. q.recipe .. " in this profession window.")
         return false
     end
@@ -194,7 +219,8 @@ local function rowFor(i)
             local name = (H and H._itemName and H._itemName(id)) or ns.itemName.Say(id, true)
             GameTooltip:AddLine(string.format("%d x %s (you have %d)", self.row.reagents[id], name, A.Count(id) or 0), 0.8, 0.8, 0.8)
         end
-        GameTooltip:AddLine("Leave the count empty for all you can make.", 0.6, 0.9, 1, true)
+        GameTooltip:AddLine(self.row.most and string.format("Leave the count empty for %d: as many as your plan needs to get to %d, your training cap.", self.row.most, self.row.cap)
+            or "Leave the count empty for all you can make.", 0.6, 0.9, 1, true)
         local hint = ns.priceChart.ClickHint(self)
         if hint then GameTooltip:AddLine(hint, 0.6, 0.9, 1, true) end
         GameTooltip:Show()
@@ -307,7 +333,8 @@ function B:Refresh()
     frame.make:ClearAllPoints(); frame.make:SetPoint("TOPLEFT", frame, "TOPLEFT", 8, -y)
     frame.make:SetText(B.ButtonText(queue, busy))
     frame.make:SetEnabled(#queue > 0 and not busy and not InCombatLockdown())
-    frame.hint:SetText(queue[1] and ns.craftForm.Said(queue[1].recipe) or B.HINT)
+    local rank, cap, unsure = A.Skill(prof)
+    frame.hint:SetText(queue[1] and ns.craftForm.Said(queue[1].recipe) or not unsure and B.CapWords(prof, rank, cap, queue) or B.HINT)
     ns.craftForm.Look(frame.make)
     y = y + 32
     -- What you're close to making, and what's missing (Shortfall.lua).

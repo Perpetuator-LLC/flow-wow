@@ -203,12 +203,14 @@ if DoTradeSkill and hooksecurefunc then
     hooksecurefunc("DoTradeSkill", function(index, n)
         local name = GetTradeSkillInfo and GetTradeSkillInfo(index)
         local icon = GetTradeSkillIcon and GetTradeSkillIcon(index)
+        ns.craftCap.Started()
         CB.Start(name, n, icon)
     end)
 end
 if C_TradeSkillUI and C_TradeSkillUI.CraftRecipe and hooksecurefunc then
     hooksecurefunc(C_TradeSkillUI, "CraftRecipe", function(recipeID, n)
         local info = C_TradeSkillUI.GetRecipeInfo and C_TradeSkillUI.GetRecipeInfo(recipeID)
+        ns.craftCap.Started()   -- (26.53.185: one of your own ends the run Flow started)
         CB.Start(info and info.name, n, info and info.icon)
     end)
 end

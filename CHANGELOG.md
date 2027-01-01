@@ -1,5 +1,15 @@
 # Changelog
 
+## 26.53.185
+
+Not checked in game yet:
+
+- **Crafting for skill stops at your training cap.** You pressed Make for 44 dishes, Cooking reached 225 before the last of them, and the rest gave no points. Now Flow watches the skill, in every profession that crafts: when a run from its Make button or Flow Batch reaches the cap (or what the plan is for, if that's lower), Flow stops it. If the game doesn't let it, Flow says so, asks you to take a step, and from then on never starts more than the points you have left.
+- **It says what to train next, and where:** "Cooking is 225, its training cap. Flow stops the crafting. Next: Artisan Cooking, a quest from ...", once, in chat and on the screen. A trainer comes with the price, a book with who sells it.
+- **Before you craft:** if the next tier can be learned already, the box under the profession window says so above the materials. At the cap its Make button is off, and it says why.
+- What's wanted for something else goes on: an upgrade, a quest's or a writ's dishes, food for Well Fed, a number you typed in Flow Batch. Crafting you start with the game's own button is never stopped.
+- In Flow Batch an empty count makes what your plan needs to get to the cap, not all your bags hold; at the cap a line says there are no points in it. Flow Improvements no longer promises points past the cap.
+
 ## 26.53.184
 
 Not checked in game yet:

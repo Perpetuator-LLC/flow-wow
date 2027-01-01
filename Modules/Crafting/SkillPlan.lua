@@ -489,14 +489,15 @@ function SP.MakeNowSkillUps(known, bagsOf, skip)
             end
         end
     end
-    table.sort(out, function(a, b)
-        local pa, pb = math.floor(a.points + 1e-9), math.floor(b.points + 1e-9)
-        if pa ~= pb then return pa > pb end
-        if a.chance ~= b.chance then return a.chance > b.chance end
-        if a.points ~= b.points then return a.points > b.points end
-        return a.recipe < b.recipe
-    end)
+    table.sort(out, SP.PointsFirst)
     return out
+end
+function SP.PointsFirst(a, b)
+    local pa, pb = math.floor(a.points + 1e-9), math.floor(b.points + 1e-9)
+    if pa ~= pb then return pa > pb end
+    if a.chance ~= b.chance then return a.chance > b.chance end
+    if a.points ~= b.points then return a.points > b.points end
+    return a.recipe < b.recipe
 end
 
 local function matUnits(step)
