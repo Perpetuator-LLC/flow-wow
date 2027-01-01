@@ -24,7 +24,8 @@ X.LINES = 3                                 -- how many stand under each other b
 -- { how many, a finisher is ready }; target: this one is your target; hp: its health, of how much. level, class, mark, todo, now: what it is
 -- and what you want of it (level X.MINE, normal, nothing); unit: whose picture stands in for your target's; always: it casts whether the
 -- others do or not; notch: where a finishing blow starts; own: what it always has, whatever you chose; who: a friend (PlateSlim.lua, S.Who).
--- by: beside that sample, to its right; left: so much further left (it has only its dragon there).
+-- feels: its reaction to you (nil: hostile); other: a player of the other side; pvp: flagged.
+-- by: beside that sample, the nth to its right; left: so much further left.
 -- The first column's, top to bottom, then the second's.
 X.ROWS = {
     { mode = "hold", back = 0.80, vals = { 20, 12 }, hp = { 2010, 2010 }, mark = 8, todo = { kind = "kill", label = "3/10" }, now = "route", says = "Yours, well ahead. With a raid mark, the (o) and a quest's count." },
@@ -35,12 +36,13 @@ X.ROWS = {
       own = { picture = function() return X.Pictured() end }, says = "Your target, an elite, safe to hit. (o): it's for your step. Green points: a finisher is ready. Thin line: a finishing blow works from there." },
     { mode = "pull", back = 0.55, vals = { 94 }, level = 42, class = "elite", hp = { 4100, 6100 }, says = "About to turn on you: stop." },
     { mode = "onyou", back = 0.55, vals = { 60 }, hp = { 95, 1880 }, says = "It's on you. Blue fills the red: the tank has it back." },
-    { who = "friend", name = "Sample friend", role = "PRIEST", vals = {}, hp = { 1180, 2010 }, heal = 420, says = "A friend. Lighter: the healing on its way." },
-    { vals = {}, hp = { 1610, 2010 }, by = 4 },
-    { vals = {}, hp = { 1020, 2010 }, by = 4 },
+    { who = "friend", name = "Your side", role = "PRIEST", feels = 5, vals = {}, hp = { 1180, 2010 }, heal = 420, left = 50 },
+    { name = "A neutral one", feels = 4, vals = {}, hp = { 1610, 2010 }, by = 4, nth = 1 },
+    { who = "foe", name = "Other, flagged", role = "ROGUE", feels = 2, other = true, pvp = true, vals = {}, hp = { 1490, 1900 }, by = 8, nth = 1 },
+    { who = "friend", name = "Other, not", role = "MAGE", feels = 2, other = true, vals = {}, hp = { 1500, 1500 }, by = 8, nth = 2 },
 }
-X.BY = ns.plateApart.SIDE * 2 + 14          -- between two side by side: what real ones keep, and a level at the left
-X.HEADS = { [1] = "Tanking", [4] = "Side by side, and one casts", [5] = "Not tanking", [8] = "A friend" }   -- (over which sample)
+X.BY = ns.plateApart.SIDE * 2 + 20          -- between two side by side: what real ones keep, and a level or a crest at the left
+X.HEADS = { [1] = "Tanking", [4] = "Side by side: one casts, one is neutral", [5] = "Not tanking", [8] = "Players: your side, the other flagged for PvP, and not" }   -- (over which sample)
 -- The sample with your target's picture has one before you chose any, too.
 function X.Pictured()
     local kind = S.PictureKind()
@@ -49,7 +51,8 @@ end
 X.MINE, X.RANGE = 40, 8
 X.TOP = 1000
 X.CAST_SECS = 3
-X.NOTE = "Blue: the tank's threat. In front of it: yours, or while you tank, the closest player's. Where the blue ends, the enemy turns."
+X.FOOT = 56                                 -- from the last line's health bars to the page's foot: the line of words
+X.NOTE = "Blue: the tank's threat. In front of it: yours, or while you tank, the closest player's. Where the blue ends, the enemy turns. Lighter green: healing on its way."
 
 -------------------------------------------------------------------------------
 -- What you can choose (ns.ui.ChoiceLines' rows)
@@ -75,6 +78,8 @@ function X.SetQuestie(on)
     ns:Get("setupItem", "questieNameplates").set(on)
     O.All()                                                 -- (the level and the dragon back where they were)
 end
+X.THIN = {}
+for i, d in ipairs(S.SIZES) do X.THIN[i] = { key = d.key, label = d.threat .. ", " .. d.combo } end
 -- whole: also what does nothing as it is now (the room is measured with it).
 function X.Rows(whole)
     local whose, threat = {}, {}
@@ -94,12 +99,14 @@ function X.Rows(whole)
         } },
         { key = "whose", label = "On whom", card = "bars", options = whose, get = function() return O.Everyone() and "all" or "enemies" end, set = O.SetWhose },
         slim("words", "Words", S.MODES, S.Mode, nil, "words"),
-        mode == "above" and slim("size", "Lines", S.SIZES, function() return S.Thin().key end, "How high health, threat and combo points are, in that order. Always whole pixels of your screen, never less than one.")
-            or slim("letters", "Letters", S.LETTERS, function() return S.Letters().key end, "How large the words are. The bars are as high as they need.", "words"),
+        (mode == "above" or whole) and slim("size", "Lines", S.SIZES, function() return S.Thin().key end, "How high health, threat and combo points are, in that order. Always whole pixels of your screen, never less than one.")
+            or mode == "health" and slim("size", "Thin lines", X.THIN, function() return S.Thin().key end, "How high threat and combo points are, in that order; a cast is as high as the threat.") or false,
+        (mode ~= "above" or whole) and slim("letters", "Letters", S.LETTERS, function() return S.Letters().key end, "How large the words are. The bars are as high as they need.", "words") or false,
         slim("level", "Level", S.LEVELS, S.Level, nil, "words"),
         slim("gap", "Gap", S.GAPS, S.Gap),
         slim("line", "Line round bars", ns.barParts.LINES, S.Line),
 
+        { key = "names", label = "Name's colour", options = listed(ns.nameTone.CHOICES), get = ns.nameTone.Choice, set = function(k) ns.style.Set("names", k) end, card = "words" },
         slim("numbers", "Numbers", S.NUMBERS, S.Numbers, nil, "words"),
         { key = "written", label = "Health as", card = "words", ticks = ns.barParts.NumberTicks(S.Written, function(k) S.Choose("written", k) end) },
         slim("picture", "Picture", S.PICTURES, S.PictureKind, nil, "picture"),
@@ -107,6 +114,7 @@ function X.Rows(whole)
         { label = "Threat", ticks = threat, card = "threat", said = true },
         slim("combo", "Combo points", S.LOOKS, S.Look, nil, "threat"),
     }
+    for i = #rows, 1, -1 do if not rows[i] then table.remove(rows, i) end end
     -- (How they're filled; the samples are under it, so the list opens upward.)
     for i, row in ipairs(ns.bars.Choices(function() return X.page end, true)) do row.card = "bars"; table.insert(rows, 2 + i, row) end
     -- (Everything in the bars: the level stands before the name there.)
@@ -137,6 +145,10 @@ X.ROWS_Y, X.LINE_H = 4, 18
 -- Where the samples' headings start: under the lines of choices.
 function X.Top() return X.top or X.ROWS_Y + 12 * X.LINE_H + 8 end
 
+-- Pure: who a sample is, as the name's colour goes by it (UI/NameTone.lua).
+function X.Is(row)
+    return { player = row.who ~= nil, class = row.role, feels = row.feels or 2, attack = row.who ~= "friend", pvp = row.pvp }
+end
 -- Pure: a sample as B.Read would have found it.
 function X.Made(row)
     local r = { mode = row.mode, top = X.TOP, back = row.back and row.back * X.TOP, whole = false, past = false, n = #row.vals, vals = {}, has = {}, tankOn = row.back ~= nil }
@@ -173,9 +185,9 @@ function X.Fill()
         else S.Threat(p, nil) end
         if p.unit and not (p.picture and p.picture.shows) then S.Picture(p) end
         if row.dots then S.Combo(p, row.dots[1], 5, row.dots[2]) end
+        S.Tint(p, ns.nameTone.Sample(X.Is(row)))
         if row.who then
-            local tone, tint = O.Tones(row.who, ns.style.Colour() == "class" and row.role or nil, 5, false, p.bare)
-            S.Color(p, tone); S.Tint(p, tint)
+            S.Color(p, O.Tone(row.who, ns.style.Colour() == "class" and row.role or nil, row.feels, false))
             X.Square(p, row)
         end
     end
@@ -186,23 +198,26 @@ end
 -------------------------------------------------------------------------------
 -- The page
 -------------------------------------------------------------------------------
-X.EIGHT = 8                                    -- the last of those in two columns
 function X.Wide() return math.max(90, math.min(S.WIDTH, (O.Wide()))) end
 -- Where the i-th sample stands, and its heading's place if it has one over it. -> x, y, its heading's y (nil: none)
 function X.At(i)
     local by = X.ROWS[i].by
     if by then
         local x, y = X.At(by)
-        return x + (i - X.EIGHT) * (X.Wide() + X.BY), y, nil
+        return x + X.ROWS[i].nth * (X.Wide() + X.BY), y, nil
     end
     local col, line = math.floor((i - 1) / (X.LINES + 1)), (i - 1) % (X.LINES + 1)
     local x, y = 14 + col * X.COL, X.Top() + X.HEAD + line * X.ROW + (line == X.LINES and 20 or 0)
     return x - (X.ROWS[i].left or 0), y, (line == 0 or line == X.LINES) and y - X.HEAD or nil
 end
--- (A friend's has your own side's crest.)
+-- (A player's has the crest of its side.)
+local OTHER = { Horde = "Alliance", Alliance = "Horde" }
 function X.Square(p, row)
     local class = row.class or "normal"
-    if row.who then class = S.Crest() and O.SideOf("player") or nil end
+    if row.who then
+        local side = O.SideOf("player")
+        class = S.Crest() and (row.other and OTHER[side] or side) or nil
+    end
     S.Square(p, { level = row.level or X.MINE, mine = X.MINE, range = X.RANGE, class = class, mark = row.mark, friend = p.ally })
 end
 local function plate(f, i)
@@ -222,7 +237,7 @@ local function plate(f, i)
     S.Target(p, row.target or false)
     if row.notch then S.Notch(p, true, row.notch) end
     p.tell(p)
-    S.Color(p, S.HOSTILE)
+    S.Color(p, S.Tone(row.feels))
     p.health:SetMinMaxValues(0, row.hp[2]); p.health:SetValue(row.hp[1])
     if row.heal then S.Coming(p, row.hp[2], row.heal) end
     p.says = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -231,6 +246,7 @@ local function plate(f, i)
     p.says:SetWidth(X.COL - X.ROOM - p.wide - past - 10)
     p.says:SetJustifyH("LEFT")
     p.says:SetText(row.says or "")
+    p.says:SetShown(row.says ~= nil)               -- (those side by side have no room for words)
     return p
 end
 
@@ -262,9 +278,14 @@ function X.Build(parent)
     end)
     return f
 end
+-- (As high as its choices and samples need.)
+function X.High()
+    ns.editPanes.Page("plates")
+    return math.max(ns.editPanes.PAGE_H, select(2, X.At(#X.ROWS)) + X.FOOT)
+end
 function X.Shown() return ns.editPanes.Shown("plates") end
 ns:Register("editPane", "plates", { name = "Flow's nameplates", short = "Nameplates", order = 5, icon = "Interface\\Icons\\Ability_Physical_Taunt",
-    page = X.Build, fill = X.Fill, follow = true })
+    page = X.Build, fill = X.Fill, high = X.High, follow = true })
 
 -- "Flow Edit Mode: what shows" has it with everything else, and it's gone when that ends.
 ns:Register("editEntry", "threatbars", {

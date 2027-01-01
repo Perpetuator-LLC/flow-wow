@@ -101,7 +101,7 @@ ns:Register("test", "nameplates: which share is written, and a hidden one is nev
     t:ok(share("loose", { 500 }) == nil and share("pull", {}) == nil and S.Share(nil, hidden) == nil, "an amount, or nothing: no share")
 end)
 
-ns:Register("test", "nameplates: nothing chosen is on, its numbers in the bars, everyone's; what you chose stays (26.53.147)", function(t)
+ns:Register("test", "nameplates: nothing chosen is on, its health in its bar, everyone's; what you chose stays (26.53.147, 26.53.260)", function(t)
     kept(function(db)
         db.words = nil
         t:ok(not O.On() and not O.Chosen(), "switched off: off")
@@ -114,7 +114,7 @@ ns:Register("test", "nameplates: nothing chosen is on, its numbers in the bars, 
             db.on = nil
         end)
         with(O, { Loaded = function() return false end }, function() O.AskAgain(); O.On() end)
-        t:ok(O.On() and S.Mode() == "numbers" and S.Letters().key == "medium" and S.Written() == "full" and S.Look() == "dashes" and S.Numbers() == "all" and S.PictureKind() == "none" and S.Level() == "name" and S.Gap() == "clear", "nothing chosen: on, numbers in the bars, medium letters, all of the health, dashes, numbers on all, no picture, the level before the name, clear gaps")
+        t:ok(O.On() and S.Mode() == "health" and S.Letters().key == "medium" and S.Written() == "full" and S.Look() == "dashes" and S.Numbers() == "all" and S.PictureKind() == "none" and S.Level() == "name" and S.Gap() == "clear", "nothing chosen: on, health in its bar, medium letters, all of the health, dashes, numbers on all, no picture, the level before the name, clear gaps")
         db.words = "above"
         t:ok(S.Size().key == "432" and S.Level() == "plain" and S.Written() == "total", "above: 4 3 2, the level at the left, as it was before there was a choice")
         t:ok(ns.plateThreat.On(), "and the threat line")
@@ -664,6 +664,41 @@ ns:Register("test", "nameplates: numbers in the bars: health, threat and the spe
     end)
 end)
 
+ns:Register("test", "nameplates: health in its bar: the name has its line to itself, the spell stands in its place, the rest are thin lines (26.53.260)", function(t)
+    kept(function(db)
+        db.words, db.numbers, db.written = "health", "all", "full"
+        local f = S.New(UIParent)
+        local function at(text) local point, on, _, x = text:GetPoint(1); return on, x, point end
+        f.tell = function(g) S.Health(g, nil, 1249, 2010) end
+        S.Wide(f, 200)
+        S.Square(f, { level = 42, mine = 40, range = 8, class = "normal" })
+        S.Name(f, "Syndicate Shadow Mage")
+        S.Threat(f, { mode = "pull", n = 1, vals = { 82 }, has = { true }, tankOn = true }); f.tell(f)
+        t:ok(at(f.nums.health) == f.health and f.nums.health:GetText() == "1.24K/2.01K (62%)", "all of its health, in the health bar")
+        t:ok(at(f.name) == f and at(f.square.level) == f and math.abs(f.name:GetWidth() + Q.Wide("42", f.font) + 2 - f.wide) < 0.1, "the level and the name over it, with all of that line")
+        for _, l in ipairs(S.LETTERS) do
+            db.letters = l.key; S.Again()
+            t:ok(f.lay.health >= l.size + 2 and f.lay.threat < 6 and f.lay.cast < 6 and f.font == l.size, l.label .. ": the health bar as high as its letters need, the others thin")
+        end
+        db.letters = nil; S.Again()
+        S.Target(f, false)
+        t:ok(not f.share:IsShown(), "no threat in numbers on the others'")
+        S.Target(f, true)
+        t:ok(f.share:IsShown() and at(f.share) == f.bar and select(3, at(f.share)) == "LEFT" and select(2, at(f.share)) > 0, "your target's beside its line, nothing taken from the name")
+        local now = GetTime() * 1000
+        S.Cast(f, { name = "Frostbolt", start = now, finish = now + 1800, locked = false })
+        t:ok(f.cast:IsShown() and not f.name:IsShown() and f.spell:IsShown() and at(f.spell) == f, "casting: the spell in the name's place")
+        t:ok(at(f.right) == f and select(3, at(f.right)) == "BOTTOMRIGHT" and f.spell:GetWidth() + f.right:GetWidth() <= f.name:GetWidth(), "its seconds at the line's end, neither on the other")
+        t:ok(f.nums.health:IsShown() and at(f.nums.health) == f.health, "its health stays")
+        S.CastOver(f)
+        t:ok(f.name:IsShown() and not f.spell:IsShown(), "over: the name again")
+        db.words = "above"; S.Again(); f.tell(f)
+        t:ok(at(f.nums.health) == f and not f.solo, "above again: over the bars")
+        S.all[f] = nil
+        f:Hide()
+    end)
+end)
+
 ns:Register("test", "nameplates: everything in the bars: the level and name at the left of the health bar, a short number at its right (26.53.223)", function(t)
     kept(function(db)
         db.words, db.level = "all", "soft"
@@ -1059,11 +1094,11 @@ local function samples(t, fn)
 end
 local function yours(f) for _, p in ipairs(f.plates) do if p.unit then return p end end end
 
-ns:Register("test", "nameplates: the samples: threat fine, close and lost, your target with its picture, an elite, a friend, and three side by side, one casting", function(t)
+ns:Register("test", "nameplates: the samples: threat fine, close and lost, your target with its picture, an elite, one casting beside a neutral one, and players of both sides", function(t)
     local cast
     samples(t, function(f)
         local X = ns.plateThreat.sample
-        t:eq(#f.plates, 10, "no more than ten")
+        t:eq(#f.plates, 11, "no more than eleven")
         local modes = {}
         for i, p in ipairs(f.plates) do
             local row = X.ROWS[i]
@@ -1073,17 +1108,20 @@ ns:Register("test", "nameplates: the samples: threat fine, close and lost, your 
             t:ok(on == p and x > S.Past(p), "its words past all that stands beside it: sample " .. i)
         end
         local function at(i) return (X.At(i)) end
-        for i, before in pairs({ [9] = 4, [10] = 9 }) do
+        for i, before in pairs({ [9] = 4, [10] = 8, [11] = 10 }) do
             local gap = at(i) - at(before) - f.plates[before].wide
-            t:ok(gap > f.plates[i].square.room and gap < 20 and select(2, X.At(i)) == select(2, X.At(4)) and not S.Casting(f.plates[i]), "close beside the one that casts, and its level clear of it: sample " .. i)
+            t:ok(gap > f.plates[i].square.room and gap < 26 and select(2, X.At(i)) == select(2, X.At(4)) and not S.Casting(f.plates[i]), "close beside the one before, and its level clear of it: sample " .. i)
         end
-        t:ok(at(10) + X.ROOM + f.plates[10].wide < at(8) + X.ROOM - 15, "clear of the friend and its crest")
-        t:ok(modes.hold == 2 and modes.lost == 1 and modes.pull == 2 and modes.onyou == 1 and modes.friend == 1, "tanking and not: fine, close, lost; and a friend")
+        t:ok(at(9) + f.plates[9].wide < at(8) - S.Side(f.plates[8]) and at(11) + X.ROOM + f.plates[11].wide < X.W, "clear of the players and their crests, and inside the window")
+        t:ok(select(2, X.At(11)) + 20 < f:GetHeight() - f.note:GetStringHeight() - 14, "and over the line of words at the foot")
+        t:ok(modes.hold == 2 and modes.lost == 1 and modes.pull == 2 and modes.onyou == 1 and modes.friend == 2 and modes.foe == 1, "tanking and not: fine, close, lost; and players")
+        local function named(i) local r, g, b = f.plates[i].name:GetTextColor(); return r > b + 0.2 and g > b + 0.2 and "yellow" or r > g + 0.2 and "red" or b > r + 0.2 and "blue" or "another" end
+        t:ok(named(1) == "red" and named(9) == "yellow" and named(8) == "blue" and named(10) == "red" and named(11) == "blue", "each name says whose side: an enemy, a neutral one, your side, the other flagged, and not")
         local target = yours(f)
         t:ok(target.target and target.picture and target.picture.shows == "still" and target.notch:IsShown() and target.dots:IsShown(), "your target: its picture, a finisher ready, where a finishing blow starts")
         cast = f.plates[4]
         local first = f.plates[1]
-        t:ok(S.Casting(cast) and cast.square.text == "42", "one of the three casts all the time")
+        t:ok(S.Casting(cast) and cast.square.text == "42", "one of the two casts all the time")
         t:ok(first.square.index == 8 and first.todo.kind == "kill" and first.now, "one with a raid mark and a quest's sign")
         t:ok(not S.Casting(target), "nobody else does")
     end)
@@ -1163,6 +1201,8 @@ end)
 ns:Register("test", "click: Words and Letters show on every sample, and only the choice that applies is there (26.53.223)", function(t)
     samples(t, function(f, db, click)
         t:ok(f.lines:Find("size", "432") and not f.lines:Find("letters", "small"), "above: the lines' heights")
+        click("words", "health")
+        t:ok(f.plates[1].solo and f.lines:Find("letters", "small") and f.lines:Find("size", "432"), "health in its bar: the letters, and how high the thin lines are")
         click("words", "numbers")
         t:ok(db.words == "numbers" and f.lines:Find("letters", "small") and not f.lines:Find("size", "432") and f.lines:Find("level", "plain"), "in the bars: the letters instead")
         for _, l in ipairs(S.LETTERS) do

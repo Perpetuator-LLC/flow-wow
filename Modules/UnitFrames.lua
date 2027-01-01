@@ -197,7 +197,10 @@ function UF.ScaleFor(saved, all, unit)
     return ns.ClampScale and ns.ClampScale(own) or 1
 end
 -- Pure but for the size you chose: is one of this size tall enough for words in its bars?
-function UF.Tall(scale) return (scale or 1) >= UF.TALL - 0.001 or S.Size().words == true end
+function UF.Tall(scale)
+    local d = S.Size()
+    return (scale or 1) >= UF.TALL - 0.001 or (d.words or d.solo) == true
+end
 function UF.Label(unit) return UF.LABELS[unit] or tostring(unit) end
 -- Pure: the events one frame listens to: { { event, unit, part } }, part "health", "who", "power", "auras", "cast", "picture", "range" or "all".
 -- Somebody's target gets none of its own from the game: it is drawn again when they pick another

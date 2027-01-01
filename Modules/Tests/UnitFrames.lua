@@ -44,7 +44,7 @@ ns:Register("test", "unitframes: what stands at the end of the name's line", fun
         { "onlytotal", "health", "health" }, { "totalpercent", "full", "ends" }, { "none", "", "" } }) do
         t:ok(UF.Says(d[1]) == d[2] and UF.Says(d[1], nil, true) == d[3], d[1] .. ": what you ticked, in a tall one with the percent at the other end of its bar")
     end
-    t:ok(UF.Tall(1.3) and UF.Tall(UF.TALL) and (not UF.Tall(1) or S.Size().words), "tall from there on")
+    t:ok(UF.Tall(1.3) and UF.Tall(UF.TALL) and (not UF.Tall(1) or S.Size().words or S.Size().solo), "tall from there on")
     t:ok(UF.ScaleFor(nil, 1, "target") == 1 and UF.ScaleFor({ scale = 0.9 }, 1, "target") == 0.9, "each as large as the rest; what you chose stays")
     t:eq(UF.Says("none", "Dead"), "health", "a state is said all the same")
     t:eq(UF.Says("full", "Dead", true), "health", "in a tall one too")

@@ -574,6 +574,8 @@ list to walk through.
 
 ## Fights, meters and nameplates
 
+- **26.53.260** Nameplates with health's numbers in the health bar and the line over it for the level and name alone; cast, threat and combo points as thin lines. First choice for whoever never chose (not checked in game yet). *`/flow hud nameplates`, Words: Health in its bar*
+- **26.53.260** The colour of a name on a nameplate says whose side somebody is on, as the game has it, flagged for PvP or not; or the class's, or white (not checked in game yet). *`/flow hud nameplates`, Name's colour*
 - **26.53.253** Each sign has its own corner round the picture, on nameplates and unit frames: (o) upper right, raid mark upper left, Horde or Alliance lower left, level lower right; mirrored where the picture is at the right (not checked in game yet). *By itself, with Flow's nameplates and unit frames*
 - **26.53.253** Your target's and your focus' frame show the (o) and what a quest wants of them, with your count (not checked in game yet). *By itself, with Flow's unit frames*
 - **26.53.253** An enemy that sneaks gets a health bar, not only its name, as far as the game gives it a nameplate (not checked in game yet). *By itself, with Flow's nameplates*

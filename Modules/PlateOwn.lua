@@ -224,6 +224,7 @@ O.EXTRAS = {
     signs = { name = "The signs beside nameplates", off = function(rec) rec.f.square:Hide() end, parts = { "LevelFrame", "PlayerLevelDiffFrame", "ClassificationFrame", "RaidTargetFrame" } },
     cast = { name = "Casts on nameplates", off = function(rec) S.CastOver(rec.f) end, parts = { "CastBarsContainer" } },
     heals = { name = "Healing on its way on nameplates", off = function(rec) S.Coming(rec.f) end },
+    names = { name = "The colour of the names", off = function(rec) S.Tint(rec.f, nil) end },
 }
 local partOf = {}        -- [the game's part] = the extra that's in its place
 local function without(d)
@@ -434,32 +435,23 @@ local function inside()
 end
 
 -- Its colour, by who it is. A player's class may come with its name, later than the plate.
-local soft = setmetatable({}, { __mode = "k" })     -- [a colour] = the same, half way to white: a name's
-local function softly(c)
-    local s = soft[c]
-    if not s then s = { 0.5 + c[1] / 2, 0.5 + c[2] / 2, 0.5 + c[3] / 2 }; soft[c] = s end
-    return s
+-- Pure: the health bar's of somebody who's no mob. class: a player's, with health by class (else nil); feels: the game's 1 to 8; away: not online.
+function O.Tone(kind, class, feels, away)
+    return away and S.TAPPED or S.WhoTone(class, feels, kind == "foe")
 end
--- Pure: the colours of somebody who's no mob. class: a player's, with health by class (else nil); feels: the game's 1 to 8; away: not online;
--- bare: its name alone. -> its bar's, its name's (nil: white). The name says what no bar says: an enemy, somebody who isn't on your side
--- and leaves you alone, or, without a bar, the bar's own colour.
-function O.Tones(kind, class, feels, away, bare)
-    local tone = S.WhoTone(class, feels, kind == "foe")
-    if away then tone = S.TAPPED end
-    if kind == "foe" then return tone, softly(S.HOSTILE) end
-    if bare then return tone, softly(tone) end
-    return tone, kind == "friend" and (tonumber(feels) or 5) <= 4 and softly(S.NEUTRAL) or nil
-end
+-- (The name says whose side it's on: UI/NameTone.lua.)
+local function tint(rec, class) S.Tint(rec.f, ns.nameTone.For(rec.unit, class)) end
 local function color(rec)
     local f, unit, kind = rec.f, rec.unit, rec.kind
     if kind == "mob" then                                   -- (O.Feels, not the game's own call: a self-test's enemy stands on you, and you like yourself)
         S.Color(f, S.Tone(O.Feels(unit), ns.rotation.Yes(UnitIsTapDenied(unit), false)))
+        O.Extra("names", tint, rec)
         return
     end
     local player = kind ~= "calm"
-    local tone, tint = O.Tones(kind, player and ns.style.Colour() == "class" and O.ClassOf(unit) or nil, O.Feels(unit), player and not O.Online(unit), f.bare)
-    S.Color(f, tone)
-    S.Tint(f, tint)
+    local class = player and O.ClassOf(unit) or nil
+    S.Color(f, O.Tone(kind, ns.style.Colour() == "class" and class or nil, O.Feels(unit), player and not O.Online(unit)))
+    O.Extra("names", tint, rec, class)
 end
 local function name(rec)
     S.Name(rec.f, O.NameOf(rec.unit, rec.kind))
@@ -849,8 +841,8 @@ end)
 ns:On("CVAR_UPDATE", function(cvar)
     if (cvar == O.NAME_ONLY or cvar == O.REALM) and O.On() and O.Everyone() then O.All() end
 end)
--- Health by class or green (UI/Style.lua), and the crest.
-S.OnChange(function() each(function(rec) if rec.kind ~= "mob" then square(rec); color(rec) end end) end)
+-- Health by class or green, the name's colour (UI/Style.lua), and the crest.
+S.OnChange(function() each(function(rec) if rec.kind ~= "mob" then square(rec) end color(rec) end) end)
 
 -- On or off for every nameplate on the screen, at once.
 function O.All()
@@ -921,6 +913,7 @@ function O.Lines()
     for _, e in ipairs(list) do out[#out + 1] = "    " .. O.NoBarWords(e) end
     for _, l in ipairs(ns.plateApart.Lines()) do out[#out + 1] = l end
     for _, l in ipairs(ns.castLine.Lines()) do out[#out + 1] = l end
+    for _, l in ipairs(ns.nameTone.Lines()) do out[#out + 1] = l end
     for _, l in ipairs(Q.Lines()) do out[#out + 1] = l end
     out[#out + 1] = string.format("  a plate is %.0f wide; one unit is %.2f pixels here", wide(), S.PerUnit(A.Safe(UIParent:GetEffectiveScale()), GetPhysicalScreenSize and select(2, GetPhysicalScreenSize()) or nil))
     return out

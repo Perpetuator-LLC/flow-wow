@@ -1,5 +1,13 @@
 # Changelog
 
+## 26.53.260
+
+Not checked in game yet:
+
+- **Nameplates: "Health in its bar".** The level and the name have the line over the bars to themselves, so only a really long name is cut. Health's numbers stand inside the health bar, which is just high enough for them. Cast, threat and combo points are thin lines; while it casts, the spell stands in the name's place with its seconds at the end, and the name comes back after. It's how Flow's nameplates look now if you never chose where their words go. If you did, yours stays as it is: Flow HUD, Nameplates, Words, "Health in its bar".
+- **A name's colour says whose side they're on,** on nameplates, by the game's own word: red for an enemy, yellow for neutral, green for friendly, blue for a player who isn't flagged for PvP. It changes as they do: flagged, a duel, a neutral mob that turns on you (red), one somebody else has tapped (grey). "Name's colour" in the same place: As the game's, Class, or White. The level keeps its colours for how hard it is.
+- **The samples show it:** one that casts, a neutral one, and players of your side and of the other, flagged and not.
+
 ## 26.53.259
 
 Not checked in game yet:

@@ -113,7 +113,7 @@ ns:Register("test", "plates apart: on with Flow's nameplates, said once, given b
 end)
 
 ns:Register("test", "plates apart: the room asked for is as large as the drawing ever gets, and the same while it casts", function(t)
-    for _, size in ipairs({ S.SIZES[1], S.SIZES[3], S.Inside(10, false), S.Inside(12, true) }) do
+    for _, size in ipairs({ S.SIZES[1], S.SIZES[3], S.Inside(10, false), S.Inside(12, true), S.Alone(10, S.SIZES[2]) }) do
         local o = { left = 15, right = 0, threat = true }
         local L = S.Lay(size, 1.8, { threat = true })
         local up, down, left, right = AP.Room(L, o)
@@ -191,7 +191,7 @@ local BREAKS = {
     room = { function() return AP, "Fit" end }, click = { function(plate) return plate, "SetHitTestPoints" end, soft = true },
     front = { function() return ns.plateFront, "Put" end }, line = { function() return ns.barParts, "Behind" end },
     signs = { function() return ns.plateSquare, "Put" end, back = "LevelFrame" }, picture = { function() return ns.plateSquare, "Picture" end },
-    cast = { function() return S, "CastNow" end, back = "CastBarsContainer" }, heals = { function() return S, "Coming" end },
+    cast = { function() return S, "CastNow" end, back = "CastBarsContainer" }, heals = { function() return S, "Coming" end }, names = { function() return ns.nameTone, "For" end },
 }
 ns:Register("test", "plates apart: an error in an extra switches off that extra, never Flow's nameplates", function(t)
     for what in pairs(O.EXTRAS) do t:ok(BREAKS[what] ~= nil, what .. ": has its break here") end
@@ -378,7 +378,7 @@ ns:Register("test", "click: nameplates, the crest's tick, and Questie's own swit
                 local c = f.lines:Find("crest")
                 t:ok(c and c:GetChecked(), "the crest: ticked at first")
                 if c then t:runs("a click", c:GetScript("OnClick"), c) end
-                t:ok(db.crest == false and f.plates[8].square.key == nil, "off, and gone from the friend's sample")
+                t:ok(db.crest == false and f.plates[10].square.key == nil and f.plates[8].square.key == nil, "off, and gone from the friend's sample")
                 c = f.lines:Find("questie")
                 t:ok(c and c:GetChecked(), "Questie's: there while it's on")
                 if c then t:runs("a click on it", c:GetScript("OnClick"), c) end

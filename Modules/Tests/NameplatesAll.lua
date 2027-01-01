@@ -52,10 +52,14 @@ local function stage(fn)
         ClassOf = function(unit) return of(unit).token end, Feels = function(unit) return of(unit).feels end, Online = function(unit) return not of(unit).away end,
         Hurt = function(unit) return of(unit).hurt or false end, Incoming = function(unit) return of(unit).heal, of(unit).shield end,
         Setting = function(cvar) return of("player")[cvar] end }, function()
-        with(Q, { refused = false }, function()
+        -- (The name's colour by these too: "player" is you, whom the game would paint blue.)
+        with(ns.nameTone, { Game = function() end, Facts = function(unit)
+            local k = of(unit)
+            return { player = k.player or false, feels = k.feels, attack = k.attack or false, attacks = k.attack or false, pvp = k.pvp, tapped = k.tapped, angry = k.angry }
+        end }, function() with(Q, { refused = false }, function()
             Q.refused, O.stuck = nil, nil
             fn(is, a, ua, b, ub, ns.db.plateOwn)
-        end)
+        end) end)
         for _, plate in ipairs({ a, b }) do O.Give(plate) end
     end)
     ns.db.plateOwn = was
@@ -96,21 +100,71 @@ end)
 
 ns:Register("test", "nameplates: the colours of a friend, another player and one of the town (26.53.188)", function(t)
     local class = S.ClassTone("PRIEST")
-    local tone, tint = O.Tones("friend", "PRIEST", 5, false, false)
-    t:ok(class == nil or tone == class, "health by class: the class's own")
-    t:eq(tint, nil, "a friend's name: white")
-    t:eq((O.Tones("friend", nil, 5, false, false)), S.FRIENDLY, "green, if you chose that for the unit frames")
-    t:eq((O.Tones("friend", "PRIEST", 5, true, false)), S.TAPPED, "not online: grey")
-    tone, tint = O.Tones("friend", nil, 2, false, false)
-    t:ok(tone == S.NEUTRAL and tint and tint[1] > tint[3], "the other side, and you can't fight: yellow, never red")
-    tone, tint = O.Tones("foe", nil, 2, false, false)
-    t:ok(tone == S.HOSTILE and tint and tint[1] > tint[2] + 0.2, "one you can fight: red, the name too")
-    t:eq(select(2, O.Tones("foe", "PRIEST", 2, false, false)), tint, "and with the class's colour the name still says it")
-    tone, tint = O.Tones("calm", nil, 5, false, true)
-    t:ok(tone == S.FRIENDLY and tint and tint[2] > tint[1], "a name alone has the colour its bar would have")
-    t:eq(select(2, O.Tones("calm", nil, 5, false, false)), nil, "with a bar: white")
+    t:ok(class == nil or O.Tone("friend", "PRIEST", 5, false) == class, "health by class: the class's own")
+    t:eq(O.Tone("friend", nil, 5, false), S.FRIENDLY, "green, if you chose that for the unit frames")
+    t:eq(O.Tone("friend", "PRIEST", 5, true), S.TAPPED, "not online: grey")
+    t:eq(O.Tone("friend", nil, 2, false), S.NEUTRAL, "the other side, and you can't fight: yellow, never red")
+    t:eq(O.Tone("foe", nil, 2, false), S.HOSTILE, "one you can fight: red")
+    t:eq(O.Tone("calm", nil, 5, false), S.FRIENDLY, "one of the town: green")
     local r, g, b = ns.unitFrames.ReactionColor(5)
     t:ok(r == S.FRIENDLY[1] and g == S.FRIENDLY[2] and b == S.FRIENDLY[3], "the unit frames' green is the same one")
+end)
+
+ns:Register("test", "names: the colour says whose side, by the game's own word, else by Flow's rule (26.53.260)", function(t)
+    local NT = ns.nameTone
+    local RED, YELLOW, GREEN, BLUE = NT.RED, NT.YELLOW, NT.GREEN, NT.BLUE
+    for _, d in ipairs({
+        { { feels = 2 }, RED, "a hostile mob" }, { { feels = 4 }, YELLOW, "a neutral one" }, { { feels = 4, angry = true }, RED, "a neutral one that fights you" }, { { feels = 5 }, GREEN, "somebody of the town" },
+        { { attack = true }, RED, "one whose reaction is hidden and you can attack" }, { {}, YELLOW, "nothing known" },
+        { { player = true }, BLUE, "a player, not flagged" }, { { player = true, pvp = true }, GREEN, "flagged, and you can't fight" },
+        { { player = true, attack = true, attacks = true, pvp = true }, RED, "one you can fight" }, { { player = true, attack = true, attacks = false }, YELLOW, "one you can fight who can't fight you: you aren't flagged" },
+    }) do t:eq(NT.Guess(d[1]), d[2], d[3]) end
+    local facts, r, g, b = { feels = 2 }, 1, 0, 0
+    with(NT, { Facts = function() return facts end, Game = function() return r, g, b end, seen = {}, guessed = 0 }, function()
+        local red = NT.Side("x")
+        t:ok(red[1] > 0.95 and red[2] > 0.4 and red[2] < 0.6 and NT.Side("x") == red, "softened, so that it can be read; the same table each time")
+        facts, r, b = { player = true }, 0, 1
+        local blue = NT.Side("x")
+        t:ok(blue[3] > 0.95 and blue[1] > 0.4, "pure blue too")
+        facts = { player = true, feels = 2 }; r, g, b = 0, 1, 0
+        t:ok(NT.Side("x")[2] > 0.95, "the game's word goes before Flow's rule")
+        facts, r, g, b = { feels = 4, angry = true }, 1, 1, 0
+        t:eq(NT.Side("x"), red, "a neutral one that turns on you: red")
+        facts = { feels = 2, tapped = true }
+        local grey = NT.Side("x")
+        t:ok(grey[1] == grey[2] and grey[2] == grey[3], "somebody else's: grey")
+        r, g, b = nil, nil, nil
+        facts = { feels = 2 }
+        t:eq(NT.Side("x"), red, "the game says nothing: by Flow's rule")
+        t:eq(NT.guessed, 1, "counted")
+        t:ok(table.concat(NT.Lines(), "\n"):find("creature, reaction 2: 1.00 0.00 0.00", 1, true), "what the game gave is in the diagnostics")
+        local was = ns.db.bars.names
+        ns.db.bars.names = "white"
+        t:eq(NT.For("x", "PRIEST"), nil, "White: none")
+        ns.db.bars.names = "class"
+        t:ok(NT.For("x", "PRIEST") == (S.ClassTone("PRIEST") or red) and NT.For("x") == red, "Class: a player's class, everybody else as before")
+        ns.db.bars.names = was
+    end)
+    t:runs("the game's own calls", NT.Side, "player")
+end)
+
+ns:Register("test", "nameplates: a name's colour changes as somebody does: flagged, or a neutral one that turns on you (26.53.260)", function(t)
+    stage(function(is, a)
+        local function hear(event) local rec = O._mine[a]; rec.ev:GetScript("OnEvent")(rec.ev, event, "player") end
+        local function named() local r, g, b = O.Of(a).name:GetTextColor(); return r > b + 0.2 and g > b + 0.2 and "yellow" or r > g + 0.2 and "red" or b > r + 0.2 and "blue" or g > r + 0.2 and "green" or "grey" end
+        is.player = but("friend", {}); O.Take("player")
+        t:eq(named(), "blue", "a player, not flagged")
+        is.player = but("friend", { pvp = true }); hear("UNIT_FACTION")
+        t:eq(named(), "green", "flagged, and you can't fight")
+        is.player = WHO.foe; hear("UNIT_FACTION")
+        t:eq(named(), "red", "and now you can")
+        is.player = but("mob", { feels = 4 }); O.Take("player")
+        t:eq(named(), "yellow", "a neutral mob")
+        is.player = but("mob", { feels = 4, angry = true }); hear("UNIT_FLAGS")
+        t:eq(named(), "red", "it turns on you")
+        is.player = but("mob", { tapped = true }); hear("UNIT_FLAGS")
+        t:eq(named(), "grey", "somebody else's")
+    end)
 end)
 
 ns:Register("test", "nameplates: a friend's has no threat, no points, no line and no colours for how hard (26.53.188)", function(t)
@@ -230,7 +284,7 @@ ns:Register("test", "nameplates: one drawing goes from a friend to an enemy to o
             t:ok(f and through(ua) and (f.who or "mob") == who, who .. ": drawn as one")
             t:ok(f.health:IsShown() == not calm and (f.has.bare or false) == calm, who .. ": its bar")
             t:eq(f.square.look, calm and "name" or "soft", who .. ": its level where it belongs")
-            t:ok(red(f) == (who == "foe") and (f.tint == false) == (mob or who == "friend"), who .. ": its name's colour")
+            t:ok(red(f) == (who == "foe" or mob) and f.tint, who .. ": its name's colour")
             t:ok(f.ally == (who == "friend" or calm) and (mob or calm or f.inset == 0), who .. ": what it may have")
             local _, _, _, x = f.square:GetPoint(1)
             t:ok(calm or math.abs(x + S.BESIDE) < 0.01, who .. ": what stands beside it")
