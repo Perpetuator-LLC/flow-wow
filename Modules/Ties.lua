@@ -12,7 +12,7 @@
 -- The distance goes by the room a piece takes at its fullest: every row of buffs and debuffs it may show, its cast bar (opts.tie.room). So
 -- nothing overlaps as they come, and nothing moves while you play. More or bigger icons chosen: what hangs there makes room by itself.
 --
--- (26.53.232) What hangs at a side goes to the other when the screen ends there and there's room at that one, and comes back with the room:
+-- (26.53.234) What hangs at a side goes to the other when the screen ends there and there's room at that one, and comes back with the room:
 -- T.swung, never saved. Your choice is the side you put it at. Nothing changes sides in a fight.
 --
 -- No piece is anchored to another: the game would lock Flow Buffs in a fight as soon as a unit frame hung from it. Flow works the places out

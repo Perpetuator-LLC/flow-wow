@@ -222,6 +222,9 @@ function SN.PageLine(byHand)
     if not p then return nil end
     local grouped = ns.party and ns.party:InGroup() or false
     local line = SN.Line(p.kind, grouped, byHand)
+    -- (26.53.232) What will be asked of you, where the quest's words tell: DefendQuest.lua.
+    local okD, asks = pcall(ns.defendQuest.PageLine, p.id)
+    if okD and asks then line = line .. " " .. asks end
     -- (Who in the group is known not to be able to join: EscortParty.lua.)
     local ok, who = pcall(ns.escortParty.HoldLine, p.id)
     return grouped and ok and who and (line .. " " .. who) or line

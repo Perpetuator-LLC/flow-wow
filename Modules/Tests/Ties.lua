@@ -545,8 +545,8 @@ ns:Register("test", "ties: Flow Buffs and Flow Cooldowns take the room of all th
     t:near(l + r + up + down, (CD.MAX_FACES - 1) * (CD.SIZE + CD.GAP), 0.1, "a full row of cooldowns")
 end)
 
--- No room at its side (26.53.232).
-ns:Register("test", "ties: what hangs at a side goes to the other at the edge of the screen, and comes back with the room (26.53.232)", function(t)
+-- No room at its side (26.53.234).
+ns:Register("test", "ties: what hangs at a side goes to the other at the edge of the screen, and comes back with the room (26.53.234)", function(t)
     t:ok(T.Swings(-1, 5, false) and not T.Swings(1, 5, false), "over the edge, and room at the other: it goes")
     t:ok(not T.Swings(-1, -1, false) and not T.Swings(-1, -1, true), "room at neither: where you put it")
     t:ok(T.Swings(T.SLACK - 1, 5, true) and not T.Swings(T.SLACK, 5, true), "it comes back with a little to spare")
@@ -601,7 +601,7 @@ ns:Register("test", "ties: what hangs at a side goes to the other at the edge of
     end)
 end)
 
-ns:Register("test", "ties: a frame's own icons at a side go to the other at the edge of the screen, outside those that belong there (26.53.232)", function(t)
+ns:Register("test", "ties: a frame's own icons at a side go to the other at the edge of the screen, outside those that belong there (26.53.234)", function(t)
     frames(function(w)
         local f = w.frames.target
         C.Set("target", "debuffs", "right"); C.Set("target", "debuffSize", 30); C.Set("target", "debuffCount", 4)
@@ -636,7 +636,7 @@ ns:Register("test", "ties: a frame's own icons at a side go to the other at the 
     end)
 end)
 
-ns:Register("test", "ties: the party's pets swap sides with the party at the edge, each still level with its own (26.53.232)", function(t)
+ns:Register("test", "ties: the party's pets swap sides with the party at the edge, each still level with its own (26.53.234)", function(t)
     frames(function(w)
         local f = w.frames
         C.Set("party", "debuffs", "top")

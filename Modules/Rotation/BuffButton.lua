@@ -1472,7 +1472,7 @@ local function tick()
     local BS = ns.buttonsStay
     local gone
     if BS and ns.buttonPlan and ns.buttonPlan.DueIds and not (fish or (s and (s.urgent or s.fish))) then   -- (26.52.54: never while you fish)
-        local hostileNow = E.lastCtx ~= nil and E.lastCtx.hostile == true
+        local hostileNow = E.lastCtx ~= nil and E.lastCtx.hostile == true or ns.startedLog.Attacked()
         local okI, ids, due = pcall(ns.buttonPlan.DueIds, 2, false)
         local okQ, q = pcall(BS.Quiet, 2, (s and not hostileNow and okI) and ids or nil, GetTime(), hostileNow, okI and due or nil)
         if s and okQ and q == true then gone = BS.QuietWords(BB.keyWhy); s = nil end
@@ -1481,7 +1481,7 @@ local function tick()
         local K = ns.careKeys
         local ctxR = E.lastCtx
         local heal = K and K.Active() and K.plan and K.plan.key or nil
-        local hostile = ctxR ~= nil and ctxR.hostile == true
+        local hostile = ctxR ~= nil and ctxR.hostile == true or ns.startedLog.Attacked()
         -- (0.35.808) Your stealth spell (a cat's Prowl, a rogue's Stealth), where your buffs are this button's.
         local standby
         if jobHere("buffs") and ns.spellRoles then

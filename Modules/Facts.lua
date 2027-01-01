@@ -39,6 +39,8 @@
 --            needed first (Quests/LeadIns.lua)
 --   startsNow  a quest that starts something the moment it's accepted, though the quest data doesn't say so: the
 --            game asked a party to join it (Quests/StartsNow.lua)
+--   started  the attackers' waves in such a quest, and how soon the thing it has you use could be used again
+--            (Quests/StartedLog.lua, 26.53.232)
 --
 -- Kept for the whole account (FlowDB.facts): game facts only, a class, a
 -- level, a spell name, a price, a quest number, a map spot. Nothing about
@@ -292,7 +294,7 @@ local shared
 function F.Shared()
     if shared then return shared end
     shared = { spells = {}, lacks = {}, spots = {}, first = {}, offers = {}, rep = {}, none = {}, givers = {}, escortFoes = {}, dungeonLevels = {}, talentSpells = {},
-               profLacks = {}, walkers = {}, notNeeded = {}, sells = {}, startsNow = {} }
+               profLacks = {}, walkers = {}, notNeeded = {}, sells = {}, startsNow = {}, started = {} }
     for _, data in ns:Each("sharedFacts") do
         for class, list in pairs(data.talentSpells or {}) do   -- (0.35.1032)
             for name in pairs(list) do F.NoteTalentSpell(shared.talentSpells, class, name) end
@@ -332,6 +334,7 @@ function F.Shared()
             for _, before in ipairs(type(list) == "table" and list or {}) do shared.notNeeded[quest][before] = true end
         end
         for quest in pairs(type(data.startsNow) == "table" and data.startsNow or {}) do shared.startsNow[quest] = true end   -- (StartsNow.lua)
+        ns.startedLog.SharedInto(shared, data)   -- (26.53.232: the waves of a quest that starts at once, StartedLog.lua)
         ns.sellers.SharedInto(shared, data)   -- (26.53.11: who sells a recipe, Crafting/Sellers.lua)
         -- (0.35.867) Where a giver who walks a path offered a quest, and where they had none (WhoGives.lua).
         F.SharedGivers(shared, data)
@@ -580,6 +583,8 @@ function F.ShareLines(facts, spots, boons)
     for quest in pairs(facts and facts.startsNow or {}) do   -- (StartsNow.lua)
         if type(quest) == "number" then lines[#lines + 1] = string.format("E|%d", quest) end
     end
+    -- (26.53.232) Its waves, and how soon its thing can be used again: "U|quest|first|3,4|41|lo|hi|attacker|thing|again" (StartedLog.lua).
+    for _, l in ipairs(ns.startedLog.ShareLines(facts and facts.started)) do lines[#lines + 1] = l end
     for quest, g in pairs(facts and facts.givers or {}) do
         if type(quest) == "number" and type(g) == "table" and type(g.n) == "number" then
             for kind, said in pairs({ yes = 1, no = 0 }) do
@@ -638,6 +643,7 @@ function F.Lines()
     out[#out + 1] = string.format("  things picked up in dungeons, and where: %d quest(s) of yours, %d came with Flow", n(own.pickups), n(sh.pickups))
     out[#out + 1] = string.format("  quests offered without the one before them: %d of yours, %d came with Flow", n(own.notNeeded), n(sh.notNeeded))
     out[#out + 1] = string.format("  quests that start the moment they're accepted, learned from a party: %d of yours, %d came with Flow", n(own.startsNow), n(sh.startsNow))
+    out[#out + 1] = string.format("  the waves of quests that start at once: %d of yours, %d came with Flow", n(own.started), n(sh.started))
     for class, list in pairs(own.lacks or {}) do
         for name, lv in pairs(list) do
             out[#out + 1] = string.format("  %s: no trainer had %s up to level %d", class, name, lv)

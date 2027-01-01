@@ -26,6 +26,7 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
 - **Every gear set's icon, and only those you keep** (26.53.229, not checked in game yet): gear in your bags shows each ticked spec's set it's in, side by side at the top right. Untick a spec and its icon is gone at once, and so is the set if Flow built it for the tick. A set of your own stays in the game until you delete it.
 - **Swim it or ride round?** (26.53.225, not checked in game yet): of two ways you've walked, the arrow takes the one that's quicker for you now. Water counts at the speed you swim, a druid's Aquatic Form too, the rest at your usual speed. Flow learns where the water is as you swim, and the arrow's line says "a swim: 260 yd" when it's a good part of the way.
+- **Keep someone alive through waves of attackers, and know what to do** (26.53.232, not checked in game yet): the step says whom, what to use and what to kill, and the arrow goes to the cannon and then to the one you protect. Before you accept, the quest's page says what will be asked and the waves seen before. If it fails, the step says why.
 - **Lock your frames together, your way** (26.53.230, not checked in game yet): in Flow Edit Mode drag a frame over the one it should lock to (a bold white outline), then put it where you want it: it keeps that distance and goes along from then on. Your party's pets move as one group, and very faint lines show the halves, thirds and quarters of the screen while you drag.
 - **The numbers stand in the bars of Flow's nameplates** (26.53.223, not checked in game yet): health as `1.24K/2.01K (62%)`, the spell with its seconds, and the threat as "Threat 82%" or, while you tank, "Closest 82%". Everything in the bars, or thin bars with the words above as before, and three sizes of letters: `/flow hud nameplates`, Words.
 - **Auto: Flow manages your zones and your route** (26.53.228, not checked in game yet): one tick at the top of the Zones list, or in the Flow Router beside Shortest and Custom route. Flow picks the zones and quests worth doing at your level, finishes one place before the next, and hands in on the way. Turn it off and your own zones are back as they were. It was called Focus, and Most XP is part of it now.
@@ -1234,6 +1235,11 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
 - **A quest that starts the moment it's accepted leads the route** until it's done or failed (an escort, a fight, people to
   save), for half an hour at most, unless you put another step first. Where the quest log names neither the item it gave you nor
   whom it's for, the step does. Failed with its giver within 150 yards: taking it again comes first (26.53.200, not checked in game yet).
+- **Where you keep someone alive through waves of attackers** ("Protect ...", "Defend ..."), the step says whom, what to use and
+  what to kill, in that order. The arrow is at the thing to use until you've used it, and at the one you protect once they're
+  attacked; the step's row has their health, where the game tells it, and the wave. The quest's page says before you accept what
+  will be asked, how far the thing is and which waves came before. Failed: the step says why, when Flow saw it. What Flow sees of the
+  waves is shared with `/flow places share` (26.53.232, not checked in game yet).
 - **Escorts first, the steps along their path on the way**: an escort, or a caravan you travel
   with, comes before the steps of your quests that lie along its path (its NPC's walk in the quest
   data, else from the giver to where it ends), so you do them while you walk with it. A timed one

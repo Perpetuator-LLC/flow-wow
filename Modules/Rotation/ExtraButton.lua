@@ -943,6 +943,7 @@ function X.Due(list, hostile, deadFriend) return X.DueWhy(list, hostile, deadFri
 -- (0.35.935) Why each of buttons 2-4 is on screen or not, since when, and its last changes: read by the
 -- diagnostics ("buttons up"), so "it never disappears" has the game's own answer.
 X.UP_KEEP = 6
+X.GUARD = "the one you protect is under attack"
 X.up = {}   -- [b] = { shown, why, since (GetTime), log = { "17:02:11 up: ..." } }
 -- Pure but for the table it keeps: note button b's state; true when it changed.
 function X.NoteUp(b, shown, why, now, stamp)
@@ -1005,7 +1006,10 @@ local function refresh()
     local okP, plan = false, nil
     if BP then okP, plan = pcall(BP.Extras, false) end
     mark("the plan")
-    local hostile = ctx and ctx.hostile == true
+    -- (26.53.232) Or attackers on the one a quest has you protect: you're in no fight and target nobody, and the buttons were
+    -- gone just then (StartedLog.lua).
+    local guard = ns.startedLog.Attacked()
+    local hostile = ctx and ctx.hostile == true or guard
     local deadFriend = deadFriendTarget()
     local unlocked = not (ns.db and ns.db.rotation and ns.db.rotation.locked)
     local previewing = ns.buttonPreview and ns.buttonPreview.active or false
@@ -1032,6 +1036,7 @@ local function refresh()
             X.Glow(b, okP and BP ~= nil and list ~= nil and list[1] ~= nil and BP.CycleStep(b) == list[1])
             mark("pictures")
             local why, ids, due = X.DueWhy(list, hostile, deadFriend)
+            if why and guard and not (ctx and ctx.hostile) then why = X.GUARD end
             -- (0.35.948) A due thing shown and not pressed for a while goes quiet; a press keeps the button a
             -- few seconds; "Always show" keeps it for good, with its key's spell (ButtonsStay.lua).
             local BS = ns.buttonsStay

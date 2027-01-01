@@ -690,7 +690,7 @@ function UF.DressAreas(areas, p, w, h, swing)
     AR.Dress(first, spec, w, h, over, under, nil, where(first))
     AR.Dress(second, spec, w, h, over, under, first.plan, where(second))
 end
--- (26.53.232; Ties.lua asks, with the frame's box on the screen.) "If it's too close to one of the edges, the buffs or the pets have to swap
+-- (26.53.234; Ties.lua asks, with the frame's box on the screen.) "If it's too close to one of the edges, the buffs or the pets have to swap
 -- sides": its icons at a side go to the other while there's no room for them on the screen. Not in a fight. -> did that change
 function UF.Swing(f, d)
     if not f.areas or f.plain then return false end

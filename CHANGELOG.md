@@ -1,5 +1,12 @@
 # Changelog
 
+## 26.53.234
+
+From playing 26.53.211 to 26.53.218. Not checked in game yet:
+
+- **At the edge of the screen, what hangs at the side of a frame goes to the other side**: the pets beside your party, your target's target, Flow Buffs, and a frame's own buffs and debuffs at its left or right. You see it while you drag. It stands outside of what belongs there, goes back as soon as there's room again, and never changes sides in a fight. What's saved is the side you chose; a locked frame's tip says when it's at the other one.
+- So a frame can go all the way to either edge now: it no longer stops where the last thing beside it meets the edge.
+
 ## 26.53.233
 
 Not checked in game yet:
@@ -10,10 +17,15 @@ Not checked in game yet:
 
 ## 26.53.232
 
-From playing 26.53.211 to 26.53.218. Not checked in game yet:
+Not checked in game yet:
 
-- **At the edge of the screen, what hangs at the side of a frame goes to the other side**: the pets beside your party, your target's target, Flow Buffs, and a frame's own buffs and debuffs at its left or right. You see it while you drag. It stands outside of what belongs there, goes back as soon as there's room again, and never changes sides in a fight. What's saved is the side you chose; a locked frame's tip says when it's at the other one.
-- So a frame can go all the way to either edge now: it no longer stops where the last thing beside it meets the edge.
+- **A quest where you keep someone alive through waves of attackers says what to do, in order.** "Use the cannon (Defend Shakes O'Breen)" is now "Keep Shakes O'Breen alive: use the cannon as the attackers come, and kill any that get through". Without a thing to use: "kill the attackers as they come". It works for every quest that has you protect or defend somebody, in English.
+- **The arrow goes where you're needed.** It's at the cannon until you've used it, and at the one you protect as soon as they're attacked. It stayed at the cannon while the naga killed him.
+- **Before you accept**, the line on the quest's page says what will be asked, how far the cannon is and which way, and the waves Flow has seen before: "two waves, 3 then 4, level 41, the first after 34 seconds".
+- **While it runs**, the step's row in the Flow Tracker ends with their health, where the game lets Flow read it, and with which wave it is from the second on.
+- **When it fails, the step to take it again says why**, if Flow saw it: "Shakes O'Breen died in the second wave; Flow saw none of the 7 attackers die".
+- **Flow keeps the last two tries of any quest that starts as you accept it:** the waves, each use of its thing, who died and how it ended ("started quests" in the diagnostics). `/flow places share` passes on the waves and how soon the thing worked again, as numbers and names only.
+- **Your buttons come up when the one you protect is attacked**, with nothing targeted and no fight of your own; they were hidden just then. Three or more attackers on your side's people count as "Several enemies" for which spells come first.
 
 ## 26.53.231
 
