@@ -70,12 +70,12 @@ function SM.Rest() if not ns.unitFrames.editing then SM.casting = false end end
 local function again(p)
     local now = GetTime() * 1000
     S.Cast(p, { name = "Healing Wave", start = now, finish = now + SM.CAST_SECS * 1000, channel = false, locked = false,
-        after = function(g) if SM.casting and g:IsVisible() then again(g) else g.made = nil end end })
+        after = function(g) if (SM.casting or g.always) and g:IsVisible() then again(g) else g.made = nil end end })
     p.made = true
 end
--- A drawing casts while that's asked for. can: it has a cast bar. -> true: a made-up cast is on it
+-- A drawing casts while that's asked for, or (p.always) without. can: it has a cast bar. -> true: a made-up cast is on it
 function SM.Casts(p, can)
-    if SM.casting and can then
+    if (SM.casting or p.always) and can then
         if not (p.made and S.Casting(p)) then again(p) end
     elseif p.made then
         p.made = nil

@@ -256,3 +256,116 @@ ns:Register("test", "click: Power as and Combo points, on your page of Flow Unit
     ns.editPanes.Close()
     back()
 end)
+
+-- (26.53.250) One height, always: the cast bar inside.
+local SQ = ns.frameSqueeze
+ns:Register("test", "frames cast: one height whether they cast or not, in whole pixels, nothing under it (26.53.250)", function(t)
+    for _, k in ipairs({ 1, 1.5, 2.13 }) do
+        for _, edge in ipairs({ 0, 1 / k, 2 / k }) do
+            for _, high in ipairs({ 12, 20, 26, 40 }) do
+                for _, gap in ipairs({ "clear", "none" }) do
+                    local spec = { width = 210, high = high, picture = "still", side = "left", words = "above", power = true, powerText = "total", cast = "in" }
+                    local said = string.format("%d high at %.2f, line %.2f, gap %s: ", high, k, edge, gap)
+                    local rest = FD.Lay(spec, k, gap, nil, edge, { squeeze = 0 })
+                    spec.cast = "under"
+                    local under = FD.Lay(spec, k, gap, nil, edge)
+                    spec.cast = "in"
+                    t:near(rest.high, under.high + under.room, 0.001, said .. "as high as it was with the room under it")
+                    t:eq(rest.room, 0, said .. "no room kept under it")
+                    t:near(rest.powerY + rest.power + edge, rest.high, 0.001, said .. "health and power fill it at rest")
+                    for _, s in ipairs({ 0.3, 0.7, 1 }) do
+                        local L = FD.Lay(spec, k, gap, nil, edge, { squeeze = s })
+                        t:ok(math.abs(L.high - rest.high) < 0.001 and math.abs(L.side - rest.side) < 0.001 and math.abs(L.pictureY - rest.pictureY) < 0.001, said .. "the same height and picture on the way, " .. s)
+                        t:ok(math.abs(L.letters - rest.letters) < 0.001 and math.abs(L.lettersPower - rest.lettersPower) < 0.001, said .. "the same letters")
+                        for _, v in ipairs({ L.health, L.power, L.powerY, L.castY, L.high }) do t:near(v * k, math.floor(v * k + 0.5), 0.002, said .. "whole pixels at " .. s) end
+                        if s == 1 then
+                            t:near(L.castHigh, L.cast, 0.001, said .. "all of the cast bar")
+                            t:near(L.castY + L.castHigh + edge, L.high, 0.001, said .. "and it ends the frame")
+                            t:ok(math.abs(L.health - under.health) < 0.001 and math.abs(L.power - under.power) < 0.001, said .. "health and power as high as they were")
+                        end
+                    end
+                end
+            end
+        end
+    end
+end)
+
+ns:Register("test", "frames cast: it glides there, waits after the end, and short casts in a row don't make it twitch (26.53.250)", function(t)
+    local s = SQ.Step(0, true, 0, SQ.SECS / 2)
+    t:near(s, 0.5, 0.001, "half of the time, half of the way")
+    t:eq(SQ.Step(s, true, 0, 1), 1, "there")
+    t:eq(SQ.Step(1, false, SQ.HOLD / 2, 0.1), 1, "over: it waits")
+    t:near(SQ.Step(1, false, SQ.HOLD, SQ.SECS / 2), 0.5, 0.001, "and then goes back")
+    local going = SQ.going
+    SQ.going = {}
+    local ok, err = pcall(world, function(w)
+        UF.Apply()
+        local f = w.frames.target
+        local p = f.draw
+        f:Show()
+        local S = ns.plateSlim
+        local function cast() local now = GetTime() * 1000; S.Cast(p, { name = "Fireball", start = now, finish = now + 3000, locked = false }) end
+        local high, wide, calls = f:GetHeight(), f:GetWidth(), 0
+        local areas = f.areas[1].plan.y
+        w.fight = true
+        -- (In a fight the button may not be sized, moved, shown or hidden.)
+        local real = {}
+        for _, m in ipairs({ "SetSize", "SetWidth", "SetHeight", "SetPoint", "ClearAllPoints", "Show", "Hide", "SetShown" }) do
+            real[m] = f[m]
+            f[m] = function(...) calls = calls + 1 return real[m](...) end
+        end
+        cast()
+        local tall = p.lay.health
+        t:ok(p.has.squeeze == 0 and SQ.going[p] and not p.spell:IsShown(), "it begins: on its way")
+        SQ.Run(SQ.SECS / 2)
+        t:ok(p.lay.health < tall and p.lay.castHigh > 0 and p.lay.castHigh < p.lay.cast, "half: both share the room")
+        SQ.Run(SQ.SECS)
+        t:ok(p.has.squeeze == 1 and not SQ.going[p] and p.spell:IsShown() and p.cast:IsShown(), "all of the bar, and its words")
+        S.CastOver(p)
+        SQ.Run(0.1)
+        t:ok(p.has.squeeze == 1 and p.cast:IsShown() and p.cast:GetValue() == 0 and not p.spell:IsShown(), "over: an empty bar for a moment")
+        cast()
+        SQ.Run(0.1)
+        t:ok(p.has.squeeze == 1 and p.spell:IsShown(), "another one: nothing moved")
+        S.CastOver(p)
+        SQ.Run(SQ.HOLD); SQ.Run(SQ.SECS); SQ.Run(SQ.SECS)
+        t:ok(p.has.squeeze == 0 and not p.cast:IsShown() and not SQ.going[p], "then health has its room again")
+        t:near(p.lay.health, tall, 0.001, "all of it")
+        for m in pairs(real) do f[m] = nil end
+        t:eq(calls, 0, "the secure button was never touched")
+        t:ok(f:GetHeight() == high and f:GetWidth() == wide and f.areas[1].plan.y == areas, "and nothing round it moved")
+        cast()
+        SQ.Settle(p)
+        t:eq(p.has.squeeze, 1, "another target that casts: as it is, at once")
+        S.CastOver(p)
+        SQ.Settle(p)
+    end)
+    SQ.going = going
+    if not ok then error(err, 0) end
+end)
+
+ns:Register("test", "frames cast: an error while it glides is that frame's own, and the others go on (26.53.250)", function(t)
+    local going, S = SQ.going, ns.plateSlim
+    local function one() return { layout = {}, spec = { cast = "in" }, has = { casting = true, squeeze = 0 }, IsVisible = function() return true end } end
+    local a, b, slip = one(), one(), nil
+    a.slip = function(err) slip = err end
+    SQ.going = { [a] = 0, [b] = 0 }
+    local ok, err = pcall(with, S, "Place", function(f) if f == a then error("broken on purpose") end end, function() SQ.Run(SQ.SECS / 2) end)
+    t:ok(ok and slip ~= nil and tostring(slip):find("broken on purpose", 1, true) ~= nil, "told to its own frame " .. tostring(err))
+    t:ok(SQ.going[a] == nil and SQ.going[b] ~= nil, "it stops, the other goes on")
+    SQ.going = going
+end)
+
+ns:Register("test", "frames cast: what you chose before stays chosen, and icons on the frame keep off the bar (26.53.250)", function(t)
+    world(function()
+        t:eq(C.Get("target", "cast"), "in", "inside at first")
+        ns.db.screen.unitFrameLook = { target = { cast = false } }
+        C.Forget()
+        t:ok(C.Get("target", "cast") == false and not C.Spec("target").cast and C.Get("player", "cast") == "in", "off stays off")
+        t:eq(#C.Options("player", C.Field("cast")), 3, "inside, under, off")
+        C.Set("player", "look", "slim")
+        t:eq(#C.Options("player", C.Field("cast")), 2, "a slim one: on or off")
+        local lower = ns.auraArea.Plan({ where = "on", size = 12, count = 2, lift = 14 }, 210, 60)
+        t:eq(lower.y, ns.auraArea.ON + 14, "buffs on the frame stand over the cast bar's room")
+    end)
+end)

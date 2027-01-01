@@ -51,6 +51,12 @@ local function numbers(list)
     return out
 end
 C.ON = { { true, "On" }, { false, "Off" } }
+C.CASTS = {
+    { "in", "Inside", "Health and power make room for it while somebody casts. The frame is as high either way." },
+    { "under", "Under the frame", "It hangs under the frame, and its room is kept free." },
+    { false, "Off" },
+}
+C.CASTS_SLIM = { { "in", "On", "Over the bars." }, { false, "Off" } }      -- (one way only there)
 C.WHERE = {
     { "off", "Off", "None on this frame." },
     { "top", "Above", "Over the frame, the next ones upward." },
@@ -111,7 +117,7 @@ C.FIELDS = {
     { key = "level", label = "Level", full = true, more = true, options = C.ON },
     { key = "side", label = "Picture at", full = true, more = true, options = { { "left", "Left" }, { "right", "Right" } } },
     { key = "power", label = "Power", full = true, more = true, tip = "Mana, rage or energy.", options = C.ON },
-    { key = "cast", label = "Cast bar", more = true, only = { player = true, target = true, focus = true, boss = true }, options = C.ON },
+    { key = "cast", label = "Cast bar", only = { player = true, target = true, focus = true, boss = true }, options = C.CASTS, slim = C.CASTS_SLIM },
     { key = "range", label = "Fade far away", more = true, only = { party = true, raid = true }, tip = "Fainter while your spells don't reach them.", options = C.ON },
 }
 local fields = {}
@@ -121,7 +127,7 @@ function C.Field(key) return fields[key] end
 -- What each has until you choose: for all, and for one kind over that. (You: Flow Buffs has your buffs; what hurts you is big, and off while
 -- Flow Buffs lists it: C.First.)
 C.FIRST = {
-    all = { look = "full", width = 180, high = 20, picture = "none", words = "above", side = "left", numbers = "full", level = true, power = true, cast = true, range = true, groups = "across", powerText = "none", combo = false, mana = true,
+    all = { look = "full", width = 180, high = 20, picture = "none", words = "above", side = "left", numbers = "full", level = true, power = true, cast = "in", range = true, groups = "across", powerText = "none", combo = false, mana = true,
         debuffs = "off", debuffSize = 22, debuffWhich = "all", debuffCount = 8, buffs = "off", buffSize = 22, buffWhich = "all", buffCount = 8 },
     player = { width = 210, high = 26, powerText = "total", picture = "still", debuffs = "top", debuffSize = 30 },
     target = { width = 210, high = 26, powerText = "percent", combo = true, picture = "still", side = "right", debuffs = "top", debuffSize = 30, buffs = "bottom", buffCount = 16 },
@@ -154,6 +160,8 @@ local function saved(make)
     return d.unitFrameLook
 end
 -- Pure: has a list of options this one?
+-- What there is to choose from for this kind, as it is now.
+function C.Options(kind, f) return f.slim and C.Get(kind, "look") ~= "full" and f.slim or f.options end
 function C.Has(options, value)
     for _, o in ipairs(options) do if o[1] == value then return true end end
     return false

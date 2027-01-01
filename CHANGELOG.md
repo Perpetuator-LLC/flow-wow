@@ -1,5 +1,13 @@
 # Changelog
 
+## 26.53.250
+
+From playing with the unit frames. Not checked in game yet:
+
+- **Your unit frames have one height, always, and the cast bar stands inside.** While somebody casts, health and power shrink a little and the cast bar comes in under them; half a second after the cast they fill the frame again. The picture, the buffs and everything near the frame stay where they are, and the empty strip kept under each frame for the cast bar is gone: buffs hang right under it.
+- **Cast bar** (Flow HUD, Unit frames; You, Target, Focus, Bosses) says how: Inside, Under the frame as it was, or Off. If you had it off, it stays off. The page shows two samples, one of them casting.
+- Each of these frames is as high as it was with that strip, so the bars are higher while nobody casts. "Height" is how high health is during a cast.
+
 ## 26.53.249
 
 - **Flow's nameplates are back.** Since 26.53.238 they gave way to the game's after the third enemy. The cause: to let a click count on all of a nameplate, Flow asked the game where clicks counted before, and on a nameplate the game refuses that question. It's never asked now. Not checked in game yet.

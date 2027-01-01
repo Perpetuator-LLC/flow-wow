@@ -292,7 +292,7 @@ ns:Register("test", "frames: bosses and your party's pets: their units, events a
     t:ok(told.UNIT_PET == "party3" and told.UNIT_HEALTH == "partypet3", "another pet: told by whose it is")
     for _, e in ipairs(UF.EventsFor("pet", false)) do told[e[1]] = e[2] end
     t:eq(told.UNIT_PET, "player", "yours too")
-    t:ok(C.Spec("boss").cast == true and C.Spec("partypet").cast == false, "a boss's casts")
+    t:ok(C.Spec("boss").cast == "in" and C.Spec("partypet").cast == false, "a boss's casts")
     local go = UF.StockPlan({ boss = true, partypet = true })
     t:ok(#go == 1 and go[1] == "BossTargetFrameContainer", "the game's boss frames go for Flow's")
     t:ok(UF.OFGROUP.party and UF.OFGROUP.partypet and not UF.OFGROUP.pet, "who makes room for a raid's frames")

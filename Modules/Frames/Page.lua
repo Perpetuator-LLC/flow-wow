@@ -74,8 +74,11 @@ function PG.Kinds() return PG.picked == PG.ALL and { "player", "target" } or { P
 local function samples()
     local on, row, across = {}, {}, 0
     for _, kind in ipairs(PG.Kinds()) do
-        for i = 1, SM.Many(kind) do
+        -- (One by itself that has a cast bar: as it is, and casting beside it.)
+        local cast = PG.picked ~= PG.ALL and C.Spec(kind).cast
+        for i = 1, math.max(SM.Many(kind), cast and 2 or 1) do
             local h = sample(kind, i)
+            h.draw.always = cast and i == 2 or nil
             fill(h)
             local l, r = ns.auraArea.Room(h.areas)
             local own, many = h:GetWidth() * h.k, SM.Many(kind) > 1
@@ -130,7 +133,7 @@ function PG.Rows()
             elseif f.options == C.ON then
                 if not ticks[card] then ticks[card] = {}; out[#out + 1] = { ticks = ticks[card], card = card } end
                 table.insert(ticks[card], { key = f.key, label = f.label, tip = f.tip, get = get, set = set })
-            else out[#out + 1] = { key = f.key, label = f.label, tip = f.tip, options = f.options, get = get, set = set, under = f.area ~= nil, card = card } end
+            else out[#out + 1] = { key = f.key, label = f.label, tip = f.tip, options = C.Options(kind, f), get = get, set = set, under = f.area ~= nil, card = card } end
         end
     end
     return out

@@ -95,9 +95,9 @@ UF.OFGROUP = { party = true, partypet = true }
 -- (Ties.lua, T.FIRST) only the first of each stands here by itself: the others hang from it, and these are for when it's switched off.
 -- Measured for a screen 768 high (16:9 at a UI scale of 1, the tightest) up to 1200: nothing on anything else, each at its fullest.
 UF.DEFAULTS = {
-    player = { "CENTER", -300, -140 }, target = { "CENTER", 300, -140 },
-    targettarget = { "CENTER", 480, -140 }, pet = { "CENTER", -131, -140 },
-    focus = { "CENTER", -300, -11 }, focustarget = { "CENTER", -146, -11 },
+    player = { "CENTER", -300, -148 }, target = { "CENTER", 300, -148 },
+    targettarget = { "CENTER", 480, -148 }, pet = { "CENTER", -131, -148 },
+    focus = { "CENTER", -300, -17 }, focustarget = { "CENTER", -146, -17 },
     party1 = { "TOPLEFT", 30, -64 }, party2 = { "TOPLEFT", 30, -129 }, party3 = { "TOPLEFT", 30, -194 }, party4 = { "TOPLEFT", 30, -259 },
     raid = { "TOPLEFT", 410, -30 },
     partypet1 = { "TOPLEFT", 314, -80 }, partypet2 = { "TOPLEFT", 314, -145 }, partypet3 = { "TOPLEFT", 314, -210 }, partypet4 = { "TOPLEFT", 314, -275 },
@@ -460,7 +460,11 @@ end
 local function aurasAgain(f) for _, a in ipairs(f.areas) do AR.Again(a) end end
 
 local function updateCast(f)
-    if f.casts and there(f.unit) then S.CastNow(f.draw, f.reading, f.unit) else S.CastOver(f.draw) end
+    local here = there(f.unit)
+    if f.casts and here then S.CastNow(f.draw, f.reading, f.unit) else S.CastOver(f.draw) end
+    -- (Somebody else: as they are, without a glide from how the last one was.)
+    local who = here and safe(UnitGUID(f.unit)) or false
+    if f.castOf ~= who then f.castOf = who; ns.frameSqueeze.Settle(f.draw) end
 end
 
 -- Whether somebody is in range may be hidden: then the game sets how faint the frame is from its own answer.
@@ -707,12 +711,12 @@ end
 -- other side, outside of what belongs there.
 function UF.DressAreas(areas, p, w, h, swing)
     local spec, k, other = C.Spec(p.kind), p:GetScale(), ns.ties.OTHER[swing]
-    local over, under = FD.Over(p) * k, FD.Under(p) * k
+    local over, under, lift = FD.Over(p) * k, FD.Under(p) * k, FD.Inside(p) * k
     local first, second = areas[1], areas[2]
     if swing and spec.debuffs == swing and spec.buffs ~= swing then first, second = second, first end
     local function where(a) return swing and spec[a.harm and "debuffs" or "buffs"] == swing and other or nil end
-    AR.Dress(first, spec, w, h, over, under, nil, where(first))
-    AR.Dress(second, spec, w, h, over, under, first.plan, where(second))
+    AR.Dress(first, spec, w, h, over, under, nil, where(first), lift)
+    AR.Dress(second, spec, w, h, over, under, first.plan, where(second), lift)
 end
 -- (26.53.234; Ties.lua asks, with the frame's box on the screen.) "If it's too close to one of the edges, the buffs or the pets have to swap
 -- sides": its icons at a side go to the other while there's no room for them on the screen. Not in a fight. -> did that change

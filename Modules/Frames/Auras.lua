@@ -12,7 +12,7 @@
 -- Nothing may be hung on a container: its size is the game's secret.
 --
 --   AR.New(f, harm) -> an area of frame f (f.unit: whose)
---   AR.Dress(a, spec, w, h, over, under, after, where)   out of a fight: as chosen now. w, h: the frame's; over, under: what hangs over and
+--   AR.Dress(a, spec, w, h, over, under, after, where, lift)   (lift: the cast bar inside, which those on the frame keep off) out of a fight: as chosen now. w, h: the frame's; over, under: what hangs over and
 --                                                    under it (a cast bar); after: an area at the same side that comes first; where: not at
 --                                                    the side you chose but there (no room on the screen)
 --   AR.Sides(areas) -> left, right                   how wide what you chose for each side of the frame is
@@ -81,8 +81,8 @@ function AR.Plan(spec, w, h, over, under, after, out)
         -- (On the frame itself: what hurts at its right end, in the middle; what's good at its lower left.)
         out.line, out.deep, out.down = spec.count, 0, false
         out.right = not spec.harm
-        if spec.harm then out.point, out.rel, out.x, out.y, flow = "RIGHT", "RIGHT", -AR.ON, 0, "TOPRIGHT"
-        else out.point, out.rel, out.x, out.y = "BOTTOMLEFT", "BOTTOMLEFT", AR.ON, AR.ON end
+        if spec.harm then out.point, out.rel, out.x, out.y, flow = "RIGHT", "RIGHT", -AR.ON, (spec.lift or 0) / 2, "TOPRIGHT"
+        else out.point, out.rel, out.x, out.y = "BOTTOMLEFT", "BOTTOMLEFT", AR.ON, AR.ON + (spec.lift or 0) end
     else
         -- (Beside it: as many lines as the frame is high, one at least.)
         local lines = math.max(1, math.floor((h + AR.GAP) / step))
@@ -352,8 +352,9 @@ local function fill(a, filter, others)
     if a.f.unit then ask(a, "SetUnit", a.f.unit) end
     box:Show()
 end
-function AR.Dress(a, from, w, h, over, under, after, where)
+function AR.Dress(a, from, w, h, over, under, after, where, lift)
     local spec = AR.Spec(a, from, where)
+    spec.lift = lift or 0
     a.on = spec.where ~= nil and spec.where ~= false and spec.where ~= "off"
     a.plan = a.on and AR.Plan(spec, w, h, over, under, after, a.plan) or nil
     local removes, n

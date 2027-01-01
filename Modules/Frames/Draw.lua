@@ -36,12 +36,18 @@ local NOTHING = {}
 -- Pure. k: how many pixels one unit is; between: the gap's key; edge: the line round the bars (inside of the frame, at its sides). All from the
 -- frame's top left corner, down and right.
 -- now: what shows of what comes and goes: { combo, mana, dots }. Their lines are taken from health, so the frame is as high with them as without.
+-- With the cast bar inside (spec.cast "in") its room is part of the frame, always: health and power have it while nobody casts (now.squeeze:
+-- 0 to 1, how much of it the bar has; Squeeze.lua). spec.high is health's height while somebody does.
 -- -> { x, w (the bars'), healthY, health, powerY, power (false: none), manaY, mana, comboY, combo, letters (how high the bar is that the words in
---      health are made for: as low as it ever gets), castY, cast, nameY (false: in the bar), text (the words' room in the bar), high (all of it, without
+--      health are made for: as low as it ever gets), lettersPower (the same for its power), castY, cast, nameY (false: in the bar), text (the words' room in the bar), high (all of it, without
 --      the cast), room (the cast bar's, under it), side (the picture's size), pictureX }
 function FD.Lay(spec, k, between, out, edge, now)
     out, edge, now = out or {}, edge or 0, now or NOTHING
     local gap = ns.barParts.Gap(between, k, edge)
+    out.cast = S.Px(math.max(FD.CAST_LEAST, spec.high * FD.CAST), k)
+    out.inside = spec.cast == "in" and gap + out.cast or 0
+    local rest = Q.Whole(out.inside * (1 - (now.squeeze or 0)), k)           -- (what health and power have of it now)
+    local mine = out.inside - rest
     local above = spec.words == "above"
     local y = edge + (above and S.Px(FD.NAME, k) + S.Px(1, k) or 0)
     out.nameY = above and 0 or false
@@ -53,18 +59,28 @@ function FD.Lay(spec, k, between, out, edge, now)
     out.health = math.max(out.health, math.min(out.health, S.Px(FD.LEAST, k)) + most)        -- (a low one is higher by what it lacks, always)
     local least = out.health - most
     out.health = out.health - (now.combo and combo or 0) - (now.mana and mana or 0)
-    -- (With your buffs standing on the bar, the words in it keep to its upper part.)
-    local function text(high) return not above and spec.buffs == "on" and math.max(10, high - spec.buffSize - 2) or high end
-    out.text, out.letters = text(out.health), text(least)
-    y = y + out.health
     local worded = spec.powerText and spec.powerText ~= "none"
     out.power = spec.power and S.Px(math.max(3, spec.high * FD.POWER, worded and FD.WORDED or 0), k) or false
+    out.lettersPower = out.power
+    local small = out.health
+    if out.power then
+        local part = Q.Whole(rest * out.power / (out.power + out.health), k)
+        out.power, rest = out.power + part, rest - part
+    end
+    out.health = out.health + rest
+    -- (With your buffs standing on the bar, the words in it keep to its upper part.)
+    local function text(high) return not above and spec.buffs == "on" and math.max(10, high - spec.buffSize - 2) or high end
+    out.text, out.letters = not above and spec.buffs == "on" and text(small) or out.health, text(least)
+    y = y + out.health
     if out.power then out.powerY = y + gap; y = out.powerY + out.power end
     if now.mana then out.manaY = y + gap; y = out.manaY + out.mana end
     if now.combo then out.comboY = y + gap; y = out.comboY + out.combo end
-    out.cast = S.Px(math.max(FD.CAST_LEAST, spec.high * FD.CAST), k)
     out.castY = y + gap
-    out.room = spec.cast and gap + out.cast or 0
+    out.room = spec.cast and out.inside == 0 and gap + out.cast or 0
+    if out.inside > 0 then
+        y = y + mine
+        out.castHigh = math.max(0, y - out.castY)
+    else out.castHigh = out.cast end
     y = y + edge
     out.high = y
     out.gap, out.width, out.edge = gap, spec.width, edge
@@ -75,7 +91,7 @@ function FD.Lay(spec, k, between, out, edge, now)
     out.right = spec.side == "right"
     out.x, out.w = edge + (out.right and 0 or taken), spec.width - taken - 2 * edge
     out.pictureX = out.right and spec.width - out.side or 0
-    out.pictureY = Q.Whole((y - out.side) / 2, k)
+    out.pictureY = Q.Whole((y - out.side) / 2 + 0.001, k)           -- (half a pixel always goes the same way)
     return out
 end
 
@@ -119,12 +135,19 @@ end
 function OWN.Place(f, k)
     local spec = f.spec or FD.SPEC
     f.has.dots = S.Look() == "dots"
+    local squeeze = ns.frameSqueeze.Now(f)
     local L = FD.Lay(spec, k, S.Gap(), f.lay, ns.barParts.Edge(S.LineOf(f), k), f.has)
     f.words, f.dressed = true, true               -- (the cast's words stand in its bar: white)
     f.wide = L.w
     f:SetSize(L.width, L.high)
     line(f, f.health, L.x, L.healthY, L.w, L.health)
-    line(f, f.cast, L.x, L.castY, L.w, L.cast)
+    local seen = L.castHigh * k >= 0.9
+    line(f, f.cast, L.x, L.castY, L.w, seen and L.castHigh or L.cast)
+    f.cast:SetAlpha(seen and 1 or 0)
+    if not f.has.casting then                 -- (over, and its room not taken back yet: the empty bar)
+        f.cast:SetShown(squeeze > 0)
+        if squeeze > 0 then f.cast:SetMinMaxValues(0, 1); f.cast:SetValue(0) end
+    end
     if f.power then
         f.power:SetShown(L.power and true or false)
         if L.power then line(f, f.power, L.x, L.powerY, L.w, L.power) end
@@ -134,7 +157,7 @@ function OWN.Place(f, k)
         if f.has.dots then f.dots:ClearAllPoints(); f.dots:SetPoint("TOP", f, "TOPLEFT", L.x + L.w / 2, -L.comboY)
         else line(f, f.dots, L.x, L.comboY, L.w, L.combo) end
     end
-    ns.barParts.Behind(f.black, f, L.healthY, f.has.casting and L.castY + L.cast or L.high - L.edge, S.Gap(), L.edge, L.x, L.w)
+    ns.barParts.Behind(f.black, f, L.healthY, f.has.casting and L.inside == 0 and L.castY + L.cast or L.high - L.edge, S.Gap(), L.edge, L.x, L.w)
     if f.notchAt then ns.barParts.Notch(f.notch, f.health, f.notchAt, L.w, L.health, k) end
     if f.picture then Q.PictureSize(f.picture, L.side, k) end
     Q.Set(f.square, FD.SIGNS, "name", false)
@@ -192,7 +215,7 @@ function OWN.Power(f)
         for _, t in pairs(f.pows) do t:SetWordWrap(false) end
     end
     local half = L.w - 2 * FD.INSET
-    local size = L.power and math.max(7, math.min(FD.Letters(L.letters), math.floor(L.power - 2 + 0.01))) or 8
+    local size = L.power and math.max(7, math.min(FD.Letters(L.letters), math.floor(L.lettersPower - 2 + 0.01))) or 8
     local asked = FD.TWO[what] or what
     what = ns.barParts.Shorter(asked, half, function(w) return S.Needs(w, size) end)
     f.powered, f.lacks = what, ns.barParts.Without(asked, what)
@@ -211,11 +234,11 @@ function OWN.Words(f)
     OWN.Power(f)
     local above, size = L.nameY ~= false, FD.Letters(L.letters)
     local up = (L.health - L.text) / 2
-    local casting = f.has.casting or false
+    local casting = f.has.casting and (L.inside == 0 or f.has.squeeze == 1) or false         -- (its words when there's all of its room)
     local what, at = FD.Says(f.numbers and f.numbers(f) or spec.numbers, f.state, above, L.power and f.powered == "")
     local half = L.w - 2 * FD.INSET
     local low = at == "power" and L.power
-    local small = low and math.max(7, math.min(size, math.floor(L.power + 0.5)))
+    local small = low and math.max(7, math.min(size, math.floor(L.lettersPower + 0.5)))
     local asked = what
     if not f.state then what = FD.Fitting(what, at, half, size, small) end
     f.what, f.told, f.less = what, nil, ns.barParts.Without(asked, what)
@@ -291,6 +314,9 @@ function FD.Use(f, spec)
     f.spec, f.layout = spec, full and OWN or false
     f.pic = spec and spec.picture or "none"
     if other then
+        f.has.squeeze = nil
+        f.cast:SetAlpha(1)
+        f.cast:SetShown(S.Casting(f))
         f.dressed, f.placedAt, f.square.sig = false, nil, nil
         if f.power then f.power:Show() end
         for _, t in pairs(f.pows or NOTHING) do t:SetShown(false) end
@@ -301,6 +327,8 @@ function FD.Use(f, spec)
         f.square:SetPoint("CENTER", f, "TOPLEFT", 0, 0)
     end
 end
+-- The room of a cast bar inside: what stands on the frame keeps off it.
+function FD.Inside(f) return f.layout and f.lay.inside or 0 end
 -- How high the cast bar under it reaches, that other things keep clear of it. (A slim one's is over its bars.)
 -- (Nor has it a line for combo points: they hang under it, when your class has them there.)
 function FD.Under(f)
