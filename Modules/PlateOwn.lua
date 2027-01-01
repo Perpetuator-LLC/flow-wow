@@ -308,7 +308,7 @@ local function cast(rec)
     if not S.CastNow(rec.f, rec.cast, rec.unit) then return end
     local st = O.stats
     st.casts = st.casts + 1
-    if not rec.cast.readable then
+    if rec.cast.way ~= "own" then
         st.castsHidden = st.castsHidden + 1
         if rec.cast.noSecs then st.noSecs = st.noSecs + 1 end
     end
@@ -514,7 +514,7 @@ function O.Lines()
     local n, st = 0, O.stats
     for _ in pairs(mine) do n = n + 1 end
     local out = { string.format("Flow's own nameplates: %s; sizes %s, combo points as %s, numbers: %s; %d on screen now, %d drawn this session", O.Chosen() and (O.broken and "on, but off until a reload" or cfg().on and "on, chosen" or "on, as Flow comes") or cfg().on == nil and "off, because of " .. tostring(O.Other()) or "off, chosen",
-        S.Size().label .. (S.Bigger() and string.format(", elites and bosses big (%d so far)", st.big) or "") .. ", level " .. S.Level() .. ", gap " .. S.Gap(), S.Look(), S.Numbers(), n, st.drawn) }
+        S.Size().label .. (S.Bigger() and string.format(", elites and bosses big (%d so far)", st.big) or "") .. ", level " .. S.Level() .. ", gap " .. S.Gap(), S.Look(), S.Numbers() .. " as " .. S.Written(), n, st.drawn) }
     if O.broken then out[#out + 1] = "  why: " .. O.broken end
     local left = {}
     for why, k in pairs(st.left) do left[#left + 1] = why .. " " .. k end
@@ -525,6 +525,7 @@ function O.Lines()
         S.refused and ("; the game refused one: " .. S.refused) or "")
     out[#out + 1] = string.format("  raid marks: %d, which one hidden %d, left to the game %d; enemies' own buffs put beyond the signs %d%s", st.marks, st.marksHidden, st.marksLeft, st.beside,
         O.stuck and ("; not any more, so the signs stand under the plate: " .. O.stuck) or "")
+    for _, l in ipairs(ns.castLine.Lines()) do out[#out + 1] = l end
     for _, l in ipairs(Q.Lines()) do out[#out + 1] = l end
     out[#out + 1] = string.format("  a plate is %.0f wide; one unit is %.2f pixels here", wide(), S.PerUnit(A.Safe(UIParent:GetEffectiveScale()), GetPhysicalScreenSize and select(2, GetPhysicalScreenSize()) or nil))
     return out

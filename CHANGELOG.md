@@ -1,5 +1,13 @@
 # Changelog
 
+## 26.53.156
+
+Not checked in game yet:
+
+- **Cast bars grow smoothly.** On Flow's nameplates and unit frames a cast went forward in jumps, and more so the longer your computer had been on: after twelve days about eight a second. Now it moves in every frame, and for a boss in a dungeon, whose times the game hides, the game runs the bar itself, or smooths it. Nothing runs while nobody casts.
+- **Health as: how health is written on Flow's nameplates.** A new row in Flow Unit Frames (`/flow frames`), under Numbers: Amount (820), Percent (23%), Both (820 (23%)) or Split. Split is for the big size: the amount over the bar and the percent in it, and while it casts the spell over the cast bar and its seconds in it. In the slim sizes, where no words fit in a bar, Split is written as Both. Auto, as it comes: your target's as 820/3.5K and the others' as 23%, and both in the big size. Where the game gives no percent, the amount stands there, and the diagnostics count it.
+- **Each look can be seen before you choose it.** The third column of Flow Unit Frames now has a sample that always shows the soft circle (on a bit of grass, where you can see it), one with the round picture and the dragon round it, one in the big size with its words in the bars, and a big boss with its health split. Each says which choice it is.
+
 ## 26.53.155
 
 Not checked in game yet:

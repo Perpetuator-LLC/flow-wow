@@ -535,6 +535,7 @@ list to walk through.
 
 ## Fights, meters and nameplates
 
+- **26.53.156** Cast bars on Flow's nameplates and unit frames that grow smoothly, and how health is written: amount, percent, both, or split over and in the bar (not checked in game yet). *`/flow frames`, Health as*
 - **26.53.153** Plain signs at the left of Flow's nameplates instead of a square: level, the game's dragon or silver star, raid mark, and what a quest wants (kill, loot, talk, use, with your count and the (o)). Level, gap, a big size with the words in the bars, a line where Execute starts, your target's picture round in its dragon frame (not checked in game yet). *`/flow frames`: Level, Gap, Size, Picture, Numbers, "Bigger for elites and bosses"*
 - **26.53.153** Flow Unit Frames: the taller one is, the more is written in it (not checked in game yet). *Flow Edit Mode, Ctrl + wheel on a frame*
 - **26.53.148** Flow Unit Frames drawn as Flow's nameplates are, with the same signs, numbers and looks; one window with samples and every choice of both, which was Flow Threat Bars (the frames stay off until you tick them; not checked in game yet). *`/flow frames`, "Use these unit frames", the kinds, "Health"; also `/flow threat sample`*

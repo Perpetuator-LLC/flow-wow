@@ -3,7 +3,7 @@ The CurseForge project description for Flow (unfettered), project 1790624. Every
 line of dashes is pasted into the site by the maintainer: authors.curseforge.com, the project,
 Description, editor set to Markdown (docs/PUBLISHING.md). Keep it short enough to read on the
 page: a new feature goes at the top of "New lately" and an old line drops off its end;
-docs/FEATURES.md is the full index and README.md tells each at length. Last matched to 26.53.144.
+docs/FEATURES.md is the full index and README.md tells each at length. Last matched to 26.53.156.
 -->
 
 ----------------------------------------------------------------------------------------------
@@ -27,7 +27,7 @@ each marked "not checked in game yet": reports are very welcome.
 ## New lately
 
 - **One route over both continents:** the route finishes the zone you're in, then goes to the one you can be done with soonest, on either side of the sea. A zeppelin, boat or hearthstone is just travel that costs time, and the Flow Router shows the whole way in order (not checked in game yet).
-- **Nameplates that say what you want of a mob:** the level as a plain number, the game's own dragon for an elite, the raid mark, and a small sign to kill, loot, talk to or use it, with your count and Flow's (o) when it's for the step you're on. A big size with the words in the bars, for all or for elites and bosses. `/flow frames` has every choice (not checked in game yet).
+- **Nameplates that say what you want of a mob:** the level as a plain number, the game's own dragon for an elite, the raid mark, and a small sign to kill, loot, talk to or use it, with your count and Flow's (o) when it's for the step you're on. A big size with the words in the bars, for all or for elites and bosses. Health as an amount, a percent, or both, and casts that grow smoothly. `/flow frames` has every choice, with a sample of each look (not checked in game yet).
 - **A small quest log:** drop the quests you can't do yet, and Flow remembers them and puts each back on your route when you have the level or tick its dungeon or zone. A window says what you'd lose and who gives each again, and Flow Quest Log opens on what you're working on, by zone or as one list in your route's order, with the rest folded (not checked in game yet).
 - **Unit frames that look like the nameplates:** you, your target, its target, your pet and your party in the same thin lines, with the level, elite sign or raid mark at the left and your casts in the name's line. Off until you tick them; `/flow frames` has samples of them and of the nameplates, with every size and look (not checked in game yet).
 - **Point at a quest, see all of it:** in the game's quest list, on its objective tracker and before you accept, Flow says where the quest starts, where each objective is or what it costs to buy, and who takes it, where and how far (not checked in game yet).

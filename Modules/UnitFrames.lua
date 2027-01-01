@@ -197,12 +197,12 @@ function UF.StateText(dead, ghost, offline)
     return nil
 end
 
--- Its health's numbers (S.Words' first answer): "health" for the numbers and for "Dead", "percent", "both", or "" for nothing.
+-- Its health's numbers (S.Words' first answer): "health" for the numbers and for "Dead", "percent", "ends" (both, at the two ends of its bar), or "" for nothing.
 -- compact: a small frame, which has room for the percent only; big: a tall one, with room for both in its bar.
 function UF.Says(mode, compact, state, big)
     if state then return "health" end
     if mode == "none" then return "" end
-    if big and mode == "both" then return "both" end
+    if big and mode == "both" then return "ends" end
     if big then return mode == "percent" and "percent" or "health" end
     return (compact or mode == "percent") and "percent" or "health"
 end

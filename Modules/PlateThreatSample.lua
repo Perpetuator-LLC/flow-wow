@@ -40,21 +40,28 @@ X.ROWS = {
     { mode = "onyou", back = 0.55, vals = { 60 }, says = "It's on you. Blue fills the red: the tank has it back." },
     -- What stands at the left. level, class, mark, todo, now: what it is and what you want of it (level X.MINE, normal, nothing).
     -- unit: whose picture stands in for your target's; always: it casts whether the others do or not; notch: where a finishing
-    -- blow starts; size: its own, whatever you chose.
+    -- blow starts; size and own: what it always has, whatever you chose, so that each look can be seen without a click; ground: on a
+    -- bit of grass (the dark behind a sign can't be seen on a dark window); drop: this much lower (a big one is higher than its row).
     { left = true, says = "Your own level: yellow." },
     { left = true, level = 42, class = "elite", says = "Elite: the gold dragon." },
-    { left = true, level = 39, class = "rare", says = "Rare: the silver star." },
+    { left = true, level = 39, class = "rare", todo = { kind = "item", label = "2/6" }, says = "Rare: the silver star. It drops something you need, if it's in your way." },
     { left = true, level = 43, class = "rareelite", says = "Rare elite: the dragon in silver." },
     { left = true, level = -1, class = "worldboss", says = "A boss, or a level the game won't say." },
-    { left = true, level = 42, class = "elite", mark = 8, says = "With a raid mark." },
+    { left = true, level = 42, class = "elite", mark = 8, own = { level = "soft" }, ground = true, says = "Level, Soft circle: dark behind each sign, here with a raid mark." },
     { left = true, level = 41, class = "elite", todo = { kind = "kill", label = "3/10" }, now = "route", says = "Kill it for the step you're on." },
-    { left = true, level = 28, todo = { kind = "item", label = "2/6" }, says = "It drops something you need: if it's in your way." },
     { left = true, level = 42, class = "elite", mark = 7, todo = { kind = "kill", label = "3/10" }, now = "route", says = "All of it at once." },
-    { left = true, level = 42, class = "elite", unit = "player", target = true, always = true, notch = 0.20,
-      says = "Your target, casting. Down from the thin line, Execute or Hammer of Wrath works." },
-    { left = true, level = 42, class = "elite", target = true, always = true, size = S.BIG, mode = "pull", back = 0.80, vals = { 35 }, dots = { 4, true },
-      says = "The big size: the words stand in the bars." },
+    { left = true, level = 42, class = "elite", unit = "player", target = true, always = true, notch = 0.20, own = { picture = function() return X.Pictured() end },
+      says = "Picture, Still: the dragon goes round it. The thin line: where Execute starts." },
+    { left = true, level = 42, class = "elite", target = true, always = true, size = S.BIG, own = { written = "both" }, mode = "pull", back = 0.80, vals = { 35 }, drop = 6,
+      says = "Size, Big: the words in the bars. Health as Both." },
+    { left = true, level = -1, class = "worldboss", target = true, always = true, size = S.BIG, own = { written = "split" }, mode = "pull", back = 0.55, vals = { 82 }, drop = 16,
+      says = "Big, a boss. Health as Split: the amount over the bar, the percent in it." },
 }
+-- The sample with your target's picture has one before you chose any, too.
+function X.Pictured()
+    local kind = S.PictureKind()
+    return kind == "none" and "still" or kind
+end
 X.MINE, X.RANGE = 40, 8
 -- The unit frames' samples. x, y: where in their part of the window; color and power: as UF.NameColor and UF.POWER_COLORS
 -- have them; hp, mp: how much of how much.
@@ -68,8 +75,8 @@ X.UNITS = {
 X.UNITS_H = 96          -- how high they stand together
 X.HP = { { 2010, 2010 }, { 1902, 2010 }, { 1249, 2010 }, { 12345, 45600 }, { 640, 1880 }, { 1880, 1880 },
     { 1249, 2010 }, { 187, 2010 }, { 1500, 1920 }, { 123456, 456000 }, { 2010, 2010 }, { 95, 1880 },
-    { 1900, 1900 }, { 6800, 6800 }, { 1700, 1850 }, { 5210, 6100 }, { 190000, 200000 }, { 6100, 6100 }, { 4100, 6100 }, { 310, 640 }, { 5900, 6400 },
-    { 980, 6100 }, { 3900, 6100 } }
+    { 1900, 1900 }, { 6800, 6800 }, { 1700, 1850 }, { 5210, 6100 }, { 190000, 200000 }, { 6100, 6100 }, { 4100, 6100 }, { 5900, 6400 },
+    { 980, 6100 }, { 3900, 6100 }, { 98000, 200000 } }
 for i, row in ipairs(X.ROWS) do
     row.hp = X.HP[i]
     row.target = row.target or row.dots ~= nil or i == 3 or i == 4 or i == 10
@@ -77,8 +84,9 @@ end
 X.LINES, X.LEFTS = 6, #X.ROWS - 12       -- how many stand under each other, in the first two columns and in the third
 X.TOP = 1000
 X.CAST_SECS = 3
+X.GRASS = { 0.36, 0.44, 0.24 }
 
-X.NOTE = "Blue: the tank's threat, drawn to one scale on every enemy. In front: yours, or while you tank, the closest player's. Where the blue ends, the enemy turns. Combo points turn green when a finisher is ready. The brighter samples are your target, with its numbers. A big one is drawn a little smaller here than it will be, but for the last. With the game's own nameplates, the bar stands under the health bar of the game's own nameplates."
+X.NOTE = "Blue: the tank's threat, drawn to one scale on every enemy. In front: yours, or while you tank, the closest player's. Where the blue ends, the enemy turns. Combo points turn green when a finisher is ready. The brighter samples are your target, with its numbers. A big one is drawn a little smaller here than it will be, but for the last two. With the game's own nameplates, the bar stands under the health bar of the game's own nameplates."
 
 -------------------------------------------------------------------------------
 -- What you can try: a line for each choice, then the ticks
@@ -88,7 +96,7 @@ X.NOTE = "Blue: the tank's threat, drawn to one scale on every enemy. In front: 
 local function listed(list, tip)
     return function()
         local out = {}
-        for i, d in ipairs(list) do out[i] = { d.key, d.label, d.tip or tip } end
+        for i, d in ipairs(list) do out[i] = { d.key, d.label, d.tip or tip, d.width } end
         return out
     end
 end
@@ -109,6 +117,8 @@ X.CHOICES = {
       options = listed(S.LOOKS) },
     { key = "numbers", label = "Numbers", get = function() return S.Numbers() end, set = function(k) S.Choose("numbers", k) end,
       options = listed(S.NUMBERS) },
+    { key = "written", label = "Health as", get = function() return S.Written() end, set = function(k) S.Choose("written", k) end,
+      options = listed(S.WRITTEN) },
     { key = "picture", label = "Picture", get = function() return S.PictureKind() end, set = function(k) S.Choose("picture", k) end,
       options = listed(S.PICTURES) },
     { key = "unittext", label = "Health", units = 3, get = function() return ns.unitFrames.TextMode() end, set = function(k) ns.unitFrames.SetText(k) end,
@@ -218,14 +228,20 @@ local function plate(f, i)
     local col = row.left and 2 or row.tank and 0 or 1
     local line = row.left and i - first - 1 or (i - 1) % X.LINES
     local p = S.New(f)
-    p.index, p.always, p.size = i, row.always or false, row.size or false
+    p.index, p.always, p.size, p.own = i, row.always or false, row.size or false, row.own or false
     S.Big(p, O.IsBig(row.level or X.MINE, row.class))
     S.Place(p)
     S.Wide(p, math.max(90, math.min(S.WIDTH, O.Wide())))
-    p.atX, p.atY = 14 + X.ROOM[col + 1] + col * X.COL, X.Top() + 38 + line * X.ROW + (row.size and 6 or 0)
+    p.atX, p.atY = 14 + X.ROOM[col + 1] + col * X.COL, X.Top() + 38 + line * X.ROW + (row.drop or 0)
     fit(p)
     S.Name(p, "Sample enemy")
     S.Square(p, { level = row.level or X.MINE, mine = X.MINE, range = X.RANGE, class = row.class or "normal", mark = row.mark })
+    if row.ground then
+        p.ground = f:CreateTexture(nil, "BORDER")
+        p.ground:SetColorTexture(X.GRASS[1], X.GRASS[2], X.GRASS[3], 1)
+        p.ground:SetPoint("TOPLEFT", f, "TOPLEFT", p.atX - 46, -p.atY + 14)
+        p.ground:SetSize(p.wide + 52, 32)
+    end
     p.unit = row.unit
     p.tell = function(q) S.Health(q, nil, row.hp[1], row.hp[2]) end
     S.Marks(p, row.todo, row.now)
@@ -299,7 +315,7 @@ end
 
 local function build()
     local f = CreateFrame("Frame", "FlowThreatBars", UIParent)
-    f:SetSize(X.W, math.max(X.UnitsAt() + 26 + X.UNITS_H + 54, X.Top() + 38 + X.LEFTS * X.ROW + 8))
+    f:SetSize(X.W, math.max(X.UnitsAt() + 26 + X.UNITS_H + 54, X.Top() + 38 + X.LEFTS * X.ROW + 18))
     f:SetPoint("CENTER", 0, 0)
     f:EnableMouse(true)
     f.bg = f:CreateTexture(nil, "BACKGROUND"); f.bg:SetAllPoints()
@@ -317,7 +333,7 @@ local function build()
         h:SetPoint("TOPLEFT", i == 2 and X.UNITS_X or 14, i == 3 and -X.UnitsAt() - 4 or -(ns.theme.TITLE_H + 6))
         h:SetText(words)
     end
-    for i, words in ipairs({ "Tanking", "Not tanking", "At the left" }) do
+    for i, words in ipairs({ "Tanking", "Not tanking", "Signs, and looks to choose" }) do
         local h = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
         h:SetPoint("TOPLEFT", 14 + (i - 1) * X.COL, -X.Top())
         h:SetText(words)

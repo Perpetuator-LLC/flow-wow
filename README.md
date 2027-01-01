@@ -27,7 +27,7 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 - **One route over both continents** (26.53.154, not checked in game yet): a zeppelin, boat or hearthstone is travel that costs time, and nothing more. The route finishes the zone you're in, then goes to the one you can be done
   with soonest, on either side of the sea, and the Flow Router shows the whole way in order. One setting, "Finish each zone before leaving it", where there were three.
 - **Nameplates that say what you want of a mob** (26.53.153, not checked in game yet): at the left the level as a plain number, the game's own dragon for an elite or silver star for a rare one, its raid mark, and a small sign to kill, loot,
-  talk to or use it, with your count and Flow's (o) when it's for the step you're on. A big size with the words in the bars, for all or for elites and bosses, and a thin line where Execute starts to work. `/flow frames` has every choice.
+  talk to or use it, with your count and Flow's (o) when it's for the step you're on. A big size with the words in the bars, for all or for elites and bosses, and a thin line where Execute starts to work. Health as an amount, a percent, both or split (26.53.156), and casts that grow smoothly. `/flow frames` has every choice, with a sample of each look.
 - **Your quests by zone, or one plain list** (26.53.152, not checked in game yet): the tick By zone at the top of Flow Quest Log. On: each zone a block of its own shade, and a bracket round each continent. Off: one list
   in the order your route goes. What can't be done now is folded under Later either way.
 - **A small quest log: drop quests for now** (26.53.150, not checked in game yet): a quest that's too high, needs a group, or is for a dungeon or zone you haven't ticked can leave your log. Flow remembers it
@@ -1566,6 +1566,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   your combo points on your target. While it casts, the spell's name takes the name's line with the seconds left: amber
   you can interrupt, grey you can't. Four sizes, combo points as dashes or dots. Numbers (26.53.101) for none, your target or all
   enemies: your target's health at the end of its name's line ("1.24K/2.01K") and its threat beside the threat bar; "all" adds the others' health in percent.
+  Health as (26.53.156, not checked in game yet) says how: the amount, the percent, both in one, "1.24K (62%)", or, in the big size, split: the amount over the bar and the percent in it.
   At the left (26.53.153, not checked in game yet) the level in the game's own colours for how hard it is for you, a skull for a boss, the game's dragon for an elite or silver star
   for a rare one, the raid mark, and what a quest of yours wants of it, with your count. Your target's picture beyond them, round in its dragon frame or moving, if you choose one.
   The gaps between the bars clear, black or none; a big size with the words in the bars, for all or for elites and bosses; a thin line on your target's health where Execute or

@@ -41,7 +41,10 @@ itself to the pull: two mobs past a full track look the same, and at the start a
   quest wants with its count and the (o) over that. Only the level's room is always kept; the plate never moves. Three looks: plain number (the start), soft circle, in the name.
 - **Two signs of Flow's at most** (26.53.153): what to do, and the (o) if it's for the step you're on. Flow's own plain pictures: a skull, a diamond or a star would pass for a raid mark there.
 - **Health stays where it is during a cast** (26.53.153): it used to make way for the seconds just when you want to know whether a finishing blow works. That place has a thin line of its own on your target (Execute, Hammer of Wrath).
-- **Five choices, no more** (26.53.153): "We don't want to overdo it." Level, Gap (clear, black, none), Size, Picture, Numbers, and one tick for bigger elites and bosses.
+- **Five choices, no more** (26.53.153): "We don't want to overdo it." Level, Gap (clear, black, none), Size, Picture, Numbers, and one tick for bigger elites and bosses. One more row since 26.53.156, beside Numbers:
+- **Health as** (26.53.156): "Sometimes you need to see the percent, sometimes you need to see the health." Amount, percent, both in one, or split: over the bar and in it, and a cast's words the same way. Auto keeps what there was.
+- **A cast grows in every frame** (26.53.156), told from its own start; from the time itself a status bar goes in jumps once the computer has been on for days.
+- **A sample for each look that needs a choice** (26.53.156): one that can't be seen without a click isn't found.
 - **Your target's picture** (26.53.147): none (the start), still, moving. Beyond the signs, so none is under it; since 26.53.153 the still one is round, in the game's own dragon frame. The moving one is the game's model, for one target, started
   once for each change of target; where the game hides who it is, the still one.
 - The raid mark is Flow's own drawing, the game's is see-through. Where its number is hidden it's cut out of the game's sheet by the hidden number; should the game refuse that, its own mark is left to show.

@@ -419,7 +419,7 @@ ns:Register("test", "click: Flow Unit Frames shows every sample; its X, /flow th
         t:eq(p.bar:IsShown() and true or false, X.ROWS[i].mode ~= nil, "drawn: " .. tostring(p.says:GetText()))
         if p.dots and p.dots:IsShown() then dots = dots + 1 end
     end
-    t:eq(dots, 3, "combo points on three of them")
+    t:eq(dots, 2, "combo points on two of them")
     t:ok(pcall(X.frame.close:GetScript("OnClick"), X.frame.close) and not X.Shown(), "the X closes it")
     local e = ns:Get("editEntry", "threatbars")
     t:ok(e and e.sample and pcall(e.set, true) and e.get() == true, "Flow Edit Mode shows it")

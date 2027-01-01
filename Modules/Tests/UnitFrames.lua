@@ -40,7 +40,7 @@ ns:Register("test", "unitframes: what stands at the end of the name's line", fun
     t:eq(UF.Says("current", false), "health", "what's left only: the same place")
     t:eq(UF.Says("percent", false), "percent", "percent")
     t:eq(UF.Says("both", true), "percent", "a small frame: percent, whatever was chosen")
-    t:ok(UF.Says("both", false, nil, true) == "both" and UF.Says("both", true, nil, true) == "both", "a tall one: the amount and the percent, in its bar")
+    t:ok(UF.Says("both", false, nil, true) == "ends" and UF.Says("both", true, nil, true) == "ends", "a tall one: the amount and the percent, at the two ends of its bar")
     t:ok(UF.Says("percent", false, nil, true) == "percent" and UF.Says("current", false, nil, true) == "health", "or the one you chose")
     t:ok(UF.Tall(1.3) and UF.Tall(UF.TALL) and (not UF.Tall(1) or S.Size().words), "tall from there on")
     t:ok(UF.ScaleFor(nil, 1, "target") == 1.3 and UF.ScaleFor(nil, 1, "player") == 1 and UF.ScaleFor({ scale = 0.9 }, 1, "target") == 0.9, "your target starts larger; what you chose stays")
@@ -782,7 +782,7 @@ ns:Register("test", "click: the unit frames' samples, ticks and numbers in Flow 
             for _, b in ipairs(f.choices) do
                 if b.choice.key == "unittext" and b.option[1] == o[1] then t:runs("a click on " .. o[1], b:GetScript("OnClick"), b) end
             end
-            local text = by.target.nums[by.target.what == "both" and "health" or by.target.what]
+            local text = by.target.nums[by.target.what == "ends" and "health" or by.target.what]
             t:eq(text and text:GetText(), o[2], o[1] .. ": as its button says it")
         end
         t:ok(by.target.square.class == "elite" and by.party.square.mark:IsShown(), "an elite, and a raid mark")

@@ -2,6 +2,7 @@
 -- tried (PlateThreatSample.lua). Stands in only for Flow's own functions, never the game's.
 local _, ns = ...
 local S, O, Q = ns.plateSlim, ns.plateOwn, ns.plateSquare
+local C, BP = ns.castLine, ns.barParts
 
 local function with(tbl, over, fn)
     local was = {}
@@ -142,7 +143,7 @@ ns:Register("test", "nameplates: a cast takes the name's line and gives it back 
         local short = f.spell:GetWidth()
         S.Cast(f, { name = ("A spell with a very long name "):rep(4), start = now, finish = now + 1000, locked = true })
         t:ok(f.spell:GetWidth() >= short and f.spell:GetWidth() + S.Column("secs") <= f.wide, "a long one is cut: the seconds still have their place")
-        S.CastLook(GetTime() + 5)
+        C.Look(GetTime() + 5)
         t:ok(not S.Casting(f) and not f.cast:IsShown() and f.name:GetText() == "Another name", "over: the name again")
         S.Combo(f, 3, 5, false)
         t:ok(f.dots:IsShown() and #f.dots.lines == 5, "five dashes")
@@ -266,6 +267,7 @@ ns:Register("test", "click: every choice on Flow Unit Frames, and the nameplates
             click(f.choices, "combo", d.key)
             t:ok(S.Look() == d.key and f.plates[8].look == d.key and f.plates[8].dots:IsShown(), d.label .. ": on the samples")
         end
+        click(f.choices, "size", "432")
         local mine, other = f.plates[3], f.plates[12]
         click(f.choices, "numbers", "mine")
         t:ok(mine.nums.health:GetText() == "1.24K/2.01K" and mine.nums.health:IsShown() and mine.share:GetText() == "82%", "your target: its health and the threat")
@@ -297,7 +299,7 @@ ns:Register("test", "click: every choice on Flow Unit Frames, and the nameplates
         t:ok(pcall(ns.commands.plates, ""), "/flow plates says how it stands")
         click(f.ticks, "casting")
         X.Show(false)
-        t:ok(not X.casting and next(S._casts) == nil or not S.Casting(f.plates[1]), "closed: nothing goes on running")
+        t:ok(not X.casting and not S.Casting(f.plates[1]), "closed: nothing goes on running")
     end)
     X.Show(shown)
 end)
@@ -487,10 +489,9 @@ ns:Register("test", "nameplates: the big size has its words in the bars, for all
         S.SetBigger(true)
         t:ok(f.words and f.lay.health > 10 and f.what == "both", "ticked: big")
         f.tell(f)
-        t:ok(f.nums.health:GetText() == "1.24K/2.01K" and f.nums.percent:GetText() == "62%" and f.nums.health:IsShown() and f.nums.percent:IsShown(), "its amount and its percent")
+        t:ok(f.nums.health:GetText() == "1.24K (62%)" and f.nums.health:IsShown() and not f.nums.percent:IsShown(), "its amount and its percent")
         local p1, on1 = room(f.nums.health)
-        local p2, on2 = room(f.nums.percent)
-        t:ok(p1 == "LEFT" and p2 == "RIGHT" and on1 == f.health and on2 == f.health, "at the two ends of the health bar")
+        t:ok(p1 == "RIGHT" and on1 == f.health, "at the end of the health bar")
         t:ok(select(2, room(f.share)) == f.bar, "the share in the threat bar")
         local now = GetTime() * 1000
         S.Cast(f, { name = "Shadow Bolt", start = now, finish = now + 1500, locked = false })
@@ -500,6 +501,33 @@ ns:Register("test", "nameplates: the big size has its words in the bars, for all
         t:ok(not f.words, "no elite: the size of the rest")
         S.SetBigger(false); S.Choose("size", "big")
         t:ok(f.words, "Big for all")
+        S.all[f] = nil
+        f:Hide()
+    end)
+end)
+
+ns:Register("test", "nameplates: health as amount, percent, both or split, and a cast goes by it (26.53.156)", function(t)
+    t:eq((S.Words("all", true, true, "auto")), "both", "Auto in the big size: both")
+    t:eq((S.Words("all", true, false, "split")), "both", "no bar to put words in: both")
+    t:eq((S.Words("mine", false, true, "both")), "", "whose is another choice")
+    kept(function(db)
+        local f = S.New(UIParent)
+        local function at(text) local _, on = text:GetPoint(1); return on end
+        f.tell = function(g) S.Health(g, nil, 1249, 2010) end
+        f.size = S.BIG
+        db.written = "split"
+        S.Name(f, "Sample enemy")
+        S.Target(f, true); S.Place(f); f.tell(f)
+        t:ok(f.nums.health:GetText() == "1.24K" and at(f.nums.health) == f, "split: the amount over the bar")
+        t:ok(f.nums.percent:GetText() == "62%" and at(f.nums.percent) == f.health, "the percent in it")
+        local now = GetTime() * 1000
+        S.Cast(f, { name = "Shadow Bolt", start = now, finish = now + 1500, locked = false })
+        t:ok(f.spell:IsShown() and at(f.spell) == f and not f.name:IsShown() and at(f.right) == f.cast and f.nums.health:IsShown(), "casting: the spell over the bars, its seconds in the cast bar, health where it was")
+        db.written = "both"
+        S.Again()
+        t:ok(f.name:IsShown() and at(f.spell) == f.cast and at(f.right) == f.cast, "both, chosen in the middle of it: the spell in the cast bar")
+        t:ok(f.nums.health:GetText() == "1.24K (62%)" and at(f.nums.health) == f.health and not f.nums.percent:IsShown(), "and health in one")
+        S.CastOver(f)
         S.all[f] = nil
         f:Hide()
     end)
@@ -672,12 +700,15 @@ ns:Register("test", "nameplates: the window has a sample of each thing that can 
             local q = p.square
             if row.left then has[q.text .. " " .. (q.key or "-") .. " " .. (q.index or "-") .. " " .. (p.todo and p.todo.kind or "-") .. " " .. (p.now and "o" or "-")] = true end
         end
-        for _, want in ipairs({ "40 - - - -", "42 dragon - - -", "39 star - - -", "43 silver - - -", "skull dragon - - -", "42 dragon 8 - -", "41 dragon - kill o", "28 - - item -", "42 dragon 7 kill o" }) do
+        for _, want in ipairs({ "40 - - - -", "42 dragon - - -", "39 star - item -", "43 silver - - -", "skull dragon - - -", "42 dragon 8 - -", "41 dragon - kill o", "42 dragon 7 kill o" }) do
             t:ok(has[want], "a sample: " .. want)
         end
         target, always = yours(f)
         t:ok(target.notch:IsShown() and S.Casting(target) and target.nums.health:IsShown(), "your target casts at low health, and the number is still there")
         t:ok(always.words and not f.plates[1].words, "one is always in the big size")
+        t:ok(always.what == "split" and always.nums.health:GetText() == "98K" and always.nums.percent:GetText() == "49%" and f.plates[22].nums.health:GetText() == "3.9K (63%)", "Split and Both, each with a sample of its own")
+        t:ok(S.Level() ~= "soft" and f.plates[18].square.look == "soft", "a soft circle before you choose it")
+        t:ok(target.picture and target.picture.shows == "still", "and the picture with the dragon round it")
     end)
     t:ok(not S.Casting(target) and not S.Casting(always), "closed: nothing goes on running")
 end)
@@ -695,12 +726,25 @@ ns:Register("test", "click: Level and Gap show on every sample at once (26.53.15
     end)
 end)
 
+ns:Register("test", "click: Health as shows on every sample that has numbers, its words where they fit (26.53.156)", function(t)
+    samples(t, function(f, db, click)
+        local mine, other = f.plates[3], f.plates[12]
+        local function says(p) return (p.nums.health:IsShown() and p.nums.health:GetText() or "") .. "|" .. (p.nums.percent:IsShown() and p.nums.percent:GetText() or "") end
+        for _, d in ipairs({ { "amount", "1.24K|", "95|" }, { "percent", "|62%", "|5%" }, { "both", "1.24K (62%)|", "95 (5%)|" }, { "split", "1.24K (62%)|", "95 (5%)|" }, { "auto", "1.24K/2.01K|", "|5%" } }) do
+            click("written", d[1])
+            t:ok(db.written == d[1], d[1] .. ": kept")
+            t:eq(says(mine), d[2], d[1] .. ": your target")
+            t:eq(says(other), d[3], d[1] .. ": another")
+        end
+    end)
+end)
+
 ns:Register("test", "click: Picture, the big size and Bigger for elites and bosses show on the samples (26.53.153)", function(t)
     samples(t, function(f, db, click)
         local target = yours(f)
         for _, kind in ipairs({ "still", "moving", "none" }) do
             click("picture", kind)
-            t:ok(db.picture == kind and (target.picture and target.picture.shows or "none") == kind, kind .. ": on the sample of your target")
+            t:ok(db.picture == kind and target.picture and target.picture.shows == (kind == "none" and "still" or kind), kind .. ": on the sample of your target, which always has one")
         end
         click("size", "big")
         t:ok(f.plates[1].words and f.plates[13].words, "Big: all of them")
@@ -727,6 +771,83 @@ ns:Register("test", "numbers: three digits and a letter, rounded down, never 0 f
         local n = p.breakpoint * 1.2345
         t:near(math.floor(n / p.significandDivisor) / p.fractionDivisor, tonumber((NU.Short(n):gsub("%a", ""))), 0.0001, "the game is told the same cut, from " .. p.breakpoint)
     end
+end)
+
+ns:Register("test", "numbers: an amount with its percent, and the amount alone where the game gives no percent (26.53.156)", function(t)
+    local NU = ns.numbers
+    local texts = { health = UIParent:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"), percent = UIParent:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall") }
+    local stats, why = NU.stats, NU.why
+    NU.stats = { written = 0, refused = 0 }
+    local function game(n) if hidden(n) then return "7.77K" end return NU.Short(n) end
+    local ok, err = pcall(function()
+        t:ok(NU.Both(texts.health, nil, 820, 3500) and texts.health:GetText() == "820 (23%)", "both in one")
+        NU.Forget()
+        with(NU, { Hidden = hidden, Game = game, GameConfig = function() return {} end, GamePercent = function() error("not allowed") end }, function()
+            t:ok(NU.Both(texts.health, "target", HID, HID) and texts.health:GetText() == "7.77K", "no percent given: the amount")
+            t:ok(BP.Health(texts, "percent", "target", HID, HID) and texts.percent:GetText() == "7.77K", "the same where only a percent was asked for, and it says so")
+            t:ok(not BP.Health(texts, "split", "target", HID, HID) and (texts.percent:GetText() or "") == "" and texts.health:GetText() == "7.77K", "split: the amount is there once")
+            t:eq(NU.stats.noPercent, 3, "counted for the diagnostics")
+        end)
+    end)
+    NU.Forget()
+    NU.stats, NU.why = stats, why
+    texts.health:Hide(); texts.percent:Hide()
+    if not ok then error(err, 0) end
+end)
+
+-- Cast lines with nothing else running.
+local function alone(fn)
+    local ok, err = pcall(with, C, { running = {}, refused = {}, stats = C.NewStats() }, fn)
+    C.Wake()
+    if not ok then error(err, 0) end
+end
+ns:Register("test", "cast line: it grows from its own start, a little in every frame, and only while it is seen (26.53.156)", function(t)
+    alone(function()
+        local bar = ns.ui.Bar(UIParent)
+        bar:SetPoint("CENTER"); bar:SetSize(50, 2)
+        local now = GetTime()
+        C.Run(bar, { name = "Shadow Bolt", start = now * 1000 - 500, finish = now * 1000 + 1500 })
+        local lo, hi = bar:GetMinMaxValues()
+        t:ok(lo == 0 and math.abs(hi - 2) < 0.01, "0 to its length, not the time since the computer started")
+        t:near(bar:GetValue(), 0.5, 0.01, "where it is now")
+        t:ok(C._every:IsShown() and C._look:IsShown(), "it runs")
+        for i = 1, 3 do
+            C.Move(now + i * 0.016)
+            t:near(bar:GetValue(), 0.5 + i * 0.016, 0.002, "a frame on: a little further")
+        end
+        bar:Hide()
+        C.Move(now + 1)
+        t:near(bar:GetValue(), 0.548, 0.002, "not seen: left alone")
+        C.Run(bar, { name = "Drain Life", start = now * 1000 - 500, finish = now * 1000 + 1500, channel = true })
+        t:near(bar:GetValue(), 1.5, 0.01, "a channel runs down")
+        C.Look(now + 5)
+        t:ok(not C.On(bar) and not bar:IsShown() and not C._every:IsShown() and not C._look:IsShown(), "over: nothing runs when nobody casts")
+    end)
+end)
+ns:Register("test", "cast line: one whose times are hidden goes by the game's timer, or glides where that is refused (26.53.156)", function(t)
+    alone(function()
+        local bar = ns.ui.Bar(UIParent)
+        bar:SetPoint("CENTER"); bar:SetSize(50, 2)
+        local asked, allowed, glides, over = 0, true, 0, false
+        local function one(channel) C.Run(bar, { unit = "target", start = HID, finish = HID, channel = channel, over = function() return over end }) end
+        with(C, { Hidden = hidden, Duration = function() return {} end, Eased = function() glides = glides + 1 end,
+            Timer = function() asked = asked + 1; if not allowed then error("secret values are not allowed") end end }, function()
+            one(false)
+            t:ok(asked == 1 and C.On(bar) and not C._every:IsShown() and C._look:IsShown(), "the game runs it: nothing of Flow's in every frame")
+            allowed = false
+            one(true)
+            C.Move(GetTime())
+            t:ok(asked == 2 and glides == 1 and C._every:IsShown(), "refused: the hidden times as they are, smoothed")
+            one(true)
+            t:ok(asked == 2, "and it isn't asked again")
+            one(false)
+            t:ok(asked == 3, "a cast that isn't a channel is another matter")
+            t:ok((C.Lines()[1] or ""):find("not allowed", 1, true), "the diagnostics say what the game said")
+            over = true
+            C.Look(GetTime())
+            t:ok(not C.On(bar), "the game says it's over")
+        end)
+    end)
 end)
 
 ns:Register("test", "numbers: a hidden one is only handed on, and nothing is written where the game won't (26.53.101)", function(t)

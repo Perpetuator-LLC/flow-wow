@@ -147,8 +147,29 @@ function NU.Percent(text, unit, cur, max)
     return true
 end
 
+-- (26.53.156) "820 (23%)" in one text; only the amount where the game gives no percent for a health it hides. -> written?
+function NU.Both(text, unit, cur, max)
+    if NU.Hidden(cur) or NU.Hidden(max) then
+        local cv = ready() and shares()
+        if cv then
+            local ok, err = pcall(function()
+                text:SetFormattedText("%s (%d%%)", NU.Hidden(cur) and NU.Game(cur, opts) or NU.Short(cur), NU.GamePercent(unit, cv))
+            end)
+            if ok then NU.stats.written = NU.stats.written + 1 return true end
+            NU.why = tostring(err)
+        end
+        NU.NoPercent()
+        return NU.Health(text, cur)
+    end
+    local a, p = NU.Short(cur), NU.Share(cur, max)
+    if not a then text:SetText("") return false end
+    text:SetText(p and string.format("%s (%d%%)", a, p) or a)
+    return true
+end
+function NU.NoPercent() NU.stats.noPercent = (NU.stats.noPercent or 0) + 1 end
+
 function NU.Lines()
     local st = NU.stats
-    return { string.format("hidden health written: %d time(s), refused %d%s; shortened by: %s", st.written, st.refused, NU.why and (" (" .. NU.why .. ")") or "",
+    return { string.format("hidden health written: %d time(s), refused %d, the amount in the place of a percent the game wouldn't give %d%s; shortened by: %s", st.written, st.refused, st.noPercent or 0, NU.why and (" (" .. NU.why .. ")") or "",
         how == nil and "not needed yet" or how or "nothing, the game won't") }
 end
