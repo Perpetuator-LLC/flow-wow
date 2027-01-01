@@ -25,6 +25,7 @@ where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
 - **Buffs that stand still, debuffs beside them** (26.53.247, not checked in game yet): in Flow Buffs a heal over time comes and goes at the end that grows and nothing else moves. Debuffs can stand at the right or the left of your buffs, bigger, in a look of their own. Right-click a buff: Order, Debuffs.
+- **Nine fills for your bars, picked by eye** (26.53.252, not checked in game yet): flat, with a soft edge, rounded, polished and more, in a dropdown that shows each. Point at one and the samples show it; click and every bar of Flow's follows. Nameplates and unit frames can have one of their own. Flow HUD, Nameplates, "Bars".
 - **See who casts** (26.53.243, not checked in game yet): a casting enemy's nameplate comes forward with a bar for the spell and its seconds, amber when you can interrupt it; your target's lies over all. Names keep their room, and players have a small crest of their side.
 - **Nameplates that keep apart** (26.53.238, not checked in game yet): in a big pull the nameplates of enemies push each other away, each with the room it needs, and a thin black line round the bars shows where one ends. Both can be changed in Flow HUD, Nameplates.
 - **A dungeon's quests before its entrance** (26.53.236, not checked in game yet): with a dungeon run on your route Flow takes you to the quests you can pick up for it first, across the sea too, whatever you ticked or whichever mode is on, and never to the entrance from half-read quests right after a login. Hover the dungeon to see them: "Before you go: Rig Wars (Nogg, Orgrimmar)".
@@ -1805,8 +1806,8 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   you click. `/flow buttons`; one registration each (`gameButton`).
 
 ### Quality of life
-- **One bar style** (26.53.93, not checked in game yet): flat or shaded, picked once, and every bar of Flow's follows at once. Flow Settings,
-  On your screen, "Bar style"; also at the top of `/flow frames` and in the unit frames' right-click menu.
+- **One bar style** (26.53.252, not checked in game yet): nine fills, from flat to rounded, in a dropdown that shows each one; point at it and the samples
+  show it, click and every bar of Flow's follows. Nameplates and unit frames can have one of their own. Flow HUD, Nameplates, or Unit frames, All: "Bars".
 - **Flow HUD** (26.53.219, not checked in game yet): the one window for your buttons, cooldowns, buffs, unit frames and nameplates, a tab each.
   The buttons' set-up is as it was. Cooldowns and Buffs have a sample now, and the rules for what your keys cast are under Buttons, Key rules.
   `/flow hud`, with a tab's name after it if you like; your target's right-click menu has the nameplates.

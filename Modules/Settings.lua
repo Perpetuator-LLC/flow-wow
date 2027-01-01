@@ -247,6 +247,7 @@ end
 -- a menu becomes: "check" (it has a tick), "action" (it does something),
 -- nil (a title, a line, nothing to click).
 function S.MenuRowKind(it)
+    if type(it) == "table" and it.drop then return "drop" end
     if type(it) ~= "table" or it.title or it.sep or it.rule or not it.func then return nil end
     if it.checked ~= nil or it.radio then return "check" end
     return "action"
@@ -908,6 +909,7 @@ local function fill(frame)
     -- Button rows: the choice in use is lit.
     for _, row in ipairs(frame.choices or {}) do
         local ok, v = pcall(row.get)
+        if row.drop then row.drop:Again() end
         for _, b in ipairs(row.buttons) do
             if ok and v == b.value then b:LockHighlight() else b:UnlockHighlight() end
         end
@@ -1363,6 +1365,12 @@ local function build(parent, filing, only, into)   -- (into: the table a main pa
                 _, y = check(f, y, text, nil, it.tip,
                     function() local cur = current(); return (cur and cur.checked) and true or false end,
                     function() local cur = current(); if cur and cur.func then cur.func() end end)
+            elseif kind == "drop" then      -- (many to pick from by eye: ns.ui.Drop)
+                local row = choices(f, y, text, it.tip, {}, function() end)
+                row.drop = ns.ui.Drop(f)
+                row.drop:SetPoint("TOPLEFT", 250, y - 3)
+                row.drop:Put(it.drop)
+                y = y - 30
             elseif kind == "action" then
                 local b = button(f, text, 420)
                 b:SetPoint("TOPLEFT", 18, y)

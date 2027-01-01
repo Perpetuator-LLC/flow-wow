@@ -32,8 +32,7 @@ function BF.Ready() return BF.now ~= nil and BF.refused == nil end
 -- One row, filled by the game. (It calls this as it makes each, in a fight too.)
 function BF.Row(b, o)
     local AR, list = ns.auraArea, o.style == "list"
-    local bar = list and ns.ui.Bar(b, { area = "buffs" }) or nil
-    if bar then ns.bars._bars[bar] = nil end    -- (the game's from here on: another bar style is another list, BF.Follow)
+    local bar = list and ns.ui.Bar(b, { area = "buffs", given = true }) or nil    -- (the game's from here on: another bar style is another list, BF.Follow)
     B.Parts(b, bar)
     B.Shape(b, o.style, o.size, o.width)
     if list then b.bar:SetStatusBarColor(BF.RED[1], BF.RED[2], BF.RED[3], 0.9) end

@@ -87,12 +87,6 @@ local function fonts()
     return out
 end
 ST.CHOICES = {
-    { key = "style", label = "Bars", get = function() return ns.bars.Style() end, set = function(k) ns.bars.Set(k) end,
-      options = function()
-          local out = {}
-          for k, def in ns:Each("barStyle") do out[#out + 1] = { k, def.label, def.tip .. " " .. ns.bars.TIP } end
-          return out
-      end },
     { key = "gap", label = "Gap", get = function() return ns.plateSlim.Gap() end, set = function(k) ns.plateSlim.Choose("gap", k) end,
       options = function() return listed(ns.plateSlim.GAPS)() end },
     { key = "line", label = "Line round bars", get = ST.Line, set = function(k) ST.Set("line", k) end, options = function() return listed(ns.barParts.LINES)() end },

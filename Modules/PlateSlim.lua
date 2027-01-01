@@ -371,11 +371,13 @@ function S.New(parent, up, opts)
     f.right = words(f.over, "LEFT")                                   -- the seconds of a cast
     f.nums = { health = words(f.over, "RIGHT"), percent = words(f.over, "RIGHT", S.SMALL) }
     f.share = words(f.over, "LEFT")                                   -- the threat
-    f.health = ns.ui.Bar(f, { area = "plates" })
+    local area = opts.power and "frames" or "plates"                 -- (whose own fill its bars have: UI/Bar.lua)
+    f.fills = area
+    f.health = ns.ui.Bar(f, { area = area })
     f.health:SetFrameLevel(f:GetFrameLevel() + 1)
     BP.Track(f.health)
     f.notch = BP.NewNotch(f.health)
-    f.cast = ns.ui.Bar(f, { area = "plates" })
+    f.cast = ns.ui.Bar(f, { area = area })
     f.cast:SetFrameLevel(f:GetFrameLevel() + 1)
     local ground = BP.Track(f.cast)
     if not opts.power then f.cast.ground = ground; ground:SetColorTexture(1, 1, 1, 1) end     -- (a dark shade of the cast's own colour)
@@ -389,7 +391,7 @@ function S.New(parent, up, opts)
     f.ending, f.bright, f.power = opts.ending or false, opts.bright or false, false
     f.layout = false                              -- (one of its own: Frames/Draw.lua, { Place(f, k), Words(f), Signs(f) }. The rest is the same.)
     if opts.power then
-        f.power = ns.ui.Bar(f, { area = "plates" })
+        f.power = ns.ui.Bar(f, { area = area })
         f.power:SetFrameLevel(f:GetFrameLevel() + 1)
         BP.Track(f.power)
         f.has.power, f.has.threat = true, true
@@ -861,7 +863,7 @@ function S.Coming(f, max, heal, shield)
         clip:SetClipsChildren(true)
         local from = f.health
         for _, key in ipairs({ "coming", "shield" }) do
-            local b, c = ns.ui.Bar(clip, { area = "plates" }), key == "coming" and S.HEAL or S.SHIELD
+            local b, c = ns.ui.Bar(clip, { area = f.fills, like = f.health }), key == "coming" and S.HEAL or S.SHIELD
             local fill = from:GetStatusBarTexture()
             b:SetPoint("TOPLEFT", fill, "TOPRIGHT")
             b:SetPoint("BOTTOMLEFT", fill, "BOTTOMRIGHT")
@@ -939,7 +941,7 @@ local function drawDashes(d, f, points, max, ready)
             t:SetPoint("TOPLEFT", d, "TOPLEFT", x, 0)
             t:SetPoint("BOTTOMLEFT", d, "BOTTOMLEFT", x, 0)
             t:SetWidth(i == max and math.max(w, f.wide - x) or w)           -- (the last one to the very end)
-            if i <= points then ns.bars.Fill(t, r, g, b, 1, "plates") else ns.bars.Fill(t, e[1] + 0.12, e[2] + 0.12, e[3] + 0.10, e[4], "plates") end
+            if i <= points then ns.bars.Fill(t, r, g, b, 1, f.fills, d) else ns.bars.Fill(t, e[1] + 0.12, e[2] + 0.12, e[3] + 0.10, e[4], f.fills, d) end
         end
     end
 end

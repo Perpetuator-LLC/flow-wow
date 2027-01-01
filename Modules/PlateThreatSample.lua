@@ -77,8 +77,7 @@ function X.SetQuestie(on)
 end
 -- whole: also what does nothing as it is now (the room is measured with it).
 function X.Rows(whole)
-    local styles, whose, threat = {}, {}, {}
-    for k, def in ns:Each("barStyle") do styles[#styles + 1] = { k, def.label, def.tip .. " " .. ns.bars.TIP } end
+    local whose, threat = {}, {}
     for i, d in ipairs(O.WHOSE) do whose[i] = { d.key, d.label, O.WhoseTip(d.key) } end
     -- (What the threat and the points do on anybody's nameplate, the game's own too: their ticks, as they were added.)
     for i, t in ipairs(X.TICKS) do threat[i] = { key = t.key, label = t.label, tip = t.tip, get = t.get, set = t.set, grey = t.grey and t.grey() } end
@@ -94,7 +93,6 @@ function X.Rows(whole)
               get = function() return SM.casting end, set = SM.SetCasting },
         } },
         { key = "whose", label = "On whom", card = "bars", options = whose, get = function() return O.Everyone() and "all" or "enemies" end, set = O.SetWhose },
-        { key = "style", label = ns.bars.CHOICE, card = "bars", options = styles, get = function() return ns.bars.Style() end, set = ns.bars.Set },
         slim("words", "Words", S.MODES, S.Mode, nil, "words"),
         mode == "above" and slim("size", "Lines", S.SIZES, function() return S.Thin().key end, "How high health, threat and combo points are, in that order. Always whole pixels of your screen, never less than one.")
             or slim("letters", "Letters", S.LETTERS, function() return S.Letters().key end, "How large the words are. The bars are as high as they need.", "words"),
@@ -109,6 +107,8 @@ function X.Rows(whole)
         { label = "Threat", ticks = threat, card = "threat", said = true },
         slim("combo", "Combo points", S.LOOKS, S.Look, nil, "threat"),
     }
+    -- (How they're filled; the samples are under it, so the list opens upward.)
+    for i, row in ipairs(ns.bars.Choices(function() return X.page end, true)) do row.card = "bars"; table.insert(rows, 2 + i, row) end
     -- (Everything in the bars: the level stands before the name there.)
     if mode == "all" and not whole then
         for i, r in ipairs(rows) do if r.key == "level" then table.remove(rows, i) break end end

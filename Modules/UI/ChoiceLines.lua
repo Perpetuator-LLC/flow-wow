@@ -14,11 +14,12 @@
 --
 -- A row: { label, options = { { value, words, tip }, ... }, get = fn, set = fn(value), tip (for options without one), under (a step in) }
 --     or { label (or none), ticks = { { label, tip (words or a function), get, set = fn(on), grey } } }
+--     or { label, drop = def }: a dropdown, for many to pick from by eye (ns.ui.Drop, UI/Drop.lua); up = true: its list opens upward
 --     or { head = "words" }
 -- key: what a self-test or another file finds it by. What doesn't fit on a line goes on the next. cols = 2 on a row of ticks: that many
 -- under each other in columns, for ticks with long words (cut to their column, whole in the tooltip).
 --
--- lines.radios, lines.ticks: what's drawn (the first `n` of each), every one with its row or tick as `def`, and a radio its option.
+-- lines.radios, lines.ticks, lines.drops: what's drawn (the first `n` of each), every one with its row or tick as `def`, and a radio its option.
 -------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -58,6 +59,17 @@ local function part(L, radio)
     c:Show()
     return c
 end
+local function dropped(L, row, x, y)
+    local pool = L.drops
+    pool.n = pool.n + 1
+    local d = pool[pool.n]
+    if not d then d = U.Drop(L.page); pool[pool.n] = d end
+    d.def = row
+    d:ClearAllPoints()
+    d:SetPoint("TOPLEFT", x, -y)
+    d:Put(row.drop, U.DROP_W, row.up)
+    d:Show()
+end
 local function words(L, text, x, y, font)
     local pool = font and L.heads or L.labels
     pool.n = pool.n + 1
@@ -80,6 +92,7 @@ local function flow(L, row)
     local left, label = c and c.x + U.CARD.pad or 14, c and U.CARD.label or L.label
     local named = row.label and not (c and row.said)
     local from, room, widths = left + (row.ticks and (named and label - 3 or -3) or label), c and c.x + c.w - 4 or L.width - 8, {}
+    if row.drop then return { { from, 1 } }, 1, { U.DROP_W } end
     for i, d in ipairs(row.ticks or row.options) do widths[i] = row.cols and math.floor((room - from) / row.cols) or wide(L, row.ticks and d.label or d[2], row.ticks ~= nil) end
     local at, lines = U.ChoiceFlow(widths, from, room)
     return at, lines, widths
@@ -142,6 +155,7 @@ function CL:Draw(rows, y)
         local at, lines, widths = flow(self, row)
         if row.head then words(self, row.head, left, y, "GameFontNormal")
         elseif row.label and not (card and row.said) then words(self, row.label, left + (row.under and 10 or 0), y) end
+        if row.drop then dropped(self, row, at[1][1], y + 1) end
         for i, d in ipairs(row.ticks or row.options or {}) do
             local c, tick = part(self, not row.ticks), row.ticks ~= nil
             c.def, c.option = tick and d or row, not tick and d or nil
@@ -158,7 +172,7 @@ function CL:Draw(rows, y)
 end
 -- What's drawn of a row or tick by its key, the option with that value. (Tests, and anything that wants to click one.)
 function CL:Find(key, value)
-    for _, pool in ipairs({ self.radios, self.ticks }) do
+    for _, pool in ipairs({ self.radios, self.ticks, self.drops }) do
         for i = 1, pool.n do
             local c = pool[i]
             if c.def.key == key and (value == nil or c.option and c.option[1] == value) then return c end
@@ -167,8 +181,8 @@ function CL:Find(key, value)
 end
 function U.ChoiceLines(page, o)
     local L = { page = page, width = o.width, label = o.label or U.CHOICE_LABEL, row = o.row or U.CHOICE_ROW, again = o.again,
-        radios = { n = 0 }, ticks = { n = 0 }, labels = { n = 0 }, heads = { n = 0 }, grounds = { n = 0 } }
-    L.pools = { L.radios, L.ticks, L.labels, L.heads, L.grounds }
+        radios = { n = 0 }, ticks = { n = 0 }, drops = { n = 0 }, labels = { n = 0 }, heads = { n = 0 }, grounds = { n = 0 } }
+    L.pools = { L.radios, L.ticks, L.drops, L.labels, L.heads, L.grounds }
     for k, fn in pairs(CL) do L[k] = fn end
     return L
 end

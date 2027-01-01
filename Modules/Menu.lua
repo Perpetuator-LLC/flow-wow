@@ -3,6 +3,8 @@
 -- items: { text, func, checked = bool|nil, radio = bool, disabled = bool, right = fn (a right-click),
 --          title = bool, sep = true, stay = bool, tip = "...", refresh = fn,
 --          step = fn(1 or -1), says = fn -> words (a row with - and + at its right and a value between them, Menu.Step; 26.53.227),
+--          swatch = fn(texture) (paints the strip at the row's right: a pick by eye, ns.ui.Drop), try = fn(on) (pointed at, and no longer
+--          or the menu gone: shown where it counts, nothing saved; 26.53.252),
 --          opens = true (it opens a menu of its own), tick = fn (with checked: a box of its own, Menu.Tick),
 --          section = true, entry = true, sub = { items } (an entry with a pull-out of its choices, among the first
 --          section's entries: "Skip this step", 26.53.112) }
@@ -131,7 +133,7 @@ local function build()
     -- The pop-out for a folded section, beside the menu.
     fly = panel("FlowMenuSection")
     fly:SetFrameLevel(catcher:GetFrameLevel() + 30)
-    frame:SetScript("OnHide", function() catcher:Hide(); fly:Hide(); Menu.openSection = nil end)
+    frame:SetScript("OnHide", function() catcher:Hide(); fly:Hide(); Menu.openSection = nil; Menu.Try(nil) end)
     tinsert(UISpecialFrames, "FlowMenu")  -- Escape closes it
 end
 
@@ -209,6 +211,30 @@ local function stepsOf(r)
     s.says:SetPoint("RIGHT", s.more, "LEFT", -1, 0)
     r.steps = s
     return s
+end
+-- (26.53.252) The strip a row paints to show what it picks (`swatch`): made the first time a row needs one.
+Menu.SWATCH_W = 110
+local function swatchOf(r)
+    if r.swatch then return r.swatch end
+    local t = r:CreateTexture(nil, "ARTWORK")
+    t:SetSize(Menu.SWATCH_W, ROW_H - 6)
+    t:SetPoint("RIGHT", -8, 0)
+    r.swatch = t
+    return t
+end
+-- A row that shows what it would do while it's pointed at (`try`). it: that row, or nil: none is, so whatever was tried is put back.
+function Menu.Try(it)
+    local was = Menu.tried
+    if it and type(it.try) ~= "function" then it = nil end
+    if was == it then return end
+    Menu.tried = it
+    for _, step in ipairs({ { was, false }, { it, true } }) do
+        local one = step[1]
+        if one then
+            local ok, err = pcall(one.try, step[2])
+            if not ok then ns:Log("menu", "trying " .. tostring(one.text) .. ": " .. tostring(err)) end
+        end
+    end
 end
 Menu._StepsOf = function(i) return rows[i] and rows[i].steps end   -- (tests: a row's of the menu that's open)
 
@@ -509,6 +535,12 @@ layout = function(f, list, items, at)
             r.text:SetPoint("RIGHT", -Menu.STEP_W - 4, 0)
         end
         if r.steps then for _, part in pairs(r.steps) do part:SetShown(steps) end end
+        local painted = type(it.swatch) == "function" and not isLine
+        if painted then
+            painted = pcall(it.swatch, swatchOf(r))
+            r.text:SetPoint("RIGHT", -Menu.SWATCH_W - 12, 0)
+        end
+        if r.swatch then r.swatch:SetShown(painted) end
         r.hl:SetShown(not (isLine or it.title or it.disabled or it.label))
         if not isLine then
             if it.section and not it.entry then   -- (entry: words like its neighbours', not a heading's)
@@ -523,7 +555,7 @@ layout = function(f, list, items, at)
             end
             r.mark:SetText(Menu.Mark(it))
             local okW, tw = pcall(r.text.GetUnboundedStringWidth or r.text.GetStringWidth, r.text)
-            local pad = Menu.Indent(it) + (boxed and Menu.BOX_ROOM - 24 or 0) + (steps and Menu.STEP_W or 0)
+            local pad = Menu.Indent(it) + (boxed and Menu.BOX_ROOM - 24 or 0) + (steps and Menu.STEP_W or 0) + (painted and Menu.SWATCH_W or 0)
             if okW and type(tw) == "number" and tw + pad > widest then widest = tw + pad end
         end
         r.item = it
@@ -540,10 +572,11 @@ layout = function(f, list, items, at)
                 elseif not it.sep and not it.rule then Menu.HideSection() end
             end
             Menu.ShowTip(self, it, f == fly)
+            Menu.Try(it)
             if it.arm then it.arm(self) end   -- (26.53.144: one whose press the game has to get, ClickOpen.lua, MapOpen.lua)
         end)
         function r.Tip() Menu.ShowTip(r, r.item, f == fly) end   -- (the secure button over it has the mouse: MapOpen.lua)
-        r:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        r:SetScript("OnLeave", function() GameTooltip:Hide(); Menu.Try(nil) end)
     end
     for i = n + 1, #list do list[i]:Hide() end
     -- Which of them show: all, or as many as the screen has room for from `at`.
@@ -793,7 +826,8 @@ function Menu.FightNote(inCombat, on)
     if inCombat and not on then return Menu.FIGHT_NOTE end
     return nil
 end
--- opts (all optional): again = a function that builds these items anew (going back to them);
+-- opts (all optional): under = a region: the menu hangs from it and not at the mouse, up = true: stands on it (a dropdown, ns.ui.Drop:
+-- nothing but its own rows, then). again = a function that builds these items anew (going back to them);
 -- home = { name, section, build }: where this menu belongs when it's opened by itself (its
 -- "< name" row opens build() with that section popped out); section = a folded section to pop
 -- out at once; keep = (Back) the levels above stay as they are; row, flyRow = the first row to show of a menu
@@ -824,7 +858,7 @@ function Menu:Open(items, opts)
         items = all
     elseif not okB then ns:Log("menu", "back rows: " .. tostring(back)) end
     -- Hidden Flow windows: "Show ..." at the end of every menu.
-    local hidden = Menu.HiddenWindowItems()
+    local hidden = opts.under and {} or Menu.HiddenWindowItems()
     if #hidden > 0 then
         local all = {}
         for _, it in ipairs(items) do all[#all + 1] = it end
@@ -854,7 +888,8 @@ function Menu:Open(items, opts)
     local scale = UIParent:GetEffectiveScale()
     local x, cy = GetCursorPosition()
     frame:ClearAllPoints()
-    frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x / scale + 4, cy / scale - 4)
+    if opts.under then frame:SetPoint(opts.up and "BOTTOMLEFT" or "TOPLEFT", opts.under, opts.up and "TOPLEFT" or "BOTTOMLEFT", 0, opts.up and 2 or -2)
+    else frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x / scale + 4, cy / scale - 4) end
     catcher:Show()
     frame:Show()
     -- Back to a section: popped out again, as it was when you left it.

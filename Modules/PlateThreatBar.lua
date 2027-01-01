@@ -275,7 +275,7 @@ end
 -- Drawing it
 -------------------------------------------------------------------------------
 local function plainBar(f, up, on)
-    local b = ns.ui.Bar(f, { area = "threat" })
+    local b = ns.ui.Bar(f, { area = "threat", like = f })
     b:SetFrameLevel(f:GetFrameLevel() + up)
     b:SetAllPoints(on)
     b:Hide()

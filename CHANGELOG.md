@@ -1,5 +1,14 @@
 # Changelog
 
+## 26.53.252
+
+Not checked in game yet:
+
+- **Nine fills for your bars, where there were two.** Seven new ones beside Flat and Shaded: Soft edge (flat, with a shadow along both edges, as if they curved away), Rounded, Bright middle, Polished, Fade down, Pressed in and Lit edge. Flat is still what you start with, and what you had picked stays.
+- **Picked from a list, by eye.** In Flow HUD, on the pages Nameplates and Unit frames (All), "Bars" is a dropdown: each row shows the fill itself. Point at one and the samples show it, move away and they're as they were, click and it's yours. Every bar of Flow's follows at once: health, power, casts, threat, Flow Buffs, Flow Meters and the rest. The one for all is also on Flow's page in the game's Options, under "On your screen".
+- **Nameplates and unit frames can each have a fill of their own.** Two more lines under "Bars"; "As the rest" until you pick one.
+- **Very thin bars keep their colour.** A bar of 6 pixels or less gets a version of the fill made for it, by itself. And if the game can't load a fill's picture, the bars are flat instead, and Flow's list of problems says which one.
+
 ## 26.53.251
 
 Not checked in game yet:

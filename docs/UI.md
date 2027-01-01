@@ -35,6 +35,7 @@ protected. They have their own rules: "Blocked actions" and "WoW: Forever quirks
 | A setting, on the thing it changes | `ns.settings:AddCheck{ window = "...", under = "...", ... }` | `Modules/Settings.lua`, `SettingsHomes.lua` |
 | A button on one of the game's windows | `ns:Register("gameButton", ...)` | `Modules/GameButtons.lua` |
 | A tick, or one of a few choices, with its words | `ns.ui.Check(parent, opts)`; a setting: `ns.settings:AddCheck` | `Modules/UI/Check.lua` |
+| A dropdown: many to pick from by eye, each row with a picture of itself | `ns.ui.Drop(parent)`, `d:Put({ words, swatch, tip, items }, width, up)`; on a page, a row with `drop = def` in the lines of choices | `Modules/UI/Drop.lua` |
 | Lines of choices: a name and what to choose from beside it, or a row of ticks | `ns.ui.ChoiceLines(page, { width, label, again })`: see [below](#lines-of-choices) | `Modules/UI/ChoiceLines.lua` |
 | A bar (health, a cast, time left) | `ns.ui.Bar(parent, { name, area })`: a status bar in the style the player picked. A plain texture whose length Flow sets: `ns.bars.Fill(texture, r, g, b, a)`. Never give either a picture of its own | `Modules/UI/Bar.lua` |
 | Letters on a bar, in the font the player picked | `ns.style.Letters(text, size)`; colours by class or green: `ns.style.Colour()` | `Modules/UI/Style.lua` |
@@ -156,7 +157,7 @@ ns.menu:Open({
 ```
 
 `checked` alone is a tick, with `radio` one of a few choices; `disabled` greys a line; `right` is a right-click; `stay`
-keeps the menu open. A line that can be ticked and opens a menu of its own takes `opens = true`, `func` (its menu) and
+keeps the menu open. `swatch = fn(texture)` paints a strip at the line's right and `try = fn(on)` shows what it would do while it's pointed at (26.53.252). A line that can be ticked and opens a menu of its own takes `opens = true`, `func` (its menu) and
 `tick` (on or off): it's drawn with a box to click, and Ctrl + click on the line ticks too (26.52.81). A menu built from several places goes through a safe builder like `ns.menu:RouteItems()`: one failing
 line mustn't stop it opening.
 One entry with a few ways to do it is `{ section = true, entry = true, text = "Skip this step", sub = { ... } }`: one row that pulls out its `sub`, in plain
@@ -260,6 +261,7 @@ lines:Begin()
 local y = lines:Draw({
     { key = "look", label = "Look", options = { { "flat", "Flat", "its tooltip" }, { "shaded", "Shaded" } }, get = fn, set = fn },
     { ticks = { { key = "on", label = "Show it", tip = "...", get = fn, set = fn } }, cols = 2 },                   -- cols: in columns
+    { key = "fill", label = "Bars", drop = def, up = true },     -- a dropdown (ns.ui.Drop); up: its list opens upward, off the samples under it
     { head = "In a group" },
 }, 40)                                  -- from 40 under the page's top; -> where the next thing goes
 lines:End()

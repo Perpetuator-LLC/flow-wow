@@ -27,6 +27,7 @@ each marked "not checked in game yet": reports are very welcome.
 ## New lately
 
 - **Buffs that stand still, debuffs beside them:** in Flow Buffs a heal over time comes and goes at one end and nothing else moves; debuffs can stand at the right or left of your buffs, bigger (not checked in game yet).
+- **Nine fills for your bars:** flat, with a soft edge, rounded, polished and more, in a dropdown that shows each one and tries it on the samples as you point at it. Nameplates and unit frames can have one of their own (not checked in game yet).
 - **See who casts:** a casting enemy's nameplate comes forward with a bar for the spell, amber when you can interrupt it (not checked in game yet).
 - **Nameplates that keep apart:** in a big pull they push each other away, and a thin black line round the bars shows where one ends (not checked in game yet).
 - **Every gear set's icon, and only those you keep:** gear in your bags shows each ticked spec's set it's in, side by side. Untick a spec and it's gone at once (not checked in game yet).
@@ -163,7 +164,6 @@ each marked "not checked in game yet": reports are very welcome.
 - **Hearthstone suggestions:** Flow works out which inn saves you the most travelling for the steps ahead of you, and says so on the boat's or zeppelin's step, or with a step when you're there; one tick in the route menu turns it off (not checked in game yet).
 - **Your area before the boat:** a zeppelin, boat or cast to another continent waits for the steps near you and in the zones you picked, and quests given close by for dungeons over there are taken before you go (not checked in game yet).
 - **Your quests by where you do them next:** Flow Quest Log puts each quest under the continent and zone of its next step, not where you took it, with a count on each heading; click one to fold it (not checked in game yet).
-- **Prices that learn:** Flow Auctions asks what has earned you most, by what sold and what came back, and tries a few of each stack a little dearer to find out if buyers pay it (not checked in game yet).
 
 The full list, with where to click: [every feature](https://github.com/Perpetuator-LLC/flow-wow/blob/main/docs/FEATURES.md).
 

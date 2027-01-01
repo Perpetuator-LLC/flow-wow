@@ -55,7 +55,7 @@ itself to the pull: two mobs past a full track look the same, and at the start a
 
 ## Step 3: unit frames in the same style (built, off until ticked)
 
-- Built (26.53.93): one bar style for every bar of Flow's, flat or shaded, picked once (`Modules/UI/Bar.lua`).
+- Built (26.53.93): one bar style for every bar of Flow's, picked once (`Modules/UI/Bar.lua`); nine fills in a dropdown, and nameplates and unit frames can have one of their own (26.53.252).
 - Built (26.53.148): you, your target, its target, your pet and your party are the nameplates' own drawing (`S.New` with a line for power), 1.1 to 1.5 times as large, with the same signs and your target's picture.
 - The second line is the unit's mana, rage or energy, where a nameplate has its threat. Combo points and threat stay on the nameplates: once each.
 - Its size says how much is in it (26.53.153): each has its own, and from 125% on the words stand in its bars, the amount and the percent. Your target starts at 130%.

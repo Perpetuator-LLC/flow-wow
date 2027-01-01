@@ -89,6 +89,7 @@ function BP.Line(f, y, h, region)
     region:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -y)
     region:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, -y)
     region:SetHeight(h)
+    ns.bars.High(region, h)        -- (a very thin bar gets a fill made for one)
 end
 -- The black behind a column of bars: what shows of it is only what's between them.
 function BP.Black(f)

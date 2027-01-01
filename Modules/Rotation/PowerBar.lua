@@ -109,7 +109,7 @@ local function build(host)
     -- then moved to the right". It used to shrink to the left.)
     bar.back = bar:CreateTexture(nil, "BACKGROUND")
     bar.back:SetAllPoints()
-    ns.bars.Fill(bar.back, 1, 1, 1, 1, "buttons")   -- (the colour you see is this one, so it has the style too)
+    ns.bars.Fill(bar.back, 1, 1, 1, 1, "buttons", bar)   -- (the colour you see is this one, so it has the style too)
     bar:SetStatusBarColor(0.05, 0.05, 0.05, 1)
     if bar.SetReverseFill then bar:SetReverseFill(P.FROM_RIGHT) end
     bar.edge = bar:CreateTexture(nil, "BACKGROUND", nil, -1)
@@ -146,7 +146,7 @@ function ns.PaintPower(host, s)
     if not ok then bar:Hide() return false end
     bar:SetHeight(P.Height(host:GetHeight()))
     local col = P.COLORS[c.type] or P.OTHER
-    ns.bars.Fill(bar.back, col[1], col[2], col[3], 1, "buttons")
+    ns.bars.Fill(bar.back, col[1], col[2], col[3], 1, "buttons", bar)
     bar.colour = col
     bar:Show()
     return true

@@ -86,7 +86,7 @@ end
 function FX.Line(p, cur, most)
     local on = cur ~= nil
     if on and not p.mana then
-        p.mana = ns.ui.Bar(p, { area = "plates" })
+        p.mana = ns.ui.Bar(p, { area = p.fills })
         p.mana:SetFrameLevel(p:GetFrameLevel() + 1)
         ns.barParts.Track(p.mana)
         p.mana:SetStatusBarColor(ns.unitFrames.PowerColor(0))

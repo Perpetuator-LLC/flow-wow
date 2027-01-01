@@ -111,6 +111,7 @@ function PG.Cards() return PG.picked == PG.ALL and PG.ALL_CARDS or C.CARDS end
 function PG.Rows()
     local out = {}
     if PG.picked == PG.ALL then
+        for _, row in ipairs(ns.bars.Choices(function() return page end)) do row.card = "bars"; out[#out + 1] = row end        -- (how they're filled)
         for _, d in ipairs(ns.style.CHOICES) do
             out[#out + 1] = { key = d.key, label = d.label, options = d.options(), get = d.get, set = d.set, card = d.key == "font" and "words" or d.key == "times" and "auras" or "bars" }
         end

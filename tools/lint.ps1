@@ -114,6 +114,13 @@ foreach ($s in ($luaFiles | Where-Object { $_.FullName -notlike "*\Modules\UI\Ba
     "{0}:{1}: a bar with a look of its own: use ns.ui.Bar(parent, opts) (Modules\UI\Bar.lua): {2}" -f $s.Path.Substring($root.Length + 1), $s.LineNumber, $s.Line.Trim()
     $ownBars = 1
 }
+# (26.53.252) Each fill named in BarFills.lua has its picture, and no picture is left that nothing names.
+$art = Join-Path $root "Modules\UI\Art"
+$fillText = Get-Content (Join-Path $root "Modules\UI\BarFills.lua") -Raw
+$named = @([regex]::Matches($fillText, 'ART \.\. "(\w+)"') | ForEach-Object { $_.Groups[1].Value })
+$drawn = @(Get-ChildItem $art -Filter "Fill*.tga" | ForEach-Object { $_.BaseName })
+foreach ($n in $named) { if ($drawn -cnotcontains $n) { "Modules\UI\BarFills.lua: $n has no picture in Modules\UI\Art: draw it with tools\make-bar-fills.ps1"; $ownBars = 1 } }
+foreach ($n in $drawn) { if ($named -cnotcontains $n) { "Modules\UI\Art\$n.tga: no fill in Modules\UI\BarFills.lua uses it"; $ownBars = 1 } }
 if ($ownBars -eq 0) { "every bar follows the bar style" }
 
 # (26.53.48) Every key Flow binds goes through Modules\Rotation\Binds.lua (ns.binds): what a self-test changed is put back
