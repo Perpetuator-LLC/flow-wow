@@ -1214,6 +1214,7 @@ function Menu:RouteItemsRaw()
             "Off: the arrow points straight at the step. Ways in and out of a city (a lift, a gate) are still used." },
         refresh = function(it) it.checked = ns.db.nav.arrowPaths ~= false end,
         func = function() ns.db.nav.arrowPaths = (ns.db.nav.arrowPaths == false) end }
+    includes[#includes + 1] = ns.questBuy.MenuItem()   -- (26.53.189: QuestBuy.lua, ShopAhead.lua)
     includes[#includes + 1] = { rule = true }   -- (and above Clear all skips)
     includes[#includes + 1] = { text = string.format("Clear all skips (%d)", nHidden), disabled = nHidden == 0,
         tip = "Every step you skipped is back on the route.", func = function() ns.commands.nav("unskip") end }

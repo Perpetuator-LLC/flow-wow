@@ -1537,6 +1537,7 @@ function N:Collect(gathered, rest)
         local okR, errR = pcall(ns.roundTrip.Join, goals)
         if not okR then ns:Log("nav", "round trip: " .. tostring(errR)) end
     end
+    ns.shopAhead.Apply(goals, rest)   -- (26.53.189: what the steps ahead ask for is bought on the way, ShopAhead.lua)
     PK.Look()   -- (26.52.101: a step you put first that's done goes, and the last one gives your usual order back)
     N.PlanAgain(before, profsBefore, gathered ~= nil and N.gatherQuiet)
     -- (Not for a self-test: your things are judged by your own ticks.)

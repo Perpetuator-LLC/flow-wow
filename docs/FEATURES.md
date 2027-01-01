@@ -180,6 +180,7 @@ list to walk through.
 - **26.52.49** (until 26.53.132) Flow Plan: tick dungeons, zones, "Clean up my quest log" or "Level as fast as I can" and see it as a few stops in order, each with why; every other quest under Later or Could drop with its reason (not checked in game yet). *`/flow plan`; the Flow menu; Plan in the Flow Router; the button in Flow Quest Log*
 - **26.52.41** A zone's "to pick up" counts what you can take now; what waits for other quests or levels is said apart, with why in its tooltip (not checked in game yet). *Flow Router, Route, Zones; `/flow where`*
 - **26.52.41** By a boat or zeppelin, the route plans from the other side only once it has left with you aboard (not checked in game yet). *Just happens*
+- **26.53.189** What the steps ahead ask for is bought on the way there, one stop before you leave town (not checked in game yet). *The route menu and Flow Settings: "Buy what my route needs"*
 - **26.52.40** Hearthstone suggestions: the inn that saves you the most travelling over the steps ahead, on the crossing's details when it's across the sea and as a step when you're there; a tick of its own (not checked in game yet). *The route menu; Flow Settings, Finding your way; `/flow hearth on|off`*
 - **26.52.50** A city you've walked into is a walk by your own trails, not a flight; a flight step goes once walking is as quick (not checked in game yet). *Just happens*
 - **26.52.39** The details of a zeppelin, boat or cast to another continent say why it comes when it does (by the order of the zones since 26.53.154) (not checked in game yet). *Just happens; the crossing step's card*
@@ -344,7 +345,7 @@ list to walk through.
 - **0.35.542** Quests shared with your party. *`/flow questshare on|off`*
 - **0.35.413** The quest journal, learned quest spots and what Flow knows of a quest. *`/flow journal [n]`, `/flow spots`, `/flow questdata [number]`, `/flow questlevels`*
 - **0.35.344** Quest items in your bags, and what clears each. *`/flow questbags`*
-- **0.35.340** The auction house offered for a quest's materials. *Flow Settings, Finding your way*
+- **0.35.340** The auction house offered for a quest's materials (since 26.53.189 part of "Buy what my route needs"). *The route menu; Flow Settings, Finding your way*
 - **0.35.316** Hard and elite quests held while you're solo. *Flow Settings, Finding your way*
 - **0.35.217** Leftovers: quest items and quests with nothing left to do. *`/flow leftovers`; Flow Improvements*
 - **0.35.185** A quest's usable item as a button on the Flow Tracker; the Flow key uses it at its step. *Flow Tracker; `/flow questitems`*

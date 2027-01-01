@@ -407,7 +407,7 @@ function BW.Ask(ids)
         local _, secs = BW.Detour(placed(spots[name]), bases, speed)
         if secs and (name == "own" or me and me.wx and AH.InNeutralTown(me)) then
             ask.houses[#ask.houses + 1] = { points = spots[name], secs = secs, price = function(e)
-                if not PC.AnyFast(e.profs) then e.noHouse = "buying there is off for it" return nil end
+                if e.profs and not PC.AnyFast(e.profs) then e.noHouse = "buying there is off for it" return nil end   -- (none: a quest's, ShopAhead.lua)
                 local each = AH:PriceAt(e.id, name == "neutral")
                 return type(each) == "number" and each > 0 and each or nil
             end }

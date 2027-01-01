@@ -168,7 +168,7 @@ ns:Register("test", "professions mode: aims at 300, keeps their materials, buys 
             t:ok(targets.Fishing and targets.Fishing.target == 300 and not targets.Fishing.optional, "Fishing to 300, a step in its own right")
             t:ok(targets.Alchemy and not targets.Herbalism, "Alchemy too; Herbalism isn't ticked")
             t:eq(SP.PlannedCatch({ Fishing = targets.Fishing }), 63, "catches to come: up to your cap (150), not 300")
-            t:eq(PC.Of("Alchemy"), "asgo", "not Not now while it's raised: its materials are kept")
+            t:ok(not PC.IsNotNow("Alchemy"), "not Not now while it's raised: its materials are kept")
             PF.SetBuy(true)
             t:ok(PC.IsFast("Alchemy") and PC.AnyFast() and not PC.IsFast("Fishing"), "buying ticked: bought for the craft; fish aren't")
             PF.SetBuy(false)

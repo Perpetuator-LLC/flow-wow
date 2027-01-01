@@ -988,6 +988,19 @@ is shopped for and a recipe sold as an item too (`CP.Shopping`'s `whole`), up to
 `PC.FastPlanOf` adds it up: each material at the cheaper of a vendor and the auction house, recipes at the
 trainer's price read from its list (`RS.Row`) or the recipe item's price; no price seen is counted, never guessed.
 
+## Buying ahead for the route (1 Jan 2027, 26.53.189)
+
+"Flow should have just told me stop and pick up these mats." In Thunder Bluff, beside its auction house, the route said to fly to Gadgetzan to a cook who asks for 12 Giant Eggs, 10 Zesty Clam Meat and 20 Alterac Swiss. All three
+were for sale where the player stood, for about 95s. Buying was a rule of its own for recipes, for materials and for quests already in the log; nobody looked at what a step further on would ask for.
+
+Now one rule looks along the route (`Modules/Nav/ShopAhead.lua`, docs/ARCHITECTURE.md "Shopping ahead"):
+
+- **A profession you're raising, with buying on:** always bought, when you can spare it (`RD.Spare`, less the lessons on the route).
+- **Any other quest:** only when price + the way there costs less than the time gathering takes, at what your hour brings (`BW.PerHour`); never over what the quest gives; not when its things come along with other steps.
+- A thing just found far over its usual price (`T.DearOf`) isn't bought there. All of a step's things go to the one house with a price for the most of them, then the cheapest.
+- Once a step has come up, a price that moves a little doesn't take it away; too dear for your purse does.
+- A profession with nothing chosen for its buying follows the switch while it's raised (`PF.Buying`, `PC.Aimed`); a choice made by the player stays.
+
 ## A vendor or the auction house (31 Dec 2026, 26.53.129)
 
 "It's only 48 silver. It seems like, isn't that something I can buy at a vendor? or no? can we go get the heavy silk bandage?"

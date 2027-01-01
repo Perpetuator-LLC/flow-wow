@@ -255,6 +255,7 @@ local function noteBags(list)
         if f and f.from == "vendor" and BS.had[f] == nil then BS.had[f] = A.Count(f.item) end
     end
 end
+function BS.NoteBags(goals) for _, g in ipairs(goals) do if g.parts then noteBags(g.parts) end end end
 function BS.Gained(f)
     local had = BS.had[f]
     return had and math.max(0, A.Count(f.item) - had) or 0
@@ -277,7 +278,7 @@ function BS.Apply(list)
     BS.last = {}
     for i, g in pairs(swap) do list[i] = g; BS.last[#BS.last + 1] = g end
     if BL and BL.AnyMail and BL.AnyMail() and QB and QB.Log and QB.On() then
-        local quests = QB.Log()
+        local quests = QB.Rows()
         local steps = BS.QuestMail(quests, function(id, name) return BL.MailCount(id, name) + BL.Coming(id) end, nil)
         for _, g in ipairs(steps) do
             g.points = points()
@@ -300,7 +301,7 @@ function BS.Goals()
             if g.key == nil or not seen[g.key] then
                 if g.key then seen[g.key] = true end
                 -- (26.53.5: several things in one step, RareDrops.lua: each is listed.)
-                if g.rareBuy then for _, p in ipairs(g.parts) do out[#out + 1] = p end
+                if g.rareBuy or g.shop and g.parts then for _, p in ipairs(g.parts) do out[#out + 1] = p end   -- (26.53.189: ShopAhead.lua)
                 else out[#out + 1] = g end
             end
         end
@@ -347,7 +348,7 @@ end
 -- Pointing at the step: who buys it.
 -- Pure: the lines.
 function BS.NoteLines(g)
-    local f = BS.FieldOf(g.rareBuy and g.parts[1] or g)
+    local f = BS.FieldOf((g.rareBuy or g.shop and g.parts) and g.parts[1] or g)
     if not f or f.from ~= "ah" then return nil end
     if g.mailbox then return { "|cff66ccffIn your mail already:|r take it out of a mailbox." } end
     return { "|cff66ccffFlow Auctions buys it:|r at the auctioneer, press Buy for my route. Each payment is your own click." }

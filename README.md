@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Buy what the steps ahead ask for, before you leave town** (26.53.189, not checked in game yet): in a town with an auction house, before a flight to a quest that wants eggs and cheese, the route says "Buy 3 things for Clamlette Surprise (about 95s)" first.
+  One switch in the Flow Router's menu: "Buy what my route needs".
 - **Flow's nameplates for everyone** (26.53.188, not checked in game yet): friends, other players, the people of a town and pets have the same clean look as your enemies, each with only what fits them. "Enemies only" in `/flow frames` gives the others the game's own back.
 - **Crafting stops at your training cap** (26.53.185, not checked in game yet): when your skill can't rise any more, Flow stops the run you started with its Make button, so no materials are wasted,
   and says what to train next and where. What a quest or an upgrade wants goes on.
@@ -997,9 +999,10 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   Frostmaw", the arrow at the flame until it's done, and in the tooltip whether you have the item or where it is. The
   thing's own tooltip says which of your quests uses it. A key or a bait it needs first is a step of its own, and once you have
   it Flow goes on to what it's for: "Loot Fuel Regulator Blueprints from Cozzle's Footlocker (you have the key)" (26.53.56).
-- **A quest's materials from the auction house**: when a quest asks you to collect something Flow
-  has seen for sale there (5 Earthroot), buying it is an optional step at an auctioneer, with
-  what it should cost, while one is close to your way and you can pay.
+- **Buy what my route needs** (26.53.189, not checked in game yet; it was "Offer the auction house for a quest's materials"): what the steps ahead ask
+  you to bring, less what's in your bags, bank and mail, is bought at the last good place on the way: an auction house with a fair price, or a vendor.
+  One stop for all of it, before the flight or the ship. For a profession you're raising with buying on, whenever you can spare the gold; for any other quest
+  only when that costs less than gathering it. Leave without buying and you aren't asked again in that town. *The Flow Router's menu, Route; Flow Settings.*
 - **The arrow's words stack** above it, the longest line on top (below it in the lower half of
   your screen), and a button's small icons run toward the side of the screen it's on. Moving a
   Flow button shows alignment lines to what's on screen and snaps to them on release.

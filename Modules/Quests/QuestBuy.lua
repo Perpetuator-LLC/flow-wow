@@ -22,7 +22,24 @@ local _, ns = ...
 local QB = {}
 ns.questBuy = QB
 
+-- (26.53.189) "I feel like it should be more of a global option." One switch for what Flow has you buy on your way: what quests ask for
+-- (Nav/ShopAhead.lua, and the steps below), and a profession you raise without having chosen about its buying yourself
+-- (Crafting/ProfChoice.lua). It was "Offer the auction house for a quest's materials": off there is off here.
+QB.LABEL = "Buy what my route needs"
+QB.TIP = "What a step ahead asks for is bought on the way there, when that's worth it: one stop, before you leave town."
+QB.HOW = "untick \"" .. QB.LABEL .. "\" in the Flow Router's menu or Flow Settings"
 function QB.On() return not (ns.db and ns.db.nav and ns.db.nav.questBuy == false) end
+function QB.Set(on)
+    ns.db.nav.questBuy = on and true or false
+    if ns.profChoice then ns.profChoice.Shown() end
+    if ns.nav and ns.nav.Ticked then ns.nav.Ticked("buy what my route needs") end
+end
+-- Its row in the Flow Router's menu (Menu.lua).
+function QB.MenuItem()
+    return { text = QB.LABEL, stay = true, buyAhead = true, checked = QB.On(), tip = QB.TIP,
+        refresh = function(it) it.checked = QB.On() end,
+        func = function() QB.Set(not QB.On()) end }
+end
 
 -- Pure: the steps.
 --   quests: { { id, title, level, objectives = { { i, itemId, name, left } } } }
@@ -52,7 +69,7 @@ function QB.Steps(quests, priceOf, points, text, coin, extraOf)
                     keeps = o.itemId and { id = o.itemId, count = questLeft, reason = "bought for the quest " .. tostring(q.title or "in your log") } or nil,
                     text = text(left, name, cost) .. (q.title and (": " .. q.title) or ""),
                     because = { words = string.format("Your quest %s asks for it, and Flow has seen it at the auction house.", tostring(q.title or "in your log")),
-                        how = "untick \"Offer the auction house for a quest's materials\" in Flow Settings" },
+                        how = QB.HOW },
                     details = {
                         "Quest: " .. (q.title or "?"),
                         string.format("Instead of collecting them: %s was about %s each at the auction house when Flow last looked.", name, coin(math.floor(price))),
@@ -109,10 +126,10 @@ function QB.Objectives(objs)
     return out
 end
 
--- Your log's item objectives that aren't done: what's still to get of each.
+-- Your log's item objectives that aren't done: what's still to get of each. Then what the ones that are done hand in: { [item] = how many }.
 function QB.Log()
-    local Q, out = ns.quests, {}
-    if not (Q and Q.LogIds and Q.QuestieGet and C_QuestLog and C_QuestLog.GetQuestObjectives) then return out end
+    local Q, out, hands = ns.quests, {}, {}
+    if not (Q and Q.LogIds and Q.QuestieGet and C_QuestLog and C_QuestLog.GetQuestObjectives) then return out, hands end
     for id in pairs(Q:LogIds() or {}) do
         local raw = Q:QuestieGet("GetQuest", id)
         local okO, objs = pcall(C_QuestLog.GetQuestObjectives, id)
@@ -125,7 +142,7 @@ function QB.Log()
                 if od and od.Type == "item" and od.Id and not done and need then
                     local item = Q:QuestieGet("GetItem", od.Id)
                     q.objectives[#q.objectives + 1] = { i = i, itemId = od.Id, name = item and item.name, left = math.max(0, need - (have or 0)) }
-                end
+                elseif od and od.Type == "item" and od.Id and done and need then hands[od.Id] = (hands[od.Id] or 0) + need end
             end
             -- (0.35.646) And what the quest needs first (its "required source items": The Lost Pages'
             -- pages), when you carry none and it isn't only for an objective you've done. "I have been out
@@ -145,7 +162,19 @@ function QB.Log()
         end
     end
     table.sort(out, function(a, b) return a.id < b.id end)
-    return out
+    return out, hands
+end
+-- The same, as the gathering under way read it (Nav/ShopAhead.lua asks for it again a moment later).
+QB.read = {}
+ns:Register("testAside", "your log's materials", { of = function() return QB end, empty = { "read" } })
+function QB.Rows(anew)
+    local r = QB.read
+    if anew or not r.at or GetTime() - r.at > 2 then
+        r = { at = GetTime() }
+        r.rows, r.hands = QB.Log()
+        QB.read = r
+    end
+    return r.rows, r.hands
 end
 
 ns:Register("navGoal", "questbuy", {
@@ -156,7 +185,7 @@ ns:Register("navGoal", "questbuy", {
         if not okP or type(points) ~= "table" or #points == 0 then return nil end
         local money = AH.Money or ns.Money
         local T = ns.trader
-        return QB.Steps(QB.Log(), function(id) return (AH:Price(id)) end, points,
+        return QB.Steps((QB.Rows(true)), function(id) return (AH:Price(id)) end, points,
             function(n, name, cost) return SP.AuctionText(n, name, cost, money) end, money,
             T and T.ExtraOf and function(id, name) return (T.ExtraOf(id, name, true)) end or nil)
     end,
@@ -165,11 +194,8 @@ ns:Register("navGoal", "questbuy", {
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
         group = "route", topic = "auctions",
-        label = "Offer the auction house for a quest's materials",
-        note = "(when you pass an auctioneer)",
-        tip = "When a quest asks you to collect something Flow has seen for sale at the auction house (5 Earthroot), buying it is a step too: "
-            .. "at an auctioneer, with what it should cost, only while one is close to your way and you can pay. Off: only where to collect it.",
+        label = QB.LABEL, tip = QB.TIP,
         get = function() return QB.On() end,
-        set = function(on) ns.db.nav.questBuy = on and true or false end,
+        set = function(on) QB.Set(on) end,
     })
 end

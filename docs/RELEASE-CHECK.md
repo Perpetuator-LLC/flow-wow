@@ -27,7 +27,11 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.188; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.189; unchecked)
+- [ ] (26.53.189) Professions mode on Cooking with buying on, Cooking 225 of 225, Questie on, in Thunder Bluff or another town with an auction house whose prices Flow has read. **See:** the first step is "Buy 3 things for Clamlette Surprise (about ...)", then the flight to Gadgetzan, then the cook; its tooltip lists the three things and who asks for them. Flow Auctions lists the same three with the right numbers. **(unchecked)**
+- [ ] (26.53.189) Buy one of them. **See:** the step asks for the other two; with all bought it becomes "Take ... out of your mailbox", then the flight. None of it is in Flow Seller's or Flow Banker's list. **(unchecked)**
+- [ ] (26.53.189) Another time, fly off without buying and come back. **See:** no buying step for it in that town again. **(unchecked)**
+- [ ] (26.53.189) Flow Router's menu, Route: untick "Buy what my route needs". **See:** the step is gone, and the tick in Flow Settings is off too; tick it again and it's back. `/reload`: "--- shop ahead" says for each quest what it needs, what you have, where it's bought or why not. **(unchecked)**
 - [ ] (26.53.188) In a town, Flow's nameplates on, friends' nameplates shown (Shift+V if you never changed the key; the people of a town are in the game's options, Nameplates). **See:** the people are a level and a name without a bar, a quest's sign beside it; other players have name, level and a health bar in their class's colour (or green, as you chose for the unit frames), the one you target its numbers too; no threat and no points on any. Titles and guilds: say if the game's own plate showed one that's gone now. **(unchecked)**
 - [ ] (26.53.188) In a group, in a dungeon too: target a hurt friend and heal it. **See:** the heal on its way stands after the health, then the health grows. If friends keep the game's own plates inside, that's the game's rule: `/reload` and read "--- nameplates", "left to the game". **(unchecked)**
 - [ ] (26.53.188) Duel somebody, or meet a player of the other side. **See:** the name turns red when you can fight and back when it's over; of the other side but not to be fought: yellow. Enemies look exactly as before all evening. **(unchecked)**

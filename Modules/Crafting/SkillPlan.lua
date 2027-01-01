@@ -989,7 +989,7 @@ function SP.TierGoal(prof, level, optional)
             local pts, giver, q = questGiver(id)
             local fits = q and (not ns.dungeons or not ns.dungeons.Eligible or ns.dungeons.Eligible(q))
             if fits and giver then
-                return goal({ kind = "accept", points = pts, npcs = { giver },
+                return goal({ kind = "accept", points = pts, npcs = { giver }, teaches = { quest = id, prof = prof },   -- (teaches: what it asks for, ShopAhead.lua)
                               text = SP.QuestWords(q.name, giver, title),
                               details = { why, string.format("No trainer teaches it: %s's quest does.", giver) },
                               blockedBy = #pts == 0 and ("Flow doesn't know where " .. giver .. " stands") or nil }), tier

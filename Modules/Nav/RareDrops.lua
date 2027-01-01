@@ -326,6 +326,7 @@ function RD.Fits(cost, quest)
     local worth = quest and RD._pay(quest)
     return cost <= budgetNow() and (not worth or cost <= worth)
 end
+RD.Spare = budgetNow   -- what you can spare now, in copper
 function RD.BudgetWords() return string.format("what its quest gives, or the %s you can spare", ns.Money(budgetNow())) end
 
 -- The auction house's steps for a group's things as one. steps: QuestBuy.lua's; -> the step or nil, how many are too dear
@@ -371,7 +372,7 @@ function RD.BuyStep(steps, name, key)
         parts = parts, rareBuy = true, title = name, details = lines,
         text = ns.skillPlan.AuctionText(n, what, best.cost, coin),
         because = { words = "Your quests ask for them, and Flow has seen them at the auction house.",
-            how = "untick \"Offer the auction house for a quest's materials\" in Flow Settings" } }, dear
+            how = ns.questBuy.HOW } }, dear
 end
 
 -- One group's step. led: you put it first yourself: a step like any other, to where they drop.

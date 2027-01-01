@@ -89,15 +89,20 @@ function PF.Plan()
     return out
 end
 
--- "Buy what it needs". Until you choose: on when one of the ticked professions is on "Level it fast" already.
+-- "Buy what it needs". Until you choose: on when one of the ticked professions is on "Level it fast" already; with nothing chosen for
+-- any of them, as "Buy what my route needs" is (26.53.189). One you chose not to buy for keeps it off.
 function PF.Buying()
     local s = state()
     if s.buy ~= nil then return s.buy end
     -- (Asked for every material in your bags: only your saved choices are looked through.)
+    local PC, no = ns.profChoice, false
     for prof, m in pairs(ns.db and ns.db.prof and ns.db.prof.choice or {}) do
-        if m == ns.profChoice.FAST and ((s.all and ns.api.Skill(prof) ~= nil) or (s.picks and s.picks[prof])) then return true end
+        if (s.all and ns.api.Skill(prof) ~= nil) or (s.picks and s.picks[prof]) then
+            if m == PC.FAST then return true end
+            no = no or m == PC.ASGO and not PC.GATHER[prof]
+        end
     end
-    return false
+    return not no and ns.questBuy.On()
 end
 -- What ProfChoice.lua goes by for a profession being levelled now: buy, or gather; nil: not one of them.
 function PF.Choice(prof)

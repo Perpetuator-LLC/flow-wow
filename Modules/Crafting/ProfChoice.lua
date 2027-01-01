@@ -261,12 +261,15 @@ function PC.Shown()
 end
 -- An aim was picked for a craft (CraftAim.lua, CA.Set): the choice that goes with it.
 --   Not now -> notnow. Use what I carry -> nothing bought. The others keep the buying as it is; with no gathering
---   profession for a craft of yours they start it (PC.CantGather: their tooltips and the line under them say so first).
+--   profession for a craft of yours they start it (PC.CantGather: their tooltips and the line under them say so first),
+--   and so they do when nothing was chosen for it yet and "Buy what my route needs" is on.
 function PC.Aimed(prof, key)
     if key == PC.NOTNOW then return PC.Set(prof, PC.NOTNOW) end
     local was, alone = PC.Mine(prof), PC.CantGather(prof) ~= nil
+    -- (26.53.189: nothing chosen about its buying yet: as "Buy what my route needs" is.)
+    local follows = not PC.GATHER[prof] and PC.Saved(prof) == nil and ns.questBuy.On()
     ns.craftAim.Store(prof, key)
-    local want = key ~= "carry" and (was == PC.FAST or alone) and PC.FAST or PC.ASGO
+    local want = key ~= "carry" and (was == PC.FAST or alone or follows) and PC.FAST or PC.ASGO
     if want == was then PC.Shown() return true end
     PC.Set(prof, want)
     if want == PC.FAST then

@@ -29,6 +29,7 @@ ns.flightStep = FS
 
 FS.HOLD = 30     -- seconds a flight stays the way after the planner last chose it (no coming and going as you walk)
 FS.SAME = 250    -- yards: a flight master NPC this near a flight point is the one you talk to there
+FS.STOP = 800        -- yards: a stop this near to buy something is in the town the flight leaves from (ShopAhead.lua)
 FS.KEEP = 120    -- seconds: a flight taken this soon after its step was on the route is the one it was for
 
 ns:Register("routeKindGroup", "flights", { default = true,
@@ -123,7 +124,9 @@ function FS.Target(plan)
     end
     for _, e in ipairs(plan or {}) do
         local k = e.goal and e.goal.key
-        if type(k) == "string" and not k:find("^fly:") and not k:find("^ride:") then return e end
+        -- (26.53.189) A stop in this town to buy something comes before the flight; the flight is still for what comes after it.
+        local stop = e == plan[1] and e.goal and e.goal.shop and plan[2] and (e.leg or 0) <= FS.STOP
+        if type(k) == "string" and not k:find("^fly:") and not k:find("^ride:") and not stop then return e end
     end
     return nil
 end

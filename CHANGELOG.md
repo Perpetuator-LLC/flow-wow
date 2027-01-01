@@ -1,5 +1,17 @@
 # Changelog
 
+## 26.53.189
+
+Not checked in game yet:
+
+- **Buy what the steps ahead ask for, before you leave town.** Flow now looks along your route at what each step will ask you to bring. What you don't have is bought at the last good place on the way there: one stop ("Buy 3 things for Clamlette Surprise (about 95s)"), and then you fly. Its tooltip lists the things and says who asks for them, and Flow Auctions lists them to buy.
+- It counts what's in your bags, your bank and your mail first. What's in the bank is a stop at the bank; what you bought is taken out of the mailbox before you go.
+- **For a profession you're raising with buying on**, what its quest asks for is bought whenever you can spare the gold. **For any other quest**, only when buying costs less than the time it takes to gather, never for more than the quest pays, and not when its things come along with steps you're doing anyway.
+- Leave without buying and the step goes: you aren't asked again in that town. What you bought isn't sold or banked until the quest is done.
+- **One switch: "Buy what my route needs"**, in the Flow Router's menu and in Flow Settings. It takes the place of "Offer the auction house for a quest's materials"; if you had that off, this is off.
+- A profession you raise and have chosen nothing for now follows that switch: its materials are bought while it's on. What you've set for a profession yourself stays as you set it.
+- Which things and how many comes from your quest data add-on (Questie). Without one, or when the quest's words don't say how many, Flow says nothing.
+
 ## 26.53.188
 
 Not checked in game yet:
