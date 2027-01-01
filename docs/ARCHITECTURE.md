@@ -1189,9 +1189,11 @@ yet: [UI.md](UI.md). A new shared part goes in `Modules/UI/`; `tools/lint.ps1` c
   (26.52.75) A frame that shows one thing more at a time stays the size of its first and gives its real extent as
   `frame.FlowBox` (`ns.BoxOver(box, first, last, dir)`): the handle covers that. `h:ScaleTo(size)` sets a size as the wheel does.
   (26.53.211) `opts.tie` makes a piece one that can be locked to another, and others to it (`Modules/Ties.lua`, `ns.ties`, T; its head says
-  what's in `opts.tie`): unit frames and a raid's base (`UF.Tie`), Flow Buffs, Flow Cooldowns. A tie is `{ to, side, at, off }` in
+  what's in `opts.tie`): unit frames and a raid's base (`UF.Tie`), Flow Buffs, Flow Cooldowns. A tie is `{ to, side, at, off, gap or more, level }` in
   `ns.db.screen.ties[key]` (`false`: dragged free; nothing: its first tie, `T.FIRST`, unless it has a place of its own), per character. The
-  lines' own "set against" makes it (`G.Snap`: `xTouch`, `yTouch`; `T.Would`, `T.Dropped`). Places are worked out (`T.Hang`, pure, by `T.Box`:
+  piece the mouse was over while you dragged makes it (`G.Picked`, `s.pick`), else what it's set against or stands right beside (`T.Would`,
+  `T.Dropped`; 26.53.230). One that can be tied lines up with only a few (`G.Few`; `opts.tie.group`, `twin`). A party pet's `level` holds while
+  the one it hangs from stands beside its own of the party (`T.Level`, `T.OWN`). Places are worked out (`T.Hang`, pure, by `T.Box`:
   the frame and the room it takes at its fullest) and each piece is hung from the screen, never from another: a secure frame anchored to Flow
   Buffs would lock Flow Buffs in a fight. Call `T.Apply()` (or `T.Later()`) after anything that places or sizes a piece or changes how much it
   may show. Secure ones wait for the end of a fight. `ns.db.screen.tieSpots[key]`: where it last hung, for when what it hangs from is off.

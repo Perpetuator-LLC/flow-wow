@@ -373,16 +373,7 @@ function S.New(parent, up, opts)
     return f
 end
 
-local high
-local function pixels(f)
-    if not high then
-        local _, h
-        if GetPhysicalScreenSize then _, h = GetPhysicalScreenSize() end
-        high = tonumber(A.Safe(h)) or 768
-    end
-    return S.PerUnit(A.Safe(f:GetEffectiveScale()) or A.Safe(UIParent:GetEffectiveScale()), high)
-end
-ns:On("DISPLAY_SIZE_CHANGED", function() high = nil end)
+local pixels = ns.barParts.PixelsOf
 
 -- The letters and colours of the words, which differ in a bar: white there, whatever the bar's own colour is.
 S.IN_BAR = { health = 10, percent = 10, share = 8, spell = 9, secs = 9 }        -- (a tall slim unit frame's)

@@ -72,23 +72,51 @@ local function editing(fn)
     return true
 end
 -- What a hand does: takes it, has it there (its middle), lets go.
-local function drag(hd, x, y)
-    hd:BeginDrag()
-    hd.target:ClearAllPoints()
-    hd.target:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x, y)
-    if T.driver then T.Follow(hd) end
-    G.Draw(G.Now(hd.target))
-    local says = hd.says
-    hd:Finish()
+-- (over: where the mouse goes on the way, { x, y } each. The mouse is a stand-in all through: yours may be on anything.)
+local function drag(hd, x, y, over)
+    local cx, cy, says
+    with(G, "Cursor", function() return cx, cy end, function()
+        cx, cy = hd.target:GetCenter()
+        hd:BeginDrag()
+        for _, p in ipairs({ unpack(over or {}) }) do
+            cx, cy = p[1], p[2]
+            hd.target:ClearAllPoints()
+            hd.target:SetPoint("CENTER", UIParent, "BOTTOMLEFT", cx, cy)
+            G.Draw(G.Now(hd.target))
+        end
+        cx, cy = x, y
+        hd.target:ClearAllPoints()
+        hd.target:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x, y)
+        if T.driver then T.Follow(hd) end
+        G.Draw(G.Now(hd.target))
+        says = hd.says
+        hd:Finish()
+    end)
     return says
 end
+
+-- Flow's unit frames in their world, each with a tie as its handle would have it. fn(w, boxes of them by key)
+local function frames(fn, show)
+    world(function(w)
+        w.edit = false
+        ns.db.screen.unitFrameShow = show
+        ns.db.screen.buffStripLook = { debuffs = "off" }
+        with(UF, "Handle", function(unit, f) if f then T.pieces[unit] = { target = f, opts = { tie = UF.Tie(unit) } } end end, function()
+            UF.Apply()
+            fn(w)
+        end)
+    end)
+end
+
+-- A frame's box and middle in the screen's own units.
+local function at(f) return T.Box({ target = f, opts = { tie = { room = UF.Room } } }) end
 
 ns:Register("test", "click: a piece let go under another locks to it, moves with it, and is free when you drag it away (26.53.211)", function(t)
     editing(function(piece)
         local a, ha = piece("first", 200, 40, 500, 500)
         local b, hb = piece("second", 200, 40, 500, 300)
         local c, hc = piece("third", 100, 40, 800, 300)
-        t:eq(drag(hb, 503, 459), "Locks under the first", "said before you let go")
+        t:eq(drag(hb, 503, 459), "Locks to the first", "said before you let go")
         t:eq(hb.says, nil, "and not after")
         t:near(a:GetBottom() - b:GetTop(), G.TOUCH, 0.1, "under it")
         t:near(b:GetLeft(), a:GetLeft(), 0.1, "its left edge level")
@@ -105,7 +133,7 @@ ns:Register("test", "click: a piece let go under another locks to it, moves with
         local x = b:GetCenter()
         hb:BeginDrag(); hb:Finish()
         t:ok(T.Of("second") and math.abs(b:GetCenter() - x) < 0.1, "a click on it: nothing moved, still locked")
-        t:eq(drag(hb, 300, 300), nil, "dragged away: no line, nothing said")
+        t:eq(drag(hb, 300, 300), T.FREE, "dragged away: free, it says")
         t:eq(T.Of("second"), nil, "free")
         t:near(c:GetTop(), b:GetBottom() - G.TOUCH, 0.1, "with what hangs from it")
         drag(ha, 500, 700)
@@ -113,13 +141,169 @@ ns:Register("test", "click: a piece let go under another locks to it, moves with
     end)
 end)
 
+ns:Register("test", "click: the piece you move over is the one it locks to, whatever it lines up with after (26.53.230)", function(t)
+    editing(function(piece)
+        local _, ha = piece("pet", 90, 20, 700, 500)
+        local b, hb = piece("member", 150, 40, 500, 420)
+        local c, hc = piece("second", 90, 20, 900, 200)
+        -- Over the pet, then down beside the member: level with the member, locked to the pet.
+        t:eq(drag(hc, 702, 423, { { 700, 500 } }), "Locks to the pet", "it says which")
+        local tie = T.Of("second")
+        t:ok(tie and tie.to == "pet" and tie.side == "bottom", "locked to the one you were over")
+        t:ok(math.abs(select(2, c:GetCenter()) - select(2, b:GetCenter())) < 0.2, "level with the other")
+        t:ok(tie and tie.more and tie.more > 30, "with the distance you gave it")
+        drag(ha, 700, 600)
+        t:near(c:GetTop(), 430 + 100, 0.5, "the pet moves: it goes along, at that distance")
+        t:near(select(2, hb.target:GetCenter()), 420, 0.1, "the other stays")
+        -- Another one takes its place.
+        t:eq(drag(hc, 500, 300, { { 700, 600 }, { 500, 420 } }), "Locks to the member", "moved over another: that one")
+        t:eq(T.Of("second") and T.Of("second").to, "member", "and it is")
+        -- Well away: free.
+        t:eq(drag(hc, 1100, 250, { { 500, 420 } }), T.FREE, "picked, then well away from it: free")
+        t:eq(T.Of("second"), nil, "and it is")
+        -- Let go right on it.
+        drag(hc, 720, 590, { { 700, 600 } })
+        t:ok(T.Of("second") and not T.Of("second").gap and not T.Of("second").more and not T.Of("second").off, "let go on it: right beside it, edges level")
+        t:near(c:GetTop(), 590 - G.TOUCH, 0.3, "under it")
+    end)
+end)
+
+ns:Register("test", "ties: a picked piece stays picked near it, a moment further off, and never far (26.53.230)", function(t)
+    local p = G.Picked(nil, "a", 0, false, 10)
+    t:eq(p and p.key, "a", "over it: picked")
+    t:ok(G.Picked(p, nil, G.PICK_NEAR - 1, false, 100) == p and p.at == 100, "near it: as long as you like")
+    t:eq(G.Picked(p, nil, 150, false, 100.5), p, "further off: for a moment")
+    t:eq(G.Picked(p, nil, 150, false, 100 + G.PICK_WAIT + 0.1), nil, "and then not")
+    t:eq(G.Picked(p, nil, 150, true, 200), p, "while it's in line with something: still")
+    t:eq(G.Picked(p, nil, G.PICK_FAR + 1, true, 200), nil, "well away: not")
+    t:eq(G.Picked(p, "b", 0, false, 200).key, "b", "another under the mouse: that one")
+    t:eq(G.Picked(nil, nil, 0, false, 200), nil, "none yet: none")
+    local big, small = { key = "big", l = 0, r = 400, b = 0, t = 400 }, { key = "small", l = 100, r = 200, b = 100, t = 200 }
+    t:ok(G.Over({ big, small }, 150, 150) == "small" and G.Over({ big, small }, 50, 50) == "big" and G.Over({ big, small }, 500, 50) == nil, "two on each other: the smaller")
+end)
+
+ns:Register("test", "ties: nothing picked: it locks to what it stands right beside, with the gap you gave it (26.53.230)", function(t)
+    editing(function(piece)
+        -- (The first may show 120 of icons at its right: one put there was free before, for standing in their room.)
+        local a, ha = piece("first", 150, 40, 500, 500, { room = function() return 0, 120, 0, 0 end })
+        local b, hb = piece("second", 90, 20, 900, 200)
+        local function out() return { { 900, 300 } } end
+        t:eq(drag(hb, 629, 503, out()), "Locks to the first", "9 beside it, in the room of its icons")
+        local tie = T.Of("second")
+        t:ok(tie and tie.side == "right" and tie.gap and tie.gap > 5 and tie.gap < 15, "its own gap: " .. tostring(tie and tie.gap))
+        local gap = b:GetLeft() - a:GetRight()
+        a:SetWidth(200)
+        T.Apply()
+        t:near(b:GetLeft() - a:GetRight(), gap, 0.2, "the first is wider: it follows, with that gap")
+        ha:ScaleTo(0.8)
+        t:near(T.Box(hb).l - T.Box(ha).r, gap, 0.2, "and smaller")
+        t:eq(drag(hb, 700, 800, out()), T.FREE, "far off: free")
+    end)
+end)
+
+ns:Register("test", "ties: only a few to line up with: the picked one, the nearest, a group's outer edges, its twin (26.53.230)", function(t)
+    local opts = { twin = {}, a = {}, b = {}, c = {}, d = {}, e = {}, p1 = { group = "party" }, p2 = { group = "party" }, p3 = { group = "party" }, far = {} }
+    local list = {}
+    for i, k in ipairs({ "p2", "a", "p1", "b", "c", "p3", "d", "e" }) do list[i] = { key = k, far = i * 10, l = i * 100, r = i * 100 + 50, b = i * 10, t = i * 10 + 5 } end
+    list[#list + 1] = { far = 200, l = 0, r = 1, b = 0, t = 1, name = "a button" }
+    list[#list + 1] = { key = "far", far = 900, l = 0, r = 1, b = 0, t = 1 }
+    list[#list + 1] = { key = "twin", far = 950, l = 0, r = 1, b = 0, t = 1 }
+    local function few(me, pick)
+        local words, group = {}, nil
+        for _, r in ipairs(G.Few(list, me, pick, function(k) return opts[k] end)) do
+            if r.edges then group = r else words[#words + 1] = r.key or r.name end
+        end
+        return table.concat(words, " "), group
+    end
+    local words, group = few({}, nil)
+    t:eq(words, "p2 a b c", "the nearest four, one of the party for all of it")
+    t:ok(group and group.l == 100 and group.r == 650 and group.b == 10 and group.t == 65, "and the outer edges of the whole party")
+    t:eq((few({}, "far")), "far p2 a b c", "the picked one first, wherever it is")
+    t:eq((few({ twin = "twin" }, nil)), "p2 a b c twin", "its twin, however far")
+    t:ok((few(nil, nil)):find("a button", 1, true), "a button you drag: the other buttons as before")
+    local o = { l = 100, r = 200, b = 100, t = 200, edges = true, gap = 4 }
+    t:eq(G.Snap({ l = 130, r = 176, b = 500, t = 540 }, { w = 5000, h = 5000 }, { o }).x, nil, "a group's middle is no line")
+end)
+
+ns:Register("test", "ties: the party's pets are one group: level with their own beside the party, a stack anywhere else (26.53.230)", function(t)
+    frames(function(w)
+        local f = w.frames
+        local function level(i, what) t:near(at(f["partypet" .. i]).y, at(f["party" .. i]).y, 0.3, what .. ": pet " .. i .. " level with its own") end
+        local function under(i, what)
+            local P, d = at(f["partypet" .. i - 1]), at(f["partypet" .. i])
+            t:near(P.b - P.rb - d.t - d.rt, G.TOUCH, 0.3, what .. ": pet " .. i .. " right under the one before")
+            t:near(d.l, P.l, 0.3, what .. ": in one column")
+        end
+        for i = 1, 4 do level(i, "as they come") end
+        for i = 2, 4 do t:eq(T.Of("partypet" .. i).to, "partypet" .. i - 1, "pet " .. i .. " hangs from the one before") end
+        -- Pet 1 elsewhere: all four off the party.
+        ns.db.screen.ties = { partypet1 = false }
+        ns.db.screen.unitFramePlaces = { partypet1 = { point = { "CENTER", "CENTER", 200, 250 } } }
+        UF.Apply()
+        for i = 2, 4 do under(i, "pet 1 taken elsewhere") end
+        t:near(at(f.partypet1).x, UIParent:GetWidth() / 2 + 200, 0.5, "where you put it")
+        -- Pet 2 pulled out: 2 to 4 go, 1 stays.
+        ns.db.screen.ties = { partypet2 = false }
+        ns.db.screen.unitFramePlaces = { partypet2 = { point = { "CENTER", "CENTER", 200, 250 } } }
+        UF.Apply()
+        level(1, "pet 2 pulled out")
+        under(3, "pet 2 pulled out"); under(4, "pet 2 pulled out")
+        -- Its default place brings it back.
+        UF.Home("partypet2")
+        for i = 1, 4 do level(i, "back to its default place") end
+        -- Ties of yours from before stay.
+        ns.db.screen.ties = { partypet3 = { to = "party3", side = "left", at = "c" } }
+        UF.Apply()
+        t:ok(at(f.partypet3).r < at(f.party3).l and at(f.partypet2).l > at(f.party2).r, "one you had locked at the other side: still there")
+        level(4, "and the next one"); t:near(at(f.partypet4).l, at(f.partypet3).l, 0.3, "under that one")
+        -- The party taken elsewhere takes them along.
+        ns.db.screen.ties = nil
+        ns.db.screen.unitFramePlaces = { party1 = { point = { "CENTER", "CENTER", -60, 220 } } }
+        UF.Apply()
+        for i = 1, 4 do level(i, "the party moved") end
+        -- One of the party freed: its pet can't be level with it any more.
+        ns.db.screen.ties = { party3 = false }
+        ns.db.screen.unitFramePlaces.party3 = { point = { "CENTER", "CENTER", 300, -200 } }
+        UF.Apply()
+        level(2, "party 3 elsewhere"); under(3, "party 3 elsewhere")
+    end, { partypet = true })
+end)
+
+ns:Register("test", "click: faint lines over the screen while you drag, both ways, and a tick for them (26.53.230)", function(t)
+    local was = ns.db.settings.moveGrid
+    ns.db.settings.moveGrid = nil
+    editing(function(piece)
+        local _, h = piece("first", 100, 20, 300, 300)
+        h:BeginDrag()
+        local host = G._Host()
+        local n, x, y = 0, {}, {}
+        for _, e in ipairs(host.grid) do
+            if e:IsShown() then n = n + 1 end
+            if e.way == "x" then x[#x + 1] = e:GetLeft() else y[#y + 1] = e:GetBottom() end
+        end
+        t:eq(n, 2 * #G.SCREEN_X, "halves, thirds and quarters, both ways")
+        t:ok(#x == #y and math.abs(x[1] - UIParent:GetWidth() / 4) < 2 and math.abs(y[2] - UIParent:GetHeight() / 3) < 2, "where they belong")
+        h:Finish()
+        t:ok(not host:IsShown(), "let go: gone")
+        local tick
+        for _, d in ipairs(ns.settings.extraChecks) do if d.label == "Faint lines over the screen while you move something" then tick = d end end
+        t:runs("its tick", tick and tick.set, false)
+        h:BeginDrag()
+        t:ok(not host.grid[1]:IsShown(), "unticked: none")
+        h:Finish()
+        local s = G.Snap({ l = 10, r = 50, b = 180, t = 223 }, { w = 1000, h = 800 }, {})
+        t:ok(s.y == 200 and s.yLabel == "1/4", "a quarter of the height is a line to settle on, named")
+    end)
+    ns.db.settings.moveGrid = was
+end)
+
 ns:Register("test", "ties: in line with the screen, or with an edge far off, is no tie; and no circle (26.53.211)", function(t)
     editing(function(piece)
         piece("first", 200, 40, 300, 500)
         local _, hb = piece("second", 200, 40, 700, 300)
-        t:eq(drag(hb, 302, 300), nil, "left edges level, far under it: a line, and no lock")
+        t:eq(drag(hb, 302, 300), T.FREE, "left edges level, far under it: a line, and no lock")
         t:eq(T.Of("second"), nil, "none")
-        t:eq(drag(hb, UIParent:GetWidth() / 2 + 2, 200), nil, "the middle of the screen: none")
+        t:eq(drag(hb, UIParent:GetWidth() / 2 + 2, 200), T.FREE, "the middle of the screen: none")
         ns.db.screen.ties = { first = { to = "second", side = "bottom", at = "l" }, second = { to = "first", side = "bottom", at = "l" } }
         t:ok(T.Of("first") == nil and T.Of("second") == nil, "a ring, by a hand in the saved file: no tie at all")
         t:runs("and nothing goes round in it", T.Apply)
@@ -171,18 +355,6 @@ ns:Register("test", "ties: broken on purpose, every piece stays where it is and 
     end)
 end)
 
--- Flow's unit frames in their world, each with a tie as its handle would have it. fn(w, boxes of them by key)
-local function frames(fn, show)
-    world(function(w)
-        w.edit = false
-        ns.db.screen.unitFrameShow = show
-        ns.db.screen.buffStripLook = { debuffs = "off" }
-        with(UF, "Handle", function(unit, f) if f then T.pieces[unit] = { target = f, opts = { tie = UF.Tie(unit) } } end end, function()
-            UF.Apply()
-            fn(w)
-        end)
-    end)
-end
 
 ns:Register("test", "ties: locked from the start: the party, its pets, the bosses, the targets' targets, your pet (26.53.211)", function(t)
     frames(function(w)
@@ -208,11 +380,6 @@ ns:Register("test", "ties: locked from the start: the party, its pets, the bosse
     end, { focustarget = true, partypet = true })
 end)
 
--- A frame's box and middle in the screen's own units.
-local function at(f)
-    local d = T.Box({ target = f, opts = { tie = { room = UF.Room } } })
-    return d
-end
 ns:Register("test", "ties: a new size leaves a frame where it is: a free one round its middle, a locked one as it hangs (26.53.227)", function(t)
     frames(function(w)
         local f = w.frames
@@ -328,7 +495,7 @@ ns:Register("test", "ties: the first places at every usual size of a 16:9 screen
                 if at[key] or not size[key] then return at[key] end
                 local s, tie = size[key], T.FIRST[key]
                 local d = box(0, s.w, 0, s.h, s.l, s.r, s.b, s.t)
-                if tie then at[key] = T.Shift(d, T.Hang(place(tie.to), d, tie)) return at[key] end
+                if tie then at[key] = T.Shift(d, T.Hang(place(tie.to), d, tie, tie.level and place(tie.level))) return at[key] end
                 local p = UF.DEFAULTS[key]
                 local x = p[1] == "CENTER" and W / 2 + p[2] - s.w / 2 or p[1] == "TOPRIGHT" and W + p[2] - s.w or p[2]
                 local y = p[1] == "CENTER" and H / 2 + p[3] - s.h / 2 or H + p[3] - s.h

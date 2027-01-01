@@ -3,9 +3,11 @@
 -- (26.53.211) Pieces that are locked together: "if you move other frames to be positioned to another frame, they become children of that one.
 -- And then that parent frame will move all the children ... whichever one you want to move underneath another one, it locks to it."
 --
--- A tie is: this piece hangs from that one, at that side, lined up so, with the usual gap (G.TOUCH). Let go of a piece while the lines
--- (MoveGuides.lua) have it set against another's edge and it's tied; lined up with the screen, or with an edge far off, it isn't. Move a
--- piece and all that hangs from it moves along; drag one away and it's free, with what hangs from it.
+-- A tie is: this piece hangs from that one, at that side, lined up so, with the usual gap (G.TOUCH) or one of its own. While you drag a
+-- piece, the one you move the mouse over is picked (MoveGuides.lua, G.Picked): it locks to that, whatever it lines up with meanwhile
+-- (26.53.230: "lock to party pet 1, and then ... use my actual party 2 member as my alignment"). None picked: to what it stands beside.
+-- In line with the screen, or with an edge far off, is no tie. Move a piece and all that hangs from it moves along; drag one away and it's
+-- free, with what hangs from it.
 --
 -- The distance goes by the room a piece takes at its fullest: every row of buffs and debuffs it may show, its cast bar (opts.tie.room). So
 -- nothing overlaps as they come, and nothing moves while you play. More or bigger icons chosen: what hangs there makes room by itself.
@@ -20,8 +22,13 @@
 --   stands = fn()        is it there at all (switched on; not: is that unit there now)
 --   placed = fn()        have you put it somewhere yourself
 --   first = fn()         may it have its first tie now (nil: yes)
+--   group = "party"      several of a kind: for lining up they count as their outer edges and the nearest of them
+--   twin = key           one it may always line up with, however far (your frame and your target's)
 -- }
--- Saved per character: ns.db.screen.ties[key] = { to, side, at, off }, or false (you dragged it free). Nothing saved: its first tie
+-- Saved per character: ns.db.screen.ties[key] = { to, side, at, off, gap or more, level }, or false (you dragged it free):
+--   off      how far from level                     gap    what you see between the two, when that's less than the usual
+--   more     how much further than the usual        level  this one's middle it stays level with, while T.Level says so
+-- Nothing saved: its first tie
 -- (T.FIRST), unless you had put it somewhere. ns.db.screen.tieSpots[key]: where it last hung, for when what it hangs from is switched off.
 -------------------------------------------------------------------------------
 
@@ -30,6 +37,7 @@ local T = {}
 ns.ties = T
 
 T.pieces = {}            -- key -> its move handle
+T.FREE = "Free"           -- what the handle says while it would hang from nothing
 T.SIDES = { bottom = "under", top = "over", left = "left of", right = "right of" }
 -- Locked from the start.
 T.FIRST = {
@@ -38,7 +46,13 @@ T.FIRST = {
     pet = { to = "player", side = "right", at = "c" },
     buffs = { to = "player", side = "left", at = "b" },
 }
-for i = 1, 4 do T.FIRST["partypet" .. i] = { to = "party" .. i, side = "right", at = "c" } end
+-- (26.53.230) The party's pets are one group: "pet 2 locked to pet 1, pet 3 to pet 2 ... if I moved party pet 1, it just moved all 4 off of
+-- the party frame." Beside the party each stays level with its own; anywhere else they stack.
+T.OWN = {}
+for i = 1, 4 do
+    T.OWN["partypet" .. i] = "party" .. i
+    T.FIRST["partypet" .. i] = i == 1 and { to = "party1", side = "right", at = "c" } or { to = "partypet" .. (i - 1), side = "bottom", at = "l", level = "party" .. i }
+end
 for i = 2, 4 do T.FIRST["party" .. i] = { to = "party" .. (i - 1), side = "bottom", at = "l" } end
 for i = 2, 5 do T.FIRST["boss" .. i] = { to = "boss" .. (i - 1), side = "bottom", at = "l" } end
 
@@ -69,16 +83,40 @@ function T.Shift(d, dx, dy)
     d.b, d.t, d.y = d.b + dy, d.t + dy, d.y + dy
     return d
 end
--- How far C goes to hang from P by this tie.
-function T.Hang(P, C, tie)
-    local gap, off, at = ns.guides.TOUCH, tie.off or 0, tie.at
+-- What's between the two at each side as you see them (less than nothing: they overlap that way), and what's usual there: room for all
+-- either may show.
+function T.Gaps(P, C) return { bottom = P.b - C.t, top = C.b - P.t, right = C.l - P.r, left = P.l - C.r } end
+function T.Usual(P, C, side)
+    local room = side == "bottom" and P.rb + C.rt or side == "top" and P.rt + C.rb or side == "right" and P.rr + C.rl or P.rl + C.rr
+    return room + ns.guides.TOUCH
+end
+-- The side of P that C stands at: where there's most between them.
+function T.SideOf(P, C)
+    local gaps, best = T.Gaps(P, C), "bottom"
+    for _, side in ipairs({ "top", "right", "left" }) do if gaps[side] > gaps[best] then best = side end end
+    return best, gaps[best]
+end
+-- A tie's own distance: gap, more (neither: the usual, or as good as).
+function T.Distance(P, C, side)
+    local seen, usual = T.Gaps(P, C)[side], T.Usual(P, C, side)
+    local function tenth(v) return math.floor(v * 10 + 0.5) / 10 end
+    if seen < 0 or math.abs(seen - usual) <= 1 then return nil, nil end
+    if seen < usual then return tenth(seen), nil end
+    return nil, tenth(seen - usual)
+end
+-- How far C goes to hang from P by this tie. L: the one it stays level with (its middle on that one's), never higher than right under P.
+function T.Hang(P, C, tie, L)
+    local off, at, side = tie.off or 0, tie.at, tie.side
+    local far = tie.gap or T.Usual(P, C, side) + (tie.more or 0)
+    if L then far, off = T.Usual(P, C, side), 0 end
     local dx, dy
-    if tie.side == "bottom" or tie.side == "top" then
-        if tie.side == "bottom" then dy = (P.b - P.rb) - gap - (C.t + C.rt) else dy = (P.t + P.rt) + gap - (C.b - C.rb) end
+    if side == "bottom" or side == "top" then
+        if side == "bottom" then dy = P.b - far - C.t else dy = P.t + far - C.b end
+        if L then dy = math.min(dy, (L.b + L.t - C.b - C.t) / 2) end
         if at == "r" then dx = P.r - C.r elseif at == "c" then dx = (P.l + P.r - C.l - C.r) / 2 else dx = P.l - C.l end
         return dx + off, dy
     end
-    if tie.side == "right" then dx = (P.r + P.rr) + gap - (C.l - C.rl) else dx = (P.l - P.rl) - gap - (C.r + C.rr) end
+    if side == "right" then dx = P.r + far - C.l else dx = P.l - far - C.r end
     if at == "t" then dy = P.t - C.t elseif at == "b" then dy = P.b - C.b else dy = (P.b + P.t - C.b - C.t) / 2 end
     return dx, dy + off
 end
@@ -172,6 +210,14 @@ function T.Under(key, kids, out)
     end
     return out
 end
+-- (26.53.230) The one a piece stays level with now (a pet: its own of the party), or nil: what it hangs from has to stand beside its own.
+local function beside(key)
+    local tie = T.Held(key)
+    if not tie then return false end
+    if tie.to == T.OWN[key] then return tie.side == "left" or tie.side == "right" end
+    return tie.level ~= nil and beside(tie.to)
+end
+function T.Level(tie) return tie.level and beside(tie.to) and tie.level or nil end
 -- The way a row or a list grows when you haven't chosen: away from what it hangs from. nil: by where it is.
 function T.Way(frame, shape)
     local key = T.KeyOf(frame)
@@ -227,17 +273,31 @@ local function keep(key, point)
     d.tieSpots = type(d.tieSpots) == "table" and d.tieSpots or {}
     d.tieSpots[key] = point
 end
--- What hangs from one piece (live: you're dragging it), each from the one before. boxes: what's known so far.
+-- What hangs from one piece (live: you're dragging it), each from the one before. boxes: what's known so far. One that stays level with
+-- another that goes along waits for that one's place; if that never comes, it goes without.
 local function hang(key, boxes, kids, live)
-    for _, kid in ipairs(kids[key] or {}) do
-        local h = T.pieces[kid.key]
-        if not live and h.target.FlowRefit then pcall(h.target.FlowRefit) end
-        local d = T.Box(h)
-        if d then
-            d.fromX, d.fromY, d.tied = d.x, d.y, true
-            boxes[kid.key] = T.Shift(d, T.Hang(boxes[key], d, kid.tie))
-            hang(kid.key, boxes, kids, live)
+    local goes, list, n, waited = { [key] = true }, {}, 1, 0
+    for _, other in ipairs(T.Under(key, kids)) do goes[other] = true end
+    local function add(of) for _, kid in ipairs(kids[of] or {}) do list[#list + 1] = kid end end
+    add(key)
+    while list[n] do
+        local kid = list[n]
+        local level = T.Level(kid.tie)
+        if not goes[level] then level = nil end
+        if level and not boxes[level] and waited <= #list - n then
+            waited, list[#list + 1] = waited + 1, kid
+        else
+            waited = 0
+            local h = T.pieces[kid.key]
+            if not live and h.target.FlowRefit then pcall(h.target.FlowRefit) end
+            local d = T.Box(h)
+            if d then
+                d.fromX, d.fromY, d.tied = d.x, d.y, true
+                boxes[kid.key] = T.Shift(d, T.Hang(boxes[kid.tie.to], d, kid.tie, level and boxes[level]))
+                add(kid.key)
+            end
         end
+        n = n + 1
     end
 end
 local function settle(boxes, live)
@@ -309,6 +369,7 @@ function T.Grab(h)
     h.from = { f:GetPoint(1) }
     h.fromX, h.fromY = f:GetCenter()
     h.hung = T.Of(h.opts.tie.key) ~= nil
+    h.moving = true                                -- (from here on it hangs from nothing)
     T.driver = T.driver or CreateFrame("Frame")
     local kids = T.Kids()
     h.kids = nil
@@ -335,14 +396,18 @@ function T.Follow(h)
         settle(boxes, true)
     end
 end
--- Let go. false: it was only a click (or a hair's breadth), and everything is as it was.
+-- Has it gone anywhere since you took it? (A click, or a hair's breadth, is no move.)
+function T.Moved(h)
+    local x, y = h.target:GetCenter()
+    local far = h.hung and ns.PULL_START or 1
+    return not (x and h.fromX and h.from[1] and math.abs(x - h.fromX) < far and math.abs(y - h.fromY) < far)
+end
+-- Let go. false: it was only a click, and everything is as it was.
 function T.LetGo(h)
     local f = h.target
     if T.driver then ns.perf.SetOnUpdate(T.driver, nil) end
     if h.clamped then f:SetClampRectInsets(0, 0, 0, 0); h.clamped = nil end
-    local x, y = f:GetCenter()
-    local far = h.hung and ns.PULL_START or 1
-    if x and h.fromX and h.from[1] and math.abs(x - h.fromX) < far and math.abs(y - h.fromY) < far then
+    if not T.Moved(h) then
         f:ClearAllPoints()
         f:SetPoint(unpack(h.from, 1, 5))
         T.Apply()
@@ -350,16 +415,35 @@ function T.LetGo(h)
     end
     return true
 end
--- What a line-up would tie it to: one of Flow's pieces it's set against. -> its key, the side, or nil
+-- What it would be tied to if you let go now: the one you picked, else one it's set against, else the nearest one it stands right beside.
+-- s: the line-up (MoveGuides.lua, G.Now): s.pick, s.list (what's on the screen and stays put). -> its key, the side, or nil
+T.NEAR = 16
 function T.Would(target, s)
-    if not (s and T.KeyOf(target)) then return nil end
+    local me = s and T.KeyOf(target)
+    local C = me and T.Box(T.pieces[me])
+    if not C then return nil end
+    if not s.settled then T.Shift(C, s.dx or 0, s.dy or 0) end
+    local P = s.pick and T.pieces[s.pick] and T.Box(T.pieces[s.pick])
+    if P then return s.pick, (T.SideOf(P, C)) end
     local key = s.yTouch and s.ySrc and T.KeyOf(s.ySrc.frame)
     if key then return key, s.yTouch == "lo" and "bottom" or "top" end
     key = s.xTouch and s.xSrc and T.KeyOf(s.xSrc.frame)
     if key then return key, s.xTouch == "lo" and "left" or "right" end
-    return nil
+    local best, at, least
+    for _, r in ipairs(s.list or {}) do
+        P = r.key and T.Box(T.pieces[r.key])
+        if P then
+            local side, seen = T.SideOf(P, C)
+            local across
+            if side == "bottom" or side == "top" then across = C.l < P.r and P.l < C.r else across = C.b < P.t and P.b < C.t end
+            local far = math.min(math.abs(seen), math.abs(seen - T.Usual(P, C, side)))
+            if across and far <= T.NEAR and (not least or far < least) then best, at, least = r.key, side, far end
+        end
+    end
+    return best, at
 end
-function T.Words(key, side) return T.SIDES[side] .. " " .. how(key).name end
+function T.Name(key) return how(key).name end
+function T.Words(key, side) return T.SIDES[side] .. " " .. T.Name(key) end
 -- It has settled: tied to what it's set against, or free.
 function T.Dropped(h, s)
     local key = h.opts.tie.key
@@ -369,7 +453,13 @@ function T.Dropped(h, s)
     local P, C = to and T.Box(T.pieces[to]), T.Box(h)
     if P and C then
         local at, off = T.Align(P, C, side)
-        all[key] = { to = to, side = side, at = at, off = off }
+        local gap, more = T.Distance(P, C, side)
+        local first = T.FIRST[key]
+        -- (Let go on it: right beside it, edges level.)
+        if T.Gaps(P, C)[side] < 0 then off = nil end
+        all[key] = { to = to, side = side, at = at, off = off, gap = gap, more = more }
+        -- (Back where it hung from the start: level with its own again.)
+        if first and first.level and first.to == to and first.side == side then all[key].level = first.level end
         ns:Log("move", key .. " locked " .. T.Words(to, side))
     else
         if h.hung then ns:Log("move", key .. " is free") end
@@ -408,7 +498,7 @@ function T.Lines()
     local out, all = {}, saved() or {}
     for key in pairs(T.pieces) do
         local tie = T.Of(key)
-        if tie then out[#out + 1] = key .. " " .. tie.side .. " of " .. tie.to .. (tie.off and " off by " .. tie.off or "") .. (all[key] and " (yours)" or "") .. (T.Stands(tie.to) and "" or " (not there)")
+        if tie then out[#out + 1] = key .. " " .. tie.side .. " of " .. tie.to .. (tie.off and " off by " .. tie.off or "") .. (tie.gap and " gap " .. tie.gap or tie.more and " gap +" .. tie.more or "") .. (T.Level(tie) and " level with " .. tie.level or "") .. (all[key] and " (yours)" or "") .. (T.Stands(tie.to) and "" or " (not there)")
         elseif all[key] == false then out[#out + 1] = key .. " freed" end
     end
     table.sort(out)

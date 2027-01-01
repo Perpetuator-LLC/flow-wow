@@ -26,6 +26,7 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
 - **Every gear set's icon, and only those you keep** (26.53.229, not checked in game yet): gear in your bags shows each ticked spec's set it's in, side by side at the top right. Untick a spec and its icon is gone at once, and so is the set if Flow built it for the tick. A set of your own stays in the game until you delete it.
 - **Swim it or ride round?** (26.53.225, not checked in game yet): of two ways you've walked, the arrow takes the one that's quicker for you now. Water counts at the speed you swim, a druid's Aquatic Form too, the rest at your usual speed. Flow learns where the water is as you swim, and the arrow's line says "a swim: 260 yd" when it's a good part of the way.
+- **Lock your frames together, your way** (26.53.230, not checked in game yet): in Flow Edit Mode drag a frame over the one it should lock to (a bold white outline), then put it where you want it: it keeps that distance and goes along from then on. Your party's pets move as one group, and very faint lines show the halves, thirds and quarters of the screen while you drag.
 - **The numbers stand in the bars of Flow's nameplates** (26.53.223, not checked in game yet): health as `1.24K/2.01K (62%)`, the spell with its seconds, and the threat as "Threat 82%" or, while you tank, "Closest 82%". Everything in the bars, or thin bars with the words above as before, and three sizes of letters: `/flow hud nameplates`, Words.
 - **Auto: Flow manages your zones and your route** (26.53.228, not checked in game yet): one tick at the top of the Zones list, or in the Flow Router beside Shortest and Custom route. Flow picks the zones and quests worth doing at your level, finishes one place before the next, and hands in on the way. Turn it off and your own zones are back as they were. It was called Focus, and Most XP is part of it now.
 - **One window for everything on your screen, Flow HUD** (26.53.219, not checked in game yet): a tab each for your buttons, cooldowns, buffs, unit frames and nameplates, with a sample and every choice for each. `/flow hud` opens it, and so do Flow Edit Mode and a right-click on any of them. "Move them" lets you drag things while it's open.
@@ -1012,8 +1013,10 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   frame, the Flow Tracker, Flow Meters) and a line shows when it is level with the middle of the screen or with any
   other piece of Flow's on it: edge with edge, middle with middle, or set right against it with a small gap; let go
   and it settles on the line (26.52.111; before, only the first two buttons and the arrow). Unit frames, Flow Buffs and
-  Flow Cooldowns set right against one another lock together (26.53.211): the handle says so before you let go, one moves
-  all that hangs from it, and dragging a piece away frees it. The
+  Flow Cooldowns lock together (26.53.211): the one you move the mouse over while you drag is the one it locks to (a bold
+  white outline; 26.53.230), at the distance you leave, whatever it lines up with meanwhile; none picked, the one it
+  stands right beside. The handle says so before you let go, one moves all that hangs from it, and dragging a piece away
+  frees it. Very faint lines show the halves, thirds and quarters of the screen while you drag. The
   arrow itself is a magnet: while you drag it, it jumps onto the middle of the screen (either
   way) or the middle of another piece and stays until you pull it away.
 - **Combo points on the nameplate**: small dots under your target's health bar for a rogue or a druid in

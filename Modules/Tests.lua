@@ -17544,7 +17544,7 @@ ns:Register("test", "move: a button dragged near a line-up shows the line and se
     s = G.Snap({ l = 345, r = 385, b = 103, t = 143 }, screen, { other })
     t:ok(s.dx == -5 and s.x == 340 and s.dy == -3, "beside it: edge to edge, level")
     -- Far from everything: left where it's dropped.
-    s = G.Snap({ l = 50, r = 90, b = 600, t = 640 }, screen, { other })
+    s = G.Snap({ l = 50, r = 90, b = 650, t = 690 }, screen, { other })
     t:ok(s.dx == 0 and s.dy == 0 and s.x == nil and s.y == nil, "near nothing: no line, no move")
     t:eq(G.RectOf(nil), nil, "no frame: no rectangle")
     -- A drag on a frame of our own: the lines come up, the release settles it.
@@ -24825,10 +24825,10 @@ end)
 ns:Register("test", "move: the arrow jumps onto the middle of the screen while you drag it", function(t)
     local G = ns.guides
     local screen = { w = 1000, h = 800 }
-    local x, y, s = G.Pull(495, 600, 56, 56, screen, {})
+    local x, y, s = G.Pull(495, 650, 56, 56, screen, {})
     t:eq(x, 500, "5 left of the middle: pulled onto it")
-    t:eq(y, 600, "nothing level with it: it stays where the mouse has it")
-    t:ok(s.x == 500 and s.y == nil, "the upright line shows, right across the screen")
+    t:ok(y == 650 and s.y == nil, "nothing level with it: it stays where the mouse has it")
+    t:ok(s.x == 500, "the upright line shows, right across the screen")
     t:eq((s.rect.l + s.rect.r) / 2, 500, "and the line-up is told from where it ends up")
     x, y = G.Pull(503, 397, 56, 56, screen, {})
     t:ok(x == 500 and y == 400, "near the very middle: both ways at once")

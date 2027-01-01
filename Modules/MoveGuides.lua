@@ -28,9 +28,13 @@
 -- inside a box counts toward it (frame.FlowPad), so the icons at the bottom
 -- of Flow Buffs keep the same room above and under. An edge isn't lined up
 -- with another piece's middle: with this many pieces that was mostly noise.
--- (26.53.211) Set against another piece of Flow's that has a tie of its own (Ties.lua: unit frames, Flow Buffs, Flow Cooldowns) it locks to
--- it: the line's outline is bold, and the handle says so before you let go. Anything else is a settling in line: move one later and the
--- other stays. The room between two goes by what each takes at its fullest (rect.room).
+-- (26.53.211) A piece that can be tied (Ties.lua: unit frames, Flow Buffs, Flow Cooldowns) locks to another of those: bold white outline, and
+-- the handle says so before you let go. Anything else is a settling in line: move one later and the other stays. The room between two goes by
+-- what each takes at its fullest (rect.room).
+-- (26.53.230) Which one it locks to is the one you move the mouse over (G.Picked); it stays picked while you line up with others, until you
+-- move over another or well away. The thin lines never decide it then. Such a piece has only a few to line up with (G.Few): the picked one,
+-- the nearest, and of a group its outer edges and the nearest of it. Very faint lines at halves, thirds and quarters of the screen show
+-- while anything is dragged (G.GridOn), and it lines up with those both ways.
 --
 -- 0.35.330, "they're all out of whack; I don't see what it's aligning to;
 -- maybe it should align to things that are visual, only currently
@@ -53,7 +57,11 @@ G.SNAP = 8          -- pixels (at the screen's own scale): closer than this line
 G.THICK = 2
 G.REACH = 14        -- how far a line to another thing runs past the two
 G.TOUCH = 4         -- (26.52.111) left between two pieces set against each other
+G.FEW, G.NEAR = 4, 250                                  -- one that can be tied lines up with so many others, this near
+G.PICK_NEAR, G.PICK_FAR, G.PICK_WAIT = 90, 250, 1       -- a picked one stays picked this near; further for so many seconds; never this far
+G.FAINT, G.FAINT_MIDDLE = 0.12, 0.22                    -- the faint lines over the screen
 
+function G.GridOn() return not (ns.db and ns.db.settings and ns.db.settings.moveGrid == false) end
 function G.On() return not (ns.db and ns.db.settings and ns.db.settings.moveGuides == false) end
 
 -- Pure: a rectangle's three places along each way.
@@ -89,7 +97,7 @@ end
 -- there. beside: the two stand side by side the other way (or one over the other), so they'd touch: else edge on edge.
 -- (touch: they'd be set against each other, the moving one at its low or its high side.)
 function G.Offer(out, o, lo, hi, gapLo, gapHi, beside, middle)
-    out[#out + 1] = { v = (lo + hi) / 2, src = o, only = 2 }
+    if not o.edges then out[#out + 1] = { v = (lo + hi) / 2, src = o, only = 2 } end
     if middle then return out end
     out[#out + 1] = { v = lo, src = o, only = 1 }
     out[#out + 1] = { v = hi, src = o, only = 3 }
@@ -113,14 +121,17 @@ end
 --        and the level line's place, or nil), xSrc, ySrc (the rectangle each
 --        lines up with; nil: the middle of the screen), rect }
 -- (0.35.601) "It'd be nice if we had a thirds and quarters, at least vertical, splitting the page going
--- from left to right": upright lines at these shares of the screen's width, each named while it shows.
+-- from left to right": upright lines at these shares of the screen's width, each named while it shows. (26.53.230: level ones too.)
 G.SCREEN_X = { { 0.25, "1/4" }, { 1 / 3, "1/3" }, { 0.5, "middle" }, { 2 / 3, "2/3" }, { 0.75, "3/4" } }
 -- (0.35.626) extraYs: more level places for the thing's middle ({ v, label, draw }): the arrow's own, with its
 -- text on the screen's top or bottom edge, or itself on it (Nav.lua N.EdgeSnapYs).
 function G.Snap(rect, screen, others, snap, extraYs)
-    local xs, ys = {}, { screen.h / 2 }
+    local xs, ys = {}, {}
     for _, e in ipairs(extraYs or {}) do ys[#ys + 1] = e end
-    for _, f in ipairs(G.SCREEN_X) do xs[#xs + 1] = { v = screen.w * f[1], label = f[2] } end
+    for _, f in ipairs(G.SCREEN_X) do
+        xs[#xs + 1] = { v = screen.w * f[1], label = f[2] }
+        ys[#ys + 1] = { v = screen.h * f[1], label = f[2] }
+    end
     for _, o in ipairs(others or {}) do
         -- (A thing whose own box you can't see, the arrow, lines up by
         -- middles only, whichever of the two is the one you drag.)
@@ -225,7 +236,7 @@ function G.Others(target, rect)
             seen[f] = true
             local ok, r = pcall(function() return not G.MovesWith(f, moving) and G.PieceRect(f) or nil end)
             if ok and r then
-                r.gap = G.TOUCH
+                r.gap, r.key = G.TOUCH, ns.ties.KeyOf(f)
                 r.far = rect and G.Apart(rect, r) or 0
                 out[#out + 1] = r
             end
@@ -233,6 +244,58 @@ function G.Others(target, rect)
     end
     if rect then table.sort(out, function(a, b) return a.far < b.far end) end
     return out
+end
+
+-- (26.53.230) "Fewer things to snap to." Pure: of all it could line up with (nearest first), what one that can be tied (me: its tie's
+-- options) does: the picked one, its twin, and the nearest few. Of a group the nearest stands for all, with the outer edges of them all.
+-- ties: key -> a piece's tie's options. me nil (a button, the arrow): what can't be tied all the same, of the others the nearest few.
+function G.Few(list, me, pick, ties)
+    local out, groups, n = {}, {}, 0
+    local function add(r) out[#out + 1] = r end
+    for _, r in ipairs(list) do if r.key and r.key == pick then add(r) end end
+    for _, r in ipairs(list) do
+        local tie = r.key and ties(r.key)
+        local group = tie and tie.group
+        if r.key and r.key == pick then                 -- (there already)
+        elseif not me and not tie or me and me.twin and me.twin == r.key then add(r)
+        elseif (r.far or 0) <= G.NEAR and n < G.FEW and not (group and groups[group]) then
+            n = n + 1
+            add(r)
+            if group then groups[group] = {} end
+        end
+    end
+    for _, r in ipairs(list) do
+        local tie = r.key and ties(r.key)
+        local all = tie and tie.group and groups[tie.group]
+        if all then all[#all + 1] = r end
+    end
+    for _, all in pairs(groups) do
+        if #all > 1 then
+            local u = G.Union(all)
+            u.edges, u.gap = true, G.TOUCH
+            add(u)
+        end
+    end
+    return out
+end
+-- Pure: which piece you've picked. pick: { key, at } before; over: the key the mouse is over; far: from the picked one to the mouse or to what
+-- you drag, the nearer; lined: it's in line with another piece; now: seconds.
+function G.Picked(pick, over, far, lined, now)
+    if over then return { key = over, at = now } end
+    if not pick or far > G.PICK_FAR then return nil end
+    if far <= G.PICK_NEAR or lined then pick.at = now end
+    return now - pick.at <= G.PICK_WAIT and pick or nil
+end
+-- The one of these under a spot, the smallest when they overlap.
+function G.Over(list, x, y)
+    local best, least
+    for _, r in ipairs(list) do
+        if r.key and x >= r.l and x <= r.r and y >= r.b and y <= r.t then
+            local size = (r.r - r.l) * (r.t - r.b)
+            if not least or size < least then best, least = r.key, size end
+        end
+    end
+    return best
 end
 
 -- (0.35.601) "Include the snap of the middle of the paired grouping or individual grouping for the
@@ -287,13 +350,28 @@ function G.GroupRect(target)
     return G.Union(rects)
 end
 
+local host
+local function tieOf(key) return ns.ties.pieces[key].opts.tie end
 function G.Now(target)
     local rect = G.GroupRect(target)
     if not rect then return nil end
-    return G.Snap(rect, { w = UIParent:GetWidth() or 0, h = UIParent:GetHeight() or 0 }, G.Others(target, rect))
+    local list, me = G.Others(target, rect), ns.ties.KeyOf(target)
+    local pick
+    if me and host and host.target == target and ns.ties.Moved(ns.ties.pieces[me]) then
+        local x, y = G.Cursor()
+        local was, far = host.pick, math.huge
+        for _, r in ipairs(list) do
+            if was and r.key == was.key then far = math.min(r.far, G.Apart(r, { l = x, r = x, b = y, t = y })) end
+        end
+        pick = G.Picked(was, G.Over(list, x, y), far, host.lined, GetTime())
+        host.pick = pick
+    end
+    local s = G.Snap(rect, { w = UIParent:GetWidth() or 0, h = UIParent:GetHeight() or 0 }, G.Few(list, me and tieOf(me), pick and pick.key, tieOf))
+    s.pick, s.list = pick and pick.key, list
+    if host then host.lined = s.xSrc ~= nil or s.ySrc ~= nil end
+    return s
 end
 
-local host
 local function build()
     host = CreateFrame("Frame", "FlowMoveGuides", UIParent)
     host:SetAllPoints(UIParent)
@@ -312,10 +390,23 @@ local function build()
     host.label = host:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     host.label:SetTextColor(c[1], c[2], c[3])
     host.label:Hide()
-    -- The outline round what a line lines up with: four thin edges, twice.
-    host.box = { {}, {} }
+    host.label2 = host:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    host.label2:SetTextColor(c[1], c[2], c[3])
+    host.label2:Hide()
+    -- The outline round what a line lines up with: four thin edges, twice; and a bold one round what it would be locked to.
+    host.box = { {}, {}, {} }
     for _, edges in ipairs(host.box) do
         for i = 1, 4 do edges[i] = line() end
+    end
+    -- "Very faint gray vertical and horizontal lines at quarters, thirds and halves ... so that I can use those to get my alignment and bearings."
+    host.grid = {}
+    for _, f in ipairs(G.SCREEN_X) do
+        for _, way in ipairs({ "x", "y" }) do
+            local e = host:CreateTexture(nil, "BACKGROUND")
+            e:SetColorTexture(0.8, 0.8, 0.8, f[1] == 0.5 and G.FAINT_MIDDLE or G.FAINT)
+            e.way, e.share = way, f[1]
+            host.grid[#host.grid + 1] = e
+        end
     end
     host:Hide()
     ns.perf.SetOnUpdate(host, function(self)
@@ -333,12 +424,26 @@ local function build()
     return host
 end
 
--- locks: what you drag would be locked to it: bold, and in Flow's orange.
+-- The faint lines over the whole screen, one pixel each, where the screen's size has them now.
+local function grid()
+    local on, w, h = G.GridOn(), UIParent:GetWidth() or 0, UIParent:GetHeight() or 0
+    local px = 1 / ns.barParts.PixelsOf(host)
+    for _, e in ipairs(host.grid) do
+        e:ClearAllPoints()
+        if e.way == "x" then
+            e:SetPoint("TOP", UIParent, "TOPLEFT", w * e.share, 0); e:SetPoint("BOTTOM", UIParent, "BOTTOMLEFT", w * e.share, 0); e:SetWidth(px)
+        else
+            e:SetPoint("LEFT", UIParent, "BOTTOMLEFT", 0, h * e.share); e:SetPoint("RIGHT", UIParent, "BOTTOMRIGHT", 0, h * e.share); e:SetHeight(px)
+        end
+        e:SetShown(on)
+    end
+end
+-- locks: what you drag would be locked to it: bold.
 local function outline(edges, r, locks)
-    local o, d = ns.theme.arrow, locks and 3 or 1
+    local d = locks and 3 or 1
     for _, e in ipairs(edges) do
         e:ClearAllPoints(); e:SetShown(r ~= nil)
-        if locks then e:SetColorTexture(o[1], o[2], o[3], 1) else e:SetColorTexture(1, 1, 1, 0.8) end
+        e:SetColorTexture(1, 1, 1, locks and 1 or 0.6)
     end
     if not r then return end
     local function at(e, x0, y0, x1, y1)
@@ -381,23 +486,37 @@ function G.Draw(s)
             host.label:SetText(label)
         end
         host.label:SetShown(label ~= nil)
+        label = s and s.y and not s.ySrc and s.yLabel or nil
+        if label then
+            host.label2:ClearAllPoints()
+            host.label2:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", 60, (s.yDraw or s.y) + 4)
+            host.label2:SetText(label)
+        end
+        host.label2:SetShown(label ~= nil)
     end
     local a = s and s.x and s.xSrc and not s.xSrc.middle and s.xSrc or nil
     local b = s and s.y and s.ySrc and not s.ySrc.middle and s.ySrc or nil
     if b == a then b = nil end
-    local key, side = ns.ties.Would(host.target, s)
-    local to = key and ns.ties.pieces[key].target
-    outline(host.box[1], a, a ~= nil and a.frame == to)
-    outline(host.box[2], b, b ~= nil and b.frame == to)
-    local h = ns.ties.pieces[host.target and ns.ties.KeyOf(host.target)]
-    if h then h:Say(key and "Locks " .. ns.ties.Words(key, side) or nil) end
+    local T = ns.ties
+    local h = T.pieces[host.target and T.KeyOf(host.target)]
+    local moved = h and s and T.Moved(h)
+    local key = moved and T.Would(host.target, s) or nil
+    local to
+    for _, r in ipairs(key and s.list or {}) do if r.key == key then to = r end end
+    if a and key and a.key == key then a = nil end
+    if b and key and b.key == key then b = nil end
+    outline(host.box[1], a)
+    outline(host.box[2], b)
+    outline(host.box[3], to, true)
+    if h then h:Say(key and "Locks to " .. T.Name(key) or moved and T.FREE or nil) end
 end
 
 -- A drag begins: the lines watch this frame.
 function G.Start(target)
     if not G.On() then return false end
     host = host or build()
-    host.target = target
+    host.target, host.pick, host.lined = target, nil, nil
+    grid()
     host:Show()
     return true
 end
@@ -407,10 +526,11 @@ end
 function G.Drop(target)
     local was = host and host.target
     G.settled = nil
-    if host then host.target = nil; host:Hide() end
-    if not (was and was == target and G.On()) then return 0, 0 end
-    local ok, s = pcall(G.Now, target)
+    local ok, s = false, nil
+    if was and was == target and G.On() then ok, s = pcall(G.Now, target) end
+    if host then host.target, host.pick = nil, nil; host:Hide() end
     G.settled = ok and s or nil                -- (on what, for a tie)
+    if G.settled then s.settled = true end     -- (it stands there from here on)
     if not ok or not s or (s.dx == 0 and s.dy == 0) then return 0, 0 end
     local x, y = target:GetCenter()
     if not x then return 0, 0 end
@@ -459,6 +579,7 @@ function G.Hold(target, done, cursor, button)
     host = host or build()
     host.target = nil
     host.held = { target = target, done = done, cursor = cursor, button = button or "LeftButton", ox = (r.l + r.r) / 2 - cx, oy = (r.b + r.t) / 2 - cy, w = r.r - r.l, h = r.t - r.b }
+    grid()
     host:Show()
     return true
 end
@@ -475,7 +596,7 @@ function G.HoldTick()
         extra = okE and type(list) == "table" and list or nil
     end
     local x, y, s = G.Pull(cx + hd.ox, cy + hd.oy, hd.w, hd.h,
-        { w = UIParent:GetWidth() or 0, h = UIParent:GetHeight() or 0 }, G.Others(hd.target, G.RectOf(hd.target)), nil, extra)
+        { w = UIParent:GetWidth() or 0, h = UIParent:GetHeight() or 0 }, G.Few(G.Others(hd.target, G.RectOf(hd.target)), nil, nil, tieOf), nil, extra)
     local k = (UIParent:GetEffectiveScale() or 1) / (hd.target:GetEffectiveScale() or 1)
     hd.target:ClearAllPoints()
     hd.target:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x * k, y * k)
@@ -508,13 +629,23 @@ if ns.settings and ns.settings.AddCheck then
         window = { "arrow", "buttons" }, part = "looks", short = "Alignment lines while you move a button", label = "Alignment lines while you move Flow's buttons or arrow",
         note = "(everything in Flow Edit Mode, the arrow with Ctrl + drag)",
         tip = "While you drag something of Flow's in Flow Edit Mode (a button, with the ones that move with it; Flow Buffs, Flow Cooldowns, any other), a line shows when its edge or middle is level with the middle of the screen, a third or a quarter of its width, "
-            .. "or with any other piece of Flow's on the screen: edge with edge, middle with middle, or set right against it. Let go while a line shows and it settles exactly on it. "
-            .. "A unit frame, Flow Buffs or Flow Cooldowns set right against another of those locks to it and moves along with it from then on; drag it away to free it. "
+            .. "or with another piece of Flow's near it: edge with edge, middle with middle, or set right against it. Let go while a line shows and it settles exactly on it. "
+            .. "A unit frame, Flow Buffs or Flow Cooldowns locks to another of those: move the mouse over that one (a bold white outline), then put it where you want it beside it. It moves along with it from then on; drag it away to free it. "
             .. "The arrow goes further: while you drag it, it jumps onto the line (the middle of the screen, or the middle of another piece) and stays there until you pull it away.",
         get = function() return G.On() end,
         set = function(on)
             ns.db.settings = ns.db.settings or {}
             ns.db.settings.moveGuides = on and true or false
+        end,
+    })
+    ns.settings:AddCheck({
+        group = "screen", topic = "general.windows",
+        window = "buttons", part = "looks", short = "Faint lines over the screen while you move", label = "Faint lines over the screen while you move something",
+        tip = "While you drag something of Flow's: very faint lines at the middle, the thirds and the quarters of the screen, both ways, to see where you are. With the alignment lines on.",
+        get = function() return G.GridOn() end,
+        set = function(on)
+            ns.db.settings = ns.db.settings or {}
+            ns.db.settings.moveGrid = on and true or false
         end,
     })
 end

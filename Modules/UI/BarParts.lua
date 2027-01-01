@@ -33,6 +33,18 @@ function BP.PerUnit(scale, high)
     local k = scale * high / 768
     return k > 0 and k or 1
 end
+-- The same for a frame as it stands on the screen now.
+local high
+function BP.PixelsOf(f)
+    local Safe = ns.api.Safe
+    if not high then
+        local h
+        if GetPhysicalScreenSize then h = select(2, GetPhysicalScreenSize()) end
+        high = tonumber(Safe(h)) or 768
+    end
+    return BP.PerUnit(Safe(f:GetEffectiveScale()) or Safe(UIParent:GetEffectiveScale()), high)
+end
+ns:On("DISPLAY_SIZE_CHANGED", function() high = nil end)
 -- A thickness of `units`, in units again, that is a whole number of pixels and never less than one.
 function BP.Px(units, k) return math.max(1, math.floor(units * k + 0.5)) / k end
 -- between: "clear", "black" or "none". -> units between two bars

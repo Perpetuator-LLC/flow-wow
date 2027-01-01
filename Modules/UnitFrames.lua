@@ -806,7 +806,8 @@ function UF.Room(f)
     return l, r, math.max(t, FD.Over(f.draw) * k), math.max(b, FD.Under(f.draw) * k)
 end
 function UF.Tie(unit)
-    return { key = unit, name = (UF.Label(unit):gsub("^Your ", "your ")):gsub("^You$", "your frame"), room = UF.Room,
+    local kind = C.KindOf(unit)
+    return { key = unit, group = #C.Kind(kind).units > 1 and kind or nil, twin = unit == "player" and "target" or unit == "target" and "player" or nil, name = (UF.Label(unit):gsub("^Your ", "your ")):gsub("^You$", "your frame"), room = UF.Room,
         stands = function() if unit == "raid" then return UF.Enabled() and stand(unit) end return UF.Stands(unit) end,
         placed = function() local s = savedFor(unit) return s ~= nil and s.point ~= nil end }
 end

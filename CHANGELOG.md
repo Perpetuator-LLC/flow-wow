@@ -1,5 +1,15 @@
 # Changelog
 
+## 26.53.230
+
+From playing 26.53.211 to 26.53.218. Not checked in game yet:
+
+- **Lock to one frame, line up with another.** While you drag a frame, Flow Buffs or Flow Cooldowns, move the mouse over the one it should lock to: that one gets a bold white outline and stays picked while you line the piece up with anything else. Move over another and that one takes its place; go well away and it's free. The handle says which before you let go: "Locks to Party pet 1", or "Free".
+- **A locked piece keeps the distance you gave it**, both ways. Picked nothing? It locks to what it stands right beside. (Until now only to a frame it was set against with room for every buff and debuff: one put closer stayed free without a word, as your party's pets did.)
+- **Your party's pets are one group**: the first hangs from party 1, each next one from the pet before. Beside the party each stays level with its own; take the first elsewhere and all four go and stack there; pull out the second and 2 to 4 go. What you had placed or locked yourself stays; "Back to its default place" on a pet puts it back in the group.
+- **Fewer things to line up with:** the picked one, the nearest few, the screen's own lines. The party, its pets and the bosses count as their outer edges and the one nearest.
+- **Very faint lines over the screen while you drag**, at the middle, the thirds and the quarters, both ways, and pieces settle on them. Off: Flow HUD, Buttons, "Faint lines over the screen while you move".
+
 ## 26.53.229
 
 Not checked in game yet:

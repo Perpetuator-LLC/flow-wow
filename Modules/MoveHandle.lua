@@ -419,7 +419,7 @@ function ns:MoveHandle(target, opts)
             GameTooltip:AddLine("Ctrl: drag to move, mouse wheel to resize.", 0.7, 0.7, 0.7)
             GameTooltip:AddLine("Let go of the key to use it again.", 0.7, 0.7, 0.7)
         end
-        if self.says then GameTooltip:AddLine(self.says .. ": let go", 1, 0.82, 0)
+        if self.says then GameTooltip:AddLine(self.says .. (self.says == ns.ties.FREE and ": it stays where you let go" or ": let go"), 1, 0.82, 0)
         elseif opts.tie then for _, line in ipairs(ns.ties.Tip(self)) do GameTooltip:AddLine(line, 1, 0.82, 0) end end
         GameTooltip:Show()
     end
