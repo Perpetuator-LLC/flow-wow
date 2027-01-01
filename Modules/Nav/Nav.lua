@@ -8776,7 +8776,7 @@ function N.ProfShowItems()
     hideWhen(noName, { rule = true })   -- (0.35.612: a line above and below Docked and Free)
     hideWhen(noName, { text = "The small profession arrow", disabled = true, caption = true })
     for _, d in ipairs({ { false, "Docked: beside the main arrow" }, { true, "Free: Ctrl + drag it anywhere" } }) do
-        hideWhen(small, { text = d[2], radio = true, stay = true,
+        hideWhen(small, { text = d[2], radio = true, stay = true, indent = true,
             refresh = function(it) it.checked = N.ProfFree() == d[1] end,
             func = function() N.SetProfFree(d[1]) end })
     end
@@ -8786,7 +8786,7 @@ function N.ProfShowItems()
         refresh = function(it) it.checked = cfg.profArrowText ~= false end,
         func = function() cfg.profArrowText = (cfg.profArrowText == false) end })
     for _, w in ipairs({ { false, "The name under it" }, { true, "The name above it" } }) do
-        hideWhen(small, { text = w[2], radio = true, stay = true,
+        hideWhen(small, { text = w[2], radio = true, stay = true, indent = true,
             refresh = function(it) it.checked = N.ProfWordsAbove() == w[1] end,
             func = function()
                 cfg.profTextAbove = w[1] or nil

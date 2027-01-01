@@ -503,7 +503,8 @@ function PC.MenuItems(prof, after)
     for i, first in ipairs(PC.Ticks(prof)) do
         if first.aim and i == 1 then items[#items + 1] = { text = PC.AIM, disabled = true, caption = true, indent = true } end
         local link = first.id == "nosteps"
-        local it = { tick = first.id, stay = not link, minor = true, indent = true, radio = first.radio }
+        -- (26.53.209: an aim is a choice under "Aim", so it stands a step further in than that word and the ticks.)
+        local it = { tick = first.id, stay = not link, minor = true, indent = first.aim and ns.menu.INDENT_2 or true, radio = first.radio }
         function it.refresh(row)
             local r = PC.Ticks(prof)[i]
             row.text, row.tip, row.checked, row.gone = r.text, r.tip, r.on, r.gone or false

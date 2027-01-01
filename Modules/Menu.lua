@@ -47,8 +47,10 @@ Menu.TICK = "|TInterface\\Buttons\\UI-CheckBox-Check:14:14|t"
 Menu.RADIO_ON = "|TInterface\\Buttons\\UI-RadioButton:14:14:0:0:64:16:16:32:0:16|t"
 Menu.RADIO_OFF = "|TInterface\\Buttons\\UI-RadioButton:14:14:0:0:64:16:0:16:0:16|t"
 Menu.RADIO_DIM = "|TInterface\\Buttons\\UI-RadioButton:14:14:0:0:64:16:0:16:0:16:110:110:110|t"
--- (0.35.632) How far a row moves right: indent = true is one step (a choice under the row above).
+-- (0.35.632) How far a row moves right: indent = true is one step (a choice under the row above), indent = Menu.INDENT_2 two (under
+-- a row that has moved itself).
 Menu.INDENT = 14
+Menu.INDENT_2 = Menu.INDENT * 2
 function Menu.Indent(it)
     if type(it) ~= "table" then return 0 end
     if it.indent == true then return Menu.INDENT end
@@ -1231,7 +1233,10 @@ function Menu:RouteItemsRaw()
     -- How far above you a quest may be (0.35.379, QuestData.lua).
     -- (0.35.643: "Quests", was "Quest levels"; a grey heading inside says what its choices are.)
     local quests = { { text = "How far above you a quest may be", disabled = true, caption = true } }
-    for _, it in ipairs(safe(ns.quests and ns.quests.AboveItems)) do quests[#quests + 1] = it end
+    for _, it in ipairs(safe(ns.quests and ns.quests.AboveItems)) do
+        it.indent = true
+        quests[#quests + 1] = it
+    end
     -- (0.35.821) Quests you'll grow into (Projection.lua): a rule, then one check.
     for _, it in ipairs(safe(ns.projection and ns.projection.MenuItems)) do quests[#quests + 1] = it end
     section("Quests", quests)

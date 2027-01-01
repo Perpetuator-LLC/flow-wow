@@ -23,8 +23,8 @@
 -- ProfChoice.lua's choice (asgo, fast, notnow); CA.Of says which aim the two make, CA.Set writes both.
 -- (26.53.172) "Why does fishing not have the option to keep pace with my level? ... I would like fishing to do that." Fishing has
 -- an aim too, from its guide's list (`aims`, the first is the default), beside its tick for the fish:
---   water  Enough for the zone I'm in (26.53.206, FishZone.lua: what its water asks; a word in Flow Improvements when you're short, never a
---          step). It was "Keep up with the water", by a number for your level that had nothing to do with the zone.
+--   water  Enough for the zone I'm in (26.53.206, FishZone.lua: what its water asks; short of it, a line in Flow Improvements and an
+--          optional step to fish first elsewhere; else nothing). It was "Keep up with the water", by a number for your level that had nothing to do with the zone.
 --   pace   the crafts' skill for your level; cap: your training cap; notnow: no steps (the fish go by their tick still)
 -- A gathering profession without a list (Herbalism, Mining, Skinning) has none.
 -- Past the goal the box stays and says where you stand, what your bags still make and for how many

@@ -425,7 +425,7 @@ ns:Register("stepNote", "fishing", { rank = 32, now = function(goal)
     if goal.key ~= "skill:Fishing" then return nil end
     local k = FK.Here()
     if k and k.way and k.way.use and k.zone == (goal.fishZone or k.zone) then return FK.Words(k.way) .. "." end
-    return goal.fishZone and ns.fishPlan.Line() or nil
+    return goal.fishZone and not goal.forWater and ns.fishPlan.Line(goal.fishZone) or nil
 end })
 -- What says whether the answer is another one.
 function FK.Sig(k)

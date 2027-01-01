@@ -9,9 +9,10 @@
 -- What skill a zone's water asks for is the world map's zone card's (MapZoneLevels.lua, ZL.ZONES[zone][4]).
 --
 -- Registered as the "profSpots" source for Fishing: SkillPlan.lua asks it where the Fishing step goes.
---   ns:Register("profSpots", profession, fn(rank, optional) -> { points, where, details, anywhere, blockedBy, zone,
+--   ns:Register("profSpots", profession, fn(rank, optional, to) -> { points, where, details, anywhere, blockedBy, zone,
 --               buy, buyN, lure (what to buy first, how many, why), train (the key of the training step that comes first),
 --               passing (optional, and it's where you are: done on your way, never led to) } or nil)
+--               to: the zone the target names (t.water.to, FishZone.lua), and no other
 
 local _, ns = ...
 local FS = {}
@@ -70,11 +71,11 @@ function FS.Known(me)
 end
 
 function FS.Forget() ns.fishPlan.Forget() end
-function FS.Spots(rank, optional)
+function FS.Spots(rank, optional, to)
     local _, max = ns.api.Skill("Fishing")
-    return ns.fishPlan.Spots(rank, max, optional)
+    return ns.fishPlan.Spots(rank, max, optional, to)
 end
-ns:Register("profSpots", "Fishing", function(rank, optional) return FS.Spots(rank, optional) end)
+ns:Register("profSpots", "Fishing", function(rank, optional, to) return FS.Spots(rank, optional, to) end)
 
 -- For the diagnostics.
 function FS.Lines()

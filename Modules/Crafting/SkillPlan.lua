@@ -700,7 +700,7 @@ function SP.Pace(prof, level)
     return A.ProfessionTarget(level)
 end
 -- The errands' own skill-up step (Goals.lua, at a spot they know): the skill to go to, or nil: none. A profession with an aim has its
--- steps from here alone: Fishing's first has none, and the lake in Elwynn Forest was one all the same (26.53.206).
+-- steps from here alone (SP:Targets): the lake in Elwynn Forest was one all the same (26.53.206).
 function SP.Errand(prof, level)
     local rank, max = A.Skill(prof)
     if not rank or rank >= max or ns.craftAim.Has(prof) then return nil end
@@ -785,7 +785,10 @@ function SP:Targets()
             local aim = ns.craftAim and ns.craftAim.Get(p.name)
             local _, cap = A.Skill(p.name)
             -- (26.53.172) Fishing too, once it has an aim past the zone's water.
-            local climbs = g and (g.kind == "craft" or g.aims and aim ~= g.aims[1])
+            local aims = g and g.aims
+            local climbs = g and (g.kind == "craft" or aims and aim ~= aims[1])
+            -- (26.53.209) "Enough for the zone I'm in": only while its water asks more than you have, by the line in Flow Improvements.
+            if aims and rank and not out[p.name] and aim == ns.fishZone.AIM then out[p.name] = ns.fishZone.Target(rank, cap) end
             if climbs and rank and not out[p.name] and aim == "cap" and type(cap) == "number" and cap > rank then
                 -- (26.53.98: bought for, it plans on past the cap, the next tier's training too, as "Level it fast" did.)
                 out[p.name] = { target = ns.profChoice.IsFast(p.name) and math.max(cap, want) or cap, optional = true, aim = "cap" }
@@ -818,6 +821,7 @@ end
 -------------------------------------------------------------------------------
 
 local function why(t, prof, rank)
+    if t.water then return string.format("%s %d -> %d, for the water in %s", prof, rank, t.target, ns.fishZone.Name(t.water.zone)) end
     if t.quest then return string.format("%s: %s %d -> %d", t.quest, prof, rank, t.target) end
     return string.format("%s %d -> %d (%s)", prof, rank, t.target, t.mode and "professions mode" or "right for your level")
 end
@@ -826,6 +830,7 @@ end
 function SP.Because(t, prof, rank)
     if t.quest then return string.format("Your quest %s asks for %s %d.", t.quest, prof, t.target) end
     if t.mode then return string.format("You're levelling %s: professions mode is on.", prof) end
+    if t.water then return ns.fishZone.Why(t, rank) end
     local now = type(rank) == "number" and string.format(" (you have %d)", rank) or ""
     if t.aim == "cap" then return string.format("You're taking %s to its cap, %d%s.", prof, t.target, now) end
     if t.zone and t.ahead then return string.format("Your %s is short of the %d that %s in %s takes%s.", prof, t.target, t.zone, t.ahead, now) end
@@ -1857,10 +1862,11 @@ local function planProfession(prof, t, out, pause)
         -- FishSpots.lua, the nearest water your skill can fish), in place of the spots above.
         local source, place = ns:Get("profSpots", prof), nil
         if source then
-            local okS, res = pcall(source, rank, t.optional == true)
+            local okS, res = pcall(source, rank, t.optional == true, t.water and t.water.to)
             if okS and type(res) == "table" and res.points then place, points = res, res.points
             elseif not okS then ns:Log("skillplan", prof .. " spots: " .. tostring(res)) end
         end
+        if t.water and not place then return end   -- (no way to that water from here: nothing in its place)
         local tool, missing = SP:ToolGoal(prof)
         if tool then add(tool) end
         local lure = SP:LureGoal(prof, place or {})
@@ -1882,7 +1888,7 @@ local function planProfession(prof, t, out, pause)
         end
         add({ key = "skill:" .. prof, kind = "skill", prof = prof, points = points, area = (#points > 1) or nil,
               anywhere = place and place.anywhere or nil, along = place and place.passing or nil, inPassing = place and place.passing or nil, canPick = place and place.passing or nil,
-              deps = #deps > 0 and deps or nil, fishZone = place and place.zone or nil,
+              deps = #deps > 0 and deps or nil, fishZone = place and place.zone or nil, forWater = t.water and true or nil,
               text = (what and ("Pick " .. what .. ": ") or "") .. string.format("%s %d -> %d", prof == "Fishing" and "Fish" or prof, rank, t.target)
                   .. (t.zone and string.format(t.ahead and (" (%s in " .. t.ahead .. " needs %d)") or " (%s here needs %d)", t.zone, t.target)
                       or (place and place.where and (", " .. place.where)) or ""),

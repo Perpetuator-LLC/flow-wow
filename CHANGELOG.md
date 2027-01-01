@@ -1,5 +1,14 @@
 # Changelog
 
+## 26.53.209
+
+Not checked in game yet:
+
+- **"Enough for the zone I'm in" gives you fishing to do after all, but only when you need it.** When the water where you quest asks more than you have, there's an optional step beside the line in Flow Improvements, for the same place: "Fish 105 -> 130, any water in Hillsbrad Foothills". The route takes it in only when it's close to your way. With enough skill for the zone there's neither. (26.53.206 said this aim is never a step.)
+- **It says why by the zone, not by your level**: "The water in Arathi Highlands needs Fishing 130, you have 105." Nothing but a missing pole is bought for it, no lure.
+- **The step stays until you're done.** Going to Hillsbrad Foothills to fish doesn't end it on arrival, nor does a reload there. Once you've gone 15 minutes there without a cast, that zone is the one that counts.
+- **The choices under "Aim" stand a step further in than the word**, in every profession's menu, so you see what belongs to what. The ticks below ("Buy what's missing", "Keep fish for Cooking") stay level with "Aim". The same for "How far above you a quest may be" and the small profession arrow's choices.
+
 ## 26.53.208
 
 Not checked in game yet:

@@ -105,7 +105,7 @@ function FC.Ended(now, ends) return ends and now >= ends - 0.5 and "g" or "x" en
 -------------------------------------------------------------------------------
 -- From the game
 -------------------------------------------------------------------------------
-local cast, last   -- the line that's out; the one before it ({ row, own, at })
+local cast, last   -- the line that's out; the one before it ({ row, own, at, zone })
 function FC.Rows() return ns.db.fishCasts.rows end
 
 local function finish(what)
@@ -125,8 +125,10 @@ function FC.Out(o)
         if up >= 1 and up <= 2 then last.row.u = last.row.u + up end
     end
     cast = { row = row, ends = o.ends, at = o.at }
-    last = { row = row, own = o.own, at = o.at }
+    last = { row = row, own = o.own, at = o.at, zone = o.zone }
 end
+-- When your last line went out, if that was in this zone. (GetTime)
+function FC.LastAt(zone) return last and last.zone == zone and last.at or nil end
 function FC.Got(what) finish(what) end
 function FC.Forget() cast, last = nil, nil end
 

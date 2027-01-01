@@ -290,6 +290,43 @@ ns:Register("test", "fish plan: for its aim alone it's done where you are, when 
     t:eq(SP.PlannedCatch({ Fishing = { target = 9999, optional = true } }), 0, "fish that may never come aren't counted on for Cooking")
 end)
 
+-- (26.53.209) "Enough for the zone I'm in": to the place Flow Improvements names, whichever is best by now (FishZone.lua).
+ns:Register("test", "fish plan: the step for the water where you quest goes to the place named, says both numbers and buys no lure", function(t)
+    local SP, led, to = ns.skillPlan, false, 1431
+    local lure = { setmetatable({ at = { map = 1434, x = 0.3, y = 0.3 }, who = "Nerrist" }, { __index = BAUBLE }) }
+    local function route()
+        local list = {}
+        with(SP, "Targets", function() return { Fishing = { target = 130, optional = true, water = { zone = 1417, to = to } } } end, function()
+        with(SP, "ToolGoal", function() end, function() with(ns.fishZone, "Led", function() return led end, function()
+        with(ns, "ActiveProfessionPlan", function() return { { name = "Fishing" } } end, function()
+            ns.nav._gatherFrom("skillplan", ns:Get("navGoal", "skillplan"), list)
+        end) end) end) end)
+        return list
+    end
+    plan({ own = 105, sold = lure }, function(FP)
+        t:eq(FP.Now().zone, 1458, "another is the best one by now")
+        local list = route()
+        local fish = list[1]
+        t:ok(#list == 1 and fish.key == "skill:Fishing", "one step, and nothing to buy: " .. #list)
+        if not fish then return end
+        t:ok(fish.fishZone == 1431 and fish.optional and not fish.along and not fish.blockedBy, "to the place named, optional")
+        has(t, fish.text, "Fish 105 -> 130, ", "up to what the water asks")
+        t:eq(fish.because, "The water in Arathi Highlands needs Fishing 130, you have 105.", "why: the zone and both numbers")
+        t:eq(fish.details[1], "Fishing 105 -> 130, for the water in Arathi Highlands", "its details too")
+        for _, d in ipairs(fish.details) do t:ok(not d:find("level", 1, true), "nothing about your level: " .. d) end
+        to = 1443
+        t:eq(#route(), 0, "no way there from here: no step, and no other place instead")
+    end)
+    local near = places(); near[3].need, near[3].clean = 55, 150; to = 1434
+    plan({ own = 105, places = near }, function()
+        local fish = route()[1]
+        t:ok(fish and fish.along and fish.inPassing, "there on your way through: on your way")
+        led = true
+        fish = route()[1]
+        t:ok(fish and not fish.along and fish.optional, "led there to fish: a step still, the arrow doesn't turn back at the border")
+    end)
+end)
+
 ns:Register("test", "fish plan: a click on another place goes there, and again is Flow's own choice", function(t)
     plan({ train = { key = "train:Fishing", text = "Buy the book", points = { { cont = 0, wx = 100, wy = 0 } } } }, function(FP)
         local a = FP.Spots(130, 150)

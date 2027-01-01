@@ -474,7 +474,7 @@ list to walk through.
 
 ## Professions
 
-- **26.53.206** Fishing's first aim is "Enough for the zone I'm in" (it was "Keep up with the water"): Flow Improvements says when your skill is short of what the zone's water asks, and where to fish first; never a step (not checked in game yet). *Right-click the Fishing tab; Flow Professions, the button beside Fishing; `/flow profchoice fishing zone`*
+- **26.53.206** Fishing's first aim is "Enough for the zone I'm in" (it was "Keep up with the water"): Flow Improvements says when your skill is short of what the zone's water asks, and where to fish first; since 26.53.209 an optional step there too, only close to your way (not checked in game yet). *Right-click the Fishing tab; Flow Professions, the button beside Fishing; `/flow profchoice fishing zone`*
 - **26.53.204** The step at a profession's trainer names the recipes to ask about and goes the moment the trainer's window opens; crafts too few to give a skill point are no step (not checked in game yet). *Just happens, at the trainer and on your route*
 - **26.53.204** Choosing professions mode when it's on already says so, and how far you are (not checked in game yet). *Right-click a profession: "Focus on ..."; `/flow prof focus cooking`*
 - **26.53.203** A small dot on a profession's icon when its next rank can be learned close by: its trainer, or the quest that teaches it, a failed one too (not checked in game yet). *Flow Top Bar, Professions: point at the icon for what and where; right-click it, "Take me there"*

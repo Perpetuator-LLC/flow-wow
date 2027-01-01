@@ -114,6 +114,44 @@ ns:Register("test", "click: Flow Professions' choice on a profession's row, and 
     t:ok(ok, "no errors" .. (ok and "" or (": " .. tostring(err))))
 end)
 
+-- "The bullets should be indented a little more so that the actual bullets are under aim ... they're actually children of aim."
+ns:Register("test", "click: an aim's choices stand further in than the word Aim, the ticks level with it, and the menu is wide enough", function(t)
+    local PC, M = ns.profChoice, ns.menu
+    for _, prof in ipairs({ "Cooking", "Fishing" }) do
+        local items, caption, aims, ticks = PC.MenuItems(prof), nil, 0, 0
+        for _, it in ipairs(items) do
+            if it.caption then caption = it
+            elseif it.radio then aims = aims + 1; t:eq(M.Indent(it), M.Indent(caption) + M.INDENT, prof .. ", one step under Aim: " .. it.text)
+            elseif it.tick then ticks = ticks + 1; t:eq(M.Indent(it), M.Indent(caption), prof .. ", level with Aim: " .. it.text) end
+        end
+        t:ok(caption and caption.text == PC.AIM and aims >= 3 and ticks >= 1, prof .. " has its aims and its ticks")
+        t:runs("the menu opens", M.Open, M, items)
+        local f, rows, drawn = _G.FlowMenu, M._Rows(), 0
+        for i = 1, #items do
+            local r = rows[i]
+            if r and r.item and r.item.radio and r:IsShown() then
+                drawn = drawn + 1
+                t:ok(not (r.text.IsTruncated and r.text:IsTruncated()), "all its words: " .. tostring(r.item.text))
+            end
+        end
+        t:ok(drawn == aims and f:GetWidth() <= M.MAX_W, "every one drawn")
+        M:Close()
+    end
+end)
+ns:Register("test", "click: in Flow's other menus too the choices under a caption stand further in than it", function(t)
+    local M, N = ns.menu, ns.nav
+    local function under(items, caption, n)
+        local at
+        for i, it in ipairs(items) do if it.caption and it.text == caption then at = i end end
+        t:ok(at ~= nil, "there: " .. caption)
+        for i = at and at + 1 or 1, at and at + n or 0 do
+            t:ok(items[i].radio and M.Indent(items[i]) > M.Indent(items[at]), caption .. ": " .. tostring(items[i].text))
+        end
+    end
+    ns.tests.With(N, "ProfShow", function() return "beside" end, function() under(N.ProfShowItems(), "The small profession arrow", 2) end)
+    under(M:RouteItems(), "How far above you a quest may be", #ns.quests.ABOVE)
+end)
+
 ns:Register("test", "profchoice: Level it fast: the cheapest path, what to buy, the recipes, the total", function(t)
     local PC, CP = ns.profChoice, ns.craftPlan
     local coin = function(c) return c .. "c" end

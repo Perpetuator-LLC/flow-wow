@@ -579,9 +579,12 @@ function FP.Passing(a)
 end
 -- Where the Fishing step goes: what "profSpots" asks for. optional: for its aim alone. Then it asks for no lure (one is worth
 -- its price on a trip, not for a cast in passing) and waits for no training.
-function FP.Spots(own, max, optional)
+-- to (26.53.209): the zone to fish first for the water where you quest (FishZone.lua), whichever is best by now; no way there from here:
+-- no points, and no step.
+function FP.Spots(own, max, optional, to)
     local a = FP.Now(own, max)
     if not a then return nil end
+    if to then return FP.SpotsIn(a, to) end
     if not a.lead then
         return { points = {}, details = {}, blockedBy = "Flow knows no water on this continent your skill can fish" }
     end
@@ -592,10 +595,20 @@ function FP.Spots(own, max, optional)
              where = ((p.known and not p.anywhere) and "" or "any water in ") .. p.name, details = FP.Details(a, p), passing = here and true or nil,
              buy = lure and lure.b, buyN = lure and lure.n, lure = lure, train = not optional and a.train and a.train.when == "first" and a.train.key or nil }
 end
--- One line for the step's tooltip.
-function FP.Line()
+function FP.SpotsIn(a, to)
+    local e
+    for _, x in ipairs(a.level) do if x.p.zone == to then e = x end end
+    if not e then return nil end
+    local p, c = e.p, a.c
+    local passing = p.here and not ns.fishZone.Led() and FP.Landed(p, c.own + c.gear) >= FP.PASSING or nil
+    local details = { string.format("%s, %s. %s.", p.name, FP.Away(p), cap(FP.MissWords(p, c.own + c.gear))), FP.SpotWords(p) }
+    return { points = { p.anywhere and ns.nav:PlayerPos() or p.pt }, anywhere = p.anywhere, zone = p.zone,
+             where = ((p.known and not p.anywhere) and "" or "any water in ") .. p.name, details = details, passing = passing }
+end
+-- One line for the step's tooltip. zone: where the step goes (another place than the best one: nothing to say of it)
+function FP.Line(zone)
     local a = FP.Now()
-    if not (a and a.lead) then return nil end
+    if not (a and a.lead) or zone and zone ~= a.zone then return nil end
     for _, r in ipairs(FP.Rows(a)) do
         if r.p.zone == a.zone then return string.format("%s: %s", FP.HEAD[a.why == "pick" and "pick" or r.what], r.words) end
     end
