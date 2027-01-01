@@ -26,9 +26,10 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
 - **Swim it or ride round?** (26.53.225, not checked in game yet): of two ways you've walked, the arrow takes the one that's quicker for you now. Water counts at the speed you swim, a druid's Aquatic Form too, the rest at your usual speed. Flow learns where the water is as you swim, and the arrow's line says "a swim: 260 yd" when it's a good part of the way.
 - **The numbers stand in the bars of Flow's nameplates** (26.53.223, not checked in game yet): health as `1.24K/2.01K (62%)`, the spell with its seconds, and the threat as "Threat 82%" or, while you tank, "Closest 82%". Everything in the bars, or thin bars with the words above as before, and three sizes of letters: `/flow hud nameplates`, Words.
+- **Auto: Flow manages your zones and your route** (26.53.228, not checked in game yet): one tick at the top of the Zones list, or in the Flow Router beside Shortest and Custom route. Flow picks the zones and quests worth doing at your level, finishes one place before the next, and hands in on the way. Turn it off and your own zones are back as they were. It was called Focus, and Most XP is part of it now.
 - **One window for everything on your screen, Flow HUD** (26.53.219, not checked in game yet): a tab each for your buttons, cooldowns, buffs, unit frames and nameplates, with a sample and every choice for each. `/flow hud` opens it, and so do Flow Edit Mode and a right-click on any of them. "Move them" lets you drag things while it's open.
 - **Only this quest is a custom route, and one menu for every quest** (26.53.214, not checked in game yet): right-click a quest or a step anywhere: Only this quest, Do this first, or Add to my custom route when you have one. "Only" turns everything custom route orange, and x back, under the Flow Tracker, brings back the route you had, an earlier custom route too.
-- **Tell Focus which zones you want** (26.53.216, not checked in game yet): tick two, three or more and Flow takes you through them one at a time, the one you're in first, then the lowest. A finished one unticks itself. The top of the zones menu says who is choosing and which zone is on now.
+- **Tell Auto which zones you want** (26.53.216, not checked in game yet): tick two, three or more and Flow takes you through them one at a time, the one you're in first, then the lowest. A finished one unticks itself. The top of the zones menu says who is choosing and which zone is on now.
 - **Lock your frames together** (26.53.211, not checked in game yet): in Flow Edit Mode put a unit frame, Flow Buffs or Flow Cooldowns against another and it locks there. Move one and all that hangs from it goes along, with room kept for every buff and debuff. The party, the bosses and the pets are locked from the start.
 - **Right-click what you see to change it** (26.53.210, not checked in game yet): each option is on the thing it changes: the arrow, the Flow Tracker, the world map, Flow Top Bar, or a window's title bar or cog. Flow's page in the game's Options keeps what's global, and its search box finds the rest and opens it.
 - **The clock in the corner, the zone beside it** (26.53.208, not checked in game yet): on Flow Top Bar, whatever order you ticked its items in. Click the zone for the world map, again to close it.
@@ -41,7 +42,7 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 - **Your reputation says what it's good for** (26.53.199, not checked in game yet): point at the reputation strip on Flow Top Bar for how far the next standing is, the quests that raise it, and what its vendors sell that you could use. Hold Ctrl for the lists.
 - **Which zone has better rewards for you** (26.53.197, not checked in game yet): each zone in the Flow Router's Zones list says how many upgrades its quests give, for the specs you keep a set for. Point at it for the best two, with Ctrl for all of them.
 - **A profession at its cap says how to go on** (26.53.196, not checked in game yet): its window and "On your way" in the Flow Router name what to train, who teaches it and where, and "Take me there" puts that first on your route.
-- **The Flow Router says what leads your route** (26.53.195, not checked in game yet): in professions mode or Focus none of the three orders is lit, the mode's name stands under them, and a click on an order ends the mode and goes there.
+- **The Flow Router says what leads your route** (26.53.195, not checked in game yet): in professions mode none of the three orders is lit, the mode's name stands under them, and a click on an order ends the mode and goes there.
 - **The quest that teaches your profession is accepted too** (26.53.191, not checked in game yet): with "Accept Flow's route" ticked, every quest the route sends you to take is taken, and professions mode follows it to its hand-in.
 - **Food that gives XP is kept while you level** (26.53.190, not checked in game yet): Flow reads it in the food's own tooltip and never sells it. A stack stays with you, the rest goes to the bank, and it's offered before a fight when Well Fed has run out.
 - **A profession's materials are bought where your route goes** (26.53.198, not checked in game yet): at an auction house or vendor it passes, never by a trip across the world. Passing none, the step waits and says so.
@@ -256,7 +257,7 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 - **Flow Look borrows its key** (26.52.103, not checked in game yet): give it any key, also one your action bar has. While Flow Look looks for a mob
   the key targets it; when it doesn't, or in a dungeon with what you set outside, the key does what your action bar says.
 - **The ^ and "Do this first" are one action** (26.52.101, not checked in game yet): a click puts the step at the top, everything else
-  stays after it, and the route says Custom route until it's done; then it's Most XP again by itself. Hold Ctrl (the ^ gets a line under it) and
+  stays after it, and the route says Custom route until it's done; then it's Auto or Shortest again by itself. Hold Ctrl (the ^ gets a line under it) and
   the step's quest is all of it.
 - **Point at an area on the minimap** (26.52.96, not checked in game yet) and it says what to look for there: the quest, the count, who drops it, and
   which step it is. Areas over each other are each named, in their own colours, which the world map, the Flow Tracker and the Flow Router share.
@@ -271,9 +272,9 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
   zone" shows them all. "Worth dropping (3)" beside it lists only the quests Flow would drop, wherever they are.
 - **Ctrl over a mob** (26.52.90, not checked in game yet): the skill it needs to be skinned and how likely a point is, and what its kind has dropped for you
   so far. It learns both from your own skinning and looting.
-- **Focus** (26.52.85, not checked in game yet): one tick and Flow picks the zone worth the most XP a minute at your level, finishes it before it
+- **Auto** (26.52.85, called Focus until 26.53.228, not checked in game yet): one tick and Flow picks the zone worth the most XP a minute at your level, finishes it before it
   leaves, skips quests far below you unless something needs them, and says why. Everything else in your log is parked with its reason, or
-  safe to drop. The first row under Order in the Flow menu.
+  safe to drop. The first row under Order and under Zones in the Flow menu.
 - **Class training when it's worth the trip** (26.52.82, not checked in game yet): one row for all the spells waiting, with the best trainer, the way
   there and back and the minutes. Not worth a trip, it stays quiet and joins your route when you pass a trainer.
 - **The Flow menu says what a click does** (26.52.81, not checked in game yet): a box to tick on each dungeon's row and its name for its menu, "On the map"
@@ -841,16 +842,16 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   dots in the route's colour and the step's name under it.
   With your next step on another map, the world map's dotted line still leaves from you,
   through the gate, to the map's edge; "Show on map" for a step elsewhere says which zone it's in.
-- **Focus**: Flow picks what's worth doing. It weighs every zone at your level (XP, the way there, how close givers and mobs stand, what's
+- **Auto**: Flow manages your zones and picks what's worth doing. It weighs every zone at your level (XP, the way there, how close givers and mobs stand, what's
   in your log there), works the best one until it's done and then the next, and says why each time. Or tick the zones you want in the
   Flow menu's Zones (26.53.216): it takes you through those one at a time, the one you're in first, then the lowest level, and each unticks itself when
-  nothing is left there; "Let Flow pick the zone" unticks them all. The route doesn't leave an
+  nothing is left there; "Untick my 3 zones: Flow picks again" clears them in one click. The route doesn't leave an
   area while there's something to do in it. A quest far below you is skipped unless your class, a dungeon you ticked, an XP bonus, a
   profession or a quest at your level needs it; the step says which. Hand-ins and errands elsewhere are done when they're on the way.
   Flow Quest Log says what's parked and why, and what nothing needs. Click its line for other zones or to turn it
-  off; your own zones, runs and custom route are never changed. The Flow menu, Order; `/flow focusmode`.
+  off; your own zones, runs and custom route are never changed. The Flow menu, Order or Zones; Auto in the Flow Router; `/flow auto`.
 - **Flow Plan**: your route as a few stops, a place each, in the route's own order, with why each comes there and what isn't on it. Move a stop or a step, skip it, bring it back, undo:
-  the route follows at once. On the left are the route's own ticks: which quests, Focus, the dungeons at your level and your zones, each saying how much there is for you; or type a part of
+  the route follows at once. On the left are the route's own ticks: which quests, Auto, the dungeons at your level and your zones, each saying how much there is for you; or type a part of
   a name in Find. What has to come first stays first, and Flow's order is one press away. With a custom route on you see its lines and can take one out. `/flow plan`, the Flow menu,
   Plan in the Flow Router, or the button in Flow Quest Log; `/flow plan why` tells it in chat (not checked in game yet).
 - **Hearthstone suggestions**: Flow weighs every inn you can use by the travelling your hearthstone would save from it over
@@ -860,11 +861,11 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   route gets a "Set hearthstone" step: why this inn, what it saves, what's left round the old one. A step that's a teleport
   away waits until you've set your home. Leave without setting it and it stays away until your zones or your steps change a
   lot. **Hearthstone suggestions** in the Flow menu, Route; `/flow hearth on|off`.
-- **The route's colour tells you its state** (arrow, route and waypoints): **Shortest path**
-  (rare blue, the default) and **Most XP first** (epic purple) are optimised; **Custom route**
-  (legendary orange) means you changed it: click a step's ^ in the Flow Router, or right-click it, "Do this first",
+- **Three ways to go, and the route's colour says which** (arrow, route and waypoints): **Auto**
+  (epic purple): Flow chooses the zones and the quests; **Shortest path** (rare blue, the default): the nearest
+  first in the zones you ticked, and quests 3 or more levels above you wait; **Custom route** (legendary orange) means you changed it: click a step's ^ in the Flow Router, or right-click it, "Do this first",
   and it goes first with everything else after it; "Only this quest" (or Ctrl on the ^) makes that quest all of it.
-  Once what you put first is done the route is Most XP or Shortest again; choosing either undoes the change at once. The top row's (o) is where you're heading (a white ring on the map). Tooltips show
+  Once what you put first is done the route is Auto or Shortest again; choosing either undoes the change at once. The top row's (o) is where you're heading (a white ring on the map). Tooltips show
   each step's XP.
 - **Trade ledger**: Flow keeps what Flow Trader buys and what Flow Auctions posts, and reads the
   auction house's letters when your mailbox is open (sales and what each paid, auctions that came
@@ -992,7 +993,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   levels, so you can pick the zone you're heading for (its quests come onto your route as you
   reach them; a picked zone stays in the list). A flight path to learn never waits behind your
   zones. Under a line: Quest in the zone you're in, Select all zones, Select no zones and Current
-  zone only. (With Focus on the ticks there are Focus's, and yours wait.) With "Finish selected zones" (Order) on, the route finishes one ticked zone at a time (the one you're in, else the
+  zone only. (With Auto on, the row at the top, none is ticked until you click one; your own ticks wait and come back.) With "Finish selected zones" (Order) on, the route finishes one ticked zone at a time (the one you're in, else the
   one with the most of your quests to do for the way) and what you started before new quests elsewhere (26.53.126), and an unticked zone isn't left out:
   its quests come after your zones'. `/flow zones` (`all`, `none`, `here`, `on <zone>`,
   `off <zone>`, `first`). A ticked zone with nothing for you now says what's left ("done: 3 left, all far below you"; its tooltip names

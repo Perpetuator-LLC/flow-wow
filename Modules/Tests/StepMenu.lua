@@ -96,7 +96,7 @@ local function questWorld(fn)
     local N, F, held = ns.nav, ns.focus, { ctrl = false }
     with(ns.hands, "stand", held, function() with(N, "RequestCollect", function() end, function() with(ns, "Print", function() end, function()
     with(ns.quests, "InLog", function(_, id) return id == 987654349 end, function() with(F, "HasLine", function() return true end, function()
-    with(ns.crossings, "CanLead", function() return false end, function() with(ns.db.nav, "sorter", "xp", function() with(ns.db.nav, "baseSorter", "xp", function()
+    with(ns.crossings, "CanLead", function() return false end, function() with(ns.db.nav, "sorter", "distance", function() with(ns.db.nav, "baseSorter", "distance", function()
         ns.tests.Only(function() fn(held) end)
     end) end) end) end) end) end) end) end)
 end

@@ -1,13 +1,16 @@
 -------------------------------------------------------------------------------
 -- Flow - Nav/FocusMode.lua
--- Focus (26.52.85): one tick, and Flow picks what's worth doing at your level and says why.
+-- Auto (26.52.85, called Focus until 26.53.228): one tick, and Flow picks what's worth doing at your level and says why.
 --
 -- "It doesn't feel like we're really following a nice clean path through the game that will keep my bags clean, keep my
 -- quests clean, keep us focused and lean." "I want Flow to just tell me what is the optimal thing for me to go do."
 --
 -- A route mode (RouteMode.lua): your zones, dungeon runs, custom route and ticks are never written, and count again the
 -- moment it ends. The arithmetic is in FocusPick.lua, what a quest is for in Quests/Purpose.lua, the design in
--- docs/proposals/FOCUS-MODE.md. Off until you tick it (the Flow menu, Order).
+-- docs/proposals/AUTO-MODE.md. Off until you tick it (the Flow menu, Order or Zones).
+--
+-- It's one of the three orders (26.53.228): Auto, Shortest path, Custom route (RouteMode.lua, RM.Order). Its steps are weighed by XP
+-- and level (XpValue.lua, "auto"). The files, this table, the mode's key and the saved table keep the old name: who had it on has it on.
 --
 --   1. Flow works one zone, or two when the first has little: the most XP a minute, the way there included, and another
 --      than the one you're in only for a clear gain (FK.Stays). It stays until nothing you can do is left there. A level
@@ -18,8 +21,8 @@
 --      at your level. Everything else in your log is parked, with the reason, or safe to drop.
 --   4. Hand-ins and errands elsewhere are done when they're on the way (the planner's optional steps).
 --
--- One thing leads at a time, the last you asked for: ticking Focus stops professions mode, pauses Flow Plan and puts the
--- custom route aside; starting any of those puts Focus aside, and it goes on when they end.
+-- One thing leads at a time, the last you asked for: ticking Auto stops professions mode and puts the
+-- custom route aside; starting either of those puts Auto aside, and it goes on when they end.
 --
 -- (Focus.lua is the custom route, ns.focus: an older name. This is ns.focusMode.)
 --
@@ -34,8 +37,8 @@ local FK, QP = ns.focusPick, ns.questPurpose
 local FM = {}
 ns.focusMode = FM
 
-FM.NAME = "Focus"
-FM.ROW = FM.NAME .. ": Flow picks what's worth doing"   -- (every name the player reads comes from these two: a new name is one edit)
+FM.NAME = "Auto"
+FM.ROW = FM.NAME .. ": Flow manages your zones"   -- (every name the player reads comes from these two: a new name is one edit)
 FM.LOOKS, FM.DONE_SECS, FM.STUCK_SECS = 3, 10, 60   -- gatherings and seconds with nothing left before a zone is done
 FM.LOGIN_SECS = 25    -- never in the first seconds: the quest log and the quest data come in bit by bit
 FM.SETTLE, FM.OUT = 30, 300   -- seconds in another zone before it's the area you're in (FK.Area)
@@ -62,28 +65,40 @@ local function plural(n, one, many) return n .. " " .. (n == 1 and one or many) 
 -------------------------------------------------------------------------------
 -- Is it on, and does it lead?
 -------------------------------------------------------------------------------
--- Your custom route leads: you added to it after ticking Focus, and it's still the route's order.
+-- Your custom route leads: you added to it after ticking Auto, and it's still the route's order.
 local function customLeads(s)
     return s.custom == true and ns.db.nav.sorter == "custom" and #ns.focus.Lines() > 0
 end
+-- (26.53.228) It had an error too often: your own route and zones are back until a /reload. s.on stays, so the /reload tries again.
+function FM.Down() return ns.fallBack.IsDown("auto") end
 function FM.On()
     local s = S()
-    if s.on ~= true or FM.noData or not (s.zones and s.zones[1]) or customLeads(s) then return false end
+    if s.on ~= true or FM.noData or FM.Down() or not (s.zones and s.zones[1]) or customLeads(s) then return false end
     if ns.tests and ns.tests.running and not FM.testing then return false end
     return not (ns.profFocus and ns.profFocus.On())
 end
 -- Does the route follow it now?
 function FM.Leads() return select(2, ns.routeMode.On()) == "focus" end
+-- Ticked, and nothing else leads: this is the order that's lit, also while it can't do anything (no quest data, no zone).
+function FM.Lit() return S().on == true and not FM.CanLead() end
+-- Ticked, and about to lead: its first zone isn't chosen yet.
+function FM.Choosing()
+    local s = S()
+    if s.on ~= true or FM.noData or FM.nothing or FM.Down() or (s.zones and s.zones[1]) then return false end
+    if ns.tests and ns.tests.running and not FM.testing then return false end
+    return not FM.CanLead()
+end
 -- What it waits for, in words, or nil.
 function FM.Waits()
     local s = S()
     if s.on ~= true then return nil end
+    if FM.Down() then return FM.NAME .. " had an error: your own route and zones are back until a /reload" end
     if FM.noData then return FM.NAME .. " needs Questie's quest data: your route is as it was" end
     if ns.profFocus and ns.profFocus.On() then return FM.NAME .. " waits for professions mode" end
     if customLeads(s) then return FM.NAME .. " waits for your custom route" end
     local _, key = ns.routeMode.On()
     if key and key ~= "focus" then return FM.NAME .. " waits for " .. tostring(ns.routeMode.On().word) end
-    if not (s.zones and s.zones[1]) then return FM.NAME .. (FM.nothing and ": no zone has quests for you now" or ": choosing your zone...") end
+    if not (s.zones and s.zones[1]) then return FM.NAME .. (FM.nothing and ": no zone has quests for you now, so your own count" or ": choosing your zone...") end
     return nil
 end
 
@@ -116,7 +131,7 @@ local function note(words)
     s.log = s.log or {}
     s.log[#s.log + 1] = string.format("%s level %s: %s", date and date("%m-%d %H:%M") or "?", tostring(FM.Level()), words)
     while #s.log > FM.LOG do table.remove(s.log, 1) end
-    ns:Log("focus", words)
+    ns:Log("auto", words)
 end
 
 -- The route changed hands, or its zones did: everything that kept an answer looks again.
@@ -127,9 +142,9 @@ function FM.Changed(why)
     N.ByHand()
     pcall(ns.quests.ZonesPicked, ns.quests)
     if ns.dungeons then ns.dungeons.dirty = true end
-    N.RequestCollect("Focus: " .. why)
+    N.RequestCollect("Auto: " .. why)
     -- (A crossing is made from the steps the last gathering left: the new zone's are only known then.)
-    C_Timer.After(3, function() N.RequestCollect("Focus: the way there") end)
+    C_Timer.After(3, function() N.RequestCollect("Auto: the way there") end)
     if ns.theme then ns.theme:UpdateRoute() end
     ns.routeMode.Update()
 end
@@ -539,6 +554,7 @@ function FM.Take(list, full, why, left)
         ns:Print(string.format("%s: %s%s: %s.", FM.NAME, left and (why .. (free and (". " .. free:gsub("^n", "N") .. ": ") or ". Next: ")) or "", FM.Names(), s.zones[1].why))
     end
     FM.Changed("zones: " .. (#out > 0 and FM.Names() or "none"))
+    if ns.menu.IsUp() then pcall(ns.menu.Redraw, ns.menu) end   -- (the zones menu, still open from the tick: "choosing" becomes the zone)
 end
 
 -- Looks for the zones, a few milliseconds a frame, once the quest data has been counted for your level. FM.Tick comes
@@ -556,18 +572,18 @@ function FM.Choose(why, left)
         local list, full = FM.Tally(pause)
         return { list = list, full = full }
     end)
-    step = ns.perf.Wrap("Focus: weighing the zones", step)
+    step = ns.perf.Wrap("Auto: weighing the zones", step)
     local function go()
         local ok, fin, res = pcall(step)
         if ok and not fin then ns.perf.Later(0, go) return end
         local want = FM.wants or {}
         FM.choosing, FM.wants = nil, nil
         if not ok then   -- (again in FM.AGAIN seconds)
-            ns:Log("focus", "weighing the zones: " .. tostring(fin))
             FM.nothing, FM.lookedAt = true, GetTime()
+            ns.fallBack.Slip("auto", fin)
             return
         end
-        if S().on then FM.Take(res.list, res.full, want.why or "chosen", want.left) end
+        if S().on then ns.fallBack.Run("auto", FM.Take, res.list, res.full, want.why or "chosen", want.left) end
     end
     ns.perf.Later(0, go)
 end
@@ -601,7 +617,7 @@ function FM.Leave(zone, words, why)
 end
 
 -- What may be done: each zone being worked, then each you ticked for later, with what's left there for you.
--- -> { { zone, name, left, take } }. The later ones by the Zones list's own rule (N.ZoneWork, N.SpentZones), on what Focus
+-- -> { { zone, name, left, take } }. The later ones by the Zones list's own rule (N.ZoneWork, N.SpentZones), on what Auto
 -- counted there: quests of yours that only wait for their zone's turn, and those to take.
 function FM.Watched()
     local N, W, out, later, rows = ns.nav, ns.whereNext, {}, {}, {}
@@ -663,7 +679,7 @@ function FM.Tick()
         local was = FM.AreaZone()
         FM.area = FK.Area(FM.area or (was and { zone = was }), me and N.ZoneOf(me.map), lead and N.GoalZone(lead), now, { settle = FM.SETTLE, out = FM.OUT })
         s.area = FM.area.zone
-        if FM.area.zone ~= was then N.RequestCollect("Focus: you're in " .. tostring(N.ZoneNameOf(FM.area.zone))) end
+        if FM.area.zone ~= was then N.RequestCollect("Auto: you're in " .. tostring(N.ZoneNameOf(FM.area.zone))) end
     end
     FM.none = FM.none or {}
     local W = ns.whereNext
@@ -687,7 +703,7 @@ function FM.Tick()
         elseif FM.none[z.zone] and now - (FM.asked or 0) >= 3 then
             FM.asked = now
             if W.stale then W.Recount() end
-            N.RequestCollect("Focus: is this zone done?")
+            N.RequestCollect("Auto: is this zone done?")
         end
     end
 end
@@ -700,7 +716,7 @@ function FM.Start()
     local PF = ns.profFocus
     if PF and PF.On() then PF.Stop() end   -- (what you asked for last leads)
     if s.on ~= true or s.custom then
-        -- What you put first on your own route isn't this route's: put away, and back when Focus ends.
+        -- What you put first on your own route isn't this route's: put away, and back when Auto ends.
         s.pick = ns.picks.Away()
     end
     if s.on ~= true then s.zones, s.stuck, s.pin, s.area, FM.area, FM.batch = {}, {}, nil, nil, nil, nil end   -- (what's here first)
@@ -709,6 +725,7 @@ function FM.Start()
     yours(s)
     note("ticked by you")
     ns:Print(FM.NAME .. " is on: Flow picks the zone worth doing at your level and stays there until it's done. Your own zones, runs and custom route wait as they are.")
+    if FM.Down() then ns:Print(FM.Waits() .. ".") end
     if not (s.zones and s.zones[1]) then FM.Choose("chosen") end
     FM.Changed("on")
 end
@@ -727,8 +744,8 @@ function FM.Stop(quiet)   -- (quiet == true: you chose an order, which says it i
     if quiet ~= true then ns:Print(FM.NAME .. " is off: your own zones, dungeon runs and route are back.") end
     FM.Changed("off")
 end
-function FM.Toggle() if S().on and not FM.Waits() then FM.Stop() elseif S().on and not FM.CanLead() then FM.Stop() else FM.Start() end end
--- Ticked, but something you asked for later leads: a click makes Focus lead again.
+function FM.Toggle() if FM.Lit() then FM.Stop() else FM.Start() end end
+-- Something else leads. Ticked all the same, a click makes Auto lead again.
 function FM.CanLead()
     local s = S()
     local _, key = ns.routeMode.On()
@@ -779,7 +796,7 @@ function FM.SetPicks(set)
         return picks
     end)
 end
--- "Let Flow pick the zone": none ticked. The zone being worked stays until it's done.
+-- "Untick my 3 zones: Flow picks again" (FM.FreeItem). The zone being worked stays until it's done.
 function FM.LetFlow()
     picksChange(function() note("you let Flow pick"); return {} end)
     if FM.batch then FM.batch.free = true end
@@ -813,7 +830,7 @@ function FM.Unskip(zone)
     yours(s)
 end
 
--- A step you pick goes first, then Focus goes on. One that joins a custom route makes that one lead (FM.CustomAdded).
+-- A step you pick goes first, then Auto goes on. One that joins a custom route makes that one lead (FM.CustomAdded).
 function FM.TakePick(nav, key, toCustom)
     if key and toCustom then FM.CustomAdded() return false end
     if key == nil then
@@ -856,11 +873,16 @@ function FM.After()
     table.sort(names)
     return names
 end
--- Who chooses the zone, and which it is now: "Flow is picking: Arathi Highlands now", "Flow works through your 3 zones: ...".
-function FM.PickLine()
+local function picked()
     local n = 0
     for _ in pairs(FM.Picks()) do n = n + 1 end
-    local who = n == 0 and "Flow is picking" or (n == 1 and "Flow works in your zone" or string.format("Flow works through your %d zones", n))
+    return n
+end
+-- Who chooses the zone, and which it is now: "Managed by Flow: Arathi Highlands now", "Flow works through your 3 zones: ...".
+function FM.PickLine()
+    local n = picked()
+    local who = n == 0 and "Managed by Flow" or (n == 1 and "Flow works in your zone" or string.format("Flow works through your %d zones", n))
+    if not (S().zones or {})[1] then return who .. ": choosing " .. (n == 0 and "your zone..." or "where to start...") end
     if FM.Moves() then return who .. ": it starts " .. (ns.menu.IsUp() and "when you close this menu" or "in a moment") end
     if FM.wants then return who .. ": looking for the next one" end
     return who .. ": " .. FM.Names() .. " now"
@@ -885,7 +907,7 @@ function FM.Why(g)
     if how == "errand" then return string.format("It's close to your way: %s makes no trip for an errand.", FM.NAME) end
     return nil
 end
--- A quest of your log Focus leaves off the route: why, in words, and true when nothing needs it.
+-- A quest of your log Auto leaves off the route: why, in words, and true when nothing needs it.
 function FM.Parked(id)
     local a = FM.aside[id]
     local on = FM.Names()
@@ -904,7 +926,7 @@ function FM.Parked(id)
     return string.format("parked: %s%s is on %s", where and ("it's in " .. where .. ", and ") or "", FM.NAME, on)
 end
 function FM.riding(id) return FM.how[id .. ":done"] == "way" end
--- Why a quest given here isn't on the route (OffRoute.lua), or nil: not for Focus's reasons.
+-- Why a quest given here isn't on the route (OffRoute.lua), or nil: not for Auto's reasons.
 function FM.Refuses(id)
     local src, ZQ = ns.quests:Source(), ns.zoneQuests
     local q = src and src.get and src.get(id)
@@ -916,9 +938,8 @@ function FM.Refuses(id)
     return FM.NAME .. " takes new quests only in " .. FM.Names()
 end
 
-FM.TIP = "Flow picks the zone that's worth the most XP a minute at your level, stays until it's done, then takes the next. "
-    .. "Quests far below you are skipped, unless your class, a dungeon you ticked, a profession or a better quest needs them. "
-    .. "Hand-ins and errands elsewhere are done on the way. Your own zones, runs and custom route wait as they are."
+FM.TIP = "Flow picks the zones and quests worth doing at your level, finishes one place before the next, and hands in on the way. "
+    .. "Your own zones wait, and come back when you turn it off."
 function FM.Tip()
     local s, out = S(), { FM.Title() }
     for _, z in ipairs(s.zones or {}) do out[#out + 1] = z.name .. ": " .. tostring(z.why) .. "." end
@@ -942,23 +963,41 @@ function FM.Counts()
     return parked, drop
 end
 
--- The top line of the zone menus: who chooses.
+-- The zones menus (Nav.lua, N.ZoneMenuItems; 26.53.228). "I'd almost want none selected and then just have this one option at the top
+-- ... if the user checks this option, it just disables all of them and says being managed by Flow." The menu stays open at a click, so
+-- every row is there from the start and says itself whether it shows now (gone).
+local function shows(it, refresh)
+    it.refresh = refresh
+    refresh(it)
+    return it
+end
+-- A tick, always there. (leads: while it's on it's what the folded Zones row of the Flow menu says, not a tick to count: Menu.SectionState.)
 function FM.TopItem()
-    return { text = FM.PickLine(), label = true, whoPicks = true, refresh = function(it) it.text = FM.PickLine() end, tipLines = {
-        FM.NAME .. " is on", "Tick zones and Flow takes you through them one at a time: the one you're in first, then the lowest level. None ticked: Flow picks.",
-        "A zone with nothing left for you unticks itself.", "The zones you ticked before " .. FM.NAME .. " wait as they are, and count again when it's off." } }
+    return shows({ text = ns.theme:ModeText("auto", FM.ROW), stay = true, autoRow = true, leads = true, state = FM.NAME, func = FM.Toggle }, function(it)
+        it.checked = FM.Lit()
+        it.tipLines = { FM.ROW, FM.TIP }
+        if FM.On() then it.tipLines[3] = tostring(S().zones[1].name) .. ": " .. tostring(S().zones[1].why) .. "." end
+        if S().on and not it.checked then it.tipLines[3] = "Click: " .. FM.NAME .. " leads again." end
+    end)
 end
--- Back to Flow's own choice.
+-- Under it while it's ticked: who chooses, and the zone of now; or what it waits for.
+function FM.LineItem()
+    return shows({ label = true, whoPicks = true, indent = true, tipLines = { "Want other zones?",
+        "Tick them, and Flow takes you through those one at a time: the one you're in first, then the lowest level. One with nothing left for you unticks itself." } },
+        function(it)
+            it.gone = S().on ~= true or nil
+            it.text = "|cff999999" .. ((FM.On() or FM.Choosing()) and FM.PickLine() or FM.Waits() or "") .. "|r"
+        end)
+end
+-- One click back to Flow's own choice, while you've ticked some.
 function FM.FreeItem()
-    local function free() return next(FM.Picks()) == nil end
-    return { text = "Let Flow pick the zone", radio = true, state = "Flow picks", stay = true, letFlow = true, checked = free(), func = FM.LetFlow,
-        refresh = function(it) it.checked = free() end, tip = "Unticks your zones. The zone you're on now is finished first." }
+    return shows({ stay = true, letFlow = true, func = FM.LetFlow, tip = "The zone you're on now is finished first." }, function(it)
+        local n = picked()
+        it.gone = n == 0 or not (FM.On() or FM.Choosing()) or nil
+        it.text = n == 1 and "Untick my zone: Flow picks again" or string.format("Untick my %d zones: Flow picks again", n)
+    end)
 end
--- What the Zones list of the Flow menu shows while this is on (Nav.lua, N.ZoneMenuItems).
-function FM.ZoneMenu()
-    return { top = FM.TopItem(), free = FM.FreeItem(),
-        tip = "Ticked: one of the zones Flow takes you through, one at a time. None ticked: Flow picks." }
-end
+FM.ZONE_TIP = "Ticked: one of the zones Flow takes you through, one at a time. None ticked: Flow picks."
 -- Its own menu's list of zones: the Flow menu's, so there's one list with one set of ticks.
 function FM.ZoneItems()
     local items = { { title = true, text = "Zones" } }
@@ -984,22 +1023,41 @@ function FM.MenuItems()
     add("Turn " .. FM.NAME .. " off", FM.Stop, "Your own zones, dungeon runs and route are back.")
     return items
 end
--- The Flow menu's row, at the top of Order (Menu.lua).
+-- The Flow menu's row, the first of the three under Order (Menu.lua).
 function FM.Rows()
     local waits = FM.Waits()
-    local on = S().on == true
-    local z = on and S().zones and S().zones[1]
-    local row = { text = FM.ROW, checked = on, focusMode = true, func = FM.Toggle,
-        tipLines = { FM.ROW, waits and (waits .. ".") or (z and (FM.Title() .. ": " .. tostring(z.why) .. ".")) or "Off.", FM.TIP } }
-    if on and waits and FM.CanLead() then row.tipLines[#row.tipLines + 1] = "Click: " .. FM.NAME .. " leads again." end
+    local z = FM.On() and S().zones[1]
+    local row = { text = ns.theme:ModeText("auto", FM.NAME), radio = true, checked = FM.Lit(), focusMode = true, func = function() ns.routeMode.Choose("auto") end,
+        tipLines = { FM.NAME, FM.TIP, waits and (waits .. ".") or z and (FM.Title() .. ": " .. tostring(z.why) .. ".") or nil } }
+    if waits and FM.CanLead() then row.tipLines[#row.tipLines + 1] = "Click: " .. FM.NAME .. " leads again." end
     return { row }
 end
 
+-- (26.53.228) An error in it never leaves you without a route: three in twenty minutes, and your own order and zones lead again. They were
+-- never written over, so there's nothing to put back but to ask for the steps again.
+ns:Register("fallBack", "auto", {
+    words = FM.NAME .. " had an error, so your own route and zones are back. /reload tries it again.",
+    back = { { "your own route", function() FM.Changed("an error") end, fight = true } },
+    stands = function() return S().on == true end,
+    many = 3, soon = 1200,
+})
+-- What the route asks of it, each through there. An error: the answer that changes nothing.
+local function safely(fn, otherwise)
+    return function(...)
+        local ok, a = ns.fallBack.Run("auto", fn, ...)
+        if ok then return a end
+        return otherwise and otherwise(...) or nil
+    end
+end
+
 ns:Register("routeMode", "focus", {
-    order = 20, word = FM.NAME, on = FM.On, zones = FM.Zones, filter = FM.Filter, pick = FM.TakePick,
+    order = 20, word = FM.NAME, on = FM.On, zones = FM.Zones, pick = FM.TakePick,
+    filter = safely(function(list) return FM.Filter(list) end, function(list) return list end),
+    objective = "auto", start = function() FM.Start() end, started = function() return S().on == true end, lit = FM.Lit, choosing = FM.Choosing,
+    ended = FM.NAME .. " is off, and your own zones are back.", color = function() return ns.theme:ModeColor("auto") end,
     yourTicks = true, zonesFirst = true, yourRuns = true, whyHow = "click " .. FM.NAME .. " under the Flow Tracker",
-    area = FM.Area, stays = FM.Stays, keeps = FM.Keeps, parked = FM.Parked, customAdded = FM.CustomAdded,
-    setZone = FM.SetPick, setZones = FM.SetPicks, picks = FM.Picks, doneZones = FM.DoneZones, zoneMenu = FM.ZoneMenu, zoneLine = FM.PickLine,
+    area = safely(function(...) return FM.Area(...) end), stays = FM.Stays, keeps = FM.Keeps, parked = FM.Parked, customAdded = FM.CustomAdded,
+    setZone = FM.SetPick, setZones = FM.SetPicks, picks = FM.Picks, doneZones = FM.DoneZones, zoneLine = FM.PickLine,
     aside = function() if type(FM.all) == "table" then return FM.all, FM.NAME end end,
     asideBy = function(words) if words == FM.NAME then return FM.NAME, "turn it off" end end,
     title = FM.Title, short = FM.Short, empty = FM.Empty, refuses = FM.Refuses, why = FM.Why, menu = FM.MenuItems, tip = FM.Tip,
@@ -1012,7 +1070,7 @@ ns:Register("routeMode", "focus", {
 -------------------------------------------------------------------------------
 function FM.Lines()
     local s, N = S(), ns.nav
-    local out = { "focus: " .. (s.on and (FM.Waits() or FM.Title()) or "off") }
+    local out = { "auto: " .. (s.on and (FM.Waits() or FM.Title()) or "off") }
     local function add(...) out[#out + 1] = "  " .. string.format(...) end
     if s.on then
         for _, z in ipairs(s.zones or {}) do add("working %s: %s", tostring(z.name), tostring(z.why)) end
@@ -1063,21 +1121,22 @@ function FM.Lines()
 end
 
 ns.commands = ns.commands or {}
-ns.commands.focusmode = function(arg)
+ns.commands.auto = function(arg)
     arg = (arg or ""):lower()
     if arg == "on" then FM.Start()
     elseif arg == "off" then FM.Stop()
     elseif arg == "skip" and FM.On() then FM.Skip()
     else for _, l in ipairs(FM.Lines()) do print(l) end end
 end
-ns:Register("help", "focusmode", { order = 8.5, title = FM.NAME, lines = {
-    "/flow focusmode on - Flow picks the zone worth doing at your level, and the next when it's done (the Flow menu, Order); off turns it off",
-    "/flow focusmode skip - not this zone: on to the next",
+ns.commands.focusmode = ns.commands.auto   -- (its name until 26.53.228: a macro with it goes on working)
+ns:Register("help", "auto", { order = 8.5, title = FM.NAME, lines = {
+    "/flow auto on - Flow picks the zone worth doing at your level, and the next when it's done (the Flow menu, Order or Zones); off turns it off",
+    "/flow auto skip - not this zone: on to the next",
     "/flow zones on <zone> - with it on: one of the zones Flow takes you through; /flow zones none lets Flow pick",
-    "/flow focusmode - who picks, the zone being worked and why, the zones it weighed, and which quests are parked",
+    "/flow auto - who picks, the zone being worked and why, the zones it weighed, and which quests are parked",
 } })
 
 ns:OnLoad(function()
     FM.loadedAt = GetTime()
-    ns.perf.Every(2, "Focus: is the zone done? (every 2 s)", function() FM.Tick() end, { calm = true, outside = "last" })
+    ns.perf.Every(2, "Auto: is the zone done? (every 2 s)", function() ns.fallBack.Run("auto", FM.Tick) end, { calm = true, outside = "last" })
 end)

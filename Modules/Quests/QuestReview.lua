@@ -121,7 +121,7 @@ function QR.FinishedVerdict(i)
     end
     local away = i.cont ~= nil and i.myCont ~= nil and i.cont ~= i.myCont
     local why = (away and ("ready to hand in, in " .. contName(i.cont)) or "ready to hand in") .. banked .. QR.ToWords(i)
-    if i.modeWhy then return "later", why .. "; " .. i.modeWhy end   -- (26.52.85: what Focus does with it)
+    if i.modeWhy then return "later", why .. "; " .. i.modeWhy end   -- (26.52.85: what Auto does with it)
     -- (0.35.950) A custom route in force sets every other step aside (Focus.lua).
     if i.aside then return "later", why .. "; " .. (ns.focus.AsideBy(i.aside)) .. " leaves it out" end
     return "later", why .. (i.standWhy and ("; " .. i.standWhy) or "")
@@ -134,7 +134,7 @@ end
 --   deliver (nothing to do but bring it to someone), logFull (QR.LogFull),
 --   purpose (what it's needed for, Purpose.lua: then it's never one to drop for its level),
 --   nextRun (the dungeon run that's next, when it needs it, LeanLog.lua: never one to drop while it can be done),
---   modeWhy, modeDrop (why a route mode such as Focus leaves it off your route, and whether nothing needs it) }
+--   modeWhy, modeDrop (why a route mode such as Auto leaves it off your route, and whether nothing needs it) }
 function QR.Verdict(i)
     local word, why, more, short = QR.VerdictOf(i)
     if word == "drop" and i.nextRun and not i.eventOver and not i.gone and type(i.rival) ~= "table" then

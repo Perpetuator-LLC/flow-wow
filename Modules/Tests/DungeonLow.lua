@@ -64,7 +64,7 @@ local function scene(t, run, fn)
     local PK, sel, dirty, plan = ns.picks, N.selection, D.dirty, N.planDirty
     local before, back = PK.before, N.keepBack
     nav.focus, nav.focusLog, nav.sorter, nav.dungeonRun, nav.dungeonOnly, nav.dungeonGo, nav.dungeonIn, nav.dungeonLong = {}, {}, "custom", {}, nil, nil, {}, {}
-    nav.baseSorter, nav.selectedKey = "xp", nil
+    nav.baseSorter, nav.selectedKey = "distance", nil
     F.idle, F.stuck, F.idleWhy, F.gave, N.selection = nil, nil, nil, {}, nil
     local said, logged = {}, {}
     local ok, err = pcall(withAll, {

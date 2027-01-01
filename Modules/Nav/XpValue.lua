@@ -1,12 +1,12 @@
--- XP-first route sorting (the default; "Shortest path" switches it off).
--- The planner minimises sum(distance x weight). This scales each quest
--- step's weight by how much it's worth to you right now:
+-- What the route goes by: Auto (FocusMode.lua), Shortest path, or your own Custom route.
+-- The planner minimises sum(distance x weight). In Auto this scales each quest
+-- step's weight by how much it's worth to you right now (until 26.53.228 that was an order of its own, Most XP):
 --   more XP              -> lighter (worth walking further for)
 --   quest above you      -> heavier (slower kills, more deaths): 3+ levels up
 --                           costs a lot, so level-appropriate quests come first
 --   quest about to grey  -> a little lighter (do it before its XP drops)
 -- Same steps, same shortest-path planner: it just stops treating a level-10
--- quest at level 7 the same as a level-6 one next door.
+-- quest at level 7 the same as a level-6 one next door. Shortest keeps that one part: quests 3+ levels above you wait.
 -- Every quest step's tooltip gets an XP line.
 
 local _, ns = ...
@@ -95,17 +95,18 @@ end
 
 -------------------------------------------------------------------------------
 -- What the route optimises for: a registry, so the route can aim at anything
--- (most XP, shortest walk, or one day "fishing only", "first to 300 Mining").
+-- (the XP Auto weighs, shortest walk, or one day "fishing only", "first to 300 Mining").
 -- The planner itself never changes: it minimises sum(distance x weight) over
 -- the steps it's given. An objective only (1) scales each step's weight and
 -- (2) optionally says which steps count at all.
 --
 --   ns:Register("routeObjective", "<key>", {
---       label = "Most XP", tip = "shown on hover",
+--       label = "Shortest", tip = "shown on hover",
 --       color = { r, g, b },                    -- optional route colour
 --       weigh = function(goal, ctx) return m end,   -- optional: weight x m
 --                                                -- (< 1 = worth a longer walk)
 --       keep  = function(goal, ctx) return bool end, -- optional: route only these
+--       led = true,                             -- only while a route mode asks for it (its `objective`): never your saved order
 --   })
 --   ctx = { level = your level, ref = typical quest XP at your level }
 -- Goals already carry what an objective needs: key, kind, prof (gathering /
@@ -116,29 +117,38 @@ end
 --       keep = function(g) return ns.actions.GoalProf(g) == "Fishing" or g.kind == "merchant" end })
 -------------------------------------------------------------------------------
 
-ns:Register("routeObjective", "xp", {
-    label = "Most XP",
-    tip = "Shortest path, with quests weighed by XP and level: more XP is worth a longer walk; quests 3+ levels above you wait.",
+-- How much heavier a quest 3 or more levels above you is, in any order of Flow's: it waits. nil: it isn't one.
+X.ABOVE = 3
+function X.TooHigh(above)
+    above = above or 0
+    return above >= X.ABOVE and 1 + 0.4 * (above - 2) or nil
+end
+ns:Register("routeObjective", "auto", {
+    label = "Auto", led = true,
+    tip = "Quests weighed by XP and level: more XP is worth a longer walk; quests 3 or more levels above you wait.",
     weigh = function(g, ctx)
         if not g.xp then return nil end
         local m = math.sqrt(ctx.ref / math.max(g.xp, 1))
         m = math.max(0.6, math.min(1.6, m))
         local above = g.levelsAbove or 0
+        local high = X.TooHigh(above)
         -- 3+ levels up always waits: its extra XP never makes it lighter than
         -- a quest at your level. (At level 1 a level-4 quest has over twice
         -- the XP, and that alone used to put it first.)
-        if above >= 3 then m = math.max(m, 1) * (1 + 0.4 * (above - 2))
+        if high then m = math.max(m, 1) * high
         elseif above == 2 then m = m * 1.15 end
         if above <= -3 and g.share == 1 then m = m * 0.9 end   -- do it before its XP drops
         return m
     end,
 })
 ns:Register("routeObjective", "distance", {
-    label = "Shortest", tip = "Shortest path: nearest steps first, XP ignored.",
+    label = "Shortest", tip = "Shortest path: nearest steps first. Quests 3 or more levels above you wait.",
+    weigh = function(g) return X.TooHigh(g.levelsAbove) end,   -- (26.53.228: from Most XP, so nobody who had that is sent to them)
 })
 
--- Route states (map list, arrow right-click, /flow nav xp|distance|custom|sort):
---   any routeObjective key ("distance" by default, "xp", ...): optimised
+-- Route states (map list, arrow right-click, /flow auto, /flow nav distance|custom|sort):
+--   "auto"    Auto leads (FocusMode.lua, a route mode with objective = "auto"). Never saved as the order.
+--   any other routeObjective key ("distance" by default, ...): optimised
 --   "custom"  Custom route (orange): you changed the route by hand (26.52.101: "The most XP should be the path that
 --             optimizes the XP. And when I click these up arrows, it's just leaving it as most XP but then
 --             rearranging the order. That's not the most XP order. It's a custom route"). F.State (Focus.lua)
@@ -150,14 +160,20 @@ ns:Register("routeObjective", "distance", {
 -- The objective a new character starts with: the shortest path (0.35.170;
 -- it was Most XP). Your own choice, once made, is kept.
 X.DEFAULT = "distance"
-local function known(m) return m and ns:Get("routeObjective", m) ~= nil end
+-- An order you can have saved: registered, and not one only a mode asks for.
+local function known(m)
+    local def = m and ns:Get("routeObjective", m)
+    return def and not def.led or false
+end
 function X:Mode()
     local m = ns.db.nav.sorter or X.DEFAULT
     if ns.focus.State() then return "custom" end
+    local mode = ns.routeMode.On()
+    if mode and mode.objective then return mode.objective end
     m = m == "selected" and "custom" or m
-    -- (26.52.51: while a route mode is on, Flow Plan, your custom route waits: its steps go in your last order.)
-    if m == "custom" and ns.routeMode.On() then return self:Base() end
-    return m
+    -- (26.52.51: while a route mode is on, your custom route waits: its steps go in your last order.)
+    if m == "custom" then return mode and self:Base() or m end
+    return known(m) and m or X.DEFAULT
 end
 function X:IsCustom() return self:Mode() == "custom" end
 function X:Base()
@@ -169,10 +185,12 @@ function X:Objective()
     -- With low-level quests on the route (the old Completionist): every quest counts the same, so XP doesn't reorder it.
     if ns.nav and ns.nav.Includes and ns.nav:Includes("lowQuests") then return "distance", ns:Get("routeObjective", "distance") end
     local m = self:Mode()
-    if not known(m) then m = self:Base() end   -- custom: planned with your last objective
+    if m == "custom" then   -- planned with the mode's that leads, else your last objective
+        local mode = ns.routeMode.On()
+        m = mode and mode.objective or self:Base()
+    end
     return m, ns:Get("routeObjective", m)
 end
-function X:On() return (self:Objective()) == "xp" end
 function X:SetMode(m)
     if m == "custom" or m == "selected" then
         -- Custom route starts by picking a step; the radio alone can't.
@@ -181,6 +199,8 @@ function X:SetMode(m)
         end
         return
     end
+    if m == "xp" then ns:Print(X.GONE) return end
+    if ns:Get("routeObjective", m) and not known(m) then ns.routeMode.Choose(m) return end   -- (Auto: a mode, so it's started)
     if not known(m) then ns:Print("no route objective called '" .. tostring(m) .. "'") return end
     if ns.onlyQuest.On() then ns.onlyQuest.Stop("other") end   -- (an order is another whole route: yours from before it goes by it)
     -- (26.52.101) In a route mode what you put first is undone and the mode plans by this order; your custom route,
@@ -190,7 +210,36 @@ function X:SetMode(m)
     ns.nav:ClearSelection()
     ns.nav.Ticked("what the route is for")
 end
-function X:Set(on) self:SetMode(on and "xp" or "distance") end  -- older callers
+
+-------------------------------------------------------------------------------
+-- Most XP is gone as an order of its own (26.53.228): Auto weighs quests that way. Who had it has Shortest, and hears once
+-- where the rest of it went. Auto is never turned on for them: it would take their zones over.
+-------------------------------------------------------------------------------
+X.GONE = "Most XP is part of Auto now, so your route goes by Shortest. Quests 3 or more levels above you still wait. For the most XP turn on Auto: the Flow menu, Order, or /flow auto on."
+-- Pure: saved: ns.db as it's loaded. What was "xp" in it is the default. -> did anything change?
+function X.Carry(saved)
+    local nav, had = saved.nav, false
+    for _, t in ipairs({ nav, type(nav.only) == "table" and nav.only or nil }) do   -- (nav.only: the order behind "Only this quest")
+        for _, k in ipairs({ "sorter", "baseSorter" }) do
+            if t[k] == "xp" then t[k], had = X.DEFAULT, true end
+        end
+    end
+    if had then nav.mostXpGone = true end
+    return had
+end
+-- Said once, to the first character without Auto: with it on, nothing changed.
+function X.SayGone()
+    local nav = ns.db.nav
+    if not nav.mostXpGone or ns.focusMode.State().on then return false end
+    nav.mostXpGone = nil
+    ns:Print(X.GONE)
+    return true
+end
+ns:OnLoad(function(saved)
+    saved.nav = saved.nav or {}
+    X.Carry(saved)
+end)
+ns:On("PLAYER_LOGIN", function() C_Timer.After(8, X.SayGone) end)   -- (after the game's own lines at a login)
 
 -- Adds XP to quest steps (tooltips), then lets the objective weigh and pick
 -- steps. Returns the steps to route (all of them unless it has `keep`).

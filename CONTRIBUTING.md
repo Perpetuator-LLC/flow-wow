@@ -130,7 +130,7 @@ fixes after the merge (the full list, with the version each one bit in, is in
 
 Some things look like loose ends and are choices. Here they are with their reasons, so you can build on them.
 
-- **The route's name is always true.** Shortest and Most XP are Flow's own answers: the same steps, place and settings give the
+- **The route's name is always true.** Auto and Shortest are Flow's own answers: the same steps, place and settings give the
   same route. Any change of order by hand makes it a Custom route. A click adds and keeps the rest, Ctrl+click clears first, and once
   the player's change is done the usual order comes back. If the name can be wrong, the player can't trust the route at all.
   ([What the route's name promises](docs/ARCHITECTURE.md#what-the-routes-name-promises))

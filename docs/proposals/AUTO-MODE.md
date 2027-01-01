@@ -1,0 +1,147 @@
+# Auto: Flow picks what's worth doing, and says why
+
+Built 2026-12-27 (26.52.85) as "Focus", called Auto since 26.53.228, not checked in game yet. The aim is an autopilot through the whole
+game with simple ways to take control. What's here is step 1, the zones and quests; professions (step 2) and dungeons (step 3) are
+proposals at the end, not built. The player, level 38: "I want Flow to just tell me what is the
+optimal thing for me to go do", with low quests cleaned up, except those the dungeons, professions and class quests need
+("it's because, you need this for this"), and a route that finishes a place before it leaves.
+
+One tick, off by default, never switched on by itself: the Flow menu, the top row of Zones, **Auto: Flow manages your zones**. The same switch is
+**Auto** under Order and in the Flow Router.
+
+## One of three
+
+(26.53.228) "I'd almost want none selected and then just have this one option at the top." Three ways to go, one on at a time, each with its colour:
+
+| | Who chooses the zones | What comes first |
+|---|---|---|
+| **Auto** (purple) | Flow, or the ones you tick while it's on | what gives the most XP at your level, one place finished before the next |
+| **Shortest** (blue) | you, by your ticks | the nearest; quests 3 or more levels above you wait |
+| **Custom route** (orange) | you | what you put first, in your order |
+
+Most XP was an order of its own: Auto with the zones left to you. Two answers to "what's worth doing" were one too many, so it's gone as a choice.
+Who had it goes by Shortest and is told once; Auto isn't switched on for them, since it takes the zones over. Shortest got the one part of it that keeps
+you out of trouble, the quests too hard for now.
+
+## What it decides
+
+**The zone.** The most XP a minute at your level, the way there included (`FK.Weigh`, FocusPick.lua): quests to take there,
+those in your log done there, half of what opens after another, finished ones to hand in there, and two quests' worth for each
+something needs; over the travel (Flow's own costs) and 6 minutes a quest. Givers together, mobs together and group quests count
+as they do for "suggested". The first zone needs five quests you can do now, while one has as many. A second zone is taken only
+when the first has fewer than six to do now, and only on the same continent.
+
+**The zone you're in first** (26.53.216). While it has something to do now, and five with what opens after another quest and the hand-ins, Flow leaves it only
+for a zone worth 1.5 times as much (`FK.Stays`, `FK.GAIN`). Arathi Highlands at 585 XP a minute, 4 quests now and 11 after them, had lost to
+Dustwallow Marsh at 684, twelve minutes away.
+
+**Or your own zones** (26.53.216). "Why can't I just tell it, I want to do Arathi Highlands, I want to do Stranglethorn Vale ... and it can just guide me
+through those." Tick them in the Flow menu, Zones: Flow works only through those, one at a time by the same rules (a second beside one with little, one of yours too).
+`FK.Order`: the zone you're in, while it has something for you; the one being worked; then the lowest level, which is the middle level of the quests you can do
+there now, and the most of them on a tie. None ticked: Flow picks.
+
+- A click adds or removes one. Flow chooses once, when you've stopped ticking and the menu is closed; the zone being worked goes on when it's still yours.
+- "Untick my 3 zones: Flow picks again" clears them all and finishes the zone it's on. Unticking the one being worked by hand moves on.
+- A zone with nothing left for you, or only quests far below you, unticks itself: the Zones list's own "done for now" (`N.ZoneWork`, `N.SpentZones`), three
+  gatherings and ten seconds in a row. Chat says it once, its row says it, and it's offered again when there's a quest to take there or you've gained a level.
+- The ticks are Auto's own. The zones you ticked before aren't written while it's on, and count again when it's off.
+- The list's top line says who chooses and which zone is on now; that zone has its own sign, the ticks are yours.
+
+It stays there until nothing you can do is left (three gatherings and ten seconds in a row), or a minute with quests to take and no
+step for them. A level gained or a better zone never moves you. You can say "not this zone", or tick your own.
+
+**Which quests.** `FK.Judge`, one rule a step:
+
+| A quest | On the route |
+|---|---|
+| in the zone, or where you are, at your level | yes |
+| needed for something (below), wherever it is | yes |
+| finished, and something needed comes after it | yes |
+| finished, elsewhere on this continent | when it's on the way |
+| finished, across the sea | when you're next there |
+| far below you, nothing needs it | no: safe to drop |
+| anything else in your log | no: parked, with the reason |
+| new | only in the zone |
+
+"Far below you" is no new number: a quest to pick up more than 4 levels under you (`N.LOW_QUEST_BELOW`), one in your log from 6 under,
+where its XP goes down (`X.Share`, the same line as `PS.GREY` and `N.StepAtLevel`).
+
+**What a quest is needed for.** `QP.Of` (Quests/Purpose.lua) walks forward through what can only be taken after it: a quest for your
+class, a run you ticked, an XP bonus, a profession you have, or a quest at your level at most three further on. Flow Plan's "Level as
+fast as I can", Flow Quest Log and "Why it's here" ask the same function.
+
+**Leaving.** While there's a quest step you can do in the area you're in, every step elsewhere waits, crossings too (`FK.Split`). Only
+these break it: a step you picked, full bags or broken gear, and what your level opened (your trainer, a mount). The area becomes the
+zone you're in once you've been there 30 seconds and your next step is there; 5 minutes when that step is elsewhere, so a zone you only
+cross on the way doesn't hold you.
+
+Before this the route left because an unpicked zone's quests never held you, a crossing could let a zone's far steps go, and finished
+hand-ins anywhere were full steps of the route. With Auto off all of that is as it was.
+
+**Errands** (vendor, bank, repair, crafting) and hand-ins elsewhere are the planner's optional steps: worth 800 and 1,300 yards out of
+the way. Errands that need each other are weighed as one. Urgent ones stay as they are. Auto adds no gathering.
+
+## Beside Flow Plan, professions mode and your custom route
+
+One leads at a time, the last you asked for. Ticking Auto stops professions mode and puts the custom route aside. (Flow Plan is the route itself since 26.53.132.)
+Starting professions mode, or adding to your custom route, puts Auto aside; it goes on when that ends. The line under the
+Flow Tracker says which leads and what waits. Nothing of yours is written by Auto: zones, runs, ticks and custom route count
+again when it's off. (A zone ticked meanwhile is Auto's; until 26.53.216 it changed yours too, which would have left you with every zone you'd gone through.)
+
+Without Questie's quest data Auto says so and leaves the route alone. An error in it, three times in twenty minutes, gives your own route and zones back
+until a `/reload`, and says so.
+
+## What it doesn't know
+
+Terrain, how crowded a zone is, how long a quest really takes (6 minutes is a guess), or which quests need a group beyond the elites
+counted. `/flow auto` and the diagnostics' "auto" section have every zone weighed with its numbers, what was kept for what, what was
+parked and why, and each time it moved on: a bad pick can be read from a save.
+
+## Step 2, proposed: "train this before you leave"
+
+Not built. To be decided after step 1 has been played.
+
+**What you'd see.** You finish a zone or are about to fly out of a town, and one step comes first: "Train Artisan First Aid before you leave (5 min)", with its reason
+on the card. Nothing else about professions: no gathering trips, no crafting for points.
+
+**What counts.** Only the next rank of a profession you have, when you can take it now and pay for it: at a trainer, or by the quest that gives it. Flow knows
+this already: `CC.Way` is the one answer to what, from whom and whether you can, and the dot on Flow Top Bar (`ProfNear.lua`) asks it within 400 yards.
+
+**What it needs**
+
+- A moment: Auto's own "done here" (`FK.Done`), and the step that leaves a town (`Beside.lua` holds class and profession training you can do there by now, `TS.DETOUR` the
+  ones the route passes). What's new is the zone's end: a trainer in the zone or town you're about to leave, within a few minutes of the way out.
+- A limit: one detour, by Flow's own travel costs, 5 minutes to begin with, and never across a sea.
+- A way to say no: "Not now" on the step, which the dot knows too. Then it stays away until the next rank.
+- What's short: materials for the quests that give a rank (First Aid, Cooking) only when you have them. Else the card says what's missing and it isn't a step.
+
+**To decide**
+
+1. Every profession you have, or only those with an aim set ("Keep pace with my level")? Proposed: all you have but the ones you said "Not now" to.
+2. Cooking and fishing while you level: leave them to professions mode? Proposed: yes.
+
+## Step 3, proposed: dungeons, suggested and never started
+
+Not built. Nothing here happens without your yes: a dungeon needs four other people and an hour.
+
+**What you'd see.** While you work a zone, quests for a dungeon near your level are picked up when their giver is close, each saying "for Scarlet Monastery, at level 36".
+When you're at its level and have enough of them, one line: "Scarlet Monastery is worth doing now: 5 quests, about 1.4 times your questing XP", with **Take me there**
+and **Not now**. Yes ticks the run as if you had (`D:Prepare`); Auto takes you to what's missing and the entrance, and goes back to your zone after it.
+
+**What it needs**
+
+- Which run: `D:Best` names the one worth doing (3 quests or more and 1.25 times your questing XP an hour). For "take them while near" it has to look ahead, at runs up to
+  4 or so levels above you.
+- Their quests let through: `FK.Judge` keeps those of a run you ticked. It needs a weaker reason, "a run to come", that counts only where you are and is never worth a trip.
+- Room in the quest log: those quests may wait for levels, and the log holds only what's being worked on (`LeanLog.lua`). Proposed: at most 5, for one dungeon.
+- One place to ask: the gold key above the Flow Tracker suggests runs today. In Auto the line takes its place, so nobody is asked twice.
+- "Not now" holds for that dungeon until you've gained two levels; "Never suggest dungeons" is the key's own tick.
+- The quests that lead to it (`run.leadIns`) come first, and only when they end before the run.
+
+**To decide**
+
+1. Is asking once, in the Flow Tracker's line, right, or should it also be said in chat? Proposed: the line only.
+2. After the run: back to the zone you left, or weigh the zones anew? Proposed: back, as with every step Auto began.
+3. Finding a group: Flow opens the game's group finder on your click and no more.
+
+Step 2 is the smaller and uses what's there; step 3 touches the quest log's rule and is better after it.

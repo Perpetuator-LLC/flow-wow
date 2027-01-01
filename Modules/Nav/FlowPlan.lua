@@ -35,7 +35,7 @@ function FP.Wants(id)
     return st ~= nil and st.quests ~= nil and st.quests[id] ~= nil
 end
 function FP.WantsAny() return next(FP.State().quests or NONE) ~= nil end
--- The steps of those quests -> { [key] = true }, or nil. (N:Collect keeps them through your ticks and zones, Focus and a
+-- The steps of those quests -> { [key] = true }, or nil. (N:Collect keeps them through your ticks and zones, Auto and a
 -- custom route; not through "Only this quest", which is the whole route: one ticked then joins its lines, FP.SetQuest.)
 function FP.Asked(list)
     if not FP.WantsAny() or ns.routeMode.Ask("whole") then return nil end
@@ -54,7 +54,7 @@ function FP.Both(a, b)
     for k, v in pairs(a) do out[k] = v end
     return out
 end
--- The steps `now` that a custom route or Focus kept, with those quests' from `before`, what they wait for and the crossing there.
+-- The steps `now` that a custom route or Auto kept, with those quests' from `before`, what they wait for and the crossing there.
 function FP.Keep(now, before)
     local asked = FP.Asked(before)
     if not asked then return now end

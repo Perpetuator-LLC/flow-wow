@@ -54,7 +54,7 @@ for key, value in ns:Each(kind) do ... end   -- all of a kind, in load order
 | (perf) | `ns.perf.Idle(name, changed)` | a job that ran three times in a row without changing anything goes on the problems list | `/flow problems` |
 | (perf) | `ns.perf.Unfelt()` | why a run now is none you'd feel: `"a self-test"`, `"loading"`, `"leaving"`; nil: you'd feel it (26.53.127). A row and each part of it keeps `max` for what you'd feel and `hid`, `hidWhy` for the rest (`P.Ran`); `P.Longest(st)` is the longer. (26.53.131) `P.WorstPart(st)`: the part that took most of the longest run you'd feel, its pieces together (`st.most`). Only `max` makes a hitch. (26.53.143) `P.CleanWords(st.hitch, ...)`: whether memory began to fall within `P.CLEAN_SECS` of it, the sign that Lua's clean-up ran in the middle of it | `/flow problems` (with how many), `/flow perf` "longer, but not while you played" |
 | `weaponMaster` | NPC name | `{ skills = { [itemSubclassID] = true } }` | Weapon master steps when an upgrade needs a weapon skill (`Modules/Gear/WeaponSkills.lua`) |
-| `routeObjective` | e.g. `xp`, `distance` | `{ label, tip, color, weigh = fn(goal, ctx) -> multiplier, keep = fn(goal, ctx) -> bool }` | What the route optimises (`Modules/Nav/XpValue.lua`); `/flow nav sort <key>` |
+| `routeObjective` | e.g. `auto`, `distance` | `{ label, tip, color, weigh = fn(goal, ctx) -> multiplier, keep = fn(goal, ctx) -> bool, led }` | What the route optimises (`Modules/Nav/XpValue.lua`); `/flow nav sort <key>`. `led = true` (26.53.228): only a route mode with that `objective` uses it, never a saved order |
 | `selfCheck` | "area.rule" | `{ title = "what must hold", check = fn() -> { "what is wrong", ... } }` | A rule that must hold for the character as it stands (cheap, no side effects). `/flow report` (`Modules/Report.lua`) runs them all and lists them in a report the player can copy out; nothing is sent |
 | `test` | "area: what it checks" | `fn(t)` with `t:ok`, `t:eq`, `t:near` | `/flow test`, diagnostics snapshot |
 | `charData` | a path in `ns.db`: `"trainer"` or `"quests.notOffered"` | `{ adopt = fn(old, ctx) -> value, later = bool }`; register with `ns:PerCharacter(path, def)` | Per-character saved data (`Core.lua`): kept in `FlowCharDB`, at its usual place in `ns.db` while you play. `adopt` sorts data saved before the split (shared by all characters); `later` runs it at login as `adopt(old, ctx, current)`, `false` = try next login. (26.53.155) A section and a field inside it may both be declared, in either order: the field is stored apart, and one found only inside its stored section stays. The test "core: everything Flow declares per character survives two reloads" looks at every path. One declaration is still enough: a field of a declared section needs none |
@@ -534,9 +534,9 @@ Advisor <--- trainer data, class spells, bags, skills, talents, profiler insight
 
 ### What the route's name promises
 
-The name on the route (Shortest, Most XP, Custom route) tells the player who decided its order. It must always be true.
+The name on the route (Auto, Shortest, Custom route) tells the player who decided its order. It must always be true.
 
-- **Shortest and Most XP are Flow's own answers.** The same steps, place and settings give the same route, and the step you're
+- **Auto and Shortest are Flow's own answers.** The same steps, place and settings give the same route, and the step you're
   already on your way to stays first. *Why:* a name that isn't true makes the player doubt the whole route, and nobody can check
   or fix an order that a forgotten click has bent.
 - **No click reorders one while it keeps that name.** Ticking zones and kinds or hiding a step changes what there is to plan,
@@ -794,7 +794,7 @@ a quest not read, or `ZR.Sig()` changed (gear, sets, ticks, professions, Flow's 
 quest log's reward calls with the quest's number); the quest data add-on's `questRewards` only for quests it gave no answer for. All of that is in `ZR.E`, which
 the tests stand in for. What was read is `ns.db.zoneRewards`, per character; `W.Recount` puts it on the zones again with `ZR.Fill` and `ZR.Put` and asks nothing.
 `z.upgrades`, the number `W.Suggest` decides a near tie by (`W.NEAR`), is there only once every zone's are known (`ZR.Settled`), so a suggestion doesn't
-change as rewards arrive. Focus (`FM`) and PlanFind don't read it.
+change as rewards arrive. Auto (`FM`) and PlanFind don't read it.
 
 `Modules/Nav/ZonesLeft.lua` (`ns.zonesLeft`, 26.52.81) asks the same of every quest not done in the zones you ticked, at any level, after
 `W.Recount` and as often: `L.Kind` (low, high, after with the quest to do first, take, found; need, hidden and dungeon said but not counted;
@@ -864,7 +864,7 @@ too; a flight's own step is left out. An urgent step (`goal.urgentYards`) goes b
 (`PM.Note`), until the window closes. `PM.Ahead` shows the new order for the moment the plan takes.
 
 `Modules/Nav/FlowPlan.lua` (`ns.flowPlan`, 26.53.132) is the left side: ticks that are the route's own, never a second set. `FP.SetKind`, `FP.SetZone`, `FP.SetRun`, `FP.ToggleFocus` and, with a custom
-route on, `FP.RemoveLine` and `FP.ClearLines` call what the Flow menu calls (`N:SetKind`, `N.SetZoneOn`, `D:Prepare`, Focus.lua) and note how to undo it. `FP.Leads` says what decides the route in place of some of them.
+route on, `FP.RemoveLine` and `FP.ClearLines` call what the Flow menu calls (`N:SetKind`, `N.SetZoneOn`, `D:Prepare`, `Focus.lua`) and note how to undo it. `FP.Leads` says what decides the route in place of some of them.
 One thing is kept here: the quests added by name (`ns.db.plan.quests`, per character), until they're handed in (`FP.Tidy`, after a login, takes out one handed in unseen). `FP.Wants(id)` has them picked up (QuestData.lua, Goals.lua); their steps count as picked (`N.PickedIn`), and `FP.Keep`, in
 `N:Collect`, keeps them on a custom route's or a mode's route, but not under a mode that's `whole`. `FP.CarryOver` reads a plan saved before 26.53.132, once: one that ran becomes ticks and an `own` order, any other is kept in
 `ns.db.plan.old` and offered (`FP.Offer`, `FP.TakeOffer`). `FP.KeptCost` is Flow's travel cost, each pair of places asked once.
@@ -879,15 +879,15 @@ One thing is kept here: the quests added by name (`ns.db.plan.quests`, per chara
 (A mode with `custom = true`, as `only` is since 26.53.214, is the player's custom route: `F.Active()`, `F.State()` and `X:Mode()` answer as for
 any, `RM.Lead()` and `RM.Said()` say nothing for it, so there is one bar and one name. It is a mode only for what it lets through: `filter`, `keys`, `last`.)
 
-`Modules/Nav/RouteMode.lua` (`ns.routeMode`, 26.52.51), registry kind `routeMode`: "Only this quest" and Focus (below). (Flow Plan was one until 26.53.132.) A mode never writes your zones
+`Modules/Nav/RouteMode.lua` (`ns.routeMode`, 26.52.51), registry kind `routeMode`: "Only this quest" and Auto (below). (Flow Plan was one until 26.53.132.) A mode never writes your zones
 (`nav.zonesOn`), dungeon runs (`nav.dungeonRun`), custom route (`nav.focus`) or order: readers ask `N.ZonesSel()`, `D.RunRec()`,
 `F.Active()` and `X:Mode()`, which give the mode's answer while one is on (`RM.On()`), and yours otherwise. (A step put first by a click goes first within the mode, which goes on: `F.State()` is `"first"` then too, 26.52.101.) So there is nothing to put
 back, whatever ends it. **Read those four, never the saved fields.** A list with a tick a
-zone asks `N.ZonesTicked()` / `N.ZoneTicked(zone)` and ticks by `N.SetZoneOn`: a mode with zones of its own (`picks`, `setZone`, `setZones`, `zoneMenu`; 26.53.216) answers
-there, and `nav.zonesOn` isn't written meanwhile. `N.ZonesSel()` stays what the route goes by now. `N:Collect` cuts with the mode's `filter` where a custom route
+zone asks `N.ZonesTicked()` / `N.ZoneTicked(zone)` and ticks by `N.SetZoneOn`: a mode with zones of its own (`picks`, `setZone`, `setZones`; 26.53.216) answers
+there, and `nav.zonesOn` isn't written meanwhile. They ask `RM.Zoned()` (26.53.228): from the click that turns it on, before its first zone is chosen (`choosing`). `N.ZonesSel()` stays what the route goes by now. `N:Collect` cuts with the mode's `filter` where a custom route
 would; an answer that fails is logged and yours is used. While self-tests run no mode is on, unless a test asks for it.
 Professions mode is older and goes in front of any of them but `only`, for which it waits. The last one you asked for leads: ticking
-Focus stops professions mode and puts the custom route aside; starting one of those puts Focus aside until it ends.
+Auto stops professions mode and puts the custom route aside; starting one of those puts Auto aside until it ends.
 **`RM.Lead()` (26.53.195) is the one answer to "what leads the route in place of your own order?"**, professions mode included: its key, its
 name in words, its colour, how it ends. Whatever names or chooses the order asks it (the Flow Router's row, the menu's Order, Flow Plan), and
 choosing an order goes through `RM.Choose(order)`, which ends what leads first; `X:SetMode` alone doesn't. A new mode gives `title` and `stop`
@@ -914,22 +914,38 @@ sea, else where you are. The usual route is never mixed in: not noticing that it
 quest just before (`Menu.ModifyMenu`, read only) and no quest was taken, handed in or moved on in that moment; a login, progress, an accept and Flow's own pin never pass. The menus' names
 (`GF.TAGS`) weren't checked on Forever: "--- only this quest" in the diagnostics says whether they opened. The same menu gets Flow's entry, and the game's quest text a tab (`gameButton` `onlyquest`; `action = true`: it opens no view).
 
-### Focus: Flow picks what's worth doing
+### Auto, Shortest, Custom route: one of three
 
-(26.52.85, [proposals/FOCUS-MODE.md](proposals/FOCUS-MODE.md).) Not `Modules/Nav/Focus.lua`: that older name is the custom route (`ns.focus`).
+(26.53.228) **`RM.Order()` is which one is lit**, nil while something that is none of them leads (professions mode); the Flow Router's three
+buttons (`SORTS`, MapOverlay.lua) and the Flow menu's Order (`Menu.OrderItems`) ask it, and both choose by `RM.Choose`. Auto is the route mode `focus` with
+`objective = "auto"`: choosing that order starts the mode (`start`), another ends it. `X:Mode()` says the mode's objective while it leads; the saved order
+(`nav.sorter`, the account's) is never "auto", so it's still yours when Auto ends. The colours are `ns.theme.modes`: auto, distance, custom.
 
+Most XP was an order of its own until then. `X.Carry` turns a saved "xp" into "distance" once, and `X.SayGone` says so in chat to the first character without Auto.
+Nobody's Auto is switched on for that: it would take their zones over. Shortest kept one part of it: quests `X.ABOVE` levels above you and more wait (`X.TooHigh`).
+
+**The zones menu** (`N.ZoneMenuItems`): `FM.TopItem` is always its first row, `FM.LineItem` under it says who picks and the zone of now, `FM.FreeItem` is the one
+click that clears your picks while Auto is on. With it on no zone is ticked but the ones you picked for it, and the rows that are about your own ticks are `gone`.
+
+### Auto: Flow picks what's worth doing
+
+(26.52.85, called Focus until 26.53.228: [proposals/AUTO-MODE.md](proposals/AUTO-MODE.md).) The files, `ns.focusMode`, the mode's key `focus` and the saved table keep the
+old name, so who had it on has it on. Every name a player reads is `FM.NAME` and `FM.ROW`. Not `Modules/Nav/Focus.lua`: that is the custom route (`ns.focus`).
+
+- An error in it gives the player's own route back (`fallBack` "auto"): three in twenty minutes and it's off until a `/reload`, `on` still saved. Its parts that the
+  route asks go through `safely()`, whose answer on an error changes nothing.
 - `Modules/Quests/Purpose.lua` (`ns.questPurpose`): `QP.Of(id, o)` (pure) is what a quest is needed for; `QP.For(id)` asks the game and keeps the
   answer, `QP.Say(id, level)` is the words. What follows what is read once a session, `QP.SLICE_MS` a frame (`QP.ready`). **The one place that says
-  whether a low quest is needed**: Focus, Flow Quest Log and WhyHere.lua ask it.
+  whether a low quest is needed**: Auto, Flow Quest Log and WhyHere.lua ask it.
 - `Modules/Nav/FocusPick.lua` (`ns.focusPick`) is the arithmetic, all pure: `FK.Pick` the zones, `FK.Judge` a quest step, `FK.Split` the rule about
   leaving (`FK.BREAKS` lists what may), `FK.Area` which zone you're in, `FK.Done` when a zone is done. `FK.Order` is the order of the zones the
   player ticked, `FK.Stays` keeps them where they are unless another zone is a clear gain (`FK.GAIN`).
-- The player's ticks under Focus (26.53.216) are `ns.db.focusMode.pin`, read only through `FM.Picks()`. `FM.SetPick`, `FM.SetPicks` and `FM.LetFlow` change
+- The player's ticks under Auto (26.53.216) are `ns.db.focusMode.pin`, read only through `FM.Picks()`. `FM.SetPick`, `FM.SetPicks` and `FM.LetFlow` change
   them; `FM.Settle` chooses once, after the last click with the menu closed. `FM.Watched` is what `FM.Tick` asks "done?" of: the zones worked, and the
   ticked ones that wait, by `N.ZoneWork` and `N.SpentZones` on the counts `FM.Filter` made (`FM.waits`).
 - `Modules/Nav/FocusMode.lua` (`ns.focusMode`, saved per character in `ns.db.focusMode`) is the route mode. `FM.Filter` cuts, on copies: a source's own
   step is never changed. `FM.Tick` (every 2 s) follows the area and asks whether a zone is done; `FM.Choose` weighs the zones under `N.Sliced`.
-  `FM.Lines` is the diagnostics' "focus" section.
+  `FM.Lines` is the diagnostics' "auto" section.
 - `N.ZonesFirstOn()` answers for the mode, `N.ZonesFirstSet()` is the player's own tick: menus and settings show and change that one.
 
 ### Aboard a boat or zeppelin
@@ -2098,7 +2114,7 @@ matters, `F.StateText()` for the words, `X:Base()` for the order that plans the 
 step, a quest line or a dungeon run (`PK.Lead`, `PK.Remove`, `PK.Undo`). `PK.Keep` holds their steps on the route whatever is unticked,
 `PK.Order` gives the planner their ranks (OPT `lead` and `picks`; `P.WithNeeds` gives what a pick waits for the same rank), and the rest
 is planned from where they leave you. `PK.Look` (each gathering) drops one that's done or gone; one that only waits stays. The last gone:
-"Back to Most XP." once. Undoing lets go of every hold the pick made (`PK.LetGo`), and the step that led before it is weighed first again
+"Back to Shortest." (or Auto) once. Undoing lets go of every hold the pick made (`PK.LetGo`), and the step that led before it is weighed first again
 if that was under `PK.BACK_SECS` ago (`N.keepBack`). Saved per character (`nav.picks`, `nav.selectedKey`); an older save's custom route stays one of lines.
 
 Every entry that adds to a custom route (a step's menus, the step card, Flow Improvements' links, a dungeon's menu, Flow Quest Line, `F.AddLineItem`) takes its words from `N.CustomAddLabel(ctrl, kind)` (the table `N.ADD_WORDS`: for a quest, a step, its line, a whole line, a dungeon, what it reads with Ctrl, with no custom route, and beside one; `N.AddKind(goal)`) and its click from `N.CustomAdd(only, add, why)`: a click keeps what's on the route and puts this at the top (`N.addFirst`; on a custom route of lines it joins them), Ctrl held is `OQ.Only` with `add(true)`. What `add` says in chat it says only without `only`. A step's `add` is `N.StepAdder(goal)`. Menu entries come from `N.CustomAddItem` (marked `customAdd`; `Menu.CtrlChanged` redraws them as Ctrl goes), buttons follow Ctrl through `N.OnCtrl`. The ^ is `N:PutFirst(key, ctrl)`, the same `N.CustomAdd`; its tooltip and the line under it follow Ctrl (`M.UpTipLines`, `M.PaintUp`). `F.OffItem(goal)` takes a step off, `F.MenuItems(goal)` is the rest of a line's entries.
@@ -2402,7 +2418,7 @@ did, else the saved one, else `LL.Before`'s order). `LL.Judge()` gives a functio
 words and "log" / "run", or nil; every exception is in it. A source of pickups that has judged a quest writes `goal.lean` (`{ words, code }`,
 or false); `LL.Hold` in `N:Collect`, after your zones, takes the waiting ones off as held steps (`blockedBy`, and `goal.leanHeld`, by which the
 crossings, `HearthWhere` and Flow Plan pass them over). What you were walking to when a rule began stays (`LL.Walking`, `lean.keep`). `LL.Own` and
-`LL.OwnRuns` name what chooses its quests itself (Flow Plan, Focus, professions mode, a party's route, a custom route). Auto accept has the
+`LL.OwnRuns` name what chooses its quests itself (Flow Plan, Auto, professions mode, a party's route, a custom route). Auto accept has the
 verdict "lean" (`LL.Offer`), the quest window `LL.PageLine`, the Flow Router `LL.RouterLine`, a waiting run `LL.After` / `LL.RunTip`, the
 diagnostics' "quest log" `LL.Lines`. A self-test has room and no next run (`LL.stand`, a `testAside`).
 `Modules/Nav/LogRoom.lua` (`ns.logRoom`, 26.53.46): the log's room along the route. `LR.Gather` in `N:Collect` (after Overlap; `LR.Fit`, pure) sets the
@@ -2788,7 +2804,7 @@ both windows as the player left them after.
 - **A test starts with your buttons not up** (26.53.193, `Modules/Rotation/ButtonPreview.lua`): `PV.active` is false (true in Flow Edit Mode) and `PV.upFor`, the seconds since you let go of a modifier, nil; both are yours again after it, so the buttons fade on from there.
 - **A test has no choices of yours for the buttons** (26.53.218, `Modules/Rotation/Situations.lua`): `ns.db.buttonPins` and `ns.db.buttonSit` (with its `off`, the situations you set to "Use Flow's choices") are
   empty tables in a test (`testAside`), and the plan is made again on either side (`BP.Invalidate`).
-- **A test that runs another (`ns.tests.RunOne`) is still a test after it** (26.53.215): `ns.tests.running` goes back to what it was, or the rest of it ran with the player's own Focus leading. `ns.db.focusMode` is an empty table in a test (`testAside`).
+- **A test that runs another (`ns.tests.RunOne`) is still a test after it** (26.53.215): `ns.tests.running` goes back to what it was, or the rest of it ran with the player's own Auto leading. `ns.db.focusMode` is an empty table in a test (`testAside`).
 - **A test sees none of your settings for friends' nameplates** (26.53.192, `Modules/FriendPlates.lua`): a `testAside` sets `F.stand` to `{}`, a game that says nothing; a test puts in what the game has (`{ nameplateShowFriendlyNpcs = "0", ... }`).
 - **A test starts outside, wherever you are** (26.53.27, `Modules/Inside.lua`, `ns.inside`): the one place that asks the game whether you're in a dungeon. `I.Where()` gives inside or not and the kind (`party`, `raid`, `pvp`, ..., `none`),
   `I.Info()` its name, difficulty and number. Each caller keeps its own meaning (a dungeon only, a raid too, anything inside). `I.stand` is a test's own place (`{ kind, name, difficulty, id, map }`), put aside by a `testAside`; light mode's one-second

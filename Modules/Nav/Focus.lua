@@ -34,7 +34,7 @@
 -- Removing: right-click a step: "Take it off my custom route", or "Remove this quest and what follows it" (the line
 -- now ends before that quest).
 -- Clearing: the bar under the Flow Tracker ("Custom route: ... x back"), the entry at the top of the Flow menu, or
--- choosing Shortest or Most XP.
+-- choosing Auto or Shortest.
 -------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -464,7 +464,7 @@ end
 --   "lines"  only the lines you picked are on it (this file; F.Active): your usual kinds of quests, zones and
 --            dungeon runs are cut
 --   "first"  you put something at the top, and the rest is there after it (Picks.lua): kinds, zones and errands as ever
---   nil      it's exactly what the order gives (Most XP, Shortest), or the mode that leads (Flow Plan, Focus,
+--   nil      it's exactly what the order gives (Shortest), or the mode that leads (Auto,
 --            professions mode)
 -- In a mode the lines wait, and what you put first goes before the mode's own steps.
 function F.State()
@@ -494,7 +494,7 @@ function F.SetAside()
     return F.all, table.concat(titles, " + ")
 end
 -- Are the custom route's own ticks in force? (kindsPaused: the self-tests of the usual ticks.) (26.52.51: a route
--- mode's too: which quests are on the route isn't up to the usual ticks there either. 26.52.85: but in Focus it is.)
+-- mode's too: which quests are on the route isn't up to the usual ticks there either. 26.52.85: but in Auto it is.)
 function F.KindsOn()
     if F.kindsPaused or not (ns.db and ns.db.nav) then return false end
     return F.Active() or (ns.routeMode.On() ~= nil and not ns.routeMode.Ask("yourTicks"))
@@ -947,7 +947,7 @@ function F.Filter(list, quiet)   -- (quiet: no chat line, for the self-tests)
         if F.Custom() and not quiet then C_Timer.After(0, finished) end   -- (its last line was taken out by hand)
         return list
     end
-    if not F.Custom() then          -- you chose Shortest or Most XP: the lines go
+    if not F.Custom() then          -- you chose Auto or Shortest: the lines go
         wipe(mine)
         F.Note("cleared: the order is no longer Custom")
         F.UpdateBar()

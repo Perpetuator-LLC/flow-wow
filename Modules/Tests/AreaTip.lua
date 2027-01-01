@@ -190,7 +190,7 @@ ns:Register("test", "area colours: near steps never share one", function(t)
         for i = 1, #T.areas do
             for j = i + 1, #T.areas do t:ok(AC.Distance(T.areas[i], T.areas[j]) >= AC.APART, name .. ": " .. T.areas[i].hex .. " and " .. T.areas[j].hex) end
         end
-        for _, mode in ipairs({ "xp", "distance", "custom" }) do
+        for _, mode in ipairs({ "auto", "distance", "custom" }) do
             t:ok(#AC.Usable(T.areas, { T:ModeColor(mode), T.arrowHere }) >= 3, name .. ", " .. mode .. ": at least three left beside the route's")
         end
     end

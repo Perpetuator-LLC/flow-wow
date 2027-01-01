@@ -9,7 +9,7 @@
 -- So there's one thing, and it is your custom route: what you picked are its lines (Focus.lua, nav.focus), so every part of
 -- Flow that asks what leads gets that answer. What this file adds is what waits behind it: your route as it was (an
 -- earlier custom route, what you had put first, a skip, your waypoint, the party's route, a dungeon you hadn't ticked) is
--- put aside whole, and back the moment it ends. Your zones, ticks, Focus and professions mode are never written by it.
+-- put aside whole, and back the moment it ends. Your zones, ticks, Auto and professions mode are never written by it.
 --   * "Only this quest": that quest's steps, the quests that must be done before it (not those that follow: "its quest
 --     line" is for them), what those steps wait for, and the zeppelin or boat there. No errands, no other quests.
 --     "Only its quest line", "Only this dungeon" and "Only go here" (a step with no quest) are the same of something else.
@@ -17,7 +17,7 @@
 --     don't take it off (ns.flowPlan.Wants, the "keys" of the mode).
 --   * With nothing of it to do, it says what it waits for; your usual route never comes in its place by itself.
 --   * It ends when it's done or dropped, when you press "x back" on the bar under the Flow Tracker, or when you ask for
---     another whole route (an order, Focus, professions mode).
+--     another whole route (an order, Auto, professions mode).
 --   * Another quest added while it's on joins it: a custom route of both, with the errands ticked for one. Still "x back".
 --
 -- Inside, it's a route mode (RouteMode.lua, `custom`: it is your custom route, not something in its place).

@@ -39,7 +39,7 @@ local topics = {
         "/flow prof plan - how Flow plans to raise your professions (what to make, materials, where from)",
         "/flow test [name | all] - run Flow's self-tests: what this version has left, those with a name, or all again (a developer install also runs some at each /reload)",
         "/flow copy - what Flow said in chat lately, in a box you can copy from (web addresses too)",
-        "/flow nav xp on|off - most XP first, or the shortest path (default); hover a quest step for its XP",
+        "/flow nav distance - the shortest path; /flow auto on - Auto, and Flow chooses the zones and quests; hover a quest step for its XP",
         "/flow nav steps 1|3|5|10|all - how many of your next steps the map and Flow Tracker show (also in the arrow menu)",
         "Map: the square button above the game's quest log button opens and closes Flow's route list (one or the other, or neither)",
         "/flow nav frame full or ring - the minimap frame's look (with \"Minimap frame\" on)",

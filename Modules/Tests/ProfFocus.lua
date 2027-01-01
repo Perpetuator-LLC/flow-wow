@@ -221,9 +221,9 @@ end)
 
 ns:Register("test", "professions mode: a pick, turning it on and off are your own choices", function(t)
     local LP = ns.loginPromise
-    t:ok(LP.ChoiceWords({ order = "xp", custom = "" }, { order = "xp", custom = "", profs = "Fishing" }):find("turned professions mode on", 1, true), "turned on")
-    t:ok(LP.ChoiceWords({ order = "xp", custom = "", profs = "Fishing" }, { order = "xp", custom = "" }):find("stopped", 1, true), "stopped")
-    t:ok(LP.ChoiceKey({ order = "xp", custom = "" }) ~= LP.ChoiceKey({ order = "xp", custom = "", profs = "Fishing" }), "a trip's choice tells them apart")
+    t:ok(LP.ChoiceWords({ order = "distance", custom = "" }, { order = "distance", custom = "", profs = "Fishing" }):find("turned professions mode on", 1, true), "turned on")
+    t:ok(LP.ChoiceWords({ order = "distance", custom = "", profs = "Fishing" }, { order = "distance", custom = "" }):find("stopped", 1, true), "stopped")
+    t:ok(LP.ChoiceKey({ order = "distance", custom = "" }) ~= LP.ChoiceKey({ order = "distance", custom = "", profs = "Fishing" }), "a trip's choice tells them apart")
     mode(function(PF)
         local N = ns.nav
         t:ok(not PF.TakePick(N, "skill:Fishing"), "off: a pick is a custom route, as ever")

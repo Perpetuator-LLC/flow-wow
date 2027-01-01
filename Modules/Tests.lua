@@ -769,14 +769,16 @@ ns:Register("test", "xp: weights favour your level, add tooltip lines", function
         { key = "pickup:999002", level = me + 3, weight = 1, details = {} },
     }
     -- (With low-level quests ticked the route always sorts by distance: test with the default ticks.)
-    with(ns.db.nav, "kinds", {}, function()   -- (the default ticks: no low-level quests)
-        with(ns.db.nav, "sorter", "xp", function() ns.xpValue:Apply(goals) end)
-    end)
+    local auto = ns:Get("routeObjective", "auto")
+    with(ns.xpValue, "Objective", function() return "auto", auto end, function() ns.xpValue:Apply(goals) end)
     t:ok(goals[2].weight > goals[1].weight, "3 levels above weighs more than your level")
     t:ok(goals[1].details[1] and goals[1].details[1]:find("^XP: "), "XP line added")
-    local plain = { { key = "pickup:999003", level = me + 3, weight = 1, details = {} } }
-    with(ns.db.nav, "sorter", "distance", function() ns.xpValue:Apply(plain) end)
-    t:eq(plain[1].weight, 1, "shortest path leaves weights alone")
+    -- (26.53.228) Shortest: only that one part of it.
+    local plain = {}
+    for i, above in ipairs({ -5, 0, 2, 3, 5 }) do plain[i] = { key = "pickup:" .. (999002 + i), level = math.max(1, me + above), weight = 1, details = {} } end
+    with(ns.db.nav, "kinds", {}, function() with(ns.db.nav, "sorter", "distance", function() ns.xpValue:Apply(plain) end) end)
+    t:ok(plain[1].weight == 1 and plain[2].weight == 1 and plain[3].weight == 1, "shortest path leaves weights alone")
+    t:ok(plain[4].weight > 1 and plain[5].weight > plain[4].weight, "but quests 3 and more levels above you wait there too")
 end)
 
 ns:Register("test", "quest spots: spread over every mob's spawns, your map first", function(t)
@@ -810,13 +812,15 @@ ns:Register("test", "quest spots: spread over every mob's spawns, your map first
 end)
 
 ns:Register("test", "route colour shows its state: purple, blue, orange custom", function(t)
-    local want = { xp = "A335EE", distance = "0070DD", custom = "FF8000", selected = "FF8000" }
+    local want = { distance = "0070DD", custom = "FF8000", selected = "FF8000" }
     local palette = ns.theme.palette
     ns.theme:UsePalette("standard")
     for mode, hex in pairs(want) do
         with(ns.db.nav, "sorter", mode, function() ns.theme:UpdateRoute() end)
         t:eq(ns.theme.route.hex, hex, mode .. (mode == "selected" and " (old save: Custom route)" or ""))
     end
+    with(ns.xpValue, "Mode", function() return "auto" end, function() ns.theme:UpdateRoute() end)
+    t:eq(ns.theme.route.hex, "A335EE", "Auto: purple")
     t:eq(ns.theme.waypoint.hex, "1EFF00", "your waypoint: green, not the Custom route orange")
     ns.theme:UsePalette(palette)
     ns.theme:UpdateRoute()
@@ -912,9 +916,9 @@ ns:Register("test", "planner: near first, far steps wait", function(t)
     local far = goal("1:done", 820, { kind = "turnin", weight = 0.8 })
     local a, b = goal("2:1", -70, { kind = "kill", weight = 1 }), goal("2:2", -80, { kind = "kill" })
     local list = { far, a, b }
-    -- On the Most XP route whatever yours is: near first leaves Shortest
+    -- As in Auto, whatever yours is: near first leaves Shortest
     -- alone (0.35.126), so on Shortest this test failed (0.35.132).
-    with(ns.xpValue, "Objective", function() return "xp" end, function()
+    with(ns.xpValue, "Objective", function() return "auto" end, function()
     with(ns.db, "nearFirst", true, function()
         local plan = ns.planner:Plan(p, list, { areaFirst = false })   -- (whatever your own "finish this area first" is)
         t:ok(plan and plan[1].goal.key:find("^2:") ~= nil, "the near ones first")
@@ -1901,20 +1905,7 @@ ns:Register("test", "turn-ins: quests you've done have a place to hand them in",
     t:ok(turnins == 0 or placed > 0, string.format("turn-ins on the map: %d of %d", placed, turnins))
 end)
 
-ns:Register("test", "menus: Most XP, Shortest and Custom route", function(t)
-    local seen = {}
-    for _, it in ipairs(ns.menu:RouteItems()) do
-        for _, label in ipairs({ "Most XP first", "Shortest path", "Custom route", "From selected" }) do
-            if it.text and it.text:find(label, 1, true) then seen[label] = it end
-        end
-    end
-    -- (0.35.423: Custom route is only listed while you're on one; this still asked for it always.)
-    t:ok(seen["Most XP first"] and seen["Shortest path"], "both orders")
-    t:ok(not seen["From selected"], "no old From selected")
-    if not ns.xpValue:IsCustom() then t:eq(seen["Custom route"], nil, "Custom route isn't listed while you're not on one") end
-end)
-
-ns:Register("test", "router: Custom route button greyed out on Most XP or Shortest", function(t)
+ns:Register("test", "router: Custom route button greyed out on Shortest", function(t)
     local f = _G.FlowMapRoute
     local rb
     for _, b in ipairs(f and f.sorts or {}) do if b.mode == "custom" then rb = b end end
@@ -1922,7 +1913,7 @@ ns:Register("test", "router: Custom route button greyed out on Most XP or Shorte
     local db = ns.db.nav
     local saved = { sorter = db.sorter, shown = f:IsShown() }
     local ok, err = pcall(function()
-        for _, mode in ipairs({ "xp", "distance", "custom" }) do
+        for _, mode in ipairs({ "distance", "custom" }) do
             db.sorter = mode
             ns.mapOverlay._updateList()
             if f:IsShown() then
@@ -2149,7 +2140,9 @@ ns:Register("test", "route: low-level quests ticked keeps grey quests and ignore
     with(ns.focus, "kindsPaused", true, function()
     with(N, "Collect", function() end, function()
         db.kinds = { lowQuests = true }
-        t:ok(not ns.xpValue:On(), "XP doesn't reorder a route with low-level quests on it")
+        with(ns.xpValue, "Mode", function() return "auto" end, function()
+            t:eq((ns.xpValue:Objective()), "distance", "XP doesn't reorder a route with low-level quests on it")
+        end)
         N:SetMode("complete")
         t:ok(N:Includes("lowQuests") and N:Includes("newQuests"), "complete: low-level quests too")
         t:eq(N:Mode(), "complete", "told from the ticks")
@@ -3127,7 +3120,7 @@ end)
 
 ns:Register("test", "route: what it optimises is pluggable", function(t)
     local X = ns.xpValue
-    t:ok(ns:Get("routeObjective", "xp") and ns:Get("routeObjective", "distance"), "built-in objectives registered")
+    t:ok(ns:Get("routeObjective", "auto") and ns:Get("routeObjective", "distance"), "built-in objectives registered")
     local saved = { s = ns.db.nav.sorter, b = ns.db.nav.baseSorter }
     -- A test objective: only steps whose key starts with "keep:", each half weight.
     if not ns:Get("routeObjective", "test-only") then
@@ -3143,6 +3136,8 @@ ns:Register("test", "route: what it optimises is pluggable", function(t)
         t:eq(out[1] and out[1].weight, 0.5, "weigh scales the weight")
         ns.db.nav.sorter, ns.db.nav.baseSorter = "nonsense", nil
         t:eq((X:Objective()), "distance", "unknown objective falls back to the default, the shortest path")
+        ns.db.nav.sorter, ns.db.nav.baseSorter = "auto", "auto"
+        t:eq((X:Objective()), "distance", "Auto's is never yours by itself: only while Auto leads")
     end)
     ns.db.nav.sorter, ns.db.nav.baseSorter = saved.s, saved.b
     with(ns.db.nav, "kinds", { lowQuests = true }, function()
@@ -4327,7 +4322,7 @@ ns:Register("test", "pickups: a brand-new character gets quests to accept where 
 end)
 
 ns:Register("test", "xp: 3+ levels above waits, even at level 1", function(t)
-    local xp = ns:Get("routeObjective", "xp")
+    local xp = ns:Get("routeObjective", "auto")
     local ctx = { ref = ns.xpValue.Estimate(1), level = 1 }
     local mine = xp.weigh({ xp = ns.xpValue.Estimate(1), levelsAbove = 0 }, ctx)
     local high = xp.weigh({ xp = ns.xpValue.Estimate(4), levelsAbove = 3 }, ctx)
@@ -6595,8 +6590,8 @@ ns:Register("test", "arrow: the same purple as the (o) on the NPC you're heading
     local N = ns.nav
     t:eq(N.ArrowSliceShade(4), 1, "the arrow's top is the route colour itself")
     t:ok(N.ArrowSliceShade(0) >= 0.5 and N.ArrowSliceShade(0) < 1, "its sides a little darker, still the same purple")
-    local purple = ns.theme:ModeColor("xp")
-    t:eq(purple.hex, ns.theme:ColorBlind() and "CC79A7" or "A335EE", "Most XP first: epic purple, for the arrow and the (o)")
+    local purple = ns.theme:ModeColor("auto")
+    t:eq(purple.hex, ns.theme:ColorBlind() and "CC79A7" or "A335EE", "Auto: epic purple, for the arrow and the (o)")
 end)
 
 ns:Register("test", "places: Flow learns who does what as you play, and never forgets it", function(t)
@@ -7842,10 +7837,10 @@ end)
 
 ns:Register("test", "route: near first leaves Shortest alone; a refresh mid-gather goes again", function(t)
     local F, N = ns.nearFirst, ns.nav
-    t:ok(F.Applies("xp"), "Most XP: near first")
+    t:ok(F.Applies("auto"), "Auto: near first")
     t:ok(not F.Applies("distance"), "Shortest (and completionist): left the shortest")
     with(ns.db, "nearFirst", false, function()
-        t:ok(not F.Applies("xp"), "/flow nearfirst off: off")
+        t:ok(not F.Applies("auto"), "/flow nearfirst off: off")
     end)
     t:ok(type(N.MarkAgain) == "function", "a direct re-plan during gathering asks for one more")
 end)
@@ -9141,8 +9136,6 @@ ns:Register("test", "route: the shortest path is the default order", function(t)
     db.sorter, db.baseSorter = nil, nil
     t:eq(X:Mode(), "distance", "a character that never chose: Shortest")
     t:eq(X:Base(), "distance", "and a Custom route goes back to Shortest")
-    db.sorter = "xp"
-    t:eq(X:Mode(), "xp", "Most XP, once chosen, is kept")
     db.sorter, db.baseSorter = saved.s, saved.b
 end)
 
@@ -10260,7 +10253,7 @@ ns:Register("test", "menu: sections after the first fold into one row each", fun
         { text = "Open it" }, { text = "Skip this step" },
         { sep = true },
         { title = true, text = "Order" },
-        { text = "Most XP", radio = true, checked = false },
+        { text = "Auto", radio = true, checked = false },
         { text = "Shortest path", radio = true, checked = true },
         { sep = true },
         { title = true, text = "Route includes" },
@@ -10641,33 +10634,33 @@ ns:Register("test", "waypoint: Ctrl over the map says \"Waypoint\" the first two
     end)
 end)
 
-ns:Register("test", "route menu: Go to the nearest..., and Shortest path above Most XP first", function(t)
+ns:Register("test", "route menu: Go to the nearest..., and the three orders: Auto, Shortest path, Custom route", function(t)
     local ok, items = pcall(ns.menu.RouteItems, ns.menu)
     t:ok(ok and type(items) == "table", "the route menu builds")
     if not (ok and type(items) == "table") then return end
-    local nearest, old, shortest, xp
+    local nearest, old, auto, shortest, custom
     for i, it in ipairs(items) do
         local text = it.text or ""
         if it.title and text == "Nearest..." then nearest = i end
         if it.title and text:find("your waypoint", 1, true) then old = i end
+        if it.focusMode then auto = auto or i end
         if text:find("Shortest path", 1, true) then shortest = shortest or i end
-        if text:find("Most XP first", 1, true) then xp = xp or i end
+        if it.radio and text:find("Custom route", 1, true) then custom = custom or i end
+        t:ok(not text:find("Most XP", 1, true), "no Most XP any more")
     end
     t:ok(nearest ~= nil, "its section is called \"Nearest...\"")
     t:eq(old, nil, "with no \"(your waypoint)\" after it")
-    t:ok(shortest and xp and shortest < xp, "Shortest path (the default) comes above Most XP first")
+    t:ok(auto and shortest and custom and auto < shortest and shortest < custom, "the three, in that order")
+    t:ok(items[custom].disabled and not items[custom].checked and tostring(items[custom].tip):find("Right-click", 1, true), "none of your own: greyed, and its tooltip says how one starts")
     -- Folded, the section's row reads the same.
     local row
     for _, it in ipairs(ns.menu.Fold(items)) do
         if it.section and it.text == "Nearest..." then row = it end
     end
     t:ok(row and #row.sub >= 5, "folded: one row, the places inside")
-    -- The Flow Router's row of route states: the default first too.
+    -- The Flow Router's row of them: the same order.
     local f = _G.FlowMapRoute and _G.FlowMapRoute.sorts
-    if f and f[1] and f[2] then
-        t:eq(f[1].mode, "distance", "Flow Router: Shortest first")
-        t:eq(f[2].mode, "xp", "then Most XP")
-    end
+    if f and f[3] then t:eq(f[1].mode .. " " .. f[2].mode .. " " .. f[3].mode, "auto distance custom", "Flow Router: the same three") end
 end)
 
 -------------------------------------------------------------------------------
@@ -16062,7 +16055,7 @@ ns:Register("test", "click: quest steps are counted by zone, and a zone can be l
         ns.db.nav.zonesOn = { [1] = true, [2] = true }
         local items = N.ZoneMenuItems()
         local ticks = 0
-        for _, it in ipairs(items) do if it.checked ~= nil then ticks = ticks + 1 end end
+        for _, it in ipairs(items) do if it.checked ~= nil and not it.autoRow then ticks = ticks + 1 end end
         t:eq(ticks, 2, "the Flow menu has a tick a zone")
         local tick
         for _, it in ipairs(items) do if it.text and it.text:find("^Stonetalon") then tick = it end end   -- (the line under them has no words)
@@ -19537,7 +19530,7 @@ ns:Register("test", "click: a custom route's lines are added, cut and cleared fr
     t:eq(#ns.db.nav.focus, 0, "none left")
     local okD, lines = pcall(F.DumpLines)
     t:ok(okD and #lines >= 1, "/flow focus lists them" .. (okD and "" or (": " .. tostring(lines))))
-    -- Shortest or Most XP chosen: the lines go by themselves.
+    -- Auto or Shortest chosen: the lines go by themselves.
     ns.db.nav.focus = { { key = "test:focus-step", title = "A Test Step" } }
     ns.db.nav.sorter = "distance"
     t:eq(#F.Filter({ { key = "bank" } }), 1, "off Custom, the route isn't cut down")
@@ -19583,7 +19576,7 @@ ns:Register("test", "click: a Flow menu's row stays lit while its section is pop
         { title = true, text = "This step" }, { text = "Open it", func = function() end },
         { sep = true },
         { title = true, text = "Order" }, { text = "Shortest path", radio = true, checked = true, stay = true, func = function() end },
-        { text = "Most XP first", radio = true, stay = true, func = function() end },
+        { text = "Auto", radio = true, stay = true, func = function() end },
         { sep = true },
         { title = true, text = "Steps" }, { text = "Three", stay = true, func = function() end },
     }

@@ -9,10 +9,10 @@ end
 
 -- Route colours (map lines, pins, the nav arrow, the minimap dot). The route
 -- and the arrow share one colour, and it tells you the route's state:
---   Most XP first       epic purple   optimised
+--   Auto                epic purple   Flow chooses the zones and the quests (FocusMode.lua)
 --   Shortest path       rare blue     optimised
 --   Custom route        legendary orange: you picked the next step (a ^);
---                       stays until you choose Most XP or Shortest again
+--                       stays until you choose Auto or Shortest again
 -- Your own waypoint is green (uncommon green), its own colour so it never
 -- reads as a Custom route: the arrow and a line on the map to it. Hovering a
 -- ^ previews that route in orange. The step under your mouse is red.
@@ -20,7 +20,7 @@ end
 -- apart for the common kinds of colour blindness.
 local PALETTES = {
     standard = {
-        modes    = { xp = rgb("A335EE"), distance = rgb("0070DD"), custom = rgb("FF8000"), selected = rgb("FF8000") },
+        modes    = { auto = rgb("A335EE"), distance = rgb("0070DD"), custom = rgb("FF8000"), selected = rgb("FF8000") },
         proposed = rgb("FF8000"),  -- legendary orange: the route you'd follow if you pick the hovered step
         waypoint = rgb("1EFF00"),  -- uncommon green: your own waypoint (arrow, map line, Router line)
         changed  = rgb("9A9A9A"),  -- grey: your route while previewing another
@@ -38,7 +38,7 @@ local PALETTES = {
         areas = { rgb("00D2BE"), rgb("FFE14D"), rgb("FF6EC7"), rgb("F2F2F2"), rgb("A8743A") },
     },
     colorblind = {
-        modes    = { xp = rgb("CC79A7"), distance = rgb("0072B2"), custom = rgb("E69F00"), selected = rgb("E69F00") },
+        modes    = { auto = rgb("CC79A7"), distance = rgb("0072B2"), custom = rgb("E69F00"), selected = rgb("E69F00") },
         proposed = rgb("E69F00"),
         waypoint = rgb("009E73"),  -- bluish green
         changed  = rgb("9A9A9A"),
@@ -274,11 +274,11 @@ local function set(self, k, c)
     end
 end
 
--- Colour of a route state ("xp", "distance", "custom") in the current palette:
+-- Colour of a route state ("auto", "distance", "custom") in the current palette:
 -- menus and the map list colour their labels with it.
 function ns.theme:ModeColor(mode)
     local p = PALETTES[self.palette or "standard"]
-    return p.modes[mode] or p.modes.xp
+    return p.modes[mode] or p.modes.distance
 end
 function ns.theme:ModeText(mode, text) return "|cff" .. self:ModeColor(mode).hex .. text .. "|r" end
 
@@ -308,7 +308,7 @@ function ns.theme:UpdateRoute()
     local mode = ns.db and ns.db.nav and ns.xpValue and ns.xpValue:Mode() or "distance"   -- (26.52.101: Custom route as soon as you changed it)
     local obj = ns.Get and ns:Get("routeObjective", mode)
     local PF = ns.profFocus   -- (professions mode: the professions' violet)
-    set(self, "route", (PF and PF.On() and self.profPointer) or p.modes[mode] or (obj and obj.color) or p.modes.xp)
+    set(self, "route", (PF and PF.On() and self.profPointer) or p.modes[mode] or (obj and obj.color) or p.modes.distance)
     self.current = self.route  -- older name
 end
 

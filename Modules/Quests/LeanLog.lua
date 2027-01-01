@@ -20,8 +20,8 @@
 --   3. What could be dropped (QuestReview.lua) is suggested from the same number of free slots, and a quest a party member
 --      shares is left to you from it (QuestShare.lua). Never one the next run needs.
 --
--- Focus, professions mode, a party's route and a custom route choose their quests themselves: rule 1 leaves
--- them alone, and rule 2 all but Focus (it goes by your ticked dungeons).
+-- Auto, professions mode, a party's route and a custom route choose their quests themselves: rule 1 leaves
+-- them alone, and rule 2 all but Auto (it goes by your ticked dungeons).
 --
 -- A quest that waits is a held step with its reason, like any other (N.blockedGoals): the Flow Router, Flow Quest Log's
 -- Zones tab, "off the route" and the diagnostics say it from there.
@@ -293,7 +293,7 @@ function LL.Next()
     end
     return s.next
 end
--- What chooses the dungeons in place of rule 2, in words, or nil. (Focus goes by the ones you ticked.)
+-- What chooses the dungeons in place of rule 2, in words, or nil. (Auto goes by the ones you ticked.)
 function LL.OwnRuns()
     if ns.routeMode.Ask("runs") then return tostring(ns.routeMode.On().word) end
     if ns.focus.Active() then return "your custom route" end

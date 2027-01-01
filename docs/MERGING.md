@@ -141,7 +141,7 @@ time. Each line: what to look for, and why it bites on WoW: Forever.
 
 | Look for | Why |
 |---|---|
-| A change to something under [Decisions that are settled, and why](../CONTRIBUTING.md#decisions-that-are-settled-and-why) (first of all: a click that reorders Shortest or Most XP and leaves the name) | Each has a reason, and players count on them. With no idea issue agreed first, ask for that part to be split out, kindly and with the link; the rest is merged as usual. |
+| A change to something under [Decisions that are settled, and why](../CONTRIBUTING.md#decisions-that-are-settled-and-why) (first of all: a click that reorders Auto or Shortest and leaves the name) | Each has a reason, and players count on them. With no idea issue agreed first, ask for that part to be split out, kindly and with the link; the rest is merged as usual. |
 | A bare game function for items: `GetItemCount`, `GetItemInfo` | Gone or moved on Forever. `ns.api.Count`, `ns.api.ItemInfo` (0.35.169: a test called one and failed at every login). |
 | A distance or range question asked in a fight (`CheckInteractDistance`) | Forbidden in combat on anything but an enemy: a "blocked action" popup. Go through `ns.rotation.Near` (0.35.159, again in 0.35.169). |
 | Work on a tick (the 10-a-second display, every refresh of an open window) that reads buffs, bags or the whole plan | The slowdown. Once a second, out of a fight, or kept until its inputs change (0.35.169: buffs read ten times a second). |

@@ -8,7 +8,7 @@
 -- chain the only things ... Clicking on the chevron, I think it's the same exact action."
 --
 -- One action, one rule (Nav.lua N.CustomAdd):
---   a click      what's on your route stays, and this goes to the top. From Most XP or Shortest every other step
+--   a click      what's on your route stays, and this goes to the top. From Auto or Shortest every other step
 --                comes after it. On a custom route of picked lines it joins them.
 --   Ctrl+click   it's all of your route, and what was waits until it's done: "Only this quest" (OnlyQuest.lua, 26.53.214).
 -- Either way the order says Custom route from then on, until nothing of yours is left in it.
@@ -389,7 +389,7 @@ function PK.Look()
 end
 
 -------------------------------------------------------------------------------
--- Put away while a route mode leads (Focus, "Only this quest"), and across a reload
+-- Put away while a route mode leads (Auto, "Only this quest"), and across a reload
 -------------------------------------------------------------------------------
 -- -> what to keep (false: nothing); PK.Back takes it.
 function PK.Away()

@@ -22,7 +22,7 @@ local function choices(order, lines, held, fn)
                   log = nav.focusLog, dirty = N.planDirty, idle = F.idle, stuck = F.stuck, empty = F.empty, before = PK.before, back = N.keepBack,
                   trip = N.trip, navTrip = nav.trip, held = RW.held, heldText = RW.heldText, arrived = nav.arrivedHold, sinceKey = RW.sinceKey,
                   since = RW.since, forced = RW.forced, pending = RS.pending, frozen = RS.frozen, owed = B.owed, goals = N._Goals() }
-    N.selection, nav.selectedKey, nav.sorter, nav.baseSorter, nav.focus = nil, nil, order, order ~= "custom" and order or "xp", lines or {}
+    N.selection, nav.selectedKey, nav.sorter, nav.baseSorter, nav.focus = nil, nil, order, order ~= "custom" and order or "distance", lines or {}
     PK.before, N.keepBack, N.trip, nav.trip, RS.pending, RS.frozen, B.owed = nil, nil, nil, nil, nil, nil, nil
     said = {}
     local ok, err = pcall(with, N, "CtrlHeld", function() if type(held) == "table" then return held.ctrl == true end return held == true end, function()
@@ -83,7 +83,7 @@ end
 
 ns:Register("test", "up arrow: a click puts the step first, everything else stays, and the route says Custom route", function(t)
     local N, F, X = ns.nav, ns.focus, ns.xpValue
-    for _, order in ipairs({ "xp", "distance" }) do
+    for _, order in ipairs({ "distance" }) do
         choices(order, nil, false, function()
             N._Goals(three())
             t:eq(F.State(), nil, order .. ": exactly what the order gives")
@@ -106,7 +106,7 @@ end)
 
 ns:Register("test", "up arrow: one after another: the last clicked first, the earlier ones next, in order", function(t)
     local N, F, PK = ns.nav, ns.focus, ns.picks
-    choices("xp", nil, false, function()
+    choices("distance", nil, false, function()
         local d = goal("test:up-d", 50, "D")
         N._Goals({ NATAKAS, OTHER, GIZELTON, d })
         clickUp(t, OTHER); clickUp(t, NATAKAS); clickUp(t, GIZELTON)
@@ -143,19 +143,19 @@ ns:Register("test", "up arrow: done, by the radio or by the bar: the same route 
         t:ok(RW.held == nil and RW.sinceKey == nil and RS.pending == nil and RS.frozen == nil and N.trip == nil, how .. ": nothing holds the first step")
         t:eq(route(N.keepBack and N.keepBack.key), "a c b", how .. ": the route as it was")
     end
-    choices("xp", nil, false, function()
+    choices("distance", nil, false, function()
         N._Goals(three())
         with(N, "Collect", function() end, function()
             clickUp(t, GIZELTON); mess()
-            X:SetMode("xp")
-            clean("the Most XP radio", "xp")
+            X:SetMode("distance")
+            clean("the Shortest radio", "distance")
             clickUp(t, GIZELTON); mess()
             X:SetMode("distance")
             clean("the Shortest radio", "distance")
-            X:SetMode("xp")
+            X:SetMode("distance")
             clickUp(t, OTHER); clickUp(t, GIZELTON); mess()
             F.ClearClick()
-            clean("the bar", "xp")
+            clean("the bar", "distance")
         end)
         -- Done: gone from the steps, two gatherings running, and not in the first seconds after a load.
         clickUp(t, GIZELTON)
@@ -168,11 +168,11 @@ ns:Register("test", "up arrow: done, by the radio or by the bar: the same route 
                 PK.Look()
                 t:ok(PK.Any(), "missing once: it may only be flickering")
                 PK.Look()
-                t:ok(not PK.Any() and F.State() == nil and X:Mode() == "xp", "missing twice: done, and it's Most XP again")
+                t:ok(not PK.Any() and F.State() == nil and X:Mode() == "distance", "missing twice: done, and it's Shortest again")
                 PK.Look()
             end)
         end)
-        t:ok(#said == 1 and said[1] == "Back to Most XP.", "said once: " .. table.concat(said, " | "))
+        t:ok(#said == 1 and said[1] == "Back to Shortest.", "said once: " .. table.concat(said, " | "))
         t:eq(route(), "a c", "the usual route")
         -- Two, one done: the other leads, and nothing is said.
         N._Goals(three())
@@ -189,7 +189,7 @@ ns:Register("test", "up arrow: a step across the sea: its crossing leads, then t
     local N, PK, F, C = ns.nav, ns.picks, ns.focus, ns.crossings
     local cross = { key = "cross:up", text = "Hearthstone to Undercity", toCont = 0, provider = "crossing", points = { { cont = 1, wx = 0, wy = 0 } } }
     local function keys() local out = {} for i, e in ipairs(PK.List()) do out[i] = e.key end return table.concat(out, " ") end
-    choices("xp", nil, false, function()
+    choices("distance", nil, false, function()
         with(N, "loadedAt", GetTime() - 60, function() with(N, "allSteps", {}, function() with(N, "blockedGoals", {}, function()
             with(N, "PlayerPos", function() return { cont = 1, wx = 0, wy = 0 } end, function() with(C, "last", { cross }, function()
                 N._Goals({ cross, NATAKAS, OTHER, GIZELTON })
@@ -207,7 +207,7 @@ ns:Register("test", "up arrow: a step across the sea: its crossing leads, then t
                 said = {}
                 N._Goals({ NATAKAS, OTHER })
                 PK.Look(); PK.Look()
-                t:ok(not PK.Any() and F.State() == nil and said[1] == "Back to Most XP.", "done: your order again, said: " .. tostring(said[1]))
+                t:ok(not PK.Any() and F.State() == nil and said[1] == "Back to Shortest.", "done: your order again, said: " .. tostring(said[1]))
             end) end)
         end) end) end)
     end)
@@ -215,7 +215,7 @@ end)
 
 ns:Register("test", "up arrow: the step that led before is kept as if you'd never clicked", function(t)
     local N, PK = ns.nav, ns.picks
-    choices("xp", nil, false, function()
+    choices("distance", nil, false, function()
         N._Goals(three())
         with(N, "plan", { { goal = OTHER } }, function() clickUp(t, GIZELTON) end)
         with(N, "plan", { { goal = GIZELTON } }, function() clickUp(t, NATAKAS) end)
@@ -231,7 +231,7 @@ end)
 
 ns:Register("test", "up arrow: Ctrl+click makes a custom route of only that step", function(t)
     local N, F = ns.nav, ns.focus
-    for _, order in ipairs({ "xp", "distance", "custom" }) do
+    for _, order in ipairs({ "distance", "custom" }) do
         choices(order, order == "custom" and { { key = "test:up-a", title = "Natakas" } } or nil, true, function()
             N._Goals(three())
             clickUp(t, GIZELTON)
@@ -242,7 +242,7 @@ ns:Register("test", "up arrow: Ctrl+click makes a custom route of only that step
     end
     -- After a plain click: that one goes too.
     local held = { ctrl = false }
-    choices("xp", nil, held, function()
+    choices("distance", nil, held, function()
         N._Goals(three())
         clickUp(t, NATAKAS)
         held.ctrl = true
@@ -286,7 +286,7 @@ end)
 
 ns:Register("test", "up arrow: what you put first stays on the route whatever is unticked or cut", function(t)
     local PK = ns.picks
-    choices("xp", nil, false, function()
+    choices("distance", nil, false, function()
         ns.nav._Goals(three())
         clickUp(t, GIZELTON)
         local keys = PK.Keys(three())
@@ -326,11 +326,11 @@ end)
 ns:Register("test", "up arrow: its tooltip and its picture follow Ctrl; a pick isn't a broken promise", function(t)
     local M, N, RW, P = ns.mapOverlay, ns.nav, ns.routeWatch, ns.planner
     local held = { ctrl = false }
-    choices("xp", nil, held, function()
-        t:eq(N.OrderWords(), "your route (Most XP)", "the route in words: Most XP")
+    choices("distance", nil, held, function()
+        t:eq(N.OrderWords(), "your route (Shortest)", "the route in words: Shortest")
         local lines = M.UpTipLines(N.OrderWords(), false, false)
         t:eq(lines[1], "Do this first", "Ctrl up: the words of every such entry")
-        t:ok(lines[2]:find("Click: it goes to the top", 1, true) and lines[2]:find("back on your route (Most XP)", 1, true), "a click: " .. lines[2])
+        t:ok(lines[2]:find("Click: it goes to the top", 1, true) and lines[2]:find("back on your route (Shortest)", 1, true), "a click: " .. lines[2])
         t:eq(lines[3], N.CTRL_ONLY, "and what Ctrl makes of it")
         t:eq(M.UpTipLines("x", true)[1], "Only this quest", "Ctrl held")
         t:eq(M.UpTipLines("x", true, nil, nil, "step")[1], "Only go here", "a step that isn't a quest's")
@@ -390,6 +390,6 @@ ns:Register("test", "up arrow: its tooltip and its picture follow Ctrl; a pick i
     ns.db.nav.promises, RW.promisesNow, RW.trip0, P.steady, P.keepWhy = saved[1], saved[2], saved[3], saved[4], saved[5]
     if not ok then error(err, 0) end
     local LP = ns.loginPromise
-    t:eq(LP.ChoiceWords({ order = "xp", custom = "" }, { order = "custom", custom = "", pick = "a" }), "you picked a step to go first", "over a logout: your pick, not another order")
+    t:eq(LP.ChoiceWords({ order = "distance", custom = "" }, { order = "custom", custom = "", pick = "a" }), "you picked a step to go first", "over a logout: your pick, not another order")
     t:ok(LP.ChoiceKey({ order = "custom", custom = "", pick = "a" }) ~= LP.ChoiceKey({ order = "custom", custom = "", pick = "b>a" }), "a second one is a new choice")
 end)

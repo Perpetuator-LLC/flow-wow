@@ -60,7 +60,7 @@ function OR.Reason(f)
     if f.profs then return r("professions", "professions mode is on, and quests wait", nil, yours) end
     if f.hidden then return r("hidden", "you skipped it", nil, { quiet = true, fix = f.key and { unhide = f.key } or nil }) end
     if f.forNow then return r("fornow", f.forNow, nil, yours) end   -- (ForNow.lua)
-    if f.mode then return r("mode", tostring(f.mode), nil, yours) end   -- (26.52.51: Focus)
+    if f.mode then return r("mode", tostring(f.mode), nil, yours) end   -- (26.52.51: Auto)
     if f.custom then return r("custom", "you're on a custom route", "clear it in the Flow Router", yours) end
     if f.runOnly then return r("runOnly", "your route is only your dungeon run", "Flow Router, Dungeons", yours) end
     if f.party then return r("party", "your party's route is only the quests you already have", nil, yours) end

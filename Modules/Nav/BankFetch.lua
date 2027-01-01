@@ -28,7 +28,7 @@ local P = ns.planner
 
 BF.MORE = 400        -- yards a later bank may cost over the cheapest, and what the bank you're sent to now is kept for
 BF.FIRST = 1000      -- a step asked to go first keeps its place unless the bank after it costs this many yards more
-BF.WAY = 1300        -- yards out of the way a bank may be before what needs it waits (as Focus has it for a hand-in, FM.HAND_YARDS)
+BF.WAY = 1300        -- yards out of the way a bank may be before what needs it waits (as Auto has it for a hand-in, FM.HAND_YARDS)
 BF.STAY = 1.5        -- times that, for one that's on the route already: a step or two doesn't take it off
 BF.TRIES = 4         -- places for a waiting one's bank step whose way is measured, the nearest in a straight line
 BF.TOWN = 60         -- bankers this near each other are one bank
@@ -320,7 +320,7 @@ function BF.WaitWhy(key)
     return off and off.code == "bank" and off.wait and BF.WaitWords(off) or nil
 end
 
--- Pure: a cut of the steps that kept one and not the step at the bank before it: that one is kept too. (Focus judged a bank
+-- Pure: a cut of the steps that kept one and not the step at the bank before it: that one is kept too. (Auto judged a bank
 -- step by the zone the bank is in, a zone's tick does, and the hand-in went on without it as if it were ready.)
 function BF.Bring(list, all)
     local on, missing

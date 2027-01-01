@@ -259,7 +259,7 @@ ns:Register("test", "click: a link to certain quests shows them, in this zone or
         QR:Show()
         t:eq(#f.shown, 8, "opened yourself: all of them")
         QH.ShowAll()
-        t:eq(#f.shown, 8, "Focus' \"What's parked\": every zone")
+        t:eq(#f.shown, 8, "Auto's \"What's parked\": every zone")
     end)
 end)
 

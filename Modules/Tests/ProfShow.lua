@@ -20,7 +20,7 @@ local TURNIN = { key = "6:done", provider = "questie", text = "[33] Turn in: Hat
 --   active: a custom route is the route; idle: it waits (your usual route shows); keys: its one-step lines
 local MODES = {
     { name = "Shortest", active = false },
-    { name = "Most XP", active = false },
+    { name = "Shortest", active = false },
     { name = "Custom route (quest lines)", active = true, keys = {} },
     { name = "Only the dungeon run", active = true, keys = {} },   -- (a dungeon line has no key of its own)
     { name = "a picked quest step", active = false, first = QUEST.key },

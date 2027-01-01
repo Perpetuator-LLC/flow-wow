@@ -18,7 +18,7 @@
 --   In the Zones view "all" is your questing zones and this one, not every quest there is: thousands of them,
 --   sorted again at every quest taken, for a list nobody could read.
 --
--- Worth dropping: the What header's "Could drop", from every zone, by the one verdict (QR.Verdict; Focus's "could
+-- Worth dropping: the What header's "Could drop", from every zone, by the one verdict (QR.Verdict; Auto's "could
 -- drop" is in it). Ticking it puts the zones and the What header aside, unticking it brings them back.
 -- It took the place of the Tidy up button; /flow tidy still has the whole list.
 --

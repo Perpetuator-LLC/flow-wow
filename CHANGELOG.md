@@ -1,5 +1,16 @@
 # Changelog
 
+## 26.53.228
+
+Not checked in game yet:
+
+- **Auto: Flow manages your zones and your route.** What was called Focus is now Auto, one of three ways to go: **Auto** (purple), **Shortest** (blue) and **Custom route** (orange). One is on at a time, in the Flow Router and in the Flow menu under Order. If you had Focus on, Auto is on. It never switches itself on.
+- **It's also the top row of the zones menu: "Auto: Flow manages your zones".** While it's ticked none of your zones is, and the line under it says which one is on now: "Managed by Flow: Arathi Highlands now". Click zones and Flow works through just those; one click clears them again. Turn Auto off and your own ticks are back exactly as they were.
+- **Most XP is part of Auto now** and no longer an order of its own. If you had it, your route goes by Shortest, and Flow says so once in chat; your zones stay yours until you turn Auto on yourself. On Shortest, quests 3 or more levels above you now wait, as they did on Most XP.
+- **Custom route is always in the Flow menu's list**, grey until you have one; its tooltip says how to start one.
+- `/flow auto on`, `off` and `skip`; plain `/flow auto` says what it's doing and why. `/flow focusmode` still works.
+- If something in Auto fails, your own route and zones come back by themselves.
+
 ## 26.53.227
 
 From playing 26.53.211 to 26.53.218. Not checked in game yet:

@@ -108,7 +108,7 @@ function LP.Choice()
         profs = table.concat(ps, ",") .. (PF.Buying() and "+buy" or "")
     end
     return { order = tostring(order), custom = custom, pick = N and ns.picks.Choice() or nil, profs = profs,
-        mode = ns.routeMode.Ask("choice") }   -- (26.52.51: Focus: turned on or off, or a zone skipped, by you)
+        mode = ns.routeMode.Ask("choice") }   -- (26.52.51: Auto: turned on or off, or a zone skipped, by you)
 end
 -- Pure: the choice as one string (RouteWatch compares it over a trip).
 function LP.ChoiceKey(c)
@@ -130,7 +130,8 @@ function LP.ChoiceWords(was, now)
         return "you changed your custom route"
     end
     if was.pick ~= now.pick then return now.pick and "you picked a step to go first" or "you took your pick off the top" end
-    if was.order ~= now.order then return "you chose another order (" .. tostring(now.order) .. ")" end
+    -- (26.53.228: in a mode the order is the mode's own, said above; and "xp" is from before Most XP became part of Auto: not your doing.)
+    if was.order ~= now.order and not now.mode and was.order ~= "xp" then return "you chose another order (" .. tostring(now.order) .. ")" end
     return nil
 end
 

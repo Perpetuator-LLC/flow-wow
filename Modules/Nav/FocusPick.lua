@@ -1,7 +1,7 @@
 -------------------------------------------------------------------------------
 -- Flow - Nav/FocusPick.lua
--- Focus's arithmetic (26.52.85): which zone is worth doing next, and which steps belong on the route. All pure: tables
--- in, tables out; FocusMode.lua reads the game and calls it. docs/proposals/FOCUS-MODE.md says how it all fits.
+-- Auto's arithmetic (26.52.85): which zone is worth doing next, and which steps belong on the route. All pure: tables
+-- in, tables out; FocusMode.lua reads the game and calls it. docs/proposals/AUTO-MODE.md says how it all fits.
 --
 -- A zone is worth its XP a minute, the way there included:
 --   XP       the quests to take there now, those in your log that are done there, half of what opens after another quest,

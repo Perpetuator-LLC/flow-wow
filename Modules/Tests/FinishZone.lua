@@ -246,7 +246,7 @@ ns:Register("test", "finish zone: the evening with 27 quests: your own first, no
     end)
     live({ own = "your plan" }, function()
         local list = evening()
-        t:ok(FZ.Hold(list, {}, held(), {}) == list and FZ.Area(list, ME, CITY, true) == nil, "a plan, Focus or your custom route goes before it")
+        t:ok(FZ.Hold(list, {}, held(), {}) == list and FZ.Area(list, ME, CITY, true) == nil, "a plan, Auto or your custom route goes before it")
     end)
 end)
 

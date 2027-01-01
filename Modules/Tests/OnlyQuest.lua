@@ -237,7 +237,7 @@ ns:Register("test", "only this quest: the order says Custom route, in its orange
         t:ok(ns.routeTracker.Leading() == ns.theme:ModeText("custom", "Custom route: only Crates for the Bay"), "the Flow Tracker's title too")
         t:ok(ns.nav.OrderWords() == "your custom route", "and every sentence that names the order")
         ns.xpValue:SetMode(base)
-        t:ok(not OQ.On() and ns.xpValue:Mode() == base, "choosing Most XP or Shortest ends it")
+        t:ok(not OQ.On() and ns.xpValue:Mode() == base, "choosing Shortest ends it")
     end)
 end)
 
@@ -248,9 +248,9 @@ ns:Register("test", "only this quest: one saved by an older version goes on, and
     t:ok(nav.only.lines[1].quest == 90777 and nav.only.sorter == "custom" and nav.only.id == nil and nav.only.pick, "what was waits")
     OQ.Carry(nav)
     t:ok(nav.focus[1].quest == 90501 and nav.only.lines[1].quest == 90777, "carried once")
-    nav = { only = { id = 90501, title = "Crates for the Bay" }, sorter = "xp" }
+    nav = { only = { id = 90501, title = "Crates for the Bay" }, sorter = "distance" }
     OQ.Carry(nav)
-    t:ok(nav.sorter == "custom" and nav.only.sorter == "xp" and #nav.only.lines == 0, "from Most XP: that's what comes back")
+    t:ok(nav.sorter == "custom" and nav.only.sorter == "distance" and #nav.only.lines == 0, "from Shortest: that's what comes back")
     nav = { only = true }
     OQ.Carry(nav)
     t:eq(nav.only, nil, "one that can't be read: none")
@@ -264,7 +264,7 @@ ns:Register("test", "only this quest: one saved by an older version goes on, and
     end)
 end)
 
-ns:Register("test", "only this quest: Focus takes over and nothing of it is left; the party's route waits and is back", function(t)
+ns:Register("test", "only this quest: Auto takes over and nothing of it is left; the party's route waits and is back", function(t)
     world(t, function(st)
         st.party = true
         OQ.Start(90501)

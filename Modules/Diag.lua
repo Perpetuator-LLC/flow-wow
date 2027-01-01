@@ -489,7 +489,7 @@ function D:Snapshot(reason, spread)
         { "zones", function() if c.zones then c.zones("") end end },
         { "forms", function() if c.forms then c.forms() end end },
         { "class quests", function() if c.classquests then c.classquests() end end },
-        { "focus", function() for _, l in ipairs(ns.focusMode.Lines()) do print(l) end end },   -- (26.52.85)
+        { "auto", function() for _, l in ipairs(ns.focusMode.Lines()) do print(l) end end },   -- (26.52.85, "focus" until 26.53.228)
         { "only this quest", function()
             for _, l in ipairs(ns.onlyQuest.Lines()) do print(l) end
             for _, l in ipairs(ns.gameFocus.Lines()) do print(l) end

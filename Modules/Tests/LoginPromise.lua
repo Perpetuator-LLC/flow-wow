@@ -180,13 +180,15 @@ end)
 ns:Register("test", "login promise: the login line tells your own choice, a hold that ran out and a rule apart", function(t)
     local LP, RW, P = ns.loginPromise, ns.routeWatch, ns.planner
     -- Pure parts.
-    local was = { order = "xp", custom = "", pick = nil }
-    t:eq(LP.ChoiceWords(was, { order = "xp", custom = "" }), nil, "nothing changed")
+    local was = { order = "distance", custom = "", pick = nil }
+    t:eq(LP.ChoiceWords(was, { order = "distance", custom = "" }), nil, "nothing changed")
     t:eq(LP.ChoiceWords(was, { order = "custom", custom = "dungeon:gnomeregan,dungeon:rfd" }), "you made a custom route", "dungeons added since logout")
     t:eq(LP.ChoiceWords({ order = "custom", custom = "a" }, { order = "custom", custom = "a,b" }), "you changed your custom route", "a line added")
-    t:eq(LP.ChoiceWords({ order = "custom", custom = "a" }, { order = "xp", custom = "" }), "you cleared your custom route", "cleared")
+    t:eq(LP.ChoiceWords({ order = "custom", custom = "a" }, { order = "distance", custom = "" }), "you cleared your custom route", "cleared")
     t:eq(LP.ChoiceWords(was, { order = "shortest", custom = "" }), "you chose another order (shortest)", "another order")
-    t:eq(LP.ChoiceWords(was, { order = "xp", custom = "", pick = "k" }), "you picked a step to go first", "a pick")
+    t:eq(LP.ChoiceWords({ order = "xp", custom = "" }, was), nil, "from before Most XP became part of Auto: not your doing (26.53.228)")
+    t:eq(LP.ChoiceWords({ order = "distance", custom = "", mode = "focus3" }, { order = "auto", custom = "", mode = "focus3" }), nil, "nor the order's new name in Auto")
+    t:eq(LP.ChoiceWords(was, { order = "distance", custom = "", pick = "k" }), "you picked a step to go first", "a pick")
     t:eq(LP.ChoiceWords(nil, was), nil, "a record from before this version: not known")
     local rec = { key = "pickup:5151", why = "hearthstone" }
     t:eq(LP.HoldLost(rec, { key = "pickup:5151", till = 200 }, 100), false, "the trip still holds it")

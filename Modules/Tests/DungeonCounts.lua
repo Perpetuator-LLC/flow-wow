@@ -143,7 +143,7 @@ local function scene(t, fn)
     local before, back, plan, pending, frozen = PK.before, N.keepBack, N.planDirty, RS.pending, RS.frozen
     PK.before, N.keepBack = nil, nil
     nav.dungeonRun, nav.dungeonOnly, nav.dungeonLong, nav.focus, nav.focusLog = {}, nil, {}, {}, {}
-    nav.sorter, nav.baseSorter, nav.selectedKey, nav.dungeonListMine, nav.dungeonListLevel = "xp", "xp", nil, nil, nil
+    nav.sorter, nav.baseSorter, nav.selectedKey, nav.dungeonListMine, nav.dungeonListLevel = "distance", "distance", nil, nil, nil
     N.selection, DW.searchText = nil, ""
     local held, gathered = { ctrl = false }, { n = 0 }
     local stubs = {
@@ -399,16 +399,16 @@ ns:Register("test", "click: the picked dungeon has one tick and one custom route
         t:ok(#ns.db.nav.focus == 1 and ns.db.nav.focus[1].key == "test:df-step" and not ns.onlyQuest.On(), "out of it, and your custom route from before is back, without it")
         t:ok(D:IsPrepared(B .. ":") and not D:LongLeadIns(B), "still ticked, chains of the usual length")
         ns.focus.RemoveLine("test:df-step")
-        ns.db.nav.sorter = "xp"
+        ns.db.nav.sorter = "distance"
         -- Unticking one that's in the custom route takes it off both.
         held.ctrl = true
         add:GetScript("OnClick")(add)
         held.ctrl = false
         click(t, rowsOf(f)[B].box, "its row's box off")
-        t:ok(not D:IsPrepared(B .. ":") and not F.HasDungeon(B .. ":") and ns.db.nav.sorter == "xp", "off your route and out of your custom route")
+        t:ok(not D:IsPrepared(B .. ":") and not F.HasDungeon(B .. ":") and ns.db.nav.sorter == "distance", "off your route and out of your custom route")
         -- On your usual route a plain click puts it first, and taking it out leaves it as it was: not ticked.
         add:GetScript("OnClick")(add)
-        t:ok(F.State() == "first" and D:IsPrepared(B .. ":") and add:GetText() == D.IN_TEXT, "on Most XP: first on your route, the rest after it")
+        t:ok(F.State() == "first" and D:IsPrepared(B .. ":") and add:GetText() == D.IN_TEXT, "on Shortest: first on your route, the rest after it")
         t:ok(D.OutTip(B .. ":"):find("unticked again", 1, true) ~= nil, "its tooltip says taking it out unticks it")
         add:GetScript("OnClick")(add)
         t:ok(not F.HasDungeon(B .. ":") and not D:IsPrepared(B .. ":") and not f.routeTick:GetChecked(), "and so it does")

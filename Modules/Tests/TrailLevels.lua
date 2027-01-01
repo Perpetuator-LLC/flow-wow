@@ -174,7 +174,7 @@ ns:Register("test", "trail levels: the second ways' colours are never the route'
     t:eq(#th.walkedOver, ns.trailLevels.COLOURS, "as many as the rule gives out")
     local function off(a, b) return math.sqrt((a[1] - b[1]) ^ 2 + (a[2] - b[2]) ^ 2 + (a[3] - b[3]) ^ 2) end
     for i, c in ipairs(th.walkedOver) do
-        for _, mode in ipairs({ "xp", "distance", "custom" }) do t:ok(off(c, th:ModeColor(mode)) > 0.3, i .. " apart from the route's " .. mode) end
+        for _, mode in ipairs({ "auto", "distance", "custom" }) do t:ok(off(c, th:ModeColor(mode)) > 0.3, i .. " apart from the route's " .. mode) end
         t:ok(off(c, th.walked) > 0.3, i .. " apart from the usual yellow")
         for j = i + 1, #th.walkedOver do t:ok(off(c, th.walkedOver[j]) > 0.2, i .. " and " .. j .. " apart") end
     end

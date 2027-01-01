@@ -1,7 +1,7 @@
 -- World map overlay: your route as numbered checkpoints and lines.
 --   checkpoint label: "3 [9]" = 3rd step, quest level 9; "!2 [8]" = 2nd quest pickup
 --   colours (Theme.lua): the route and arrow colour shows the order mode
---     (purple = Most XP first, blue = Shortest path); hovering a ^ shows only
+--     (purple = Auto, blue = Shortest path, orange = your Custom route); hovering a ^ shows only
 --     the route you'd follow, in legendary orange. Your own waypoint is a
 --     green line and (o) of its own. /flow settings has a colour-blind palette.
 --   The step you're heading to (route step 1) has a white ring, the rest black.
@@ -2580,13 +2580,13 @@ local function buildList(rest)
 
     -- Route state (XpValue.lua): one row of radios, each in its route colour.
     -- Custom route (orange) is on from the moment you change the route yourself
-    -- (a ^ in the list below) until nothing of yours is left in it; Most XP or
+    -- (a ^ in the list below) until nothing of yours is left in it; Auto or
     -- Shortest undoes it at once.
     f.sorts = {}
     local SORTS = {
-        { "distance", "Shortest", 6, "Shortest path (default): nearest steps first, XP ignored. The order is Flow's: change it yourself and it's a Custom route." },
-        { "xp", "Most XP", 92, "Most XP first: the shortest path, but quests are weighed by XP and level. More XP is worth a longer walk; quests 3+ levels above you wait. The order is Flow's: change it yourself and it's a Custom route." },
-        { "custom", "Custom route", 172, "On when you've changed the route yourself. Right-click a quest or a step anywhere: \"Do this first\" puts it at the top and everything else stays after it (so does a click on its ^ below); \"Only this quest\" makes it your whole route. When it's done, or you press x back under the Flow Tracker, you're back where you were. Greyed out while you're on one of the other two." },
+        { "auto", ns.focusMode.NAME, 6, ns.focusMode.TIP },
+        { "distance", "Shortest", 68, "Shortest path: the nearest steps first, in the zones you ticked. Quests 3 or more levels above you wait. Change the order yourself and it's a Custom route." },
+        { "custom", "Custom route", 154, "On when you've changed the route yourself. Right-click a quest or a step anywhere: \"Do this first\" puts it at the top and everything else stays after it (so does a click on its ^ below); \"Only this quest\" makes it your whole route. When it's done, or you press x back under the Flow Tracker, you're back where you were. Greyed out while you're on one of the other two." },
     }
     for _, sdef in ipairs(SORTS) do
         local rb = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
@@ -2601,7 +2601,7 @@ local function buildList(rest)
             ns.Tip(self, "ANCHOR_RIGHT")
             GameTooltip:AddLine(sdef[4], 1, 1, 1, true)
             local lead = ns.routeMode.Lead()
-            if lead then GameTooltip:AddLine("Click: " .. lead.words .. " ends, and your route goes by this.", 1, 0.82, 0, true) end
+            if lead and ns.routeMode.Order() ~= sdef[1] then GameTooltip:AddLine("Click: " .. lead.words .. " ends, and your route goes by this.", 1, 0.82, 0, true) end
             GameTooltip:Show()
         end)
         rb:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -3062,14 +3062,15 @@ local function updateList(rest)
     -- (Following a party's shared route: that's what leads, and the title says so.)
     local following = (ns.party and ns.party:Following()) or (ns.partyHelp and ns.partyHelp:Joined())
     local lead = not following and ns.routeMode.Lead() or nil
+    local lit = following and ns.xpValue:Mode() or ns.routeMode.Order()
     for _, rb in ipairs(list.sorts) do
-        local on = not lead and ns.xpValue:Mode() == rb.mode
+        local on = lit == rb.mode
         rb:SetChecked(on)
         if rb.mode == "custom" then
-            -- Greyed out on Most XP or Shortest: a Custom route starts by
+            -- Greyed out on Auto or Shortest: a Custom route starts by
             -- adding a step (Add to my custom route, or its ^), not here. (Its tooltip says how.)
             -- (While something else leads: a click goes back to the one that waits, when there is one.)
-            on = on or lead ~= nil and ns.routeMode.CustomWaits()
+            on = on or not following and ns.routeMode.CustomWaits()
             rb:SetEnabled(on)
             ns.ui.Say(rb.label, on and ns.theme:ModeText("custom", "Custom route") or "|cff777777Custom route|r")
         end

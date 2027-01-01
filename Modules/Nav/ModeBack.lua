@@ -8,7 +8,7 @@
 -- Professions mode was on for three seconds. It took the quests off the route, so the way back over the sea led for a moment,
 -- and "arrived" made that stick once the mode was off: a cast is where you stand, wherever you stand (RouteWatch.lua RW.InPlace).
 --
--- Now, when what you chose for the route changes (the order, a custom route, professions mode, Focus, only this quest),
+-- Now, when what you chose for the route changes (the order, a custom route, professions mode, Auto, only this quest),
 -- the step that leads is noted with the choice it led under. When that choice is back:
 --   * what led meanwhile is held by nothing: not arrived, not settling, no promise;
 --   * the step that led before leads again, if it's still on the route and you're still about where you were (RW.FAR);

@@ -1901,7 +1901,7 @@ local function buildProgress()
     p:SetFrameLevel(bar:GetFrameLevel() + 2)
     p.bg = p:CreateTexture(nil, "BACKGROUND")
     p.bg:SetAllPoints(p)
-    local xc = (ns.theme.modes and ns.theme.modes.xp) or ns.theme.arrow
+    local xc = ns.theme.arrow
     -- (XP's track lies under the rested stretch, which lies under the XP fill; its marks on top of all three.)
     p.rested = strip(p, ns.theme.user, 0.45, xc)
     p.xp = strip(p, xc)

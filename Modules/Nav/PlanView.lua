@@ -51,7 +51,7 @@ function V.Wishes(o)
     end
     add({ head = "Quests" })
     if o.focus then
-        add({ text = ns.focusMode.NAME .. ": Flow picks what's worth most", on = o.focus.checked, focus = true, set = FP.ToggleFocus, tip = o.focus.tipLines })
+        add({ text = ns.focusMode.ROW, on = o.focus.checked, focus = true, set = FP.ToggleFocus, tip = o.focus.tipLines })
     end
     for _, k in ipairs(o.kinds) do
         add({ text = k.name, on = k.on, kindOf = k.key, set = function() FP.SetKind(k.key, not k.on, k.name) end, tip = { k.name, k.tip } })

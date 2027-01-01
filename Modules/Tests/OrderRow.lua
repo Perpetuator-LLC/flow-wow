@@ -1,5 +1,6 @@
 -- Self-tests for what leads the route, named where the order is (Nav/RouteMode.lua RM.Lead, RM.Choose; 26.53.195).
--- Professions mode was on and the Flow Router had "Most XP" lit; a click on the other orders did nothing you could see.
+-- Professions mode was on and the Flow Router had an order lit; a click on the other orders did nothing you could see.
+-- (26.53.228) The three are Auto, Shortest and Custom route; Auto's own tests are in FocusMode.lua.
 
 local _, ns = ...
 local with = ns.tests.With
@@ -12,7 +13,7 @@ local function led(names, fn)
     local saved = { focus = pr.focus, sorter = nav.sorter, base = nav.baseSorter, lines = nav.focus, pick = N.selection, key = nav.selectedKey }
     local said = {}
     pr.focus, PF.testing, nav.focus = nil, true, nil
-    nav.sorter, nav.baseSorter = "xp", "xp"
+    nav.sorter, nav.baseSorter = "distance", "distance"
     local ok, err = pcall(function()
         with(ns.api, "Professions", function() return MINE end, function()
             with(ns.api, "Skill", function(name) for _, p in ipairs(MINE) do if p.name == name then return p.rank, p.max end end end, function()
@@ -37,10 +38,11 @@ local function led(names, fn)
 end
 local function orders()
     local out = {}
-    for _, it in ipairs(ns.menu:RouteItemsRaw()) do
-        for _, words in ipairs({ "Professions mode: Cooking", "Shortest path", "Most XP first", "Custom route" }) do
+    for _, it in ipairs(ns.menu.OrderItems()) do
+        for _, words in ipairs({ "Professions mode: Cooking", "Shortest path", "Custom route" }) do
             if it.radio and not it.minor and tostring(it.text):find(words, 1, true) then out[words] = out[words] or it end
         end
+        if it.focusMode then out.Auto = out.Auto or it end
     end
     return out
 end
@@ -72,8 +74,8 @@ ns:Register("test", "click: route order: in the Flow menu the mode is ticked, an
     led({ "Cooking" }, function(_, PF, said)
         local o = orders()
         t:ok(o["Professions mode: Cooking"] and o["Professions mode: Cooking"].checked, "the mode is the one ticked")
-        t:ok(o["Shortest path"] and not o["Shortest path"].checked and o["Most XP first"] and not o["Most XP first"].checked, "neither order is")
-        t:eq(o["Custom route"], nil, "no custom route waits: not listed")
+        t:ok(o["Shortest path"] and not o["Shortest path"].checked and o.Auto and not o.Auto.checked, "no order is")
+        t:ok(o["Custom route"] and o["Custom route"].disabled and not o["Custom route"].checked, "no custom route waits: greyed")
         t:ok(tostring(o["Shortest path"].tip):find("Professions mode: Cooking ends", 1, true) ~= nil, "pointing at one says what a click does")
         t:runs("a click on Shortest path", o["Shortest path"].func)
         t:ok(not PF.On() and ns.xpValue:Mode() == "distance", "the mode is off and the route goes by it")
@@ -99,11 +101,8 @@ ns:Register("test", "click: route order: the Flow Router's three are unlit while
             t:ok(not by.custom:IsEnabled(), "no custom route waits: greyed out as always")
         end
         with(M, "Redraw", function() end, function()
-            for _, mode in ipairs({ "xp", "distance" }) do
-                if not PF.On() then PF.Start({ "Cooking" }) end
-                t:runs("a click on " .. mode, by[mode]:GetScript("OnClick"), by[mode])
-                t:ok(not PF.On() and ns.xpValue:Mode() == mode, mode .. ": the mode is off, and that's the order")
-            end
+            t:runs("a click on Shortest", by.distance:GetScript("OnClick"), by.distance)
+            t:ok(not PF.On() and ns.xpValue:Mode() == "distance", "the mode is off, and that's the order")
             -- A custom route that waited is back with its button.
             PF.Start({ "Cooking" })
             ns.db.nav.sorter, ns.db.nav.focus = "custom", { { key = "test:step", title = "A test" } }

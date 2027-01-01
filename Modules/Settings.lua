@@ -1668,7 +1668,7 @@ local function build(parent, filing, only, into)   -- (into: the table a main pa
 
     addRow("screen", "general", "every colour of the route: the arrow, the map, the minimap and the lists", function()
         _, y = check(f, y, "Colour-blind route colours", "(safer colours)",
-            "The arrow (and the trail to your next step) is coloured by distance: grey = in another zone, orange to green = closing in, blue = you're in the area. The route's colour shows its state: blue = Shortest path, purple = Most XP first, orange = Custom route (you picked the next step), green = your own waypoint (the arrow too, with \"Arrow colour by distance\" off). On: the same roles in colours that stay apart for the common kinds of colour blindness.",
+            "The arrow (and the trail to your next step) is coloured by distance: grey = in another zone, orange to green = closing in, blue = you're in the area. The route's colour shows its state: purple = Auto, blue = Shortest path, orange = Custom route (you picked the next step), green = your own waypoint (the arrow too, with \"Arrow colour by distance\" off). On: the same roles in colours that stay apart for the common kinds of colour blindness.",
             function() return ns.theme:ColorBlind() end, function(on) ns.theme:SetColorBlind(on) end)
     end)
 

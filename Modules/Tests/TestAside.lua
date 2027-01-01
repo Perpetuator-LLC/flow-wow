@@ -39,7 +39,7 @@ ns:Register("test", "tests: each starts with no choices of yours for the buttons
     end) end) end)
 end)
 
--- only: it's "only this quest", with a custom route of your own waiting behind it (OnlyQuest.lua). Focus is on behind it, with
+-- only: it's "only this quest", with a custom route of your own waiting behind it (OnlyQuest.lua). Auto is on behind it, with
 -- a zone of yours (1 January: "the same custom route" failed with it on, and only then).
 local function yoursBack(t, only)
     local N, C, RT, PK, F, OQ, FM = ns.nav, ns.crossings, ns.roundTrip, ns.picks, ns.focus, ns.onlyQuest, ns.focusMode
@@ -61,7 +61,7 @@ local function yoursBack(t, only)
             route = F.State() == nil and nav.sorter == "distance" and #nav.focus == 0, hidden = next(nav.hidden) == nil, cross = C.last == nil,
             goals = N._Goals() == goals and N.plan == plan, mode = next(FM.State()) == nil and not FM.On() and nav.only == nil and not OQ.On() }
         -- (All that a careless test can do to them, and then an error.)
-        nav.roundTrip, nav.sorter, nav.selectedKey, nav.hidden["test:x"] = nil, "xp", "test:x", true
+        nav.roundTrip, nav.sorter, nav.selectedKey, nav.hidden["test:x"] = nil, "distance", "test:x", true
         nav.focus[1] = { key = "test:x" }
         nav.only = { at = 1, lines = {} }
         ns.db.focusMode.on, ns.db.focusMode.pick = true, { first = "test:x" }
@@ -84,7 +84,7 @@ local function yoursBack(t, only)
         t:ok(seen.hidden, "nothing hidden")
         t:ok(seen.cross, "and no crossing to lead to a step across the sea, wherever you stand")
         t:ok(seen.goals, "the route's steps are there")
-        t:ok(seen.mode, "no Focus, and nothing waiting behind a custom route")
+        t:ok(seen.mode, "no Auto, and nothing waiting behind a custom route")
         t:ok(ns.tests.running == true, "and a test that ran another is still a test")
         t:ok(nav.roundTrip == trip and RT.on == on, "after it: the same trip")
         t:ok(nav.focus == focus and #focus == 1 and focus[1] == line, "the same custom route: its lines")
@@ -92,13 +92,13 @@ local function yoursBack(t, only)
         t:eq(F.State(), "lines", "the same custom route: it leads")
         t:ok(nav.only == behind and OQ.On() == (only or false) and OQ.Is(900001) == (only or false), "only one quest, if it was")
         t:ok(not only or behind.lines == waits and #waits == 1 and behind.sorter == "custom", "your own custom route still waits behind it")
-        t:ok(ns.db.focusMode == mode and mode.on and mode.custom == only and mode.pin == 1417 and #mode.zones == 1 and mode.pick == nil, "Focus as you had it")
+        t:ok(ns.db.focusMode == mode and mode.on and mode.custom == only and mode.pin == 1417 and #mode.zones == 1 and mode.pick == nil, "Auto as you had it")
         t:ok(N.selection == pick and nav.selectedKey == "test:mine" and N.trip == nil, "the same pick, nothing set off for")
         t:ok(nav.hidden == hidden and hidden["test:x"] == nil and C.last == last, "the same hidden steps and crossings")
         t:ok(N._Goals() == goals and N.plan == plan and N.planDirty == true, "the same steps in the same order, to be drawn again")
         -- The game stopped a test (R.MendLight), or a test that runs another: each goes back in turn.
         local n = A.Take()
-        nav.sorter = "xp"
+        nav.sorter = "distance"
         A.Take()
         nav.roundTrip = { key = "test:x" }
         t:eq(A.BackAll(n), 2, "both put back")
@@ -109,8 +109,8 @@ end
 ns:Register("test", "tests: a trip, picks and a custom route of yours are put aside for each test, and back exactly", function(t) yoursBack(t) end)
 ns:Register("test", "tests: a custom route that's only one quest is put aside for each test, and back with yours behind it (26.53.215)", function(t) yoursBack(t, true) end)
 
--- Until 26.53.215 the inner run took the mark away: Focus was on again for the rest of the test, and answered "what leads?".
-ns:Register("test", "tests: one that runs another is still a test after it, and your Focus stays out of it (26.53.215)", function(t)
+-- Until 26.53.215 the inner run took the mark away: Auto was on again for the rest of the test, and answered "what leads?".
+ns:Register("test", "tests: one that runs another is still a test after it, and your Auto stays out of it (26.53.215)", function(t)
     local FM, T = ns.focusMode, ns.tests
     local function acc() return { passed = 0, failed = 0, checks = 0, out = {} } end
     local mode = { on = true, zones = { { zone = 1417, name = "Arathi Highlands", why = "made up" } } }
@@ -118,7 +118,7 @@ ns:Register("test", "tests: one that runs another is still a test after it, and 
     with(ns, "disposition", nil, function() with(ns, "diag", nil, function() with(ns.db, "focusMode", mode, function() with(FM, "noData", nil, function()
         with(T, "running", true, function()
             T.RunOne("made-up", function() error("stopped", 0) end, acc())
-            t:ok(T.running == true and not FM.On(), "after an inner test, one with an error too: still a test, Focus doesn't lead")
+            t:ok(T.running == true and not FM.On(), "after an inner test, one with an error too: still a test, Auto doesn't lead")
         end)
         with(T, "running", nil, function()
             T.RunOne("made-up", function(tt)

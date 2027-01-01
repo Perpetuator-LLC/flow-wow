@@ -55,7 +55,7 @@ IP.PREFIX = { "gather: " }   -- (a row a step source)
 function IP.Row(name) IP.rows[name] = true return name end
 for _, name in ipairs({ "route: order steps", "route: gather steps", "route: elites round your steps", "trails: joining walked tracks",
     "walked ways (a little a frame, now and then)", "arrow: walk or fly (1/s)", "gates: the way through (arrow, planner)",
-    "Flow Improvements", "look ahead: weighing the hand-ins", "look ahead: what a hand-in opens", "Focus: weighing the zones" }) do IP.Row(name) end
+    "Flow Improvements", "look ahead: weighing the hand-ins", "look ahead: what a hand-in opens", "Auto: weighing the zones" }) do IP.Row(name) end
 function IP.IsRow(name)
     if IP.rows[name] then return true end
     for _, p in ipairs(IP.PREFIX) do if name:sub(1, #p) == p then return true end end

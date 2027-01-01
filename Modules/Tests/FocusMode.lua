@@ -1,4 +1,4 @@
--- Self-tests for Focus (Nav/FocusPick.lua, Nav/FocusMode.lua, 26.52.85). Same harness as Modules/Tests.lua.
+-- Self-tests for Auto (called Focus until 26.53.228; Nav/FocusPick.lua, Nav/FocusMode.lua, 26.52.85). Same harness as Modules/Tests.lua.
 
 local _, ns = ...
 
@@ -13,7 +13,7 @@ local function zone(name, o)
 end
 local function names(list) local out = {} for i, z in ipairs(list) do out[i] = z.name end return table.concat(out, " ") end
 
-ns:Register("test", "focus: the zone worth the most XP a minute is picked, the way there included", function(t)
+ns:Register("test", "auto: the zone worth the most XP a minute is picked, the way there included", function(t)
     local o = { full = 2500 }
     t:eq(names((FK.Pick({ zone("Far", { yards = 20000 }), zone("Near") }, o))), "Near", "the nearer of two alike")
     t:eq(names((FK.Pick({ zone("Far", { yards = 9000, takeXP = 60000 }), zone("Near") }, o))), "Far", "worth the walk")
@@ -23,7 +23,7 @@ ns:Register("test", "focus: the zone worth the most XP a minute is picked, the w
     t:eq(names((FK.Pick({ zone("A"), zone("B", { elites = 9 }) }, o))), "A", "group quests less")
 end)
 
-ns:Register("test", "focus: two zones only when the first has little; skipped, empty and pinned ones", function(t)
+ns:Register("test", "auto: two zones only when the first has little; skipped, empty and pinned ones", function(t)
     local small = zone("Small", { take = 3, takeXP = 30000, after = 3 })
     t:eq(names((FK.Pick({ small, zone("B") }, { full = 2500 }))), "B", "a small one isn't first while one has enough to do now, however well it pays")
     local mid = zone("Mid", { take = 5, takeXP = 30000 })
@@ -40,7 +40,7 @@ ns:Register("test", "focus: two zones only when the first has little; skipped, e
     t:ok(FK.Line(z):find("XP a minute", 1, true), FK.Line(z))
 end)
 
-ns:Register("test", "focus: which quests are on the route, and why the others aren't", function(t)
+ns:Register("test", "auto: which quests are on the route, and why the others aren't", function(t)
     local c = { zones = { arathi = true }, area = "hills" }
     local function j(o)
         local s = { level = 36, mine = 37, zone = "badlands", cont = 0, myCont = 0 }
@@ -77,7 +77,7 @@ end
 local function same(map) return map end
 local function near(g) return g.near == true end
 
-ns:Register("test", "focus: while there's something to do in the area, everything elsewhere waits, a crossing too", function(t)
+ns:Register("test", "auto: while there's something to do in the area, everything elsewhere waits, a crossing too", function(t)
     local goals = { step("1:1", "hills"), step("2:1", "arathi"), step("vendor:x", "arathi"), step("cross:1", "hills", { toCont = 1 }),
         step("train:class", "city", { milestone = true }), step("3:1", "arathi", { near = true }), step("bank:x", "hills") }
     local here, away, n = FK.Split(goals, "hills", same, ns.focus.QuestOf, near)
@@ -90,7 +90,7 @@ ns:Register("test", "focus: while there's something to do in the area, everythin
     t:eq(FK.Split(goals, nil, same, ns.focus.QuestOf, near), nil, "nowhere known")
 end)
 
-ns:Register("test", "focus: the area changes only when you've really left it", function(t)
+ns:Register("test", "auto: the area changes only when you've really left it", function(t)
     local o = { settle = 30, out = 300 }
     local st = FK.Area(nil, "hills", nil, 0, o)
     t:eq(st.zone, "hills", "where you start")
@@ -107,7 +107,7 @@ ns:Register("test", "focus: the area changes only when you've really left it", f
     t:eq(FK.Area(st, nil, nil, 500, o).zone, "hills", "flying: nothing changes")
 end)
 
-ns:Register("test", "focus: a zone is done after a few looks with nothing left, never at once", function(t)
+ns:Register("test", "auto: a zone is done after a few looks with nothing left, never at once", function(t)
     local o = { looks = 3, secs = 10, stuck = 60 }
     local v, st = FK.Done(2, 0, nil, 0, 1, o)
     t:eq(v, nil, "something left"); t:eq(st, nil, "nothing to remember")
@@ -119,7 +119,7 @@ ns:Register("test", "focus: a zone is done after a few looks with nothing left, 
     t:eq((FK.Done(0, 2, st, 70, 9, o)), "stuck", "but no step for them")
 end)
 
-ns:Register("test", "focus: hand-ins close together are one stop, and errands that need each other go together", function(t)
+ns:Register("test", "auto: hand-ins close together are one stop, and errands that need each other go together", function(t)
     local a, b, c = { key = "1:done", detour = 1000, at = 0 }, { key = "2:done", detour = 1000, at = 100 }, { key = "3:done", detour = 1000, at = 5000 }
     FM.Join({ b, c, a }, function(x, y) return math.abs(x.at - y.at) < 300 end)
     t:eq(b.helps, "1:done", "the second goes with the first")
@@ -137,7 +137,7 @@ ns:Register("test", "focus: hand-ins close together are one stop, and errands th
     t:ok(not FM.IsErrand({ key = "cross:1", toCont = 1 }), "nor a crossing")
 end)
 
--- fn(state, said, nav) with a Focus of the test's own that may lead, and made-up choices of yours. Nothing is gathered
+-- fn(state, said, nav) with an Auto of the test's own that may lead, and made-up choices of yours. Nothing is gathered
 -- or printed; everything is put back, also after an error.
 local KEPT = { "zonesOn", "dungeonRun", "selectedKey", "sorter", "baseSorter", "focus", "zonesFirst", "hidden" }
 local MODS = { "all", "how", "aside", "left", "kept", "of", "gen", "area", "split", "none", "wants", "choosing", "nothing", "noData", "ranked", "lookedAt", "loadedAt", "lookedLevel", "waits", "batch", "ranOut", "asked", "full" }
@@ -171,7 +171,7 @@ local function lead(fn)
     if not ok then error(err, 0) end
 end
 
-ns:Register("test", "focus: its zones stand in for yours, and yours are never written", function(t)
+ns:Register("test", "auto: its zones stand in for yours, and yours are never written", function(t)
     lead(function(s, _, nav)
         t:eq(select(2, RM.On()), "focus", "it leads")
         t:ok(ns.nav.ZonesSel()[1417] and not ns.nav.ZonesSel()[1413], "its zone counts")
@@ -188,7 +188,7 @@ ns:Register("test", "focus: its zones stand in for yours, and yours are never wr
     if not ns.db.focusMode.on then t:eq(FM.On(), false, "off unless you tick it") end
 end)
 
-ns:Register("test", "focus: skip, one zone ticked, and turning it off", function(t)
+ns:Register("test", "auto: skip, one zone ticked, and turning it off", function(t)
     lead(function(s, said, nav)
         FM.Skip(1417)
         t:eq(s.skip[1417], "Arathi Highlands", "not again")
@@ -208,16 +208,16 @@ ns:Register("test", "focus: skip, one zone ticked, and turning it off", function
     end)
 end)
 
-ns:Register("test", "focus: the last you asked for leads: your custom route, professions mode, another mode", function(t)
+ns:Register("test", "auto: the last you asked for leads: your custom route, professions mode, another mode", function(t)
     lead(function(s, said, nav)
         nav.focus, nav.sorter = { { quest = 77, title = "Your own line" } }, "custom"
         t:eq(FM.On(), true, "a custom route from before waits")
-        -- (26.52.101) A step put first by a click goes first in Focus, which goes on; it says the order was changed by you.
+        -- (26.52.101) A step put first by a click goes first in Auto, which goes on; it says the order was changed by you.
         ns.nav.CustomAdd(false, function() return ns.nav:Select("11:1") end)
-        t:ok(FM.On() and #nav.focus == 1 and ns.nav.selection.first == "11:1", "a step added with a click: first, and Focus goes on")
+        t:ok(FM.On() and #nav.focus == 1 and ns.nav.selection.first == "11:1", "a step added with a click: first, and Auto goes on")
         t:ok(ns.focus.State() == "first" and ns.focus.StateText():find("then " .. FM.NAME, 1, true) ~= nil, "the bar: " .. ns.focus.StateText())
         ns.focus.ClearClick()
-        t:ok(FM.On() and ns.focus.State() == nil and #nav.focus == 1, "undone: Focus goes on, your own custom route waits")
+        t:ok(FM.On() and ns.focus.State() == nil and #nav.focus == 1, "undone: Auto goes on, your own custom route waits")
         for i = #said, 1, -1 do said[i] = nil end
         FM.CustomAdded()
         t:eq(FM.On(), false, "added to since: it leads")
@@ -226,10 +226,10 @@ ns:Register("test", "focus: the last you asked for leads: your custom route, pro
         FM.CustomAdded()
         t:eq(#said, 1, "and not again")
         FM.Start()
-        t:eq(FM.On(), true, "ticked again: Focus leads")
+        t:eq(FM.On(), true, "ticked again: Auto leads")
         FM.CustomAdded()
         nav.focus = {}
-        t:eq(FM.On(), true, "the custom route is done: Focus goes on")
+        t:eq(FM.On(), true, "the custom route is done: Auto goes on")
         t:eq(#nav.focus, 0, "nothing written there")
         s.custom = nil
         with(ns.profFocus, "On", function() return true end, function()
@@ -245,7 +245,7 @@ ns:Register("test", "focus: the last you asked for leads: your custom route, pro
     end)
 end)
 
-ns:Register("test", "focus: the cut keeps what's worth doing, sources' steps aren't changed, and the rest says why", function(t)
+ns:Register("test", "auto: the cut keeps what's worth doing, sources' steps aren't changed, and the rest says why", function(t)
     lead(function()
         local N, D = ns.nav, ns.dungeons
         local function at(key, map, o)
@@ -291,7 +291,7 @@ ns:Register("test", "focus: the cut keeps what's worth doing, sources' steps are
     end)
 end)
 
-ns:Register("test", "focus: a hand-in whose item is in the bank keeps its bank step, wherever that bank is", function(t)
+ns:Register("test", "auto: a hand-in whose item is in the bank keeps its bank step, wherever that bank is", function(t)
     lead(function()
         local N, kept = ns.nav, nil
         local function at(key, map, o)
@@ -311,34 +311,91 @@ ns:Register("test", "focus: a hand-in whose item is in the bank keeps its bank s
         with(FM, "Level", function() return 37 end, function() kept = FM.Filter(list) end) end) end) end) end) end) end)
         local on = {}
         for _, g in ipairs(kept) do on[g.key] = g end
-        t:ok(on["10:bank"] and on["10:done"], "handed in where Focus works: both, though the bank is in another zone")
+        t:ok(on["10:bank"] and on["10:done"], "handed in where Auto works: both, though the bank is in another zone")
         t:ok(on["11:bank"] and on["11:done"] and on["11:done"].optional, "all that's left is in the bank: as a finished one elsewhere, when you pass")
         t:ok(not (on["12:bank"] or on["12:1"] or on["12:done"]), "one with work left elsewhere: none of it")
         t:eq(FM.left[1458], nil, "a bank step is nothing left to do in the bank's zone")
     end)
 end)
 
-ns:Register("test", "focus: Flow Quest Log: parked with its reason, safe to drop, a finished one never", function(t)
+ns:Register("test", "auto: Flow Quest Log: parked with its reason, safe to drop, a finished one never", function(t)
     local QR = ns.questReview
-    local word, why = QR.Verdict({ level = 36, myLevel = 37, modeWhy = "parked: Focus is on Arathi Highlands" })
-    t:eq(word, "later", "parked"); t:eq(why, "parked: Focus is on Arathi Highlands", "why")
+    local word, why = QR.Verdict({ level = 36, myLevel = 37, modeWhy = "parked: Auto is on Arathi Highlands" })
+    t:eq(word, "later", "parked"); t:eq(why, "parked: Auto is on Arathi Highlands", "why")
     t:eq((QR.Verdict({ level = 27, myLevel = 37, chainAfter = true, modeWhy = "nothing needs it", modeDrop = true })), "drop", "safe to drop")
     t:eq((QR.Verdict({ level = 27, myLevel = 37, complete = true, modeWhy = "handed in", modeDrop = true })), "later", "finished: never")
     t:eq((QR.Verdict({ level = 40, myLevel = 37, heldAt = 39, heldWhy = "level", modeWhy = "parked" })), "later", "held for its level")
     t:ok(select(2, QR.Verdict({ level = 40, myLevel = 37, heldAt = 39, heldWhy = "level", modeWhy = "parked" })):find("39", 1, true), "and that's what it says")
 end)
 
-ns:Register("test", "click: focus: the Flow menu's row turns it on and off, and the Router's line opens its menu", function(t)
-    lead(function(s)
-        local row = FM.Rows()[1]
-        t:eq(row.checked, true, "ticked")
-        t:ok(#row.tipLines >= 3, "says what it does")
-        t:ok(pcall(row.func), "a click")
-        t:eq(s.on, nil, "off")
-        t:ok(pcall(FM.Rows()[1].func), "a click")
-        t:eq(s.on, true, "on again")
+-- As the menu draws its rows again after a click: each brought up to date, then those that show. -> text by kind
+local function drawn(items)
+    for _, it in ipairs(items) do if it.refresh then it.refresh(it) end end
+    local m = { rows = {}, n = 0, seen = {} }
+    for _, it in ipairs(ns.menu.Here(items)) do
+        m.n = m.n + 1
+        if it.autoRow then m.auto = it elseif it.whoPicks then m.line = it elseif it.letFlow then m.free = it elseif it.untick then m.untick = it
+        elseif it.zoneRow then m.rows[#m.rows + 1] = it; m[it.text:match("Arathi") or it.text:match("Strangle") or "?"] = it
+        elseif it.text and it.text:find("^Select") then m.select = (m.select or 0) + 1
+        elseif it.text and it.text:find("^Quest in") then m.here = it end
+        if it.text then m.twice = m.twice or (m.seen[it.text] and it.text); m.seen[it.text] = true end
+    end
+    return m
+end
+local function plain(s) return (tostring(s):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+
+ns:Register("test", "click: auto: one of the three orders in the Flow menu, and the Router's line opens its menu", function(t)
+    lead(function(s, said, nav)
+        local function rows()
+            local out, lit = {}, {}
+            for _, it in ipairs(ns.menu.OrderItems()) do
+                local key = it.focusMode and "auto" or it.radio and not it.minor and (plain(it.text) == "Shortest path" and "distance" or plain(it.text) == "Custom route" and "custom")
+                if key then out[key] = it; if it.checked then lit[#lit + 1] = key end end
+            end
+            return out, table.concat(lit, " ")
+        end
+        local o, lit = rows()
+        t:ok(lit == "auto" and RM.Order() == "auto" and ns.xpValue:Mode() == "auto", "Auto alone is lit: " .. lit)
+        t:eq(plain(o.auto.text), "Auto", "by its name")
+        t:ok(o.auto.text:find(ns.theme:ModeColor("auto").hex, 1, true), "in its colour")
+        t:eq(ns.theme.route.hex, ns.theme:ModeColor("auto").hex, "the route's colour too")
+        t:ok(RM.LeadText(RM.Lead()):find(ns.theme:ModeColor("auto").hex, 1, true), "and where its name stands")
+        t:eq((ns.xpValue:Objective()), ns.nav:Includes("lowQuests") and "distance" or "auto", "quests are weighed by XP and level")
+        t:ok(#o.auto.tipLines >= 2 and o.auto.tipLines[2] == FM.TIP, "says what it does")
+        t:runs("a click on the one that's lit", o.auto.func)
+        t:ok(s.on == true and #said == 0, "changes nothing")
+        t:runs("a click on Shortest path", o.distance.func)
+        t:eq(s.on, nil, "Auto is off")
+        t:eq(said[#said], "Auto is off, and your own zones are back. Your route goes by Shortest now.", "said in one line")
+        t:eq(#said, 1, "once")
+        o, lit = rows()
+        t:ok(lit == "distance" and nav.sorter == "distance" and ns.nav.ZonesSel()[1413], "Shortest alone is lit, your zones count")
+        t:eq(ns.theme.route.hex, ns.theme:ModeColor("distance").hex, "blue")
+        -- Just ticked, its zone not chosen yet: lit at once, and another order ends it then too.
+        t:runs("a click on Auto", o.auto.func)
+        o, lit = rows()
+        t:ok(s.on and not FM.On() and lit == "auto", "lit while it still chooses its zone: " .. lit)
+        t:ok(nav.sorter == "distance" and nav.baseSorter == "distance", "your own order is never written over")
+        said[1], said[2], said[3] = nil, nil, nil
+        t:runs("Shortest path", o.distance.func)
+        t:ok(s.on == nil and #said == 1, "off again: " .. tostring(said[1]))
+        -- With a custom route of yours waiting behind it.
+        nav.sorter, nav.focus = "custom", { { key = "test:step", title = "A test" } }
+        o, lit = rows()
+        t:eq(lit, "custom", "a custom route: lit alone")
+        o.auto.func()
         s.zones = { { zone = 1417, name = "Arathi Highlands", why = "made up", now = 9 } }
         FM.Changed("a test")
+        o, lit = rows()
+        t:ok(lit == "auto" and not o.custom.disabled, "Auto leads, and the custom route waits: it can be chosen")
+        o.custom.func()
+        t:ok(s.on == nil and ns.xpValue:Mode() == "custom" and #nav.focus == 1, "chosen: it leads")
+        nav.sorter, nav.focus = "distance", {}
+        RM.Choose("auto")
+        s.zones = { { zone = 1417, name = "Arathi Highlands", why = "made up", now = 9 } }
+        FM.Changed("a test")
+        RM.Choose("custom"); RM.Choose("nonsense")
+        t:ok(s.on and FM.On(), "no custom route to go to, or no such order: Auto goes on")
         local opened
         with(ns.menu, "Open", function(_, items) opened = items end, function()
             local cover = RM.Cover(UIParent, UIParent)
@@ -354,7 +411,87 @@ ns:Register("test", "click: focus: the Flow menu's row turns it on and off, and 
     end)
 end)
 
-ns:Register("test", "focus: the row stands first under Order in the Flow menu, and the diagnostics never error", function(t)
+ns:Register("test", "click: auto: the Flow Router's three buttons: one lit, and each goes to its order", function(t)
+    local f = _G.FlowMapRoute
+    if not (f and f.sorts) then t:ok(true, "(Flow Router not built yet)") return end
+    local by = {}
+    for _, b in ipairs(f.sorts) do by[b.mode] = b end
+    lead(function(s) with(ns.mapOverlay, "Redraw", function() end, function()
+        t:runs("a click on Shortest", by.distance:GetScript("OnClick"), by.distance)
+        t:ok(s.on == nil and ns.xpValue:Mode() == "distance", "Auto is off")
+        t:runs("a click on Auto", by.auto:GetScript("OnClick"), by.auto)
+        t:ok(s.on == true and RM.Order() == "auto", "and on")
+        t:runs("its tooltip", by.auto:GetScript("OnEnter"), by.auto)
+        GameTooltip:Hide()
+    end) end)
+    t:ok(by.auto:GetRight() == nil or by.auto:GetRight() + by.auto.label:GetStringWidth() <= by.distance:GetLeft() + 2, "Auto's word ends before the next button")
+    t:ok(by.distance:GetRight() == nil or by.distance:GetRight() + by.distance.label:GetStringWidth() <= by.custom:GetLeft() + 2, "and Shortest's")
+end)
+
+ns:Register("test", "auto: who had Most XP has Shortest, hears it once, and never finds Auto on (26.53.228)", function(t)
+    local X = ns.xpValue
+    local saved = { nav = { sorter = "xp", baseSorter = "xp", only = { sorter = "xp", lines = {} } } }
+    t:ok(X.Carry(saved), "changed")
+    t:ok(saved.nav.sorter == "distance" and saved.nav.baseSorter == "distance" and saved.nav.only.sorter == "distance", "Shortest, and behind Only this quest too")
+    t:ok(saved.nav.mostXpGone and saved.focusMode == nil, "to be said; nothing ticked")
+    t:eq(X.Carry(saved), false, "once")
+    saved = { nav = { sorter = "custom", baseSorter = "xp" } }
+    X.Carry(saved)
+    t:ok(saved.nav.sorter == "custom" and saved.nav.baseSorter == "distance", "a custom route stays, with Shortest after it")
+    saved = { nav = { sorter = "distance" } }
+    t:ok(not X.Carry(saved) and not saved.nav.mostXpGone, "who had Shortest hears nothing")
+    lead(function(s, said, nav)
+        with(nav, "mostXpGone", true, function()
+            t:ok(not X.SayGone() and #said == 0 and nav.mostXpGone, "a character with Auto on: nothing changed, nothing said")
+            s.on = nil
+            t:ok(X.SayGone() and #said == 1 and said[1]:find("/flow auto on", 1, true), "one without: said, with the way to Auto")
+            t:ok(not X.SayGone() and #said == 1, "once")
+            t:eq(s.on, nil, "and Auto isn't turned on")
+        end)
+        said[1] = nil
+        ns.commands.nav("xp")
+        t:ok(#said == 1 and said[1] == X.GONE and s.on == nil and nav.sorter == "distance", "/flow nav xp says it, and changes nothing")
+    end)
+end)
+
+ns:Register("test", "auto: /flow auto and its older name do the same", function(t)
+    t:eq(ns.commands.auto, ns.commands.focusmode, "one command")
+    lead(function(s)
+        ns.commands.auto("off")
+        t:eq(s.on, nil, "off")
+        ns.commands.auto("on")
+        t:eq(s.on, true, "on")
+        ns.commands.focusmode("off")
+        t:eq(s.on, nil, "off by the older name")
+        ns.commands.nav("sort auto")
+        t:ok(s.on and ns.db.nav.sorter == "distance", "/flow nav sort auto: on")
+    end)
+end)
+
+ns:Register("test", "fall back: auto: an error in it gives your own route and zones back", function(t)
+    local FB = ns.fallBack
+    lead(function(s, said, nav)
+        local def = ns:Get("routeMode", "focus")
+        local steps, told = { { key = "1:1" } }, nil
+        with(FB, "say", function(w) told = w end, function() with(FM, "Filter", function() error("broken on purpose") end, function()
+            FB.OnPurpose(function()
+                t:eq(def.filter(steps), steps, "the cut breaks once: every step stays")
+                t:ok(FM.On() and not told, "and Auto goes on")
+            end)
+        end) end)
+        with(FB, "say", function(w) told = w end, function() FB.OnPurpose(FB.Fail, "auto", "broken on purpose") end)
+        t:ok(not FM.On() and RM.On() == nil, "too often: it doesn't lead")
+        t:ok(ns.nav.ZonesSel()[1413] and ns.nav.ZoneTicked(1413) and not ns.nav.ZonesSel()[1417], "your zones count, and are the ones ticked")
+        t:eq(ns.xpValue:Mode(), "distance", "your order")
+        t:ok(tostring(told):find("your own route and zones are back", 1, true), "said: " .. tostring(told))
+        t:ok(s.on == true and tostring(FM.Waits()):find("until a /reload", 1, true), "still ticked: a /reload tries again")
+        t:ok(nav.zonesOn[1413] and not nav.zonesOn[1417], "nothing of yours was written")
+        FM.Toggle()
+        t:eq(s.on, nil, "and it can be turned off")
+    end)
+end)
+
+ns:Register("test", "auto: the row stands first under Order in the Flow menu, and the diagnostics never error", function(t)
     local first, order
     for _, it in ipairs(ns.menu:RouteItemsRaw()) do
         if order and not first then first = it end
@@ -369,7 +506,7 @@ end)
 -------------------------------------------------------------------------------
 -- Several zones of yours, one at a time (26.53.216)
 -------------------------------------------------------------------------------
-ns:Register("test", "focus: your zones in order: where you are, the one being worked, then the lowest level, the most quests on a tie", function(t)
+ns:Register("test", "auto: your zones in order: where you are, the one being worked, then the lowest level, the most quests on a tie", function(t)
     local list = { zone("Tanaris", { level = 44, take = 9 }), zone("Badlands", { level = 42, take = 8 }), zone("Vale", { level = 41, take = 4, log = 8 }),
         zone("Arathi", { level = 41, take = 3, log = 1 }), zone("Empty", { take = 0 }), zone("HandIn", { take = 0, hand = 2 }) }
     t:eq(names(FK.Order(list, {})), "Vale Arathi Badlands Tanaris HandIn Empty", "the lowest first, the biggest of two alike; nothing for you: last")
@@ -383,7 +520,7 @@ ns:Register("test", "focus: your zones in order: where you are, the one being wo
     t:eq(names((FK.Pick(list, { full = 2500, picks = { Arathi = 1 } }))), "Arathi", "never one you didn't tick")
 end)
 
-ns:Register("test", "focus: Flow sends you out of the zone you're in only for a clear gain", function(t)
+ns:Register("test", "auto: Flow sends you out of the zone you're in only for a clear gain", function(t)
     -- (The player's numbers of 1 January: 585 XP a minute here, 684 twelve minutes away.)
     local function arathi(o) local z = zone("Arathi", { take = 3, takeXP = 10000, log = 1, logXP = 2300, after = 11, afterXP = 28000, hand = 2, handXP = 6300, yards = 0, quests = 10 })
         for k, v in pairs(o or {}) do z[k] = v end return z end
@@ -400,7 +537,7 @@ local ARATHI, VALE, BADLANDS = 1417, 1434, 1418
 -- Nothing on the screen and nowhere in the world: where you are is said. fn()
 local function at(here, fn) with(FM, "Here", function() return here end, function() with(ns.menu, "IsUp", function() return false end, fn) end) end
 
-ns:Register("test", "focus: your ticks add and remove one zone each, your own zones aren't touched, and the route moves once", function(t)
+ns:Register("test", "auto: your ticks add and remove one zone each, your own zones aren't touched, and the route moves once", function(t)
     lead(function(s, said, nav) at(ARATHI, function()
         local N = ns.nav
         t:ok(next(FM.Picks()) == nil and not N.ZoneTicked(ARATHI), "Flow picks: nothing is ticked, the zone it's on neither")
@@ -439,7 +576,7 @@ ns:Register("test", "focus: your ticks add and remove one zone each, your own zo
     end) end)
 end)
 
-ns:Register("test", "focus: choosing among your zones: the same one stays without a word, a new one is said with why", function(t)
+ns:Register("test", "auto: choosing among your zones: the same one stays without a word, a new one is said with why", function(t)
     lead(function(s, said) at(BADLANDS, function()
         local function list() return { zone("Arathi Highlands", { zone = ARATHI, level = 41 }), zone("Stranglethorn Vale", { zone = VALE, level = 40 }), zone("Badlands", { zone = BADLANDS, take = 0 }) } end
         s.pin = { [ARATHI] = "Arathi Highlands", [VALE] = "Stranglethorn Vale", [990009] = "Far Above You" }
@@ -455,7 +592,7 @@ ns:Register("test", "focus: choosing among your zones: the same one stays withou
     end) end)
 end)
 
-ns:Register("test", "focus: a zone with nothing left for you unticks itself, and comes back into the offer", function(t)
+ns:Register("test", "auto: a zone with nothing left for you unticks itself, and comes back into the offer", function(t)
     lead(function(s, said) at(ARATHI, function()
         local W = ns.whereNext
         with(W, "byUi", { [BADLANDS] = { take = 3, name = "Badlands" } }, function() with(FM, "TakesNew", function() return true end, function()
@@ -486,59 +623,82 @@ ns:Register("test", "focus: a zone with nothing left for you unticks itself, and
     end) end)
 end)
 
-ns:Register("test", "click: focus: the Zones menu says who picks, ticks your zones, marks the one of now, and has one row in place of Select all and none", function(t)
+ns:Register("test", "click: auto: the Zones menu: its tick on top takes every tick away and gives yours back; zones ticked in it limit it", function(t)
     lead(function(s, _, nav) at(ARATHI, function()
         local N, W = ns.nav, ns.whereNext
         local where = { [ARATHI] = { name = "Arathi Highlands", quests = 5, take = 4, xp = 9000, min = 36, max = 40, class = 0, kinds = {} }, [VALE] = { name = "Stranglethorn Vale", quests = 9, take = 8, xp = 30000, min = 38, max = 43, class = 0, kinds = {} } }
         with(W, "ByZone", function() return where end, function() with(W, "byUi", where, function() with(W, "EveryByZone", function() return {} end, function()
         with(N, "zoneSummary", {}, function() with(ns.zoneRewards, "Look", function() return false end, function() with(N, "PlayerPos", function() return nil end, function()
-            local function menu()
-                local m = { rows = {} }
-                for _, it in ipairs(N.ZoneMenuItems()) do
-                    if it.whoPicks then m.top = it elseif it.letFlow then m.free = it elseif it.untick then m.untick = it
-                    elseif it.zoneRow then m.rows[#m.rows + 1] = it; m[it.text:match("Arathi") or it.text:match("Strangle") or "?"] = it
-                    elseif it.text and it.text:find("^Select") then m.select = (m.select or 0) + 1 end
-                end
-                return m
-            end
-            local m = menu()
-            t:eq(m.top and m.top.text, "Flow is picking: Arathi Highlands now", "the top line")
-            t:ok(m.free and m.free.checked and not m.select and not m.untick, "one row for Flow's own choice, lit; no Select all or none")
-            t:eq(ns.menu.SectionState(N.ZoneMenuItems()), "Flow picks", "the folded row says it too")
-            t:ok(m.rows[1] == m.Arathi and m.Arathi.text:find(N.NOW_SIGN, 1, true) == 1 and not m.Arathi.checked, "the zone of now: first, with its own sign, not a tick")
+            -- Off, with a zone of your own ticked.
+            s.on, s.zones, nav.zonesOn = nil, {}, { [VALE] = true }
+            local items = N.ZoneMenuItems()
+            local m = drawn(items)
+            t:ok(items[1] == m.auto and plain(m.auto.text) == "Auto: Flow manages your zones" and not m.auto.checked, "the first row, always there")
+            t:ok(m.auto.text:find(ns.theme:ModeColor("auto").hex, 1, true), "in its colour")
+            t:ok(not m.line and not m.free and m.select == 2, "off: no line under it; Select all and Select no zones")
+            t:ok(m.Strangle.checked and not m.Arathi.checked, "your own tick")
+            t:eq(ns.menu.SectionState(items), "1 of 2", "the folded row counts them")
+            -- On: in the same open menu.
+            t:runs("a click on it", m.auto.func)
+            m = drawn(items)
+            t:ok(s.on and not FM.On() and m.auto.checked, "ticked at once")
+            t:ok(not m.Strangle.checked and not m.Arathi.checked, "no zone shows a tick, before it has chosen one too")
+            t:eq(plain(m.line and m.line.text), "Managed by Flow: choosing your zone...", "the line under it")
+            s.zones = { { zone = ARATHI, name = "Arathi Highlands", why = "made up", now = 9 } }
+            FM.Changed("a test")
+            m = drawn(items)
+            t:eq(plain(m.line.text), "Managed by Flow: Arathi Highlands now", "then the zone of now")
+            t:ok(not m.select and not m.untick and not m.here and not m.free, "nothing about your own ticks, and nothing to clear")
+            t:eq(ns.menu.SectionState(items), "Auto", "the folded row says it too")
+            t:ok(m.Arathi.text:find(N.NOW_SIGN, 1, true) == 1 and not m.Arathi.checked, "the zone of now has its sign, not a tick")
             t:ok(m.Arathi.text:find("4 to pick up", 1, true), "its count stays: " .. m.Arathi.text)
             t:ok(table.concat(m.Arathi.tipLines, "\n"):find("on this zone now", 1, true), "and its tooltip says it")
+            t:eq(m.twice, nil, "no two rows say the same")
+            t:eq(drawn(N.ZoneMenuItems()).rows[1].text, m.Arathi.text, "opened afresh: that zone first")
+            -- A zone clicked limits it.
             t:runs("a click on a zone", m.Strangle.func)
-            m.Strangle.refresh(m.Strangle); m.top.refresh(m.top); m.free.refresh(m.free)
-            t:ok(m.Strangle.checked and not m.free.checked, "ticked, and Flow's choice isn't lit")
-            t:ok(m.top.text:find("^Flow works in your zone: it starts"), "the top line: " .. m.top.text)
+            m = drawn(items)
+            t:ok(m.Strangle.checked and m.auto.checked, "ticked, and Auto stays on")
+            t:ok(plain(m.line.text):find("^Flow works in your zone: it starts"), "the line: " .. m.line.text)
+            t:eq(m.free and m.free.text, "Untick my zone: Flow picks again", "one click clears it")
             t:runs("a click on another", m.Arathi.func)
-            m.Arathi.refresh(m.Arathi); m.Strangle.refresh(m.Strangle); m.top.refresh(m.top)
+            m = drawn(items)
             t:ok(m.Arathi.checked and m.Strangle.checked, "both ticked")
-            t:eq(m.top.text, "Flow works through your 2 zones: Arathi Highlands now", "the top line")
+            t:eq(plain(m.line.text), "Flow works through your 2 zones: Arathi Highlands now", "the line")
+            t:eq(m.free.text, "Untick my 2 zones: Flow picks again", "and the way back")
+            t:eq(m.twice, nil, "no two rows say the same")
             t:runs("a second click", m.Strangle.func)
             t:ok(s.pin[ARATHI] and not s.pin[VALE], "only that one is unticked")
-            t:runs("Let Flow pick the zone", m.free.func)
-            m.free.refresh(m.free)
-            t:ok(s.pin == nil and m.free.checked, "none ticked, and lit again")
-            t:ok(nav.zonesOn[1413] and not nav.zonesOn[VALE] and not nav.zonesOn[ARATHI], "the zones you ticked before: as they were")
-            -- Focus's own menu has the same list.
+            t:runs("Flow picks again", m.free.func)
+            m = drawn(items)
+            t:ok(s.pin == nil and not m.free and m.auto.checked and not m.Arathi.checked, "none ticked, Auto goes on")
+            t:ok(nav.zonesOn[VALE] and next(nav.zonesOn, VALE) == nil, "the zones you ticked before: as they were")
+            -- Its own menu has the same list.
             for _, it in ipairs(FM.ZoneItems()) do if it.zoneRow and it.text:find("Strangle") then t:runs("a click there", it.func) end end
-            t:ok(N.ZoneTicked(VALE) and menu().Strangle.checked, "ticked there, and seen in the Zones menu")
+            t:ok(N.ZoneTicked(VALE) and drawn(items).Strangle.checked, "ticked there, and seen in the Zones menu")
             ns.commands.zones("none")
             t:eq(s.pin, nil, "/flow zones none: Flow picks")
-            -- Off: as it always was.
-            s.on = nil
+            -- Something else leads: unticked, with what it waits for; a click makes it lead again.
+            s.custom, nav.sorter, nav.focus = true, "custom", { { key = "test:step", title = "A test" } }
+            m = drawn(items)
+            t:ok(not m.auto.checked and m.line.text:find("waits for your custom route", 1, true) and m.Strangle.checked, "your custom route leads: your own ticks, and the line says what Auto waits for")
+            m.auto.func()
+            t:ok(drawn(items).auto.checked and FM.On(), "a click: Auto leads again")
+            nav.sorter, nav.focus = "distance", {}
+            -- Off: your own ticks exactly as they were.
+            drawn(items).auto.func()
+            m = drawn(items)
+            t:ok(s.on == nil and not m.auto.checked and not m.line and m.select == 2, "off again")
+            t:ok(m.Strangle.checked and not m.Arathi.checked and next(nav.zonesOn, VALE) == nil, "your own tick is back")
+            t:ok(not m.Arathi.text:find(N.NOW_SIGN, 1, true), "no zone of now")
             local pick = N.zonePick
-            m = menu()
-            t:ok(not m.top and not m.free and m.select == 2, "off: Select all and Select no zones, no line on top")
-            t:ok(pcall(m.Strangle.func) and nav.zonesOn[VALE] and nav.zonesOn[1413], "and a click ticks a zone of your own")
+            t:ok(pcall(m.Arathi.func) and nav.zonesOn[ARATHI] and nav.zonesOn[VALE], "and a click ticks a zone of your own")
             N.zonePick = pick
         end) end) end) end) end) end)
     end) end)
 end)
 
-ns:Register("test", "focus: the cut counts the quests that wait for their zone's turn", function(t)
+ns:Register("test", "auto: the cut counts the quests that wait for their zone's turn", function(t)
     lead(function(s)
         local N, D = ns.nav, ns.dungeons
         local function one(key, map, o)

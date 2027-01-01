@@ -285,7 +285,7 @@ function FN.Now(rows, rest)
     local N, D, out = ns.nav, ns.dungeons, {}
     rows = rows or ns.questReview.Rows(rest)
     local level, by = UnitLevel("player"), nil
-    local function yours(zone) return N.ZoneOn(zone) or N.ZoneTicked(zone) end   -- (26.53.216: one Focus comes to later is yours too)
+    local function yours(zone) return N.ZoneOn(zone) or N.ZoneTicked(zone) end   -- (26.53.216: one Auto comes to later is yours too)
     for _, r in ipairs(rows) do
         local un = r.dungeon and D:Unpicked(r.id) or nil
         local off = FN.ZonesOff(r.zones, yours)

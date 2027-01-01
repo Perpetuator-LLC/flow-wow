@@ -1,7 +1,7 @@
 -- Marks the nameplates of units your quests need. Two things at most:
 --   what to do  a small sign with your count (3/10): kill it, loot it, talk to it, use something on it
 --   (o)         beside that: it's for the step you're on now (the mob to kill or loot, the turn-in, quest giver or trainer), or for
---               one right by it (your waypoint's area), in the route colour (purple on Most XP); green on the party member you
+--               one right by it (your waypoint's area), in the route colour (purple in Auto); green on the party member you
 --               follow. No (o): take it if it's in your way. No mark: Flow doesn't need it.
 -- ON FLOW'S OWN NAMEPLATES (26.53.153) they stand with the level at the left (PlateSquare.lua), in Flow's own plain signs, and one
 -- thing to do at most: what the current step wants first, the rest is in the mob's tooltip (QM.One).
@@ -402,7 +402,7 @@ function ns.questMarks.StepDone(key) return key ~= nil and stepDone[key] == true
 function ns.questMarks.KillOf(name) return killOf[tostring(name):lower()] end
 
 -- Who wears Flow's (o): the NPC your current route step is about (a turn-in,
--- a quest giver, a trainer), in the route colour (purple on Most XP); the
+-- a quest giver, a trainer), in the route colour (purple in Auto); the
 -- NPCs of your next few steps, a smaller and fainter (o) (walking into a
 -- camp, everyone you need there is marked: Pyall Silentstride, the cooking
 -- trainer, was step 2 and got no mark); or the party member you follow

@@ -259,11 +259,12 @@ end
 -- that hangs off another (minor = true: professions' own arrow, the dungeon
 -- key, "show only my waypoint") or can't be changed now (greyed) isn't
 -- counted.)
+-- (26.53.228: leads = true: a tick that, while it's on, says it for the others under it, "Auto" for the zones. Off: not counted.)
 function Menu.SectionState(sub)
     local ticks, on = 0, 0
-    for _, it in ipairs(sub) do
-        if it.radio and it.checked and not it.minor then return it.state or it.text end   -- (state: a shorter word for it; 0.35.597: not a choice hanging off a tick, the professions' arrow)
-        if it.checked ~= nil and not it.radio and not it.minor and not it.disabled then
+    for _, it in ipairs(Menu.Here(sub)) do
+        if (it.radio or it.leads) and it.checked and not it.minor then return it.state or it.text end   -- (state: a shorter word for it; 0.35.597: not a choice hanging off a tick, the professions' arrow)
+        if it.checked ~= nil and not it.radio and not it.leads and not it.minor and not it.disabled then
             ticks = ticks + 1
             if it.checked then on = on + 1 end
         end
@@ -1189,6 +1190,43 @@ function Menu.Lines()
 end
 ns.commands.menusections = function() for _, l in ipairs(Menu.Lines()) do print(l) end end
 
+-- The Flow menu's Order section: what the route goes by, and what belongs to that.
+function Menu.OrderItems()
+    local function items(fn)   -- (one that fails is left out, and logged)
+        local ok, res = pcall(fn)
+        if not ok then ns:Log("menu", "a part of Order failed: " .. tostring(res)) end
+        return ok and type(res) == "table" and res or {}
+    end
+    -- (26.53.228) Three orders, one of them on: Auto (Flow chooses the zones and the quests, FocusMode.lua), Shortest path, and your own
+    -- Custom route. (26.53.195) While professions mode leads, that's what's ticked, and an order ends it.
+    local RM = ns.routeMode
+    local lead, lit = RM.Lead(), RM.Order()
+    local ends = lead and (lead.words .. " ends, and your route goes by this.") or nil
+    local order = {
+        { text = ns.theme:ModeText("distance", "Shortest path"), radio = true, checked = lit == "distance",
+            tip = (lit ~= "distance" and ends) or "The nearest steps first, in the zones you ticked. Quests 3 or more levels above you wait.", func = function() RM.Choose("distance") end },
+    }
+    -- On while you've changed the route yourself (a ^, Add to my custom route). Nothing of yours in it: greyed, and its tooltip says how one starts.
+    local has = lit == "custom" or RM.CustomWaits()
+    order[2] = { text = has and ns.theme:ModeText("custom", "Custom route") or "Custom route", radio = true, checked = lit == "custom", disabled = not has or nil,
+        tip = has and (lit ~= "custom" and ends or ns.focus.StateText()) or "You build it yourself. Right-click a quest or a step anywhere: \"Do this first\" or \"Only this quest\".",
+        func = function() RM.Choose("custom") end }
+    if lead and not lead.row then
+        table.insert(order, 1, { text = RM.LeadText(lead), radio = true, checked = true, func = lead.menu,
+            tip = "It leads your route now. Choose another order below to end it, or click here to change it." })
+    end
+    for i, it in ipairs(items(ns.focusMode.Rows)) do table.insert(order, i, it) end
+    order[#order + 1] =
+        -- (26.53.154: one setting, the same words as in Flow Settings. Which zones' new quests are on the route is ticked under Zones.)
+        { text = "Finish each zone before leaving it", checked = ns.nav.ZonesFirstSet(),
+          tip = "On: one zone at a time: the one you're in, then the one you can be done with soonest, on any continent. What you started comes before new quests elsewhere, in a ticked zone or not; what's too hard for now doesn't keep you. "
+            .. "Off: the zone you're in comes first, then the shortest trip, and an unticked zone is left out. Either way Flow never offers a quest to pick up in a zone you haven't ticked.",
+          func = function() ns.nav.SetZonesFirst(not ns.nav.ZonesFirstSet()) end }
+    -- (26.52.49) What you want to do, as a few stops (PlanView.lua).
+    for _, it in ipairs(items(ns.planView.MenuItems)) do order[#order + 1] = it end
+    return order
+end
+
 function Menu:RouteItemsRaw()
     local nav = ns.nav
     local sort = ns.xpValue:Mode()
@@ -1223,36 +1261,7 @@ function Menu:RouteItemsRaw()
               tip = ns.onlyQuest.Now() or ns.focus.StateText(), func = ns.focus.ClearClick },
         })
     end
-    -- (26.53.195) While a mode leads (professions mode, Focus), it's what's ticked, and an order ends it.
-    local RM = ns.routeMode
-    local lead = RM.Lead()
-    local ends = lead and (lead.words .. " ends, and your route goes by this.") or nil
-    local order = {
-        { text = ns.theme:ModeText("distance", "Shortest path"), radio = true, checked = not lead and sort == "distance", tip = ends, func = function() RM.Choose("distance") end },
-        { text = ns.theme:ModeText("xp", "Most XP first"), radio = true, checked = not lead and sort == "xp", tip = ends, func = function() RM.Choose("xp") end },
-        -- On while you've changed the route yourself (a ^, Add to my custom route);
-        -- the two above put you back on an optimised route.
-        -- (0.35.423: only shown while you're on one. Off it, the greyed row
-        -- "Custom route (pick a step: its ^ or Go here next)" made the menu wide.)
-    }
-    if sort == "custom" or lead and RM.CustomWaits() then
-        order[#order + 1] = { text = ns.theme:ModeText("custom", "Custom route"), radio = true, checked = not lead, tip = ends,
-            func = function() RM.Choose("custom") end }
-    end
-    if lead and not lead.row then
-        table.insert(order, 1, { text = RM.LeadText(lead), radio = true, checked = true, func = lead.menu,
-            tip = "It leads your route now. Choose another order below to end it, or click here to change it." })
-    end
-    -- (26.52.85) Focus: one tick, and Flow picks what's worth doing (FocusMode.lua). At the top: it's the shortest answer.
-    for i, it in ipairs(safe(ns.focusMode and ns.focusMode.Rows)) do table.insert(order, i, it) end
-    order[#order + 1] =
-        -- (26.53.154: one setting, the same words as in Flow Settings. Which zones' new quests are on the route is ticked under Zones.)
-        { text = "Finish each zone before leaving it", checked = nav.ZonesFirstSet(),
-          tip = "On: one zone at a time: the one you're in, then the one you can be done with soonest, on any continent. What you started comes before new quests elsewhere, in a ticked zone or not; what's too hard for now doesn't keep you. "
-            .. "Off: the zone you're in comes first, then the shortest trip, and an unticked zone is left out. Either way Flow never offers a quest to pick up in a zone you haven't ticked.",
-          func = function() nav.SetZonesFirst(not nav.ZonesFirstSet()) end }
-    -- (26.52.49) What you want to do, as a few stops (PlanView.lua).
-    for _, it in ipairs(safe(ns.planView and ns.planView.MenuItems)) do order[#order + 1] = it end
+    local order = safe(Menu.OrderItems)
     section("Order", order)
 
     -- Route includes: the kinds of steps, the dungeon run on its own

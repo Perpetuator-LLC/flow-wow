@@ -252,8 +252,8 @@ ns:Register("test", "click: Flow Plan: every tick on the left answers, changes y
             click(function(l) return l.zone == 990002 end, "A zone")
             t:eq(nav.zonesOn[990002], true, "ticked")
             local toggled = 0
-            with(ns.focusMode, "Toggle", function() toggled = toggled + 1 end, function() click(function(l) return l.focus end, "Focus") end)
-            t:eq(toggled, 1, "Focus is the one Focus")
+            with(ns.focusMode, "Toggle", function() toggled = toggled + 1 end, function() click(function(l) return l.focus end, "Auto") end)
+            t:eq(toggled, 1, "Auto is the one Auto")
             t:ok(f.undo:IsShown(), "all of it can be undone")
             nav.focus, nav.sorter = { { key = "900001:x", title = "A step" } }, "custom"
             V.Paint()

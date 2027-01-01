@@ -39,7 +39,7 @@ local function choices(fn)
     local nav = ns.db.nav
     local was = nav.started
     nav.started = nil
-    local ok, err = pcall(ns.picks._case.choices, "xp", nil, false, fn)
+    local ok, err = pcall(ns.picks._case.choices, "distance", nil, false, fn)
     nav.started = was
     if not ok then error(err, 0) end
 end

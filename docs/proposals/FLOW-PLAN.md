@@ -14,7 +14,7 @@ window where you see all of it and change it. (What it was, and why it was built
 - **Under each stop, one line: why it comes here** (`PL.Why`): you put it first; something later needs it; it has to be done
   before a crossing; its zone is being finished first; or it's next on the shortest way. Why a step is on the route at
   all is the step's own card, as everywhere (`WhyHere.lua`).
-- **Over the list, whose order it is**, in a few words: "Shortest path", "Your own order", "Custom route: only ...", "Focus: ...",
+- **Over the list, whose order it is**, in a few words: "Shortest path", "Your own order", "Custom route: only ...", "Auto: ...",
   "professions mode", "your party's shared route". And the way: "about 25 min of travel", by Flow's own costs, only when each leg is known.
 - **Under it, what isn't on the route**: steps you skipped, with when they're back; steps that wait, with what for; the quests in
   your log for later, and those you could drop, each with Flow Quest Log's reason.
@@ -37,7 +37,7 @@ So there is no state "only what I ticked" beside "everything": the ticks are wha
 ## What goes away
 
 "Start this plan", Pause, Stop, Done and "Go on", the separate stops, "Only for this plan", "Clean up my quest log" (the tick for the
-quests in your log) and "Level as fast as I can" (that's Focus). Nothing ticked is lost: ticks of a plan that was never started
+quests in your log) and "Level as fast as I can" (that's Auto, [AUTO-MODE.md](AUTO-MODE.md)). Nothing ticked is lost: ticks of a plan that was never started
 aren't put on the route behind your back, they're offered in one line ("From your earlier plan: ..."). A plan that was running
 becomes the same ticks on your route and an own order of the steps it had left; your own zones and runs stay ticked too.
 

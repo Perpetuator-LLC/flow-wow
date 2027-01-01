@@ -94,7 +94,7 @@ words("nav", { ON, OFF, { "why" }, { "include", next = KINDS }, { "sort", next =
     { "steps", next = { { "area" }, { "all" }, free = "<how many>" } }, { "skipped" }, { "unskip" }, { "professions", next = ONOFF },
     { "profarrow", next = { ON, OFF, { "echo" } } }, { "arrow", next = { { "modern" }, { "3d" }, { "flat" } } },
     { "arrowcolor", next = { { "distance" }, { "route" } } }, { "frame", next = { { "full" }, { "ring" } } },
-    { "markers", next = { { "dots" }, { "arrows" } } }, { "quests" }, { "optimal" }, { "complete" }, { "xp", next = ONOFF }, { "distance" },
+    { "markers", next = { { "dots" }, { "arrows" } } }, { "quests" }, { "optimal" }, { "complete" }, { "xp", next = ONOFF, quiet = true }, { "distance" },
     { "learn" }, { "forget" }, { "stops", quiet = true }, { "hidden", quiet = true }, { "unhide", quiet = true } })
 local ZONE = { list = function() return pluck(ns.nav.ZoneChoicesNow(), "name") end, free = "<a zone>" }
 words("zones", { { "all" }, { "none" }, { "here", "only the one you're in" }, { "first", "finish each zone before leaving it" },
@@ -105,7 +105,8 @@ words("follow", { { "off" }, { "stop", quiet = true }, list = group, free = FRIE
 words("party", { { "share" }, { "join" }, { "leave" }, { "quests", next = { { "mine" }, { "party" }, list = group, free = FRIEND } },
     { "follow", next = { { "off" }, list = group, free = FRIEND } }, { "mine", quiet = true }, { "help", quiet = true } })
 words("focus", { { "clear", "no custom route" } })
-words("focusmode", { ON, OFF, { "skip" } })
+words("auto", { ON, OFF, { "skip", "not this zone" } })
+words("focusmode", { ON, OFF, { "skip" } })   -- (its older name)
 words("plan", { { "why" } })
 words("tracker", { ON, OFF, { "flow", "unfolded" }, { "fold" }, { "dock", "under Questie's" }, { "undock" }, { "here" }, { "next" } })
 words("look", { { "off", "put it away" }, { "stop", "look for nothing" }, { "key", next = free(KEY) }, free = "<a name to look for>" })

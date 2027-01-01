@@ -1,6 +1,6 @@
 -------------------------------------------------------------------------------
 -- Flow - Nav/RouteMode.lua
--- When something else decides what's on the route for a while (26.52.51): Focus (FocusMode.lua).
+-- When something else decides what's on the route for a while (26.52.51): Auto (FocusMode.lua).
 --
 -- A route mode lays its own answers over yours. Your zones, dungeon runs, custom route and step ticks are never written
 -- by it, so there's nothing to put back when it ends: not after a /reload, a logout or an error either. The places that
@@ -14,18 +14,18 @@
 --     -- (26.53.216) A mode with zones of its own to tick: while it's on, every zone tick is one of these and yours aren't touched.
 --     picks = fn() -> { [zone] = any },  setZone = fn(zone, on),  setZones = fn({ [zone] = true }),
 --     doneZones = fn() -> { [zone] = true },  zoneLine = fn() -> who chooses the zone, in words,
---     zoneMenu = fn() -> { top = entry, free = entry (in place of Select all and none), tip = a row's tooltip },
+--     choosing = fn() -> bool,      -- it's ticked and about to lead, its zone not chosen yet: the ticks are its own already (RM.Zoned)
 --     filter = fn(steps) -> steps,  aside = fn() -> every step before the cut, words,
 --     asideBy = fn(words) -> who, how to undo it,         -- for Flow Quest Log, when the words are its own
 --     pick = fn(nav, step key or nil, toCustom) -> true: it took the pick (N:Select),
---     word = "Focus",  title = fn() -> "Focus: Arathi Highlands",  short = fn() -> the same for a narrow place,
+--     word = "Auto",  title = fn() -> "Auto: Arathi Highlands",  short = fn() -> the same for a narrow place,
 --     empty = fn() -> words for an empty route,
 --     refuses = fn(quest) -> why a quest given here isn't on the route, or nil,
 --     why = fn(step) -> words, or nil: why the mode has it on the route (WhyHere.lua),
 --     choice = fn() -> string,      -- changes when YOU change it (LoginPromise.lua, RouteWatch.lua)
 --     idle = fn() -> words, or nil, -- it's waiting: the bar says so
 --     menu = fn() -> menu entries,  tip = fn() -> lines (the bar's tooltip),
---     -- (26.52.85, for Focus:)
+--     -- (26.52.85, for Auto:)
 --     yourTicks = true,             -- your usual ticks say which kinds of step are on the route, not the custom route's
 --     yourRuns = true,              -- the dungeon runs are yours: "Why it's here" says so
 --     zonesFirst = true,            -- its zones are finished first, other zones' quests aren't cut (N.ZonesFirstOn)
@@ -42,6 +42,10 @@
 --                                   --   is your own pick (false for a step that only rides along; no step: is it the whole route?)
 --     keys = fn(steps) -> { [key] = any },   -- steps that count as picked by you: no zone, tick or full log takes them off
 --     stop = fn(quiet),             -- ends it; quiet: without its line in chat (RM.Choose: you chose an order; 26.53.195)
+--     -- (26.53.228) A mode that is one of the three orders itself:
+--     objective = "auto",           -- what the route is weighed by while it leads (XpValue.lua), and the order's key: choosing it starts the mode
+--     start = fn(),  started = fn() -> bool (ticked, leading or not),  lit = fn() -> bool (ticked, and nothing else leads),
+--     ended = "Auto is off...",     -- what the chat says first when you choose another order
 --     color = fn() -> { hex = },    -- its own colour where its name stands (the Flow Router, the menu); gold without one
 --     row = true,                   -- it has a row of its own under Order in the Flow menu: no second one
 --     last = fn(shown, held) -> shown,   -- the last word on what's on the route (26.53.130): a step that says why there's none })
@@ -49,8 +53,8 @@
 -- With a mode on, the route's other kinds of step (trainers, repairs, the bank...) go by the custom route's ticks
 -- (without yourTicks).
 --
--- One leads at a time, the last you asked for: ticking Focus stops professions mode and puts the custom route aside;
--- starting either of those puts Focus aside until they end. (Until 26.53.132 Flow Plan was a mode too: now it's the route itself.)
+-- One leads at a time, the last you asked for: ticking Auto stops professions mode and puts the custom route aside;
+-- starting either of those puts Auto aside until they end. (Until 26.53.132 Flow Plan was a mode too: now it's the route itself.)
 -------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -78,8 +82,7 @@ function RM.On()
     return nil
 end
 -- Asks the mode that's on -> its answer; nil with none on, no such answer or an error (logged).
-function RM.Ask(what, ...)
-    local def = RM.On()
+local function ask(def, what, ...)
     local fn = def and def[what]
     if fn == nil then return nil end
     if type(fn) ~= "function" then return fn end
@@ -88,6 +91,18 @@ function RM.Ask(what, ...)
     if RM.said ~= tostring(a) then RM.said = tostring(a); ns:Log("nav", "route mode, " .. what .. ": " .. tostring(a)) end
     return nil
 end
+function RM.Ask(what, ...) return ask(RM.On(), what, ...) end
+-- The mode whose zones are the ones to tick now, or nil: they're yours. Also one that's about to lead: the ticks are its own from
+-- the click on, not from when it has chosen its zone. (Which zones the route goes by is RM.On's: N.ZonesSel.)
+function RM.Zoned()
+    local def = RM.On()
+    if def then return def.picks and def or nil end
+    for _, m in ipairs(list()) do
+        if m.def.picks and m.def.choosing and m.def.choosing() then return m.def end
+    end
+    return nil
+end
+function RM.AskZoned(what, ...) return ask(RM.Zoned(), what, ...) end
 
 -------------------------------------------------------------------------------
 -- What leads the route in place of your own order (26.53.195)
@@ -103,7 +118,7 @@ function RM.Lead()
     if def and def.custom then return nil end
     if def then
         local c = RM.Ask("color")
-        return { key = key, words = tostring(RM.Ask("title") or def.word or "?"), hex = c and c.hex or "ffd200", stop = def.stop, row = def.row,
+        return { key = key, words = tostring(RM.Ask("title") or def.word or "?"), hex = c and c.hex or "ffd200", stop = def.stop, row = def.row, ended = def.ended,
             menu = function() if def.menu then ns.menu:Open(def.menu()) end end, tip = def.tip }
     end
     local PF = ns.profFocus
@@ -116,14 +131,38 @@ function RM.LeadText(lead) return "|cff" .. lead.hex .. lead.words .. "|r" end
 -- Is there a route of your own to go back to: lines of a custom route that wait, or something you put first?
 function RM.CustomWaits() return ns.picks.Any() or ns.focus.Custom() and #ns.focus.Lines() > 0 end
 
--- You chose an order (order: "distance", "xp", "custom" or another registered one): what leads ends, and the route goes by it.
+-- The order that's lit wherever they stand side by side (the Flow Router, the Flow menu): "auto", "distance", "custom" or another
+-- registered one; nil: something that is none of them leads (professions mode).
+function RM.Order()
+    local def = RM.On()
+    if def and def.objective then return def.objective end
+    if RM.Lead() then return nil end
+    for _, m in ipairs(list()) do
+        if m.def.objective and m.def.lit and m.def.lit() then return m.def.objective end
+    end
+    return ns.xpValue:Mode()
+end
+
+-- You chose an order (order: "auto", "distance", "custom" or another registered one): what leads ends, and the route goes by it.
 function RM.Choose(order)
     local first
     local mode = RM.On()
+    for _, m in ipairs(list()) do
+        if m.def.objective == order then
+            if RM.Order() ~= order then m.def.start() end
+            return
+        end
+    end
+    if order == RM.Order() then return end   -- (it's lit already: what waits behind it goes on waiting)
+    -- (Nothing of yours to go back to, or no such order: it says so, and what leads goes on.)
+    if order == "custom" and not (mode and mode.custom) and not RM.CustomWaits() or order ~= "custom" and not ns:Get("routeObjective", order) then
+        ns.xpValue:SetMode(order)
+        return
+    end
     -- (A custom route with your own waiting behind it: choosing "custom" is choosing it; another order ends it, and what waits behind it.)
     if mode and mode.custom then
         if order == "custom" then return end
-        first = "Your custom route"
+        first = "Your custom route ended."
         mode.stop()
     end
     local function stopAll()
@@ -131,15 +170,22 @@ function RM.Choose(order)
         for _ = 1, 5 do   -- (one may wait behind another)
             local lead = RM.Lead()
             if not (lead and lead.stop) or lead.key == last then break end
-            first, last = first or lead.words, lead.key
+            first, last = first or lead.ended or (lead.words .. " ended."), lead.key
             lead.stop(true)
+        end
+        -- (One that's ticked and doesn't lead, still choosing its zone or waiting behind what just ended, would take over again.)
+        for _, m in ipairs(list()) do
+            if m.def.started and m.def.started() then
+                first = first or m.def.ended
+                m.def.stop(true)
+            end
         end
     end
     stopAll()
     ns.xpValue:SetMode(order)
-    stopAll()   -- (Focus waits behind a custom route, and would lead as soon as that one gives way)
+    stopAll()   -- (Auto waits behind a custom route, and would lead as soon as that one gives way)
     if first then
-        ns:Print(first .. " ended. " .. (ns.xpValue:IsCustom() and "You're back on your custom route." or "Your route goes by " .. ns.nav.OrderName() .. " now."))
+        ns:Print(first .. " " .. (ns.xpValue:IsCustom() and "You're back on your custom route." or "Your route goes by " .. ns.nav.OrderName() .. " now."))
     end
 end
 
@@ -150,7 +196,10 @@ end
 function RM.Said()
     local def = RM.On()
     if def and def.custom then return nil end
-    if def then return def, tostring(RM.Ask("title") or def.word or "?"), false end
+    if def then
+        local lead = RM.Lead()
+        return def, lead and RM.LeadText(lead) or tostring(def.word or "?"), false   -- (26.53.228: in its own colour)
+    end
     for _, m in ipairs(list()) do
         local ok, words = pcall(m.def.idle or function() end)
         if ok and words then return m.def, words, true end
@@ -232,7 +281,10 @@ function RM.UpdateArrowLine()
     end
     -- (Where it sits: with the arrow's other lines, by length. Nav.lua N.LayoutLines.)
     if RM.toggle:GetNumPoints() == 0 then RM.toggle:SetPoint("TOP", arrow, "BOTTOM", 0, -66) end
-    if on then RM.toggle.text:SetText(tostring(RM.Ask("short") or RM.Ask("title")) .. "  |cff888888(click: change)|r") end
+    if on then
+        local c = RM.Ask("color")
+        RM.toggle.text:SetText("|cff" .. (c and c.hex or "ffd200") .. tostring(RM.Ask("short") or RM.Ask("title")) .. "|r  |cff888888(click: change)|r")
+    end
     RM.toggle:SetShown(on)
 end
 function RM.Update()
