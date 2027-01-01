@@ -390,33 +390,83 @@ ns:Register("test", "nameplates: an enemy that sneaks is never taken for one of 
     end)
 end)
 
-ns:Register("test", "nameplates: why your target has no health bar is kept, the last ten, never a player (26.53.253)", function(t)
+ns:Register("test", "nameplates: who has none, and why, is kept: your target, and players you point at, never a name (26.53.263)", function(t)
+    local M = ns.plateMissing
     stage(function(is, a)
+        ns.db.plateOwn.noBar = nil
         local list = function() return ns.db.plateOwn.noBar or {} end
-        local who, has = { attack = false, feels = 4 }, false
-        local of = O.PlateOf
-        with(O, { Alive = function() return true end, Fights = function() return false end, NameOf = function() return "Syndicate Prowler" end, Facts = function() return who end,
-            PlateOf = function(unit) if unit == "target" then return has and a or nil end return of(unit) end }, function()
-            who = { attack = true, feels = 2, wanted = true }
-            O.Targeted()
-            t:ok(#list() == 1 and O.NoBarWords(list()[1]):find("the game gives it no nameplate", 1, true) and O.NoBarWords(list()[1]):find("wants it killed: yes", 1, true), "no nameplate: said so")
-            who = { feels = 2 }
-            O.Targeted()
-            t:ok(O.NoBarWords(list()[1]):find("attack it: hidden", 1, true), "what the game hides: said so")
-            who = { attack = true, player = true }
-            O.Targeted()
-            t:eq(#list(), 2, "a player: never")
-            who = { attack = false, feels = 6 }
-            O.Targeted()
-            t:eq(#list(), 2, "somebody of the town: as it should be")
-            who, has, is.player = { attack = true, feels = 2 }, true, { attack = true }
-            O.Take("player"); O.Targeted()
-            t:eq(#list(), 2, "one with its health bar: nothing to say")
-            has = false
-            for _ = 1, 15 do O.Targeted() end
-            t:eq(#list(), O.NO_BAR, "the last ten")
-            t:ok(table.concat(O.Lines(), "\n"):find("Syndicate Prowler", 1, true), "in the diagnostics")
+        local who, has, id, of = {}, false, 0, O.PlateOf
+        with(M, { Alive = function() return true end, Id = function() return id end, Settings = function() return "made up" end,
+            Facts = function() local e = {}; for k, v in pairs(who) do e[k] = v end return e end }, function()
+            with(O, { NameOf = function() return "Syndicate Prowler" end, PlateOf = function(unit) if unit == "target" or unit == "mouseover" then return has and a or nil end return of(unit) end }, function()
+                local function first() return list()[1] and M.Words(list()[1]) or "" end
+                who = { attack = true, feels = 2, wanted = true }
+                M.Look("target")
+                t:ok(#list() == 1 and first():find("Syndicate Prowler: the game gives it no nameplate", 1, true) and first():find("wants it killed", 1, true), "a mob with no nameplate")
+                M.Count("nameplate1", "mob")
+                t:ok(list()[1].came, "and one came later")
+                who = { feels = 2 }
+                M.Look("target")
+                t:ok(first():find("attack it: hidden", 1, true), "what the game hides: said so")
+                who = { attack = false, feels = 6 }
+                M.Look("target")
+                t:eq(#list(), 2, "somebody of the town: as it should be")
+                who = { attack = false, feels = 2, player = true, side = "other", pvp = false }
+                M.Look("target")
+                t:ok(first():find("a player of the other side, not flagged: the game gives it no nameplate", 1, true) and not first():find("Prowler", 1, true) and list()[1].name == nil, "a player of the other side: said so, without a name")
+                id = 1; M.Look("mouseover", true); M.Look("mouseover", true)
+                t:ok(#list() == 4 and first():find("pointed at a player", 1, true), "pointed at: noted, and the same one not again at once")
+                who = { attack = false, feels = 5, player = true, side = "own", pvp = false }
+                id = 2; has = true; is.player = but("friend", {}); O.Take("player")
+                M.Look("mouseover", true)
+                t:eq(#list(), 4, "one of your side with a nameplate that shows: nothing to say")
+                who.side = "other"; id = 3
+                M.Look("mouseover", true)
+                t:ok(#list() == 5 and first():find("Flow's, taken for friend", 1, true), "of the other side: noted all the same, and what Flow took them for")
+                who = { attack = true, feels = 2 }
+                is.player = WHO.mob; O.Take("player"); M.Look("target")
+                t:eq(#list(), 5, "a mob with its health bar: nothing")
+                M.Look("mouseover", true)
+                t:eq(#list(), 5, "a mob pointed at: never")
+                has = false
+                for _ = 1, 15 do M.Look("target") end
+                t:eq(#list(), M.KEEP, "the last ten")
+                t:ok(table.concat(O.Lines(), "\n"):find("Syndicate Prowler", 1, true), "in the diagnostics")
+            end)
+            M.sides = {}
+            who = { player = true, side = "other", pvp = true }; M.Count("x", "foe"); M.Count("x", "foe")
+            who = { player = true, side = "other", pvp = false }; M.Count("x", "friend")
+            who = { player = true, side = "own", pvp = false }; M.Count("x", nil)
+            who = { attack = true }; M.Count("x", "mob")
+            t:ok(M.sides["a player of the other side, flagged for PvP, taken for foe"] == 2 and M.sides["a player of the other side, not flagged, taken for friend"] == 1
+                and M.sides["a player of your side, not flagged, left to the game"] == 1, "counted by side and by what Flow took them for")
+            t:ok(M.Lines()[1]:find("taken for foe 2", 1, true), "and said")
         end)
+        ns.db.plateOwn.noBar = nil
+    end)
+    t:runs("the game's own calls", M.Facts, "player")
+    t:runs("its settings", M.Settings)
+end)
+
+ns:Register("test", "nameplates: whoever there is, either Flow's nameplate or the game's can be seen (26.53.263)", function(t)
+    stage(function(is, a, ua)
+        for _, attack in ipairs({ "yes", "no", "hidden" }) do
+            for _, player in ipairs({ true, false }) do
+                for feels = 0, 8 do
+                    for _, all in ipairs({ true, false }) do
+                        is.player = { player = player, feels = feels > 0 and feels or nil, name = "Somebody", token = player and "ROGUE" or nil }
+                        if attack ~= "hidden" then is.player.attack = attack == "yes" end
+                        ns.db.plateOwn.whose = not all and "enemies" or nil
+                        O.Take("player")
+                        local f = O.Of(a)
+                        local ours = f and f:IsShown() and (f.health:IsShown() or f.name:IsShown()) or false
+                        t:ok(ours ~= seen(ua) and (ours or seen(ua)), string.format("attack %s, player %s, reaction %d, everyone %s", attack, tostring(player), feels, tostring(all)))
+                        O.Give(a)
+                        t:ok(seen(ua), "given back: the game's")
+                    end
+                end
+            end
+        end
     end)
 end)
 

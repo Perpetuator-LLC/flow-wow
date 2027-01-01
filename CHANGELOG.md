@@ -1,5 +1,9 @@
 # Changelog
 
+## 26.53.263
+
+- **Nameplates, to find out why some players have none:** Flow's diagnostics now keep, for the last ten you target or point at, whether the game gives them a nameplate, what Flow made of it and which of the game's settings are on. They count players' nameplates by side too. Never a player's name. Nothing on the screen changes.
+
 ## 26.53.262
 
 - A self-test no longer fails because the tests before it took long: the sample on the Buffs tab of Flow HUD always did come and go by itself, the test asked in a frame Flow lets by. Every self-test now starts in a frame with room. Nothing changes while you play.

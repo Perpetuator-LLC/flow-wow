@@ -42,7 +42,7 @@
 --   calm     the people of a town, pets and totems of your side: level and name alone, and a health bar once they're hurt
 -- CALM NEEDS A CLEAR ANSWER (26.53.253). A mob that sneaks had only its name until the fight began. Whoever is hostile to you, whoever a quest of yours
 -- wants killed, and whoever the game won't tell of is an enemy, whatever "can you attack it?" says at that moment; and it's asked again when you target it
--- and when what's on it changes. The other reading is that the game makes no nameplate for it: O.noBar keeps your last targets without one.
+-- and when what's on it changes. The other reading is that the game makes no nameplate for it: PlateMissing.lua keeps your last targets without one.
 -- It can change while the nameplate is up (a duel, a mind control, PvP switched on): the game says so, and it's given back and drawn anew.
 -- The game keeps: plates it won't let an add-on touch ("forbidden": friends in dungeons), those that are only a widget, your own, and things.
 -- Who shows a nameplate at all is the game's setting, and Flow never changes it.
@@ -225,6 +225,7 @@ O.EXTRAS = {
     cast = { name = "Casts on nameplates", off = function(rec) S.CastOver(rec.f) end, parts = { "CastBarsContainer" } },
     heals = { name = "Healing on its way on nameplates", off = function(rec) S.Coming(rec.f) end },
     names = { name = "The colour of the names", off = function(rec) S.Tint(rec.f, nil) end },
+    record = { name = "The note of who has no nameplate" },
 }
 local partOf = {}        -- [the game's part] = the extra that's in its place
 local function without(d)
@@ -777,7 +778,7 @@ ns:On("NAME_PLATE_UNIT_ADDED", function(unit)
     units[unit] = true
     if not O.On() then return end
     safely(O.Take, unit)
-    safely(O.Came, unit)
+    O.Extra("record", ns.plateMissing.Count, unit, by[unit] and by[unit].kind)
     ns.perf.Soon("nameplates still see-through", check)
 end)
 ns:On("NAME_PLATE_UNIT_REMOVED", function(unit)
@@ -786,48 +787,13 @@ ns:On("NAME_PLATE_UNIT_REMOVED", function(unit)
     if rec then safely(O.Give, rec.plate) end
 end)
 
--------------------------------------------------------------------------------
--- Your target has no health bar over it: why? (26.53.253) The last O.NO_BAR of them are kept with your settings, for the diagnostics.
--------------------------------------------------------------------------------
-O.NO_BAR = 10
--- Pure: one in words. e: { at, name, plate (it has one), kind or why (whose Flow took it for, or why the game's shows), attack, feels, wanted, fight, came }
-function O.NoBarWords(e)
-    local function says(v) if v == nil then return "hidden" end return v and "yes" or "no" end
-    return string.format("%s %s: %s; can you attack it: %s, its reaction to you: %s, a quest of yours wants it killed: %s, in a fight: %s%s", tostring(e.at), tostring(e.name),
-        not e.plate and "the game gives it no nameplate" or e.kind and "Flow took it for " .. e.kind .. ", so its name alone" or "the game's own nameplate: " .. tostring(e.why),
-        says(e.attack), e.feels and tostring(e.feels) or "hidden", says(e.wanted or false), says(e.fight or false), e.came and string.format("; a nameplate came %.0f s later", e.came) or "")
-end
-function O.Fights(unit) return ns.rotation.Yes(UnitAffectingCombat(unit), false) end
-function O.Alive(unit) return ns.rotation.Yes(UnitExists(unit), false) and not ns.rotation.Yes(UnitIsDead(unit), false) end
-local noBar, noBarAt        -- the last one, while it's your target, and when that was
+-- Your target has the game's nameplate: asked once more whose it is. (Why one shows nothing is noted in PlateMissing.lua.)
 function O.Targeted()
-    noBar = nil
-    if not O.On() or not O.Alive("target") then return end
-    local plate = O.PlateOf("target")
-    local rec = plate and mine[plate] or nil
-    if plate and not rec then                               -- (one the game's is on: asked once more)
-        for unit in pairs(units) do if not by[unit] and O.PlateOf(unit) == plate then O.Take(unit) end end
-        rec = mine[plate]
-    end
-    if rec and not rec.f.has.bare then return end
-    local k = O.Facts("target")
-    if k.player or k.owned then return end                  -- (never a player's name)
-    local kind, why = O.Whose(k, O.Everyone())
-    if kind == "calm" and (k.feels or 0) >= 5 then return end        -- (somebody of the town: as it should be)
-    local list = ns.db.plateOwn.noBar or {}
-    ns.db.plateOwn.noBar = list
-    noBar = { at = date and date("%d %b %H:%M:%S") or "?", name = A.Safe(O.NameOf("target")) or "a name the game hides", plate = plate and true or false, kind = rec and rec.kind or nil,
-        why = not rec and why or nil, attack = k.attack, feels = k.feels, wanted = k.wanted or nil, fight = O.Fights("target") or nil }
-    table.insert(list, 1, noBar)
-    list[O.NO_BAR + 1] = nil
-    noBarAt = GetTime()
+    local plate = O.On() and O.PlateOf("target") or nil
+    if not plate or mine[plate] then return end
+    for unit in pairs(units) do if not by[unit] and O.PlateOf(unit) == plate then O.Take(unit) end end
 end
 ns:On("PLAYER_TARGET_CHANGED", function() safely(O.Targeted) end)
--- It has one now.
-function O.Came(unit)
-    if not noBar or noBar.came or noBar.plate or not ns.rotation.Yes(UnitIsUnit(unit, "target"), false) then return end
-    noBar.came = GetTime() - noBarAt
-end
 
 -- (One the game won't even name to an add-on: only counted.)
 ns:On("FORBIDDEN_NAME_PLATE_UNIT_ADDED", function() if O.On() then stays(O.FORBIDDEN) end end)
@@ -908,9 +874,7 @@ function O.Lines()
         S.refused and ("; the game refused one: " .. S.refused) or "")
     out[#out + 1] = string.format("  raid marks: %d, which one hidden %d, left to the game %d; enemies' own buffs put beyond the signs %d%s", st.marks, st.marksHidden, st.marksLeft, st.beside,
         O.stuck and ("; not any more, so the signs stand under the plate: " .. O.stuck) or "")
-    local list = cfg().noBar or {}
-    out[#out + 1] = "  your last targets without a health bar: " .. (#list == 0 and "none" or "")
-    for _, e in ipairs(list) do out[#out + 1] = "    " .. O.NoBarWords(e) end
+    for _, l in ipairs(ns.plateMissing.Lines()) do out[#out + 1] = l end
     for _, l in ipairs(ns.plateApart.Lines()) do out[#out + 1] = l end
     for _, l in ipairs(ns.castLine.Lines()) do out[#out + 1] = l end
     for _, l in ipairs(ns.nameTone.Lines()) do out[#out + 1] = l end
