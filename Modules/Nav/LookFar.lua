@@ -37,10 +37,9 @@ L.GAME_FAR = 5       -- seconds the game's own "Out of range." counts though it 
 -------------------------------------------------------------------------------
 -- The game says it's further than 28 yards: true; nil: nearer, or not said. Not in a fight (L.NearOf).
 function L.Beyond(unit)
-    if not (unit and CheckInteractDistance) or InCombatLockdown() then return nil end
-    local ok, r = pcall(CheckInteractDistance, unit, 4)
-    if not ok or A.Safe(r) then return nil end
-    return (A.Safe(r) == false or type(r) == "nil") and true or nil   -- (hidden: neither)
+    if not unit or InCombatLockdown() then return nil end
+    local near, said = ns.howNear.Within(unit, ns.howNear.TWENTY_EIGHT)
+    return said and not near and true or nil                 -- (hidden: neither)
 end
 -- Pure: a spell to throw, not your attack.
 function L.IsSpell(spell) return spell ~= nil and spell ~= "" and spell ~= "Attack" and spell ~= "Auto Attack" end

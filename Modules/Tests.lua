@@ -6960,16 +6960,45 @@ ns:Register("test", "taint: the distance question is asked in a fight only about
     -- the cast recorder asked how far the target was on every cast in a
     -- fight, also with a friend, yourself or nothing targeted, which the game
     -- forbids there.
-    local E = ns.rotation
-    t:ok(E.MayAskDistance(false, true, false, false), "out of a fight: a friend is fine")
-    t:ok(E.MayAskDistance(true, true, true, false), "in a fight: an enemy you can attack")
-    t:ok(not E.MayAskDistance(true, true, false, false), "in a fight, a friend (or yourself): not asked")
-    t:ok(not E.MayAskDistance(true, true, true, true), "in a fight, a corpse: not asked")
-    t:ok(not E.MayAskDistance(true, false, false, false), "nobody targeted: not asked")
-    t:ok(not E.MayAskDistance(false, false, false, false), "nobody targeted, out of a fight: not asked")
-    if not InCombatLockdown() then
-        t:ok(pcall(E.Near, "target"), "asking about your target now: no error")
+    local N = ns.howNear
+    t:ok(N.May(false, true, false, false), "out of a fight: a friend is fine")
+    t:ok(N.May(true, true, true, false), "in a fight: an enemy you can attack")
+    t:ok(not N.May(true, true, false, false), "in a fight, a friend (or yourself): not asked")
+    t:ok(not N.May(true, true, true, true), "in a fight, a corpse: not asked")
+    t:ok(not N.May(true, false, false, false), "nobody targeted: not asked")
+    t:ok(not N.May(false, false, false, false), "nobody targeted, out of a fight: not asked")
+    t:runs("asking about your target now", ns.rotation.Near, "target")
+end)
+
+-- (26.53.281) A druid healing with clicks on their own unit frame: "blocked ... UNKNOWN()" each time the mouse came to it, in a fight.
+ns:Register("test", "taint: whoever you point at, heal or gather from in a fight, the game is asked nothing it forbids there", function(t)
+    local N, fight, who, answer, asked = ns.howNear, true, "friend", true, {}
+    local stand = {
+        Fight = function() return fight end, There = function() return who ~= "nobody" end, Enemy = function() return who == "enemy" or who == "corpse" end,
+        Dead = function() return who == "corpse" end, Game = function(unit, far) asked[#asked + 1] = unit .. " " .. far return true, answer end,
+    }
+    local function run()
+        for _, one in ipairs({ "friend", "corpse", "nobody" }) do
+            who = one
+            t:runs("the record of nameplates", ns.plateMissing.Facts, "player")
+            t:ok(ns.rotation.Near("target") == nil and ns.actions.TargetInReach() == nil and not ns.look.NearOf("target") and not ns.look.Beyond("target"), one .. ": no answer")
+            t:eq(table.concat(asked, ", "), "", one .. ": not asked")
+        end
+        who = "enemy"
+        t:ok(N.Within("target", N.TEN) == true and asked[1] == "target 3", "an enemy: asked")
+        answer = false
+        t:eq(N.Within("target", N.TEN), false, "and too far is no")
+        fight, who = false, "friend"
+        t:eq(ns.plateMissing.Facts("player").near, false, "out of a fight: asked about anybody")
+        answer = nil
+        local near, said = N.Within("target", N.TWENTY_EIGHT)
+        t:ok(near == nil and said == true, "nothing said where no is meant: known apart from what's hidden")
     end
+    for name, fn in pairs(stand) do
+        local inner = run
+        run = function() with(N, name, fn, inner) end
+    end
+    run()
 end)
 
 ns:Register("test", "heals: hit a lot, a heal that lands at once; Shift + key casts the same", function(t)

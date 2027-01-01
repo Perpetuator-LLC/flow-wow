@@ -72,6 +72,7 @@ replaces something of the game's, or takes a key, comes with its way back: a `fa
   And with the usual "Keep set for" ticks in the usual order (26.53.181, `Modules/Gear/KeepSets.lua`), not the player's: every spec of the class but that fourth, so for most classes more than one counts. A test that needs to know which specs count says them (`{ "dps", "tank" }`, with `placed` and `main` for an order of your own; 26.53.184).
   None of the player's choices for the buttons is there either, nor their "Use Flow's choices" for a situation (26.53.218, `Modules/Rotation/Situations.lua`): a test puts its own in `ns.db.buttonPins` and `ns.db.buttonSit`.
   It goes by the usual choices for the professions, not the player's (26.53.115, `PC.SAVED` in `Modules/Crafting/ProfChoice.lua`): a test about an aim, a buying tick, the plan or professions mode sets its own.
+  How near somebody is, is asked only through `ns.howNear.Within` (26.53.281, `Modules/HowNear.lua`; lint refuses the game's own call elsewhere): in a fight the game forbids it about anybody but an enemy, and blocks Flow.
   Nobody is typing in it either (26.53.114): a window that waits for a key, and "is the player typing?", go through `ns.ui.CatchKeys` / `ns.ui.Typing` (`Modules/UI/KeyCatch.lua`, docs/UI.md; lint refuses the game's own calls elsewhere). A made-up quest's number is one nobody has done (900001 and up, 26.53.146: quest 900 is a real one), and what's asked of it (`InLog`, `IsCompleted`) is stood in. A made-up spot that must be on no open map has a map number of its own and no world place: the map last opened may well have that place on it.
   Start a name with its area and a colon: the run's time is told by area ("by area" under "slowest tests").
 - Tests run at a `/reload` until a version has been tested whole, and with `/flow test`. (26.52.104) A reload runs at most
@@ -278,6 +279,7 @@ If anything is there, fix it before other work, even if nobody mentioned it:
    "--- problems" (26.53.67, `Modules/BarTaint.lua`): when a button's field was touched, what ran just before, and all of it at the block.
    The "help tip" lines there come first (26.53.79, `Modules/HelpTips.lua`): one an add-on put up marks the bars at each change of form for as long as it's up (Questie's did, confirmed 30 December; cure: `/questie journey`, close it, `/reload`).
 4. Add a test (see "taint:" tests in `Modules/Tests.lua`, which use `issecurevariable`).
+   **"UNKNOWN()"** is a function Flow called through `pcall`: "asked for by" in the record under "action buttons" has the line (26.53.281).
 5. If you can't tell the root cause from the log and taint.log, ask the player what they clicked.
    Don't guess-fix.
 

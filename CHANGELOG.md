@@ -1,5 +1,13 @@
 # Changelog
 
+## 26.53.281
+
+Not checked in game yet:
+
+- **Fixed: "Flow has been blocked from an action" in a fight, when you point at yourself or a friend** (since 26.53.263). Flow asked the game how near whoever is under your mouse is, and in a fight the game allows that only about an enemy. Healing with clicks on your own unit frame set it off, as did a friendly player's nameplate coming up. Nothing was lost by it but the message: it was for a line in the diagnostics.
+- A dead enemy you target in a fight, to skin or gather from, could set off the same message; no more.
+- If the game blocks something of Flow's again, the diagnostics name the line of Flow's that asked.
+
 ## 26.53.280
 
 Not checked in game yet:

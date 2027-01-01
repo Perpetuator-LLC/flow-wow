@@ -25,6 +25,7 @@ BT.KEEP = 12        -- calls kept, and errors
 BT.EVERY = 2        -- seconds between looks out of a fight
 BT.LOOKS = 4        -- looks after calls in one frame, at most
 BT.MOMENT = 1       -- blocked actions this close are one moment
+BT.ASKERS = 6       -- of one moment, this many blocks are traced
 BT.BLOCKS, BT.TURNS = 6, 12   -- moments and changes kept in the saved data
 BT.BARS = { "ActionButton", "MultiBarBottomLeftButton", "MultiBarBottomRightButton", "MultiBarRightButton", "MultiBarLeftButton",
     "MultiBar5Button", "MultiBar6Button", "MultiBar7Button" }
@@ -56,6 +57,26 @@ function BT.From(stack)
         end
     end
     return #out > 0 and table.concat(out, " < ") or "the game"
+end
+
+-- Pure (26.53.281): who was running when the game said it refused something, from the stack of Flow's own handler of that: the game tells of it in
+-- the middle of the call, so below the lines that brought the word here (the event's, Core.lua and Perf.lua) stands the one that asked.
+-- "UNKNOWN()" alone, four times in a fight, was a day's search. -> "CheckInteractDistance, Flow/PlateMissing.lua:42 < ...", or "the game"
+BT.BUS = { ["BarTaint.lua"] = true, ["Core.lua"] = true, ["Perf.lua"] = true }
+function BT.Blame(stack)
+    local rest, name, past = {}, nil, false
+    for line in tostring(stack or ""):gmatch("[^\n]+") do
+        local file = line:match("([^/\\]+%.lua)\"?%]?:%d+")
+        if not past and file and not BT.BUS[file] then past = true end
+        -- (The game's function stands right above who called it. Through a pcall it has no name.)
+        if not past then
+            local fn = line:match("%[C%].-in function [`'\"<]*([%w_:%.]+)")
+            if fn and fn ~= "pcall" and fn ~= "xpcall" and not fn:find("^0x") then name = fn elseif file then name = nil end
+        else rest[#rest + 1] = line end
+    end
+    if not past then return "nobody the stack names (the word of it came by itself)" end
+    local from = BT.From(table.concat(rest, "\n"))
+    return name and name .. ", " .. from or from
 end
 
 -- Pure: puts e at the end of a list that keeps `keep`; the same thing from the same lines again only counts.
@@ -176,16 +197,21 @@ function BT.New(o)
     end
 
     -- A blocked action. -> the moment it belongs to
-    function W.Blocked(addon, func, questie)
+    function W.Blocked(addon, func, questie, by)
         local now, kept = o.now(), o.saved().blocks
         local m = W.moment
-        if m and now - W.momentAt <= BT.MOMENT then m.n = m.n + 1 return m end
+        if m and now - W.momentAt <= BT.MOMENT then
+            m.n = m.n + 1
+            -- (Another line asked in the same moment: that one too.)
+            if by and m.by and not m.by:find(by, 1, true) and m.n <= BT.ASKERS then m.by = m.by .. "; and " .. by end
+            return m
+        end
         local events = {}
         for ev, at in pairs(W.events) do events[#events + 1] = { what = ev, at = at } end
         table.sort(events, function(a, b) return a.at < b.at end)
         local words = {}
         for i = #events, math.max(1, #events - 2), -1 do words[#words + 1] = string.format("%s %.1f s before", events[i].what, now - events[i].at) end
-        m = { at = o.stamp(), addon = tostring(addon), func = tostring(func), n = 1, events = words, state = BT.StateWords(BT.State(o.places(), o.ask)),
+        m = { at = o.stamp(), addon = tostring(addon), func = tostring(func), by = by, n = 1, events = words, state = BT.StateWords(BT.State(o.places(), o.ask)),
             before = W.state and BT.StateWords(W.state) or "not looked at yet", calls = BT.Recent(W.calls, now, 6),
             errors = BT.Recent(W.errors, now, 4), questie = questie and questie(now) or nil }
         W.moment, W.momentAt = m, now
@@ -298,7 +324,7 @@ end)
 ns:On("PLAYER_REGEN_DISABLED", function() if W.state then W.Look("as a fight began"); W.fought = true end end)
 ns:On("PLAYER_REGEN_ENABLED", function() if W.state then W.Look("as a fight ended") end end)
 for _, ev in ipairs(BT.EVENTS) do ns:On(ev, function() W.events[ev] = GetTime() end) end
-local function blocked(addon, func) if issecurevariable then W.Blocked(addon, func, questieNotes) end end
+local function blocked(addon, func) if issecurevariable then W.Blocked(addon, func, questieNotes, debugstack and BT.Blame(debugstack(1, 30, 0)) or nil) end end
 ns:On("ADDON_ACTION_BLOCKED", blocked)
 ns:On("ADDON_ACTION_FORBIDDEN", blocked)
 
@@ -323,6 +349,7 @@ function BT.LinesOf(w, s, rule)
     for i = #s.blocks, 1, -1 do
         local m = s.blocks[i]
         out[#out + 1] = string.format("    %s  blocked x%d, first %s, %s blamed; marks then: %s; at the last look before: %s", m.at, m.n, m.func, m.addon, m.state, m.before)
+        if m.by then add("asked for by: ", { m.by }) end
         add("", m.events) add("", m.calls) add("", m.errors) add("Questie: ", m.questie)
     end
     return out

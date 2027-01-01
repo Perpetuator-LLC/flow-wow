@@ -77,12 +77,9 @@ end
 -- How near a mob is, as far as the game says: 1 (within about 10 yards), 2 (within 28), nil (further, or not said). Not in
 -- a fight: the game may refuse the question there, and nothing can change then.
 function L.NearOf(unit)
-    if not (unit and CheckInteractDistance) or InCombatLockdown() then return nil end
-    local ok, r = pcall(CheckInteractDistance, unit, 3)
-    if ok and A.Safe(r) then return 1 end
-    ok, r = pcall(CheckInteractDistance, unit, 4)
-    if ok and A.Safe(r) then return 2 end
-    return nil
+    if not unit or InCombatLockdown() then return nil end
+    local H = ns.howNear
+    return H.Within(unit, H.TEN) and 1 or H.Within(unit, H.TWENTY_EIGHT) and 2 or nil
 end
 local function knowsTag(s)
     local E = ns.rotation

@@ -1334,15 +1334,8 @@ function X.CorpseReady(info, opened, inRange)
     return inRange ~= false
 end
 -- Is your target close enough to interact with (about 10 yards)? true, false,
--- or nil when the game won't say.
-function X.TargetInReach()
-    if not CheckInteractDistance then return nil end
-    local ok, near = pcall(CheckInteractDistance, "target", 3)
-    if not ok then return nil end
-    near = A.Safe(near)
-    if near == nil then return nil end
-    return near and true or false
-end
+-- or nil when the game won't say (about a corpse in a fight it may not be asked: HowNear.lua).
+function X.TargetInReach() return (ns.howNear.Within("target", ns.howNear.TEN)) end
 
 -- A unit's tooltip, as lines, which of them are red, and each line's colour ({ r, g, b }). nil: this client can't say.
 local function unitLines(unit)

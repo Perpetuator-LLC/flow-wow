@@ -937,29 +937,9 @@ function E.TargetCasting()
     E.castNow = name
     return name
 end
--- May Flow ask the game how far a unit is? Out of a fight: about anyone
--- there. In a fight the game only allows the question about an enemy you
--- can attack: about a friend, a corpse or nobody it's forbidden, and asking
--- got Flow "blocked from an action only available to the Blizzard UI"
--- (0.35.159: the cast recorder asked it on every cast, also with yourself
--- or nothing targeted). Pure: the game's answers in.
-function E.MayAskDistance(inCombat, exists, canAttack, dead)
-    if not exists then return false end
-    if not inCombat then return true end
-    return canAttack == true and not dead
-end
 -- Is the unit within about 10 yards? (the game's duel range; nil: can't
--- tell, or may not ask)
-function E.Near(unit)
-    if not CheckInteractDistance then return nil end
-    if not E.MayAskDistance(InCombatLockdown() and true or false, E.Yes(UnitExists(unit), false),
-            E.Yes(UnitCanAttack("player", unit), false), E.Yes(UnitIsDead(unit), true)) then
-        return nil
-    end
-    local ok, near = pcall(CheckInteractDistance, unit, 3)
-    if not ok then return nil end
-    return A.Safe(near)
-end
+-- tell, or may not ask: in a fight only about an enemy, HowNear.lua)
+function E.Near(unit) return (ns.howNear.Within(unit, ns.howNear.TEN)) end
 -- The interrupt to press now: your target is casting, and one you know is
 -- ready and reaches it. (In a fight the key is locked, so it shows on the
 -- icon; press it on your bar: it glows there.)

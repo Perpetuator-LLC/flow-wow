@@ -43,7 +43,7 @@ function M.Facts(unit)
         e.attacks, e.pvp = yes(UnitCanAttack(unit, "player"), nil), yes(UnitIsPVP(unit), nil)
     end
     e.fight = yes(UnitAffectingCombat(unit), nil)
-    e.near = asked(CheckInteractDistance, unit, 4)
+    e.near = (ns.howNear.Within(unit, ns.howNear.TWENTY_EIGHT))
     e.seen = asked(UnitIsVisible, unit)
     return e
 end

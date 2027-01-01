@@ -97,6 +97,23 @@ ns:Register("test", "bar taint: a blocked action keeps what stood then, one entr
     t:ok(lines:find("blocked x1, first x, Questie blamed", 1, true) ~= nil, "the diagnostics say it")
 end)
 
+-- (26.53.281) "blocked ... UNKNOWN()" four times in a fight, and nothing said who had asked.
+ns:Register("test", "bar taint: a blocked action says which line of Flow's asked for it", function(t)
+    local bus = "[Interface/AddOns/Flow/Modules/BarTaint.lua]:402: in function <x>\n[string \"=[C]\"]: in function 'xpcall'\n[Interface/AddOns/Flow/Modules/Perf.lua]:37: in function 'guard'\n"
+        .. "[Interface/AddOns/Flow/Core.lua]:81: in function <y>\n[Interface/AddOns/Flow/Core.lua]:103: in function <z>\n"
+    local from = "[string \"=[C]\"]: in function 'pcall'\n[Interface/AddOns/Flow/Modules/PlateMissing.lua]:28: in function 'asked'\n[Interface/AddOns/Flow/Modules/PlateMissing.lua]:46: in function 'Facts'\n"
+        .. "[Interface/AddOns/Flow/Core.lua]:81: in function <y>\n"
+    local lines = "Flow/PlateMissing.lua:28 < Flow/PlateMissing.lua:46 < Flow/Core.lua:81"
+    t:eq(BT.Blame(bus .. "[string \"=[C]\"]: in function <0x1f>\n" .. from), lines, "through a pcall: the lines")
+    t:eq(BT.Blame(bus .. "[string \"=[C]\"]: in function 'CheckInteractDistance'\n" .. from), "CheckInteractDistance, " .. lines, "and its name, where the game has it")
+    t:ok(BT.Blame(bus):find("nobody the stack names", 1, true) and BT.Blame(nil):find("nobody", 1, true), "told of later: it says so")
+    t:eq(BT.Blame(bus .. "[Interface/AddOns/Blizzard_ActionBar/Shared/ActionButton.lua]:3: in function <z>"), "the game", "the game's own code")
+    local W, w = made(1)
+    W.Blocked("Flow", "UNKNOWN()", nil, "Flow/A.lua:1") W.Blocked("Flow", "UNKNOWN()", nil, "Flow/A.lua:1") W.Blocked("Flow", "UNKNOWN()", nil, "Flow/B.lua:2")
+    t:eq(w.saved.blocks[1].by, "Flow/A.lua:1; and Flow/B.lua:2", "two lines in one moment: both, once each")
+    t:ok(table.concat(BT.LinesOf(W, w.saved, {}), "\n"):find("asked for by: Flow/A.lua:1", 1, true) ~= nil, "the diagnostics say it")
+end)
+
 ns:Register("test", "bar taint: a burst of calls costs a few looks, and the same call again only counts", function(t)
     local W, w = made(1)
     W.Look("the first look")

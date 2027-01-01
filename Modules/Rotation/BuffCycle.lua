@@ -69,11 +69,7 @@ function BC.EnemyNear()
     if now - nearAt < 0.25 then return nearIs end
     nearAt, nearIs = now, nil
     if InCombatLockdown() then return nil end
-    local interact
-    if CheckInteractDistance then
-        local ok, r = pcall(CheckInteractDistance, "target", 4)
-        if ok then interact = A.Safe(r) end
-    end
+    local interact = ns.howNear.Within("target", ns.howNear.TWENTY_EIGHT)
     local L = ns.look
     local okR, inRange = pcall(function() return L and L.RangeOf and L.TagNow and L.RangeOf((L.TagNow("target")), "target") end)
     if not okR then inRange = nil end
