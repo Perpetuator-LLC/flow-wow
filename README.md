@@ -105,7 +105,7 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 - **Withdraw is your bank, as a grid** (26.53.76, not checked in game yet): Flow Banker's Withdraw shows what's in your bank the way Deposit shows your bags. Green comes out, grey stays,
   a click switches one, and its button says how many stacks it takes. The Summary has Deposit, Withdraw and Move all. What you chose to sell or keep is behind the Flow Seller's Overrides button.
 - **What posting costs, before you post** (26.53.73, not checked in game yet): point at a Post button in Flow Auctions for the price each and in all, what reaches you after the cut, and the deposit with
-  how much of it comes back. A line under the list has all of it together. Fees are kept apart for your own auction house and the neutral ones, where the deposit is about five times as high; what only pays at home isn't
+  how much of it comes back. A line under the list has all of it together. Fees are kept apart for your own auction house and the neutral ones, and one line says which house you're at and what it costs (26.53.173); what only pays at home isn't
   put up there. The Summary shows what's still up at the house you're not at, and the Market view is easier to read.
 - **Your professions on Flow Top Bar** (26.53.75, not checked in game yet): each with its icon and level, and what your gear, food or a lure adds beside it ("+8"). Click one to open that very profession, again to close it.
   Orange means there's a next rank to train, and pointing at it says where. Right-click the bar and tick Professions.
@@ -842,7 +842,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   one your sale letters show. Posts made in the game's own auction window are kept too.
 - **Fees by auction house** (26.53.73, not checked in game yet): the cut and the deposit are learned for your own side's house and the neutral ones apart, from your letters and
   posts, and every rule goes by the house you're at. Each Post button's tooltip has the total, what reaches you and the deposit (Ctrl: more); a deposit bigger than what the sale leaves is in red.
-  At a neutral house the Summary and the Sell page say so at every visit, with its cut and how much dearer its deposits are (26.53.110).
+  One line on every view says which house you're at, what it keeps of a sale and the deposit in money; point at it for both houses side by side (26.53.173).
   Flow also reads your gold before and after a post: `/flow posts` shows the deposit quoted against what was paid.
 - **Prices learned from your sales** (26.52.69): each row in Flow Auctions' Sell view asks the price that has earned you most after the
   house's cut and lost deposits, read from where your posts stood in the listings and what became of them. The bulk of a stack goes up

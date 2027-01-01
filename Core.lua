@@ -496,7 +496,11 @@ end
 function ns.TipOnHover(region, lines)
     region:SetScript("OnEnter", function(self)
         ns.Tip(self, "ANCHOR_TOP")
-        for i, l in ipairs(type(lines) == "function" and lines() or lines) do GameTooltip:AddLine(l, 1, i == 1 and 0.82 or 1, i == 1 and 0 or 1, true) end
+        for i, l in ipairs(type(lines) == "function" and lines() or lines) do
+            -- (26.53.173: { left, right }: a double line.)
+            if type(l) == "table" then GameTooltip:AddDoubleLine(l[1], l[2], 1, 1, 1, 1, 1, 1)
+            else GameTooltip:AddLine(l, 1, i == 1 and 0.82 or 1, i == 1 and 0 or 1, true) end
+        end
         GameTooltip:Show()
     end)
     region:SetScript("OnLeave", function() GameTooltip:Hide() end)

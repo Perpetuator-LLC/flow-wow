@@ -128,6 +128,27 @@ function NH.Move(own, there, hit, breathe)
     return n
 end
 
+-- (26.53.173: HouseCheck.lua's too.) The prices hit(at) says, from one house's to another's, some a frame. from, to: realm keys.
+-- done(how many were moved; nil: the history can't be had now)
+function NH.Shift(from, to, hit, job, done)
+    local AH = ns.auction
+    ns.perf.Spread(job, function(breathe)
+        AH.At(nil, AH.LoadHistory, job)
+        local root, now = AH.root, ns.db.ah.now
+        if not (root and now) then return nil end
+        local function part(key)
+            root[key] = root[key] or {}
+            now[key] = now[key] or { p = {}, t = {}, n = {} }
+            return { list = now[key], hist = root[key] }
+        end
+        return NH.Move(part(from), part(to), hit, breathe)
+    end, function(ok, n)
+        n = ok and n or nil
+        if n then ns.disposition:Invalidate("prices") end
+        done(n)
+    end)
+end
+
 -- Once, after a login: the camp's visits are known from what opened there (ServiceSwap.lua).
 function NH.Times()
     local out = {}
@@ -149,19 +170,10 @@ function NH.PutRight()
     if #times > 0 and list then for _, at in pairs(list.t) do if hit(at) then any = true break end end end
     if not any then ns.db.ah.campRight[home] = true return end
     if AH.IsOpen() then return end   -- (next time: not while prices are coming in)
-    local there = home:gsub("%-[^%-]*$", "-Neutral")
-    ns.perf.Spread("the camp's prices put right", function(breathe)
-        AH.At(nil, AH.LoadHistory, "the camp's prices put right")
-        local root = AH.root
-        if not root then return nil end
-        root[home], root[there] = root[home] or {}, root[there] or {}
-        now[there] = now[there] or { p = {}, t = {}, n = {} }
-        return NH.Move({ list = list, hist = root[home] }, { list = now[there], hist = root[there] }, hit, breathe)
-    end, function(ok, n)
-        if not (ok and n) then return end
+    NH.Shift(home, (home:gsub("%-[^%-]*$", "-Neutral")), hit, "the camp's prices put right", function(n)
+        if not n then return end
         ns.db.ah.campRight[home] = true
         ns:Log("ah", string.format("%d price(s) read at the neutral house by the Crossroads were kept as your own side's: moved", n))
-        if ns.disposition and ns.disposition.Invalidate then ns.disposition:Invalidate("prices") end
     end)
 end
 ns:On("PLAYER_ENTERING_WORLD", function(isLogin, isReload)

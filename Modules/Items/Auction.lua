@@ -65,7 +65,10 @@ function AH.HouseOf(npcFaction, maps, faction, there)
 end
 -- Is a spot on the map ({ map }) in a town with a neutral house, or ({ map, x, y }) at a camp that has one (NeutralHouse.lua)?
 function AH.NeutralSpot(p)
-    return p ~= nil and (AH.NEUTRAL_MAPS[p.map] == true or AH.NEUTRAL_MAPS[ns.nav.ZoneOf(p.map) or 0] == true
+    if p == nil then return false end
+    local told = ns.houseCheck.NeutralBy(p.npc)   -- (26.53.173: an auctioneer whose house was proved)
+    if told ~= nil then return told end
+    return (AH.NEUTRAL_MAPS[p.map] == true or AH.NEUTRAL_MAPS[ns.nav.ZoneOf(p.map) or 0] == true
         or ns.neutralHouse.Near(p, ns.neutralHouse.SPOT_YARDS))
 end
 -- (26.53.111) Are you in one of those towns? The item tooltip has the neutral house's price on a line of its own there. By the
@@ -1591,11 +1594,14 @@ function AH.NoteHouse()
     npc = told
     local maps = AH.MapChain()
     local house = AH.HouseOf(npc, maps, faction, there and not ns.neutralHouse.Sided(maps, faction))
+    -- (26.53.173: unless this auctioneer's was proved another; and it's looked at again as you post and as the list comes.)
+    local id, name = ns.houseCheck.Who()
+    house = ns.houseCheck.Opened(house, npc ~= nil and npc == faction, id, name, AH.openedAt)
     ns.neutralHouse.Note(house, npc, maps, faction, ns.nav:PlayerPos())
     local was = AH.house
     AH.house, AH.leftHouse = (house == "Neutral") and "Neutral" or nil, nil
     if was ~= AH.house and ns.disposition and ns.disposition.Invalidate then ns.disposition:Invalidate("prices") end
-    AH.Note(string.format("auction house: %s (the auctioneer's faction: %s; map %s)", house, tostring(npc or "not said"), table.concat(maps, " < ")))
+    AH.Note(string.format("auction house: %s (%s [%s]; the auctioneer's faction: %s; map %s)", house, tostring(name or "no name"), tostring(id or "?"), tostring(npc or "not said"), table.concat(maps, " < ")))
     return house
 end
 ns:On("AUCTION_HOUSE_SHOW", function() open = true; AH.Opened() end)
@@ -1675,6 +1681,7 @@ function AH.Left()
         AH.house = nil
         if ns.disposition and ns.disposition.Invalidate then ns.disposition:Invalidate("prices") end
     end
+    pcall(ns.houseCheck.Left)
     if not okR then error(err, 0) end
 end
 ns:On("AUCTION_ITEM_LIST_UPDATE", function()

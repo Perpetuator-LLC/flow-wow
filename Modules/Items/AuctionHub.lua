@@ -50,7 +50,8 @@ H.view = "sum"
 -- 26.53.73 left an item's name 107, where it wants 120 at least: "Craftsman's Writ" and no more of it.)
 H.WIDTH, H.LINES = 744, 5
 H.CHECKS_H = 26             -- (0.35.658) room for the Summary's two switches
-H.BAR_H = 48                -- (0.35.920) the bar's height on Sell and Buy: the page starts under it
+H.HOUSE_Y = 46              -- (26.53.173) the line that says which auction house this is, under the views' words on every view
+H.BAR_H = 64                -- (0.35.920) the bar's height: a page, or the Summary's first line, starts under it
 H.BAR_BUTTON_W = 200       -- (0.35.940) on the bar, beside the views' words (26.53.53: five of them, it was 225)
 H.BUTTON_W = 250           -- (0.35.730) the buttons on the Summary's rows and the bar (0.35.732: was 130,
                             -- "Buy for my route (none)" ran off it; now each also names its item and price)
@@ -89,7 +90,7 @@ function H.ClickKind(shift, ctrl) return (shift or ctrl) and "link" or nil end
 -- Pure: the Summary's lines.
 --   sell: P.List's rows ({ count, each }); deals: the Trader's ({ gain, cost });
 --   needs: what your route needs from here ({ ... }); atHouse: it's open
---   more (26.53.73): { lines }: what's up at the house you're not at, how a neutral one differs
+--   more (26.53.73): { lines }: what's up at the house you're not at
 function H.SumLines(sell, deals, needs, atHouse, money, more)
     money = money or ns.Money
     local out = {}
@@ -128,15 +129,10 @@ function H.SumLines(sell, deals, needs, atHouse, money, more)
     return out, n, d
 end
 
--- (26.53.73) The Summary's last two lines: how a neutral house differs (26.53.110: at every visit), and what's up at the
--- house you're not at.
+-- (26.53.73) The Summary's last line: what's up at the house you're not at. (Which house this is: H.PaintHouse, on every view.)
 function H.HouseLines()
-    local out = {}
-    local here = ns.houseFees.Here()
-    if here then out[1] = here .. "." end
     local ok, other = pcall(ns.ownedAuctions.OtherLine)
-    if ok and other then out[#out + 1] = other end
-    return out
+    return { ok and other or nil }
 end
 
 -- (0.35.730) "It'd be kind of cool if in our bags that it highlighted what we were about to sell ... and
@@ -165,7 +161,7 @@ local frame
 
 local function build()
     local f = CreateFrame("Frame", "FlowAuctionHub", UIParent)
-    f:SetSize(H.WIDTH, 56 + H.LINES * 26)
+    f:SetSize(H.WIDTH, H.BAR_H + 8 + H.LINES * 26)
     f:SetFrameStrata("DIALOG")
     ns.db.ah = ns.db.ah or {}
     local p = ns.db.ah.hubPoint
@@ -254,11 +250,26 @@ local function build()
         "Lists the next thing from your bags at the price Flow would ask, the dearest first. One click an auction: the game takes a posting only from a click of yours.", "post")
     f.buyBar = barButton("Buy next", H.BUTTON_W, function() H:BuyNext("deal") end, "Buy next",
         "The best deal at Flow's last read, a click a step: look it up, buy, pay. Nothing is bought without your click, and never more than your share of gold for trading.", "deal")
+    -- (26.53.173) Whose auction house this is and what it costs, at every house and in the same place on every view, both houses
+    -- side by side when you point at it (HouseWords.lua). "We should indicate clearly which kind of auction house we're
+    -- currently looking at, which fees are currently applicable."
+    f.house = CreateFrame("Frame", nil, f)
+    f.house:SetHeight(15)
+    f.house:SetPoint("TOPLEFT", 10, -H.HOUSE_Y)
+    f.house:SetPoint("TOPRIGHT", -10, -H.HOUSE_Y)
+    f.house.text = f.house:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    f.house.text:SetAllPoints()
+    f.house.text:SetJustifyH("LEFT")
+    f.house.text:SetWordWrap(false)
+    f.house:EnableMouse(true)
+    ns.TipOnHover(f.house, function() return ns.houseWords.TipLines(f.house.row, ns.hands.Ctrl()) end)
+    f.house:HookScript("OnEnter", function(self) ns.posting.Over(self) end)   -- (Ctrl pressed or let go: its tooltip again)
+    f.house:HookScript("OnLeave", function() ns.posting.Over(nil) end)
     f.lines = {}
     for i = 1, H.LINES do
         local l = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        l:SetPoint("TOPLEFT", 10, -50 - (i - 1) * 26)
-        l:SetPoint("TOPRIGHT", i > 3 and -10 or -(H.BUTTON_W + 20), -50 - (i - 1) * 26)   -- (room for the row's button)
+        l:SetPoint("TOPLEFT", 10, -H.BAR_H - 2 - (i - 1) * 26)
+        l:SetPoint("TOPRIGHT", i > 3 and -10 or -(H.BUTTON_W + 20), -H.BAR_H - 2 - (i - 1) * 26)   -- (room for the row's button)
         l:SetJustifyH("LEFT")
         f.lines[i] = l
     end
@@ -381,7 +392,7 @@ function H.Place(f, summary, away)
     f.postBar:SetWidth(summary and H.BUTTON_W or H.BAR_BUTTON_W)
     f.buyBar:SetWidth(summary and H.BUTTON_W or H.BAR_BUTTON_W)
     if summary then
-        for i, b in ipairs({ f.postBar, f.buyBar, f.next }) do b:SetPoint("TOPRIGHT", f, "TOPRIGHT", -10, -50 - (i - 1) * 26 + 4) end
+        for i, b in ipairs({ f.postBar, f.buyBar, f.next }) do b:SetPoint("TOPRIGHT", f, "TOPRIGHT", -10, -H.BAR_H - 2 - (i - 1) * 26 + 4) end
         f.next:Show()
     else
         f.buyBar:SetPoint("TOPRIGHT", f, "TOPRIGHT", -10, -26)
@@ -427,7 +438,7 @@ function H.FillNow()
         if key == H.view then tb.text:SetTextColor(1, 0.82, 0) else tb.text:SetTextColor(0.6, 0.6, 0.6) end
     end
     local summary = H.view == "sum"
-    local summaryH = 56 + H.LINES * 26 + H.CHECKS_H
+    local summaryH = H.BAR_H + 8 + H.LINES * 26 + H.CHECKS_H
     for _, l in ipairs(f.lines) do l:SetShown(summary) end
     H.Place(f, summary, H.view == "gold" and not (P and P.AtHouse and P.AtHouse()))
     f.status:SetShown(summary)
@@ -451,6 +462,7 @@ function H.FillNow()
         dock(gf, pf, tf, mf)
         f:SetHeight(H.HeightWith(gf and gf:GetHeight() or 0, summaryH))
         if gf then pcall(ns.goldPlan.Fill) end
+        H.PaintHouse(f.house.row)
         return H.PaintButtons(true)   -- (what's next to post is named once the list is made: GP.Look)
     else
         dock(nil, pf, tf, mf, gf)
@@ -530,11 +542,17 @@ function H.PaintButtons(buying)
     if not buying then H.PaintNext() end
     H.PaintBuy()
 end
+-- row: the next thing to post: the line says its deposit. (Before this visit's prices are read, the list's first.)
+function H.PaintHouse(row)
+    frame.house.row = row
+    frame.house.text:SetText(ns.houseWords.Line(row))
+end
 function H.PaintNext()
     local f, P = frame, ns.posting
     local atHouse = P and P.AtHouse and P.AtHouse() or false
     local okS, sell = pcall(function() return P and P.Listed and P.Listed() or {} end)
     local first = H.NextToPost(okS and sell or {})
+    H.PaintHouse(first or okS and sell[1] or nil)
     -- (26.52.9) Greyed while nothing's price is this visit's read yet (each row says "reading price...").
     local live = first ~= nil and not (P and P.RowLive and not (P.RowLive(first) or P.AsksOnPost(first)))
     local typed = first and first.noPrice and P.Live(first) == "ok"   -- (26.53.24: one you picked that nobody lists)

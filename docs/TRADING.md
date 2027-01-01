@@ -168,12 +168,12 @@ auctions, the first at a neutral house. From the player's save of 30 Dec 00:48 (
 | Back with a sale, things that stack | the whole quote | **a fifth of the quote** (4 letters) |
 
 - All 26 together: 7.49g of deposits quoted for asks of 33.8g. 12 Thick Leather: asked 58.7s, deposit quoted 1.08g, 21.6s back when they sold.
-- **Open: is the quote wrong for things that stack, or is four fifths kept even when they sell?** The letters brought back 60% of a vendor's price
+- **Is the quote wrong for things that stack, or is four fifths kept even when they sell?** Answered on 31 Dec: the quote is wrong ("Whose house is Kresky's", below). The letters brought back 60% of a vendor's price
   (Kingsblood x35 6.3s of 31.5s, Medium Leather x40 12s of 60s, Fadeleaf x7 5.25s of 26.25s, Thick Leather x12 21.6s of 108s), which is what the
   Horde's house asks for 24 h. The purse can't say for that evening: it fell 1.17g in 22 minutes with 8 quests handed in meanwhile. So each post
   now keeps your gold before and after (`PS.PaidOf`, `p.m0`, `p.m1`, `p.paid`; anything else that moved your gold leaves it "not known", with why).
   Read "deposit ... quoted, ... paid" under "--- posts". Two clean ones at a house decide it from then on (`HF.Paid`); until
-  then the whole quote counts as the cost, and a stack's sale as bringing back a fifth.
+  then the whole quote counted as the cost, and a stack's sale as bringing back a fifth. (Since 26.53.173 a fifth is the guess for both, as measured.)
 - **What that evening had thrown off.** Flow Trader: its deposit was the middle of the last 20 posts, all neutral ones, so 200% of
   a vendor's price (as high as it went) for the Horde's house too, and it passed over deals. Learned prices: the last deposit of
   each thing posted there counted at home (`LN.Visit`). Bag marks weren't: they used a fixed fifth, and the cut's middle of 20 letters was still 5%.
@@ -182,7 +182,8 @@ auctions, the first at a neutral house. From the player's save of 30 Dec 00:48 (
 - **24 hours cost three fifths at home, not the fifth every rule reckoned with.** With Auto, a thing goes up for 24 h only when it
   pays by the rule with that deposit; between about 1.4 and 1.8 times a vendor's price it goes up for 8 h instead.
 - **What pays at home and not at the neutral house** keeps its auction-house mark there and isn't put up ("7 left for your own
-  auction house: worth posting there, not here"). At the neutral house a thing must bring about 2.5 times a vendor's price for 8 h.
+  auction house: worth posting there, not here"). At the neutral house a single thing must bring about 2.5 times a vendor's price for 8 h; one that
+  stacks about 1.5 times (1.4 at home), now that a fifth of the quote is known to be its whole deposit (26.53.173).
 - **Each house lists only its own auctions**: not to be seen from the other. The letters reach any mailbox (those of 00:36 were read far from Booty Bay).
 - **Booty Bay's two auctioneers are one house** (31 Dec 2026, 26.53.110). O'reely and Graves stand a few steps apart. Whole reads 33 minutes apart:
 
@@ -196,8 +197,31 @@ auctions, the first at a neutral house. From the player's save of 30 Dec 00:48 (
 
   The game names no faction for either auctioneer, so Flow goes by the map (`AH.NEUTRAL_MAPS`).
 - **Say it at every visit, or its absence says something too.** The line about a neutral house came once in seven days, so O'reely's window had it and Graves'
-  didn't, and the player took Graves for a cheaper auctioneer. Since 26.53.110 it's there for as long as a neutral house is open, on the Summary and beside Post next.
+  didn't, and the player took Graves for a cheaper auctioneer. 26.53.110 had it there for as long as a neutral house was open; still nothing at your own side's, and "deposits 5
+  times your own side's" sounded scary. Since 26.53.173 the line is there at every house, in the same place, in money.
 - Trading between the two houses isn't built. The player agreed to a small test by hand (30 Dec): "Experiment: two houses", below.
+
+### Whose house is Kresky's? The neutral one (31 Dec 2026, 26.53.173)
+
+A third auctioneer stands upstairs in Booty Bay, Auctioneer Kresky [9858], and was taken for the Horde's. The save of 22:30, after a visit from 22:25 to 22:29, says neutral, three ways:
+
+| | Kresky | Neutral, as known | Horde, as known |
+|---|---|---|---|
+| Listings in the whole list | 41,982 | 35,496 to 37,241 at the other two that day | 300,081 (15:59) |
+| Deposit quoted, 8 h | 100% of a vendor's price (45s for 30 Heavy Leather, 1.8s for 6 Kingsblood) | 100% | 20% |
+| Deposit quoted, 24 h | 300% (12s for 2 Heavy Hide) | 300% | 60% |
+
+The game named no side for Kresky, as for the other two. Flow had it right and had filed its prices at the neutral house: nothing to put right.
+
+- **For things that stack, the neutral house's quote is five times what it takes.** Seven posts with the purse read before and after: 45s quoted and 9s paid, 12s and 2.4s,
+  1.8s and 36c, 10.5s and 2.1s, the rest the same fifth. Seventeen letters brought that fifth back with the sale. So a stack's deposit costs the same at both houses, and comes back at both.
+  What's really dearer at the neutral house is the cut: 10s more on each 1g.
+- **Still open: single things** (a bag, a piece of gear). One letter brought the whole quote back (Red Woolen Bag, 21s), so Flow takes it that the whole quote is paid. No purse was read for one yet.
+  Post one at a neutral house with nothing else going on: "--- posts" has "quoted" and "paid".
+- **Flow looks for itself now** (`Modules/Items/HouseCheck.lua`): the deposit quoted as you post tells a house whatever its auctioneer says, and so does the length of the whole list when the two
+  houses' differ three times or more. The quote comes before the auctioneer's word, the word before the list. Under "--- posts", every auctioneer met has a line: name, number, house, what told it, listings.
+- **A list misfiled once misleads later.** The newest "Horde" list kept was 43,185 long: the camp's, from before 26.53.136. A length that's nothing like a house's others is passed over.
+- **Say what a house costs in money, at both.** "5 times" was true of a figure the game shows and false of what leaves the purse. One file makes the words (`Modules/Items/HouseWords.lua`).
 
 ### Two houses' prices side by side (31 Dec 2026, 26.53.111)
 

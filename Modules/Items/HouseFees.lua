@@ -19,7 +19,8 @@
 -- house: "Neutral", or your side's name (nil: the house you're at, else your side's). dur: 1, 2, 3 (Posting.lua P.HOURS).
 -- com: a commodity (things that stack), or a single item. The two are apart because their letters differ: at the neutral
 -- house a bag's whole deposit came back with its sale, but four stacks of leather and herbs brought back a fifth of the
--- quote. Whether the quote is wrong for them or the rest is kept isn't known: that's what HF.Paid is measured for.
+-- quote. (31 Dec 2026, seven posts measured: a fifth is also all that leaves your purse for them, so the quote is wrong for
+-- what stacks and the rest was never taken. HF.GUESS has it since 26.53.173.)
 -------------------------------------------------------------------------------
 local _, ns = ...
 local HF = {}
@@ -31,7 +32,7 @@ HF.LEAST = 20    -- copper: a smaller deposit says nothing, the game rounds it
 HF.GUESS = {
     -- (2 hours isn't read yet at either: by the hour, like the two that are.)
     own = { cut = 0.05, quote = { 0.05, 0.20, 0.60 }, paid = { com = 1, item = 1 }, back = { com = 1, item = 1 } },
-    Neutral = { cut = 0.15, quote = { 0.25, 1.00, 3.00 }, paid = { com = 1, item = 1 }, back = { com = 0.2, item = 1 } },
+    Neutral = { cut = 0.15, quote = { 0.25, 1.00, 3.00 }, paid = { com = 0.2, item = 1 }, back = { com = 0.2, item = 1 } },
 }
 
 function HF.Own() return UnitFactionGroup and UnitFactionGroup("player") or "?" end
@@ -121,8 +122,6 @@ function HF.Paid(house, com) local m, g = of(house) local k = kind(com) return m
 function HF.Back(house, com) local m, g = of(house) local k = kind(com) return m.back[k] or g.back[k], m.back[k] ~= nil end
 function HF.Dep(house, dur, com) return HF.Quote(house, dur) * (HF.Paid(house, com)) end
 function HF.Sunk(house, dur, com) return HF.Quote(house, dur) * math.max(0, (HF.Paid(house, com)) - (HF.Back(house, com))) end
--- How many times your own house's deposit the neutral one's is, for a length.
-function HF.Times(dur) return HF.Quote("Neutral", dur) / math.max(0.01, HF.Quote(HF.Own(), dur)) end
 
 -- Is it a commodity? The game says so at an auction house (HF.Saw, from a post); else what stacks is one.
 HF.kinds, HF.stacks = {}, {}
@@ -215,30 +214,7 @@ function HF.TagOnce()
 end
 ns:On("PLAYER_LOGIN", function() pcall(HF.TagOnce) end)
 
--------------------------------------------------------------------------------
--- The neutral house, said for as long as it's open (26.53.110)
--------------------------------------------------------------------------------
--- "One auctioneer shows that it costs more etc and Graves doesn't have that message in Flow Auctions." Both are the one
--- neutral house of Booty Bay. The line came once in seven days (26.53.73), so the second auctioneer looked like the cheaper
--- one. Now it's asked at every drawing, never kept: the house open now, at each visit.
--- Pure: how it differs, in a few words. times: how many times your own side's deposit its is; short: for the Sell page.
-function HF.Differs(cut, times, short)
-    local words = string.format("%d%% cut", math.floor(cut * 100 + 0.5))
-    times = math.floor(times + 0.5)
-    if times < 2 then return words end
-    return words .. string.format(short and ", %dx deposits" or ", deposits %d times your own side's", times)
-end
--- (The deposit's by the length chosen on the Sell page.)
-function HF.NeutralWords(short) return HF.Differs(HF.Cut("Neutral"), HF.Times(ns.posting.Duration()), short) end
-HF.LABEL = "|cffc69bffNeutral house:|r "
--- The line, at a neutral house; nil at your own side's and away from both.
-function HF.Here(short) return HF.AtNeutral() and HF.LABEL .. HF.NeutralWords(short) or nil end
--- The fuller words: the tooltip of the Sell page's mark.
-function HF.TipLines()
-    return { "A neutral auction house", string.format("Here: %s. Your own side's house keeps %d%%.", HF.NeutralWords(), math.floor(HF.Cut(HF.Own()) * 100 + 0.5)),
-        "Every auctioneer in this town is the same house. It has listings of its own: what you post here isn't seen at your own side's." }
-end
--- (The old line kept when you were last at one.)
+-- (The words for all this are made in HouseWords.lua. The old line kept when you were last at a neutral house:)
 ns:OnLoad(function(saved) if saved.ah then saved.ah.neutralAt = nil end end)
 
 -------------------------------------------------------------------------------

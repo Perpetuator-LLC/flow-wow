@@ -1,5 +1,16 @@
 # Changelog
 
+## 26.53.173
+
+Not checked in game yet:
+
+- **One line in Flow Auctions says which auction house you're at and what it costs, at every house.** "Horde house: keeps 5% of a sale. Deposit for the next thing you post: 9s, back when it sells." Or "Neutral house: keeps 15% of a sale, 10s more on 1g." and the same about the deposit. It stands in the same place on every view, and it replaces "Neutral house: 15% cut, deposits 5 times your own side's", which sounded worse than it is and was only ever said at one kind of house.
+- **Point at it for both houses side by side:** what each keeps, who sees your auctions, how many listings it had when Flow last saw them, what it keeps of 1g and of 10g, and the deposit for the thing you'd post next, for 8 and 24 hours. Ctrl adds one single thing.
+- **For things that stack, the deposit is the same at both houses.** At a neutral house the game says five times as much as it takes: for 30 Heavy Leather it said 45s, and 9s left the purse. Flow counted the whole 45s as the cost, so leather, cloth and herbs that do pay at a neutral house were left out of the list there. A single thing (a bag, a piece of gear) is still reckoned at what the game says.
+- **A Post button's tooltip says what you'd have left at the other house too,** when Flow read its price there within a day: "After fees: about 75s here, 80.9s at the Horde house (price seen 9 h ago)". With no such price it says nothing.
+- **All three auctioneers in Booty Bay are the neutral house, Auctioneer Kresky too.** Flow now checks this itself, at any auctioneer: by the deposit the game asks as you post, and by how long the list is. If an auctioneer turns out to be of the other house, Flow goes by that, remembers it, and puts the prices it read there where they belong.
+- The route's auction step names the house in the same words, yours or a neutral one.
+
 ## 26.53.172
 
 Not checked in game yet:

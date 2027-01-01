@@ -739,7 +739,9 @@ function P.Deposit(row, loc, commodity)
     local ok, d
     if commodity and CA.CalculateCommodityDeposit then ok, d = pcall(CA.CalculateCommodityDeposit, row.id, P.DurationOf(row), row.count)
     elseif loc and CA.CalculateItemDeposit then ok, d = pcall(CA.CalculateItemDeposit, loc, P.DurationOf(row), row.count) end
-    return ok and tonumber(d) or nil
+    d = ok and tonumber(d) or nil
+    if d then ns.houseCheck.Quote(row, d, commodity, P.DurationOf(row)) end   -- (26.53.173: it tells which house this is)
+    return d
 end
 
 -- (0.35.668) The deposit for a row as it would be posted now (nil: not at an auction house, or the game won't say).
@@ -797,7 +799,7 @@ function P.CostLines(c, coin, full)
         local more = c.net - (c.cost - c.returns) - c.vendor * c.n
         add(string.format("A vendor pays %s for %s: selling here leaves %s %s", m(c.vendor * c.n), c.n > 1 and "them" or "it", m(math.abs(more)), more >= 0 and "more" or "less"))
     end
-    if c.known and c.paid < 0.98 then add(string.format("The game quotes a deposit of %s; your purse has lost about %d%% of that here", m(c.quote), math.floor(c.paid * 100 + 0.5)))
+    if c.paid and c.paid < 0.98 then add(string.format("The game says a deposit of %s. Only about %s leaves your purse here.", m(c.quote), m(c.cost)))
     elseif not whole then add("That's what the letters of your sales here showed. Flow measures what really leaves your purse as you post.") end
     return out
 end
@@ -807,11 +809,15 @@ local function ctrlHeld() return ns.hands.Ctrl() end
 function P.AddCost(row, one)
     if not row or row.noPrice or not row.each then return false end
     local full = ctrlHeld()
-    for i, l in ipairs(P.CostLines(P.CostOf(one and P.ForPost(row, true) or row, true), ns.auction and ns.auction.Money or ns.Money, full)) do
+    row = one and P.ForPost(row, true) or row
+    local c = P.CostOf(row, true)
+    local both = ns.houseWords.BothLine(row, c)   -- (26.53.173: what it would leave at the other house)
+    for i, l in ipairs(P.CostLines(c, ns.auction and ns.auction.Money or ns.Money, full)) do
         if l[2] then GameTooltip:AddLine(l[1], 1, 0.45, 0.35, true)
         elseif i == 1 then GameTooltip:AddLine(l[1], 1, 0.82, 0, true)
         else GameTooltip:AddLine(l[1], 1, 1, 1, true) end
     end
+    if both then GameTooltip:AddLine(both, 1, 1, 1, true) end
     if not full then GameTooltip:AddLine(P.CTRL_HINT, 0.6, 0.6, 0.6) end
     return true
 end
@@ -1384,17 +1390,6 @@ local function build(parent)
         GameTooltip:Show()
     end)
     f.next:SetScript("OnLeave", function() ns.postSent.Hover(false); P.Over(nil); GameTooltip:Hide() end)
-    -- (26.53.110) At a neutral house: that it is one, beside the lengths, which set the deposit (HouseFees.lua). On one line
-    -- between Read prices and Post next; the fuller words when you point at it.
-    f.house = CreateFrame("Frame", nil, f)
-    f.house:SetHeight(20)
-    f.house:SetPoint("LEFT", f.read, "RIGHT", 14, 0)
-    f.house:SetPoint("RIGHT", f.next, "LEFT", -10, 0)
-    f.house.text = f.house:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    f.house.text:SetAllPoints()
-    f.house.text:SetJustifyH("LEFT")
-    f.house.text:SetWordWrap(false)
-    ns.TipOnHover(f.house, ns.houseFees.TipLines)
     -- (26.53.73) All of them together: what's asked, and the deposits.
     f.total = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     f.total:SetPoint("BOTTOMLEFT", 10, 36 + P.TOTAL_H)
@@ -1412,9 +1407,6 @@ end
 function P:Fill()
     local f = frame
     if not f then return end
-    local here = ns.houseFees.Here(true)
-    f.house.text:SetText(here or "")
-    f.house:SetShown(here ~= nil)
     local skipped, unpriced = {}, {}
     local list = P.Listed(skipped, unpriced)
     P.offset = P.Offset(P.offset, #list)
@@ -1630,7 +1622,7 @@ end
 -- it is here is said by the mark at the bottom, f.house.)
 function P.HomeText(n)
     if (n or 0) <= 0 then return "" end
-    return string.format(" %d left for your own auction house: worth posting there, not here.", n)
+    return string.format(" %d left for %s: worth posting there, not here.", n, ns.houseWords.The(ns.houseFees.Own()))
 end
 -- Pure: a row's total beside its count, "= 58.7s"; in the warning's colour when its deposit is more than the sale leaves.
 function P.RowTotal(c, coin)
@@ -2191,11 +2183,14 @@ ns:Register("navGoal", "auctionhouse", {
     end,
 })
 
--- (26.53.110) On the step's card: the auctioneer it leads to is a neutral one. The step's words can't say it: it may lead to
--- any of several, and the route picks which.
+-- (26.53.110) On the step's card: whose house the auctioneer's is that it leads to. The step's words can't say it: it may lead to
+-- any of several, and the route picks which. (26.53.173: at every house, in the words of Flow Auctions' own line.)
 function P.TripNote(goal)
-    if goal.key ~= "auctionhouse" or not ns.auction.NeutralSpot(ns.nav:Spot(goal)) then return nil end
-    return { "This one is a neutral auction house: " .. ns.houseFees.NeutralWords() .. ". What the step says you'd list is by your own side's prices and fees." }
+    local spot = goal.key == "auctionhouse" and ns.nav:Spot(goal)
+    if not spot then return nil end
+    local W, own = ns.houseWords, ns.houseFees.Own()
+    if not ns.auction.NeutralSpot(spot) then return { W.Say(own) .. "." } end
+    return { W.Say("Neutral") .. ". What the step says you'd list is by the prices and fees of " .. W.The(own) .. "." }
 end
 ns:Register("stepNote", "neutralHouse", { order = 13, lines = P.TripNote })
 

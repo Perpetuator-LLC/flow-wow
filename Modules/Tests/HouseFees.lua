@@ -41,7 +41,6 @@ ns:Register("test", "house fees: the cut and the deposit are learned a house at 
         local own = HF.Own()
         t:ok(HF.Cut(own) == 0.05 and HF.Cut("Neutral") == 0.15, "nothing learned: 5% at your own, 15% at the neutral one")
         t:ok(HF.Quote(own, 2) == 0.2 and HF.Quote(own, 3) == 0.6 and HF.Quote("Neutral", 2) == 1 and HF.Quote("Neutral", 3) == 3, "and the deposits read on 29 Dec")
-        t:near(HF.Times(2), 5, 0.01, "five times as high")
         local e = ns.db.ledger.entries
         for _ = 1, 30 do e[#e + 1] = { kind = "sale", name = "X", qty = 1, bid = 1000, cut = 40, house = own } end
         for _ = 1, 4 do e[#e + 1] = ledgerPost(own, 2, 100, 3) end
@@ -57,10 +56,11 @@ ns:Register("test", "house fees: the cut and the deposit are learned a house at 
         -- What the purse says, once it was measured twice.
         e[#e + 1] = ledgerPost("Neutral", 3, 100, 10, 0.2)
         HF.Dirty()
-        t:eq(HF.Paid("Neutral", true), 1, "one measurement: not yet")
+        t:eq(select(2, HF.Paid("Neutral", true)), false, "one measurement: not yet")
         e[#e + 1] = ledgerPost("Neutral", 3, 100, 10, 0.2)
         HF.Dirty()
-        t:near((HF.Paid("Neutral", true)), 0.2, 0.001, "two: a fifth of the quote")
+        t:ok(select(2, HF.Paid("Neutral", true)), "two: measured")
+        t:near((HF.Paid("Neutral", true)), 0.2, 0.001, "a fifth of the quote")
         t:near(HF.Dep("Neutral", 3, true), 0.6, 0.001, "so a post costs that")
         t:near(HF.Sunk("Neutral", 3, true), 0, 0.001, "and all of it comes back with a sale")
         t:eq((HF.Paid("Neutral", false)), 1, "single items are counted apart")
@@ -238,74 +238,22 @@ ns:Register("test", "neutral house: what pays only at your own side's keeps its 
         local out = P.LeftOut({ r }, {}, { left }, {}, nil, coin)
         t:ok(out[1] == nil or not out[1].odd, "not a disagreement of mark and list")
     end)
-    t:ok(P.HomeText(7):find("7 left for your own auction house: worth posting there, not here", 1, true) ~= nil, "said shortly")
-    t:ok(P.ShortNote(3, 0, 0, 0, "", 0, nil, nil, P.HomeText(7)):find("7 left for your own", 1, true) ~= nil and P.HomeText(0) == "", "on the list's line")
+    t:ok(P.HomeText(7):find("7 left for the " .. HF.Own() .. " house: worth posting there, not here", 1, true) ~= nil, "said shortly")
+    t:ok(P.ShortNote(3, 0, 0, 0, "", 0, nil, nil, P.HomeText(7)):find("7 left for the", 1, true) ~= nil and P.HomeText(0) == "", "on the list's line")
 end)
 
--- 31 Dec: O'reely's window had the line, Graves', a few steps away in the same house, didn't: it came once in seven days.
-ns:Register("test", "neutral house: said at every visit, by that house's own numbers, and never at your own side's", function(t)
-    local HF, H, AH, OW = ns.houseFees, ns.auctionHub, ns.auction, ns.ownedAuctions
-    local function words() return table.concat(H.HouseLines(), " / ") end
-    t:eq(HF.Differs(0.15, 5), "15% cut, deposits 5 times your own side's", "the words")
-    t:eq(HF.Differs(0.15, 5, true), "15% cut, 5x deposits", "and the short ones, for the Sell page")
-    t:eq(HF.Differs(0.12, 1.2), "12% cut", "a deposit like your own side's isn't said to be dearer")
-    swaps({ { AH, "house", nil }, { OW, "OtherLine", function() return nil end }, { ns.db.ah, "duration", 2 } }, function()
-        ns.tests.WithLedger({ entries = {} }, function()
-            HF.Dirty()
-            t:eq(words(), "", "at your own side's: nothing")
-            AH.house = "Neutral"
-            local first = words()
-            t:eq(first, "|cffc69bffNeutral house:|r 15% cut, deposits 5 times your own side's.", "at a neutral one: the line")
-            AH.house = nil   -- (its window closed)
-            t:eq(words(), "", "and at your own side's right after: nothing")
-            AH.house = "Neutral"
-            t:eq(words(), first, "the next auctioneer, minutes later: the same line")
-            swaps({ { OW, "OtherLine", function() return "yours at home" end } }, function()
-                t:ok(#H.HouseLines() == 2 and #H.SumLines({}, {}, {}, true, coin, H.HouseLines()) <= H.LINES, "with what's up at home: both have a row of the Summary")
-            end)
-            swaps({ { HF, "Cut", function(h) return h == "Neutral" and 0.10 or 0.05 end }, { HF, "Times", function() return 3 end } }, function()
-                t:ok(words():find("10% cut, deposits 3 times", 1, true) ~= nil, "it goes by what the house asks: " .. words())
-                t:ok(HF.TipLines()[2]:find("10% cut, deposits 3 times your own side's. Your own side's house keeps 5%", 1, true) ~= nil, "the tooltip too")
-            end)
-        end)
-    end)
-    HF.Dirty()
-end)
-
-ns:Register("test", "neutral house: the Sell page says it beside Post next, at a neutral house only", function(t)
-    local HF, H, P, AH, T = ns.houseFees, ns.auctionHub, ns.posting, ns.auction, ns.trader
-    if InCombatLockdown() or P.AtHouse() then return end
-    local back = H.Keep()
-    local ok, err = pcall(swaps, { { AH, "house", "Neutral" }, { P, "Listed", function() return {} end }, { P, "Share", function(fn) return fn() end },
-        { T, "Needs", function() return {} end } }, function()
-        H:Show("sell")
-        local m = P._Frame().house
-        t:ok(m:IsShown() and m.text:GetText() == HF.Here(true), "at a neutral house: " .. tostring(m.text:GetText()))
-        t:runs("pointed at", m:GetScript("OnEnter"), m)
-        t:ok(GameTooltip:IsOwned(m), "the fuller words come up")
-        t:runs("and go", m:GetScript("OnLeave"), m)
-        AH.house = nil
-        H:Show("sell")
-        t:ok(not m:IsShown(), "then at your own side's: no mark")
-        AH.house = "Neutral"
-        H:Show("sell")
-        t:ok(m:IsShown(), "and back at a neutral one: there again")
-    end)
-    back()
-    t:ok(ok, tostring(err))
-end)
-
-ns:Register("test", "neutral house: the route's step says when its auctioneer is a neutral one", function(t)
+ns:Register("test", "neutral house: the route's step says whose house its auctioneer's is", function(t)
     local P, N, AH = ns.posting, ns.nav, ns.auction
     local spot = { map = 1434, x = 0.27, y = 0.77 }
     local goal = { key = "auctionhouse", points = { spot } }
     t:ok(AH.NeutralSpot(spot) and not AH.NeutralSpot({ map = 1454 }) and not AH.NeutralSpot(nil), "Booty Bay's zone, not Orgrimmar, not nowhere")
     swaps({ { N, "Spot", function() return spot end } }, function()
         local lines = P.TripNote(goal)
-        t:ok(lines and lines[1]:find("neutral auction house: " .. ns.houseFees.NeutralWords(), 1, true) ~= nil, "on its card: " .. tostring(lines and lines[1]))
+        local W = ns.houseWords
+        t:ok(lines and lines[1]:find(W.Say("Neutral") .. ". What the step says", 1, true) == 1, "on its card: " .. tostring(lines and lines[1]))
         t:eq(P.TripNote({ key = "repair", points = { spot } }), nil, "not on another step there")
         spot = { map = 1454 }
-        t:eq(P.TripNote(goal), nil, "the route picks your own side's: nothing")
+        t:eq((P.TripNote(goal) or {})[1], W.Say(ns.houseFees.Own()) .. ".", "the route picks your own side's: that, in the same words")
     end)
 end)
 

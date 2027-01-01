@@ -364,7 +364,7 @@ function RD.BuyStep(steps, name, key)
     end
     local what = n == 1 and ns.buySteps.NameOf(parts[1].item) or name
     local lines = { string.format("They drop rarely from nearly everything around, and cost little against what their quests give%s.",
-        best.house == "neutral" and " (a neutral auction house, with its own prices)" or "") }
+        best.house == "neutral" and " (" .. ns.houseWords.The("Neutral") .. ", with its own prices)" or "") }
     for _, p in ipairs(parts) do lines[#lines + 1] = string.format("- %s: about %s", ns.buySteps.NameOf(p.item), coin(p.cost)) end
     if dear > 0 then lines[#lines + 1] = string.format("%d more cost too much for what their quests give, or for what you're saving: those stay \"on the way\".", dear) end
     return { key = "qbuy:" .. key, provider = "questbuy", kind = "buy", optional = true, weight = 1.5, points = points, cost = best.cost,

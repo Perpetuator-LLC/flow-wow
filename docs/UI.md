@@ -24,7 +24,7 @@ protected. They have their own rules: "Blocked actions" and "WoW: Forever quirks
 | "Press a key": a window that waits for one | `ns.ui.CatchKeys(frame, opts)`: see [below](#waiting-for-a-key) | `Modules/UI/KeyCatch.lua` |
 | "Is the player typing?" | `ns.ui.Typing()`: the text box that has the keyboard, Flow's or the game's, or nil | `Modules/UI/KeyCatch.lua` |
 | A menu, or a pick from a list | `ns.menu:Open(items)` | `Modules/Menu.lua` |
-| A tooltip with fixed lines | `ns.TipOnHover(region, lines)` | `Core.lua` |
+| A tooltip with fixed lines | `ns.TipOnHover(region, lines)`; a line that is `{ left, right }` has its second part at the right edge (26.53.173) | `Core.lua` |
 | A tooltip you fill yourself | `ns.Tip(region, anchor)`, then `GameTooltip` | `Core.lua` |
 | A tooltip that follows a click | `ns.TipAgain(rows, cells, button)` as the last line of the function that fills a list or grid: the tooltip on screen, if it's one of theirs, is written again for what's under the mouse now | `Core.lua` |
 | A route step's tooltip | `ns.nav:FillTooltip(tip, goal, footer)`, and `ns.stepTip.Keep(owner)` so Ctrl changes it at once | `Modules/Nav/StepTip.lua` |

@@ -443,6 +443,7 @@ function PL.Lines(n)
     local coin = ns.Money
     local function when(t) return date("%m-%d %H:%M", t) end
     for _, l in ipairs(ns.houseFees.Lines()) do out[#out + 1] = "  " .. l end
+    for _, l in ipairs(ns.houseCheck.Lines()) do out[#out + 1] = "  " .. l end
     for i = math.max(1, #s.list - (n or PL.SHOW) + 1), #s.list do
         out[#out + 1] = "  " .. PL.Line(s.list[i], coin, when)
     end

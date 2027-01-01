@@ -218,12 +218,12 @@ end
 -- Pure: one house's in a line, or nil with nothing up. h: OW.Houses'; up, sold: GP.Auctions'; ends: when the last of them does.
 function OW.HouseText(h, up, sold, ends, coin)
     if up.n + up.ended + sold.n == 0 then return nil end
-    local neutral, parts = h.house == "Neutral", {}
+    local parts = {}
     if up.n > 0 then parts[1] = string.format("%d up, %s if all sell%s", up.n, coin(math.floor(up.total + 0.5)), ends and ", the last ends about " .. ends or "") end
     if sold.n > 0 then parts[#parts + 1] = string.format("%d sold", sold.n) end
     if up.ended > 0 then parts[#parts + 1] = string.format("%d ended", up.ended) end
     return string.format("|cffc69bff%s%s:|r %s. A house of its own, not listed here; its gold and what comes back reach any mailbox.",
-        neutral and "At the neutral house" or "At your own side's house", h.place and h.place ~= "" and " (" .. h.place .. ")" or "", table.concat(parts, ", "))
+        "At " .. ns.houseWords.The(h.house), h.place and h.place ~= "" and " (" .. h.place .. ")" or "", table.concat(parts, ", "))
 end
 -- The house you're not at (away from both: the neutral one), as a line for the Summary, or nil.
 function OW.OtherLine(now, coin)

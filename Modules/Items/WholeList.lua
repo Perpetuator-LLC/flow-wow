@@ -195,6 +195,8 @@ function WL.Came()
     end
     rec.came = math.floor((WL.Now() - (st.askedAt or WL.Now())) * 10 + 0.5) / 10
     rec.n = n
+    -- (26.53.173: how long it is tells which house this is, before any price of it is kept.)
+    if AH.IsOpen() and ns.houseCheck.List(n, rec.at) then rec.house = (AH.RealmKey()) end
     local late = rec.none and " (after Flow had stopped waiting)" or ""
     st.wait, st.old = nil, nil
     WL.Take(n, time(), rec)
@@ -338,7 +340,17 @@ function WL.NextTask()
         if not ok then AH.Note(task[1] .. " failed: " .. tostring(err)) end
         WL.NextTask()
     end, function(secs, go) WL.After(secs, function() AH.At(task.house, go) end) end)
-    st.task.house = task.house
+    st.task.house, st.task.from = task.house, task
+end
+-- (26.53.173) The house turned out to be another (HouseCheck.lua): what is being read or kept goes there. was, key: realm keys
+function WL.Rehouse(was, key)
+    local job, house = st.job, AH.HouseIn(key)
+    if job and job.house == was then
+        job.house = key
+        if job.ask then job.ask.house = key end
+    end
+    for _, task in ipairs(st.tasks or {}) do task.house = house end
+    if st.task then st.task.house, st.task.from.house = house, house end
 end
 -- All of it now: the game is saving.
 function WL.Rush() while st.task do AH.At(st.task.house, st.task.Rush) end end

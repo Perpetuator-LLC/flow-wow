@@ -1725,8 +1725,14 @@ you're at, else your own side's. Learned from the ledger, whose posts and letter
 `back` and `kept` (`PostLog.lua` `PL.Letter` puts a letter on its post and names its house). Item records are by house (`P.Records(house)`), and so is `L.BackSince`. `HF.Home(fn)` runs fn as if away
 from any auction house: at the neutral one the bag marks ask it for what doesn't pay there (`D.Elsewhere`, `v.elsewhere`). Never use a cut or a deposit of your own.
 What a post brings and costs is `P.CostOf(row, ask)` and `P.CostLines` (every Post button's tooltip: `P.AddCost`), the list's line `P.TotalText`. Your auctions at both houses: `OW.Houses()`.
-(26.53.110) That a neutral house is open is said by `HF.Here(short)`, asked at each drawing and never kept: the Summary's line (`H.HouseLines`) and the Sell page's mark (`f.house`, its tooltip
-`HF.TipLines`). Whether a spot on the map has a neutral house: `AH.NeutralSpot(point)`; the auction step's card uses it (`stepNote` "neutralHouse", `P.TripNote`).
+(26.53.173) **Which house this is and what it costs, in words, is made in one place**: `Modules/Items/HouseWords.lua` (`ns.houseWords`), out of `ns.houseFees` at each drawing and never kept. `HW.Line(row)` is
+Flow Auctions' line on every view (`H.PaintHouse`, `f.house`, at `H.HOUSE_Y`), `HW.TipLines(row, full)` its tooltip with both houses in columns (`HW.Columns`), `HW.Say` / `HW.The` the short forms for a step's card
+(`stepNote` "neutralHouse", `P.TripNote`) and a sentence, `HW.BothLine(row, here)` the line of a Post button's tooltip about the other house (only with a price at most `HW.KNOWN` old). Never write a cut, a deposit or a
+house's name of your own. Whether a spot on the map has a neutral house: `AH.NeutralSpot(point)`.
+
+(26.53.173) **Flow checks whose house it is** (`Modules/Items/HouseCheck.lua`, `ns.houseCheck`): `HC.Opened` starts a visit with what `AH.HouseOf` said, `HC.Quote` (from `P.Deposit`) looks at the deposit the game asks, `HC.List`
+(from `WL.Came`) at the length of the whole list. The quote comes before the auctioneer's word, the word before the list. When they say the other house, `HC.Goes` turns Flow over to it, remembers it for that auctioneer
+(`ns.db.ah.auctioneers`, by NPC number) and notes a problem; prices read before it was known wait in `ns.db.ah.moves` and are moved by `NH.Shift`. `ns.db.ah.sizes` has each house's last length. `HC.Lines` is its part of "--- posts".
 
 (26.53.77) **Which auction letters are new is decided in one place**: `Modules/Items/Letters.lua` (`ns.letters`). `LT.Read` lists the mailbox's, `LT.Sort` says which weren't
 counted yet, by what never changes in a letter (`LT.Key`, no buyer's name: it comes late) and when it ends; `ns.db.ledger.known` keeps them. `L.ScanInbox(early, letters, now)`
