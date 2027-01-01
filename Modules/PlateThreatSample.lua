@@ -15,7 +15,8 @@ local X = {}
 P.sample = X
 
 X.W = ns.framePage.W
-X.COL, X.ROW = 412, 54                      -- a sample's room (a big one's too)
+X.COL, X.ROW = 412, 60                      -- a sample's room (casting, with large letters in its bars)
+X.HEAD = 46                                 -- from a heading to the health bar under it: the name and a cast stand between
 X.ROOM = 50                                 -- at its left: the level, the signs, a picture
 X.LINES = 3                                 -- how many stand under each other before the last line
 
@@ -59,32 +60,48 @@ end
 local function slim(key, label, list, get, tip)
     return { key = key, label = label, options = listed(list, tip), get = get, set = function(k) S.Choose(key, k) end }
 end
-function X.Rows()
+-- whole: also what does nothing as it is now (the room is measured with it).
+function X.Rows(whole)
     local styles, whose, threat = {}, {}, {}
     for k, def in ns:Each("barStyle") do styles[#styles + 1] = { k, def.label, def.tip .. " " .. ns.bars.TIP } end
     for i, d in ipairs(O.WHOSE) do whose[i] = { d.key, d.label, O.WhoseTip(d.key) } end
     -- (What the threat and the points do on anybody's nameplate, the game's own too: their ticks, as they were added.)
     for i, t in ipairs(X.TICKS) do threat[i] = { key = t.key, label = t.label, tip = t.tip, get = t.get, set = t.set, grey = t.grey and t.grey() } end
-    return {
+    local mode = S.Mode()
+    local rows = {
         { ticks = {
             { key = "use", label = "Use these nameplates", tip = O.TIP, get = O.Chosen, set = O.Set },
             -- (Casting: one tick for both pages, and for the frames on the screen in Flow Edit Mode: Frames/Sample.lua.)
-            { key = "casting", label = "Casting", tip = "Shows every sample casting. Amber can be interrupted, grey can't. The spell takes the name's place, with its seconds behind it.",
+            { key = "casting", label = "Casting", tip = "Shows every sample casting. Amber can be interrupted, grey can't.",
               get = function() return SM.casting end, set = SM.SetCasting },
-            { key = "bigger", label = "Bigger for elites and bosses", tip = "Elites and bosses in the big size, with the words in their bars, whatever size the rest have.",
-              get = S.Bigger, set = S.SetBigger },
         } },
         { key = "whose", label = "On whom", options = whose, get = function() return O.Everyone() and "all" or "enemies" end, set = O.SetWhose },
         { key = "style", label = ns.bars.CHOICE, options = styles, get = function() return ns.bars.Style() end, set = ns.bars.Set },
+        slim("words", "Words", S.MODES, S.Mode),
+        mode == "above" and slim("size", "Lines", S.SIZES, function() return S.Thin().key end, "How high health, threat and combo points are, in that order. Always whole pixels of your screen, never less than one.")
+            or slim("letters", "Letters", S.LETTERS, function() return S.Letters().key end, "How large the words are. The bars are as high as they need."),
         slim("level", "Level", S.LEVELS, S.Level),
         slim("gap", "Gap", S.GAPS, S.Gap),
-        slim("size", "Size", S.SIZES, function() return S.Size().key end, "How high health, threat and combo points are, in that order. Always whole pixels of your screen, never less than one."),
         slim("combo", "Combo points", S.LOOKS, S.Look),
         slim("numbers", "Numbers", S.NUMBERS, S.Numbers),
-        slim("written", "Health as", S.WRITTEN, S.Written),
+        X.Written(mode),
         slim("picture", "Picture", S.PICTURES, S.PictureKind),
         { label = "Threat", ticks = threat },
     }
+    -- (Everything in the bars: the level stands before the name there.)
+    if mode == "all" and not whole then
+        for i, r in ipairs(rows) do if r.key == "level" then table.remove(rows, i) break end end
+    end
+    return rows
+end
+-- "Health as", each with what it comes to where there's less room for it.
+function X.Written(mode)
+    local row = slim("written", "Health as", S.WRITTEN, S.Written)
+    for i, d in ipairs(S.WRITTEN) do
+        local less = mode == "above" and d.slim or mode == "all" and i <= 2 and "With everything in the bars there's room for the amount only." or nil
+        row.options[i][3] = d.tip .. (less and "\n" .. less or "")
+    end
+    return row
 end
 -- The ticks of the threat and the points: PlateThreat.lua and PlateCombo.lua say what they do.
 X.TICKS = {
@@ -97,7 +114,7 @@ X.TICKS = {
 }
 X.ROWS_Y, X.LINE_H = 4, 18
 -- Where the samples' headings start: under the lines of choices.
-function X.Top() return X.top or X.ROWS_Y + 11 * X.LINE_H + 8 end
+function X.Top() return X.top or X.ROWS_Y + 12 * X.LINE_H + 8 end
 
 -- Pure: a sample as B.Read would have found it.
 function X.Made(row)
@@ -146,15 +163,15 @@ end
 -- Pure: where the i-th sample stands, and its heading's place if it has one over it. -> x, y, its heading's y (nil: none)
 function X.At(i)
     local col, line = math.floor((i - 1) / (X.LINES + 1)), (i - 1) % (X.LINES + 1)
-    local x, y = 14 + col * X.COL, X.Top() + 30 + line * X.ROW + (line == X.LINES and 26 or 0)
-    return x, y, line == 0 and X.Top() or line == X.LINES and y - 32 or nil
+    local x, y = 14 + col * X.COL, X.Top() + X.HEAD + line * X.ROW + (line == X.LINES and 20 or 0)
+    return x, y, (line == 0 or line == X.LINES) and y - X.HEAD or nil
 end
 local function plate(f, i)
     local row = X.ROWS[i]
     local x, y = X.At(i)
     local p = S.New(f)
     p.index, p.always, p.own = i, row.always or false, row.own or false
-    if row.who then S.Who(p, row.who) else S.Big(p, O.IsBig(row.level or X.MINE, row.class)) end
+    if row.who then S.Who(p, row.who) end
     S.Place(p)
     S.Wide(p, math.max(90, math.min(S.WIDTH, O.Wide())))
     p:SetPoint("TOPLEFT", f, "TOPLEFT", x + X.ROOM, -y)
@@ -182,7 +199,7 @@ function X.Build(parent)
     local f = CreateFrame("Frame", nil, parent)
     X.page = f
     f.lines = ns.ui.ChoiceLines(f, { width = X.W, row = X.LINE_H, again = X.Fill })
-    X.top = X.ROWS_Y + f.lines:Lines(X.Rows()) * X.LINE_H + 8
+    X.top = X.ROWS_Y + f.lines:Lines(X.Rows(true)) * X.LINE_H + 8
     f.plates = {}
     for i = 1, #X.ROWS do
         f.plates[i] = plate(f, i)

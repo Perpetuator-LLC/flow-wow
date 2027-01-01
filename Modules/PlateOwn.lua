@@ -84,7 +84,7 @@ local mine = {}         -- [plate] = its record, while Flow draws it
 local by = {}           -- [unit] = the same record
 local kept = setmetatable({}, { __mode = "k" })     -- [plate] = its record, kept for the next mob
 O._mine, O._units = mine, units   -- (tests)
-function O.NewStats() return { drawn = 0, who = {}, left = {}, back = 0, nameBack = 0, casts = 0, castsHidden = 0, noSecs = 0, marks = 0, marksHidden = 0, marksLeft = 0, beside = 0, big = 0, given = 0, gone = 0, dim = 0, slips = 0 } end
+function O.NewStats() return { drawn = 0, who = {}, left = {}, back = 0, nameBack = 0, casts = 0, castsHidden = 0, noSecs = 0, marks = 0, marksHidden = 0, marksLeft = 0, beside = 0, given = 0, gone = 0, dim = 0, slips = 0 } end
 O.stats = O.NewStats()
 O.FORBIDDEN = "the game keeps it to itself (forbidden)"
 -- One more that stays the game's, and why.
@@ -389,10 +389,7 @@ function O.Mark(rec)
     if not ns.rotation.Yes(rec.mark:IsShown(), false) then return nil, Q.refused ~= nil end
     return index, Q.refused ~= nil
 end
--- Pure: is it one of those that may have the big size? (A level the game won't say: a boss, or as good as one.)
-function O.IsBig(level, class)
-    return class == "elite" or class == "rareelite" or class == "worldboss" or (tonumber(level) or 1) <= 0
-end
+
 local function theirs(rec, on)
     if not rec.mark or rec.theirs == on then return end
     rec.theirs = on
@@ -417,7 +414,7 @@ local function square(rec)
     end
     theirs(rec, has and left or false)
     aside(rec)
-    S.Big(rec.f, mob and O.IsBig(s.level, s.class))
+
     if not has then return end
     st.marks = st.marks + 1
     if hid then st.marksHidden = st.marksHidden + 1 end
@@ -560,12 +557,12 @@ local function heard(rec, event)
     elseif what then what(rec) end
 end
 
--- Where it hangs: its health bar where the game's is. In the big size lower by the cast bar, whether it casts or not: so the name
--- goes up to where the game has its own, and not into your debuffs over that.
+-- Where it hangs: its health bar where the game's is. With words in the bars and the name over them lower by the cast bar, whether it casts
+-- or not: so the name goes up to where the game has its own, and not into your debuffs over that.
 local function hang(rec)
     local f = rec.f
     f:ClearAllPoints()
-    f:SetPoint("TOP", rec.uf.HealthBarsContainer, "TOP", 0, (inside() and -(S.NAME + S.GAP) or 0) + (f.words and f.lay.castY or 0))
+    f:SetPoint("TOP", rec.uf.HealthBarsContainer, "TOP", 0, (inside() and -(S.NAME + S.GAP) or 0) + (f.words and not f.all and f.lay.castY or 0))
 end
 local function record(plate)
     local rec = kept[plate]
@@ -601,7 +598,7 @@ local function draw(rec, uf)
     S.Who(f, kind, rec.only)
     S.Place(f)
     hang(rec)
-    if kind == "mob" and O.IsBig(O.Kind(unit)) and S.Bigger() then O.stats.big = O.stats.big + 1 end
+
     S.CastOver(f)
     f.unit = unit
     name(rec); square(rec); most(rec); color(rec); target(rec)
@@ -715,7 +712,7 @@ end
 -------------------------------------------------------------------------------
 -- Settings, /flow plates, diagnostics
 -------------------------------------------------------------------------------
-O.TIP = "Each enemy as a few thin lines on its nameplate: name, health, threat, and your combo points on your target, with your target's health and threat in numbers. While it casts, the spell's name takes the place of its own, with the seconds left. "
+O.TIP = "Each enemy as a few flat bars on its nameplate: name, health, threat, and your combo points on your target, with health and threat in numbers. While it casts, the spell has a bar over them, with the seconds left. "
     .. "At its left stands who it is: its level, in the game's colours for how hard it is for you, the game's dragon for an elite or its silver sign for a rare one, and its raid mark. At its right, what a quest of yours wants of it: kill, loot, talk or use, with your count, and Flow's (o) when it's for the step you're on. Your debuffs stay. Friends, other players and the people in a town have the same look with only what fits them, unless you choose Enemies only. With another nameplate add-on they stay off until you tick this.\nOff, the game's are back at once, with Flow's threat bar and combo points on them."
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
@@ -741,7 +738,7 @@ function O.Lines()
     local n, st = 0, O.stats
     for _ in pairs(mine) do n = n + 1 end
     local out = { string.format("Flow's own nameplates: %s; sizes %s, combo points as %s, numbers: %s; %d on screen now, %d drawn this session", O.Chosen() and (O.broken and "on, but off until a reload" or cfg().on and "on, chosen" or "on, as Flow comes") or cfg().on == nil and "off, because of " .. tostring(O.Other()) or "off, chosen",
-        S.Size().label .. (S.Bigger() and string.format(", elites and bosses big (%d so far)", st.big) or "") .. ", level " .. S.Level() .. ", gap " .. S.Gap(), S.Look(), S.Numbers() .. " as " .. S.Written(), n, st.drawn) }
+        (S.Mode() == "above" and "3 lines " .. S.Thin().label or "words: " .. S.Mode() .. ", " .. S.Letters().key) .. ", level " .. S.Level() .. ", gap " .. S.Gap(), S.Look(), S.Numbers() .. " as " .. S.Written(), n, st.drawn) }
     if O.broken then out[#out + 1] = "  why: " .. O.broken end
     local who, offs = st.who, ns.friendPlates.Off()
     out[#out + 1] = string.format("  whose: %s; enemies %d, enemy players %d, friendly players %d, townsfolk and pets %d%s%s", O.Everyone() and "everyone" or "enemies only", who.mob or 0, who.foe or 0, who.friend or 0, who.calm or 0,

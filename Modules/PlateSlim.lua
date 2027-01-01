@@ -20,10 +20,11 @@
 -- never moves as digits change (and nothing has to measure a text the game hides). (26.53.153) The health keeps its place while
 -- the mob casts too: "they can't tell if they cross the threshold". Where room is short the spell's name is cut, never a number.
 --
--- THE BIG SIZE (26.53.153) has bars high enough for words, so they stand in them: health with its amount and its percent, the
--- share of threat, the spell with its seconds; the name alone stays above. For everything, or only for elites and bosses
--- (f.big, S.Bigger); a unit frame has it once it's tall enough (f.size, UnitFrames.lua). S.Lay and placeWords are the two that
--- know the difference.
+-- WORDS IN THE BARS (26.53.223; the big size of 26.53.153 before): S.Mode() says where they stand. "above": thin bars, all words over
+-- them, as described here. "numbers", Flow's first choice: the level and name above, the health, the spell with its seconds and "Threat 82%"
+-- each in its bar. "all": the level and name too, in the health bar, which leaves room for a short number. The bars' heights follow from the
+-- letters then (S.Inside). One size for everybody: the dragon, the star and the skull say who is an elite or a boss. A slim unit frame has
+-- its words in its bars once it's tall enough (f.size, UnitFrames.lua). S.Lay and placeWords are the two that know the difference.
 --
 -- UNIT FRAMES (26.53.148, UnitFrames.lua) are this same drawing, a little larger: S.New(parent, up, { power = true, ... }) has
 -- a line for mana, rage or energy where a plate has its threat, and no room kept for combo points.
@@ -45,20 +46,52 @@ local S = {}
 ns.plateSlim = S
 
 -- What's saved is what you chose yourself, Flow's own first choice too: then that can change without changing yours.
-ns:OnLoad(function(saved) saved.plateOwn = saved.plateOwn or {} end)
+ns:OnLoad(function(saved)
+    saved.plateOwn = saved.plateOwn or {}
+    S.Carry(saved.plateOwn)
+end)
+-- Pure: choices of before 26.53.223 as they're called now. A thin size picked by hand keeps the words above; the big one is the words in the
+-- bars; who never picked gets Flow's first choice.
+function S.Carry(own)
+    if own.size == "big" then own.size = nil; own.words = own.words or "numbers"
+    elseif own.size and not own.words then own.words = "above" end
+    local was = own.written
+    if was == "split" or was == "both" then own.written = "full" elseif was == "auto" then own.written = nil end
+    own.bigger = nil
+    return own
+end
 local function cfg() return ns.db and ns.db.plateOwn or {} end
 
 -------------------------------------------------------------------------------
 -- What you can choose
 -------------------------------------------------------------------------------
-S.SIZES = {
+S.MODES = {
+    { key = "above", label = "Above, thin bars", tip = "Thin lines, every word over them." },
+    { key = "numbers", label = "Numbers in the bars", tip = "The level and name above. Health, the spell with its seconds, and the threat each stand in their bar." },
+    { key = "all", label = "Everything in the bars", tip = "The level and name too, at the left in the health bar, with a short number at its right. The lowest of the three." },
+}
+S.LETTERS = {
+    { key = "small", label = "Small", size = 9 },
+    { key = "medium", label = "Medium", size = 10 },
+    { key = "large", label = "Large", size = 12 },
+}
+S.SIZES = {                                      -- (the thin ones)
     { key = "321", label = "3, 2, 1", health = 3, threat = 2, combo = 1 },
     { key = "432", label = "4, 3, 2", health = 4, threat = 3, combo = 2 },
     { key = "642", label = "6, 4, 2", health = 6, threat = 4, combo = 2 },
-    { key = "big", label = "Big", health = 12, threat = 9, combo = 3, cast = 11, words = true,
-      tip = "Bars high enough for the words to stand in them: health with its amount and percent, the share of threat, the spell with its seconds." },
 }
-S.BIG = S.SIZES[4]
+S.BIG = { health = 12, threat = 9, combo = 3, cast = 11, words = true }     -- (a slim unit frame that's tall enough for words)
+-- Pure: how high the bars are for letters this high, so that words stand in them with a little room. font: the letters'; line: the name's line.
+local inside = {}
+function S.Inside(font, all)
+    local key = font + (all and 0.5 or 0)
+    local d = inside[key]
+    if not d then
+        d = { health = font + 3, cast = font + 1, threat = font, combo = 3, words = true, all = all or false, font = font, line = font + 1 }
+        inside[key] = d
+    end
+    return d
+end
 S.LEVELS = {
     { key = "plain", label = "Plain number", tip = "The level at the left, with a soft shadow close behind it." },
     { key = "soft", label = "Soft circle", tip = "The same, with a soft dark patch behind it and behind each sign." },
@@ -75,22 +108,21 @@ S.LOOKS = {
 }
 S.NUMBERS = {
     { key = "none", label = "None", tip = "Only the seconds of a cast. The level stays." },
-    { key = "mine", label = "My target", tip = "Your target's health, as 1.24K/2.01K, and the share of threat at which it turns, beside the threat bar: yours, or while you tank the closest player's. The seconds of every cast." },
-    { key = "all", label = "All enemies", tip = "The same, and each other enemy's health in percent." },
+    { key = "mine", label = "My target", tip = "Your target's health and threat. The seconds of every cast.\nThreat at 100%: it turns on you. While you tank: on the closest player." },
+    { key = "all", label = "All enemies", tip = "The same for each other enemy. (With thin bars, the threat in numbers is your target's only.)" },
 }
--- (26.53.156) How health is written, for whoever Numbers says. "Sometimes you need to see the percent, sometimes you need to see
--- the health." Both means in one; Split stands apart, over the bar and in it, where a bar is high enough for that.
+-- (26.53.156) How health is written, for whoever Numbers says: "Sometimes you need to see the percent, sometimes you need to see the
+-- health." (26.53.223) One list for nameplates and unit frames (Frames/Choices.lua). slim: what it means where the name's line has to hold it too.
 S.WRITTEN = {
-    { key = "auto", label = "Auto", width = 62, tip = "Your target's as 1.24K/2.01K, the others' as 62%; in the big size both, 1.24K (62%)." },
-    { key = "amount", label = "Amount", width = 78, tip = "What's left: 1.24K." },
-    { key = "percent", label = "Percent", width = 78, tip = "62%." },
-    { key = "both", label = "Both", width = 62, tip = "1.24K (62%): over the bar, or in it in the big size." },
-    { key = "split", label = "Split", width = 62, tip = "In the big size the amount stands over the bar and the percent in it; while it casts, the spell stands over the cast bar and its seconds in it. In the other sizes no words fit in a bar: 1.24K (62%) over it." },
+    { key = "full", label = "Amount / total (%)", tip = "1.24K/2.01K (62%).", slim = "Over thin bars without the total: 1.24K (62%)." },
+    { key = "total", label = "Amount / total", tip = "1.24K/2.01K.", slim = "Over thin bars the others' as 62%." },
+    { key = "amount", label = "Amount", tip = "What's left: 1.24K." },
+    { key = "percent", label = "Percent", tip = "62%." },
 }
 S.CAST, S.GAP, S.NAME, S.FONT = 2, BP.GAP, 10, 9     -- the cast line, between two lines, the name's line and its letters
 S.BESIDE, S.PAST = 2, 4                          -- between the plate and what stands at its left, and at its right
 S.SMALL = 8                                      -- the letters of the others' health
-S.INSET = 3                                      -- a word in a bar, from the bar's end (the big size)
+S.INSET = 3                                      -- a word in a bar, from the bar's end (and where they are high enough for words)
 S.WIDTH = 124                                    -- how wide, where the game doesn't say
 S.HOSTILE, S.NEUTRAL, S.TAPPED = { 0.80, 0.14, 0.12 }, { 0.88, 0.76, 0.12 }, { 0.50, 0.50, 0.50 }
 S.AMBER, S.GREY, S.TRACK = C.AMBER, C.GREY, BP.TRACK
@@ -103,29 +135,42 @@ function S.Of(list, key)
     return list[list.start or 1]
 end
 S.SIZES.start, S.NUMBERS.start = 2, 3          -- (26.53.147: 4, 3, 2 and every enemy's; it was 3, 2, 1 and your target's)
+S.MODES.start, S.LETTERS.start = 2, 2
 S.PICTURES = Q.KINDS
-S.LISTS = { level = S.LEVELS, gap = S.GAPS, size = S.SIZES, combo = S.LOOKS, numbers = S.NUMBERS, written = S.WRITTEN, picture = S.PICTURES }
-function S.Size() return S.Of(S.SIZES, cfg().size) end
-function S.Level() return S.Of(S.LEVELS, cfg().level).key end
+S.LISTS = { words = S.MODES, letters = S.LETTERS, level = S.LEVELS, gap = S.GAPS, size = S.SIZES, combo = S.LOOKS, numbers = S.NUMBERS, written = S.WRITTEN, picture = S.PICTURES }
+function S.Mode() return S.Of(S.MODES, cfg().words).key end
+function S.Letters() return S.Of(S.LETTERS, cfg().letters) end
+function S.Thin() return S.Of(S.SIZES, cfg().size) end
+-- What a nameplate's lines go by.
+function S.Size()
+    local mode = S.Mode()
+    if mode == "above" then return S.Thin() end
+    return S.Inside(S.Letters().size, mode == "all")
+end
+-- (Not chosen: before the name, or as it was with thin bars.)
+function S.Level() return S.Of(S.LEVELS, cfg().level or S.Mode() ~= "above" and "name" or nil).key end
 function S.Gap() return S.Of(S.GAPS, cfg().gap).key end
 function S.Look() return S.Of(S.LOOKS, cfg().combo).key end
 function S.Numbers()
     local v = cfg().numbers
     return S.Of(S.NUMBERS, v == true and "mine" or v).key      -- (true: the tick of 26.53.98)
 end
-function S.Written() return S.Of(S.WRITTEN, cfg().written).key end
+-- (Not chosen: all of it, or over thin bars what stood there before there was a choice.)
+function S.Written()
+    local own = cfg().written
+    return own and S.Of(S.WRITTEN, own).key or ns.style.LeftOnly() and "amount" or S.Mode() == "above" and "total" or "full"
+end
 function S.PictureKind() return S.Of(S.PICTURES, cfg().picture).key end
--- Elites and bosses in the big size, whatever the rest have.
-function S.Bigger() return cfg().bigger == true end
 -- A choice as this one has it: its own (f.own: a sample that always shows one thing), else yours.
-local YOURS = { level = S.Level, gap = S.Gap, written = S.Written, picture = S.PictureKind }
+local YOURS = { level = S.Level, gap = S.Gap, picture = S.PictureKind }
 function S.Has(f, what)
+    if what == "level" and f.all then return "name" end         -- (it stands before the name, in the bar)
     local own = f.own and f.own[what]
     if type(own) == "function" then own = own() end
     return own or YOURS[what]()
 end
--- The size of this one. f.size: its own (a unit frame, a sample); f.big: it's an elite or a boss.
-function S.SizeOf(f) return f.size or (f.big and S.Bigger() and S.BIG) or S.Size() end
+-- The size of this one. f.size: its own (a tall slim unit frame).
+function S.SizeOf(f) return f.size or S.Size() end
 
 -------------------------------------------------------------------------------
 -- The rules (pure)
@@ -147,9 +192,10 @@ function S.Lay(size, k, has, out, between)
     out.under = has.combo and out.comboY + out.combo or out.bars
     out.castY = -(gap + out.cast)
     out.nameY = (has.casting and out.castY or 0) - one        -- the bottom of the name's line
-    -- For what stands at its left: from the top of the name's line (no cast) to the foot of the last line, if all of them showed.
-    out.above = S.Px(S.NAME, k) + one
-    -- (The big size has high lines: without threat the level would hang far under the one bar there is.)
+    -- For what stands at its left: from the top of the name's line (no cast; none with the name in the bar) to the foot of the last line, if
+    -- all of them showed.
+    out.above = size.all and not has.bare and 0 or S.Px(size.line or S.NAME, k) + one
+    -- (Bars with words are high: without threat the level would hang far under the one bar there is.)
     out.foot = out.health + ((has.threat or not size.words) and gap + out.threat or 0)
     if not has.power and (has.combo or not size.words) then out.foot = out.foot + (has.dots and 2 * one or gap) + out.combo end
     if has.bare then out.foot = 0 end
@@ -158,15 +204,28 @@ function S.Lay(size, k, has, out, between)
     return out
 end
 
--- Which numbers it has. numbers: "none", "mine", "all"; big: its bars are high enough for words; how: one of S.WRITTEN. -> its
--- health (as BP.Health has it, or "": none), and whether the share of threat is written
-function S.Words(numbers, target, big, how)
+-- Which numbers it has. numbers: "none", "mine", "all"; mode, how: a key of S.MODES and of S.WRITTEN. -> its health (as BP.Health has
+-- it, or "": none), and whether the share of threat is written
+function S.Words(numbers, target, mode, how)
     local mine = target and numbers ~= "none" or false
-    if not (mine or numbers == "all") then return "", mine end
-    if how == "split" and not big then how = "both" end
-    if how and how ~= "auto" then return how, mine end
-    return big and "both" or mine and "health" or "percent", mine
+    if not (mine or numbers == "all") then return "", false end
+    if mode == "above" then
+        if how == "full" then return "both", mine end
+        if how == "total" then return mine and "health" or "percent", mine end
+        return how, mine
+    end
+    if mode == "all" then return how == "percent" and how or "amount", true end      -- (the name is in there too)
+    return how == "total" and "health" or how, true
 end
+-- Pure: where a bar is too short for it: without the total first, then the share alone. fits(what) -> is there room?
+S.LESS = { full = "both", both = "percent", health = "amount" }
+function S.Shorter(what, fits)
+    while S.LESS[what] and not fits(what) do what = S.LESS[what] end
+    return what
+end
+-- The word before a share: whose it is. (On you already: how near the tank is to having it back.)
+S.WHOSE = { hold = "Closest", onyou = "Tank" }
+function S.ShareWord(mode) return S.WHOSE[mode] or "Threat" end
 
 -- The health bar's colour. reaction: the game's 1 to 8; tapped: someone else's.
 function S.Tone(reaction, tapped)
@@ -246,16 +305,23 @@ local function words(f, justify, size)
     return t
 end
 -- How wide each number's column is: its longest, measured once in the game's own letters on words anyone may see.
-S.LONGEST = { health = "188K/188K", healthPoint = "1.88K/1.88K", both = "1.88K (100%)", amount = "1.88K", percent = "100%", secs = "88.8" }
-local columns
-function S.Column(what)
-    if not columns then
-        local function long(size, s, least) return math.max(least, Q.Wide(s, size) + 2) end
-        columns = { percent = long(S.SMALL, S.LONGEST.percent, 18), secs = long(S.FONT, S.LONGEST.secs, 18), share = long(S.FONT, S.LONGEST.percent, 20),
-            both = long(S.FONT, S.LONGEST.both, 40), amount = long(S.FONT, S.LONGEST.amount, 24),
-            health = math.max(long(S.FONT, S.LONGEST.health, 40), long(S.FONT, S.LONGEST.healthPoint, 40)) }
+S.LONGEST = { full = { 60, "188K/188K (100%)", "1.88K/1.88K (100%)" }, health = { 40, "188K/188K", "1.88K/1.88K" }, both = { 40, "1.88K (100%)" }, amount = { 24, "1.88K" },
+    percent = { 18, "100%" }, secs = { 18, "88.8" }, share = { 20, "100%" }, secsIn = { 18, "88.8s" }, shareIn = { 20, "Closest 100%" } }
+local columns = {}
+-- size: the letters' (nil: those over thin bars).
+function S.Column(what, size)
+    local longest = S.LONGEST[what]
+    if not longest then return 0 end
+    size = size or what == "percent" and S.SMALL or S.FONT
+    local of = columns[size]
+    if not of then of = {}; columns[size] = of end
+    local w = of[what]
+    if not w then
+        w = longest[1]
+        for i = 2, #longest do w = math.max(w, Q.Wide(longest[i], size) + 2) end
+        of[what] = w
     end
-    return columns[what] or 0
+    return w
 end
 local line = BP.Line
 
@@ -286,7 +352,8 @@ function S.New(parent, up, opts)
     f.cast:Hide()
     f.has, f.lay, f.wide, f.what = {}, {}, S.WIDTH, ""
     f.casts = false
-    f.reach, f.room, f.low, f.framed, f.size, f.big, f.words, f.split, f.notchAt, f.own = 0, 0, false, false, false, false, false, false, false, false
+    f.reach, f.room, f.low, f.framed, f.size, f.sized, f.words, f.all, f.notchAt, f.own = 0, 0, false, false, false, false, false, false, false, false
+    f.font, f.worded = S.FONT, false
     f.past = 0
     f.who, f.ally, f.only, f.bare, f.inset, f.tint = false, false, false, false, 0, false
     f.ending, f.bright, f.power = opts.ending or false, opts.bright or false, false
@@ -318,24 +385,29 @@ end
 ns:On("DISPLAY_SIZE_CHANGED", function() high = nil end)
 
 -- The letters and colours of the words, which differ in a bar: white there, whatever the bar's own colour is.
-S.IN_BAR = { health = 10, percent = 10, share = 8, spell = 9, secs = 9 }
-local function dress(f, big, split)
-    local own = S.IN_BAR
-    local function set(t, size, justify) ns.style.Letters(t, size); t:SetJustifyH(justify); t:SetHeight(S.NAME) end
-    set(f.name, S.FONT, "LEFT")
-    set(f.nums.health, big and not split and own.health or S.FONT, "RIGHT")
-    set(f.nums.percent, big and own.percent or S.SMALL, "RIGHT")
-    set(f.share, big and own.share or S.FONT, big and "RIGHT" or "LEFT")
-    set(f.spell, big and own.spell or S.FONT, "LEFT")
-    set(f.right, big and own.secs or S.FONT, big and "RIGHT" or "LEFT")
+S.IN_BAR = { health = 10, percent = 10, share = 8, spell = 9, secs = 9 }        -- (a tall slim unit frame's)
+local nameColor
+local function dress(f, d)
+    local big, font = d.words, d.font or S.FONT
+    local function set(t, what, justify)
+        local size = d.font or big and S.IN_BAR[what] or what == "percent" and S.SMALL or S.FONT
+        ns.style.Letters(t, size); t:SetJustifyH(justify); t:SetHeight(d.line or S.NAME)
+    end
+    set(f.name, "name", "LEFT")
+    set(f.nums.health, "health", "RIGHT")
+    set(f.nums.percent, "percent", "RIGHT")
+    set(f.share, "share", big and "RIGHT" or "LEFT")
+    set(f.spell, "spell", "LEFT")
+    set(f.right, "secs", big and "RIGHT" or "LEFT")
+    f.words, f.all, f.font = big or false, d.all or false, font
+    nameColor(f)
     local c = big and 1 or 0.66
     f.nums.percent:SetTextColor(c, c, c)
     f.share:ClearAllPoints()
     if f.bar then
         if big then f.share:SetPoint("RIGHT", f.bar, "RIGHT", -S.INSET, 0) else f.share:SetPoint("LEFT", f.bar, "RIGHT", 3, 0) end
     end
-    f.share:SetWidth(S.Column("share"))
-    f.wrote = nil                                 -- (its colour has to be said again)
+    f.wroteForm = nil                             -- (its colour has to be said again)
     f.told = nil
 end
 -- How far the right side reaches, and the edge there (f.far: what of the game's hangs on it).
@@ -360,12 +432,14 @@ local function hangSigns(f)
         q.right:SetPoint("CENTER", f, "TOPRIGHT", S.PAST - f.inset, -foot)
     end
 end
--- The level before the name, `left` from the plate's left end.
+-- The level before the name, `left` from the plate's left end, in the name's letters. y: over the plate; nil: in the health bar.
 local function levelAt(f, left, y)
     local q = f.square
+    if (q.text or "") ~= "" and q.text ~= "skull" then ns.style.Letters(q.level, f.font) end
     for _, region in ipairs({ q.level, q.skull }) do
         region:ClearAllPoints()
-        region:SetPoint("BOTTOMLEFT", f, "TOPLEFT", left, y + (region == q.skull and 0 or 0.5))
+        if y then region:SetPoint("BOTTOMLEFT", f, "TOPLEFT", left, y + (region == q.skull and 0 or 0.5))
+        else region:SetPoint("LEFT", f.health, "LEFT", left, 0) end
     end
 end
 S.WIDER = 1.4                                    -- how wide a name alone may be, of the plate's width, before it's cut
@@ -376,8 +450,8 @@ local function placeBare(f)
     local y, q = -f.lay.nameY, f.square
     local named = A.Safe(f.named)
     local level = q.look == "name" and (q.text or "") ~= "" and type(named) == "string"
-    local left = level and (q.text == "skull" and 11 or Q.Wide(q.text, S.FONT)) + 2 or 0
-    local wide = type(named) == "string" and math.min(Q.Wide(named, S.FONT) + 2, S.WIDER * f.wide - left) or f.wide
+    local left = level and (q.text == "skull" and 11 or Q.Wide(q.text, f.font)) + 2 or 0
+    local wide = type(named) == "string" and math.min(Q.Wide(named, f.font) + 2, S.WIDER * f.wide - left) or f.wide
     local inset = math.floor((f.wide - left - wide) / 2 * f.k + 0.5) / f.k
     f.what = ""
     f.nums.health:Hide(); f.nums.percent:Hide(); f.share:Hide(); f.spell:Hide(); f.right:Hide()
@@ -395,39 +469,46 @@ local function placeBare(f)
         edges(f)
     end
 end
+-- Its numbers as you chose: S.Words' answers for this one.
+local function numbersOf(f)
+    if f.ending then return f.ending(f, f.words), false end
+    local numbers = S.Numbers()
+    local what, share = S.Words(f.ally and numbers == "all" and "mine" or numbers, f.target, f.all and "all" or f.words and "numbers" or "above", S.Written())
+    return what, share and not f.ally
+end
 -- The words, in the room they have now.
 local function placeWords(f)
     if f.layout then return f.layout.Words(f) end
     if f.has.bare then return placeBare(f) end
     local y, casting, big, q = -f.lay.nameY, f.has.casting or false, f.words, f.square
-    local what, share
-    if f.ending then what, share = f.ending(f, big), false else
-        local numbers = S.Numbers()
-        what, share = S.Words(f.ally and numbers == "all" and "mine" or numbers, f.target, big, S.Has(f, "written"))
-        share = share and not f.ally
-    end
+    local what, share = numbersOf(f)
+    local inBar = f.wide - 2 * S.INSET
+    if big and not f.ending then what = S.Shorter(what, function(w) return S.Column(w, f.font) <= inBar end) end
     f.what = what
-    local above = not big and (what == "percent" and f.nums.percent or what ~= "" and f.nums.health) or what == "split" and f.nums.health or nil
-    local wide = what == "split" and "amount" or what == "percent" and f.short and "amount" or what
+    local above = not big and (what == "percent" and f.nums.percent or what ~= "" and f.nums.health) or nil
+    local wide = what == "percent" and f.short and "amount" or what
+    local worded = big and S.Column("shareIn", f.font) <= inBar
+    if f.worded ~= worded then f.worded, f.wroteForm = worded, nil end
+    f.share:SetWidth(big and inBar or S.Column("share"))
     f.nums.health:SetShown(what ~= "" and what ~= "percent")
-    f.nums.percent:SetShown(what == "percent" or what == "split" or what == "ends")
+    f.nums.percent:SetShown(what == "percent" or what == "ends")
     f.share:SetShown(share)
     if f.shares ~= share then f.shares = share; placeRight(f) end
-    local over = casting and (not big or f.split)               -- (the spell stands over the bar, in the name's place)
+    local over = casting and not big                            -- (the spell stands over the bar, in the name's place)
     f.name:SetShown(not over)
     f.spell:SetShown(casting); f.right:SetShown(casting)
     -- The level before the name, if that's where it goes.
     local left = 0
     if q.look == "name" and (q.text or "") ~= "" then
-        levelAt(f, 0, y)
-        left = (q.text == "skull" and 11 or Q.Wide(q.text, S.FONT)) + 2
+        levelAt(f, f.all and S.INSET or 0, not f.all and y or nil)
+        left = (q.text == "skull" and 11 or Q.Wide(q.text, f.font)) + 2
     end
     local room = f.wide - left
     if big then
         -- (Health at the right end, as over a thin bar: clear of the line for a finishing blow, and on what's empty first.)
-        local all, secs = f.wide - 2 * S.INSET, S.Column("secs")
-        BP.Into(f.nums.health, f.health, what == "ends" and "LEFT" or "RIGHT", all, S.INSET); BP.Into(f.nums.percent, f.health, "RIGHT", all, S.INSET)
-        BP.Into(f.spell, f.cast, "LEFT", math.max(20, all - secs - 2), S.INSET); BP.Into(f.right, f.cast, "RIGHT", secs, S.INSET)
+        local secs = S.Column("secsIn", f.font)
+        BP.Into(f.nums.health, f.health, what == "ends" and "LEFT" or "RIGHT", inBar, S.INSET); BP.Into(f.nums.percent, f.health, "RIGHT", inBar, S.INSET)
+        BP.Into(f.spell, f.cast, "LEFT", math.max(8, inBar - secs - 2), S.INSET); BP.Into(f.right, f.cast, "RIGHT", secs, S.INSET)
     end
     if above then
         above:ClearAllPoints()
@@ -438,19 +519,23 @@ local function placeWords(f)
     if over then
         -- As wide as it is, so the seconds come right behind it, or cut where there isn't the room. (One the game hides
         -- can't be measured: all the room.)
-        local secs = not big and S.Column("secs") + 2 or 0
-        local most = math.max(12, room - secs)
+        local most = math.max(12, room - S.Column("secs") - 2)
         local spell = A.Safe(f.spelling)
         f.spell:ClearAllPoints()
         f.spell:SetPoint("BOTTOMLEFT", f, "TOPLEFT", left, y)
         f.spell:SetWidth(type(spell) == "string" and math.min(most, Q.Wide(spell, S.FONT) + 2) or most)
-        if not big then
-            f.right:ClearAllPoints()
-            f.right:SetPoint("BOTTOMLEFT", f.spell, "BOTTOMRIGHT", 2, 0)
-            f.right:SetWidth(S.Column("secs"))
-        end
+        f.right:ClearAllPoints()
+        f.right:SetPoint("BOTTOMLEFT", f.spell, "BOTTOMRIGHT", 2, 0)
+        f.right:SetWidth(S.Column("secs"))
     end
     f.name:ClearAllPoints()
+    if f.all then
+        -- (What its number leaves: the name is cut, never that.)
+        local number = what == "" and 0 or S.Column(wide, f.font) + 2
+        f.name:SetPoint("LEFT", f.health, "LEFT", S.INSET + left, 0)
+        f.name:SetWidth(math.max(8, inBar - left - number))
+        return
+    end
     f.name:SetPoint("BOTTOMLEFT", f, "TOPLEFT", left, y)
     f.name:SetWidth(math.max(20, room))
 end
@@ -511,15 +596,15 @@ function S.Place(f)
             f.inset, f.placedAt = 0, nil
             f.name:SetJustifyH("LEFT"); f.square.level:Show(); f.square.skull:SetShown(f.square.text == "skull")
         end
+        nameColor(f)
     end
     local size, between = S.SizeOf(f), S.Has(f, "gap")
     local big = size.words or false
-    local split = big and not f.ending and S.Has(f, "written") == "split"
-    local other = f.words ~= big or not f.dressed
-    if other or f.split ~= split then
-        f.words, f.split, f.dressed = big, split, true
-        dress(f, big, split)
-        if S.Casting(f) then S.CastColor(f, f.casts.locked) end
+    local other = f.sized ~= size or not f.dressed
+    if other then
+        f.sized, f.dressed = size, true
+        dress(f, size)
+        if S.Casting(f) then S.CastColor(f, f.casts.locked); C.Form(f.casts, big and "%.1fs") end
     end
     local L = S.Lay(size, k, f.has, f.lay, between)
     if other and f.hung then f.hung(f) end                  -- (whoever hung it up: the big one wants room over it for its cast)
@@ -538,7 +623,7 @@ function S.Place(f)
     if f.coming then f.coming:SetWidth(f.wide); f.shield:SetWidth(f.wide) end
     if f.notchAt then BP.Notch(f.notch, f.health, f.notchAt, f.wide, L.health, k) end
     local q = f.square
-    -- (The signs at the right are in line with the name, over the share of threat; in the big size, where that's in its bar, in line
+    -- (The signs at the right are in line with the name, over the share of threat; with words in the bars, where that's in its own, in line
     -- with the health bar.)
     local again = Q.Set(q, L.side, S.Has(f, "level"), f.low, big and L.foot - L.health / 2 or nil)
     if f.picture then Q.PictureSize(f.picture, L.side, k) end
@@ -569,13 +654,7 @@ function S.Low(f, on)
     f.low = on
     S.Place(f)
 end
--- It's an elite or a boss: the big size, if you ticked that.
-function S.Big(f, on)
-    on = on and true or false
-    if f.big == on then return end
-    f.big = on
-    S.Place(f); S.DashesAgain(f)
-end
+
 -- (26.53.188) Whose plate it is, before it's placed: nil or "mob", one you fight; "foe", a player you may fight; "friend", a player; "calm",
 -- one of the town, a pet or a totem of your side. A frame goes from one to the next, so all of it is said each time.
 -- only: the game shows a friend by name alone (its own setting).
@@ -662,9 +741,10 @@ function S.Picture(f)
     Q.Picture(f.picture, kind, unit)
     putSigns(f)
 end
-local function nameColor(f)
+function nameColor(f)
     local c, t = (f.target or f.bright) and 1 or 0.8, f.tint
-    if t then
+    if f.all and not f.has.bare then f.name:SetTextColor(1, 1, 1)           -- (in the bar, which has the colour)
+    elseif t then
         c = c == 1 and 1 or 0.92                        -- (a colour reads darker than white does)
         f.name:SetTextColor(t[1] * c, t[2] * c, t[3] * c)
     else f.name:SetTextColor(c, c, c) end
@@ -683,10 +763,11 @@ function S.Target(f, target)
     nameColor(f)
     S.Notch(f, target)
     placeWords(f)
-    if not target then S.Write(f, nil) end
+    if not select(2, numbersOf(f)) then S.Write(f, nil) end
     S.Picture(f)
     if f.tell then f.tell(f) end
 end
+
 -- Its health in numbers, in the place it has now. cur, max: the game's (they may be hidden). f.tell(f) is whoever draws
 -- the plate asked to say it again, when the place changed.
 function S.Health(f, unit, cur, max)
@@ -698,9 +779,7 @@ function S.Health(f, unit, cur, max)
         if f.told == what and f.toldCur == now and (what == "percent" or f.toldMax == max) then return end
         f.told, f.toldCur, f.toldMax = what, now, max
     end
-    -- (Only what's left, if you chose that for every bar: UI/Style.lua.)
-    local how = ns.style.Amount() == "left" and (what == "health" and "amount" or what == "ends" and "split") or what
-    local short = BP.Health(f.nums, how, unit, cur, max)
+    local short = BP.Health(f.nums, what, unit, cur, max)
     if (f.short or false) ~= short then f.short = short; placeWords(f) end      -- (an amount there wants more room than a percent)
 end
 function S.Color(f, c)
@@ -748,25 +827,27 @@ function S.Threat(f, r)
     if not r then B.Off(f.bar) end
     set(f, "threat", r ~= nil)
     local v, key
-    if r and f.target and S.Numbers() ~= "none" then v, key = S.Share(r, B.Hidden) end
-    S.Write(f, v, key)
+    if r and select(2, numbersOf(f)) then v, key = S.Share(r, B.Hidden) end
+    S.Write(f, v, key, key and f.worded and S.ShareWord(r.mode) or nil)
 end
-S.PLAIN = { 0.9, 0.9, 0.9 }          -- (a hidden share: whether it's close can't be told)
+S.PLAIN, S.WHITE = { 0.9, 0.9, 0.9 }, { 1, 1, 1 }          -- (a hidden share: whether it's close can't be told; any in a bar)
 S.refused = nil      -- why the game wouldn't take a hidden share in a text (nil: it has, or never had to)
 S.wrote = 0          -- hidden shares written
-function S.Write(f, v, key)
+-- word: what stands before it (nil: nothing).
+function S.Write(f, v, key, word)
     if key == nil then
         if f.wrote ~= nil then f.wrote = nil; f.share:SetText("") end
         return
     end
-    if f.wroteKey ~= key or f.wrote == nil then
-        f.wroteKey = key
-        local c = not f.words and B.COLORS[key] or S.PLAIN            -- (in the bar: the bar has the colour)
+    local form = word and word .. " %d%%" or "%d%%"
+    if f.wroteKey ~= key or f.wroteForm ~= form or f.wrote == nil then
+        f.wroteKey, f.wroteForm, f.wrote = key, form, nil
+        local c = f.words and S.WHITE or B.COLORS[key] or S.PLAIN     -- (in the bar: the bar has the colour)
         f.share:SetTextColor(c[1], c[2], c[3])
     end
     if B.Hidden(v) then
         if S.refused then return end
-        local ok, err = B.Give(f.share.SetFormattedText, v, f.share, "%d%%", v)
+        local ok, err = B.Give(f.share.SetFormattedText, v, f.share, form, v)
         if ok then S.wrote = S.wrote + 1 else S.refused = tostring(err); f.share:SetText("") end
         f.wrote = false
         return
@@ -774,7 +855,7 @@ function S.Write(f, v, key)
     v = math.floor(v)
     if f.wrote == v then return end
     f.wrote = v
-    f.share:SetFormattedText("%d%%", v)
+    f.share:SetFormattedText(form, v)
 end
 
 -- Combo points: five short dashes as wide as the plate together.
@@ -841,13 +922,13 @@ end
 -------------------------------------------------------------------------------
 -- c: as C.Run has it (UI/CastLine.lua): { name, start, finish, channel, locked }, over() and after = fn(f), when it is.
 local function castColor(f, locked)
-    local text = not (f.words and not f.split) and f.spell or nil            -- (in the bar it's white)
+    local text = not f.words and f.spell or nil            -- (in the bar it's white)
     f.mixed = C.Color(f.cast, text, locked) or f.mixed
     if not text then C.Plain(f.spell); f.mixed = nil end
 end
 S.CastColor = castColor
 function S.Cast(f, c)
-    f.casts, c.text = c, f.right
+    f.casts, c.text, c.form = c, f.right, f.words and "%.1fs" or nil
     f.right:SetTextColor(0.95, 0.95, 0.95)
     f.spelling = c.name                 -- (may be hidden)
     f.spell:SetText(c.name)
@@ -883,7 +964,7 @@ local function again(f)
     S.Combo(f, nil)
     S.Place(f)
     if points then S.Combo(f, points, max, ready) end
-    if S.Numbers() == "none" then S.Write(f, nil) end
+    if not select(2, numbersOf(f)) then S.Write(f, nil) end
     if f.picture or S.PictureOf(f) ~= "none" then S.Picture(f) end
     if f.tell then f.tell(f) end
 end
@@ -908,7 +989,7 @@ end
 -- (Other letters, or amounts: every word again, and how wide they are.)
 ns.style.OnChange(function()
     Q.Forget()
-    columns = nil
+    wipe(columns)
     for f in pairs(S.all) do f.dressed = false end
     changed()
 end)
@@ -917,7 +998,4 @@ function S.Choose(what, value)
     ns.db.plateOwn[what] = S.Of(S.LISTS[what], value).key
     changed()
 end
-function S.SetBigger(on)
-    ns.db.plateOwn.bigger = on and true or nil
-    changed()
-end
+

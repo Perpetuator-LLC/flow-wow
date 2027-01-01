@@ -33,7 +33,7 @@
 -- for: the party frames stay while Flow's are off (UF.StockPlan).
 --
 -- /flow frames: the window with the samples and the choices, the nameplates' too (PlateThreatSample.lua); on | off | reset |
---   scale <0.5-2> | text <both|percent|current|none> | game hide|show
+--   scale <0.5-2> | text <full|total|amount|percent|none> | game hide|show
 -------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -51,7 +51,7 @@ for _, k in ipairs(C.KINDS) do
     if k.many then UF.LABELS[k.key] = k.label end       -- (all of them are one to place)
 end
 -- The slim look: how wide each kind's lines are, in a nameplate's units, and how much larger than a nameplate.
--- tall: the same for the big size, which is about as wide on the screen, with more height.
+-- tall: the same with words in its bars, which is about as wide on the screen, with more height.
 local LARGE = { wide = 140, k = 1.5, tall = { wide = 190, k = 1.1 } }
 local SMALL = { wide = 84, k = 1.1, tall = { wide = 104, k = 1 } }
 UF.SHAPE = { player = LARGE, target = LARGE, focus = { wide = 124, k = 1.25, tall = { wide = 155, k = 1 } }, targettarget = SMALL, focustarget = SMALL,
@@ -62,7 +62,8 @@ UF.REACH = 3            -- a click this far above or under a frame is still on i
 UF.EVERY = 0.25         -- seconds between looks at whether an edit mode came or went
 UF.SLOW = 2             -- every this many of those: the range, and somebody's target (the game sends no events for it)
 UF.FAR = 0.5            -- how faint one out of range is
-UF.TEXT_MODES = { "both", "percent", "current", "none" }
+UF.TEXT_MODES = {}           -- (the nameplates' "Health as", and none: Frames/Choices.lua)
+for i, d in ipairs(C.NUMBERS) do UF.TEXT_MODES[i] = d[1] end
 -- The game's own frames that these stand in for, by Flow's kind. Not every client has every one: Forever's party
 -- is PartyFrame, with CompactPartyFrame in it (its "raid-style" look); the numbered ones are older clients'.
 UF.STOCK_OF = { player = { "PlayerFrame" }, target = { "TargetFrame" }, targettarget = { "TargetFrameToT" }, pet = { "PetFrame" },
@@ -173,9 +174,9 @@ function UF.OnWords(first, fight, hides)
     return #out > 0 and table.concat(out, " ") or nil
 end
 function UF.TextMode()
-    local v = ns.db and ns.db.screen and ns.db.screen.unitFrameText
+    local v = C.Renamed(ns.db and ns.db.screen and ns.db.screen.unitFrameText or "both")
     for _, m in ipairs(UF.TEXT_MODES) do if v == m then return v end end
-    return "both"
+    return C.Renamed("both")
 end
 function UF.Scale()
     local v = ns.db and ns.db.screen and ns.db.screen.unitFrameScale
@@ -223,14 +224,15 @@ function UF.StateText(dead, ghost, offline)
     return nil
 end
 
--- Its health's numbers (S.Words' first answer): "health" for the numbers and for "Dead", "percent", "ends" (both, at the two ends of its bar), or "" for nothing.
--- compact: a small frame, which has room for the percent only; big: a tall one, with room for both in its bar.
+-- Its health's numbers (S.Words' first answer): "health" for the amount and the total and for "Dead", "amount", "percent", "both" (without the total),
+-- "ends" (all, at the two ends of its bar), or "" for nothing.
+-- compact: a small frame, which has room for an amount or the percent only; big: a tall one, with room for all in its bar.
 function UF.Says(mode, compact, state, big)
     if state then return "health" end
     if mode == "none" then return "" end
-    if big and mode == "both" then return "ends" end
-    if big then return mode == "percent" and "percent" or "health" end
-    return (compact or mode == "percent") and "percent" or "health"
+    if mode == "percent" or mode == "amount" then return mode end
+    if big then return mode == "full" and "ends" or "health" end
+    return compact and "percent" or mode == "full" and "both" or "health"
 end
 
 -- How the unit feels about you (the game's reaction, 1 hostile to 8 exalted) -> r, g, b.
@@ -354,7 +356,7 @@ function UF.Numbers(p, unit, cur, max, state)
         S.PlaceWords(p)
     end
     if state then p.nums.health:SetText(state) return end
-    if p.what == "health" and C.Get(p.kind, "numbers") == "current" then max = nil end
+
     S.Health(p, unit, cur, max)
 end
 -- Whether a mark the game hides is there at all is told by the unit's nameplate. -> the mark (may be hidden), or nil
@@ -917,7 +919,8 @@ S.OnChange(function() if built and UF.Enabled() then UF.Apply() end end)
 -- a right-click on the handle is that frame's own short menu. The frame itself keeps the game's right-click
 -- (the unit's own menu). All of it is kept per character (UF.PER_CHAR): each has its own screen.
 -------------------------------------------------------------------------------
-UF.TEXT_NAMES = { both = "1.24K/2.01K", percent = "62%", current = "1.24K", none = "None" }
+UF.TEXT_NAMES = {}
+for _, d in ipairs(C.NUMBERS) do UF.TEXT_NAMES[d[1]] = d[2] end
 UF.LOCK_LABEL = "Lock Flow Unit Frames"
 -- Pure: does a unit's frame stand, by the saved choices (kind -> true or false; nothing saved: as that kind starts)?
 function UF.ShowsIn(show, unit)
@@ -1086,7 +1089,7 @@ ns:On("PLAYER_REGEN_DISABLED", function() if built and UF.editing then UF.Apply(
 -------------------------------------------------------------------------------
 -- /flow frames and Flow Settings
 -------------------------------------------------------------------------------
-UF.HELP = "/flow frames config (samples and choices) | on | off | reset | menu | lock | unlock | show|hide <player|target|targettarget|focus|focustarget|pet|party|partypet|raid|boss> | scale <0.5-2> | text <both|percent|current|none> | game hide|show. "
+UF.HELP = "/flow frames config (samples and choices) | on | off | reset | menu | lock | unlock | show|hide <player|target|targettarget|focus|focustarget|pet|party|partypet|raid|boss> | scale <0.5-2> | text <full|total|amount|percent|none> | game hide|show. "
     .. "To move one: Flow Edit Mode, then drag its handle (mouse wheel: its size; right-click: its options)."
 ns.commands.frames = function(arg)
     arg = (arg or ""):lower()
@@ -1112,9 +1115,8 @@ ns.commands.frames = function(arg)
             say = "Flow Unit Frames at " .. UF.Scale() .. "x"
         end
     elseif word == "text" then
-        for _, m in ipairs(UF.TEXT_MODES) do
-            if rest == m then d.unitFrameText = m; say = "Flow Unit Frames text: " .. m end
-        end
+        local m = C.Renamed(rest)                -- (both, current: its words until 26.53.223)
+        if UF.TEXT_NAMES[m] then d.unitFrameText = m; say = "Flow Unit Frames text: " .. m end
     elseif word == "game" and (rest == "hide" or rest == "show") then
         ns.frameHide.Pin()
         d.unitFrameHideGame = (rest == "hide")

@@ -62,11 +62,14 @@ ns:Register("test", "frames: where everything of the full look stands", function
     t:ok(L.right and L.x == 0 and L.w == 176 and L.pictureX == 180, "the picture at the right")
     L = FD.Lay({ width = 90, high = 32, picture = "still", side = "left", words = "above", power = true }, 1, "clear", L)
     t:ok(L.side <= 36 and L.w >= 50, "a narrow one: the picture leaves the bars their room")
-    local a, b = FD.Says("both", false, true, true)
+    local a, b = FD.Says("full", false, true, true)
     t:ok(a == "ends" and b == "left", "the amount left, the percent right")
-    a, b = FD.Says("both", false, false, true)
+    a, b = FD.Says("full", false, false, true)
     t:ok(a == "ends" and b == "power", "the name in the bar: the amount is in the power's")
-    t:eq((FD.Says("both", false, false, false)), "percent", "with no power either: only the percent")
+    t:eq((FD.Says("full", false, false, false)), "percent", "with no power either: only the percent")
+    a, b = FD.Says("total", false, true, true)
+    t:ok(a == "health" and b == "left" and select(2, FD.Says("total", false, false, true)) == "power" and FD.Says("total", false, false, false) == "amount", "amount / total: the same places, the amount alone in one bar with the name")
+    t:eq((FD.Says("amount", false, false, true)), "amount", "the amount")
     a, b = FD.Says("none", "Dead", false, true)
     t:ok(a == "health" and b == "right", "dead is said whatever you chose")
 end)
@@ -212,11 +215,9 @@ ns:Register("test", "frames: hidden health is handed on, never looked into", fun
                 with(ns.numbers, "Percent", function(_, unit, cur) got.unit, got.share = unit, cur return true end, function()
                     t:runs("full", ns.unitFrames.Numbers, p, "target", HID, HID)
                     t:ok(rawequal(got.cur, HID) and rawequal(got.max, HID) and rawequal(got.share, HID) and got.unit == "target", "both to whoever writes them")
-                    ns.db.bars.amount = "left"
-                    p.told = nil
+                    p.what, p.told = "amount", nil
                     t:runs("only what's left", ns.unitFrames.Numbers, p, "target", HID, HID)
-                    ns.db.bars.amount = nil
-                    t:ok(got.max == nil and rawequal(got.share, HID), "without the most, and the percent as before")
+                    t:ok(rawequal(got.cur, HID) and got.max == nil, "without the most")
                 end)
             end)
         end)
@@ -305,18 +306,23 @@ ns:Register("test", "frames: the game fills an area; what it refuses is noted an
     if not ok then error(err, 0) end
 end)
 
-ns:Register("test", "frames: letters, colours and amounts are one choice for every bar", function(t)
+ns:Register("test", "frames: letters and colours are one choice for every bar", function(t)
     local heard = 0
     with(ST, "heard", { function() heard = heard + 1 end }, function()
-        t:ok(ST.FontKey() == "game" and ST.Colour() == "class" and ST.Amount() == "full", "Flow's own at first")
+        t:ok(ST.FontKey() == "game" and ST.Colour() == "class" and not ST.LeftOnly(), "Flow's own at first")
         t:ok(ST.Set("font", "narrow") and ST.FontKey() == "narrow" and heard == 1, "other letters, and everybody hears")
         ns.db.bars.font = "gone"
         t:eq(ST.FontKey(), "game", "letters there aren't any more: the game's")
         ST.Set("font", "game")
         t:eq(ns.db.bars.font, nil, "the first ones are saved as none")
         t:ok(not ST.Set("nothing", "x"), "there's no such choice")
-        ST.Set("colour", "green"); ST.Set("amount", "left")
-        t:ok(ST.Colour() == "green" and ST.Amount() == "left", "chosen")
+        ST.Set("colour", "green")
+        t:eq(ST.Colour(), "green", "chosen")
+        -- (26.53.223: "Amounts" was one of these until "Health as"; whoever chose only what's left keeps it.)
+        ns.db.bars.amount = "left"
+        t:ok(ns.frameChoices.Renamed("both") == "amount" and ns.frameChoices.Renamed("full") == "full", "only what's left, chosen before: still that")
+        ns.db.bars.amount = nil
+        t:eq(ns.frameChoices.Renamed("both"), "full", "not chosen: all of it")
     end)
     for _, d in ipairs(ST.CHOICES) do
         local now, has = d.get(), false

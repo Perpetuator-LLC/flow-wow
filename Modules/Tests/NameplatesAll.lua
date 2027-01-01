@@ -41,7 +41,7 @@ local WHO = {
 local function stage(fn)
     local was = ns.db.plateOwn
     local colour = ns.db.bars and ns.db.bars.colour
-    ns.db.plateOwn = { on = true, size = "432", level = "plain", numbers = "all" }
+    ns.db.plateOwn = { on = true, words = "above", size = "432", level = "plain", numbers = "all" }
     if ns.db.bars then ns.db.bars.colour = nil end
     local a, ua = madeUp()
     local b, ub = madeUp()
@@ -130,7 +130,7 @@ ns:Register("test", "nameplates: a friend's has no threat, no points, no line an
         t:ok(not f.has.threat, "no threat line")
         is.player = but("friend", { class = "worldboss" })
         O._mine[a].ev:GetScript("OnEvent")(O._mine[a].ev, "UNIT_CLASSIFICATION_CHANGED")
-        t:ok(not f.big and f.square.key == nil, "never big, and no dragon")
+        t:ok(f.square.key == nil, "no dragon")
     end)
 end)
 

@@ -8,7 +8,7 @@
 --   the gap            BP.Gap: clear, black or none; BP.Black and BP.Behind draw the black one
 --   lines in a column  BP.Stack
 --   words in a bar     BP.Into
---   health in words    BP.Health: amount, percent, both, split (ns.numbers writes them, hidden or not)
+--   health in words    BP.Health: amount, percent, both, full, ends (ns.numbers writes them, hidden or not)
 --   a line on a bar    BP.Notch: at a share of it
 --   a cast             ns.castLine (UI/CastLine.lua): a bar that grows smoothly, its seconds and colours
 --   level and signs    ns.plateSquare (PlateSquare.lua): Q.New, Q.Set, Q.Put
@@ -100,15 +100,16 @@ end
 -------------------------------------------------------------------------------
 -- Health in words
 -------------------------------------------------------------------------------
--- texts: { health, percent }, two texts. what: "health" 1.24K/2.01K, "amount" 1.24K, "percent" 62%, "both" 1.24K (62%); "split":
--- the amount in the one, the percent in the other; "ends": 1.24K/2.01K in the one, the percent in the other. Where the game gives no percent for a health it hides, the amount stands there.
+-- texts: { health, percent }, two texts. what: "health" 1.24K/2.01K, "amount" 1.24K, "percent" 62%, "both" 1.24K (62%), "full" 1.24K/2.01K (62%);
+-- "ends": 1.24K/2.01K in the one, the percent in the other. Where the game gives no percent for a health it hides, the amount stands there.
 -- -> true when an amount stands in the place of a percent
 function BP.Health(texts, what, unit, cur, max)
     local NU = ns.numbers
     if what == "health" or what == "ends" then NU.Health(texts.health, cur, max)
     elseif what == "both" then NU.Both(texts.health, unit, cur, max)
-    elseif what == "amount" or what == "split" then NU.Health(texts.health, cur) end
-    if what ~= "percent" and what ~= "split" and what ~= "ends" then return false end
+    elseif what == "full" then NU.Both(texts.health, unit, cur, max, true)
+    elseif what == "amount" then NU.Health(texts.health, cur) end
+    if what ~= "percent" and what ~= "ends" then return false end
     if NU.Percent(texts.percent, unit, cur, max) or not (NU.Hidden(cur) or NU.Hidden(max)) then return false end
     NU.NoPercent()
     if what ~= "percent" then return false end                          -- (the amount is there already, in the other)

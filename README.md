@@ -24,6 +24,7 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **The numbers stand in the bars of Flow's nameplates** (26.53.223, not checked in game yet): health as `1.24K/2.01K (62%)`, the spell with its seconds, and the threat as "Threat 82%" or, while you tank, "Closest 82%". Everything in the bars, or thin bars with the words above as before, and three sizes of letters: `/flow hud nameplates`, Words.
 - **One window for everything on your screen, Flow HUD** (26.53.219, not checked in game yet): a tab each for your buttons, cooldowns, buffs, unit frames and nameplates, with a sample and every choice for each. `/flow hud` opens it, and so do Flow Edit Mode and a right-click on any of them. "Move them" lets you drag things while it's open.
 - **Only this quest is a custom route, and one menu for every quest** (26.53.214, not checked in game yet): right-click a quest or a step anywhere: Only this quest, Do this first, or Add to my custom route when you have one. "Only" turns everything custom route orange, and x back, under the Flow Tracker, brings back the route you had, an earlier custom route too.
 - **Tell Focus which zones you want** (26.53.216, not checked in game yet): tick two, three or more and Flow takes you through them one at a time, the one you're in first, then the lowest. A finished one unticks itself. The top of the zones menu says who is choosing and which zone is on now.
@@ -59,7 +60,7 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 - **One route over both continents** (26.53.154, not checked in game yet): a zeppelin, boat or hearthstone is travel that costs time, and nothing more. The Flow Router shows the whole way in order.
   One setting, "Finish each zone before leaving it" (off until you tick it), where there were three: the route finishes the zone you're in, then goes to the one you can be done with soonest, on either side of the sea.
 - **Nameplates that say what you want of a mob** (26.53.153, not checked in game yet): at the left who it is, the level as a plain number, the game's own dragon for an elite or silver star for a rare one and its raid mark; at the right (26.53.161) a small sign to kill, loot,
-  talk to or use it, with your count and Flow's (o) when it's for the step you're on. A big size with the words in the bars, for all or for elites and bosses, and a thin line where Execute starts to work. Health as an amount, a percent, both or split (26.53.156), and casts that grow smoothly. `/flow frames` has every choice, with a sample of each look.
+  talk to or use it, with your count and Flow's (o) when it's for the step you're on. A thin line where Execute starts to work, and casts that grow smoothly. `/flow frames` has every choice, with a sample of each look.
 - **Your quests by zone, or one plain list** (26.53.152, not checked in game yet): the tick By zone at the top of Flow Quest Log. On: each zone a block of its own shade, and a bracket round each continent. Off: one list
   in the order your route goes. What can't be done now is folded under Later either way.
 - **A small quest log: drop quests for now** (26.53.150, not checked in game yet): a quest that's too high, needs a group, or is for a dungeon or zone you haven't ticked can leave your log. Flow remembers it
@@ -1613,14 +1614,14 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   red-orange from 90%, and where the blue ends the enemy turns. Red behind: it's on someone it shouldn't be on
   (flashing: on you). It works where the game hides threat numbers (dungeons). `/flow threat on|off`,
   `/flow frames` to see each picture, `/flow threat badge` for a small number at the side instead.
-- **Flow's own slim nameplates** (on unless you switch them off): each enemy as a few thin lines: name, health, threat, and
-  your combo points on your target. While it casts, the spell's name takes the name's line with the seconds left: amber
-  you can interrupt, grey you can't. Four sizes, combo points as dashes or dots. Numbers (26.53.101) for none, your target or all
-  enemies: your target's health at the end of its name's line ("1.24K/2.01K") and its threat beside the threat bar; "all" adds the others' health in percent.
-  Health as (26.53.156, not checked in game yet) says how: the amount, the percent, both in one, "1.24K (62%)", or, in the big size, split: the amount over the bar and the percent in it.
+- **Flow's own slim nameplates** (on unless you switch them off): each enemy as a few flat bars: name, health, threat, and
+  your combo points on your target. While it casts, the spell with the seconds left: amber
+  you can interrupt, grey you can't. Combo points as dashes or dots. Numbers (26.53.101) for none, your target or all enemies.
+  Words (26.53.223, not checked in game yet) says where they stand: the numbers in the bars with the level and name above, everything in the bars, or all above thin bars; Letters how large they are, and the bars with them.
+  The threat bar says "Threat 82%" (yours; at 100% it turns on you) or "Closest 82%" while you tank. Health as: amount / total (%), amount / total, amount or percent; where there isn't the room the total goes first.
   At the left (26.53.153, not checked in game yet) the level in the game's own colours for how hard it is for you, a skull for a boss, the game's dragon for an elite or silver star
   for a rare one, and the raid mark. At the right (26.53.161) what a quest of yours wants of it, with your count. Your target's picture right beside the bars, still and round, in a ring of its level's colour or its dragon frame, or moving, in a square with a thin line of that colour and the dragon or star small at its corner (26.53.202), its level in a bubble at the corner and its raid mark or the (o) on its upper edge, if you choose one.
-  The gaps between the bars clear, black or none; a big size with the words in the bars, for all or for elites and bosses; a thin line on your target's health where Execute or
+  The gaps between the bars clear, black or none; a thin line on your target's health where Execute or
   Hammer of Wrath starts to work. Your debuffs stay as they are; the threat line has a tick of its own.
   Friends, other players, the people of a town and pets have the same look with only what fits them (26.53.188, not checked in game yet): health by class or green, heals on their way and shields, a red name for a player you can fight,
   a level and a name alone for the people of a town until they're hurt. "Enemies only" gives all of those the game's own back; whether friends have nameplates at all is the game's setting, which Flow leaves alone.

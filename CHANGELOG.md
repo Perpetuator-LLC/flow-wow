@@ -1,5 +1,16 @@
 # Changelog
 
+## 26.53.223
+
+Not checked in game yet:
+
+- **The numbers stand in the bars of Flow's nameplates.** The level and name are above; in the health bar `1.24K/2.01K (62%)`, in the cast bar the spell with its seconds ("1.8s"), in the threat bar a word and the number: "Threat 82%" is yours, and at 100% it turns on you; "Closest 82%" while you tank is the player closest to taking it; "Tank 60%" when it's on you is how near the tank is to having it back. The bars themselves are as they were. With All enemies, every enemy has its threat in numbers now, not only your target.
+- **Words** in `/flow hud nameplates` has the other ways: "Above, thin bars", as it was, or "Everything in the bars", the level and name too, with a short number: the lowest of the three. If you once picked a thin size by hand you keep the thin bars.
+- **Letters:** small, medium or large; the bars are as high as they need. With thin bars it's Lines instead, 3, 2, 1 and the rest.
+- **Health as** is one list now for nameplates and unit frames: amount / total (%), amount / total, amount, percent. Where there isn't the room, the total goes first and the percent last; a number is never cut. It takes the place of Auto, Both and Split, and of "Amounts" on the unit frames' page; what you chose there comes along.
+- **One size for everybody:** "Big" and "Bigger for elites and bosses" are gone. The dragon, the star and the skull say who is one. A slim unit frame has its words in its bars when the nameplates do.
+- In a dungeon, where the game hides numbers from add-ons, your own threat is still written; while you tank several others it can't say who is closest, so that bar has no number.
+
 ## 26.53.222
 
 Not checked in game yet:

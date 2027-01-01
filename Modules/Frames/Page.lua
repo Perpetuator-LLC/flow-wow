@@ -107,7 +107,7 @@ function PG.Rows()
         for _, d in ipairs(ns.style.CHOICES) do out[#out + 1] = { key = d.key, label = d.label, options = d.options(), get = d.get, set = d.set } end
         local UF, modes, which = ns.unitFrames, {}, {}
         for i, m in ipairs(UF.TEXT_MODES) do modes[i] = { m, UF.TEXT_NAMES[m] } end
-        out[#out + 1] = { key = "text", label = "Numbers", tip = "For every unit frame. One frame's own: on its page, under More.", options = modes, get = UF.TextMode, set = UF.SetText }
+        out[#out + 1] = { key = "text", label = "Health as", tip = "For every unit frame. One frame's own: on its page, under More.", options = modes, get = UF.TextMode, set = UF.SetText }
         for i, k in ipairs(C.KINDS) do which[i] = PG.ShowTick(k.key, k.label) end
         out[#out + 1] = { label = "Frames", ticks = which }
         for _, row in ipairs(PG.GameRows()) do out[#out + 1] = row end

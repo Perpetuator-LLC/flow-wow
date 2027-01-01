@@ -62,10 +62,19 @@ C.WHERE = {
 C.SIZES = { { 12, "Tiny" }, { 16, "Small" }, { 22, "Medium" }, { 30, "Big" }, { 40, "Huge" } }
 C.COUNTS = numbers({ 1, 2, 4, 8, 12, 16 })
 local GROUP = { party = true, raid = true }      -- (what these are for: in sight there, under More for the rest)
+-- Its health's numbers: the nameplates' own list (PlateSlim.lua), and none.
+C.NUMBERS = {}
+for i, d in ipairs(ns.plateSlim.WRITTEN) do C.NUMBERS[i] = { d.key, d.label, d.tip .. (i <= 2 and " Where there isn't the room, less of it: a small frame has the percent only." or "") } end
+C.NUMBERS[#C.NUMBERS + 1] = { "none", "None" }
+-- (What they were called until 26.53.223.)
+function C.Renamed(numbers)
+    if numbers == "both" then return ns.style.LeftOnly() and "amount" or "full" end
+    return numbers == "current" and "amount" or numbers
+end
 C.FIELDS = {
     { key = "look", label = "Look", options = {
         { "full", "Full", "High bars with the words in and over them, and a picture beside them." },
-        { "slim", "Slim", "Thin lines, drawn as Flow's nameplates are." } } },
+        { "slim", "Slim", "Flat and low, drawn as Flow's nameplates are." } } },
     { key = "width", label = "Width", full = true, options = numbers({ 70, 90, 120, 150, 180, 210, 240 }) },
     { key = "high", label = "Height", full = true, tip = "How high its health is.", options = numbers({ 12, 16, 20, 26, 32, 40 }) },
     { key = "picture", label = "Picture", full = true, options = {
@@ -89,9 +98,7 @@ C.FIELDS = {
 
     { key = "groups", label = "Groups", only = { raid = true }, options = { { "across", "Side by side", "Each group of five under one another, the groups side by side." },
         { "down", "In rows", "Each group of five side by side, the groups under one another." } } },
-    { key = "numbers", label = "Health", more = true, options = {
-        { "both", "1.24K/2.01K, 62%", "The amount and the share. A small frame has room for the share only." },
-        { "percent", "62%" }, { "current", "1.24K" }, { "none", "None" } } },
+    { key = "numbers", label = "Health as", more = true, options = C.NUMBERS },
     { key = "level", label = "Level", full = true, more = true, options = C.ON },
     { key = "side", label = "Picture at", full = true, more = true, options = { { "left", "Left" }, { "right", "Right" } } },
     { key = "power", label = "Power", full = true, more = true, tip = "Mana, rage or energy.", options = C.ON },
@@ -105,7 +112,7 @@ function C.Field(key) return fields[key] end
 -- What each has until you choose: for all, and for one kind over that. (You: Flow Buffs has your buffs; what hurts you is big, and off while
 -- Flow Buffs lists it: C.First.)
 C.FIRST = {
-    all = { look = "full", width = 180, high = 20, picture = "none", words = "above", side = "left", numbers = "both", level = true, power = true, cast = true, range = true, groups = "across",
+    all = { look = "full", width = 180, high = 20, picture = "none", words = "above", side = "left", numbers = "full", level = true, power = true, cast = true, range = true, groups = "across",
         debuffs = "off", debuffSize = 22, debuffWhich = "all", debuffCount = 8, buffs = "off", buffSize = 22, buffWhich = "all", buffCount = 8 },
     player = { width = 210, high = 26, picture = "still", debuffs = "top", debuffSize = 30 },
     target = { width = 210, high = 26, picture = "still", side = "right", debuffs = "top", debuffSize = 30, buffs = "bottom", buffCount = 16 },
@@ -153,8 +160,7 @@ function C.First(kind, key)
     if kind == "player" and key == "debuffs" and C.Elsewhere() then return "off" end
     -- (The numbers had one choice for all frames until now: /flow frames text. It's still the first one of the large ones.)
     if key == "numbers" and own == nil then
-        local all = ns.db and ns.db.screen and ns.db.screen.unitFrameText
-        if all and C.Has(fields.numbers.options, all) then return all end
+        return ns.unitFrames.TextMode()
     end
     if own == nil then own = C.FIRST.all[key] end
     return own
@@ -162,6 +168,7 @@ end
 function C.Get(kind, key)
     local look = saved()
     local own = look and look[kind] and look[kind][key]
+    if key == "numbers" then own = C.Renamed(own) end
     if own ~= nil and C.Has(fields[key].options, own) then return own end
     return C.First(kind, key)
 end

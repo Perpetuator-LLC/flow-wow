@@ -8,7 +8,7 @@
 --   the gap             PlateSlim.lua (S.Gap): chosen for nameplates first, the unit frames share it
 --   the font            ns.style.Font() -> a file for SetFont
 --   health's colour     ns.style.Colour(): "class" (players by class, creatures by how they feel about you) or "green"
---   an amount           ns.style.Amount(): "full" (1.24K/2.01K) or "left" (1.24K)
+--   (an amount: each page's "Health as", S.WRITTEN in PlateSlim.lua)
 --
 -- ns.style.CHOICES is the list a window draws: { key, label, options() = { { key, words, tip }, ... }, get(), set(key) }.
 -- Another font is one more registration: ns:Register("barFont", "key", { label, file = fn() -> path, tip }).
@@ -28,10 +28,7 @@ ST.COLOURS = {
     { key = "class", label = "By class", tip = "Players in their class's colour. Creatures by how they feel about you: red, yellow or green." },
     { key = "green", label = "Green", tip = "Players too: your side green, enemies red, and yellow for what leaves you alone." },
 }
-ST.AMOUNTS = {
-    { key = "full", label = "1.24K/2.01K", tip = "What's left, and the most there can be." },
-    { key = "left", label = "1.24K", tip = "Only what's left." },
-}
+
 
 local function cfg() return ns.db and ns.db.bars or nil end
 -- Pure: one of a list by its key, else the first.
@@ -45,7 +42,9 @@ function ST.FontKey()
 end
 function ST.Font() return ns:Get("barFont", ST.FontKey()).file() end
 function ST.Colour() return ST.Of(ST.COLOURS, cfg() and cfg().colour).key end
-function ST.Amount() return ST.Of(ST.AMOUNTS, cfg() and cfg().amount).key end
+-- (Until 26.53.223 "Amounts" was a choice here; "Health as" is now, on the nameplates' and the frames' pages. Whoever chose only what's left
+-- keeps that, until they choose there.)
+function ST.LeftOnly() return (cfg() and cfg().amount) == "left" end
 
 -- A font on a text, never none: one the client can't read leaves the text without letters, so then it's the game's.
 function ST.Letters(text, size, flags)
@@ -61,8 +60,8 @@ function ST.Changed()
         if not ok then ns:Log("bars", "after a change of style: " .. tostring(err)) end
     end
 end
--- what: "font", "colour" or "amount". Flow's own first choice is saved as none.
-local FIRST = { font = "game", colour = "class", amount = "full" }
+-- what: "font" or "colour". Flow's own first choice is saved as none.
+local FIRST = { font = "game", colour = "class" }
 function ST.Set(what, key)
     local s = cfg()
     if not (s and FIRST[what]) then return false end
@@ -96,6 +95,6 @@ ST.CHOICES = {
       options = function() return listed(ns.plateSlim.GAPS)() end },
     { key = "font", label = "Letters", get = ST.FontKey, set = function(k) ST.Set("font", k) end, options = fonts },
     { key = "colour", label = "Health", get = ST.Colour, set = function(k) ST.Set("colour", k) end, options = listed(ST.COLOURS) },
-    { key = "amount", label = "Amounts", get = ST.Amount, set = function(k) ST.Set("amount", k) end, options = listed(ST.AMOUNTS) },
+
 }
 ns:Register("testAside", "bar style", { of = function() return ns.db.bars end, none = { "font", "colour", "amount" } })

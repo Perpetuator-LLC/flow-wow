@@ -65,18 +65,20 @@ function C.At(c, now)
     return math.max(0, math.min((c.finish - c.start) / 1000, at))
 end
 
--- Its seconds in c.text, if it has one.
+-- How its seconds are written from now on: "%.1fs", or nil: the number alone.
+function C.Form(c, form) c.form, c.tenth = form or nil, nil end
+-- Its seconds in c.text, if it has one (c.form: how they're written).
 local function seconds(c, now)
     local text = c.text
     if not text then return end
     if c.way == "own" then
         local tenth = math.floor(math.max(0, c.finish / 1000 - now) * 10 + 0.01)
-        if c.tenth ~= tenth then c.tenth = tenth; text:SetFormattedText("%.1f", tenth / 10) end
+        if c.tenth ~= tenth then c.tenth = tenth; text:SetFormattedText(c.form or "%.1f", tenth / 10) end
         return
     end
     if c.noSecs then return end
     local ok, left = pcall(function() return C.Duration(c.unit, c.channel):GetRemainingDuration() end)
-    if ok and (hidden(left) or left ~= nil) then ok = pcall(text.SetFormattedText, text, "%.1f", left) else ok = false end
+    if ok and (hidden(left) or left ~= nil) then ok = pcall(text.SetFormattedText, text, c.form or "%.1f", left) else ok = false end
     if not ok then c.noSecs = true; text:SetText("") end
 end
 

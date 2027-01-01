@@ -37,17 +37,17 @@ end
 
 ns:Register("test", "unitframes: what stands at the end of the name's line", function(t)
     local UF, S = ns.unitFrames, ns.plateSlim
-    t:eq(UF.Says("both", false), "health", "numbers: what's left and the most")
-    t:eq(UF.Says("current", false), "health", "what's left only: the same place")
+    t:ok(UF.Says("full", false) == "both" and UF.Says("total", false) == "health", "over thin bars: without the total, or without the percent")
+    t:ok(UF.Says("amount", false) == "amount" and UF.Says("amount", true) == "amount" and UF.Says("amount", false, nil, true) == "amount", "what's left only")
     t:eq(UF.Says("percent", false), "percent", "percent")
-    t:eq(UF.Says("both", true), "percent", "a small frame: percent, whatever was chosen")
-    t:ok(UF.Says("both", false, nil, true) == "ends" and UF.Says("both", true, nil, true) == "ends", "a tall one: the amount and the percent, at the two ends of its bar")
-    t:ok(UF.Says("percent", false, nil, true) == "percent" and UF.Says("current", false, nil, true) == "health", "or the one you chose")
+    t:ok(UF.Says("full", true) == "percent" and UF.Says("total", true) == "percent", "a small frame: the percent, where there isn't the room")
+    t:ok(UF.Says("full", false, nil, true) == "ends" and UF.Says("full", true, nil, true) == "ends", "a tall one: the amount and the percent, at the two ends of its bar")
+    t:ok(UF.Says("percent", false, nil, true) == "percent" and UF.Says("total", false, nil, true) == "health", "or the one you chose")
     t:ok(UF.Tall(1.3) and UF.Tall(UF.TALL) and (not UF.Tall(1) or S.Size().words), "tall from there on")
     t:ok(UF.ScaleFor(nil, 1, "target") == 1 and UF.ScaleFor({ scale = 0.9 }, 1, "target") == 0.9, "each as large as the rest; what you chose stays")
     t:ok(UF.Says("none", false) == "" and UF.Says("none", true) == "" and UF.Says("none", false, nil, true) == "", "none: nothing")
     t:eq(UF.Says("none", false, "Dead"), "health", "a state is said all the same")
-    t:eq(UF.Says("both", false, "Dead", true), "health", "in a tall one too")
+    t:eq(UF.Says("full", false, "Dead", true), "health", "in a tall one too")
     t:eq(UF.StateText(false, false, true), "Offline", "offline first")
     t:eq(UF.StateText(true, true, false), "Ghost", "then a ghost")
     t:eq(UF.StateText(true, false, false), "Dead", "then dead")
@@ -162,11 +162,13 @@ ns:Register("test", "unitframes: off until switched on; the settings read back",
         screen.unitFrameHideGame = true
         t:ok(UF.StockHidden(), "hidden when asked")
         screen.unitFrameText = nil
-        t:eq(UF.TextMode(), "both", "text: both by default")
+        t:eq(UF.TextMode(), "full", "text: all of it by default")
+        screen.unitFrameText = "current"
+        t:eq(UF.TextMode(), "amount", "text: a word of before 26.53.223")
         screen.unitFrameText = "percent"
         t:eq(UF.TextMode(), "percent", "text: what was chosen")
         screen.unitFrameText = "nonsense"
-        t:eq(UF.TextMode(), "both", "text: a mode it doesn't know is both")
+        t:eq(UF.TextMode(), "full", "text: a mode it doesn't know is all of it")
         screen.unitFrameScale = 5
         t:eq(UF.Scale(), 2, "the scale is kept in range")
         screen.unitFrameScale = nil
@@ -746,7 +748,7 @@ end)
 -- fn(db) with the sizes and looks as they come, put back after.
 local function plain(fn)
     local S, was, threat = ns.plateSlim, ns.db.plateOwn, ns.db.plateThreat.off
-    ns.db.plateOwn, ns.db.plateThreat.off = { on = false }, nil
+    ns.db.plateOwn, ns.db.plateThreat.off = { on = false, words = "above" }, nil
     local ok, err = pcall(withScreen, function(screen) fn(ns.db.plateOwn, screen) end)
     ns.db.plateOwn, ns.db.plateThreat.off = was, threat
     S.Again()
@@ -768,12 +770,13 @@ ns:Register("test", "unitframes: the slim look is a nameplate's drawing, with a 
         t:ok(w > p.wide * p:GetScale() and math.abs(h - L.side * p:GetScale()) < 0.01, "its button has room for all of it")
         S.Name(p, "Somebody")
         UF.Numbers(p, nil, 1249, 2010)
-        t:ok(p.nums.health:GetText() == "1.24K/2.01K" and p.nums.health:IsShown(), "health as on a nameplate")
+        t:ok(p.nums.health:GetText() == "1.24K (62%)" and p.nums.health:IsShown(), "health as on a nameplate")
         UF.Numbers(p, nil, 0, 2010, "Dead")
         t:eq(p.nums.health:GetText(), "Dead", "dead says so")
         UF.Numbers(p, nil, 1249, 2010)
-        t:eq(p.nums.health:GetText(), "1.24K/2.01K", "and the number again")
+        t:eq(p.nums.health:GetText(), "1.24K (62%)", "and the number again")
         screen.unitFrameText = "current"
+        S.PlaceWords(p)
         UF.Numbers(p, nil, 1249, 2010)
         t:eq(p.nums.health:GetText(), "1.24K", "what's left only")
         screen.unitFrameText = "none"

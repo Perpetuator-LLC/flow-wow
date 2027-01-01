@@ -147,22 +147,26 @@ function NU.Percent(text, unit, cur, max)
     return true
 end
 
--- (26.53.156) "820 (23%)" in one text; only the amount where the game gives no percent for a health it hides. -> written?
-function NU.Both(text, unit, cur, max)
+-- (26.53.156) "820 (23%)" in one text, with the total (26.53.223) "820/3.5K (23%)"; without the percent where the game gives none for a
+-- health it hides. -> written?
+function NU.Both(text, unit, cur, max, total)
     if NU.Hidden(cur) or NU.Hidden(max) then
         local cv = ready() and shares()
         if cv then
             local ok, err = pcall(function()
-                text:SetFormattedText("%s (%d%%)", NU.Hidden(cur) and NU.Game(cur, opts) or NU.Short(cur), NU.GamePercent(unit, cv))
+                local function short(v) if NU.Hidden(v) then return NU.Game(v, opts) end return NU.Short(v) end
+                if total then text:SetFormattedText("%s/%s (%d%%)", short(cur), short(max), NU.GamePercent(unit, cv))
+                else text:SetFormattedText("%s (%d%%)", short(cur), NU.GamePercent(unit, cv)) end
             end)
             if ok then NU.stats.written = NU.stats.written + 1 return true end
             NU.why = tostring(err)
         end
         NU.NoPercent()
-        return NU.Health(text, cur)
+        return NU.Health(text, cur, total and max or nil)
     end
     local a, p = NU.Short(cur), NU.Share(cur, max)
     if not a then text:SetText("") return false end
+    if total and p then a = a .. "/" .. NU.Short(max) end
     text:SetText(p and string.format("%s (%d%%)", a, p) or a)
     return true
 end

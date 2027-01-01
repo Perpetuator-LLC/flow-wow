@@ -62,15 +62,16 @@ function FD.Lay(spec, k, between, out)
 end
 
 -- Pure: which numbers stand where. numbers: the choice; state: "Dead" and the like, said instead; above: the name has its own line;
--- power: there's a power bar. -> S.Health's word ("health", "percent", "ends", ""), and where the amount goes ("left", "right", "power")
+-- power: there's a power bar. -> S.Health's word ("health", "amount", "percent", "ends", ""), and where the amount goes ("left", "right", "power")
 function FD.Says(numbers, state, above, power)
     if state then return "health", above and "left" or "right" end
     if numbers == "none" then return "" end
     if numbers == "percent" then return "percent" end
-    if numbers == "current" then return "health", above and "left" or "right" end
-    if above then return "ends", "left" end
-    if power then return "ends", "power" end
-    return "percent"
+    if numbers == "amount" then return "amount", above and "left" or "right" end
+    local what = numbers == "total" and "health" or "ends"
+    if above then return what, "left" end
+    if power then return what, "power" end
+    return what == "ends" and "percent" or "amount", "right"           -- (in one bar with the name: no room for all of it)
 end
 
 local OWN = {}
@@ -90,7 +91,7 @@ end
 function OWN.Place(f, k)
     local spec = f.spec or FD.SPEC
     local L = FD.Lay(spec, k, S.Gap(), f.lay)
-    f.words, f.split, f.dressed = true, false, true               -- (the cast's words stand in its bar: white)
+    f.words, f.dressed = true, true               -- (the cast's words stand in its bar: white)
     f.wide = L.w
     f:SetSize(L.width, L.high)
     line(f, f.health, L.x, L.healthY, L.w, L.health)
@@ -157,7 +158,7 @@ function OWN.Words(f)
     local what, at = FD.Says(f.numbers and f.numbers(f) or spec.numbers, f.state, above, L.power)
     f.what, f.told = what, nil
     local amount, percent = f.nums.health, f.nums.percent
-    amount:SetShown(what == "health" or what == "ends")
+    amount:SetShown(what ~= "" and what ~= "percent")
     percent:SetShown(what == "percent" or what == "ends")
     f.share:SetShown(false)
     f.name:SetShown(true)
@@ -174,7 +175,7 @@ function OWN.Words(f)
     percent:SetWidth(half)
     -- The cast's.
     local letters = FD.Letters(L.cast + 3)
-    local secs = math.ceil(letters * 2.4)
+    local secs = S.Column("secsIn", letters)
     word(f.spell, letters, "LEFT", L.cast)
     f.spell:SetPoint("LEFT", f.cast, "LEFT", FD.INSET, 0)
     f.spell:SetWidth(math.max(20, half - secs - 2))
@@ -191,7 +192,7 @@ function OWN.Words(f)
     if above then room = L.w - lead - f.taken
     else
         -- (In the bar: what its numbers don't take.)
-        local number = what == "" and 0 or (what == "health" and math.ceil(size * 2.6) or math.ceil(size * 2.5))
+        local number = (what == "" or what == "health" and at == "power") and 0 or what == "ends" and S.Column("percent", size) or f.state and math.ceil(size * 2.6) or S.Column(what, size)
         room = half - lead - number - 2
     end
     word(f.name, named, "LEFT", above and FD.NAME or L.text)

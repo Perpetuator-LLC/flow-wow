@@ -29,7 +29,7 @@ itself to the pull: two mobs past a full track look the same, and at the start a
 "3 on the health, 2 on the threat, 1 on the combo, and then if they start casting, I think it should be 2 pixels tall."
 
 - Name, health, threat, combo points: thin lines, no borders, whole pixels. Sizes 3 2 1, 4 3 2 or 6 4 2; combo points as dashes or dots.
-- A cast takes the name's line (the spell, the seconds left) with a line of 2 under it. The other layout, bars tall enough for the words, is the big size (26.53.153): for all, or for elites and bosses.
+- A cast takes the name's line (the spell, the seconds left) with a line of 2 under it. The other layout, bars tall enough for the words, was the big size (26.53.153). Since 26.53.223 it is how they come, with the numbers in the bars, for everybody alike; these thin lines are "Above, thin bars".
 - The game's plate is made see-through part by part (alpha only), never hidden: it's still what you click. Read in the game's own UI source; blocked actions are to be watched for in the game.
 - Debuffs are left to the game's own row, as it is.
 - Players and friends kept the game's plates until 26.53.188: they have the same look now, or the game's with "Enemies only". Special bosses did too until 26.53.147: they have the skull now.
@@ -42,6 +42,7 @@ itself to the pull: two mobs past a full track look the same, and at the start a
 - **Two signs of Flow's at most** (26.53.153): what to do, and the (o) if it's for the step you're on. Flow's own plain pictures: a skull, a diamond or a star would pass for a raid mark there.
 - **Health stays where it is during a cast** (26.53.153): it used to make way for the seconds just when you want to know whether a finishing blow works. That place has a thin line of its own on your target (Execute, Hammer of Wrath).
 - **Five choices, no more** (26.53.153): "We don't want to overdo it." Level, Gap (clear, black, none), Size, Picture, Numbers, and one tick for bigger elites and bosses. One more row since 26.53.156, beside Numbers:
+- **Words in the bars** (26.53.223): the thin lines had their words over and beside them, and the big size was one more thing to choose. Three ways now: above, the numbers in the bars, or everything in the bars; the letters' size says how high the bars are. The threat bars stay as they were, "just to have a number in there". Auto, Both and Split became one list, as the unit frames'.
 - **Health as** (26.53.156): "Sometimes you need to see the percent, sometimes you need to see the health." Amount, percent, both in one, or split: over the bar and in it, and a cast's words the same way. Auto keeps what there was.
 - **A cast grows in every frame** (26.53.156), told from its own start; from the time itself a status bar goes in jumps once the computer has been on for days.
 - **A sample for each look that needs a choice** (26.53.156): one that can't be seen without a click isn't found.
