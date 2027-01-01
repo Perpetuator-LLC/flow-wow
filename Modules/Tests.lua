@@ -256,6 +256,7 @@ ns:OnLoad(function(saved) saved.tests = saved.tests or {} end)
 ns:On("PLAYER_LOGIN", function()
     C_Timer.After(8, function()
         local dev = ns.diag and ns.diag.IsDev and ns.diag:IsDev() or false
+        if ns.halfLoad.On() then return end   -- (26.53.233)
         if not ns.tests.Auto("login", dev, ns.tests.AtLogin(), ns.Lite and ns.Lite()) then
             ns:Log("tests", "at login: not run (they cost about 3 s of work; /flow test runs them, a developer install runs them at /reload)")
             return

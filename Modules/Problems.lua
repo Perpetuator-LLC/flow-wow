@@ -34,6 +34,8 @@ P.TEXT = 160     -- letters of a problem's words kept
 -- 1 Jan; were it a slip of the test's, the test fails and says so), or anything while it breaks something on purpose (FB.OnPurpose).
 P.REAL = { ["lua error"] = true, blocked = true }
 local yours, theirs = nil, {}
+-- (26.53.233) Nor what happens while Flow is loaded half of one version and half of another (HalfLoad.lua): kept apart, this session only.
+P.half = {}
 function P.Theirs(kind, where)
     if not P.REAL[kind] then return true end
     return kind == "lua error" and (P.onPurpose or tostring(where):find("^Modules/Tests[/.]") ~= nil) or false
@@ -43,6 +45,7 @@ local function list(kind, where)
     if not (ns.db and ns.db.diag) then return nil end
     ns.db.diag.problems = ns.db.diag.problems or {}
     local l = ns.db.diag.problems
+    if kind and ns.halfLoad.On() then return P.half end
     if kind and l == yours and P.Theirs(kind, where) then return theirs end
     return l
 end
@@ -308,6 +311,10 @@ function P.Lines()
     local l = list() or {}
     local out = { string.format("Flow problems: %d kept (Lua errors, blocked actions, screen)", #l) }
     for _, line in ipairs(P.LinesOf(l)) do out[#out + 1] = line end
+    if #P.half > 0 then
+        out[#out + 1] = string.format("  %d more this session, not kept: %s", #P.half, tostring(ns.halfLoad.Line()))
+        for _, line in ipairs(P.LinesOf(P.half)) do out[#out + 1] = "  " .. line end
+    end
     if ns.barTaint then for _, line in ipairs(ns.barTaint.Lines()) do out[#out + 1] = line end end   -- (26.53.67: BarTaint.lua)
     if ns.helpTips then for _, line in ipairs(ns.helpTips.Lines()) do out[#out + 1] = line end end   -- (26.53.79: HelpTips.lua)
     return out

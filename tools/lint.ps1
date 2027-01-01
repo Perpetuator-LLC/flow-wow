@@ -446,5 +446,34 @@ if (-not $tocV -or $tocV -ne $logV) {
     $version = 1
 } else { "Flow.toc and CHANGELOG.md agree on the version" }
 
-if ($itemNo -ne 0 -or $noval -ne 0 -or $selnum -ne 0 -or $safeor -ne 0 -or $version -ne 0 -or $ui -ne 0 -or $toplevel -ne 0 -or $andor -ne 0 -or $lua -ne 0 -or $tex -ne 0 -or $taint -ne 0 -or $asks -ne 0 -or $held -ne 0 -or $goes -ne 0 -or $plates -ne 0 -or $catches -ne 0 -or $binds -ne 0 -or $ownBars -ne 0 -or $dupes -ne 0 -or $closes -ne 0 -or $cmds -ne 0 -or $tables -ne 0 -or $untimed -ne 0) { "LINT FAILED: fix the lines above before committing."; exit 1 }
+# (26.53.233) The version the files themselves say, for a game that loads them while they're being updated (Modules\HalfLoad.lua):
+# written here, so nobody has to. It works by git's order of writing (by name, capitals first) and the game's (Flow.toc's).
+$stamp = 0
+$stamps = [ordered]@{ 'Version.lua' = 'stampFirst'; 'AtEnd.lua' = 'stampLast' }
+foreach ($f in $stamps.Keys) {
+    $path = Join-Path $root $f
+    $text = if (Test-Path $path) { [IO.File]::ReadAllText($path) } else { '' }
+    $was = if ($text -match ($stamps[$f] + ' = "([^"]*)"')) { $Matches[1] } else { $null }
+    if ($null -eq $was) { "$f doesn't say which version it is: git checkout HEAD -- $f, then lint again"; $stamp = 1 }
+    elseif ($was -ne $tocV) {
+        [IO.File]::WriteAllText($path, $text.Replace($stamps[$f] + ' = "' + $was + '"', $stamps[$f] + ' = "' + $tocV + '"'), (New-Object Text.UTF8Encoding $false))
+        "$f said version $was, Flow.toc says ${tocV}: it's written now. Commit it with Flow.toc, and lint again"
+        $stamp = 1
+    }
+}
+$listed = @(Get-Content (Join-Path $root 'Flow.toc') | Where-Object { $_ -match '^[^#\s]' } | ForEach-Object { $_.Trim() -replace '\\', '/' })
+if ($listed[0] -cne 'Version.lua' -or $listed[-1] -cne 'AtEnd.lua') { "Flow.toc must list Version.lua first and AtEnd.lua last (Modules\HalfLoad.lua)"; $stamp = 1 }
+foreach ($l in ($listed + 'Flow.toc' + 'Bindings.xml')) {
+    if (($l -cne 'Version.lua' -and [string]::CompareOrdinal($l, 'Version.lua') -ge 0) -or ($l -cne 'AtEnd.lua' -and [string]::CompareOrdinal($l, 'AtEnd.lua') -le 0)) {
+        "${l}: git must write it after AtEnd.lua and before Version.lua, so its name must sort between them (Modules\HalfLoad.lua)"; $stamp = 1
+    }
+}
+# (Flow.toc committed, and its two files left behind.)
+if ($stamp -eq 0) {
+    $left = @(git -C $root status --porcelain -- Flow.toc Version.lua AtEnd.lua 2>$null)
+    if ($left.Count -gt 0 -and -not ($left -match 'Flow\.toc$')) { "Flow.toc is committed, and $($left.Count) of Version.lua and AtEnd.lua not: commit them too"; $stamp = 1 }
+}
+if ($stamp -eq 0) { "the files say the version Flow.toc says" }
+
+if ($stamp -ne 0 -or $itemNo -ne 0 -or $noval -ne 0 -or $selnum -ne 0 -or $safeor -ne 0 -or $version -ne 0 -or $ui -ne 0 -or $toplevel -ne 0 -or $andor -ne 0 -or $lua -ne 0 -or $tex -ne 0 -or $taint -ne 0 -or $asks -ne 0 -or $held -ne 0 -or $goes -ne 0 -or $plates -ne 0 -or $catches -ne 0 -or $binds -ne 0 -or $ownBars -ne 0 -or $dupes -ne 0 -or $closes -ne 0 -or $cmds -ne 0 -or $tables -ne 0 -or $untimed -ne 0) { "LINT FAILED: fix the lines above before committing."; exit 1 }
 "lint OK"

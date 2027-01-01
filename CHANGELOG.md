@@ -1,5 +1,13 @@
 # Changelog
 
+## 26.53.233
+
+Not checked in game yet:
+
+- **Flow notices when it was being updated while the game loaded it.** A `/reload` in that very second gave you half of each version: errors, unit frames and nameplates that didn't draw, and nothing that said why. Now Flow says so in one line, "Flow was being updated while the game loaded it. Type /reload once more.", and again at the top of the Flow menu (a click there reloads) and under Flow Top Bar's tooltips.
+- **Nothing of such a session is held against Flow or you:** the self-tests don't run, `/flow test` says why, and its errors don't go on your list of problems (`/flow problems` shows them for that session only).
+- Three self-tests looked for words that "Only this quest" and the steps' menu have had since 26.53.214. They look for today's words. The menus and the bar themselves were right.
+
 ## 26.53.232
 
 From playing 26.53.211 to 26.53.218. Not checked in game yet:

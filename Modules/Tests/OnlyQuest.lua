@@ -524,16 +524,16 @@ ns:Register("test", "click: the bar of Only this quest brings your route back wi
     world(t, function()
         if not _G.FlowTracker then return end
         OQ.Start(90501)
-        ns.routeMode.UpdateBar()
-        local bar = ns.routeMode.bar
-        t:ok(bar and bar:IsShown() and bar.text:GetText() == "Only: Crates for the Bay", "the bar says which quest")
-        t:ok(bar.x:GetText():find("x back", 1, true) ~= nil, "and how to end it")
+        ns.focus.UpdateBar(); ns.routeMode.UpdateBar()
+        local bar, mode = ns.focus.bar, ns.routeMode.bar   -- (26.53.214: a custom route, so its bar, and not a mode's beside it)
+        t:ok(bar and bar:IsShown() and (bar.text:GetText() or ""):find("Custom route: only Crates for the Bay", 1, true) ~= nil, "the bar says which quest")
+        t:ok(not (mode and mode:IsShown()), "one bar says it")
+        t:ok(bar.x:GetText():find(ns.focus.BACK, 1, true) ~= nil, "and how to end it")
         local opened
         with(ns.menu, "Open", function(_, items) opened = items end, function() bar:GetScript("OnClick")(bar, "RightButton") end)
         t:ok(opened and OQ.On() and find(opened, OQ.BACK) ~= nil, "the right button: a menu")
         bar:GetScript("OnClick")(bar, "LeftButton")
         t:ok(not OQ.On(), "one press: back")
-        ns.routeMode.UpdateBar()
     end)
-    ns.routeMode.UpdateBar()
+    ns.focus.UpdateBar(); ns.routeMode.UpdateBar()
 end)

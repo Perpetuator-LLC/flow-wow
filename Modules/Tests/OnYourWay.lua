@@ -393,7 +393,7 @@ ns:Register("test", "click: on your way: the Flow Router lists it over the steps
         end) end) end)
         t:ok(lit, "its region lights")
         t:ok(menu and #menu > 3, "its menu")
-        t:ok(opened == nil and menu and menu[2].customAdd, "a click opens the menu too, your custom route first (26.53.95)")
+        t:ok(opened == nil and menu and menu[2].text:find("^Only ") and menu[3].customAdd, "a click opens the menu too, your custom route first: only this, then do it first (26.53.214)")
         -- The rest, opened and closed.
         t:runs("more, pointed at", ways[4]:GetScript("OnEnter"), ways[4])
         t:runs("more, clicked", ways[4]:GetScript("OnClick"), ways[4], "LeftButton")
@@ -448,7 +448,7 @@ ns:Register("test", "click: on your way: its chevrons point down, a step's up; a
                 end)
             end) end)
             t:ok(put == "77:1" and (clear and true or false) == ctrl, "what a click did before")
-            t:ok(lines and lines[1] == N.CustomAddLabel(ctrl) and (lines[2]:find("top of your steps", 1, true)) ~= nil, "its words: " .. tostring(lines and lines[2]))
+            t:ok(lines and lines[1] == N.CustomAddLabel(ctrl) and (ctrl and lines[2] == N.CLICK_ONLY or not ctrl and lines[2]:find("top of your steps", 1, true) ~= nil), "its words: " .. tostring(lines and lines[2]))
         end
     end)
     t:eq(M.UpTipLines("x", false, true, true)[2], M.DOWN_JOINS, "on a custom route of picked lines: it joins them, under it")

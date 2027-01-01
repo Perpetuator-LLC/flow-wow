@@ -224,7 +224,7 @@ ns:Register("test", "hover list: pointing at the professions line puts its place
                 end
                 script(line, "OnClick", "LeftButton")
                 t:eq(menu and menu[1].text, FISH.goal.text, where .. ", clicked: its step's menu")
-                t:ok(menu and menu[2] and menu[2].customAdd and not has("Open it"), where .. ", clicked: your custom route first, and no Open it")
+                t:ok(menu and menu[3] and menu[2].text == "Only go here" and menu[3].customAdd and not has("Open it"), where .. ", clicked: your custom route first (only this, then do it first), and no Open it")
                 menu = nil
                 script(line, "OnClick", "RightButton")
                 t:ok(menu and menu[1].text == FISH.goal.text and has("Open it"), where .. ", right-clicked: the same menu with Open it")

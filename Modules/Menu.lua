@@ -1030,7 +1030,7 @@ end
 -- Every entry is under a title (nothing loose at the bottom), and no entry
 -- is in two places. A section with nothing in it is left out. The menu
 -- folds each section into one row (Menu.Fold).
-Menu.SECTIONS = { "Professions mode", "Custom route", "Order", "Route", "How it's planned", "Professions", "Quests", "Nearest...", "Waypoint", "Dungeons", "Party",
+Menu.SECTIONS = { "Flow is half loaded", "Professions mode", "Custom route", "Order", "Route", "How it's planned", "Professions", "Quests", "Nearest...", "Waypoint", "Dungeons", "Party",
                   "Zones", "On the map", "Windows", "Dev" }   -- (0.35.1013: Dev, on a developer install only)
 
 -- Flow's buttons (0.35.564: "all those options for the buttons should just move to the buttons"):
@@ -1249,6 +1249,10 @@ function Menu:RouteItemsRaw()
     end
 
 
+    -- (26.53.233) Loaded while it was being updated: above everything, for half of what's below may be broken.
+    if ns.halfLoad.On() then
+        section("Flow is half loaded", { { text = "|cffff8080Reload now|r", tip = ns.halfLoad.SAY, halfLoad = true, func = function() ns.testWindow.Reload() end } })
+    end
     -- (26.52.3) In professions mode: the way out first, as a custom route has.
     section("Professions mode", safe(ns.profFocus and ns.profFocus.StopItems))
     -- Order (the default first).

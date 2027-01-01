@@ -2907,6 +2907,19 @@ can't be opened by an add-on then (`Settings.OpenToCategory` runs the protected 
 chooses by the fight, and `S.GameOpen`, the only caller of `OpenToCategory`, refuses in one. The window has pages of its own
 (`S.UseBody`, `S.StandInOwn`), built by the same `build()`: the page on the game's canvas is never moved.
 
+## Updated while the game loads it (26.53.233)
+
+The game reads `Flow.toc` and then its files one by one; git writes what changed one by one too, by name, capitals first. A `/reload`
+in the middle of an update gets some files of each version. `Version.lua` (read first, written last) and `AtEnd.lua` (read last,
+written first) say nothing but their version, and `Modules/HalfLoad.lua` (`ns.halfLoad`) compares them with the one the game read in
+`Flow.toc`: with the three alike, no file is of another version. What it can't see is at the top of that file.
+
+- `H.On()`: half loaded. `H.Line()`: in words, with the versions. Ask it before you keep anything that says "this version is broken": a
+  test's result (`R.AtLogout`, `R.Typed`), a problem (`P.Note` puts it in `P.half`, this session's only).
+- **Nobody writes the two by hand.** `tools\lint.ps1` does when they differ from `Flow.toc`, and fails that once so they're committed with it. It
+  also refuses a file in `Flow.toc` whose name would sort before `AtEnd.lua` or after `Version.lua`, and any other first or last place.
+- The same mix at two loads in a row isn't an update under way but wrong files: nothing is held back, and the diagnostics' third line says so.
+
 ## Versions, problem reports and releases (26.51.1, 26.51.4)
 
 - **Versions** are YY.WW.patch from 26.51.1 (it followed 0.35.1053): the year, the ISO week, and a count of changes

@@ -1,7 +1,7 @@
 -------------------------------------------------------------------------------
 -- Flow - LoadEnd.lua
 -- The last file in Flow.toc (0.35.771): marks when Flow's files have all run, for the diagnostics'
--- "loading" line (Diag.lua, D.LoadLine). Keep it last.
+-- "loading" line (Diag.lua, D.LoadLine). Keep it last: after it only AtEnd.lua, which does nothing (HalfLoad.lua).
 -------------------------------------------------------------------------------
 
 local _, ns = ...

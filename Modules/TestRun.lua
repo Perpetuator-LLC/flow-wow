@@ -364,6 +364,7 @@ function R.TopLine(run, last, version)
     return "self-tests: Flow " .. tostring(version) .. " hasn't been tested yet" .. whole
 end
 function R.Top()
+    if ns.halfLoad.On() then return "self-tests: none, " .. ns.halfLoad.Line() end   -- (26.53.233)
     local T = ns.db and ns.db.tests or {}
     return R.TopLine(T.run, T.last, ns.tests.Version())
 end
@@ -485,6 +486,7 @@ function R.Say(line) print(line) end
 function R.AtLogout(since)
     -- (As by hand: tests open windows and set the key, which the game doesn't allow in a fight.)
     -- (26.53.54: nor with a group in a dungeon: they're waiting for you.)
+    if ns.halfLoad.On() then print("tests: not run, " .. ns.halfLoad.Line()) return "half" end   -- (26.53.233: they'd fail for that alone)
     local short = ns.reloadTime.Short()
     if short then print("tests: not run, you left " .. short .. ": at your next reload. " .. R.Top()) return end
     if R.Gone() then print("tests: not run, " .. R.GONE .. ": at your next reload. " .. R.Top()) return "gone" end
@@ -574,6 +576,7 @@ end
 -- /flow test [name]: over frames. Whole runs carry on the kept one ("all": from the start); a filtered one is only
 -- printed.
 function R.Typed(filter)
+    if ns.halfLoad.On() then ns:Print("tests: not run, " .. ns.halfLoad.Line()) return end   -- (26.53.233)
     if R.typed then ns:Print("tests: already running, " .. R.Num(R.typed.i) .. " of " .. R.Num(R.typed.total) .. " done.") window("Again") return end
     if filter and filter:lower() == "all" then ns.db.tests.forceNext, filter = true, nil end
     local list = R.List(filter)

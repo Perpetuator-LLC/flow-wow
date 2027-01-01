@@ -21,7 +21,7 @@ $out = Join-Path $stage 'Flow'
 if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
 New-Item -ItemType Directory -Force $out | Out-Null
 
-foreach ($f in 'Flow.toc', 'Bindings.xml', 'Core.lua', 'README.md', 'CHANGELOG.md', 'LICENSE') {
+foreach ($f in 'Flow.toc', 'Bindings.xml', 'Version.lua', 'AtEnd.lua', 'Core.lua', 'README.md', 'CHANGELOG.md', 'LICENSE') {
     $src = Join-Path $root $f
     if (Test-Path $src) { Copy-Item $src $out }
 }

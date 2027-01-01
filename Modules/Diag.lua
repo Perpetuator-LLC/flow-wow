@@ -240,6 +240,8 @@ function D:Snapshot(reason, spread)
     -- one, and had it gone further up than that, the whole snapshot would have been the one from before.
     local dev = D:IsDev()
     if dev then out[3] = ns.testRun and ns.testRun.Top() or nil end
+    local half = ns.halfLoad.Line()   -- (26.53.233: for everybody, and before anything else is read)
+    if half then out[3] = half end
     if not spread then d.snapshot = out end
     local short = ns.loggingOut and ns.reloadTime.Short() or nil
     if short then out[2] = out[2] .. ", CUT SHORT: you left " .. short .. ", so the reload was kept quick (/flow dump, then /reload, has the rest)" end
@@ -595,7 +597,7 @@ function D:Snapshot(reason, spread)
         -- (The game stopped the self-tests in the middle of tidying up after one: again.)
         if chk[1] == "tests" and ns.testRun then
             if ns.testRun.Settle() then lines[#lines + 1] = ns.testRun.Top() end
-            if dev then out[3] = ns.testRun.Top() end
+            if dev and not half then out[3] = ns.testRun.Top() end
         end
         local ms = soFar + (t0 and (clock() - t0) or 0)
         total, soFar = total + ms, 0

@@ -27,7 +27,8 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.229; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.233; unchecked)
+- [ ] (26.53.233) `/reload` as usual. **See:** no line about Flow being updated, and nothing about it in the Flow menu. Then, on a developer install only: change the number in `AtEnd.lua`, `/reload`. **See:** the line in chat, "Reload now" at the top of the Flow menu, the same words under a tooltip of Flow Top Bar, and `/flow test` refusing with "toc ..., files ...". `/reload` again without mending it: the line doesn't come back. Put the number back. **(unchecked)**
 - [ ] (26.53.232) Flow Edit Mode, "Full of buffs and debuffs" ticked: drag party 1 slowly to the right edge of the screen and back, then to the left one. **See:** the pets and the debuffs at its right go to the left when there's no room, each pet level with its own, nothing on anything; back with the room, no flicker. The same with your own frame (Flow Buffs at its left, your pet at its right) at both edges. **(unchecked)**
 - [ ] (26.53.232) Leave your target's frame at the right edge, its debuffs at the right, and fight. **See:** they stand at the left and nothing changes sides in the fight; no "blocked" message. `/reload`. **See:** the same. Drag it to the middle. **See:** they're at the right again. **(unchecked)**
 - [ ] (26.53.230) Flow Edit Mode with the party's pets on (right-click pets 1 to 4, "Back to its default place", if you had moved them). **See:** each pet beside its own party member. Drag pet 1 far off. **See:** all four go and stand in a stack. Drag it back beside party 1. **See:** each level with its own again. Pull out pet 2. **See:** 2, 3 and 4 go, 1 stays. **(unchecked)**

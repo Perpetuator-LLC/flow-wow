@@ -59,7 +59,8 @@ asking them to split it by size or by feature is never the answer (the one part 
    - `CHANGELOG.md`: their `## Unreleased` block against our numbered entries.
      `tools/pr-changelog.sh CHANGELOG.md 26.51.3 18 Name` settles it: their block goes on top,
      numbered, with "(Thanks, Name: pull request 18.)".
-   - `Flow.toc`: keep both sides' new files; set `## Version:` to this merge's number.
+   - `Flow.toc`: keep both sides' new files; set `## Version:` to this merge's number. `Version.lua` and `AtEnd.lua` say it too:
+     `tools\lint.ps1` writes them (take either side in a conflict), and they're committed with it.
    - `Modules/Tests.lua`: both sides append tests at the end; keep both.
    Then `tools\lint.ps1`, and commit the merge.
    - **A changelog that merges without a conflict is still wrong.** When our top of the file has
@@ -114,7 +115,10 @@ asking them to split it by size or by feature is never the answer (the one part 
    ```
    git merge --ff-only merge-prs
    ```
-   then lint once more and push with the command in [PUBLISHING.md](PUBLISHING.md)
+   **Not while the game is loading.** Git writes file by file, and a `/reload` in that second gets half of each version (26.53.222 and
+   .223 on 1 January: 89 failed tests). The game writes `SavedVariables\Flow.lua` as a reload begins: if that file is less than
+   30 seconds old, wait. Flow notices when it happened all the same, and says "/reload once more" (`Modules/HalfLoad.lua`, 26.53.233).
+   Then lint once more and push with the command in [PUBLISHING.md](PUBLISHING.md)
    (`... push github flow-0.10:main`). The push also publishes whatever else was waiting on
    `flow-0.10`: say so in the report if any of it hasn't been seen in the game yet.
 10. **Confirm and clean up.** `gh pr list --state open` should no longer show them (GitHub

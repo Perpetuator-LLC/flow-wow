@@ -2,7 +2,7 @@
 ## Title: Flow (unfettered)
 ## Notes: Levelling companion: rotation and heal advice, route planner, gear and bag sorting, quest help.
 ## Author: Sooth
-## Version: 26.53.232
+## Version: 26.53.233
 ## X-License: GPL-3.0
 ## SavedVariables: FlowDB
 ## SavedVariablesPerCharacter: FlowCharDB
@@ -13,8 +13,12 @@
 ## X-Issues: https://github.com/Perpetuator-LLC/flow-wow/issues/new/choose
 ## X-Flow-Dev: 1
 
+# The version these files are, first and last (Modules/HalfLoad.lua): keep the two where they are
+Version.lua
+
 # Core: event bus, registries, slash command
 Core.lua
+Modules\HalfLoad.lua
 Modules\Inside.lua
 Modules\Hands.lua
 Modules\Going.lua
@@ -970,6 +974,7 @@ Modules\Tests\QuestFind.lua
 Modules\Tests\OnlyQuest.lua
 Modules\Tests\TravelPromise.lua
 Modules\Tests\ModeBack.lua
+Modules\Tests\HalfLoad.lua
 Modules\Tests\HandFirst.lua
 Modules\Tests\CommandWords.lua
 Modules\Tests\Roles.lua
@@ -977,3 +982,4 @@ Modules\Tests\UpgradeArrow.lua
 Modules\Tests\KeepTicks.lua
 Modules\Tests\TickSets.lua
 Modules\LoadEnd.lua
+AtEnd.lua

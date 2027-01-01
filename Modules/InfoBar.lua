@@ -1235,6 +1235,7 @@ local function showTip(btn)
     if def and type(def.hover) == "function" then pcall(def.hover, ctx) end
     local tt = ns.Tip(btn, dock() == "bottom" and "ANCHOR_TOP" or "ANCHOR_BOTTOM")
     ns.TipLines(tt, IB.ItemTip(btn.id, values[btn.id], ctx))
+    if ns.halfLoad.On() then tt:AddLine(ns.halfLoad.SAY, 1, 0.5, 0.5, true) end   -- (26.53.233)
     tt:Show()
 end
 
