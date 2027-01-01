@@ -225,14 +225,12 @@ function UF.StateText(dead, ghost, offline)
 end
 
 -- Its health's numbers (S.Words' first answer): "health" for the amount and the total and for "Dead", "amount", "percent", "both" (without the total),
--- "ends" (all, at the two ends of its bar), or "" for nothing.
--- compact: a small frame, which has room for an amount or the percent only; big: a tall one, with room for all in its bar.
-function UF.Says(mode, compact, state, big)
+-- "full", "ends" and "apart" (with the percent at the other end of its bar), or "" for nothing. mode: a key of BP.MIXES.
+-- big: a tall one, with its words in the bars. What there's no room for goes after this (S.Fitting), and is never another thing than was ticked.
+function UF.Says(mode, state, big)
     if state then return "health" end
-    if mode == "none" then return "" end
-    if mode == "percent" or mode == "amount" then return mode end
-    if big then return mode == "full" and "ends" or "health" end
-    return compact and "percent" or mode == "full" and "both" or "health"
+    local what = ns.barParts.Mix(mode).says
+    return big and FD.TWO[what] or what
 end
 
 -- How the unit feels about you (the game's reaction, 1 hostile to 8 exalted) -> r, g, b.
@@ -333,10 +331,10 @@ function UF.Dress(p, kind, scale, whole)
     S.DashesAgain(p)
 end
 function UF.Draw(parent, kind, scale, whole)
-    local small = UF.SHAPE[kind] == SMALL
     local function mode() return C.Get(kind, "numbers") end
-    local p = S.New(parent, 1, { power = true, bright = true, ending = function(f, big) return UF.Says(mode(), small, f.state, big) end })
+    local p = S.New(parent, 1, { power = true, bright = true, ending = function(f, big) return UF.Says(mode(), f.state, big) end })
     p.moved, p.state, p.unit, p.kind, p.numbers = UF.Hang, false, false, kind, mode
+    p.lined = ns.style.Line
     UF.Dress(p, kind, scale or 1, whole)
     UF.Hang(p)
     return p

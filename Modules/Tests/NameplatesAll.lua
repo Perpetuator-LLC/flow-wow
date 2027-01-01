@@ -236,7 +236,7 @@ ns:Register("test", "nameplates: one drawing goes from a friend to an enemy to o
             t:ok(calm or math.abs(x + S.BESIDE) < 0.01, who .. ": what stands beside it")
             -- (26.53.192: one check for all three failed in the game and didn't say which. It was the colour: whoever plays is their own friend.)
             if mob then
-                t:eq(f.what, "percent", "an enemy: as ever, its health in percent")
+                t:eq(f.what, "amount", "an enemy: as ever, its health")
                 t:eq(f.own, false, "an enemy: with your own choices")
                 t:eq(table.concat(f.tone or {}, " "), table.concat(S.HOSTILE, " "), "an enemy: a red bar")
             end

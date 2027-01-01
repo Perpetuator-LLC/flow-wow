@@ -40,17 +40,14 @@ end
 
 ns:Register("test", "unitframes: what stands at the end of the name's line", function(t)
     local UF, S = ns.unitFrames, ns.plateSlim
-    t:ok(UF.Says("full", false) == "both" and UF.Says("total", false) == "health", "over thin bars: without the total, or without the percent")
-    t:ok(UF.Says("amount", false) == "amount" and UF.Says("amount", true) == "amount" and UF.Says("amount", false, nil, true) == "amount", "what's left only")
-    t:eq(UF.Says("percent", false), "percent", "percent")
-    t:ok(UF.Says("full", true) == "percent" and UF.Says("total", true) == "percent", "a small frame: the percent, where there isn't the room")
-    t:ok(UF.Says("full", false, nil, true) == "ends" and UF.Says("full", true, nil, true) == "ends", "a tall one: the amount and the percent, at the two ends of its bar")
-    t:ok(UF.Says("percent", false, nil, true) == "percent" and UF.Says("total", false, nil, true) == "health", "or the one you chose")
+    for _, d in ipairs({ { "full", "full", "ends" }, { "total", "health", "health" }, { "amount", "amount", "amount" }, { "percent", "percent", "percent" }, { "pair", "both", "apart" },
+        { "onlytotal", "health", "health" }, { "totalpercent", "full", "ends" }, { "none", "", "" } }) do
+        t:ok(UF.Says(d[1]) == d[2] and UF.Says(d[1], nil, true) == d[3], d[1] .. ": what you ticked, in a tall one with the percent at the other end of its bar")
+    end
     t:ok(UF.Tall(1.3) and UF.Tall(UF.TALL) and (not UF.Tall(1) or S.Size().words), "tall from there on")
     t:ok(UF.ScaleFor(nil, 1, "target") == 1 and UF.ScaleFor({ scale = 0.9 }, 1, "target") == 0.9, "each as large as the rest; what you chose stays")
-    t:ok(UF.Says("none", false) == "" and UF.Says("none", true) == "" and UF.Says("none", false, nil, true) == "", "none: nothing")
-    t:eq(UF.Says("none", false, "Dead"), "health", "a state is said all the same")
-    t:eq(UF.Says("full", false, "Dead", true), "health", "in a tall one too")
+    t:eq(UF.Says("none", "Dead"), "health", "a state is said all the same")
+    t:eq(UF.Says("full", "Dead", true), "health", "in a tall one too")
     t:eq(UF.StateText(false, false, true), "Offline", "offline first")
     t:eq(UF.StateText(true, true, false), "Ghost", "then a ghost")
     t:eq(UF.StateText(true, false, false), "Dead", "then dead")
@@ -779,7 +776,7 @@ ns:Register("test", "unitframes: the slim look is a nameplate's drawing, with a 
         local p = UF.Draw(f, "player")
         t:ok(S.all[p] and p.power and not p.bar, "drawn by the nameplates' code; power in the threat's place")
         local L = p.lay
-        t:near(L.side, L.above + L.health + L.gap + L.threat, 0.01, "as tall as its lines, with no room for combo points")
+        t:near(L.side, L.above + L.health + L.gap + L.threat + L.edge, 0.01, "as tall as its lines, with no room for combo points")
         local w, h = UF.Extent(p)
         t:ok(w > p.wide * p:GetScale() and math.abs(h - L.side * p:GetScale()) < 0.01, "its button has room for all of it")
         S.Name(p, "Somebody")

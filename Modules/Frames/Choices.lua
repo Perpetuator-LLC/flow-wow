@@ -62,10 +62,9 @@ C.WHERE = {
 C.SIZES = { { 12, "Tiny" }, { 16, "Small" }, { 22, "Medium" }, { 30, "Big" }, { 40, "Huge" } }
 C.COUNTS = numbers({ 1, 2, 4, 8, 12, 16 })
 local GROUP = { party = true, raid = true }      -- (what these are for: in sight there, under More for the rest)
--- Its health's numbers: the nameplates' own list (PlateSlim.lua), and none.
+-- Its health's numbers: every mix of the three ticks (BP.NumberTicks), the nameplates' too.
 C.NUMBERS = {}
-for i, d in ipairs(ns.plateSlim.WRITTEN) do C.NUMBERS[i] = { d.key, d.label, d.tip .. (i <= 2 and " Where there isn't the room, less of it: a small frame has the percent only." or "") } end
-C.NUMBERS[#C.NUMBERS + 1] = { "none", "None" }
+for i, d in ipairs(ns.barParts.MIXES) do C.NUMBERS[i] = { d.key, d.label } end
 -- (What they were called until 26.53.223.)
 function C.Renamed(numbers)
     if numbers == "both" then return ns.style.LeftOnly() and "amount" or "full" end

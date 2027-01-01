@@ -1,5 +1,13 @@
 # Changelog
 
+## 26.53.237
+
+From playing 26.53.211 to 26.53.218. Not checked in game yet:
+
+- **A thin black line round the bars of Flow's unit frames**, one pixel of your screen, round health and power and between them. Two pixels or none: `/flow frames`, All, "Line round bars". The nameplates have the same choice and begin with none. No frame gets higher by it.
+- **Health's numbers are three ticks: Amount, Total, Percent**, in any mix, for frames and nameplates: "1.24K", "1.24K/2.01K", "1.24K (62%)", "62%" and so on. What you had chosen is ticked. The total ticked alone has the amount before it.
+- **Where it's too narrow, the total goes first, then the percent**, and the page says so. A small frame no longer shows a percent you didn't ask for. Over thin bars, enemies that aren't your target show the amount now, where "Amount / total" showed their percent: tick Percent if you want that back.
+
 ## 26.53.236
 
 Not checked in game yet:

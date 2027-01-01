@@ -7,7 +7,7 @@
 -- It is a nameplate's drawing (PlateSlim.lua S.New) with a layout of its own (f.layout): health, cast, numbers, level, raid mark and
 -- picture are one code for both, and only where they stand differs. So FD says where, and S and Q draw.
 --
---   FD.Lay(spec, k, out)   pure: where everything stands. spec: Frames/Choices.lua's C.Spec(kind)
+--   FD.Lay(spec, k, between, out, edge)   pure: where everything stands. spec: Frames/Choices.lua's C.Spec(kind)
 --   FD.Use(f, spec)        this drawing looks like that now; nil: like a nameplate (slim)
 -- Nothing here is secure, and nothing secure hangs on it: it may all change in a fight.
 -------------------------------------------------------------------------------
@@ -29,49 +29,61 @@ FD.SPEC = { look = "full", width = 180, high = 20, picture = "none", side = "lef
 -- Pure: the letters for a bar this high.
 function FD.Letters(high) return math.max(8, math.min(14, math.floor(high * 0.55 + 0.5))) end
 
--- Pure. k: how many pixels one unit is; between: the gap's key. All from the frame's top left corner, down and right.
+-- Pure. k: how many pixels one unit is; between: the gap's key; edge: the line round the bars (inside of the frame, at its sides). All from the
+-- frame's top left corner, down and right.
 -- -> { x, w (the bars'), healthY, health, powerY, power (false: none), castY, cast, nameY (false: in the bar), text (the words' room in the bar), high (all of it, without
 --      the cast), room (the cast bar's, under it), side (the picture's size), pictureX }
-function FD.Lay(spec, k, between, out)
-    out = out or {}
-    local one = S.Px(1, k)
-    local gap = between == "none" and 0 or one
+function FD.Lay(spec, k, between, out, edge)
+    out, edge = out or {}, edge or 0
+    local gap = ns.barParts.Gap(between, k, edge)
     local above = spec.words == "above"
-    local y = above and S.Px(FD.NAME, k) + one or 0
+    local y = edge + (above and S.Px(FD.NAME, k) + S.Px(1, k) or 0)
     out.nameY = above and 0 or false
-    out.healthY, out.health = y, S.Px(spec.high, k)
+    -- (The line counts in its height: a frame is as high with it as without.)
+    out.healthY, out.health = y, S.Px(spec.high, k) - 2 * edge
     -- (With your buffs standing on the bar, the words in it keep to its upper part.)
     out.text = not above and spec.buffs == "on" and math.max(10, out.health - spec.buffSize - 2) or out.health
     y = y + out.health
     out.power = spec.power and S.Px(math.max(3, spec.high * FD.POWER), k) or false
     if out.power then out.powerY = y + gap; y = out.powerY + out.power end
-    out.high = y
     out.cast = S.Px(math.max(FD.CAST_LEAST, spec.high * FD.CAST), k)
     out.castY = y + gap
     out.room = spec.cast and gap + out.cast or 0
-    out.gap, out.width = gap, spec.width
+    y = y + edge
+    out.high = y
+    out.gap, out.width, out.edge = gap, spec.width, edge
     -- (A picture is as high as the frame, and never takes the half of a narrow one.)
     out.side = math.floor(math.min(y, spec.width * 0.4) * k + 0.001) / k                  -- (whole pixels, as all of it: its ring is as wide on each side)
     local has = spec.picture ~= "none"
     local taken = has and out.side + FD.APART or 0
     out.right = spec.side == "right"
-    out.x, out.w = out.right and 0 or taken, spec.width - taken
+    out.x, out.w = edge + (out.right and 0 or taken), spec.width - taken - 2 * edge
     out.pictureX = out.right and spec.width - out.side or 0
     out.pictureY = Q.Whole((y - out.side) / 2, k)
     return out
 end
 
 -- Pure: which numbers stand where. numbers: the choice; state: "Dead" and the like, said instead; above: the name has its own line;
--- power: there's a power bar. -> S.Health's word ("health", "amount", "percent", "ends", ""), and where the amount goes ("left", "right", "power")
+-- power: there's a power bar. -> S.Health's word (as BP.Health has them, or ""), and where the amount goes ("left", "right", "power")
+FD.TWO = { full = "ends", both = "apart" }       -- (the percent at the other end, where there are two)
 function FD.Says(numbers, state, above, power)
     if state then return "health", above and "left" or "right" end
-    if numbers == "none" then return "" end
-    if numbers == "percent" then return "percent" end
-    if numbers == "amount" then return "amount", above and "left" or "right" end
-    local what = numbers == "total" and "health" or "ends"
-    if above then return what, "left" end
-    if power then return what, "power" end
-    return what == "ends" and "percent" or "amount", "right"           -- (in one bar with the name: no room for all of it)
+    local what = ns.barParts.Mix(numbers).says
+    if what == "" or what == "percent" then return what end
+    if what == "amount" then return what, above and "left" or "right" end
+    if above or power then return FD.TWO[what] or what, above and "left" or "power" end
+    return what, "right"
+end
+FD.NUMBERS = 0.62                                -- of a bar with the name in it too, as much as this for its numbers
+-- Pure but for the letters: what there's room for. half: the bar's, for words; size, low: the letters' in health and in power.
+function FD.Fitting(what, at, half, size, low)
+    local BP = ns.barParts
+    if at == "power" then
+        -- (Two bars: the amount has one to itself, the percent stands in the other with the name.)
+        if S.Column(S.ENDS[what] or what, low) <= half then return what end
+        return BP.LESS[what] or what
+    end
+    return BP.Shorter(what, at == "right" and half * FD.NUMBERS or half, function(w) return S.Needs(w, size) end)
 end
 
 local OWN = {}
@@ -90,7 +102,7 @@ end
 
 function OWN.Place(f, k)
     local spec = f.spec or FD.SPEC
-    local L = FD.Lay(spec, k, S.Gap(), f.lay)
+    local L = FD.Lay(spec, k, S.Gap(), f.lay, ns.barParts.Edge(S.LineOf(f), k))
     f.words, f.dressed = true, true               -- (the cast's words stand in its bar: white)
     f.wide = L.w
     f:SetSize(L.width, L.high)
@@ -100,9 +112,7 @@ function OWN.Place(f, k)
         f.power:SetShown(L.power and true or false)
         if L.power then line(f, f.power, L.x, L.powerY, L.w, L.power) end
     end
-    local black = S.Gap() == "black"
-    f.black:SetShown(black)
-    if black then line(f, f.black, L.x, L.healthY, L.w, (f.has.casting and L.castY + L.cast or L.high) - L.healthY) end
+    ns.barParts.Behind(f.black, f, L.healthY, f.has.casting and L.castY + L.cast or L.high - L.edge, S.Gap(), L.edge, L.x, L.w)
     if f.notchAt then ns.barParts.Notch(f.notch, f.health, f.notchAt, L.w, L.health, k) end
     if f.picture then Q.PictureSize(f.picture, L.side, k) end
     Q.Set(f.square, FD.SIGNS, "name", false)
@@ -156,18 +166,21 @@ function OWN.Words(f)
     local up = (L.health - L.text) / 2
     local casting = f.has.casting or false
     local what, at = FD.Says(f.numbers and f.numbers(f) or spec.numbers, f.state, above, L.power)
-    f.what, f.told = what, nil
+    local half = L.w - 2 * FD.INSET
+    local low = at == "power" and L.power
+    local small = low and math.max(7, math.min(size, math.floor(L.power + 0.5)))
+    local asked = what
+    if not f.state then what = FD.Fitting(what, at, half, size, small) end
+    f.what, f.told, f.less = what, nil, ns.barParts.Without(asked, what)
     local amount, percent = f.nums.health, f.nums.percent
     amount:SetShown(what ~= "" and what ~= "percent")
-    percent:SetShown(what == "percent" or what == "ends")
+    percent:SetShown(what == "percent" or S.ENDS[what] ~= nil)
     f.share:SetShown(false)
     f.name:SetShown(true)
     f.spell:SetShown(casting); f.right:SetShown(casting)
     percent:SetTextColor(1, 1, 1)
-    local half = L.w - 2 * FD.INSET
     -- The health's numbers.
-    local low = at == "power" and L.power
-    word(amount, low and math.max(7, math.min(size, math.floor(L.power + 0.5))) or size, at == "left" and "LEFT" or "RIGHT", low or L.health)
+    word(amount, small or size, at == "left" and "LEFT" or "RIGHT", low or L.health)
     if at == "left" then amount:SetPoint("LEFT", f.health, "LEFT", FD.INSET, up) else amount:SetPoint("RIGHT", low and f.power or f.health, "RIGHT", -FD.INSET, low and 0 or up) end
     amount:SetWidth(half)
     word(percent, size, "RIGHT", L.health)
@@ -192,7 +205,7 @@ function OWN.Words(f)
     if above then room = L.w - lead - f.taken
     else
         -- (In the bar: what its numbers don't take.)
-        local number = (what == "" or what == "health" and at == "power") and 0 or what == "ends" and S.Column("percent", size) or f.state and math.ceil(size * 2.6) or S.Column(what, size)
+        local number = (what == "" or not S.ENDS[what] and at == "power") and 0 or S.ENDS[what] and S.Column("percent", size) or f.state and math.ceil(size * 2.6) or S.Column(what, size)
         room = half - lead - number - 2
     end
     word(f.name, named, "LEFT", above and FD.NAME or L.text)

@@ -112,13 +112,8 @@ S.NUMBERS = {
     { key = "all", label = "All enemies", tip = "The same for each other enemy. (With thin bars, the threat in numbers is your target's only.)" },
 }
 -- (26.53.156) How health is written, for whoever Numbers says: "Sometimes you need to see the percent, sometimes you need to see the
--- health." (26.53.223) One list for nameplates and unit frames (Frames/Choices.lua). slim: what it means where the name's line has to hold it too.
-S.WRITTEN = {
-    { key = "full", label = "Amount / total (%)", tip = "1.24K/2.01K (62%).", slim = "Over thin bars without the total: 1.24K (62%)." },
-    { key = "total", label = "Amount / total", tip = "1.24K/2.01K.", slim = "Over thin bars the others' as 62%." },
-    { key = "amount", label = "Amount", tip = "What's left: 1.24K." },
-    { key = "percent", label = "Percent", tip = "62%." },
-}
+-- health." (26.53.223) One list for nameplates and unit frames (Frames/Choices.lua); since 26.53.237 three ticks.
+S.WRITTEN = BP.MIXES
 S.CAST, S.GAP, S.NAME, S.FONT = 2, BP.GAP, 10, 9     -- the cast line, between two lines, the name's line and its letters
 S.BESIDE, S.PAST = 2, 4                          -- between the plate and what stands at its left, and at its right
 S.SMALL = 8                                      -- the letters of the others' health
@@ -137,7 +132,7 @@ end
 S.SIZES.start, S.NUMBERS.start = 2, 3          -- (26.53.147: 4, 3, 2 and every enemy's; it was 3, 2, 1 and your target's)
 S.MODES.start, S.LETTERS.start = 2, 2
 S.PICTURES = Q.KINDS
-S.LISTS = { words = S.MODES, letters = S.LETTERS, level = S.LEVELS, gap = S.GAPS, size = S.SIZES, combo = S.LOOKS, numbers = S.NUMBERS, written = S.WRITTEN, picture = S.PICTURES }
+S.LISTS = { words = S.MODES, letters = S.LETTERS, level = S.LEVELS, gap = S.GAPS, size = S.SIZES, combo = S.LOOKS, numbers = S.NUMBERS, written = S.WRITTEN, picture = S.PICTURES, line = BP.LINES }
 function S.Mode() return S.Of(S.MODES, cfg().words).key end
 function S.Letters() return S.Of(S.LETTERS, cfg().letters) end
 function S.Thin() return S.Of(S.SIZES, cfg().size) end
@@ -150,6 +145,7 @@ end
 -- (Not chosen: before the name, or as it was with thin bars.)
 function S.Level() return S.Of(S.LEVELS, cfg().level or S.Mode() ~= "above" and "name" or nil).key end
 function S.Gap() return S.Of(S.GAPS, cfg().gap).key end
+function S.Line() return S.Of(BP.LINES, cfg().line).key end
 function S.Look() return S.Of(S.LOOKS, cfg().combo).key end
 function S.Numbers()
     local v = cfg().numbers
@@ -169,6 +165,8 @@ function S.Has(f, what)
     if type(own) == "function" then own = own() end
     return own or YOURS[what]()
 end
+-- The line round its bars: a unit frame's (f.lined), else the nameplates'.
+function S.LineOf(f) if f.lined then return f.lined() end return S.Line() end
 -- The size of this one. f.size: its own (a tall slim unit frame).
 function S.SizeOf(f) return f.size or S.Size() end
 
@@ -179,49 +177,47 @@ S.PerUnit, S.Px = BP.PerUnit, BP.Px
 
 -- Where every line stands. y: how far its top is under the top of the health bar (what's above it is below 0); h: how high.
 -- has: { threat, combo, casting, dots, power (a unit frame: the second line is its power, and there's no third) }. between: the
--- gap's key. out: a table to fill again. -> out
+-- gap's key. out: a table to fill again. edge: the line round the bars. -> out
 -- (has.bare: no bars now, only the name's line.)
-function S.Lay(size, k, has, out, between)
+function S.Lay(size, k, has, out, between, edge)
     out = out or {}
+    edge = not has.bare and edge or 0
     local one = S.Px(S.GAP, k)
-    local gap = BP.Gap(between, k)
+    local gap = BP.Gap(between, k, edge)
     out.health = S.Px(size.health, k)
     out.threat, out.combo, out.cast = S.Px(size.threat, k), has.dots and PC.HEIGHT or S.Px(size.combo, k), S.Px(size.cast or S.CAST, k)
     out.bars = BP.Stack(out, gap, "health", true, "threat", has.threat, "combo", has.combo and not has.dots)   -- (the dots aren't a bar)
-    if has.dots then out.comboY = out.bars + 2 * one end
+    if has.dots then out.comboY = out.bars + edge + 2 * one end
     out.under = has.combo and out.comboY + out.combo or out.bars
     out.castY = -(gap + out.cast)
-    out.nameY = (has.casting and out.castY or 0) - one        -- the bottom of the name's line
+    out.nameY = (has.casting and out.castY or 0) - edge - one        -- the bottom of the name's line
     -- For what stands at its left: from the top of the name's line (no cast; none with the name in the bar) to the foot of the last line, if
     -- all of them showed.
-    out.above = size.all and not has.bare and 0 or S.Px(size.line or S.NAME, k) + one
+    out.above = edge + (size.all and not has.bare and 0 or S.Px(size.line or S.NAME, k) + one)
     -- (Bars with words are high: without threat the level would hang far under the one bar there is.)
     out.foot = out.health + ((has.threat or not size.words) and gap + out.threat or 0)
     if not has.power and (has.combo or not size.words) then out.foot = out.foot + (has.dots and 2 * one or gap) + out.combo end
-    if has.bare then out.foot = 0 end
+    out.foot = has.bare and 0 or out.foot + edge
     out.side = out.above + out.foot
-    out.gap = gap
+    out.gap, out.edge = gap, edge
     return out
 end
 
 -- Which numbers it has. numbers: "none", "mine", "all"; mode, how: a key of S.MODES and of S.WRITTEN. -> its health (as BP.Health has
 -- it, or "": none), and whether the share of threat is written
+-- (Where there isn't the room, less of it: S.Fitting.)
 function S.Words(numbers, target, mode, how)
     local mine = target and numbers ~= "none" or false
     if not (mine or numbers == "all") then return "", false end
-    if mode == "above" then
-        if how == "full" then return "both", mine end
-        if how == "total" then return mine and "health" or "percent", mine end
-        return how, mine
-    end
-    if mode == "all" then return how == "percent" and how or "amount", true end      -- (the name is in there too)
-    return how == "total" and "health" or how, true
+    return BP.Mix(how).says, mode ~= "above" or mine
 end
--- Pure: where a bar is too short for it: without the total first, then the share alone. fits(what) -> is there room?
-S.LESS = { full = "both", both = "percent", health = "amount" }
-function S.Shorter(what, fits)
-    while S.LESS[what] and not fits(what) do what = S.LESS[what] end
-    return what
+-- How much of a line its numbers may have: all of a bar, or less where the name has to stand there too.
+S.SHARE = { numbers = 1, above = 0.7, all = 0.5 }
+-- what: as asked; others: not your target's (over thin bars without the total: their names are all there is to tell them apart by). size: the
+-- letters' (nil: those over thin bars). -> what there's room for
+function S.Fitting(what, wide, mode, size, others)
+    if others and mode == "above" and (what == "full" or what == "health") then what = BP.LESS[what] end
+    return BP.Shorter(what, wide * S.SHARE[mode], function(w) return S.Needs(w, size) end)
 end
 -- The word before a share: whose it is. (On you already: how near the tank is to having it back.)
 S.WHOSE = { hold = "Closest", onyou = "Tank" }
@@ -324,6 +320,12 @@ function S.Column(what, size)
     return w
 end
 local line = BP.Line
+-- The same for what may stand in two texts.
+S.ENDS = { ends = "health", apart = "amount" }
+function S.Needs(what, size)
+    if S.ENDS[what] then return S.Column(S.ENDS[what], size) + 4 + S.Column("percent", size) end
+    return S.Column(what, size)
+end
 
 -- opts, for a unit frame: power (it has that line), bright (its name is white, your target or not), ending = fn(f, big) -> its
 -- health's numbers, as S.Words' first answer.
@@ -350,7 +352,7 @@ function S.New(parent, up, opts)
     f.cast:SetFrameLevel(f:GetFrameLevel() + 1)
     BP.Track(f.cast)
     f.cast:Hide()
-    f.has, f.lay, f.wide, f.what = {}, {}, S.WIDTH, ""
+    f.has, f.lay, f.wide, f.what = {}, { edge = 0 }, S.WIDTH, ""
     f.casts = false
     f.reach, f.room, f.low, f.framed, f.size, f.sized, f.words, f.all, f.notchAt, f.own = 0, 0, false, false, false, false, false, false, false, false
     f.font, f.worded = S.FONT, false
@@ -404,7 +406,7 @@ end
 -- How far the right side reaches, and the edge there (f.far: what of the game's hangs on it).
 local function placeRight(f)
     local q = f.square
-    local signs = not f.low and q.far > 0 and S.PAST + q.far or 0
+    local signs = not f.low and q.far > 0 and S.PAST + f.lay.edge + q.far or 0
     f.past = math.max(signs, f.shares and not f.words and 3 + S.Column("share") or 0)
     if f.far then
         f.far:ClearAllPoints()
@@ -419,8 +421,8 @@ local function hangSigns(f)
         q:SetPoint("CENTER", f, "TOPLEFT", f.inset, -(foot + 3 + Q.DO / 2))
         q.right:SetPoint("CENTER", q, "CENTER")
     else
-        q:SetPoint("CENTER", f, "TOPLEFT", f.inset - S.BESIDE, -foot)
-        q.right:SetPoint("CENTER", f, "TOPRIGHT", S.PAST - f.inset, -foot)
+        q:SetPoint("CENTER", f, "TOPLEFT", f.inset - S.BESIDE - f.lay.edge, -foot)
+        q.right:SetPoint("CENTER", f, "TOPRIGHT", S.PAST + f.lay.edge - f.inset, -foot)
     end
 end
 -- The level before the name, `left` from the plate's left end, in the name's letters. y: over the plate; nil: in the health bar.
@@ -474,15 +476,19 @@ local function placeWords(f)
     local y, casting, big, q = -f.lay.nameY, f.has.casting or false, f.words, f.square
     local what, share = numbersOf(f)
     local inBar = f.wide - 2 * S.INSET
-    if big and not f.ending then what = S.Shorter(what, function(w) return S.Column(w, f.font) <= inBar end) end
-    f.what = what
+    local asked = what
+    if not f.state then
+        local mode = f.all and "all" or big and "numbers" or "above"
+        what = S.Fitting(what, big and inBar or f.wide, mode, big and f.font or nil, not (f.target or f.ending))
+    end
+    f.what, f.less = what, BP.Without(asked, what)
     local above = not big and (what == "percent" and f.nums.percent or what ~= "" and f.nums.health) or nil
     local wide = what == "percent" and f.short and "amount" or what
     local worded = big and S.Column("shareIn", f.font) <= inBar
     if f.worded ~= worded then f.worded, f.wroteForm = worded, nil end
     f.share:SetWidth(big and inBar or S.Column("share"))
     f.nums.health:SetShown(what ~= "" and what ~= "percent")
-    f.nums.percent:SetShown(what == "percent" or what == "ends")
+    f.nums.percent:SetShown(what == "percent" or S.ENDS[what] ~= nil)
     f.share:SetShown(share)
     if f.shares ~= share then f.shares = share; placeRight(f) end
     local over = casting and not big                            -- (the spell stands over the bar, in the name's place)
@@ -498,7 +504,7 @@ local function placeWords(f)
     if big then
         -- (Health at the right end, as over a thin bar: clear of the line for a finishing blow, and on what's empty first.)
         local secs = S.Column("secsIn", f.font)
-        BP.Into(f.nums.health, f.health, what == "ends" and "LEFT" or "RIGHT", inBar, S.INSET); BP.Into(f.nums.percent, f.health, "RIGHT", inBar, S.INSET)
+        BP.Into(f.nums.health, f.health, S.ENDS[what] and "LEFT" or "RIGHT", inBar, S.INSET); BP.Into(f.nums.percent, f.health, "RIGHT", inBar, S.INSET)
         BP.Into(f.spell, f.cast, "LEFT", math.max(8, inBar - secs - 2), S.INSET); BP.Into(f.right, f.cast, "RIGHT", secs, S.INSET)
     end
     if above then
@@ -536,8 +542,8 @@ S.PlaceWords = placeWords
 -- f.reach: that far; f.room: what of it is always kept. f.moved(f): called when that changes.
 local function placeLeft(f)
     local L, q, p = f.lay, f.square, f.picture
-    local reach = not f.low and q.wide > 0 and S.BESIDE + q.wide or 0
-    local room = not f.low and q.room > 0 and S.BESIDE + q.room or 0
+    local reach = not f.low and q.wide > 0 and S.BESIDE + L.edge + q.wide or 0
+    local room = not f.low and q.room > 0 and S.BESIDE + L.edge + q.room or 0
     local at = p and p.shows and q.plan.picture
     if at then
         p:ClearAllPoints()
@@ -597,7 +603,7 @@ function S.Place(f)
         dress(f, size)
         if S.Casting(f) then S.CastColor(f, f.casts.locked); C.Form(f.casts, big and "%.1fs") end
     end
-    local L = S.Lay(size, k, f.has, f.lay, between)
+    local L = S.Lay(size, k, f.has, f.lay, between, BP.Edge(S.LineOf(f), k))
     if other and f.hung then f.hung(f) end                  -- (whoever hung it up: the big one wants room over it for its cast)
     f:SetSize(f.wide, math.max(L.health, L.under))
     line(f, 0, L.health, f.health)
@@ -610,7 +616,7 @@ function S.Place(f)
         else line(f, L.comboY, L.combo, d) end
     end
     -- (Behind all of them: what shows of it is only what's between.)
-    BP.Behind(f.black, f, f.has.casting and L.castY or 0, L.bars, bare and "clear" or between)
+    BP.Behind(f.black, f, f.has.casting and L.castY or 0, L.bars, bare and "clear" or between, L.edge)
     if f.coming then f.coming:SetWidth(f.wide); f.shield:SetWidth(f.wide) end
     if f.notchAt then BP.Notch(f.notch, f.health, f.notchAt, f.wide, L.health, k) end
     local q = f.square

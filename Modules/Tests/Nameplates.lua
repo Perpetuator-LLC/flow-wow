@@ -69,7 +69,7 @@ ns:Register("test", "nameplates: which line stands where, and a cast moves nothi
     local function says(numbers, target) local health, share = S.Words(numbers, target, "above", "total") return health .. (share and " +threat" or "") end
     t:eq(says("mine", true), "health +threat", "your target: its health and the threat")
     t:eq(says("mine", false), "", "another enemy: nothing")
-    t:eq(says("all", false), "percent", "all: its health in percent")
+    t:eq(says("all", false), "health", "all: what you ticked, as far as there's room")
     t:eq(says("all", true), "health +threat", "all: your target as before")
     t:eq(says("none", true), "", "none: nothing")
 end)
@@ -277,10 +277,10 @@ ns:Register("test", "click: every choice on the nameplates' page, and the namepl
         t:ok(mine.nums.health:GetText() == "1.24K/2.01K" and mine.nums.health:IsShown() and mine.share:GetText() == "35%", "your target: its health and the threat")
         t:ok(not other.nums.percent:IsShown() and not other.nums.health:IsShown() and not other.share:IsShown(), "nothing on another")
         click("numbers", "all")
-        t:ok(other.nums.percent:GetText() == "5%" and other.nums.percent:IsShown() and mine.nums.health:IsShown(), "all: the others in percent")
+        t:ok(other.nums.health:GetText() == "95" and other.nums.health:IsShown() and not other.nums.percent:IsShown() and mine.nums.health:IsShown(), "all: the others too, over thin bars without the total")
         click("casting")
         t:ok(ns.frameSample.casting and S.Casting(f.plates[1]) and S.Casting(f.plates[7]), "every sample casts")
-        t:ok(mine.right:IsShown() and mine.nums.health:IsShown() and mine.share:IsShown() and other.nums.percent:IsShown(), "the seconds, and the health where it was")
+        t:ok(mine.right:IsShown() and mine.nums.health:IsShown() and mine.share:IsShown() and other.nums.health:IsShown(), "the seconds, and the health where it was")
         click("casting")
         t:ok(mine.nums.health:IsShown() and mine.nums.health:GetText() == "1.24K/2.01K", "its health again")
         click("numbers", "none")
@@ -581,17 +581,22 @@ ns:Register("test", "nameplates: which numbers, by where the words stand (26.53.
     t:eq(says("all", false, "numbers", "full"), "full +threat", "in the bars: everybody's threat too")
     t:eq(says("all", true, "numbers", "total"), "health +threat", "amount and total")
     t:ok(says("mine", false, "numbers", "full") == "" and says("none", true, "all", "full") == "", "whose is another choice")
-    t:ok(says("all", true, "all", "full") == "amount +threat" and says("all", true, "all", "total") == "amount +threat" and says("all", true, "all", "percent") == "percent +threat", "everything in the bars: a short number")
-    t:ok(says("all", false, "above", "full") == "both" and says("all", false, "above", "total") == "percent" and says("all", true, "above", "total") == "health +threat", "over thin bars: without the total, or as it was")
-    local function room(wide) return S.Shorter("full", function(what) return ({ full = 100, both = 70, percent = 25 })[what] <= wide end) end
-    t:ok(room(110) == "full" and room(80) == "both" and room(30) == "percent" and room(5) == "percent", "no room: the total goes first, the percent last")
-    t:eq(S.Shorter("health", function() return false end), "amount", "amount / total: the amount")
+    t:ok(says("all", true, "all", "full") == "full +threat" and says("all", false, "above", "full") == "full" and says("all", true, "above", "pair") == "both +threat", "what you ticked, wherever it stands")
+    local WIDE = { full = 100, health = 80, both = 70, amount = 30, percent = 25, ends = 110, apart = 60 }
+    local function room(what, wide) return BP.Shorter(what, wide, function(w) return WIDE[w] end) end
+    t:ok(room("full", 100) == "full" and room("full", 99) == "both" and room("full", 69) == "amount" and room("full", 5) == "amount", "no room: the total goes first, then the percent")
+    t:ok(room("health", 79) == "amount" and room("percent", 5) == "percent" and room("ends", 100) == "apart" and room("ends", 50) == "amount", "never another thing than was ticked")
+    t:ok(BP.Without("full", "both") == "the total" and BP.Without("full", "amount") == "the total and the percent" and BP.Without("both", "amount") == "the percent"
+        and BP.Without("health", "amount") == "the total" and BP.Without("percent", "percent") == nil and BP.Without("ends", "apart") == "the total", "and what went, in words")
+    for _, l in ipairs({ "full", "health" }) do
+        t:ok(S.Fitting(l, 1000, "above", nil, true) ~= l and S.Fitting(l, 1000, "above", nil, false) == l, "over thin bars the others' without the total: their names need the room")
+    end
     t:ok(S.ShareWord("hold") == "Closest" and S.ShareWord("pull") == "Threat" and S.ShareWord("lost") == "Threat" and S.ShareWord("onyou") == "Tank", "whose share it is")
     for _, l in ipairs(S.LETTERS) do
         local d = S.Inside(l.size, false)
         t:ok(d.health == l.size + 3 and d.cast == l.size + 1 and d.threat == l.size and S.Inside(l.size, false) == d, l.label .. ": the bars as high as the letters need")
         local wide = S.WIDTH - 2 * S.INSET
-        t:ok(S.Column(S.Shorter("full", function(what) return S.Column(what, l.size) <= wide end), l.size) <= wide, l.label .. ": the longest there can be fits a nameplate, 188K/188K (100%) or less of it")
+        t:ok(S.Column(S.Fitting("full", wide, "numbers", l.size), l.size) <= wide, l.label .. ": the longest there can be fits a nameplate, 188K/188K (100%) or less of it")
     end
 end)
 
@@ -1061,19 +1066,54 @@ ns:Register("test", "click: Health as shows on every sample that has numbers, it
     samples(t, function(f, db, click)
         local mine, other = f.plates[5], f.plates[7]
         local function says(p) return (p.nums.health:IsShown() and p.nums.health:GetText() or "") .. "|" .. (p.nums.percent:IsShown() and p.nums.percent:GetText() or "") end
-        for _, d in ipairs({ { "amount", "1.24K|", "95|" }, { "percent", "|62%", "|5%" }, { "full", "1.24K (62%)|", "95 (5%)|" }, { "total", "1.24K/2.01K|", "|5%" } }) do
-            click("written", d[1])
-            t:ok(db.written == d[1], d[1] .. ": kept")
-            t:eq(says(mine), d[2], d[1] .. ": your target")
-            t:eq(says(other), d[3], d[1] .. ": another")
+        -- (The three ticks, one click at a time. In words by what there's room for: letters are as wide as the client's.)
+        local SAYS = { full = { "1.24K/2.01K (62%)|", "95/1.88K (5%)|" }, health = { "1.24K/2.01K|", "95/1.88K|" }, both = { "1.24K (62%)|", "95 (5%)|" }, amount = { "1.24K|", "95|" },
+            percent = { "|62%", "|5%" }, [""] = { "|", "|" } }
+        local LESS = { full = { full = true, both = true, amount = true }, health = { health = true, amount = true }, both = { both = true, amount = true }, amount = { amount = true },
+            percent = { percent = true }, [""] = { [""] = true } }
+        local CLICKS = { { "percent", "pair" }, { "amount", "percent" }, { "total", "totalpercent" }, { "percent", "onlytotal" }, { "amount", "total" }, { "percent", "full" }, { "total", "pair" },
+            { "percent", "amount" }, { "amount", "none" }, { "amount", "amount" } }
+        for _, words in ipairs({ "above", "numbers", "all" }) do
+            click("words", words)
+            db.written = "amount"; S.Again()
+            for _, d in ipairs(CLICKS) do
+                click(d[1])
+                local asked = BP.Mix(d[2]).says
+                t:eq(db.written, d[2], words .. ", a click on " .. d[1] .. ": kept")
+                t:ok(LESS[asked][mine.what] and LESS[asked][other.what], words .. ", " .. d[2] .. ": that, or less of it: " .. tostring(mine.what) .. ", " .. tostring(other.what))
+                t:ok(says(mine) == SAYS[mine.what][1] and says(other) == SAYS[other.what][2], words .. ", " .. d[2] .. ": " .. says(mine) .. " " .. says(other))
+                t:ok((mine.less ~= nil) == (mine.what ~= asked) and (f.note:GetText():find("Too narrow here for", 1, true) ~= nil) == (mine.less ~= nil), words .. ", " .. d[2] .. ": the page says what there's no room for")
+            end
         end
-        click("words", "numbers")
-        for _, d in ipairs({ { "full", "1.24K/2.01K (62%)|", "95/1.88K (5%)|" }, { "total", "1.24K/2.01K|", "95/1.88K|" }, { "amount", "1.24K|", "95|" }, { "percent", "|62%", "|5%" } }) do
-            click("written", d[1])
-            -- (Letters too wide for all of it: without the total.)
-            local less = d[1] == "full" and mine.what == "both" and says(mine) == "1.24K (62%)|" and says(other) == "95 (5%)|"
-            t:ok(less or says(mine) == d[2] and says(other) == d[3], d[1] .. ", in the bars: " .. says(mine) .. " " .. says(other))
+    end)
+end)
+
+ns:Register("test", "click: Line round bars: none at first, then whole pixels of the screen round every sample's bars (26.53.237)", function(t)
+    samples(t, function(f, db, click)
+        t:eq(S.Line(), "0", "none to begin with")
+        for _, words in ipairs({ "above", "numbers", "all" }) do
+            click("words", words)
+            local p = f.plates[5]
+            click("line", "0")
+            local foot, above, side = p.lay.foot, p.lay.above, p.lay.side
+            t:ok(p.lay.edge == 0 and not p.black:IsShown(), words .. ": as it was")
+            for n = 1, 2 do
+                click("line", tostring(n))
+                local e = n / p.k
+                t:ok(db.line == tostring(n) and p.black:IsShown(), words .. ": " .. n .. " chosen, and there")
+                t:near(p.lay.edge, e, 0.001, n .. " of the screen's pixels")
+                t:near(p.lay.gap, e, 0.001, "the same between two bars")
+                t:near(p.black:GetWidth(), p.wide + 2 * e, 0.01, "round both ends")
+                t:near(p.black:GetHeight(), (p.has.casting and p.lay.cast + e or 0) + p.lay.bars + 2 * e, 0.01, "over the first and under the last")
+                t:near(p.lay.above - above, e, 0.001, "the words make room for it")
+                t:ok(p.lay.foot >= foot + e - 0.001 or n == 1, "and so does what hangs at its foot")
+                t:near(p.lay.side, p.lay.above + p.lay.foot, 0.001, "its picture as high as all of that: " .. side)
+            end
         end
+        local bare = f.plates[5]
+        bare.bare = true; S.Place(bare)
+        t:ok(not bare.black:IsShown() and bare.lay.edge == 0, "a name alone has no bars, and no line")
+        bare.bare = nil; S.Place(bare)
     end)
 end)
 

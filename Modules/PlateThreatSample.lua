@@ -82,9 +82,10 @@ function X.Rows(whole)
             or slim("letters", "Letters", S.LETTERS, function() return S.Letters().key end, "How large the words are. The bars are as high as they need."),
         slim("level", "Level", S.LEVELS, S.Level),
         slim("gap", "Gap", S.GAPS, S.Gap),
+        slim("line", "Line round bars", ns.barParts.LINES, S.Line),
         slim("combo", "Combo points", S.LOOKS, S.Look),
         slim("numbers", "Numbers", S.NUMBERS, S.Numbers),
-        X.Written(mode),
+        { key = "written", label = "Health as", ticks = ns.barParts.NumberTicks(S.Written, function(k) S.Choose("written", k) end) },
         slim("picture", "Picture", S.PICTURES, S.PictureKind),
         { label = "Threat", ticks = threat },
     }
@@ -94,14 +95,14 @@ function X.Rows(whole)
     end
     return rows
 end
--- "Health as", each with what it comes to where there's less room for it.
-function X.Written(mode)
-    local row = slim("written", "Health as", S.WRITTEN, S.Written)
-    for i, d in ipairs(S.WRITTEN) do
-        local less = mode == "above" and d.slim or mode == "all" and i <= 2 and "With everything in the bars there's room for the amount only." or nil
-        row.options[i][3] = d.tip .. (less and "\n" .. less or "")
+-- What of the numbers you ticked there's no room for, on your target's sample or only on the others'.
+function X.Less()
+    local others
+    for _, p in ipairs(X.page.plates) do
+        if p.less and p.target then return "Too narrow here for " .. p.less .. "." end
+        others = others or p.less
     end
-    return row
+    return others and "Too narrow on the others for " .. others .. "." or nil
 end
 -- The ticks of the threat and the points: PlateThreat.lua and PlateCombo.lua say what they do.
 X.TICKS = {
@@ -155,6 +156,8 @@ function X.Fill()
             S.Color(p, tone); S.Tint(p, tint)
         end
     end
+    local less = X.Less()
+    f.note:SetText((less and less .. " " or "") .. X.NOTE)
 end
 
 -------------------------------------------------------------------------------

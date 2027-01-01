@@ -6,9 +6,10 @@
 --
 --   the bars' picture   UI/Bar.lua (ns.bars), as before
 --   the gap             PlateSlim.lua (S.Gap): chosen for nameplates first, the unit frames share it
+--   the line round them ns.style.Line(): BP.LINES; the unit frames' (26.53.237). Nameplates have their own (S.Line): none at first
 --   the font            ns.style.Font() -> a file for SetFont
 --   health's colour     ns.style.Colour(): "class" (players by class, creatures by how they feel about you) or "green"
---   (an amount: each page's "Health as", S.WRITTEN in PlateSlim.lua)
+--   (an amount: each page's "Health as", BP.MIXES in UI/BarParts.lua)
 --
 -- ns.style.CHOICES is the list a window draws: { key, label, options() = { { key, words, tip }, ... }, get(), set(key) }.
 -- Another font is one more registration: ns:Register("barFont", "key", { label, file = fn() -> path, tip }).
@@ -41,6 +42,7 @@ function ST.FontKey()
     return key and ns:Get("barFont", key) and key or "game"
 end
 function ST.Font() return ns:Get("barFont", ST.FontKey()).file() end
+function ST.Line() local own = cfg() and cfg().line return own and ST.Of(ns.barParts.LINES, own).key or "1" end
 function ST.Colour() return ST.Of(ST.COLOURS, cfg() and cfg().colour).key end
 -- (Until 26.53.223 "Amounts" was a choice here; "Health as" is now, on the nameplates' and the frames' pages. Whoever chose only what's left
 -- keeps that, until they choose there.)
@@ -60,8 +62,8 @@ function ST.Changed()
         if not ok then ns:Log("bars", "after a change of style: " .. tostring(err)) end
     end
 end
--- what: "font" or "colour". Flow's own first choice is saved as none.
-local FIRST = { font = "game", colour = "class" }
+-- what: "font", "colour" or "line". Flow's own first choice is saved as none.
+local FIRST = { font = "game", colour = "class", line = "1" }
 function ST.Set(what, key)
     local s = cfg()
     if not (s and FIRST[what]) then return false end
@@ -93,8 +95,9 @@ ST.CHOICES = {
       end },
     { key = "gap", label = "Gap", get = function() return ns.plateSlim.Gap() end, set = function(k) ns.plateSlim.Choose("gap", k) end,
       options = function() return listed(ns.plateSlim.GAPS)() end },
+    { key = "line", label = "Line round bars", get = ST.Line, set = function(k) ST.Set("line", k) end, options = function() return listed(ns.barParts.LINES)() end },
     { key = "font", label = "Letters", get = ST.FontKey, set = function(k) ST.Set("font", k) end, options = fonts },
     { key = "colour", label = "Health", get = ST.Colour, set = function(k) ST.Set("colour", k) end, options = listed(ST.COLOURS) },
 
 }
-ns:Register("testAside", "bar style", { of = function() return ns.db.bars end, none = { "font", "colour", "amount" } })
+ns:Register("testAside", "bar style", { of = function() return ns.db.bars end, none = { "font", "colour", "amount", "line" } })

@@ -105,9 +105,8 @@ function PG.Rows()
     local out = {}
     if PG.picked == PG.ALL then
         for _, d in ipairs(ns.style.CHOICES) do out[#out + 1] = { key = d.key, label = d.label, options = d.options(), get = d.get, set = d.set } end
-        local UF, modes, which = ns.unitFrames, {}, {}
-        for i, m in ipairs(UF.TEXT_MODES) do modes[i] = { m, UF.TEXT_NAMES[m] } end
-        out[#out + 1] = { key = "text", label = "Health as", tip = "For every unit frame. One frame's own: on its page, under More.", options = modes, get = UF.TextMode, set = UF.SetText }
+        local UF, which = ns.unitFrames, {}
+        out[#out + 1] = { key = "text", label = "Health as", ticks = ns.barParts.NumberTicks(UF.TextMode, UF.SetText) }
         for i, k in ipairs(C.KINDS) do which[i] = PG.ShowTick(k.key, k.label) end
         out[#out + 1] = { label = "Frames", ticks = which }
         for _, row in ipairs(PG.GameRows()) do out[#out + 1] = row end
@@ -120,7 +119,8 @@ function PG.Rows()
         if C.Used(kind, f) and (PG.more or not C.Behind(kind, f)) then
             local function get() return C.Get(kind, f.key) end
             local function set(v) C.Set(kind, f.key, v) end
-            if f.options == C.ON then
+            if f.options == C.NUMBERS then out[#out + 1] = { key = f.key, label = f.label, ticks = ns.barParts.NumberTicks(get, set) }
+            elseif f.options == C.ON then
                 if not ticks then ticks = {}; out[#out + 1] = { ticks = ticks } end
                 ticks[#ticks + 1] = { key = f.key, label = f.label, tip = f.tip, get = get, set = set }
             else out[#out + 1] = { key = f.key, label = f.label, tip = f.tip, options = f.options, get = get, set = set, under = f.area ~= nil } end
@@ -152,7 +152,15 @@ function PG.Ticks()
     return out
 end
 
+-- What of the numbers you ticked a sample has no room for.
+function PG.Less()
+    for _, h in pairs(page and page.samples or {}) do
+        if h:IsShown() and h.draw.less then return "Too narrow here for " .. h.draw.less .. "." end
+    end
+end
 function PG.Note()
+    local less = PG.Less()
+    if less then return less end
     if PG.picked ~= PG.ALL and C.Get(PG.picked, "buffs") ~= "off" and C.Get(PG.picked, "buffWhich") == "watch" and #ns.frameActs.Gives() == 0 then
         return "You know no buff for others yet, so none stands there."
     end
