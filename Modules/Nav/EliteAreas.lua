@@ -398,7 +398,7 @@ function EA.Picked(list)
     local F = ns.focus
     if F and F.Active and F.Active() then
         local quests = {}
-        for _, line in ipairs(ns.db.nav.focus or {}) do
+        for _, line in ipairs(ns.focus.Lines()) do
             if line.quest then for _, id in ipairs(F.IdsOf(line) or {}) do quests[id] = true end end
             if line.key and not line.quest and not line.dungeon then out[line.key] = true end
         end

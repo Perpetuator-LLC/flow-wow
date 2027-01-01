@@ -27,7 +27,13 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.213; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.214; unchecked)
+- [ ] (26.53.214) On Most XP, right-click a quest's step in the Flow Router, "Only this quest". **See:** at once all orange: the Flow Tracker's title and bar ("Custom route: only ...   x back"), the arrow and its line, the map's path; "Custom route" is the order lit in the Flow Router and ticked in the Flow menu and Flow Plan; only that quest's steps. Press x back. **See:** Most XP, purple, the same step first as before. **(unchecked)**
+- [ ] (26.53.214) Right-click the same quest in the Flow Router, the Flow Tracker, on the map, on the arrow, in Flow Quest Log, Flow Quest Line and Flow Plan's search. **See:** the same entries in the same order: Open it, Only this quest, Do this first, Do its quest line first (if it has one), Show on the map, ... With a custom route on, the two in the middle read "Add ... to my custom route". A trainer's or a vendor's step: "Only go here". **(unchecked)**
+- [ ] (26.53.214) In that menu rest on Open it, then press and let go of Ctrl, then hold it and click. **See:** "Open in WoW's quest log" while it's held, the row lit and its tooltip right; the click opens the game's own quest log on that quest and closes the menu. "Show on the map" opens the map on the spot. In a fight each names your key instead. After a `/reload`, "Blocked actions" is empty. **(unchecked)**
+- [ ] (26.53.214) Make a custom route of two quests (Do this first isn't one: "Only this quest", then "Add to my custom route" on another). **See:** both are it, and the bar names both. With Ctrl held click the ^ of a third. **See:** only that one's quest. x back. **See:** the route from before the first. Then with lines of your own on a custom route, do the same. **See:** they're back whole. **(unchecked)**
+- [ ] (26.53.214) "Only this quest" with a skipped step, a waypoint, a party's route and something you had put first. **See:** all back after x back. With Ctrl "Only this dungeon" on one that wasn't ticked, then x back. **See:** it isn't ticked. Start Focus, then professions mode, while only one quest is on. **See:** that leads, your custom route is over, and nothing of it is left when the mode ends. **(unchecked)**
+- [ ] (26.53.214) If "Only this quest" was on before the update, `/reload`. **See:** it goes on as "Custom route: only ...", and x back gives back what you had. Hand it in. **See:** "... is done. Your usual route is back." **(unchecked)**
 - [ ] (26.53.213) Picture on Still, target an ordinary mob: look at the ring on your target's frame and on its nameplate, standing and while it walks. **See:** the same width all the way round, smooth, no steps; the face cut as smoothly; no square corners round it (then Flow's cut doesn't work on this client: say so). Then an elite: the dragon as before. Then Moving: a line as wide round the square. Change the UI scale: still even. **(unchecked)**
 - [ ] (26.53.211) `/flow frames`, "First places" (twice), then "Move them", "Full of buffs and debuffs" ticked. **See:** every frame on the screen, none on another; party 1 to 4 in one column, five bosses in another, each party pet, your pet and the targets' targets beside theirs; Flow Buffs at the left of your frame. The same at your usual UI scale and at the largest. **(unchecked)**
 - [ ] (26.53.211) There, drag party 1 about. **See:** the other three and the pets move along as you drag, smoothly, and it stops when the last of them meets the edge of the screen. Point at party 2: "Locked under Party 1: drag it away to free it." Drag it far off: it's free, with party 3 and 4 under it. Drag it back under party 1. **See:** before you let go, a bold orange outline round party 1 and "Locks under Party 1" under the handle. Click one without moving it: its choices, and it's still locked. **(unchecked)**
@@ -85,7 +91,7 @@ master. Parts 1 to 4 are the ones that must pass.
 - [ ] (26.53.196) With First Aid, Cooking or Fishing at 225 of 225 and its quest not done, click it on Flow Top Bar. **See:** Flow's box under the window says "Next: Artisan ..., a quest from ... in ..." with a button "Take me there", and no dead "Make 0" beside it. Click it: the step is first in the Flow Router and the arrow goes there; the button says "On your route". Try it once with professions mode on for another profession: it goes first there too. **(unchecked)**
 - [ ] (26.53.196) The same profession in the Flow Router, "On your way". **See:** it has a tab; its drawer has the line and "Take me there" under it, nothing overlaps, and pointing at it lights the place on the map. Open a gathering profession's window at its cap: the same box. One below its cap, or at 300: no button. **(unchecked)**
 - [ ] (26.53.195) Start professions mode on Cooking and open the Flow Router. **See:** Shortest, Most XP and Custom route are all unlit, "Professions mode: Cooking" stands under them in violet, and nothing under it overlaps. Click the line: its menu. Click Most XP: one chat line says the mode ended, Most XP is lit, the steps are your usual ones. **(unchecked)**
-- [ ] (26.53.195) The same with Focus on, with "Only this quest", and with a custom route waiting behind professions mode (click Custom route: its steps are back). Then the Flow menu, Order: the mode is the one ticked. **See:** the same names and the same clicks. **(unchecked)**
+- [ ] (26.53.195) The same with Focus on, and with a custom route waiting behind professions mode (click Custom route: its steps are back). Then the Flow menu, Order: the mode is the one ticked. **See:** the same names and the same clicks. **(unchecked)**
 - [ ] (26.53.194) With a quest to pick up on the route that asks for things you can buy (Clamlette Surprise), buy them yourself at the auction house and take them out of the mailbox. **See:** their tooltips say "for Clamlette Surprise, which you're about to take (Flow keeps 12)"; Flow Banker doesn't list them, no button offers the cheese to eat, Flow Batch doesn't count the eggs. **(unchecked)**
 - [ ] (26.53.194) Four or more stacks to put away, in a town with a bank, the route about to fly off. **See:** the bank step is before the flight from the start. Fly without it: where you land, the step you came for is first and the bank after it. **(unchecked)**
 - [ ] (26.53.194) Put one of those things in the bank. **See:** a step "Take 12 Giant Egg out of your bank: Clamlette Surprise" at the last bank before the cook. **(unchecked)**
@@ -247,9 +253,9 @@ master. Parts 1 to 4 are the ones that must pass.
 - [ ] (26.53.126) In that zone start casting your hearthstone, break it off, start again. **See:** one line in chat, "Leaving <zone> with N quests you can do now.", only the first time. Then a long flight to sell or train, the route's own next step. **See:** "on an errand", and after it the route leads back. **(unchecked)**
 - [ ] (26.53.126) Do the last quest there that you can do. **See:** the next zone's name in the Flow Router, no jumping between two zones on the way; "--- zones" in the diagnostics says why that one and which new quests were held. **(unchecked)**
 - [ ] (26.53.126) Untick "Finish selected zones". **See:** your route as it was before this version. **(unchecked)**
-- [ ] (26.53.125) With a custom route on, right-click a quest in Flow Quest Log, "Only this quest". **See:** the panel under the list and the chat say where to go first; the Flow Tracker, Router, map and arrow have that quest's steps and no other; the bar reads "Only: <quest>   x back". Press the bar. **See:** your custom route is back, with what you had put first. **(unchecked)**
+- [ ] (26.53.125) With a custom route on, right-click a quest in Flow Quest Log, "Only this quest". **See:** the panel under the list and the chat say where to go first; the Flow Tracker, Router, map and arrow have that quest's steps and no other; the bar reads "Custom route: only <quest>   x back". Press the bar. **See:** your custom route is back, with what you had put first. **(unchecked)**
 - [ ] (26.53.125) The same from Flow Quest Line's button, a quest step's right-click in the Flow Router, on the map and on the arrow, and the line under a quest found in Flow Plan. **See:** the same words, and "Back to my usual route" there while it's on. **(unchecked)**
-- [ ] (26.53.125) In the game's quest list right-click a quest. **See:** "Flow: Only this quest" at the bottom. Press Focus. **See:** Flow says it's your whole route now. Then take another quest, make progress on one, `/reload`: your route stays. If nothing happens, `/reload` and look at "--- only this quest" in the diagnostics. **(unchecked)**
+- [ ] (26.53.125) In the game's quest list right-click a quest. **See:** "Flow: Only this quest" at the bottom. Press Focus. **See:** Flow says "Custom route: only ...". Then take another quest, make progress on one, `/reload`: your route stays. If nothing happens, `/reload` and look at "--- only this quest" in the diagnostics. **(unchecked)**
 - [ ] (26.53.125) Open a quest's text in the game's quest log. **See:** a tab "Only this quest" on the map window, left of "Flow Dungeon Map", over nothing. No "blocked action" after using it and the menu, in a fight too. **(unchecked)**
 - [ ] (26.53.125) Hand that quest in. **See:** "... is done. Your usual route is back." once, within a few seconds. **(unchecked)**
 - [ ] (26.53.124) In Flow Plan move the third stop to the top with its arrow, then drag another. **See:** the list, the arrow, the Flow Router and the map change within a second; the route says Custom route; the rest is in Flow's order. Press Undo twice. **See:** the route as it was. **(unchecked)**
@@ -332,7 +338,7 @@ master. Parts 1 to 4 are the ones that must pass.
 - [ ] (26.53.95) There, click "Focus on Fishing". **See:** the route is fishing only and the entry is ticked; click it again. **See:** your usual route. **(unchecked)**
 - [ ] (26.53.95) In "How profession steps show" choose "A small arrow of their own", then "On the minimap only". **See:** Docked, Free and the name's rows appear, then go, the menu growing and shrinking with no gap or overlap. **(unchecked)**
 - [ ] (26.53.95) With a craft whose gathering profession you don't have: its button in Flow Professions. **See:** the aims, and the line that keeping pace or reaching the cap buys its materials, before you choose; nothing was bought by itself. **(unchecked)**
-- [ ] (26.53.95) Left-click a row under "On your way", in the Flow Router and in the Flow Tracker, and the professions' line. **See:** a menu, "Add to my custom route" first ("Set as my custom route (clears it first)" with Ctrl held), no "Open it"; the right click has it. A numbered step still opens its card. **(unchecked)**
+- [ ] (26.53.95) Left-click a row under "On your way", in the Flow Router and in the Flow Tracker, and the professions' line. **See:** a menu, "Only go here" and "Do this first" first, no "Open it"; the right click has it. A numbered step still opens its card. **(unchecked)**
 - [ ] (26.53.94) Have a friend send you a piece of gear and a stack of something; leave an unsold auction in the mail too. Take all of it at once, wait two seconds, and point at each in your bags. **See:** "Sent by" and the name, "Came back from the auction house unsold, today", without Ctrl; the letter's other things right too. **(unchecked)**
 - [ ] (26.53.94) Take one letter's item and shut the mailbox at once. **See:** its line is there all the same. **(unchecked)**
 - [ ] (26.53.94) Loot a green that binds when equipped, some cloth and a herb. **See:** the green says whom you looted without Ctrl; the cloth and the herb only with Ctrl. The same after a dungeon, for what you looted in it. **(unchecked)**
@@ -344,8 +350,8 @@ master. Parts 1 to 4 are the ones that must pass.
 - [ ] (26.53.92) Shift-click another item there, type 25 in Flow's box and press the button beside it. **See:** 25 come; the game's own box opened too, and Escape closes it. Try something sold five at a time. **See:** the number it says is the number you get. **(unchecked)**
 - [ ] (26.53.92) The same with one free bag slot. **See:** "Buy 20 of 32 (bags full)" before you click, and 20 come. Close the vendor right after a click for 32. **See:** it stops, and says how many came. **(unchecked)**
 - [ ] (26.53.92) "--- vendor buying" in the diagnostics after that. **See:** one line: what was asked, what came, how it ended. **(unchecked)**
-- [ ] (26.53.91) Flow Router open, click your profession step's tab. **See:** "Add to my custom route"; press and let go of Ctrl: "Set as my custom route (clears it first)" and back, at once. Ctrl+click it.
-  **See:** "Custom route cleared first.", the arrow leads to that step, and the line now reads "Take it off my custom route". Click that. **See:** your usual route again. **(unchecked)**
+- [ ] (26.53.91) Flow Router open, click your profession step's tab. **See:** "Do this first"; press and let go of Ctrl: "Only go here" and back, at once. Ctrl+click it.
+  **See:** "Custom route: only ..." in chat, the arrow leads to that step, and the line now reads "Take it off my custom route". Click that. **See:** your usual route again. **(unchecked)**
 - [ ] (26.53.91) The same with a step to make something whose materials are in your bank or at a vendor. **See:** the arrow goes to the bank, then the vendor, then the fire or forge; all of them stand on the route, not beside it. **(unchecked)**
 - [ ] (26.53.91) Go to a step to buy a recipe where several vendors stand together. **See:** the arrow's second line reads "Talk to" and the one who sells it, no longer than before and at the same height; with their window open "Buy it now". **(unchecked)**
 - [ ] (26.53.91) Stand at a trainer, a flight master to learn, a banker, an auctioneer, a quest's giver, a quest's poster, a mailbox and a cooking fire. **See:** "Talk to them" where the line above has the name, else "Talk to" and the name; "Click it", "Open the mailbox", "At the fire: cook it here". In the middle of a kill quest's area it's "You're here" or "You're in the area" as before. **(unchecked)**
@@ -564,7 +570,7 @@ master. Parts 1 to 4 are the ones that must pass.
   second, whatever way profession steps show; its tooltip has the other trainers, none of the other faction. Train. **See:** the zeppelin is first again. Untick Trainers. **See:** no training on the route. **(unchecked)**
 - [ ] (26.53.42) The same profession out in the world, no trainer near. **See:** no detour for it; "off the route" in the diagnostics says it waits for the next town you pass with a trainer. **(unchecked)**
 - [ ] (26.53.42) Right-click, one after the other: a profession's tab in the Flow Router, a line of its drawer, the professions' line in the Flow Tracker, the small profession arrow, its mark on the map and on the minimap. **See:** each opens a
-  menu at once: the step's name, Open it, Point the arrow here, Add to my custom route (hold Ctrl: Set as), Later, Hide; then that profession's choices; the others under one entry at the end. On a herb's mark: only Point the arrow here, and the arrow
+  menu at once: the step's name, Open it, Point the arrow here, Only go here, Do this first, Skip this step; then that profession's choices; the others under one entry at the end. On a herb's mark: only Point the arrow here, and the arrow
   goes to that herb. **(unchecked)**
 - [ ] (26.53.42) In that menu click "Point the arrow at the trainer", then "Focus on Herbalism". **See:** the arrow goes to the trainer; then the route is only Herbalism, and the entry is ticked, and a click on it brings your route back. **(unchecked)**
 - [ ] (26.53.41) Out in the world, let a buff of yours run out or right-click it off, and don't press anything for two minutes. **See:** the button with Buffs shows
@@ -676,7 +682,7 @@ master. Parts 1 to 4 are the ones that must pass.
   ones in the Dungeons menu; either. `/reload`: still as you left them. Search for one the filter hides. **See:** it, under "Not among those you show".
 - [ ] (26.53.7) Click a dungeon's box in that list, then right-click the Flow Tracker, Dungeons. **See:** ticked there too, its steps on the route, the picked dungeon unchanged. Untick it there. **See:** the box in the list goes off at once. Scarlet Monastery's box.
   **See:** every wing with something left is ticked. A dungeon far above you. **See:** a grey box that says from which level.
-- [ ] (26.53.7) Pick a dungeon. **See:** at the right one tick, "On my route, with my questing", and a button "Add this dungeon to my custom route"; hold Ctrl: "Set this dungeon as my custom route (clears it first)", whole words. Ctrl + click it.
+- [ ] (26.53.7) Pick a dungeon. **See:** at the right one tick, "On my route, with my questing", and a button "Do this dungeon first"; hold Ctrl: "Only this dungeon", whole words. Ctrl + click it.
   **See:** the route is that dungeon alone, the button reads "In your custom route (click: take it out)"; click it: your usual order again. The same in the dungeon's own menu, where no third choice is left.
 - [ ] (26.53.7) Pick Excavation Site: Wetlands. **See:** "all ... quests done" on its row, nothing cut; where the picture would be, that the game has none, then its level, entrance, bosses and quests. Pick The Hall of Thanes. **See:** if there's a picture, whether it's that dungeon.
 - [ ] (26.53.6) With the Green Hills chapters in your log, log out and in (not only `/reload`), and look at the Flow Tracker in the first minute; then `/reload` and read "--- rare drops" in the diagnostics. **See:** the pages as one row all along (the very first login on this version: within seconds of the quest data being ready). The section names the group, not "none"; a line "the quest data's chances came in after Flow's first look" is what was wrong before.
@@ -815,9 +821,9 @@ master. Parts 1 to 4 are the ones that must pass.
 - [ ] (26.52.101) Click the Most XP radio. **See:** purple at once, no bar, the arrow back on the step it was on before your clicks. Click a ^ again, then the bar.
   **See:** the same.
 - [ ] (26.52.101) Put a quick step first and do it. **See:** "Back to Most XP." once in chat, the route purple, no bar.
-- [ ] (26.52.101) Point at a ^ and press and let go of Ctrl. **See:** a line under the ^ and "Set as my custom route (clears it first)" while it's held, "Add to my
-  custom route" without. Ctrl+click it. **See:** only that step and its quest line left, the bar: "Custom route: only ...". A plain click on another then joins it.
-- [ ] (26.52.101) On Most XP, the same plain click from a step's right-click menu, its card, a link in Flow Improvements, "Add this dungeon to my custom route" and
+- [ ] (26.52.101) Point at a ^ and press and let go of Ctrl. **See:** a line under the ^ and "Only this quest" while it's held, "Do
+  this first" without. Ctrl+click it. **See:** only that step's quest left, the bar: "Custom route: only ...". A plain click on another then joins it.
+- [ ] (26.52.101) On Most XP, the same plain click from a step's right-click menu, its card, a link in Flow Improvements, "Do this dungeon first" and
   Flow Quest Line's button. **See:** each goes to the top and nothing else leaves the route.
 - [ ] (26.52.101) Put two steps first, `/reload`. **See:** both still first, the bar the same; "--- broken promises" has nothing from these clicks.
 - [ ] (26.52.101) With Flow Plan, Focus or professions mode on, click a ^. **See:** the step first, the bar says "..., then" the mode, and the mode still on after it's undone.
@@ -1482,14 +1488,14 @@ master. Parts 1 to 4 are the ones that must pass.
   makes it again.
 - [ ] (26.51.20) `/flow clicks`. **See:** "click macros, kept by Flow by itself: on", each macro "up to date", the
   character macro places left, and whether this client has C_ClickBindings.SetProfileByInfo.
-- [ ] (26.51.19) Have a custom route of one step (right-click a step in the Flow Router: "Add to my custom route").
-  Right-click another step. **See:** "Add to my custom route"; hold Ctrl with the menu open: it reads "Set as my custom
-  route (clears it first)", and back when you let go. Click it without Ctrl. **See:** the bar under the Flow Tracker
-  names both steps. Right-click a third step and Ctrl+click the entry. **See:** "Custom route cleared first." in chat
+- [ ] (26.51.19) Have a custom route of one step (right-click a step in the Flow Router: "Only this quest").
+  Right-click another step. **See:** "Add to my custom route"; hold Ctrl with the menu open: it reads "Only this
+  quest", and back when you let go. Click it without Ctrl. **See:** the bar under the Flow Tracker
+  names both steps. Right-click a third step and Ctrl+click the entry. **See:** "Custom route: only ..." in chat
   and only the third step on the bar.
 - [ ] (26.51.19) The same, held and not, once each on: a step's card (click a step; its blue link at the bottom), a
   link in Flow Improvements (its tooltip's heading changes with Ctrl), a dungeon's menu ("Add this dungeon to my
-  custom route"), Flow Quest Line's button ("Add what's left ...") and the Flow Router's ^ with Ctrl. **See:** the words
+  custom route"), Flow Quest Line's button ("Add this quest line ...") and the Flow Router's ^ with Ctrl. **See:** the words
   change as Ctrl goes down and up, a click adds beside what's there (on a custom route), a Ctrl+click leaves only what you clicked.
 - [ ] (26.51.19) Right-click a step: "Skip this step", "For 2 levels". Click it. **See:**
   chat says the level it's back at; with "Show skipped steps" in the Flow Router it reads "(back at level N)";
@@ -2038,7 +2044,7 @@ master. Parts 1 to 4 are the ones that must pass.
 - [ ] 39. **(0.35.850, 0.35.933, 0.35.929)** `/flow dungeonwindow`; right-click the Flow Tracker,
   Dungeons. **See:** every dungeon at your level (more than 6), each with its level and where its
   door is, how far you are with each, and a box that puts one on your route.
-- [ ] 40. **(0.35.900, 0.35.907)** Ctrl + "Add this dungeon to my custom route". **See:** the route is
+- [ ] 40. **(0.35.900, 0.35.907)** Ctrl + "Do this dungeon first". **See:** the route is
   that dungeon and the way to it, nothing else.
 - [ ] 41. **(0.35.895, 0.35.916)** Walk in. **See:** its quest lines and "Last run here: ..." (the
   second time); the Flow Tracker shows the dungeon's quests and bosses; its rows click in a fight.

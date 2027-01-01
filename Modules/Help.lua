@@ -29,7 +29,7 @@ local topics = {
         "Right-click a step anywhere and point at Skip this step: until cleared, for 30 minutes or for 2 levels (then it comes back by itself). To clear a skip, click the step at the end of the Flow Router's list; /flow nav unskip clears all of them, /flow nav skipped lists them.",
         "World map: numbered checkpoints with levels \"3 [9]\", quest pickups \"!2\". Hover to preview",
         "  (yellow), click to choose. Advice list rows with an arrow do the same. /flow map on|off",
-        "Add to my custom route (the ^ in the Flow Router, or right-click a step, a dungeon, Flow Quest Line): it goes to the top and the rest stays; your route is a Custom route until it's done. Hold Ctrl: Set as my custom route (clears it first).",
+        "Right-click a quest, a step or a dungeon anywhere: Only this quest (it's your whole route until it's done; x back, under the Flow Tracker, brings yours back), or Do this first (the rest stays after it; the ^ in the Flow Router does that too). With a custom route on, it says Add to my custom route.",
         "Open in Flow Quest Log (a quest step's card): hold Ctrl to open WoW's own quest log on the quest's full text.",
         "Waypoint: Ctrl- or Alt-click the world map, or /flow way <x> <y> [note]; /flow way clear",
         "/flow nav include all, none, or <kind> on / off - what the route includes (the route menu's ticks); /flow nav quests, optimal and complete still work",

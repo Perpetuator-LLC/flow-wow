@@ -1084,7 +1084,7 @@ function N.PickedIn(steps, cut)
     keys = ns.flowPlan.Both(keys, ns.flowPlan.Asked(steps))
     keys = ns.flowPlan.Both(keys, ns.profFocus.Asked(steps))   -- (26.53.191: the quests that teach what professions mode levels)
     keys = ns.flowPlan.Both(keys, ns.startedQuest.Asked(steps))   -- (26.53.200: a quest that has begun)
-    if cut and more and RM.On().whole then for _, g in ipairs(steps) do more[g.key] = 1 end end
+    if cut and more then for _, g in ipairs(steps) do if RM.Ask("whole", g) then more[g.key] = 1 end end end
     for key in pairs(more or {}) do keys = keys or {}; keys[key] = keys[key] or 1 end
     return keys
 end
@@ -1305,7 +1305,7 @@ function N:Collect(gathered, rest)
     left("held", list)
     -- "Just <name>'s" quests (PartyHelp.lua): only theirs, and yours where
     -- they need the same thing.
-    local wholeRoute = mode ~= nil and mode.whole == true   -- (26.53.125: "Only this quest" is the whole route)
+    local wholeRoute = RM.Ask("whole") == true   -- (26.53.125: "Only this quest" is the whole route)
     if ns.partyHelp and not profsOnly and not wholeRoute then list = ns.partyHelp:FilterGoals(list) end
     left("party", list)
     -- Inside a dungeon: only its quests (Dungeons.lua).
@@ -2447,7 +2447,7 @@ function N.SelectZones(how)
     end
     ns.db.nav.zonesOn = N.ZonesOnFor(how, choices, here)
     local mode = ns.routeMode.On()
-    if mode then ns:Print("Your own zones are changed. They count again when " .. tostring(mode.word) .. " ends: until then its zones do.") end
+    if mode then ns:Print("Your own zones are changed. They count again when " .. tostring(mode.word) .. " ends" .. (mode.zones and ": until then its zones do." or ".")) end
     zonesChanged("zones: select " .. tostring(how))
 end
 function N.ZoneLines()
@@ -5705,81 +5705,76 @@ function N:ClearSelection() self:Select(nil) end
 function N.Unpin() pinnedKey = nil end
 function N.CtrlHeld() return ns.hands.Ctrl() end
 -------------------------------------------------------------------------------
--- "Add to my custom route" and the ^ in the Flow Router: one action, one way everywhere (26.52.101)
+-- "Do this first", "Add to my custom route" and the ^ in the Flow Router: one action, one way everywhere (26.52.101)
 --
 -- "Clicking on the chevron, I think it's the same exact action. ... Just making that behave just like the tooltip
 -- button does, I think, is the mission." Every entry that changes your route by hand (the ^, a step's menu on the map,
 -- in the Flow Router and the Flow Tracker, the step card, Flow Improvements' links, a dungeon's menu, Flow Quest Line)
 -- reads its words from N.CustomAddLabel and does its click through N.CustomAdd:
---   a click       "Add to my custom route": what's on your route stays, and this goes to the top (Picks.lua). On a
---                 custom route of picked lines (Focus.lua) it joins them.
---   Ctrl held     "Set as my custom route (clears it first)": your route is cleared, then this, its quest line with
---                 it, is all of it.
--- Either way the order says Custom route until nothing of yours is left in it. In a route mode (Focus,
--- professions mode) a click puts it first within the mode.
--- (History: until 26.51.8 the ^ made your custom route that step's quest line and nothing else; then it only put the
--- step first, and the order went on saying Most XP, which it no longer was, while "Add" from Most XP cut the rest.)
+--   a click       with no custom route "Do this first": it goes to the top, what's on your route stays after it, and that
+--                 is a custom route from then on (Picks.lua). With one, "Add to my custom route": it joins it, nothing goes.
+--   Ctrl held     "Only this quest" (its quest line, this dungeon, go here): it's your whole route, and what was waits behind
+--                 it until it's done or you press x back (OnlyQuest.lua). The same as the entry of that name.
+-- "If you don't have any custom route, then that menu option should say do this first. ... If the user already has a custom
+-- route, then add to my custom route makes sense. We don't want to clear it." "We need to use the user terminology." (26.53.214;
+-- until then Ctrl was "Set as my custom route (clears it first)", and threw the one you had away.)
+-- In a route mode (Focus, professions mode) a click puts it first within the mode.
 -- The words change as Ctrl goes down and up (a menu's entries through their refresh, Menu.lua; a button through
 -- N.OnCtrl), and every tooltip names both.
 -------------------------------------------------------------------------------
+-- The words of each kind of thing: what Ctrl makes of it, with no custom route, and beside one.
+N.ADD_WORDS = {
+    quest = { "Only this quest", "Do this first", "Add to my custom route" },
+    step = { "Only go here", "Do this first", "Add to my custom route" },
+    line = { "Only its quest line", "Do its quest line first", "Add its quest line to my custom route" },
+    chain = { "Only this quest line", "Do this quest line first", "Add this quest line to my custom route" },   -- (in Flow Quest Line)
+    dungeon = { "Only this dungeon", "Do this dungeon first", "Add this dungeon to my custom route" },
+}
+-- What kind a step is, for those words.
+function N.AddKind(g) return g ~= nil and ns.takeStep.About(g) ~= nil and "quest" or "step" end
 -- The ^ of a step, clicked. clear: Ctrl was held; text: the step's words. -> your custom route's kind now (F.State), nil: no step
 function N:PutFirst(key, clear, text)
     if type(key) ~= "string" then return nil end
     local step = { key = key, text = text }
     for _, g in ipairs(goals) do if g.key == key then step = g break end end
-    N.CustomAdd(clear, function() return N.CustomStep(step, not text) end, text or "the Flow Router's ^")
+    N.CustomAdd(clear, N.StepAdder(step, not text), text or "the Flow Router's ^")
     return ns.focus.State()
 end
-N.CUSTOM_ADD = "Add to my custom route"
-N.CUSTOM_SET = "Set as my custom route (clears it first)"
--- Pure: an entry's words. ctrl: Ctrl is held; what: what it adds when that isn't the step itself ("this
--- dungeon"); note: words after a plain add's ("(not as next)").
-function N.CustomAddLabel(ctrl, what, note)
-    if ctrl then
-        return what and ("Set " .. tostring(what) .. " as my custom route (clears it first)") or N.CUSTOM_SET
-    end
-    local s = what and ("Add " .. tostring(what) .. " to my custom route") or N.CUSTOM_ADD
-    return note and (s .. " " .. tostring(note)) or s
+-- An entry's words. ctrl: Ctrl is held; kind: N.ADD_WORDS' (nil: a quest)
+function N.CustomAddLabel(ctrl, kind)
+    local w = N.ADD_WORDS[kind or "quest"]
+    return ctrl and w[1] or ns.focus.State() ~= nil and w[3] or w[2]
 end
--- The tooltip's words for both clicks, after what the entry adds (a sentence, or nil). beside: a click adds
+-- The tooltip: what the entry adds (a sentence, or nil), then what a click does now. beside: a click adds
 -- it to a custom route of picked lines without putting it first.
 N.CLICK_ADDS = "Click: it goes to the top, and everything on your route stays after it."
 N.CLICK_JOINS = "Click: it joins what's on your custom route, and goes first."
-N.CTRL_SETS = "Ctrl+click: your route is cleared first, then this is all of it."
-function N.CustomAddTip(says, beside)
+N.CLICK_BESIDE = "Click: it joins what's on your custom route."
+N.CLICK_ONLY = "Click: it's your whole route. Everything else waits, and is back when it's done or you press x back under the Flow Tracker."
+N.CTRL_ONLY = "With Ctrl: only this."
+function N.CustomAddTip(says, beside, ctrl)
+    local lines = ns.focus.State() == "lines"
     return (says and (tostring(says) .. " ") or "")
-        .. (beside and "Click: added beside what's on your custom route." or ns.focus.State() == "lines" and N.CLICK_JOINS or N.CLICK_ADDS)
-        .. " " .. N.CTRL_SETS
+        .. (ctrl and N.CLICK_ONLY or (lines and (beside and N.CLICK_BESIDE or N.CLICK_JOINS) or N.CLICK_ADDS) .. " " .. N.CTRL_ONLY)
 end
--- Clears your custom route: its lines, and what you put first. -> true when there was something to clear.
-function N.CustomClear(why)
-    local F, any = ns.focus, false
-    if F and F.Clear then any = F.Clear(why or "set as my custom route") and true or false end
-    if ns.picks.Any() then N:ClearSelection(); any = true end
-    return any
-end
--- The click of every such entry. clear: Ctrl was held (clear it first); add(clear): a function that adds this (and says so
--- in chat); why: for the custom route's log. -> what add returned.
-function N.CustomAdd(clear, add, why)
-    local following = ns.party and ns.party.Following and ns.party:Following()
-    if clear and not following then   -- (a shared party route isn't your custom route: nothing to clear)
-        if N.CustomClear("set as my custom route: " .. tostring(why or "a step")) then
-            ns:Print("Custom route cleared first.")
-        end
-    end
+-- The click of every such entry. only: Ctrl was held (it's your whole route, OnlyQuest.lua); add(only): a function that
+-- adds this (and says so in chat, but for only: that's said for it); why: for the custom route's log. -> what add returned.
+function N.CustomAdd(only, add, why)
     if type(add) ~= "function" then return nil end
+    if only then return (ns.onlyQuest.Only(function() return add(true) end)) end
+    local following = ns.party and ns.party.Following and ns.party:Following()
     -- (26.52.101) A click leaves your route under it, unless it's a custom route of picked lines: then it joins them.
     local wasFirst, wasAdding = N.addFirst, N.addingCustom
-    N.addFirst = not clear and not following and ns.focus.State() ~= "lines" and tostring(why or "a step") or nil
+    N.addFirst = not following and ns.focus.State() ~= "lines" and tostring(why or "a step") or nil
     N.addingCustom = not N.addFirst or nil   -- (a route mode tells this from a step picked to go first)
-    local lines, mode = #(ns.db.nav.focus or {}), ns.routeMode.On()
-    local ok, res = pcall(add, clear and true or false)
+    local lines, mode = #ns.focus.Lines(), ns.routeMode.On()
+    local ok, res = pcall(add, false)
     N.addFirst, N.addingCustom = wasFirst, wasAdding
     if not ok then error(res, 0) end
-    local more = #(ns.db.nav.focus or {}) > lines
-    if mode and mode.customAdded then
-        if clear or more then ns.routeMode.Ask("customAdded") end   -- (26.52.85: Focus lets your custom route lead)
-    elseif mode and more then ns:Print("It waits until " .. tostring(mode.word) .. " ends, or you pause it.") end
+    if mode and not mode.custom and #ns.focus.Lines() > lines then
+        if mode.customAdded then ns.routeMode.Ask("customAdded")   -- (26.52.85: Focus lets your custom route lead)
+        else ns:Print("It waits until " .. tostring(mode.word) .. " ends, or you pause it.") end
+    end
     return res
 end
 -- What the click did, for the chat. title: what was added.
@@ -5787,7 +5782,7 @@ function N.AddedWords(title)
     if ns.focus.State() == "lines" then return "Custom route: " .. tostring(title) .. " added." end
     return "Custom route: " .. tostring(title) .. " first, then the rest of " .. N.OrderWords() .. "."
 end
--- A step added the way every entry for a step does: it goes first, on a custom route of lines with its quest line
+-- A step added the way every entry for a step does: it goes first, on a custom route of lines with its quest
 -- (N:Select, Focus.lua); a step across the sea leads with its zeppelin or boat (Crossings.lua). quiet: no chat line.
 function N.CustomStep(g, quiet)
     if not (g and g.key) then return nil end
@@ -5795,39 +5790,61 @@ function N.CustomStep(g, quiet)
     local first = N.addFirst
     if first then N.addFirst = g.text or g.title or first end   -- (its words, for one that isn't on the route yet)
     local res = N:Select(g.key)
-    -- (A crossing set as your custom route, for no step beyond it: it's the line itself.)
-    if not first and g.key:find("^cross:") and ns.focus.Custom() and #ns.db.nav.focus == 0 then ns.focus.AddKey(g.key, g.text or g.title) end
-    if first and not quiet then ns:Print(N.AddedWords(g.text or g.title or g.key)) end
+    -- (A crossing picked for no step beyond it: it's the line itself.)
+    if not first and g.key:find("^cross:") and ns.focus.Custom() and #ns.focus.Lines() == 0 then ns.focus.AddKey(g.key, g.text or g.title) end
+    if not quiet and (first or ns.focus.State() == "lines" and not (ns.party and ns.party:Following())) then ns:Print(N.AddedWords(g.text or g.title or g.key)) end
     if g.canPick or g.key:find("^rare:") then N.RequestCollect("a held step you picked") end   -- (26.52.127: it was off the route; picked, it's on it)
     return res
 end
--- A menu entry for it. opts: add (function), what, note, says (the tooltip's first sentence), ctrlSays (its last: what
--- Ctrl does besides), beside (N.CustomAddTip), disabled, why.
--- Its words follow Ctrl while the menu is open (refresh; Menu.lua redraws on MODIFIER_STATE_CHANGED).
+-- What N.CustomAdd calls for a step: the step put there, or with Ctrl what it stands for (its quest) alone.
+function N.StepAdder(g, quiet)
+    return function(only)
+        if only then return ns.focus.AddStep(g) end
+        return N.CustomStep(g, quiet)
+    end
+end
+-- A menu entry for it. opts: add (function), kind (N.ADD_WORDS), says (the tooltip's first sentence), ctrlSays (with Ctrl
+-- held, its last: what that does besides), beside (N.CustomAddTip), disabled, why.
+-- Its words and tooltip follow Ctrl while the menu is open (refresh; Menu.lua redraws on MODIFIER_STATE_CHANGED).
 function N.CustomAddItem(opts)
-    opts = opts or {}
-    local it = { disabled = opts.disabled, customAdd = true, tip = N.CustomAddTip(opts.says, opts.beside) .. (opts.ctrlSays and (" " .. opts.ctrlSays) or "") }
-    it.refresh = function(row) row.text = N.CustomAddLabel(N.CtrlHeld(), opts.what, opts.note) end
+    local it = { disabled = opts.disabled, customAdd = true }
+    it.refresh = function(row, ctrl)
+        if ctrl == nil then ctrl = N.CtrlHeld() end
+        row.text = N.CustomAddLabel(ctrl, opts.kind)
+        row.tip = N.CustomAddTip(opts.says, opts.beside, ctrl) .. (ctrl and opts.ctrlSays and (" " .. opts.ctrlSays) or "")
+    end
     it.refresh(it)
     it.func = function() return N.CustomAdd(N.CtrlHeld(), opts.add, opts.why) end
     return it
 end
--- The step menus' entry (the map's pins and areas, the Flow Router's and the Flow Tracker's rows).
+-- The step menus' entry (the map's pins and areas, the Flow Router's and the Flow Tracker's rows); for a step that's on your
+-- custom route already it takes it off (Focus.lua F.OffItem), but for Ctrl.
 -- disabled: it can't go on the route now. (26.52.127) One held because it's hard alone can: your call (goal.canPick, EliteAreas.lua).
-function N.CustomStepItem(g, disabled)
-    if g and g.canPick then disabled = false end
-    return N.CustomAddItem({ disabled = disabled, why = g and (g.text or g.title or g.key) or nil,
-        add = function() return N.CustomStep(g) end })
+-- adder: what a click adds (nil: the step)
+function N.CustomStepItem(g, disabled, adder)
+    if g.canPick then disabled = false end
+    local it = N.CustomAddItem({ kind = N.AddKind(g), disabled = disabled, why = g.text or g.title or g.key, add = adder or N.StepAdder(g) })
+    local words, add = it.refresh, it.func
+    it.refresh = function(row, ctrl)
+        if ctrl == nil then ctrl = N.CtrlHeld() end
+        words(row, ctrl)
+        row.disabled, row.off = disabled and not ctrl, nil
+        local off = not ctrl and ns.focus.OffItem(g) or nil
+        if off then row.text, row.tip, row.disabled, row.off = off.text, off.tip .. " " .. N.CTRL_ONLY, false, off.func end
+    end
+    it.refresh(it)
+    it.func = function()
+        local off = not N.CtrlHeld() and ns.focus.OffItem(g) or nil
+        if off then return off.func() end
+        return add()
+    end
+    return it
 end
--- The same as one line or link that goes with a step (the professions' drawer, the step card): the entry above, or for a
--- step that's on your custom route already, taking it off (Focus.lua F.OffItem). Ctrl held: "Set as ..." either way.
--- -> { text, tip, func, disabled }, read again at each show, click and press of Ctrl (ctrl: nil asks).
+-- The same as one line or link that goes with a step (the professions' drawer, the step card), read again at each show, click
+-- and press of Ctrl (ctrl: nil asks). -> { text, tip, func, disabled, off }
 function N.CustomLink(g, ctrl)
-    if ctrl == nil then ctrl = N.CtrlHeld() end
-    local off = not ctrl and ns.focus.OffItem(g) or nil
-    if off then return { text = off.text, tip = off.tip .. " " .. N.CTRL_SETS, func = off.func, off = true } end
     local it = N.CustomStepItem(g, N.CantPick(g))
-    it.text = N.CustomAddLabel(ctrl)
+    it.refresh(it, ctrl)
     return it
 end
 -- A step that waits for something can't go on the route, but its zeppelin or boat can (Crossings.lua).
@@ -8072,7 +8089,7 @@ function N.LinkTipAt(link, owner)
     ns.TipOwn(GameTooltip, owner or link)
 end
 function N.FollowCtrl(link, d)
-    link.states = { d.words(false), d.words(true) }   -- (measured by N.LayoutLinks: room for the longest)
+    link.states = d.states or { d.words(false), d.words(true) }   -- (measured by N.LayoutLinks: room for the longest)
     function link.Words(ctrl) link.text:SetText(d.words(ctrl and true or false)) end
     function link.Tip(owner)
         local ctrl = N.CtrlHeld()
@@ -8151,7 +8168,6 @@ function N.LayoutLinks(f, links)
     return rows > 0 and rows * high + (rows - 1) * N.LINK_LINE or 0
 end
 
-N.PICK_LABEL = N.CUSTOM_ADD   -- (the step card's link: its words follow Ctrl, N.CustomAddLabel)
 N.QUEST_LINK = "Open in Flow Quest Log"
 N.QUEST_GAME = "Open in WoW's quest log"   -- (26.52.22: the same link with Ctrl held)
 -- Pure: the quest link's words, and its tooltip's (both clicks; what Ctrl+click can do in a fight).
@@ -8246,18 +8262,17 @@ local function buildCard()
                 if ns.mapOverlay and f.goal then ns.mapOverlay:Focus(f.goal.key, 20) end
             end, nil, N.GoalMap(f.goal))
         end),
-        -- (0.35.390: "instead of saying Go here next, it should just say Add to
-        -- custom route": that's what it does, and it goes there next.)
-        -- (26.51.18) "Add to my custom route", or with Ctrl held "Set as my custom route (clears it first)".
-        first = uiLink(f, N.PICK_LABEL, function()
+        -- (26.53.214) The step's entry for your custom route, in the menu's words (N.ADD_WORDS).
+        first = uiLink(f, N.CustomAddLabel(false), function()
             -- (Across the sea: its zeppelin or boat is the next step, Crossings.lua. On your custom route already: off it.)
             N.CustomLink(f.goal).func()
             f:Hide()
         end),
     }
     -- Their words follow Ctrl while the card is open, and pointing at them names both clicks.
-    N.FollowCtrl(f.links.first, { words = function(ctrl) return f.goal and N.CustomLink(f.goal, ctrl).text or N.CustomAddLabel(ctrl) end,
-        tip = function(ctrl) return f.goal and N.CustomLink(f.goal, ctrl).tip or N.CustomAddTip() end })
+    N.FollowCtrl(f.links.first, { states = { N.ADD_WORDS.quest[1], N.ADD_WORDS.quest[2], N.ADD_WORDS.quest[3], ns.focus.OFF },
+        words = function(ctrl) return f.goal and N.CustomLink(f.goal, ctrl).text or N.CustomAddLabel(ctrl) end,
+        tip = function(ctrl) return f.goal and N.CustomLink(f.goal, ctrl).tip or N.CustomAddTip(nil, nil, ctrl) end })
     N.FollowCtrl(f.links.quest, { words = N.QuestLinkLabel, tip = function() return N.QuestLinkTip(InCombatLockdown()) end,
         arm = function(self)
             local O, g = ns.mapOpen, f.goal
@@ -8301,7 +8316,7 @@ function N:ShowStop(goal, anchor)
     -- Links under the text.
     local id = tonumber(goal.key:match("^(%d+):"))
     local inLog = id and questLogIndex(id)
-    card.links.first.Words(N.CtrlHeld())   -- (26.51.18: Ctrl held as it opens: "Set as my custom route")
+    card.links.first.Words(N.CtrlHeld())   -- (Ctrl held as it opens: "Only this quest")
     card.links.quest.Words(N.CtrlHeld())
     card.links.quest:SetShown(inLog and true or false)
     local shown = {}

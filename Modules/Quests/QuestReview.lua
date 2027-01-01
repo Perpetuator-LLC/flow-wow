@@ -1015,28 +1015,18 @@ function QR.AfterMap(link)
     if row and ns.questPlaces then C_Timer.After(0.2, function() pcall(ns.questPlaces.Show, row.id) end) end
 end
 
--- (26.53.125) A row's right-click menu. "I can't like right click on it and say take me there."
-QR.MARK = "Mark its places on the map"
+-- (26.53.125) A row's right-click menu: that of any quest (StepMenu.lua). "I can't like right click on it and say take me there."
 function QR.RowItems(row)
-    local N, OQ = ns.nav, ns.onlyQuest
-    local items = { { title = true, text = tostring(row.title) } }
-    if row.had then items[2] = ns.bankFetch.MenuItem(row.id) end   -- (26.53.137: its bank step, when you skipped that)
-    items[#items + 1] = OQ.Item(row.id, row.title, function(again)
-        -- (Again, a moment later: only while the panel still says it.)
-        if again and QR.saidOnly ~= row.id then return end
-        QR.ShowDetails(QR.DetailLines(row))
-        QR.saidOnly = OQ.Is(row.id) and row.id or nil
-    end)
-    items[#items + 1] = N.CustomAddItem({ why = row.title, says = "This quest, with what must be done first for it.",
-        add = function()
-            local title = ns.focus.AddQuest(row.id, row.title)
-            ns:Print(title and N.AddedWords(title) or tostring(row.title) .. " is on your custom route already.")
-            return title
+    local OQ = ns.onlyQuest
+    local items = ns.stepMenu.ForQuest(row.id, { title = tostring(row.title), inList = true, open = function() QR.RowClick(row) end,
+        after = function(again)
+            -- (Again, a moment later: only while the panel still says it.)
+            if again and QR.saidOnly ~= row.id then return end
+            QR.ShowDetails(QR.DetailLines(row))
+            QR.saidOnly = OQ.Is(row.id) and row.id or nil
         end })
-    items[#items + 1] = { text = QR.MARK, tip = "With the world map open. The Map link on its row opens the map on its zone.", func = function()
-        if not (WorldMapFrame and WorldMapFrame:IsShown()) then ns:Print("press M: Flow marks the quest's places on your map.") end
-        pcall(ns.questPlaces.Show, row.id)
-    end }
+    local bank = row.had and ns.bankFetch.MenuItem(row.id)   -- (26.53.137: its bank step, when you skipped that)
+    if bank then table.insert(items, 2, bank) end
     items[#items + 1] = { text = "Its quest line (Flow Quest Line)", func = function() ns.questLine:Show(row.id) end }
     if row.away then   -- (dropped for now: ForNow.lua)
         items = { items[1], { text = "|cff999999" .. tostring(row.why) .. "|r", disabled = true },

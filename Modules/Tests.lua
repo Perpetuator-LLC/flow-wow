@@ -308,6 +308,16 @@ function ns.tests.With(tbl, key, value, fn)
     if not ok then error(err, 0) end
 end
 local with = ns.tests.With
+-- (26.53.214) Runs fn where "only this" (Ctrl on anything that adds, Nav/OnlyQuest.lua) does all it does to a custom route, but for
+-- what would reach past the test: your waypoint, the party's route, the quests read and the route gathered again.
+function ns.tests.Only(fn)
+    local OQ = ns.onlyQuest
+    with(ns.db.nav, "only", nil, function() with(OQ, "testing", true, function()
+    with(OQ, "Changed", function() OQ.gen = OQ.gen + 1; ns.focus.UpdateBar(); ns.theme:UpdateRoute() end, function()
+    with(ns.waypoint, "Get", function() return nil end, function()
+    with(ns.party, "Following", function() return false end, fn) end) end) end) end)
+    OQ.gen = OQ.gen + 1
+end
 
 -- (26.51.44) Stands in the ledger (ns.db.ledger = ledger) and everything that follows it (the "ledgerEntry"
 -- registry: Flow's post log and price ladders) while fn runs, and puts them back. A test that stood in only
@@ -4805,41 +4815,36 @@ ns:Register("test", "click: only this step, and adding its quest line", function
     -- 0.35.786: "If the user clicks on the dot ... that becomes the only thing in
     -- the custom route ... right click and say add quest line."
     local F, N = ns.focus, ns.nav
-    t:ok(F.IsOnly({ { key = "a", only = true } }), "one step picked with the dot")
-    t:ok(not F.IsOnly({ { key = "a", only = true }, { quest = 5 } }), "more added: not only it any more")
-    t:ok(not F.IsOnly({ { quest = 5 } }), "a quest line: not")
     local n, gone = F.Gone(nil, false)
     t:ok(n == 1 and not gone, "missing once: not done yet")
     gone = select(2, F.Gone(n, false))
     t:ok(gone, "missing twice running: done")
     t:eq(F.Gone(1, true), 0, "back again: the count starts over")
-    t:ok(F.CanAddLine("1164:2", false), "a quest's step: its line can be added")
-    t:ok(not F.CanAddLine("1164:2", true), "not when it's in already")
-    t:ok(not F.CanAddLine("bank", false), "not for a step that isn't a quest's")
     if InCombatLockdown() then return end
     local saved, sorter, sel, selKey, savedLog = ns.db.nav.focus, ns.db.nav.sorter, N.selection, ns.db.nav.selectedKey, ns.db.nav.focusLog
     ns.db.nav.focus, ns.db.nav.focusLog = {}, {}
-    local ok, err = pcall(function()
-        t:eq(F.OnlyStep("987654340:2", "Get a head"), "Get a head", "the dot: only this step")
-        t:ok(F.OnlyThis("987654340:2") and F.OnlyOne(), "it's the whole custom route")
-        t:eq(N.selection and N.selection.first, "987654340:2", "and the first step")
-        local out = F.Filter({ { key = "987654340:2", points = { { map = 1 } } }, { key = "987654340:3", points = { { map = 1 } } },
-            { key = "bank", routeKind = "banker", points = { { map = 1 } } } }, true)
-        t:eq(#out, 1, "nothing else rides along, not even an errand")
-        -- Its quest line added: the step picked on its own is taken up into the line.
-        local item = F.AddLineItem({ key = "987654340:2", text = "Get a head" })
-        t:ok(item ~= nil, "the right-click menu offers to add its quest line")
-        t:ok(pcall(item.func), "its click runs")
-        t:eq(#ns.db.nav.focus, 1, "one line, not two")
-        t:eq(ns.db.nav.focus[1].quest, 987654340, "the quest's line")
-        t:ok(not F.OnlyOne(), "so it's not only that step any more")
+    local OQ = ns.onlyQuest
+    local ok, err = pcall(ns.tests.Only, function() with(ns, "Print", function() end, function() with(F, "HasLine", function() return true end, function()
+        local step = { key = "987654340:2", text = "Get a head", points = { { map = 1 } } }
+        local list = { step, { key = "987654340:3", points = { { map = 1 } } }, { key = "987654341:1", points = { { map = 1 } } }, { key = "bank", routeKind = "banker", points = { { map = 1 } } } }
+        OQ.StepItem(step).func()
+        t:ok(OQ.Is(987654340) and #F.Lines() == 1 and F.State() == "lines", "the dot: a custom route of only that quest")
+        t:eq(#OQ.Filter(list), 2, "its steps; nothing else rides along, not even an errand")
+        -- Its quest line added: the quest picked on its own is taken up into the line.
+        local item = F.AddLineItem(step)
+        t:ok(item ~= nil and item.text == "Add its quest line to my custom route", "the right-click menu offers to add its quest line: " .. tostring(item and item.text))
+        t:runs("its click", item.func)
+        t:eq(#F.Lines(), 1, "one line, not two")
+        t:ok(F.Lines()[1].quest == 987654340 and not F.Lines()[1].alone, "the quest's line")
+        t:ok(not OQ.Is(987654340) and OQ.On(), "so it's not only that quest any more, and your own route still waits")
         t:eq(F.AddLineItem({ key = "987654340:3" }), nil, "a step of a line that's in already: no entry")
-        -- The dot again on a step that's the only one: back to the usual route.
-        F.OnlyStep("987654340:2", "Get a head")
-        F.Filter({ { key = "bank" } }, true)
-        F.Filter({ { key = "bank" } }, true)
-        t:eq(#ns.db.nav.focus, 0, "its step gone twice running: done, and it leaves")
-    end)
+        t:eq(F.AddLineItem({ key = "bank" }), nil, "nor for a step that isn't a quest's")
+        -- The dot again on what's the only one: back to the usual route.
+        OQ.StepItem(step).func()
+        t:ok(OQ.Is(987654340), "the dot again: only the quest")
+        OQ.StepItem(step).func()
+        t:ok(not OQ.On() and #F.Lines() == 0, "and once more: back")
+    end) end) end)
     t:ok(ok, "ran" .. (ok and "" or (": " .. tostring(err))))
     ns.db.nav.focus, ns.db.nav.sorter, N.selection, ns.db.nav.selectedKey = saved, sorter, sel, selKey
     ns.db.nav.focusLog = savedLog
@@ -19518,10 +19523,10 @@ ns:Register("test", "click: a custom route's lines are added, cut and cleared fr
     t:eq(F.AddKey("test:focus-step", "A Test Step"), nil, "picking it again adds nothing")
     local out = F.Filter({ { key = "test:focus-step", points = { { map = 1 } } }, { key = "bank" }, { key = "987654340:1" } }, true)
     t:eq(#out, 1, "only the line's step is on the route")
-    local items = F.MenuItems({ key = "test:focus-step" })
-    t:eq(#items, 1, "its right-click menu offers to remove it")
-    t:eq(#F.MenuItems({ key = "bank" }), 0, "a step that isn't in a line has no such entry")
-    t:ok(pcall(items[1].func), "the menu entry's click runs")
+    local off = N.CustomStepItem({ key = "test:focus-step", text = "A Test Step" })
+    t:eq(off.text, F.OFF, "its right-click menu offers to take it off")
+    t:eq(#F.MenuItems({ key = "bank" }), 0, "a step that isn't in a line has nothing of it")
+    t:runs("the menu entry's click", off.func)
     t:eq(#ns.db.nav.focus, 0, "and the line is gone")
     F.AddKey("test:focus-step", "A Test Step")
     t:ok(pcall(F.UpdateBar), "the bar under the Flow Tracker draws")
@@ -19897,11 +19902,12 @@ end)
 ns:Register("test", "advice: a line's link says what the click does first, then explains", function(t)
     local Adv = ns.advisor
     local tip = Adv.LinkTip("goal", "the step on your route: Turn in: Curing the Sick", "Turn in: Curing the Sick", "add")
-    t:eq(tip[1], ns.nav.CUSTOM_ADD, "the heading is what the click does (26.51.18: Add to my custom route)")
+    t:eq(tip[1], ns.nav.CustomAddLabel(false), "the heading is what the click does")
     t:eq(tip[2], "Turn in: Curing the Sick", "then the step, on a line of its own")
-    t:ok(tip[3]:find("The step opens too", 1, true) and tip[3]:find("Click: it", 1, true) and tip[3]:find("Ctrl+click", 1, true), "then the explanation, both clicks")
-    t:eq(Adv.LinkTip("goal", "x", "Turn in: Curing the Sick", "add", true)[1], ns.nav.CUSTOM_SET, "Ctrl held: Set as my custom route")
-    t:eq(Adv.LinkTip("goal", "x", "Turn in: Curing the Sick", "on", true)[1], ns.nav.CUSTOM_SET, "one on it already, Ctrl held: it can still be set")
+    t:ok(tip[3]:find("The step opens too", 1, true) and tip[3]:find("Click: it", 1, true) and tip[3]:find(ns.nav.CTRL_ONLY, 1, true), "then the explanation, and what Ctrl makes of it")
+    t:eq(Adv.LinkTip("goal", "x", "Turn in: Curing the Sick", "add", true)[1], "Only this quest", "Ctrl held")
+    t:eq(Adv.LinkTip("goal", "x", "Turn in: Curing the Sick", "on", true)[1], "Only this quest", "one on it already, Ctrl held: it can still be the only one")
+    t:eq(Adv.LinkTip("goal", "x", "Learn Cooking", "add", true, "step")[1], "Only go here", "a trainer")
     tip = Adv.LinkTip("goal", "x", "Turn in: Curing the Sick", "on")
     t:eq(tip[1], "On your custom route", "a step that's on it already says so")
     tip = Adv.LinkTip("goal", "x", "Learn Expert First Aid", "open")
@@ -20587,7 +20593,7 @@ ns:Register("test", "click: a dungeon's menu is flat, says what each entry does,
         end
         t:eq(seps, 0, "no line across: nothing is folded away under More")
         t:ok(by["Straight to the entrance"] and by["Straight to the entrance"].tip, "Straight to the entrance: explained")
-        t:ok(by[D.TICK_TEXT] and by[D.TICK_TEXT].stay and (by[D.ADD_TEXT] or by[D.IN_TEXT]), "one tick and one custom route entry (26.53.7)")
+        t:ok(by[D.TICK_TEXT] and by[D.TICK_TEXT].stay and (by[ns.nav.CustomAddLabel(false, "dungeon")] or by[D.IN_TEXT]), "one tick and one custom route entry (26.53.7)")
         -- The list: each dungeon row has the arrow, and Clear when one is on.
         ns.db.nav.dungeonRun = { key = run.key, dungeon = run.dungeon, name = run.name }
         local okL, list = pcall(D.MenuItems, D)
@@ -20910,13 +20916,12 @@ ns:Register("test", "quests: each person a quest marks is a step, named for what
 end)
 
 -------------------------------------------------------------------------------
--- 0.35.390: the step card says "Add to custom route", and is as tall as its
+-- 0.35.390: the step card says what its click does (Do this first), and is as tall as its
 -- wrapped text.
 -------------------------------------------------------------------------------
 
-ns:Register("test", "click: a step's card is tall enough for a long last line, and its button says Add to my custom route", function(t)
+ns:Register("test", "click: a step's card is tall enough for a long last line, and its button says Do this first", function(t)
     local N = ns.nav
-    t:eq(N.PICK_LABEL, "Add to my custom route", "the button's words (26.51.18)")
     t:eq(N.TextWidth(340), 316, "the text is as wide as the card, less its margins")
     t:eq(N.TextWidth(0), 50, "never narrower than a word")
     if InCombatLockdown() then return end
@@ -20932,7 +20937,7 @@ ns:Register("test", "click: a step's card is tall enough for a long last line, a
         t:ok(textH > 30, "the long line wraps over several lines (" .. math.floor(textH) .. " high)")
         t:ok(card:GetHeight() >= card.hero:GetHeight() + textH + 40, "and the card's background reaches under all of it")
         local link = card.links and card.links.first
-        t:ok(link and link.text and link.text:GetText() == N.CustomAddLabel(N.CtrlHeld()), "the button reads Add to my custom route (Set as, with Ctrl held)")
+        t:ok(link and link.text and link.text:GetText() == N.CustomAddLabel(N.CtrlHeld(), "step"), "the button reads Do this first (Only go here, with Ctrl held)")
         t:eq(type(link and link:GetScript("OnClick")), "function", "and has its click")
         card:Hide()
     end
@@ -22077,7 +22082,7 @@ ns:Register("test", "dungeons: each quest says what it is for you and the next t
     t:ok(DQ.Next({ state = "nextrun", info = "after an earlier part" }, "later")[1]:find("done inside and handed in first", 1, true) ~= nil,
         "after an earlier part of the dungeon's chain: said plainly")
     t:ok(DQ.Next({ state = "nextrun", info = "from level 20" }, "later")[1]:find("from level 20", 1, true) ~= nil, "a level to reach: said")
-    t:ok(DQ.Next({ state = "toolong", info = "a long lead-in (5 quests)" }, "later")[2]:find("Ctrl + \"" .. D.ADD_TEXT .. "\"", 1, true) ~= nil, "a long chain: what takes it")
+    t:ok(DQ.Next({ state = "toolong", info = "a long lead-in (5 quests)" }, "later")[2]:find("Only this dungeon", 1, true) ~= nil, "a long chain: what takes it")
     t:ok(DQ.Next({ state = "inside" }, "inside")[1]:find("nothing to do before you go in", 1, true) ~= nil, "starts inside: nothing to do first")
     t:ok(DQ.Next({ state = "pickup", level = 18 }, "later", who, nil, 14)[1]:find("level 18", 1, true) ~= nil, "too high: its level and yours")
     -- Levels, order, tally.
@@ -25885,7 +25890,7 @@ ns:Register("test", "click: a dungeon with your questing is planned like any ste
         local okI, items = pcall(D.RunItems, run)
         local add
         for _, it in ipairs(okI and items or {}) do if it.custom then add = it end end
-        t:ok(add and (add.text == D.ADD_TEXT or add.text:find("In your custom route", 1, true) ~= nil), "a dungeon's menu has the add row")
+        t:ok(add and (add.text == ns.nav.CustomAddLabel(false, "dungeon") or add.text:find("In your custom route", 1, true) ~= nil), "a dungeon's menu has the add row")
     end
 end)
 

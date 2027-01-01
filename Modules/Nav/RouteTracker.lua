@@ -430,8 +430,8 @@ local function build()
     h:SetScript("OnEnter", function(self)
         ns.Tip(self, "ANCHOR_LEFT")
         GameTooltip:AddLine("Flow Tracker", 1, 1, 1)
-        local lead = not RT.groupShown and ns.routeMode.Lead() or nil
-        if lead then GameTooltip:AddLine("Your route: " .. ns.routeMode.LeadText(lead) .. ". The bar under the tracker changes or stops it.", 1, 1, 1, true) end
+        local lead = not RT.groupShown and RT.Leading() or nil
+        if lead then GameTooltip:AddLine("Your route: " .. lead .. ". The bar under the tracker changes or stops it.", 1, 1, 1, true) end
         GameTooltip:AddLine("Click: open or fold it. Right-click: its menu. Ctrl-drag: move it.", 0.8, 0.8, 0.8, true)
         RT.AddFightNote(GameTooltip, "It moves only out of a fight.")
         local locked = ns.nav and ns.nav.blockedGoals and #ns.nav.blockedGoals or 0
@@ -515,8 +515,7 @@ local function build()
             if left or button == "RightButton" then
                 local SM = ns.stepMenu   -- (26.53.42: one list for every step's menu)
                 local items = SM.Items(g, { owner = self, blocked = self.blocked ~= nil, left = left })
-                -- (0.35.786) Its quest line to your custom route, and Flow Quest Line.
-                SM.AddLine(items, g)
+                -- (0.35.786) Flow Quest Line.
                 local badge = ns.questLine and ns.questLine.Badge(g)
                 if badge then
                     items[#items + 1] = { text = badge.kind == "dungeon" and "Its dungeon's quests" or ("Its quest line (" .. badge.text .. ")"),
@@ -809,10 +808,16 @@ function RT.AddFightNote(tip, extra)
 end
 
 RT.LOCK = "Interface\\Buttons\\LockButton-Locked-Up"
--- lead (26.53.204): what leads the route (RouteMode.lua RM.Lead), nil for none of them. Its name stands where "Flow Tracker" does, in its
+-- leading (26.53.204): what leads the route, in words (RT.Leading), nil for none of them. Its name stands where "Flow Tracker" does, in its
 -- own colour: the bar that says it hangs under the last row, easily missed, and goes unseen when the tracker is folded.
-function RT.Title(count, busy, nBlocked, lead)
-    return string.format("%s  |cff888888%s|r", lead and ns.routeMode.LeadText(lead) or "Flow Tracker", busy and "updating route..." or tostring(count or "")),
+-- (26.53.214) A custom route of what you picked has its name there too, in its orange: RT.Leading.
+function RT.Leading()
+    if ns.focus.State() == "lines" and not ns.focus.idle then return ns.theme:ModeText("custom", ns.focus.StateText()) end
+    local lead = ns.routeMode.Lead()
+    return lead and ns.routeMode.LeadText(lead) or nil
+end
+function RT.Title(count, busy, nBlocked, leading)
+    return string.format("%s  |cff888888%s|r", leading or "Flow Tracker", busy and "updating route..." or tostring(count or "")),
         (nBlocked or 0) > 0 and string.format("|T%s:12:12|t|cffff7070%d|r", RT.LOCK, nBlocked) or ""
 end
 function RT:Refresh()
@@ -850,7 +855,7 @@ function RT:Refresh()
     -- (0.35.1016) On a flight the route is planned from where you land (AloftPlan.lua): said so.
     local aloftWords = not group and ns.aloftPlan and ns.aloftPlan.Heading() or nil
     if aloftWords then count = aloftWords .. ": " .. count end
-    local title, lockedText = RT.Title(count, busy, nBlocked, not group and ns.routeMode.Lead() or nil)
+    local title, lockedText = RT.Title(count, busy, nBlocked, not group and RT.Leading() or nil)
     h.text:SetText(title)
     h.locked:SetText(lockedText)
     if busy ~= h.spinning then
@@ -1136,7 +1141,7 @@ end
 -------------------------------------------------------------------------------
 -- Bars that hang under the Flow Tracker (0.35.901)
 --
--- The custom route bar ("Custom route: ... x clear", Focus.lua) and the quicker-way
+-- The custom route bar ("Custom route: ... x back", Focus.lua) and the quicker-way
 -- bar (BetterRoute.lua) each anchored themselves to the tracker's bottom, so with
 -- both up the second was drawn over the first. Every bar that hangs under the
 -- tracker registers here with its order (lower: nearer the tracker), and they are

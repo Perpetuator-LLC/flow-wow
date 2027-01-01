@@ -223,14 +223,15 @@ function W.Facts(goal, inner)
     local key = tostring(goal.key)
     local qid = F.QuestOf(key)
     local mode = RM.On()
-    local f = { owner = mode and tostring(mode.word) or nil, because = goal.because }
+    local f = { owner = mode and not mode.custom and tostring(mode.word) or nil, because = goal.because }
     f.picked = ns.picks.Is(key)
     f.asked = qid ~= nil and ns.flowPlan.Wants(qid) or nil
-    if mode then
+    if mode and not mode.custom then
         f.plan, f.planHow, f.yourRuns = RM.Ask("why", goal), RM.Ask("whyHow"), RM.Ask("yourRuns")
     elseif F.Active() and not F.idle then
         local at = F.LineOf(key)
-        if at then f.custom = select(3, F.Sets())[at] end
+        if at then f.custom = select(3, F.Sets())[at]
+        elseif mode then f.plan = RM.Ask("why", goal) end   -- (what a step of it waits for, the way there)
     end
     f.runs = D.WhyRuns(goal)
     f.sea = goal.seaFor

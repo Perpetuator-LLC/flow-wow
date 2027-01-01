@@ -177,11 +177,12 @@ function X:SetMode(m)
     if m == "custom" or m == "selected" then
         -- Custom route starts by picking a step; the radio alone can't.
         if not self:IsCustom() then
-            ns:Print("Custom route: click a step's ^ in the Flow Router, or right-click it: Add to my custom route. It goes first and the rest of your route stays after it. With Ctrl held the route is cleared first, and it's all of it.")
+            ns:Print("Custom route: right-click a quest or a step. \"Do this first\" puts it at the top and the rest of your route stays after it (a click on its ^ in the Flow Router does too). \"Only this quest\" makes it your whole route, until it's done.")
         end
         return
     end
     if not known(m) then ns:Print("no route objective called '" .. tostring(m) .. "'") return end
+    if ns.onlyQuest.On() then ns.onlyQuest.Stop("other") end   -- (an order is another whole route: yours from before it goes by it)
     -- (26.52.101) In a route mode what you put first is undone and the mode plans by this order; your custom route,
     -- which waits, stays.
     local waits = ns.db.nav.sorter == "custom" and ns.routeMode.On() ~= nil and ns.picks.Any()

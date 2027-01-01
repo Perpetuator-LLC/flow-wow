@@ -314,7 +314,7 @@ ns:Register("test", "professions mode: choosing what it does already says it's o
             t:ok(pcall(it.func) and not PF.On() and has(said, "Professions mode is off"), "the click stops it, and says so")
         end)
         t:ok(PF.Same({ all = true }, true, {}) and not PF.Same({ all = true, picks = {} }, false, { Fishing = true }), "all is all")
-        t:ok(PF.StartWords(false, false, "x", false):find("waits while", 1, true), "behind \"Only this quest\": it says it waits")
+        t:ok(PF.StartWords(false, false, "x", false):find("waits for your custom route", 1, true), "behind a custom route: it says it waits")
     end)
 end)
 
@@ -322,10 +322,10 @@ ns:Register("test", "professions mode: the Flow Tracker's title bar says it's on
     local RT = ns.routeTracker
     mode(function(PF)
         PF.Start({ "Fishing" })
-        local title = RT.Title("9 steps", false, 0, ns.routeMode.Lead())
+        local title = RT.Title("9 steps", false, 0, RT.Leading())
         t:ok(title:find("Professions mode: Fishing", 1, true) and title:find("9 steps", 1, true) and title:find(ns.theme.profPointer.hex, 1, true), "in its colour, with the steps: " .. title)
         PF.Stop()
-        t:ok(RT.Title("9 steps", false, 0, ns.routeMode.Lead()):find("Professions mode", 1, true) == nil, "off: not there")
+        t:ok(RT.Title("9 steps", false, 0, RT.Leading()):find("Professions mode", 1, true) == nil, "off: not there")
     end)
 end)
 

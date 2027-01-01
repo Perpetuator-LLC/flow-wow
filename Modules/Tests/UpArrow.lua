@@ -28,7 +28,7 @@ local function choices(order, lines, held, fn)
     local ok, err = pcall(with, N, "CtrlHeld", function() if type(held) == "table" then return held.ctrl == true end return held == true end, function()
         with(N, "RequestCollect", function() end, function()
         with(ns, "Print", function(_, s) said[#said + 1] = tostring(s) end, function()
-        with(ns, "Log", function() end, fn) end) end) end)
+        with(ns, "Log", function() end, function() ns.tests.Only(fn) end) end) end) end)
     N._Goals(was.goals)
     N.selection, nav.selectedKey, nav.sorter, nav.baseSorter, nav.focus = was.sel, was.key, was.sorter, was.base, was.focus
     nav.focusLog, N.planDirty, F.idle, F.stuck, F.empty = was.log, was.dirty, was.idle, was.stuck, was.empty
@@ -115,8 +115,9 @@ ns:Register("test", "up arrow: one after another: the last clicked first, the ea
         clickUp(t, OTHER)
         t:eq(route(), "c b a d", "one of them clicked again: to the top, once")
         t:eq(#PK.List(), 3, "still three")
-        local items = F.MenuItems(GIZELTON)
-        t:ok(items[1] and items[1].text:find("off the top", 1, true) ~= nil and pcall(items[1].func), "its menu takes it off the top")
+        local off = N.CustomStepItem(GIZELTON)
+        t:eq(off.text, F.OFF, "its menu takes it off")
+        t:runs("its click", off.func)
         t:eq(route(), "c a d b", "the others keep their order, and it's planned with the rest")
         t:eq(F.State(), "first", "still changed by you")
         -- Kept over a reload.
@@ -228,7 +229,7 @@ ns:Register("test", "up arrow: the step that led before is kept as if you'd neve
     end)
 end)
 
-ns:Register("test", "up arrow: Ctrl+click clears the route down to the step (a custom route of it)", function(t)
+ns:Register("test", "up arrow: Ctrl+click makes a custom route of only that step", function(t)
     local N, F = ns.nav, ns.focus
     for _, order in ipairs({ "xp", "distance", "custom" }) do
         choices(order, order == "custom" and { { key = "test:up-a", title = "Natakas" } } or nil, true, function()
@@ -236,7 +237,6 @@ ns:Register("test", "up arrow: Ctrl+click clears the route down to the step (a c
             clickUp(t, GIZELTON)
             t:eq(ns.db.nav.sorter, "custom", order .. ", Ctrl+click: a Custom route")
             t:ok(F.State() == "lines" and F.LineKeys()["test:up-b"] == true and #ns.db.nav.focus == 1, "whose one line is the step")
-            t:eq(N.selection and N.selection.first, "test:up-b", "and it's first")
             t:eq(F.StateText(), "Custom route: only Cork Gizelton", "the bar's words")
         end)
     end
@@ -247,7 +247,9 @@ ns:Register("test", "up arrow: Ctrl+click clears the route down to the step (a c
         clickUp(t, NATAKAS)
         held.ctrl = true
         clickUp(t, GIZELTON)
-        t:ok(F.State() == "lines" and #ns.picks.List() == 1 and ns.picks.Has({ key = "test:up-b" }) == 1, "what you had put first is cleared with the rest")
+        t:ok(F.State() == "lines" and F.LineKeys()["test:up-b"] and #ns.picks.List() == 0, "what you had put first waits with the rest")
+        F.ClearClick()
+        t:ok(F.State() == "first" and ns.picks.Has({ key = "test:up-a" }) == 1, "and goes first again after x back")
     end)
 end)
 
@@ -327,10 +329,11 @@ ns:Register("test", "up arrow: its tooltip and its picture follow Ctrl; a pick i
     choices("xp", nil, held, function()
         t:eq(N.OrderWords(), "your route (Most XP)", "the route in words: Most XP")
         local lines = M.UpTipLines(N.OrderWords(), false, false)
-        t:eq(lines[1], N.CUSTOM_ADD, "Ctrl up: the words of every Add to my custom route")
+        t:eq(lines[1], "Do this first", "Ctrl up: the words of every such entry")
         t:ok(lines[2]:find("Click: it goes to the top", 1, true) and lines[2]:find("back on your route (Most XP)", 1, true), "a click: " .. lines[2])
-        t:ok(lines[3]:find("Ctrl+click: your route is cleared first", 1, true) ~= nil, "Ctrl+click: " .. lines[3])
-        t:eq(M.UpTipLines("x", true)[1], N.CUSTOM_SET, "Ctrl held: Set as my custom route (clears it first)")
+        t:eq(lines[3], N.CTRL_ONLY, "and what Ctrl makes of it")
+        t:eq(M.UpTipLines("x", true)[1], "Only this quest", "Ctrl held")
+        t:eq(M.UpTipLines("x", true, nil, nil, "step")[1], "Only go here", "a step that isn't a quest's")
         t:eq(M.UpTipLines("x", false, true)[2], N.CLICK_JOINS, "on a custom route of picked lines: it joins them")
         local go = M.MakeHandle(UIParent, 16)
         go:SetPoint("CENTER", UIParent, "CENTER", 0, -3000)   -- (off the screen)
@@ -368,7 +371,7 @@ ns:Register("test", "up arrow: its tooltip and its picture follow Ctrl; a pick i
         if M.Preview then pcall(M.Preview, M, nil) end
         if ns.hoverList and ns.hoverList.Flush then pcall(ns.hoverList.Flush) end
         local all = table.concat(text, " | ")
-        t:ok(ok and all:find("Ctrl+click", 1, true) ~= nil and all:find(N.CUSTOM_ADD, 1, true) ~= nil, "the ^'s tooltip: " .. all)
+        t:ok(ok and all:find(N.CTRL_ONLY, 1, true) ~= nil and all:find(N.CustomAddLabel(false, "step"), 1, true) ~= nil, "the ^'s tooltip: " .. all)
     end
     -- RouteWatch: the first step turning to the step you put first is your pick, kept.
     local saved = { ns.db.nav.promises, RW.promisesNow, RW.trip0, P.steady, P.keepWhy }

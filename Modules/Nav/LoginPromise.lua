@@ -94,8 +94,8 @@ function LP.Choice()
     local custom = ""
     if F and F.Active and F.Active() and ns.db and ns.db.nav then
         local ls = {}
-        for _, l in ipairs(ns.db.nav.focus or {}) do
-            ls[#ls + 1] = tostring(l.dungeon or l.quest or l.key) .. (l.stop and ("<" .. tostring(l.stop)) or "")
+        for _, l in ipairs(ns.focus.Lines()) do
+            ls[#ls + 1] = tostring(l.dungeon or l.quest or l.key) .. (l.stop and ("<" .. tostring(l.stop)) or l.alone and " alone" or "")
         end
         table.sort(ls)
         custom = table.concat(ls, ",")

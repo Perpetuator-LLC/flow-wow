@@ -24,6 +24,7 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Only this quest is a custom route, and one menu for every quest** (26.53.214, not checked in game yet): right-click a quest or a step anywhere: Only this quest, Do this first, or Add to my custom route when you have one. "Only" turns everything custom route orange, and x back, under the Flow Tracker, brings back the route you had, an earlier custom route too.
 - **Lock your frames together** (26.53.211, not checked in game yet): in Flow Edit Mode put a unit frame, Flow Buffs or Flow Cooldowns against another and it locks there. Move one and all that hangs from it goes along, with room kept for every buff and debuff. The party, the bosses and the pets are locked from the start.
 - **Right-click what you see to change it** (26.53.210, not checked in game yet): each option is on the thing it changes: the arrow, the Flow Tracker, the world map, Flow Top Bar, or a window's title bar or cog. Flow's page in the game's Options keeps what's global, and its search box finds the rest and opens it.
 - **The clock in the corner, the zone beside it** (26.53.208, not checked in game yet): on Flow Top Bar, whatever order you ticked its items in. Click the zone for the world map, again to close it.
@@ -36,7 +37,7 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 - **Your reputation says what it's good for** (26.53.199, not checked in game yet): point at the reputation strip on Flow Top Bar for how far the next standing is, the quests that raise it, and what its vendors sell that you could use. Hold Ctrl for the lists.
 - **Which zone has better rewards for you** (26.53.197, not checked in game yet): each zone in the Flow Router's Zones list says how many upgrades its quests give, for the specs you keep a set for. Point at it for the best two, with Ctrl for all of them.
 - **A profession at its cap says how to go on** (26.53.196, not checked in game yet): its window and "On your way" in the Flow Router name what to train, who teaches it and where, and "Take me there" puts that first on your route.
-- **The Flow Router says what leads your route** (26.53.195, not checked in game yet): in professions mode, Focus or "Only this quest" none of the three orders is lit, the mode's name stands under them, and a click on an order ends the mode and goes there.
+- **The Flow Router says what leads your route** (26.53.195, not checked in game yet): in professions mode or Focus none of the three orders is lit, the mode's name stands under them, and a click on an order ends the mode and goes there.
 - **The quest that teaches your profession is accepted too** (26.53.191, not checked in game yet): with "Accept Flow's route" ticked, every quest the route sends you to take is taken, and professions mode follows it to its hand-in.
 - **Food that gives XP is kept while you level** (26.53.190, not checked in game yet): Flow reads it in the food's own tooltip and never sells it. A stack stays with you, the rest goes to the bank, and it's offered before a fight when Well Fed has run out.
 - **A profession's materials are bought where your route goes** (26.53.198, not checked in game yet): at an auction house or vendor it passes, never by a trip across the world. Passing none, the step waits and says so.
@@ -116,7 +117,7 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 - **Who sent me this?** (26.53.94, not checked in game yet): an item's tooltip says who sent it, that it came back from the auction house unsold, whom you looted, or the quest, vendor or trade it's from, and how long ago.
   By itself for what a person sent, what the auction house gave back and gear that binds when equipped; hold Ctrl for the rest.
 - **What to do at a step, and your custom route in one click** (26.53.91, not checked in game yet): at a step the arrow says "Talk to Nerrist" or "Open the mailbox" where it said "You're here". Your profession step's tab in the Flow Router
-  has "Add to my custom route"; hold Ctrl to clear your route and set it. What the step waits for (the bank, the spices) comes with it, first.
+  has "Do this first"; with Ctrl it's your whole route. What the step waits for (the bank, the spices) comes with it, first.
 - **Buy 32 of something in one click** (26.53.92, not checked in game yet): at a vendor who sells what a step wants, a button in the vendor's window names the number and the price, and buys 20, then 12.
   Shift-click an item there for any other number. It says before the click when your bags, your money or the vendor's stock allow only part.
 - **Which enemy can I hit?** (26.53.87, not checked in game yet): a thin bar under each enemy's health bar shows how much threat the tank has on it, in blue, to one scale: the longest is
@@ -250,9 +251,9 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
   switches to the near one and tags it.
 - **Flow Look borrows its key** (26.52.103, not checked in game yet): give it any key, also one your action bar has. While Flow Look looks for a mob
   the key targets it; when it doesn't, or in a dungeon with what you set outside, the key does what your action bar says.
-- **The ^ and "Add to my custom route" are one action** (26.52.101, not checked in game yet): a click puts the step at the top, everything else
+- **The ^ and "Do this first" are one action** (26.52.101, not checked in game yet): a click puts the step at the top, everything else
   stays after it, and the route says Custom route until it's done; then it's Most XP again by itself. Hold Ctrl (the ^ gets a line under it) and
-  the step and its quest line are all of it.
+  the step's quest is all of it.
 - **Point at an area on the minimap** (26.52.96, not checked in game yet) and it says what to look for there: the quest, the count, who drops it, and
   which step it is. Areas over each other are each named, in their own colours, which the world map, the Flow Tracker and the Flow Router share.
 - **Quests spread over a whole zone are done on the way** (26.52.95, not checked in game yet): the arrow goes by the steps that have one place, and the
@@ -367,10 +368,10 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
   cure, buff you give others and resurrection ("F Thorns"), cast by name so it always casts your best rank, and keeps
   them right by itself out of a fight. Put each on its click in Key Bindings > Click Casting once; Flow tells you
   of each new one, and Flow Click Casting (a tab on your spellbook, 26.53.144) opens the game's window with them beside it. Flow Click Casting's cog: "Keep click-cast macros up to date".
-- **"Add to my custom route" everywhere, and Ctrl to start over** (26.51.19, not checked in game yet): every place
+- **"Add to my custom route" everywhere, and Ctrl for only this** (26.51.19, not checked in game yet): every place
   that adds to your custom route (a step's right-click menu, the step card, Flow Improvements, a dungeon's menu, Flow
-  Quest Line) says "Add to my custom route". Hold Ctrl and it reads "Set as my custom
-  route (clears it first)": your custom route is cleared, then that's all of it. The same with Ctrl+click on a Flow
+  Quest Line) says the same, "Do this first" or "Add to my custom route". Hold Ctrl and it reads "Only this quest"
+  (26.53.214): that's all of your route, and what you had waits behind it. The same with Ctrl+click on a Flow
   Router ^. And a step can be skipped for 2 levels ("Skip this step", then "For 2 levels"): it's back on the route by
   itself at that level.
 - **Flow Look targets the rare by its whole name, and sets up its own macro and key** (26.51.11, not checked in game
@@ -692,7 +693,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   are in your log, how many you could get now) and has a box that puts it on your route (26.53.7), and says how far below or above you it is (26.53.10). A click on a quest opens its quest line. Two filters over
   the list, My dungeons and My level, show only those; with neither it's every dungeon. The one
   you pick says this run's count on its own line and has the same tick, "Add this dungeon to my custom route"
-  (hold Ctrl: set it as your custom route), and a waypoint to its entrance
+  (hold Ctrl: only this dungeon), and a waypoint to its entrance
   (`/flow dungeonwindow`, or the Dungeons section of the arrow's menu). From YourBIMpossible's pull request 48.
   It also shows this visit and your runs (0.35.972): the bosses you've beaten this visit, your last run there
   and how long your runs take; nothing for a dungeon you've never run. A Flow Dungeon Map tab stands on the
@@ -855,8 +856,8 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   lot. **Hearthstone suggestions** in the Flow menu, Route; `/flow hearth on|off`.
 - **The route's colour tells you its state** (arrow, route and waypoints): **Shortest path**
   (rare blue, the default) and **Most XP first** (epic purple) are optimised; **Custom route**
-  (legendary orange) means you changed it: click a step's ^ in the Flow Router, or right-click it, "Add to my custom route",
-  and it goes first with everything else after it; with Ctrl held, "Set as my custom route", it and its quest line are all of it.
+  (legendary orange) means you changed it: click a step's ^ in the Flow Router, or right-click it, "Do this first",
+  and it goes first with everything else after it; "Only this quest" (or Ctrl on the ^) makes that quest all of it.
   Once what you put first is done the route is Most XP or Shortest again; choosing either undoes the change at once. The top row's (o) is where you're heading (a white ring on the map). Tooltips show
   each step's XP.
 - **Trade ledger**: Flow keeps what Flow Trader buys and what Flow Auctions posts, and reads the
@@ -1042,7 +1043,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
 - **Hard and elite quests wait while you're solo**: a quest 3 or more levels above you, or an elite
   one, is held off the route (listed, locked) until you can do it or you're in a group.
 - **Steps among elites** (26.52.127, not checked in game yet): a step to pick something up, use something or talk to somebody where at least half
-  the hostile mobs within 60 yards are elite waits the same way, with their names and levels. Right-click it, "Add to my custom route", to go anyway: then
+  the hostile mobs within 60 yards are elite waits the same way, with their names and levels. Right-click it, "Do this first", to go anyway: then
   "Elites ahead" comes once on the way. A step you died at to an elite says so and waits until your next level.
 - **Quest levels beside steps** follow the game's own map filter (Show quest levels, Quest difficulty
   color): red and orange above you, yellow full XP, green easy, olive when the XP drops, grey for none.
@@ -1107,15 +1108,14 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   hearthstone; the bank; flight paths to learn; crossings. Professions start off. These ticks are the
   custom route's own, so your usual route's come back when you clear it.
 - **A dungeon's menu**: under Dungeons in the Flow menu each dungeon opens one menu: its name (point at it
-  for its quests and who gives them), On your route, Only this run, Add to my custom route, Straight to the
+  for its quests and who gives them), On my route, Do this dungeon first (Ctrl: Only this dungeon), Straight to the
   entrance, and its quest choices, each with a line saying what it does.
 - **The game's selected quest in the Flow Router**: a gold square round the ^ of the quest you
   selected on the game's own map; click the ^ to make it Flow's next step.
-- **Custom route by quest line**: Ctrl+click a step's ^, "Add to my custom route" or a line's link in Flow Improvements
-  picks that step's whole quest line (to the spell, for a class quest), and your route shows only
-  the lines you picked, planned together; a plain click then adds another. Right-click a step to remove it or its line; the bar
-  under the Flow Tracker says what you're on and clears it with a click (`/flow focus`), and a line under
-  the arrow ("Custom route: ...  (click: change)") takes out one line or clears it all.
+- **A custom route of what you pick**: "Only this quest" in the right-click menu of a quest or a step (Ctrl on its quest line's entry, on a dungeon's or on a step's ^
+  does the same) and your route shows only that; "Add to my custom route" then adds quests, quest lines (to the spell, for a class quest), dungeons and steps, planned
+  together. Right-click a step to take it or what follows it off; the bar under the Flow Tracker says what you're on and "x back" brings back the route you had
+  (`/flow focus`), and a line under the arrow ("Custom route: ...  (click: change)") takes out one of them or goes back.
 - **Tidy up** (0.35.950): `/flow tidy` (the ones to drop alone: Flow Quest Log's **Worth dropping** tick): the quests ready to hand in
   (who takes each, where, and what to take out of your bank first, unless you skipped that step), the ones Flow can't place (with what
   your quest log says), the ones you could drop (why, and what dropping frees: the log slot, and the bag
@@ -1194,8 +1194,8 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   says why, plans only the side you're furthest along (and says why on its steps), and Flow Quest Log and
   Flow Improvements say to drop the other, or that it can't be finished once one side is handed in. Worked
   out from the quest data and what the game says when you kill, not from a list.
-- **Only this step**: click the dot (o) on the Flow Router's top row and your custom route is that
-  one step, nothing else on the route or the map. Add more with a right-click on a step: "Add to my custom route", or "Add
+- **Only what you're heading to**: click the dot (o) on the Flow Router's top row and your custom route is only that step's quest
+  (a trainer, a vendor: only that step). Click it again to go back. Add more with a right-click on a step: "Add to my custom route", or "Add
   its quest line to my custom route", which adds what's left of its line without making it next.
 - **Only this quest** (26.53.125, not checked in game yet): makes one quest your whole route, with the quests that must be done before it and what they need, and nothing else. It says at once
   where to go first. It's in the right-click menu of a Flow Quest Log row and of any quest step (Flow Router, Flow Tracker, arrow, map), a button on Flow Quest Line, a line under
@@ -1216,7 +1216,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
 - **A dungeon's quests, one by one**: a dungeon's menu (Flow menu, Dungeons) lists every quest Flow
   knows for it with an icon (done, in your log, to pick up, after other quests, starts inside, not
   yet, not for you); point at one for what it asks and the next thing to do to get it, click one
-  to go to its giver. A tick puts it on your route with your questing (its steps are planned with everything else, in the order's own way); "Add this dungeon to my custom route" adds it to your custom route, and with Ctrl held makes it all of it, longer quest chains included.
+  to go to its giver. A tick puts it on your route with your questing (its steps are planned with everything else, in the order's own way); "Do this dungeon first" puts it at the top ("Add this dungeon to my custom route" when you have one), and with Ctrl held it's "Only this dungeon", longer quest chains included.
 - **Quests done in the same place are picked up first**: when a quest you could pick up is done
   where a step of your route is (the same mobs, the same field) and its giver is close, Flow has
   you take it before that step, so one visit does both (`/flow overlap`).
@@ -1513,7 +1513,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   the quest has enough.
 - **Craftsman's Writs are left to you** ("Special Deliveries", 26.53.139, not checked in game yet): each is handed in to a customer of its own,
   often zones away, and pays reputation and Favor, so neither they nor the quest that counts them are on your route by themselves, unless one can be
-  done now and its customer stands beside a step of yours. The locked step says what each costs and where it goes. "Add to my custom route" or
+  done now and its customer stands beside a step of yours. The locked step says what each costs and where it goes. "Do this first" or
   "Only this quest" plans it: the cheapest writs to buy with what they ask for, each customer, then the hand-in. A writ's tooltip says its customer,
   what it asks for and what it sells for; reading one leaves its quest for you to take, and one you don't want is for sale when that pays.
 - **Room in your bags before you need it**: the Flow key opens clams, crates and boxes early, while a slot

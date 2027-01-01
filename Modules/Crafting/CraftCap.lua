@@ -275,7 +275,7 @@ function CC.Leads(w)
     if w.questId then return top.quest == w.questId end
     return w.goal ~= nil and top.key == w.goal.key
 end
--- Its step goes to the top of your route, the way every "Add to my custom route" does (Ctrl: it's all of it); a quest for it that's
+-- Its step goes to the top of your route, the way every "Do this first" does (Ctrl: only this); a quest for it that's
 -- in your log goes there with its own steps. Professions mode goes on behind it. early: as in CC.Way. -> did it
 function CC.Take(prof, early)
     local w = CC.Way(prof, early)
@@ -283,7 +283,8 @@ function CC.Take(prof, early)
     if w.no then ns:Print(string.format("%s. %s", w.words, w.no)) return false end
     local N = ns.nav
     if w.questId then
-        N.CustomAdd(N.CtrlHeld(), function()
+        N.CustomAdd(N.CtrlHeld(), function(only)
+            if only then return ns.focus.AddQuest(w.questId, w.quest) end
             ns.focus.AddQuest(w.questId, w.quest)
             -- (On a custom route of lines it joined them at the end: first, as the click says.)
             if not N.addFirst then ns.picks.Lead({ quest = w.questId, alone = true, title = w.quest }) end
@@ -293,7 +294,7 @@ function CC.Take(prof, early)
         local step = w.goal
         for _, g in ipairs(N:Goals() or {}) do if g.key == step.key then step = g break end end
         if ns.db.nav.hidden and ns.db.nav.hidden[step.key] then N:Unhide(step.key) end   -- (skipped before: you want it now)
-        N.CustomAdd(N.CtrlHeld(), function() return N.CustomStep(step) end, step.text or step.title)
+        N.CustomAdd(N.CtrlHeld(), N.StepAdder(step), step.text or step.title)
     end
     CC.ready = nil
     return true
@@ -303,7 +304,7 @@ function CC.WayTip(w)
     local out = { "Next: " .. w.words .. "." }
     if w.no then out[2] = w.no
     elseif CC.Leads(w) then out[2] = "It's first on your route."
-    else out[2] = ns.nav.CustomAddTip() end
+    else out[2] = ns.nav.CustomAddTip(nil, nil, ns.nav.CtrlHeld()) end
     return out
 end
 -- Was this profession's training asked for by a click? Then it's a step whatever your plan, ticks and professions mode say
@@ -311,7 +312,7 @@ end
 function CC.Asked(prof)
     local key = "train:" .. prof
     if ns.picks.Has({ key = key }) then return true end
-    for _, line in ipairs(ns.focus.Custom() and ns.db.nav.focus or {}) do if line.key == key then return true end end
+    for _, line in ipairs(ns.focus.Custom() and ns.focus.Lines() or {}) do if line.key == key then return true end end
     return false
 end
 -- Pure but for asked: the professions whose training is a step: your plan's, and those asked for. plan isn't changed.

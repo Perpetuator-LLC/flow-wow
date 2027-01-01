@@ -114,7 +114,7 @@ for key, value in ns:Each(kind) do ... end   -- all of a kind, in load order
 | `dungeonMoment` | any (`left`, `tracker`) | `{ order, at = fn(whys, name), count = fn(name) }` | (26.53.81) What says something of the dungeon you're in: `at` at one of its few moments (`whys`: `came`, `wing`, `boss`, `quest`, `drops`, `out`; `name` nil once you're out), `count` when only a number of a quest's line went up. Never in a fight. It draws from `ns.dungeonMoments.Facts(name)`, and has no ticker, timer or event of its own (`Modules/Nav/DungeonMoments.lua`; "When a dungeon is worked out") |
 | `insidePause` | any (`route`, `promise`, `bags`, ...) | `{ came = fn(now), went = fn(now, secs) }` | (26.53.32) What has to happen when the player goes into a dungeon or a raid and comes out (`Modules/InsidePause.lua`): in there `ns.Paused()` says why the outside's work waits (nil: it doesn't). `secs`: how long they were in; `went` also runs at a reload or logout in there |
 | `firstUp` | any (`button 2`, `threat bars`, ...) | `{ order, keep = fn() -> plain values, run = fn(kept, fight, last) -> true when done, free, paint, live, words }` | (26.53.54) What works from the first frame after a load, in a fight too: put back from what was kept (`Modules/FirstUp.lua`; "What starts when") |
-| `routeMode` | any (`only`, `focus`) | `{ order, on, zones, runs, filter, title, menu, ... }`: see `Modules/Nav/RouteMode.lua` | (26.52.51) What decides what's on the route for a while, laid over your own choices: its zones, runs and cut, and `why` a step is on it (26.52.63). It gets a line under the Flow Tracker and the arrow |
+| `routeMode` | any (`only`, `focus`) | `{ order, on, zones, runs, filter, title, menu, custom, ... }`: see `Modules/Nav/RouteMode.lua` | (26.52.51) What decides what's on the route for a while, laid over your own choices: its zones, runs and cut, and `why` a step is on it (26.52.63). It gets a line under the Flow Tracker and the arrow |
 | `goldGoal` | any (`riding`) | `{ order, check = fn() -> { what, need, level, from } or nil }` | (26.53.53) Something you save gold for: the target of the plan in Flow Auctions' Gold view (`Modules/Items/GoldPlan.lua`; riding: `Modules/Nav/Mounts.lua`). `need` in copper, `from` whose price it is, a sentence. The lowest `order` that has one is shown. |
 | `menuWindow` | any (`settings`, `buffs`, `infobar`, ...) | `{ label, tip, order, title, noCombat, open = fn, arm = fn(row) }` (a window) or `{ kind = "bar", get = fn, set = fn }` (a tick) or `{ items = fn }` (rows of its own, the meters) | (0.35.987) One row of the Flow menu's Windows section (`Modules/MenuWindows.lua`, `MW.Items()`): windows by `order`, a line, then bars by `order`. A bar's `get`/`set` are the same ones Flow Settings and its own right-click use (one saved state; on shows it at once). `noCombat`: greyed in a fight. `title`: its title bar's words; a view with a title bar must be registered or named in `MW.SKIP` (self-test "menu windows: every view with a title bar ..."). |
 | `barStyle` | any (`flat`, `shaded`) | `{ label, texture, tip }` | (26.53.93) A look every bar of Flow's can have, picked once (`Modules/UI/Bar.lua`, `ns.bars`; "UI helpers" below) |
@@ -542,10 +542,11 @@ The name on the route (Shortest, Most XP, Custom route) tells the player who dec
 - **No click reorders one while it keeps that name.** Ticking zones and kinds or hiding a step changes what there is to plan,
   not who plans it. Putting a step first is the player's order, so the route says Custom route from that click on. *Why:* it's
   their route now; it should say so, and say how to undo it.
-- **A click adds and keeps the rest.** The ^ and every "Add to my custom route" put the step at the top and everything else stays
-  after it. *Why:* "add" must not throw things away.
-- **Ctrl+click clears first**, and the words change to "Set as my custom route (clears it first)" while Ctrl is held. *Why:*
-  starting over is useful, but only when it's asked for and said beforehand.
+- **A click adds and keeps the rest.** The ^ and every "Do this first" put the step at the top and everything else stays
+  after it; on a custom route the same entry reads "Add to my custom route" and joins it. *Why:* "add" must not throw things away.
+- **"Only this quest" makes one thing the whole route, and what was waits behind it** (26.53.214): a custom route like any other, in its
+  words and its orange, and "x back" gives the earlier one back whole. Ctrl on anything that adds is the same entry. *Why:* it was two
+  things, and one of them cleared a custom route for good. Starting over is useful, but nobody should lose a route to a click.
 - **When the player's change is done, or undone, the usual order comes back**, with nothing held over from it. *Why:* they asked
   for one thing first, not for a new way to travel.
 
@@ -554,7 +555,8 @@ what the order or the mode gives). Ask it, never the saved fields. Anything new 
 `N.CustomAdd` (`Nav.lua`), so it gets the name, the bar and the way back with it. Clicks and undoing are told under `Modules/Nav/Focus.lua` below.
 
 **The tests that guard it:** "up arrow: ..." in `Modules/Tests/UpArrow.lua` (the state after each click, several clicks, done and undone) and
-"custom route: a click keeps what's on the route ..." and "click: every Add to my custom route ..." in `Modules/Tests/CustomAdd.lua`.
+"custom route: a click keeps what's on the route ..." and "click: every Do this first ..." in `Modules/Tests/CustomAdd.lua`, "only this quest: ..." in `OnlyQuest.lua`,
+"step menu: a quest's entries and their order ..." in `StepMenu.lua` beside it.
 
 ### Route weights
 
@@ -866,6 +868,9 @@ One thing is kept here: the quests added by name (`ns.db.plan.quests`, per chara
 
 ### Route modes: something else decides what's on the route
 
+(A mode with `custom = true`, as `only` is since 26.53.214, is the player's custom route: `F.Active()`, `F.State()` and `X:Mode()` answer as for
+any, `RM.Lead()` and `RM.Said()` say nothing for it, so there is one bar and one name. It is a mode only for what it lets through: `filter`, `keys`, `last`.)
+
 `Modules/Nav/RouteMode.lua` (`ns.routeMode`, 26.52.51), registry kind `routeMode`: "Only this quest" and Focus (below). (Flow Plan was one until 26.53.132.) A mode never writes your zones
 (`nav.zonesOn`), dungeon runs (`nav.dungeonRun`), custom route (`nav.focus`) or order: readers ask `N.ZonesSel()`, `D.RunRec()`,
 `F.Active()` and `X:Mode()`, which give the mode's answer while one is on (`RM.On()`), and yours otherwise. (A step put first by a click goes first within the mode, which goes on: `F.State()` is `"first"` then too, 26.52.101.) So there is nothing to put
@@ -880,13 +885,16 @@ choosing an order goes through `RM.Choose(order)`, which ends what leads first; 
 
 ### Only this quest
 
-`Modules/Nav/OnlyQuest.lua` (`ns.onlyQuest`, 26.53.125) is the route mode `only`, before the other (order 5): one quest and what must be done before it
-(`F.IdsOf` of a line with `alone = true`: never what follows in its chain) are the whole route. Saved per character, `nav.only`. As with every mode nothing of
-yours is written: what was put first, the waypoint and the skips of that quest's own steps are kept in it and handed back by `OQ.Stop`. `OQ.Start(id)`, `OQ.Toggle(id)`; **every
-entry anywhere is `OQ.Item(id, title, after)`**, one wording, and `OQ.Said(id)` is the line a window shows at once (where to go first, or what it waits for).
-Three fields of a mode came with it: `whole` (a round trip or the party's quests don't cut it), `keys` (its steps count as picked, `N.PickedIn`, so no zone, tick, level or elites take them
-off) and `back` (a click on the bar ends it, the right button has its menu). It ends by itself when the quest was in your log and is gone at two gatherings (`OQ.Over`), and when another whole route is asked for.
-`F.AddQuest(id)` puts a quest alone on your custom route.
+`Modules/Nav/OnlyQuest.lua` (`ns.onlyQuest`, 26.53.125; 26.53.214: a custom route). "If I say only this quest, it should toggle to custom route." What's on it
+are the custom route's own lines (`F.Lines()`, `nav.focus`), so whatever asks what leads gets one answer. This file keeps **what waits behind them**, `nav.only`
+(per character): the earlier lines and order, what was put first, the waypoint, the skips of its own steps, the party's route, and on a line the dungeon it ticked
+(`ran`) or set to longer chains (`long`). `OQ.Only(fill, after)` is the one way in: it puts your route aside, lets `fill()` add with `F.AddQuest` / `AddStep` / `AddLine` /
+`AddDungeon`, and if nothing was added all is as it was. `OQ.Start(id)` is that for a quest: a line with `alone = true`, what must be done before it and never what follows.
+`OQ.Stop(how)` gives it all back: "back" (x back, or its last line taken off), "done", "dropped", "other" (another whole route was asked for). One added while it's on joins, and what waits stays.
+A line that's done leaves by itself at two gatherings (`OQ.Over`); the last one ends it. `OQ.Keep()` is for an undo (Flow Plan). `OQ.Carry` reads what older versions saved.
+**Every entry is `OQ.Item(id, title, after)` or `OQ.StepItem(goal, after)`** ("Only go here" for a step with no quest), and `OQ.Said(id)` is the line a window shows at once.
+Of the mode's fields, `whole(g)` keeps a round trip or the party's quests from cutting it, and `keys` makes its steps count as picked (`N.PickedIn`): no zone, tick, level or elites take them off.
+In a test it works only inside `ns.tests.Only(fn)`, which leaves the player's waypoint, party and quests alone.
 
 (26.53.130) **When none of it can be done** the mode's `last` (asked by `N:Collect` after everything that takes steps off) puts one step on top, `OQ.WAIT`: `OQ.Stuck` (pure) walks what each held, skipped
 or passing step waits for down to the first cause, `OQ.WaitWords` (pure) says it ("Needs 40 Mageweave Cloth, you have 9: ..."), and it stands at the nearest auctioneer, the dungeon's entrance or the giver when there's one on this side of the
@@ -1328,10 +1336,12 @@ yet: [UI.md](UI.md). A new shared part goes in `Modules/UI/`; `tools/lint.ps1` c
 - What the arrow's second line says at a step (`Modules/Nav/StepSay.lua`, `ns.stepSay`, 26.53.91): `SY.Say(goal, kind, first, who, talking)` is pure, and nil means "You're here" as before.
   `SY.Role` says whom a step is done with, from its fields (`buys.from`, `fetch`, `bank`, `mailbox`), its key and its kind; a new kind of step with a person belongs there. Who stands at the spot is the point's `npc`
   (set it when you make the points), else the one of `goal.npcs` within `SY.NEAR` yards of it. `goal.thing`: the quest's giver or taker is an object, clicked and not talked to.
-- A step's custom route entry (`Modules/Nav/Nav.lua`, 26.53.91): `N.CustomLink(goal, ctrl)` -> `{ text, tip, func, disabled }` is the one line for a step wherever it isn't a menu (the professions' drawer, the step card): add, set with Ctrl, or
+- A step's custom route entry (`Modules/Nav/Nav.lua`, 26.53.91): `N.CustomLink(goal, ctrl)` -> `{ text, tip, func, disabled }` is the one line for a step wherever it isn't a menu (the professions' drawer, the step card): do it first or add it, only it with Ctrl, or
   take off (`F.OffItem`). In menus it's `N.CustomStepItem`. What a picked step waits for (`goal.deps`, not `softDeps`) comes with it through every cut and stays on the route itself: `ns.picks.WithDeps` / `WaitedFor`, pure.
 - A step's right-click menu (`Modules/Nav/StepMenu.lua`, `ns.stepMenu`, 26.53.42): `SM.Items(goal, o)` is the one list of a step's own entries, for the
-  map's marks and areas, both windows' rows and the arrow; each adds its extras after it. `SM.AddProf` adds the profession's choices and folds the
+  map's marks and areas, both windows' rows and the arrow; each adds its extras after it. `SM.ForQuest(id, o)` (26.53.214) is the same menu for a quest in a list
+  (Flow Quest Log, Flow Quest Line, Flow Plan), whether it has a step now or not: never write those entries out again. "Open in WoW's quest log" (Open it, with Ctrl) and
+  "Show on the map" have `arm(row)`: Menu.lua lays the game's own button over the row pointed at (`MapOpen.lua`), since Flow may not open those windows itself. In a fight the click names the key. `SM.AddProf` adds the profession's choices and folds the
   others; `N.OpenProfMenu({ goal, point, prof, owner })` opens both for what a profession's tab, line, arrow or mark shows.
   "Skip this step" is `N.SkipItem(goal)` (26.53.112), one entry with its three ways in `sub`: find it in a list by `skip`, never by its words. The saved table is still `ns.db.nav.hidden`.
 - The camp you leave from (`B.Camp`, same file, pure, 26.52.66): run after the rule above, for the first `B.LEAVES` long ways
@@ -2066,7 +2076,7 @@ is planned from where they leave you. `PK.Look` (each gathering) drops one that'
 "Back to Most XP." once. Undoing lets go of every hold the pick made (`PK.LetGo`), and the step that led before it is weighed first again
 if that was under `PK.BACK_SECS` ago (`N.keepBack`). Saved per character (`nav.picks`, `nav.selectedKey`); an older save's custom route stays one of lines.
 
-Every entry that adds to a custom route (a step's menus, the step card, Flow Improvements' links, a dungeon's menu, Flow Quest Line, `F.AddLineItem`) takes its words from `N.CustomAddLabel(ctrl, what, note)` and its click from `N.CustomAdd(clear, add, why)` (26.51.18): a click keeps what's on the route and puts this at the top (`N.addFirst`; on a custom route of lines it joins them), Ctrl held clears it first (`N.CustomClear`: the lines and a pick; "Set as my custom route (clears it first)"), as does Ctrl+click on a Flow Router ^. Menu entries come from `N.CustomAddItem` (marked `customAdd`; `Menu.CtrlChanged` redraws them as Ctrl goes), buttons follow Ctrl through `N.OnCtrl`. The ^ is `N:PutFirst(key, ctrl)`, the same `N.CustomAdd`; its tooltip and the line under it follow Ctrl (`M.UpTipLines`, `M.PaintUp`). `F.MenuItems(goal)` gives the remove entries.
+Every entry that adds to a custom route (a step's menus, the step card, Flow Improvements' links, a dungeon's menu, Flow Quest Line, `F.AddLineItem`) takes its words from `N.CustomAddLabel(ctrl, kind)` (the table `N.ADD_WORDS`: for a quest, a step, its line, a whole line, a dungeon, what it reads with Ctrl, with no custom route, and beside one; `N.AddKind(goal)`) and its click from `N.CustomAdd(only, add, why)`: a click keeps what's on the route and puts this at the top (`N.addFirst`; on a custom route of lines it joins them), Ctrl held is `OQ.Only` with `add(true)`. What `add` says in chat it says only without `only`. A step's `add` is `N.StepAdder(goal)`. Menu entries come from `N.CustomAddItem` (marked `customAdd`; `Menu.CtrlChanged` redraws them as Ctrl goes), buttons follow Ctrl through `N.OnCtrl`. The ^ is `N:PutFirst(key, ctrl)`, the same `N.CustomAdd`; its tooltip and the line under it follow Ctrl (`M.UpTipLines`, `M.PaintUp`). `F.OffItem(goal)` takes a step off, `F.MenuItems(goal)` is the rest of a line's entries.
 
 `Modules/Nav/Legs.lua` (`ns.legs`): times each trip between two steps (`L.Look`, pure, a look a second) and
 keeps the quickest by pair of 40-yard squares (`ns.db.nav.legs`, shared by your characters). The planner's
@@ -2225,9 +2235,8 @@ brings (nil: not known, so not cheap either).
 `Modules/Nav/QuestLine.lua` (`ns.questLine`, Flow Quest Line, 0.35.786) reads a quest's whole chain from the quest
 source (`QL.Chain`: back by the quest that leads to it, forward by `nextQuestInChain`), gives the Flow Router's
 rows their badge (`QL.Badge`: D or 2/10; `QL.MakeBadge`/`QL.SetBadge`) and opens the dungeon's menu or the
-chain's window (`QL.Open`, `/flow questline`). Focus.lua's "only this step" (`F.OnlyStep`, the dot on the top
-row) is a custom route of one step with no errands, ending when the step is gone (`F.Gone`); `F.AddLine` adds
-a step's quest line without making it next.
+chain's window (`QL.Open`, `/flow questline`). The dot on the Flow Router's top row is `OQ.StepItem`'s click (only its quest,
+or only that step); `F.AddLine` adds a step's quest line without making it next.
 (26.53.10) Under its summary the window says the part shown (`QL.DetailsOf`: its asks, giver, ender) and what to do now (`QL.NowOf`,
 `QL.NowLine`: its step on the route, else its giver; `QL.Way`), with a waypoint button. `QL:Show(quest, key, { lines, first, cant })`
 is how Flow Dungeon Map opens it (`DW.QuestClick`), with its own words for the quest and the quest that comes first.

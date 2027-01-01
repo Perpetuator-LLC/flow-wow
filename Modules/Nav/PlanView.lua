@@ -103,8 +103,9 @@ function V.Found(found)
             else
                 -- (26.53.121: a quest found by something else than its name says by what)
                 add({ text = r.name .. (r.where and ("  |cff999999" .. r.where .. "|r") or ""), right = r.words, on = r.on, stale = r.stale, run = r.key,
-                    zone = r.zone, quest = r.id, set = function() set(r) end,
-                    tip = { r.name, words .. " " .. tostring(r.words) .. "." .. (r.where and (" Found by its " .. r.where .. ".") or ""), r.on and "Click: off your route." or "Click: onto your route." } })
+                    zone = r.zone, quest = r.id, name = r.name, set = function() set(r) end,
+                    tip = { r.name, words .. " " .. tostring(r.words) .. "." .. (r.where and (" Found by its " .. r.where .. ".") or ""),
+                        (r.on and "Click: off your route." or "Click: onto your route.") .. (r.id and " Right-click: only this quest, and more." or "") } })
             end
         end
         if (more or 0) > 0 then add({ say = more .. " more fit: type more letters." }) end
@@ -112,7 +113,8 @@ function V.Found(found)
     group("Dungeons", found.runs, found.more.runs, function(r) FP.SetRun(r.key, not r.on, r.name) end, "A dungeon run. For you there:")
     group("Zones", found.zones, found.more.zones, function(r) FP.SetZone(r.zone, not r.on, r.name) end, "Everything you can do there:")
     group("Quests", found.quests, found.more.quests, function(r) FP.SetQuest(r.id, not r.on, r.name) end, "A quest:")
-    -- (26.53.125) "I don't have a way to say, look, all I want to do is this one." (OnlyQuest.lua; with a few found: a line each)
+    -- (26.53.125) "I don't have a way to say, look, all I want to do is this one." (OnlyQuest.lua; with a few found: a line each;
+    -- a found quest's right-click has the same menu as anywhere.)
     if #found.quests <= V.ONLY_MOST then
         for _, r in ipairs(found.quests) do
             local it = ns.onlyQuest.Item(r.id, r.name, function() V.Paint() end)
@@ -187,9 +189,13 @@ function V.ClearFind()
     V.Paint()
 end
 
-function V.Click(line, _, row)
+function V.Click(line, button, row)
     if not line then return end
     V.note = nil
+    if button == "RightButton" and line.quest then   -- (26.53.214: a found quest has the menu of any quest)
+        ns.menu:Open(ns.stepMenu.ForQuest(line.quest, { title = line.name, owner = row, open = function() ns.questReview.RowClick({ id = line.quest }) end, after = function() V.Paint() end }))
+        return
+    end
     if line.set then
         line.set()
     elseif line.step or line.skipped or line.waits then

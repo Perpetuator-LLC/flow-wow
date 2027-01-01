@@ -1,5 +1,21 @@
 # Changelog
 
+## 26.53.214
+
+Not checked in game yet:
+
+- **"Only this quest" is a custom route now.** "Custom route" is the order that's ticked in the Flow menu and the Flow Router, everything is its orange (the Flow Tracker's title and bar, the arrow, the map), and the bar says "Custom route: only Triage", with "x back" for the route you had.
+- **The same menu on every quest and step**, wherever you right-click it:
+  - Open it. Hold Ctrl for "Open in WoW's quest log", when the quest is in your log.
+  - Only this quest. For a trainer or a vendor it's "Only go here".
+  - Do this first: it goes to the top and everything else stays after it. When you have a custom route it says "Add to my custom route", joins it, and nothing is cleared.
+  - Do its quest line first, or "Add its quest line to my custom route". Hold Ctrl for only its quest line.
+  - Show on the map, Open in Flow Quest Log, Point the arrow here, Skip this step.
+- **Your custom route is never thrown away.** Holding Ctrl on anything that adds used to read "Set as my custom route (clears it first)". It's "Only this quest" now (or "Only this dungeon", "Only go here"), and the custom route you had is back when it's done or you press x back.
+- **Add a second quest to "Only this quest"** and your custom route is both. x back still brings your own route back.
+- "Add to my custom route" on a quest's step adds that quest, with what must be done first for it. What comes after it is the quest line's own entry.
+- The parts of a quest line in Flow Quest Line and the quests found in Flow Plan have that right-click menu too.
+
 ## 26.53.213
 
 Not checked in game yet:

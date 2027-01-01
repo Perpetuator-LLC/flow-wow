@@ -42,7 +42,7 @@ PF.State = state
 -- Is it on? (Not while a self-test runs, unless the test is about it: the others are about the usual route.)
 function PF.On()
     if ns.tests and ns.tests.running and not PF.testing then return false end
-    if ns.onlyQuest and ns.onlyQuest.On() then return false end   -- (26.53.125: it waits while one quest is the whole route)
+    if ns.onlyQuest and ns.onlyQuest.On() then return false end   -- (26.53.125: it waits behind a custom route that's only one thing)
     return state().on == true
 end
 
@@ -391,9 +391,9 @@ function PF.Same(s, all, picks)
     for n in pairs(s.picks or {}) do if not picks[n] then return false end end
     return true
 end
--- Pure: what you're told when you choose it. was: it was on; same: for just these; on: it leads (else "Only this quest" does)
+-- Pure: what you're told when you choose it. was: it was on; same: for just these; on: it leads (else your custom route does)
 function PF.StartWords(was, same, words, on)
-    if not on then return "Professions mode is on, and waits while \"Only this quest\" is your whole route." end
+    if not on then return "Professions mode is on, and waits for your custom route." end
     return (same and "Professions mode is on already: " or was and "Professions mode now raises: " or "Professions mode is on: ") .. words
         .. ". Your route is only this, no quests, until you stop it (x stop, under the Flow Tracker)."
 end

@@ -502,7 +502,7 @@ function DW.Attach(f)
     -- custom route, whose words follow Ctrl (D.CustomItem).
     f.routeTick = ns.ui.Check(right, { onClick = function() DW:ToggleRoute(DW.selected) end })
     f.routeTick:SetPoint("TOPLEFT", x - 3, -48)
-    f.addRoute = ns.theme.PanelButton(right, ns.dungeons.ADD_TEXT, 360, 22)
+    f.addRoute = ns.theme.PanelButton(right, ns.nav.CustomAddLabel(false, "dungeon"), 360, 22)
     f.addRoute:SetPoint("TOPLEFT", x, -72)
     if f.addRoute.SetMotionScriptsWhileDisabled then f.addRoute:SetMotionScriptsWhileDisabled(true) end
     f.addRoute:SetScript("OnClick", function(self)
@@ -511,7 +511,7 @@ function DW.Attach(f)
     end)
     ns.TipOnHover(f.addRoute, function()
         local it = f.addRoute.item
-        if not it then return { ns.dungeons.ADD_TEXT, f.addRoute.why } end
+        if not it then return { ns.nav.CustomAddLabel(false, "dungeon"), f.addRoute.why } end
         it.refresh(it)
         return { it.text, it.tip }
     end)
@@ -805,7 +805,7 @@ end
 function DW.CustomWords(f)
     local it = f.addRoute.item
     if it then it.refresh(it) end
-    f.addRoute:SetText(it and it.text or ns.dungeons.ADD_TEXT)
+    f.addRoute:SetText(it and it.text or ns.nav.CustomAddLabel(false, "dungeon"))
 end
 
 -- Pure: a box's tooltip. on: its runs on your route (nil: none); runs: those it has; why: why it can't be ticked (nil: it can).
@@ -1136,6 +1136,6 @@ ns:Register("help", "dungeonwindow", { order = 40, title = "Flow Dungeon Quests"
         .. "go, starting inside, later. At the left, every dungeon, or only My dungeons (on your route) and My level; each "
         .. "with a box that puts it on your route, how many of its quests you've done, and how far below or above you it is. "
         .. "Click a quest: its quest line, with what to do now and the way there. For the dungeon picked: this run's "
-        .. "count, the same tick, Add this dungeon to my custom route (Ctrl: set it as your custom route), and a waypoint to "
+        .. "count, the same tick, Do this dungeon first (Ctrl: only this dungeon), and a waypoint to "
         .. "its entrance.",
 } })

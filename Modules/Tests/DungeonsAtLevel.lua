@@ -102,7 +102,7 @@ ns:Register("test", "click: a dungeon with no quest for you is in the Dungeons m
     t:ok(okI and type(items) == "table", "its menu builds" .. (okI and "" or (": " .. tostring(items))))
     local add, entrance, place
     for _, it in ipairs(okI and items or {}) do
-        if it.text == D.ADD_TEXT then add = it end
+        if it.text == ns.nav.CustomAddLabel(false, "dungeon") then add = it end
         if it.text == "Straight to the entrance" then entrance = it end
         if type(it.text) == "string" and it.text:find("Entrance: Tirisfal Glades", 1, true) then place = it end
     end

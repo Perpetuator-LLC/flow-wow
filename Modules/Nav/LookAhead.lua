@@ -205,6 +205,7 @@ function LA.Stamp()
         add(table.concat(keys, ","))
     end
     set(N.ZonesSel()) set(ns.quests:LogIds()) set(ns.db.nav.hidden)
+    if ns.focus.Active() then set((ns.focus.Sets())) end
     return table.concat(out, "|")
 end
 

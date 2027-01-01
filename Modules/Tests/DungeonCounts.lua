@@ -168,7 +168,7 @@ local function scene(t, fn)
         if f0 then f0:Hide() end
         DM:Open("Test Burrow", "quests")
         DM:FitScreen()
-        with(ns.db.nav, "dungeonList", true, function() DM:FitScreen(); DW:Refresh(); fn(DM._Frame(), held, gathered) end)
+        with(ns.db.nav, "dungeonList", true, function() DM:FitScreen(); DW:Refresh(); ns.tests.Only(function() fn(DM._Frame(), held, gathered) end) end)
     end
     local ok, err = pcall(run, 1)
     for _, k in ipairs(SAVED) do nav[k] = was[k] end
@@ -303,14 +303,14 @@ ns:Register("test", "click: the picked dungeon has one tick and one custom route
         ns.db.nav.focus, ns.db.nav.sorter = { { key = "test:df-step", title = "A step you picked" } }, "custom"
         DW:Refresh()
         local add = f.addRoute
-        t:eq(add:GetText(), D.ADD_TEXT, "Ctrl up: add")
+        t:eq(add:GetText(), "Add this dungeon to my custom route", "Ctrl up: add")
         t:runs("its click", add:GetScript("OnClick"), add)
         t:ok(#ns.db.nav.focus == 2 and F.HasDungeon(B .. ":") and D:IsPrepared(B .. ":"), "beside what was there, and ticked")
         t:ok(not D:LongLeadIns(B), "chains of the usual length")
         t:eq(add:GetText(), D.IN_TEXT, "it says it's in")
         held.ctrl = true
         N.CtrlChanged(true)
-        t:eq(add:GetText(), "Set this dungeon as my custom route (clears it first)", "Ctrl down: the button's words change")
+        t:eq(add:GetText(), "Only this dungeon", "Ctrl down: the button's words change")
         t:runs("pointing at it", add:GetScript("OnEnter"), add)
         GameTooltip:Hide()
         t:ok(add.item.tip:find("up to 6 quests", 1, true) ~= nil, "its tooltip says it takes the longer chains")
@@ -321,8 +321,10 @@ ns:Register("test", "click: the picked dungeon has one tick and one custom route
         N.CtrlChanged(false)
         t:eq(add:GetText(), D.IN_TEXT, "Ctrl up: in your custom route (as the old third choice leaves it)")
         t:runs("a click takes it out", add:GetScript("OnClick"), add)
-        t:ok(#ns.db.nav.focus == 0 and D:IsPrepared(B .. ":") and not D:LongLeadIns(B), "out of it, still ticked, chains of the usual length")
-        t:eq(ns.db.nav.sorter, "xp", "with nothing left in it, your usual order again")
+        t:ok(#ns.db.nav.focus == 1 and ns.db.nav.focus[1].key == "test:df-step" and not ns.onlyQuest.On(), "out of it, and your custom route from before is back, without it")
+        t:ok(D:IsPrepared(B .. ":") and not D:LongLeadIns(B), "still ticked, chains of the usual length")
+        ns.focus.RemoveLine("test:df-step")
+        ns.db.nav.sorter = "xp"
         -- Unticking one that's in the custom route takes it off both.
         held.ctrl = true
         add:GetScript("OnClick")(add)
@@ -368,7 +370,7 @@ ns:Register("test", "click: a dungeon's menu has one tick and one custom route e
             t:ok(#ns.db.nav.focus == 2 and F.HasDungeon(run.key) and not D:LongLeadIns(B), "beside what was there")
             held.ctrl = true
             add.refresh(add)
-            t:ok(add.text:find("clears it first", 1, true) and add.tip:find("up to 6 quests", 1, true), "Ctrl: set it, with longer chains: " .. add.tip)
+            t:ok(add.text == "Only this dungeon" and add.tip:find("up to 6 quests", 1, true), "Ctrl: only it, with longer chains: " .. add.tip)
             t:runs("Ctrl + add", add.func)
             t:ok(F.OnlyDungeon(run.key) and D:LongLeadIns(B), "that dungeon alone, with them")
             held.ctrl = false

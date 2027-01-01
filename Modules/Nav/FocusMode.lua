@@ -60,7 +60,7 @@ local function plural(n, one, many) return n .. " " .. (n == 1 and one or many) 
 -------------------------------------------------------------------------------
 -- Your custom route leads: you added to it after ticking Focus, and it's still the route's order.
 local function customLeads(s)
-    return s.custom == true and ns.db.nav.sorter == "custom" and #(ns.db.nav.focus or {}) > 0
+    return s.custom == true and ns.db.nav.sorter == "custom" and #ns.focus.Lines() > 0
 end
 function FM.On()
     local s = S()
@@ -687,7 +687,7 @@ function FM.Unskip(zone)
     yours(s)
 end
 
--- A step you pick goes first, then Focus goes on. "Set as my custom route" (Ctrl) makes that one lead (FM.CustomAdded).
+-- A step you pick goes first, then Focus goes on. One that joins a custom route makes that one lead (FM.CustomAdded).
 function FM.TakePick(nav, key, toCustom)
     if key and toCustom then FM.CustomAdded() return false end
     if key == nil then

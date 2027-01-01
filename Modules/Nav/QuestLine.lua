@@ -349,7 +349,11 @@ local function build()
         b.text:SetPoint("LEFT", b.icon, "RIGHT", 5, 0); b.text:SetPoint("RIGHT", b.lv, "LEFT", -6, 0)
         b.text:SetJustifyH("LEFT"); b.text:SetWordWrap(false)
         b:SetScript("OnEnter", rowTip)
-        b:SetScript("OnClick", function(self) if self.row then QL.Pick(self.row.n) end end)
+        b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        b:SetScript("OnClick", function(self, button)
+            if not self.row then return end
+            if button == "RightButton" then QL.RowMenu(self.row, self) else QL.Pick(self.row.n) end
+        end)
         b:SetScript("OnLeave", function() GameTooltip:Hide() end)
         b:Hide()
         f.rows[i] = b
@@ -359,8 +363,8 @@ local function build()
     f.add = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
     f.add:SetSize(230, 22)
     f.add:SetPoint("BOTTOMLEFT", 10, 10)
-    -- (26.51.18) "Add what's left to my custom route"; Ctrl held: "Set what's left as my custom route (clears it
-    -- first)" (Nav.lua N.CustomAddLabel / N.CustomAdd, the words and the click of every such entry).
+    -- "Do this quest line first", or "Add this quest line to my custom route"; Ctrl held: "Only this quest line" (Nav.lua
+    -- N.CustomAddLabel / N.CustomAdd, the words and the click of every such entry).
     function f.add.Words(ctrl)
         f.add:SetText(QL.AddLabel(ctrl))
         local fs = f.add:GetFontString()
@@ -387,9 +391,9 @@ local function build()
     f.add:SetScript("OnClick", function() QL.AddClick() end)
     f.add:SetScript("OnEnter", function(self)
         ns.Tip(self, "ANCHOR_TOP")
-        GameTooltip:AddLine(QL.AddLabel(ns.nav.CtrlHeld()), 1, 1, 1)
-        local lines = ns.focus.State() == "lines"
-        GameTooltip:AddLine(ns.nav.CustomAddTip("Every quest of this line you haven't done." .. (lines and " Your next step stays as it is." or ""), lines), 0.8, 0.8, 0.8, true)
+        local ctrl = ns.nav.CtrlHeld()
+        GameTooltip:AddLine(QL.AddLabel(ctrl), 1, 1, 1)
+        GameTooltip:AddLine(ns.nav.CustomAddTip("Every quest of this line you haven't done.", true, ctrl), 0.8, 0.8, 0.8, true)
         GameTooltip:Show()
     end)
     f.add:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -475,6 +479,11 @@ function QL.GoClick()
     return true
 end
 
+-- (26.53.214) A part's right-click: the menu of any quest. (One that's done has nothing to go for.)
+function QL.RowMenu(r, owner)
+    if r.state == "done" then return QL.Pick(r.n) end
+    ns.menu:Open(ns.stepMenu.ForQuest(r.id, { title = tostring(r.name), owner = owner, open = function() QL.Pick(r.n) end, after = function() QL.Again() end }))
+end
 -- "Only this quest", for the part shown: the window says at once where to go first.
 function QL.OnlyClick()
     local v = frame and frame.view
@@ -508,15 +517,16 @@ end
 function QL.IsOn(qid) return frame ~= nil and frame:IsShown() and frame.view ~= nil and frame.view.from == qid end
 function QL:Hide() if frame then frame:Hide() end end
 -- Pure: the button's words (Ctrl held or not).
-QL.ADD_WHAT = "what's left"
-function QL.AddLabel(ctrl) return ns.nav.CustomAddLabel(ctrl, QL.ADD_WHAT) end
--- ctrl: Ctrl was held (nil: read it now): your custom route is cleared first.
+function QL.AddLabel(ctrl) return ns.nav.CustomAddLabel(ctrl, "chain") end
+-- ctrl: Ctrl was held (nil: read it now): it's your whole route.
 function QL.AddClick(ctrl)
     local v = frame and frame.view
     if not (v and ns.focus and ns.focus.AddLine) then return nil end
     if ctrl == nil then ctrl = ns.nav.CtrlHeld() end
     local title = ns.nav.CustomAdd(ctrl, function() return ns.focus.AddLine(v.key or ("pickup:" .. v.quest)) end, "Flow Quest Line")
-    ns:Print(title and ns.nav.AddedWords(title) or "That quest line is on your custom route already.")
+    if not ctrl then ns:Print(title and ns.nav.AddedWords(title) or "That quest line is on your custom route already.") end
+    frame.add.Words(ns.nav.CtrlHeld())   -- (there is a custom route now: the button says "Add ..." from here)
+    QL.Again()
     return title
 end
 

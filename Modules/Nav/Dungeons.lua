@@ -2019,7 +2019,7 @@ function D:Cancel()
     ns.db.nav.dungeonRun, ns.db.nav.dungeonGo = {}, nil
     ns.db.nav.dungeonOnly = nil
     local mode = ns.routeMode.On()
-    if mode then ns:Print("Your own dungeon runs are cleared. " .. tostring(mode.word):gsub("^%l", string.upper) .. " keeps its runs: untick them there.") end
+    if mode and mode.runs then ns:Print("Your own dungeon runs are cleared. " .. tostring(mode.word):gsub("^%l", string.upper) .. " keeps its runs: untick them there.") end
     if ns.nav and ns.nav.Ticked then ns.nav.Ticked("a dungeon run") end
     D.TicksChanged()
 end
@@ -3391,15 +3391,14 @@ end
 D.TICK_TEXT = "On my route, with my questing"
 D.TICK_TIP = "Ticked: Flow plans this dungeon along with everything else: the quests you can pick up for it go on your route (and a short chain that opens one, up to 3 quests), and after them the entrance. Your other steps stay."
 D.UNTICK_TIP = "Unticked: Flow doesn't plan it, and it leaves your custom route too. Its quests already in your log stay there."
--- (26.51.18) The add entry's words come from Nav.lua N.CustomAddLabel: "Add this dungeon to my custom
--- route", with Ctrl held "Set this dungeon as my custom route (clears it first)".
-D.ADD_WHAT = "this dungeon"
-D.ADD_TEXT = "Add this dungeon to my custom route"
+-- (The add entry's words come from Nav.lua N.ADD_WORDS: "Do this dungeon first", beside a custom route "Add this dungeon to
+-- my custom route", with Ctrl held "Only this dungeon".)
 D.IN_TEXT = "In your custom route (click: take it out)"
 -- (A run put first that wasn't ticked before is unticked again with it: Picks.lua, an entry's `ran`.)
 function D.OutTip(key)
     local at = ns.picks.Has({ dungeon = key })
     local e = at and ns.picks.List()[at]
+    for _, l in ipairs(ns.focus.Lines()) do if l.dungeon == key then e = l end end
     if e and e.ran then return "Click: it leaves your custom route, and it's unticked again, as it was before." end
     return "Click: it leaves your custom route, and stays ticked: on your route, with your questing."
 end
@@ -3418,6 +3417,8 @@ local function leaveCustom(run)
     local F = ns.focus
     if not (F and F.HasDungeon and F.HasDungeon(run.key)) then return false end
     F.RemoveDungeon(run.key)
+    -- (It was all of it, and the custom route that waited is back: out of that one too.)
+    if F.HasDungeon(run.key) then F.RemoveDungeon(run.key) end
     if F.State() == nil and ns.xpValue and ns.xpValue:IsCustom() then ns.xpValue:SetMode(ns.xpValue:Base()) end
     return true
 end
@@ -3438,28 +3439,28 @@ function D:SetRunMode(run, mode, more)
     end
 end
 
--- "Add this dungeon to my custom route"; Ctrl held: "Set this dungeon as my custom route (clears it first)" (Nav.lua
--- N.CustomAddItem, 26.51.18: the words and the click of every such entry). One that's in already: a click takes it out,
--- Ctrl + click still sets it as all of your custom route. The dungeon menus' entry, and the button in Flow Dungeon Map
--- (DungeonWindow.lua), so both say and do the same. nil without a custom route.
+-- "Do this dungeon first" / "Add this dungeon to my custom route"; Ctrl held: "Only this dungeon" (Nav.lua N.CustomAddItem:
+-- the words and the click of every such entry). One that's in already: a click takes it out, Ctrl + click still makes it
+-- your whole route. The dungeon menus' entry, and the button in Flow Dungeon Map (DungeonWindow.lua), so both say and do
+-- the same.
 function D.CustomItem(run)
     local F, N = ns.focus, ns.nav
-    if not (F and F.AddDungeon and N and N.CustomAddItem) then return nil end
-    local it = N.CustomAddItem({ what = D.ADD_WHAT, why = run.name,
-        says = tostring(run.name) .. ": its quests' chains and its entrance. It's ticked too.", ctrlSays = D.LONG_TIP,
-        add = function(clear)
-            D:SetLong(run.dungeon, clear)   -- (first: adding it ticks it, and that gathers its quests)
+    local it = N.CustomAddItem({ kind = "dungeon", why = run.name, says = "Its quests, with what opens them, and its entrance.", ctrlSays = D.LONG_TIP,
+        add = function(only)
+            local long = D:LongLeadIns(run.dungeon)
+            D:SetLong(run.dungeon, only)   -- (first: adding it ticks it, and that gathers its quests)
             local title = F.AddDungeon(run)
-            if title then ns:Print(N.AddedWords(title .. " (the dungeon run)")) end
+            if only and not long and F.Lines()[1] then F.Lines()[1].long = run.dungeon end   -- (the usual length again when it ends)
+            if title and not only then ns:Print(N.AddedWords(title .. " (the dungeon run)")) end
             return title
         end })
     it.custom = true
-    local words, addTip, add = it.refresh, it.tip, it.func
+    local words, add = it.refresh, it.func
     it.refresh = function(row)
         words(row)
-        local inIt = F.HasDungeon(run.key)
-        if inIt and not N.CtrlHeld() then row.text = D.IN_TEXT end
-        row.tip = inIt and (D.OutTip(run.key) .. " " .. N.CTRL_SETS .. " " .. D.LONG_TIP) or addTip
+        if F.HasDungeon(run.key) and not N.CtrlHeld() then
+            row.text, row.tip = D.IN_TEXT, D.OutTip(run.key) .. " " .. N.CTRL_ONLY
+        end
     end
     it.func = function()
         local res
@@ -3479,7 +3480,7 @@ end
 -- A dungeon's own menu (0.35.383, rebuilt 0.35.426): one flat menu.
 --   the dungeon's name in gold: point at it for the run's notes;
 --   the level of its quests, how many are done, what the run is worth;
---   On my route, with my questing: a tick, stays open; Add this dungeon to my custom route (Ctrl: set as it);
+--   On my route, with my questing: a tick, stays open; Do this dungeon first, or Add this dungeon to my custom route (Ctrl: only it);
 --   Straight to the entrance; your group's entries;
 --   Quests: every quest Flow knows for the dungeon, one row each, with an
 --     icon for what it is for you, and on hover what it asks and the next
@@ -3909,7 +3910,8 @@ local function finishRun()
     local minutes = (inn.left - inn.t) / 60
     times[inn.key] = D.LearnTime(times[inn.key], minutes)
     -- (While a route mode is on its runs were the ones in force: yours waits as it is.)
-    if ns.db.nav.dungeonRun and not ns.routeMode.On() then
+    local mode = ns.routeMode.On()
+    if ns.db.nav.dungeonRun and not (mode and mode.runs) then
         local finished = ns.questHeld.Finished()
         ns.db.nav.dungeonRun = D.AfterRun(ns.db.nav.dungeonRun, inn.key, function(k) return D:Run(k) end, function(run)
             if not run then return true end

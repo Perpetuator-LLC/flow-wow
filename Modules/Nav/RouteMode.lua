@@ -32,9 +32,11 @@
 --     customAdded = fn(),           -- you added to your custom route: the mode lets it lead
 --     whyHow = "click ...",         -- what changes the mode's own reason (WhyHere.lua)
 --     -- (26.53.125, for "Only this quest":)
---     whole = true,                 -- it's the whole route: a trip there and back or a party member's quests don't cut it
+--     custom = true,                -- (26.53.214) it is your custom route, with your own waiting behind it: Focus.lua names it and has its
+--                                   --   bar, so it's never said to lead in its place (RM.Lead, RM.Said)
+--     whole = fn(step) -> bool,     -- it's the whole route: a trip there and back or a party member's quests don't cut it, and what it kept
+--                                   --   is your own pick (false for a step that only rides along; no step: is it the whole route?)
 --     keys = fn(steps) -> { [key] = any },   -- steps that count as picked by you: no zone, tick or full log takes them off
---     back = { words, func },       -- a click on the bar ends it at once; its menu is the right button
 --     stop = fn(quiet),             -- ends it; quiet: without its line in chat (RM.Choose: you chose an order; 26.53.195)
 --     color = fn() -> { hex = },    -- its own colour where its name stands (the Flow Router, the menu); gold without one
 --     row = true,                   -- it has a row of its own under Order in the Flow menu: no second one
@@ -94,6 +96,7 @@ end
 -- The one answer for every place that names the order (the Flow Router, the Flow menu, Flow Plan).
 function RM.Lead()
     local def, key = RM.On()
+    if def and def.custom then return nil end
     if def then
         local c = RM.Ask("color")
         return { key = key, words = tostring(RM.Ask("title") or def.word or "?"), hex = c and c.hex or "ffd200", stop = def.stop, row = def.row,
@@ -107,14 +110,21 @@ function RM.Lead()
 end
 function RM.LeadText(lead) return "|cff" .. lead.hex .. lead.words .. "|r" end
 -- Is there a route of your own to go back to: lines of a custom route that wait, or something you put first?
-function RM.CustomWaits() return ns.picks.Any() or ns.focus.Custom() and #(ns.db.nav.focus or {}) > 0 end
+function RM.CustomWaits() return ns.picks.Any() or ns.focus.Custom() and #ns.focus.Lines() > 0 end
 
 -- You chose an order (order: "distance", "xp", "custom" or another registered one): what leads ends, and the route goes by it.
 function RM.Choose(order)
     local first
+    local mode = RM.On()
+    -- (A custom route with your own waiting behind it: choosing "custom" is choosing it; another order ends it, and what waits behind it.)
+    if mode and mode.custom then
+        if order == "custom" then return end
+        first = "Your custom route"
+        mode.stop()
+    end
     local function stopAll()
         local last
-        for _ = 1, 5 do   -- (one may wait behind another: professions mode behind "Only this quest")
+        for _ = 1, 5 do   -- (one may wait behind another)
             local lead = RM.Lead()
             if not (lead and lead.stop) or lead.key == last then break end
             first, last = first or lead.words, lead.key
@@ -135,6 +145,7 @@ end
 -- The mode with something to say: the one on, else one that waits. -> def, its words, waiting
 function RM.Said()
     local def = RM.On()
+    if def and def.custom then return nil end
     if def then return def, tostring(RM.Ask("title") or def.word or "?"), false end
     for _, m in ipairs(list()) do
         local ok, words = pcall(m.def.idle or function() end)
@@ -145,12 +156,6 @@ end
 local function openMenu()
     local def = RM.Said()
     if def and def.menu then ns.menu:Open(def.menu()) end
-end
--- The bar: one press ends a mode that says how (back).
-local function pressBar(_, button)
-    local def = RM.Said()
-    if def and def.back and button ~= "RightButton" then return def.back.func() end
-    openMenu()
 end
 local function tipLines()
     local d = RM.Said()
@@ -198,22 +203,20 @@ function RM.UpdateBar()
         bar.text:SetPoint("LEFT", 6, 0); bar.text:SetPoint("RIGHT", bar.x, "LEFT", -6, 0)
         bar.text:SetJustifyH("LEFT"); bar.text:SetWordWrap(false)
         bar:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-        bar:SetScript("OnClick", pressBar)
+        bar:SetScript("OnClick", openMenu)
         ns.TipOnHover(bar, tipLines)
         RM.bar = bar
         ns.routeTracker.Hang(bar, 8)
     end
-    if def then
-        bar.text:SetText(waiting and ("|cff999999" .. words .. "|r") or words)
-        bar.x:SetText(def.back and def.back.words or "change")
-    end
+    if def then bar.text:SetText(waiting and ("|cff999999" .. words .. "|r") or words) end
     bar:SetShown(def ~= nil)
 end
 
 function RM.UpdateArrowLine()
     local arrow = _G.FlowNavArrow
     if not arrow then return end
-    local on = RM.On() ~= nil
+    local mode = RM.On()
+    local on = mode ~= nil and not mode.custom
     if not RM.toggle then
         if not on then return end
         local t = CreateFrame("Button", nil, arrow)

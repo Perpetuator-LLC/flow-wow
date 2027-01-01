@@ -1,6 +1,6 @@
 -------------------------------------------------------------------------------
 -- Flow - Nav/Picks.lua
--- What you put at the top of your route (26.52.101): the ^ in the Flow Router and every "Add to my custom route".
+-- What you put at the top of your route (26.52.101): the ^ in the Flow Router and every "Do this first".
 --
 -- "I clicked the up arrow next to it, and it moved it up to the top of the queue, but it did not switch me to the
 -- custom route. And it should, right? ... The up chevron was going to just move that item to the top and keep the
@@ -10,7 +10,7 @@
 -- One action, one rule (Nav.lua N.CustomAdd):
 --   a click      what's on your route stays, and this goes to the top. From Most XP or Shortest every other step
 --                comes after it. On a custom route of picked lines it joins them.
---   Ctrl+click   your route is cleared first, then this and its quest line are all of it.
+--   Ctrl+click   it's all of your route, and what was waits until it's done: "Only this quest" (OnlyQuest.lua, 26.53.214).
 -- Either way the order says Custom route from then on, until nothing of yours is left in it.
 --
 -- So a custom route is one of two kinds, and F.State (Focus.lua) is the one place that says which:

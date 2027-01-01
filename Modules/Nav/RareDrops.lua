@@ -542,7 +542,7 @@ end
 -- each says which group it goes into (Focus.lua F.Keeps, Picks.lua PK.StepsOf). Only while you have picked one.
 function RD.Tag(list, picked)
     if not picked then
-        for _, l in ipairs({ ns.picks.List(), ns.focus.State() == "lines" and ns.db.nav.focus or NONE }) do
+        for _, l in ipairs({ ns.picks.List(), ns.focus.State() == "lines" and ns.focus.Lines() or NONE }) do
             for _, e in ipairs(l) do picked = picked or (type(e.key) == "string" and e.key:find("^rare:") ~= nil) end
         end
         if not picked then return end

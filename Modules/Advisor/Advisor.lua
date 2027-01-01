@@ -651,19 +651,17 @@ end
 --   kind, label: Adv.LinkOf's; step: the step's words (a "goal" link);
 --   state: "add" (it can be walked to: its line joins your custom route),
 --          "on" (it's on your custom route already), "open" (it can't be added)
---   ctrl (26.51.18): Ctrl is held: the heading is "Set as my custom route (clears it first)" (Nav.lua
---          N.CustomAddLabel, the words of every such entry; it follows Ctrl while you point at it)
+--   ctrl (26.51.18): Ctrl is held: the heading is "Only this quest" (Nav.lua N.CustomAddLabel, the words of every
+--          such entry; it follows Ctrl while you point at it); word: N.AddKind's, for those words
 --   -> { heading, line, ... }
-function Adv.LinkTip(kind, label, step, state, ctrl)
+function Adv.LinkTip(kind, label, step, state, ctrl, word)
     if kind == "do" then return { tostring(label) } end
     if kind ~= "goal" then return { "Open " .. tostring(label or "it") } end
     local N = ns.nav
     if state == "add" or (state == "on" and ctrl) then
-        return { N.CustomAddLabel(ctrl), tostring(step or "this step"),
-                 N.CustomAddTip("The step opens too."),
-                 "The bar under the Flow Tracker clears a custom route." }
+        return { N.CustomAddLabel(ctrl, word), tostring(step or "this step"), N.CustomAddTip(nil, nil, ctrl) .. " The step opens too." }
     elseif state == "on" then
-        return { "On your custom route", tostring(step or "this step"), "Click: open the step. Ctrl+click: " .. N.CUSTOM_SET .. "." }
+        return { "On your custom route", tostring(step or "this step"), "Click: open the step. " .. N.CTRL_ONLY }
     end
     return { "Open the step", tostring(step or "this step"),
              "It can't be walked to from where you are, so it isn't added to a custom route." }
@@ -690,10 +688,14 @@ function Adv.Open(item, anchor, ctrl)
         -- gets added"), and its card opens as before.
         -- Only a step the route can take you to: one with no place (a book
         -- sold across the sea) would be a custom route of nothing.
-        -- (26.51.18) Ctrl held: your custom route is cleared first (Nav.lua N.CustomAdd, as every such entry).
+        -- Ctrl held: only its quest, or only that step (Nav.lua N.CustomAdd, as every such entry).
         if g and ns.focus and ns.focus.AddKey and ns.focus.Routable(g) then
-            local okA, title = pcall(ns.nav.CustomAdd, ctrl, function() return ns.focus.AddKey(g.key, g.text or g.title) end, g.text or g.title)
-            if okA and title then ns:Print(ns.nav.AddedWords(title) .. " The bar under the Flow Tracker clears it.") end
+            local function add(only)
+                if only then return ns.focus.AddStep(g) end
+                return ns.focus.AddKey(g.key, g.text or g.title)
+            end
+            local okA, title = pcall(ns.nav.CustomAdd, ctrl, add, g.text or g.title)
+            if okA and title and not ctrl then ns:Print(ns.nav.AddedWords(title) .. " The bar under the Flow Tracker takes it off.") end
         end
         if g and g.points and #g.points > 0 then
             ns.nav:OpenStop(g, anchor)   -- its card: where it is, go here next, point the arrow here
@@ -851,7 +853,7 @@ local function buildPanel()
             local kind, label = Adv.LinkOf(r.row.item, goalFor)
             ns.Tip(self, "ANCHOR_RIGHT")
             local g = kind == "goal" and goalFor(r.row.item.goalKey) or nil
-            for n, line in ipairs(Adv.LinkTip(kind, label, g and (g.text or g.title), Adv.LinkState(g), ns.nav.CtrlHeld())) do
+            for n, line in ipairs(Adv.LinkTip(kind, label, g and (g.text or g.title), Adv.LinkState(g), ns.nav.CtrlHeld(), g and ns.nav.AddKind(g))) do
                 if n == 1 then GameTooltip:AddLine(line, 1, 0.82, 0)
                 elseif n == 2 and kind == "goal" then GameTooltip:AddLine(line, 1, 1, 1, true)
                 else GameTooltip:AddLine(line, 0.75, 0.75, 0.75, true) end
@@ -883,7 +885,7 @@ local function buildPanel()
                 elseif opens and row.kind ~= "sub" then
                     local kindR = Adv.LinkOf(row.item, goalFor)
                     local gR = kindR == "goal" and goalFor(row.item.goalKey) or nil
-                    GameTooltip:AddLine((kindR == "goal" and Adv.LinkState(gR) == "add") and "Click: add to my custom route (and open the step). Ctrl+click: set as my custom route (clears it first)."
+                    GameTooltip:AddLine((kindR == "goal" and Adv.LinkState(gR) == "add") and ns.nav.CustomAddTip() .. " The step opens too."
                         or (kindR == "do" and ("Click: " .. tostring(opens) .. "."))
                         or ("Click to open " .. tostring(opens) .. "."), 1, 0.65, 0, true)
                 end
@@ -919,8 +921,7 @@ local function buildPanel()
         ns.priceChart.AltClick(r, function(self) return Adv.RowItem(self.row) end)   -- (26.52.68)
         f.rows[i] = r
     end
-    -- (26.51.18) The link's tooltip follows Ctrl while you point at it: "Add to my custom route" or "Set as
-    -- my custom route (clears it first)".
+    -- (26.51.18) The link's tooltip follows Ctrl while you point at it: "Do this first" or "Only this quest".
     if ns.nav and ns.nav.OnCtrl then
         ns.nav.OnCtrl(function()
             if not f:IsShown() then return end

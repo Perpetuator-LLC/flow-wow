@@ -382,7 +382,7 @@ end
 
 -- The quests you put on your route yourself, whichever way: { [quest] = true }.
 function WR.Asked()
-    local out, F, OQ = {}, ns.focus, ns.onlyQuest
+    local out, F = {}, ns.focus
     local function line(e)
         if e.dungeon then return end
         local own = F.QuestOf(e.key)
@@ -390,8 +390,7 @@ function WR.Asked()
         for _, id in ipairs(e.quest and F.IdsOf(e) or {}) do out[id] = true end
     end
     for _, e in ipairs(ns.picks.List()) do line(e) end
-    if F.Active() then for _, e in ipairs(ns.db.nav.focus or {}) do line(e) end end
-    if OQ.On() then for id in pairs((OQ.Quests())) do out[id] = true end end
+    if F.Active() then for _, e in ipairs(F.Lines()) do line(e) end end
     for id, on in pairs(ns.flowPlan.State().quests or {}) do if on then out[id] = true end end
     return out
 end

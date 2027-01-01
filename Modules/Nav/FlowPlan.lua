@@ -36,7 +36,7 @@ function FP.Wants(id)
 end
 function FP.WantsAny() return next(FP.State().quests or NONE) ~= nil end
 -- The steps of those quests -> { [key] = true }, or nil. (N:Collect keeps them through your ticks and zones, Focus and a
--- custom route; not through "Only this quest", which is the whole route.)
+-- custom route; not through "Only this quest", which is the whole route: one ticked then joins its lines, FP.SetQuest.)
 function FP.Asked(list)
     if not FP.WantsAny() or ns.routeMode.Ask("whole") then return nil end
     local out
@@ -113,20 +113,15 @@ local function putQuest(id, title)
     st.quests = st.quests or {}
     st.quests[id] = title
 end
-function FP.SetQuest(id, on, title)
-    local was = (FP.State().quests or NONE)[id]
-    if (was ~= nil) == on then return end
-    note(onOff(title or was, on), function() putQuest(id, was); FP.Tidy(); questsChanged("a quest's tick undone") end)
-    putQuest(id, on and (title or tostring(id)) or nil)
-    questsChanged(on and "a quest added by name" or "a quest taken out")
-end
-
 -- Your custom route's lines as they are now -> fn() that puts them back.
 local function keepLines()
+    local again = ns.onlyQuest.Keep()
+    if again then return again end
     local nav, lines = ns.db.nav, {}
-    for i, l in ipairs(nav.focus or NONE) do lines[i] = l end
+    for i, l in ipairs(ns.focus.Lines()) do lines[i] = l end
     local sorter, base = nav.sorter, nav.baseSorter
     return function()
+        if ns.onlyQuest.On() then ns.onlyQuest.Stop("other") end
         nav.focus, nav.sorter, nav.baseSorter = lines, sorter, base
         ns.nav.ByHand()
         ns.nav.Ticked("your custom route put back")
@@ -134,6 +129,23 @@ local function keepLines()
         ns.theme:UpdateRoute()
     end
 end
+function FP.SetQuest(id, on, title)
+    local was = (FP.State().quests or NONE)[id]
+    if (was ~= nil) == on then return end
+    local F = ns.focus
+    local back = ns.onlyQuest.On() and keepLines()
+    note(onOff(title or was, on), function()
+        putQuest(id, was); FP.Tidy()
+        if back then back() end
+        questsChanged("a quest's tick undone")
+    end)
+    putQuest(id, on and (title or tostring(id)) or nil)
+    -- (A custom route that's "only" something keeps everything else off: the quest joins it, or leaves it.)
+    if back and on then F.AddQuest(id, title)
+    elseif back then for i, l in ipairs(F.Lines()) do if l.quest == id and l.alone then F.RemoveAt(i) break end end end
+    questsChanged(on and "a quest added by name" or "a quest taken out")
+end
+
 -- On a custom route of quest lines a dungeon joins it, or leaves it; else it's one of your runs.
 function FP.RunOn(key)
     if ns.focus.State() == "lines" then return ns.focus.HasDungeon(key) and true or false end
@@ -151,8 +163,9 @@ function FP.SetRun(key, on, name)
         end)
         if on then F.AddDungeon(D:Run(key))
         else
+            local only = ns.onlyQuest.On()   -- (your own ticks wait behind that one as they were)
             F.RemoveDungeon(key)
-            if was then D:Unprepare(key) end
+            if was and not only then D:Unprepare(key) end
         end
         return
     end
@@ -160,7 +173,7 @@ function FP.SetRun(key, on, name)
     if on then D:Prepare(key) else D:Unprepare(key) end
 end
 function FP.RemoveLine(i)
-    local line = (ns.db.nav.focus or NONE)[i]
+    local line = ns.focus.Lines()[i]
     if not line then return end
     note("taking out " .. tostring(line.title or "a line"), keepLines())
     ns.focus.RemoveAt(i)
@@ -454,10 +467,10 @@ end
 function FP.Leads()
     local F, D = ns.focus, ns.dungeons
     if ns.profFocus and ns.profFocus.On() then return "Professions mode is on: these ticks count again when you stop it." end
-    if ns.onlyQuest.On() then return ns.onlyQuest.Title() .. ". These ticks count again when it ends." end
     if ns.focusMode.Leads() then return "Focus is on: it picks the zones, and the new quests with them." end
     if F.State() == "lines" then
-        return F.idle and "Your custom route waits, so your usual route shows." or "Your custom route is on: quest kinds and zones wait. A dungeon or a quest you add joins it."
+        return F.idle and "Your custom route waits, so your usual route shows."
+            or F.StateText() .. ". Quest kinds and zones wait. A dungeon or a quest you add joins it."
     end
     if D and D.RunOnly and D:RunOnly() then return "Your route is the dungeon run only (Flow Router, Dungeons)." end
     return nil
@@ -474,7 +487,7 @@ function FP.Choices()
     if F.State() == "lines" then
         local _, _, titles = F.Sets()
         o.lines = {}
-        for i in ipairs(ns.db.nav.focus) do o.lines[i] = tostring(titles[i]) end
+        for i in ipairs(F.Lines()) do o.lines[i] = tostring(titles[i]) end
     end
     o.dungeons, o.why = FP.Dungeons()
     o.focus = ns.focusMode.Rows()[1]

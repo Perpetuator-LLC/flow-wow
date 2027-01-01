@@ -500,8 +500,9 @@ layout = function(f, list, items, at)
                 elseif not it.sep and not it.rule then Menu.HideSection() end
             end
             Menu.ShowTip(self, it, f == fly)
-            if it.arm then it.arm(self) end   -- (26.53.144: one whose press the game has to get, ClickOpen.lua)
+            if it.arm then it.arm(self) end   -- (26.53.144: one whose press the game has to get, ClickOpen.lua, MapOpen.lua)
         end)
+        function r.Tip() Menu.ShowTip(r, r.item, f == fly) end   -- (the secure button over it has the mouse: MapOpen.lua)
         r:SetScript("OnLeave", function() GameTooltip:Hide() end)
     end
     for i = n + 1, #list do list[i]:Hide() end
@@ -698,16 +699,24 @@ function Menu:Redraw()
     local open = Menu.openSection
     if open and fly and fly:IsShown() then layout(fly, flyRows, open.sub) end
 end
--- (26.51.18) Entries whose words follow Ctrl ("Add to my custom route", with Ctrl "Set as my custom route
--- (clears it first)": Nav.lua N.CustomAddItem, marked customAdd): the menu on screen is drawn again as Ctrl
--- goes down or up, each entry's refresh giving it the words for now.
+-- (26.51.18) Entries whose words follow Ctrl ("Add to my custom route", with Ctrl "Only this quest": Nav.lua
+-- N.CustomAddItem, marked customAdd; "Open it", with Ctrl "Open in WoW's quest log": StepMenu.lua, marked ctrlWords): the
+-- menu on screen is drawn again as Ctrl goes down or up, each entry's refresh giving it the words for now. The entry
+-- the mouse is on gets its tooltip again, and what its press needs (arm).
 function Menu.HasCtrlWords(items)
-    for _, it in ipairs(items or {}) do if type(it) == "table" and it.customAdd then return true end end
+    for _, it in ipairs(items or {}) do if type(it) == "table" and (it.customAdd or it.ctrlWords) then return true end end
     return false
 end
 function Menu.CtrlChanged()
     if not (frame and frame:IsShown() and Menu.HasCtrlWords(Menu.items)) then return false end
     Menu:Redraw()
+    for _, r in ipairs(rows) do
+        local it = r:IsShown() and r:IsMouseOver() and r.item
+        if it and (it.customAdd or it.ctrlWords) then
+            Menu.ShowTip(r, it)
+            if it.arm then it.arm(r) end
+        end
+    end
     return true
 end
 ns:On("MODIFIER_STATE_CHANGED", function(key)
@@ -888,7 +897,9 @@ function Menu.KindItems()
     if custom then
         local _, _, titles = F.Sets()
         items[#items + 1] = { text = F.Text(titles), custom = true, checked = true, disabled = true,
-            tip = "Your custom route's quest lines are on the route in place of the quest kinds below. The other ticks are the errands done on the way; they're kept apart from your usual route's. To leave: Clear your custom route, at the top." }
+            tip = (ns.onlyQuest.One() and "Your custom route is this and nothing else: the ticks below count once there's something more on it."
+                or "What you put on your custom route is there in place of the quest kinds below. The other ticks are the errands done on the way; they're kept apart from your usual route's.")
+                .. " To leave: the entry at the top." }
     end
     -- (26.52.3) In professions mode (ProfFocus.lua) the quest kinds are off until you stop it; your ticks are kept.
     local PF = ns.profFocus
@@ -1169,11 +1180,12 @@ function Menu:RouteItemsRaw()
     -- "I just have to go down to it and hover it").
     if sort == "custom" then
         section("Custom route", {
-            { text = "|cffff8080Clear your custom route|r (back to " .. nav.OrderName() .. ")", tip = ns.focus.StateText(),
-              func = function() if ns.focus then ns.focus.ClearClick() else nav:ClearSelection() end end },
+            -- (26.53.214: one that's "only" something has your own waiting behind it: the entry is the way back to it.)
+            { text = ns.onlyQuest.On() and ("|cffff8080" .. ns.onlyQuest.BACK .. "|r") or "|cffff8080Clear your custom route|r (back to " .. nav.OrderName() .. ")",
+              tip = ns.onlyQuest.Now() or ns.focus.StateText(), func = ns.focus.ClearClick },
         })
     end
-    -- (26.53.195) While a mode leads (professions mode, Focus, only this quest), it's what's ticked, and an order ends it.
+    -- (26.53.195) While a mode leads (professions mode, Focus), it's what's ticked, and an order ends it.
     local RM = ns.routeMode
     local lead = RM.Lead()
     local ends = lead and (lead.words .. " ends, and your route goes by this.") or nil

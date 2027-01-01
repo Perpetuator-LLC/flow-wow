@@ -91,7 +91,7 @@ ns:Register("gameButton", "onlyquest", {
     order = 42, frames = { "QuestMapFrame.DetailsFrame" }, beside = "dungeonsmap", above = true, action = true,
     needsWindow = true,   -- (it's about the quest whose text is open: with none, a click has nothing to do)
     label = OQ.WORDS, icon = "Interface\\Icons\\INV_Misc_Map_01",
-    tip = OQ.TIP .. " Click again: " .. OQ.BACK:lower() .. ".",
+    tip = OQ.TIP .. " Click again: back to your usual route.",
     isOpen = function() return OQ.Is(ns.mapOpen.TextShown()) end,
     click = function()
         local id = ns.api.Safe(ns.mapOpen.TextShown())

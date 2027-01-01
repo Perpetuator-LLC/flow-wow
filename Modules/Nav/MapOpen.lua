@@ -313,7 +313,13 @@ function O.Disarm(keepPress)
     end
 end
 
+-- (26.53.214) A menu's row (link.menuRow, StepMenu.lua) keeps its colour and stays lit instead, with its own tooltip.
 local function look(link, hover)
+    if link and link.menuRow then
+        if hover then link:LockHighlight() else link:UnlockHighlight() end
+        if not hover and GameTooltip:IsOwned(link) then GameTooltip:Hide() end
+        return
+    end
     if not (link and link.text) then return end
     if hover then link.text:SetTextColor(1, 1, 1) else link.text:SetTextColor(0.35, 0.7, 1) end
     if ns.nav and ns.nav.ClickCursor then ns.nav:ClickCursor(hover) end
@@ -524,7 +530,7 @@ local function build()
             return
         end
         look(self.link, true)
-        if self.kind == "log" and self.link and self.link.Tip then pcall(self.link.Tip, self) end
+        if self.link and self.link.Tip and (self.kind == "log" or self.link.menuRow) then pcall(self.link.Tip, self) end
     end)
     b:SetScript("OnLeave", function(self)
         if self.opts then
