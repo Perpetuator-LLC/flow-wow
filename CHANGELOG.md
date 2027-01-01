@@ -1,5 +1,11 @@
 # Changelog
 
+## 26.53.193
+
+Nothing changes in how Flow plays:
+
+- Flow's own tests no longer go wrong when one runs just after you let go of Ctrl, Shift or Alt, while your buttons are still fading. Your buttons fade on from where they were after it.
+
 ## 26.53.192
 
 Not checked in game yet:

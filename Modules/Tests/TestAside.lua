@@ -81,6 +81,31 @@ ns:Register("test", "tests: each starts with the Flow Router open and unfolded, 
     end) end) end) end)
 end)
 
+ns:Register("test", "tests: each starts with your buttons not up for a key you just let go, and they fade on from there after it (26.53.193)", function(t)
+    local PV = ns.buttonPreview
+    with(PV, "setup", false, function() with(PV, "active", true, function() with(PV, "upFor", PV.LINGER - 0.5, function()
+        A.Take()
+        local up, upFor = PV.active, PV.upFor
+        -- (A test that lets go itself: its own moment after, whatever was left of yours.)
+        PV.Step(true, 0)
+        PV.Step(false, PV.LINGER / 2)
+        local still = PV.active
+        PV.Step(false, PV.LINGER)
+        local gone = not PV.active
+        A.Back()
+        t:ok(up == false and upFor == nil, "during a test: not up, nothing let go")
+        t:ok(still and gone, "a key let go in it: up a moment after, then gone")
+        t:ok(PV.active == true, "after it: yours are up as they were")
+        t:near(PV.upFor, PV.LINGER - 0.5, 0.001, "and have as long to go as before")
+        -- In edit mode they're up, in a test too.
+        PV.setup = true
+        A.Take()
+        up = PV.active
+        A.Back()
+        t:ok(up == true, "in edit mode: up")
+    end) end) end)
+end)
+
 ns:Register("test", "tests: each starts with no bar under the Flow Tracker, and leaves yours as they were (26.53.162)", function(t)
     local function bar(up)
         return { up = up, IsShown = function(b) return b.up end, Hide = function(b) b.up = false end, SetShown = function(b, on) b.up = on end }

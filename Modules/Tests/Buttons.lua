@@ -257,7 +257,6 @@ ns:Register("test", "buttons: button 1's small icons linger after a modifier is 
     if InCombatLockdown() then return end
     local PV, Q = ns.buttonPreview, ns.queue
     if PV.setup then return end   -- (edit mode keeps them up anyway)
-    local wasActive = PV.active
     PV._Begin()   -- (a modifier held: every button up)
     t:ok(PV.PressesUp(), "held: up")
     PV.Step(false, PV.LINGER / 2)   -- let go, a moment ago
@@ -267,7 +266,6 @@ ns:Register("test", "buttons: button 1's small icons linger after a modifier is 
     PV.Step(false, PV.LINGER)   -- a while after
     t:ok(not PV.active and not PV.PressesUp(), "a while after: all go together")
     t:ok(not Q.Shows(nil, false, false, nil, PV.PressesUp()), "button 1's icons too")
-    if wasActive then PV._Begin() end
 end)
 
 ns:Register("test", "click: Flow Buttons' All buttons tab: how many, where they go, how they look, and Reset asks once more; Swap on a button's tab", function(t)

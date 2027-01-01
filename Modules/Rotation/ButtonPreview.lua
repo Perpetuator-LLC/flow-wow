@@ -67,7 +67,7 @@ function PV.TargetStep()
 end
 
 PV.active = false
-local upFor
+PV.upFor = nil     -- seconds since you let go (nil: not let go, or the buttons aren't up)
 -- (0.35.858) Are the small icons beside the buttons up because the buttons are (a modifier held, the
 -- moment after you let go, or edit mode)? Every button asks this one: button 1's went the instant a
 -- modifier was let go (Display.lua asked "is one held now?") while the others' lingered with their
@@ -86,18 +86,18 @@ local function begin()
 end
 local function finish()
     PV.active = false
-    upFor = nil
+    PV.upFor = nil
     -- (Their own ticks hide the ones with nothing to do: Cast.lua, Display.lua, BuffButton.lua.)
 end
 -- One look: down (a modifier held, or edit mode), dt seconds since the last. (Its own function, so a
 -- self-test can step it without holding a key.)
 function PV.Step(down, dt)
     if down then
-        upFor = nil
+        PV.upFor = nil
         if not PV.active then begin() end
     elseif PV.active then
-        upFor = (upFor or 0) + (dt or 0)
-        if not PV.Showing(false, upFor) then finish() end
+        PV.upFor = (PV.upFor or 0) + (dt or 0)
+        if not PV.Showing(false, PV.upFor) then finish() end
     end
 end
 function PV.AfterFight()
@@ -114,7 +114,13 @@ function PV.Fresh() return PV.FreshAt(PV.freshUntil, GetTime()) end
 function PV.SetFresh(on) PV.freshUntil = on and (GetTime() + PV.FRESH_SECS) or nil end
 ns:On("PLAYER_REGEN_ENABLED", function() PV.freshUntil = nil end)
 -- (26.53.49) The self-test that clicks through that guide left all your buttons up for the ten minutes after a run.
-ns:Register("testAside", "buttons just set up", { of = function() return PV end, none = { "freshUntil" } })
+-- (26.53.193) And a test starts with the buttons not up for a modifier, a heal or a fight just over: on 1 Jan you had let go a second or two
+-- before one that lets go itself, and its moment after was past your 2.5 s. Yours go on fading after it from where they were. In edit mode they're up.
+ns:Register("testAside", "buttons up", {
+    of = function() return PV end,
+    none = { "freshUntil", "upFor" }, keep = { "active" },
+    start = function() PV.active = PV.setup end,
+})
 local lookNow = ns.perf.SetOnUpdate(CreateFrame("Frame"), function(_, dt)
     if InCombatLockdown() then
         if PV.active then finish() end

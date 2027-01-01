@@ -27,7 +27,8 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.192; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.193; unchecked)
+- [ ] (26.53.193) `/flow test small icons linger`, pressed with Enter a second or two after letting go of Shift, a few times. **See:** it passes each time. **(unchecked)**
 - [ ] (26.53.192) `/flow test nameplates`, `/flow test friendly nameplates`, `/flow test arrow's menu`, `/flow test map paths`, each once while the arrow is on a profession's training step. **See:** all pass. **(unchecked)**
 - [ ] (26.53.192) A quest that has you heal a hurt NPC, the people's nameplates off in the game's options (Nameplates), nobody attacking you: walk up to it. **See:** the people's nameplates come on, one chat line says so, and Flow's button heals the NPC; away from it, or done, they're off again. Do it once more and switch them off by hand meanwhile: they stay off. "Blocked actions" has nothing new. **(unchecked)**
 - [ ] (26.53.192) `/flow setup`: **See:** the row "Nameplates of friendly people (NPCs)" says what the game's options say; tick it and they're there, untick it and they're gone. At a `/reload` the page doesn't open by itself for it. **(unchecked)**
