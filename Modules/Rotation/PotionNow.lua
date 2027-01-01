@@ -124,7 +124,8 @@ function PN.PressOf(id)
     if item and K and K.Holds and K.Holds(id) and K.PressFor then return K.PressFor({ item = id }, true) end
     if item and C and C.EmergencyItem and C:EmergencyItem() == id then
         local first = C.Keys and C:Keys()[1]
-        return first and C.ItemKeyFor and C.ItemKeyFor(first) or nil
+        local alt = first and C.ItemKeyFor and C.ItemKeyFor(first)
+        return alt and ns.keyNames.Short(alt) or nil
     end
     return item and ns.ItemOnBar and ns.ItemOnBar(item) and "it's on your bar" or nil
 end

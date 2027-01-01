@@ -126,6 +126,15 @@ foreach ($s in ($luaFiles | Where-Object { $_.FullName -notlike "*\Modules\Rotat
 }
 if ($binds -eq 0) { "every key is bound in one place" }
 
+# (26.53.246) A key is put into words in one place, Modules\KeyNames.lua (ns.keyNames): nine files asked the game by themselves, and
+# mouse button 5 was "MB5" on a button, "Button 5" in a tooltip and "BUTTON5" on Flow Top Bar.
+$named = 0
+foreach ($s in ($luaFiles | Where-Object { $_.FullName -notlike "*\Modules\KeyNames.lua" } | Select-String -CaseSensitive -Pattern "^(?!\s*--)(?:(?!--).)*?(?<![\w`"'])GetBindingText(?![\w`"'])")) {
+    "{0}:{1}: asks the game for a key's name; use ns.keyNames.Short, Words or Full (Modules\KeyNames.lua): {2}" -f $s.Path.Substring($root.Length + 1), $s.LineNumber, $s.Line.Trim()
+    $named = 1
+}
+if ($named -eq 0) { "a key is named in one place" }
+
 # (26.53.128) An item without a name yet is never "item 16113" to the player: Modules\Items\ItemName.lua says it (ns.itemName).
 $itemNo = 0
 foreach ($s in ($luaFiles | Where-Object { $_.FullName -notlike "*\Modules\Items\ItemName.lua" -and $_.FullName -notlike "*\Modules\Tests*" } | Select-String -Pattern '^(?!\s*--)(?:(?!--).)*?["''](item |[^"'']* item )#?["'']\s*\.\.')) {
@@ -483,5 +492,5 @@ if ($stamp -eq 0) {
 }
 if ($stamp -eq 0) { "the files say the version Flow.toc says" }
 
-if ($stamp -ne 0 -or $itemNo -ne 0 -or $noval -ne 0 -or $selnum -ne 0 -or $safeor -ne 0 -or $version -ne 0 -or $ui -ne 0 -or $toplevel -ne 0 -or $andor -ne 0 -or $lua -ne 0 -or $tex -ne 0 -or $taint -ne 0 -or $asks -ne 0 -or $held -ne 0 -or $goes -ne 0 -or $plates -ne 0 -or $apart -ne 0 -or $catches -ne 0 -or $binds -ne 0 -or $ownBars -ne 0 -or $dupes -ne 0 -or $closes -ne 0 -or $cmds -ne 0 -or $tables -ne 0 -or $untimed -ne 0) { "LINT FAILED: fix the lines above before committing."; exit 1 }
+if ($stamp -ne 0 -or $itemNo -ne 0 -or $noval -ne 0 -or $selnum -ne 0 -or $safeor -ne 0 -or $version -ne 0 -or $ui -ne 0 -or $toplevel -ne 0 -or $andor -ne 0 -or $lua -ne 0 -or $tex -ne 0 -or $taint -ne 0 -or $asks -ne 0 -or $held -ne 0 -or $goes -ne 0 -or $plates -ne 0 -or $apart -ne 0 -or $catches -ne 0 -or $binds -ne 0 -or $named -ne 0 -or $ownBars -ne 0 -or $dupes -ne 0 -or $closes -ne 0 -or $cmds -ne 0 -or $tables -ne 0 -or $untimed -ne 0) { "LINT FAILED: fix the lines above before committing."; exit 1 }
 "lint OK"

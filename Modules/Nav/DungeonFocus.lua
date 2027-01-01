@@ -304,7 +304,7 @@ end
 -- The key's words for a tooltip.
 function DF.KeyLine()
     local key = GetBindingKey and GetBindingKey(DF.BINDING)
-    if key then return "Your key: " .. ((GetBindingText and GetBindingText(key, "KEY_", true)) or key) .. "." end
+    if key then return "Your key: " .. ns.keyNames.Full(key) .. "." end
     return "No key for it yet: set one with Flow Key Bindings (/flow bind) or the game's Key Bindings, under Flow."
 end
 

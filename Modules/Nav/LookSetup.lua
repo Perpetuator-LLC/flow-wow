@@ -166,13 +166,13 @@ function L.TagWarn(isMatch, tapped, dead, guid, lastGuid)
     if not isMatch or dead or not tapped then return false end
     return guid == nil or guid ~= lastGuid
 end
--- Pure: Flow Top Bar's words. v: { looking, who = { names }, key } -> text (nil: not read, "n/a")
+-- Flow Top Bar's words, the key short. v: { looking, who = { names }, key (as it's bound) } -> text (nil: not read, "n/a")
 function L.BarText(v)
     if type(v) ~= "table" or type(v.looking) ~= "boolean" then return nil end
     if not v.looking then return "Off" end
     local who = v.who or {}
     local s = tostring(who[1] or "?") .. (#who > 1 and (" +" .. (#who - 1)) or "")
-    if type(v.key) == "string" and v.key ~= "" then s = s .. " · " .. v.key end
+    if type(v.key) == "string" and v.key ~= "" then s = s .. " · " .. ns.keyNames.Short(v.key) end
     return s
 end
 
@@ -388,7 +388,7 @@ function L.RefreshSetup(f)
     local action = L.KeyAction(form.key)
     local owner, host = L.KeyOwner(form.key)
     paintStep(f.step2, L.KeyStep(form.key, action, L.ActionNow(action), owner, host))
-    f.keyBtn:SetText(form.key and L.KeyWords(form.key) or "Click, then press a key")
+    f.keyBtn:SetText(form.key and ns.keyNames.Full(form.key) or "Click, then press a key")
     f.want = body
     f.lines:SetText(body and body:gsub("\n", "  |  ") or "")
     if combat then f.combat:SetText("In a fight: the game lets Flow change a macro or a key only after it.") else f.combat:SetText("") end
@@ -760,7 +760,7 @@ ns:Register("infoBarItem", "look", { name = "Flow Look", short = "Look", icon = 
     extra = function(v)
         if type(v) ~= "table" then return {} end
         local out = {}
-        out[#out + 1] = (type(v.key) == "string" and v.key ~= "") and ("Key: " .. v.key) or "No key yet"
+        out[#out + 1] = (type(v.key) == "string" and v.key ~= "") and ("Key: " .. ns.keyNames.Full(v.key)) or "No key yet"
         if v.taken then out[#out + 1] = v.taken end
         if v.macro then out[#out + 1] = "Its macro: " .. v.macro end
         if #(v.noRoom or {}) > 0 then out[#out + 1] = "No room in the macro now for " .. L.Few(v.noRoom, 4) .. ": it goes in once one is in sight, out of a fight." end

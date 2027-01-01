@@ -79,7 +79,7 @@ ns:Register("test", "click casting: the clicks in the order of the keys, then of
         click(3, "MiddleButton", 1, 10), click(51, "LeftButton", 1, 10), TARGET, click(12, "LeftButton", 1, 10) }
     local out = {}
     for i, b in ipairs(C.Sort(list)) do out[i] = ns.clickCheck.PressWords(b) end
-    t:eq(table.concat(out, "; "), "Left click; Right click; Shift + Middle click; Shift + Right click; Ctrl + Left click; Ctrl + Button 4; "
+    t:eq(table.concat(out, "; "), "Left click; Right click; Shift + Middle click; Shift + Right click; Ctrl + Left click; Ctrl + Mouse button 4; "
         .. "Alt + Right click; Shift + Ctrl + Left click; Shift + Alt + Left click", "none, Shift, Ctrl, Alt, then two together")
     t:eq(list[1].modifiers, 48, "the list given is left as it was")
 end)

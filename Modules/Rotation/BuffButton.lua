@@ -853,14 +853,7 @@ function BB.KeysOf(c)
     return out
 end
 function BB.Keys() return BB.KeysOf(cfg()) end
-local function keyLabel()
-    local short = ns.cast and ns.cast.ShortKey
-    local parts = {}
-    for _, key in ipairs(BB.Keys()) do
-        parts[#parts + 1] = short and short(key, GetBindingText and function(k) return GetBindingText(k, "KEY_", true) end) or key
-    end
-    return table.concat(parts, " / ")
-end
+local function keyLabel() return ns.keyNames.ShortOf(BB.Keys()) end
 
 -- Pure: does the self button fade by your health for this step? Not a held modifier's
 -- preview (s.mod), not while its edge pulses (a heal is wanted: then it must show). wants: HF.Wants(s).
@@ -949,7 +942,7 @@ function BB.TipInfo()
     local K = ns.careKeys
     local plan = K and K.plan or {}
     return { step = s, presses = { shift = plan.shift, ctrl = plan.ctrl, alt = plan.alt, more = plan.more },
-             key = key and ((GetBindingText and GetBindingText(key, "KEY_", true)) or key) or nil,
+             key = key and ns.keyNames.Short(key) or nil, keyFull = ns.keyNames.Full(key),
              locked = InCombatLockdown() and ("In a fight it holds " .. tostring(s and s.spell or "nothing") .. " (it can't change mid-fight).") or nil,
              notes = (#notes > 0 and notes) or (not key and { "No key yet: Flow Settings, Your easy key." }) or nil,
              menu = "Right-click: its jobs, and its set-up." }
@@ -1905,32 +1898,33 @@ ns.commands.buffbutton = function(arg)
     arg = (arg or ""):lower()
     if arg == "on" or arg == "off" then BB.Set(arg == "on") end
     ns:Print("self button: " .. (BB.On() and "on" or "off") .. " (/flow buffbutton on|off)")
-    print("  key: " .. (cfg().key or "none (/flow buffkey <key>)"))
+    print("  key: " .. (cfg().key and ns.keyNames.Short(cfg().key) or "none (/flow buffkey <key>)"))
     print("  shows now: " .. (current and describe(current) or "nothing"))
     print("  held for fights: " .. tostring(lastCast or "nothing cast from it yet"))
 end
 
+local function said(key) return key and ns.keyNames.Short(key) or "none" end
 ns.commands.buffkey = function(arg)
     arg = (arg or ""):gsub("%s+", ""):upper()
     if arg == "" then
-        ns:Print("self button key: " .. (cfg().key or "none") .. "  (/flow buffkey Q sets it, /flow buffkey off clears it)")
+        ns:Print("self button key: " .. said(cfg().key) .. "  (/flow buffkey Q sets it, /flow buffkey off clears it)")
         return
     end
     if arg == "OFF" then cfg().key = nil
     else
         local main = ns.cast and ns.cast.KeysOf and ns.cast.KeysOf(ns.db.cast) or {}
         for _, k in ipairs(main) do
-            if k == arg then ns:Print(arg .. " is already Flow's main key: pick another") return end
+            if k == arg then ns:Print(said(arg) .. " is already Flow's main key: pick another") return end
         end
         cfg().key = arg
         local other = GetBindingAction and GetBindingAction(arg)
         if other and other ~= "" then
             ns:Print(string.format("note: %s also did %s; while Flow's self button has it, it presses the self button.",
-                arg, _G["BINDING_NAME_" .. other] or other))
+                said(arg), _G["BINDING_NAME_" .. other] or other))
         end
     end
     applyKey()
-    ns:Print("self button key: " .. (cfg().key or "none"))
+    ns:Print("self button key: " .. said(cfg().key))
 end
 
 -- /flow buffkey2 <KEY>: a second key for the self button (off: clear it).
@@ -1938,7 +1932,7 @@ end
 ns.commands.buffkey2 = function(arg)
     arg = (arg or ""):gsub("%s+", ""):upper()
     if arg == "" then
-        ns:Print("self button's second key: " .. (cfg().key2 or "none") .. "  (/flow buffkey2 R sets it, /flow buffkey2 off clears it)")
+        ns:Print("self button's second key: " .. said(cfg().key2) .. "  (/flow buffkey2 R sets it, /flow buffkey2 off clears it)")
         return
     end
     if InCombatLockdown() then ns:Print("key bindings can't change in a fight") return end
@@ -1946,11 +1940,11 @@ ns.commands.buffkey2 = function(arg)
         BB.SetKey(nil, 2)
     else
         for _, k in ipairs(ns.cast and ns.cast.KeysOf and ns.cast.KeysOf(ns.db.cast) or {}) do
-            if k == arg then ns:Print(arg .. " is already Flow's main key: pick another") return end
+            if k == arg then ns:Print(said(arg) .. " is already Flow's main key: pick another") return end
         end
         BB.SetKey(arg, 2)
     end
-    ns:Print("self button's second key: " .. (cfg().key2 or "none"))
+    ns:Print("self button's second key: " .. said(cfg().key2))
 end
 
 -- The button's new name (0.35.278: "the target and self buttons"): the same

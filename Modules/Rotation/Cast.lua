@@ -230,43 +230,11 @@ local function assistantSpell()
     if ok and id then return (A.SpellInfo(id)) end
 end
 
--- A key's name short enough for the corner of the target button: "Mouse
--- Button 5" -> "MB5", "SHIFT-NUMPAD3" -> "S-N3", "SPACE" -> "Spc". Keys
--- already short ("`", "F", "1") stay as the game names them.
-local SHORT = {
-    SPACE = "Spc", ESCAPE = "Esc", BACKSPACE = "Bksp", CAPSLOCK = "Caps", ENTER = "Ent", TAB = "Tab",
-    PAGEUP = "PgUp", PAGEDOWN = "PgDn", INSERT = "Ins", DELETE = "Del", HOME = "Home", END = "End",
-    UP = "Up", DOWN = "Dn", LEFT = "Lt", RIGHT = "Rt",
-    MOUSEWHEELUP = "WhUp", MOUSEWHEELDOWN = "WhDn",
-    NUMPADPLUS = "N+", NUMPADMINUS = "N-", NUMPADMULTIPLY = "N*", NUMPADDIVIDE = "N/", NUMPADDECIMAL = "N.",
-}
-local MOD = { ALT = "A-", CTRL = "C-", SHIFT = "S-", META = "M-" }
-function C.ShortKey(key, bindingText)
-    if type(key) ~= "string" or key == "" then return "" end
-    local mods, base = "", key
-    while true do
-        local m, rest = base:match("^(%u+)%-(.+)$")
-        if not (m and MOD[m]) then break end
-        mods, base = mods .. MOD[m], rest
-    end
-    local short = SHORT[base] or (base:match("^BUTTON(%d+)$") and "MB" .. base:match("^BUTTON(%d+)$"))
-        or (base:match("^NUMPAD(%d)$") and "N" .. base:match("^NUMPAD(%d)$"))
-    if not short then
-        local text = bindingText and bindingText(base) or nil
-        short = (text and #text <= 3) and text or base
-    end
-    return mods .. short
-end
-
 -- "`" or "` / F" (both keys). short: the target button's corner ("` / MB5");
--- otherwise the game's full names (tooltips, settings).
+-- otherwise in full, "Mouse button 5 (MB5)" (tooltips, settings).
 function C:KeyLabel(short)
-    local out = {}
-    local text = GetBindingText and function(k) return GetBindingText(k, "KEY_", true) end
-    for _, key in ipairs(C.KeysOf(ns.db.cast)) do
-        out[#out + 1] = short and C.ShortKey(key, text) or (text and text(key)) or key
-    end
-    return table.concat(out, " / ")
+    local K, keys = ns.keyNames, C.KeysOf(ns.db.cast)
+    return short and K.ShortOf(keys) or K.FullOf(keys)
 end
 
 -- The target button's tooltip: what it does now (the spell's or item's own
@@ -327,8 +295,8 @@ function C.TipInfo()
     more[#more + 1] = "In a fight the press Flow advises pulses; advice that's on none of them shows in the corner (bar:), where it also glows on your bars."
     local locked = InCombatLockdown() and lockedSpell and (not s or lockedSpell ~= s.spell)
         and ("The key casts " .. lockedSpell .. " this fight (it can't change in combat).") or nil
-    local key = C:KeyLabel()
-    return { step = s, presses = C:Slots(), key = key ~= "" and key or nil, locked = locked, more = more,
+    local key = C:KeyLabel(true)
+    return { step = s, presses = C:Slots(), key = key ~= "" and key or nil, keyFull = C:KeyLabel(), locked = locked, more = more,
              notes = key == "" and { "No key yet: Flow Settings, Your easy key." } or nil,
              menu = "Right-click: its jobs, and its set-up." }
 end
@@ -353,11 +321,11 @@ local function refreshLabels()
     local healKey = first and C.HealSpell and C:HealSpell() and C.HealKeyFor(first)
     if InCombatLockdown() and healKey and live and live.spell and (live.kind == "heal" or live.kind == "emergency")
         and lockedSpell ~= live.spell then
-        keyText:SetText("|cff66ff66S-" .. C.ShortKey(first, GetBindingText and function(k) return GetBindingText(k, "KEY_", true) end) .. "|r")
+        keyText:SetText("|cff66ff66S-" .. ns.keyNames.Short(first) .. "|r")
         if not ns.db.cast.healTipShown then
             ns.db.cast.healTipShown = true
             ns:Print(string.format("tip: Shift + %s casts %s on you, even in a fight (the key itself can't change mid-fight).",
-                (GetBindingText and GetBindingText(first, "KEY_", true)) or first, C:HealSpell()))
+                ns.keyNames.Short(first), C:HealSpell()))
         end
     else
         keyText:SetText(C:KeyLabel(true))
@@ -1425,7 +1393,7 @@ function C:Test()
     if #keys == 0 then print("  key: not set (/flow settings)") end
     for i, key in ipairs(keys) do
         print(string.format("  key%s: %s (%s), bound to %s", i == 1 and "" or " " .. i,
-            (GetBindingText and GetBindingText(key, "KEY_", true)) or key, key, tostring(GetBindingAction(key, true))))
+            ns.keyNames.Full(key), key, tostring(GetBindingAction(key, true))))
     end
     local first = keys[1]
     -- The queue: what each modifier + key casts, and what the game has it bound to.

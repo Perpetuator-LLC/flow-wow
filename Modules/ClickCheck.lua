@@ -28,7 +28,7 @@ local CC = {}
 ns.clickCheck = CC
 
 local BUTTON_NAME = { BUTTON1 = "Left button", BUTTON2 = "Right button", BUTTON3 = "Middle button",
-                      BUTTON4 = "Button 4", BUTTON5 = "Button 5" }
+                      BUTTON4 = "Mouse button 4", BUTTON5 = "Mouse button 5" }
 -- The game names the buttons "LeftButton", "RightButton"... here (0.35.171
 -- expected "BUTTON1" and so called a perfectly good left click dead).
 local BUTTON_ID = { LeftButton = "BUTTON1", RightButton = "BUTTON2", MiddleButton = "BUTTON3",
@@ -170,7 +170,7 @@ function CC.Report(bindings, spellName, modText, rankOf, bestOf)
     for _, b in ipairs(CC.SortBindings(bindings)) do
         local id = CC.Button(b.button)
         local n = type(id) == "string" and id:match("^BUTTON(%d+)$")
-        local press = string.format("%s%s", modText and modText(b.modifiers or 0) or "", BUTTON_NAME[id] or (n and ("Button " .. n)) or tostring(b.button))
+        local press = string.format("%s%s", modText and modText(b.modifiers or 0) or "", BUTTON_NAME[id] or (n and ("Mouse button " .. n)) or tostring(b.button))
         local note = ""
         if b.type == TYPE.SPELL and rankOf then
             local cast = rankOf(b.actionID)
@@ -238,7 +238,7 @@ local function modText(mods)
     return "modifier " .. tostring(mods) .. " + "
 end
 
--- (26.53.71) Pure: one binding's press, as you'd say it: "Alt + Left click", "Shift + Button 4".
+-- (26.53.71) Pure: one binding's press, as you'd say it: "Alt + Left click", "Shift + Mouse button 4".
 function CC.PressWords(b)
     local id = CC.Button(b.button)
     local name = BUTTON_NAME[id] or tostring(b.button)

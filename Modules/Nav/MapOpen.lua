@@ -59,10 +59,10 @@ end
 
 -- Is the world map up? Only reads (and the tests stand in for it, never for the map).
 function O.MapShown() return WorldMapFrame and WorldMapFrame:IsShown() and true or false end
--- Your key for the world map, as the game writes it, or nil.
+-- Your key for the world map, short, or nil.
 function O.MapKey()
     local key = GetBindingKey and GetBindingKey("TOGGLEWORLDMAP")
-    return key and ((GetBindingText and GetBindingText(key, "KEY_", true)) or key) or nil
+    return key and ns.keyNames.Short(key) or nil
 end
 -- Pure: is this click on a link with opts the map's?
 function O.IsMapClick(button, ctrl, opts) return button == "LeftButton" and (ctrl or not opts.ctrl) and true or false end

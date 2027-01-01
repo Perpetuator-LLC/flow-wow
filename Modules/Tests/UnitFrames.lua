@@ -668,7 +668,7 @@ ns:Register("test", "clicks: the card and /flow clicks list the buttons as they 
     t:eq(report[3], "Shift + Left button: casts Left", "Shift: left")
     t:eq(report[4], "Shift + Middle button: casts Middle", "then middle")
     t:eq(report[5], "Shift + Right button: casts Right", "then right")
-    t:eq(report[6], "Shift + Button 6: casts Six", "then button 6, named")
+    t:eq(report[6], "Shift + Mouse button 6: casts Six", "then button 6, named")
 end)
 
 ns:Register("test", "unitframes: which frames stand, numbers or percent, size, lock", function(t)

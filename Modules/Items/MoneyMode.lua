@@ -160,7 +160,7 @@ end
 local function keyName()
     local C = ns.cast
     local keys = C and C.KeysOf and ns.db.cast and C.KeysOf(ns.db.cast) or {}
-    return keys[1]
+    return keys[1] and ns.keyNames.Short(keys[1]) or nil
 end
 local function arrive(where)
     if not MM.On() then return end

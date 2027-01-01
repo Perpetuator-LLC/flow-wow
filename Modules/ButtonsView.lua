@@ -59,8 +59,7 @@ end
 -- (0.35.563) Short, for the key boxes ("MB5", "C-S-E"); the full name is in their tooltip.
 local function shortKey(key)
     if not key then return "|cff777777none|r" end
-    local C = ns.cast
-    return (C and C.ShortKey and C.ShortKey(key)) or keyText(key)
+    return ns.keyNames.Short(key)
 end
 V.ShortKey = shortKey
 -- Pure: a button's row title. b: 1, 2, ...
@@ -1018,7 +1017,7 @@ function V.FirstKeyNow()
         local ok, _, lock = pcall(FO.Now)
         first = ok and lock or nil
     end
-    return V.FirstKeyWords(first, J().KeyOf(1, 1))
+    return V.FirstKeyWords(first, ns.keyNames.Short(J().KeyOf(1, 1)))
 end
 function V.GuideDone(text)
     local finished = V.guiding ~= nil

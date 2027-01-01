@@ -721,8 +721,7 @@ end
 function J.KeyWord(b)
     local k = J.KeyOf(b, 1)
     if not k then return nil end
-    local C = ns.cast
-    return (C and C.ShortKey and C.ShortKey(k)) or k
+    return ns.keyNames.Short(k)
 end
 -- "Button 3 (R)"
 function J.Title(b)

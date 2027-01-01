@@ -635,6 +635,7 @@ list to walk through.
 
 ## Settings, set-up and your screen
 
+- **26.53.246** Every key has one name: short on buttons, bars and lines (MB5, S-MB5, C-S-E), whole in a tooltip ("Mouse button 5 (MB5)") (not checked in game yet). *Just happens*
 - **26.53.210** Every option on the thing it changes: right-click it, or a window's title bar or cog. Flow Settings keeps what's global, with "What Flow shows"; its search finds the rest, says where it is and opens it (not checked in game yet). *Right-click what you see; `/flow settings`, the search box*
 - **26.53.208** Flow Top Bar: on the right the clock stands in the corner, the zone beside it, then the coordinates; a click on the zone opens the world map, another closes it; no tooltip says its title twice (not checked in game yet). *Click the zone; Ctrl + click with the minimap in the bar*
 - **26.53.199** Flow Top Bar: your reputation's tooltip says how far the next standing is, which quests raise it (or cost it), and what its vendors sell that you could use (not checked in game yet). *Point at the reputation strip or item, Ctrl for the lists; right-click the item for the game's reputation window*

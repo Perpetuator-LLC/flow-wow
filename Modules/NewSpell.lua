@@ -126,7 +126,7 @@ function NS.Placeable(entries)
 end
 -- What a row says about where the spell is.
 function NS.RowWhere(e)
-    if e.key then return "key: " .. e.key end
+    if e.key then return "key: " .. ns.keyNames.Short(e.key) end
     if e.slot then return NS.SlotName(e.slot) end
     if e.skipped then return "not on your bars" end
     return "|cff999999not on a bar yet|r"
@@ -280,8 +280,9 @@ local function build()
         f.pending = full
         local now, moves = NS.KeyNow(full)
         setMode("confirm")
-        setStatus(string.format("Bind %s to %s?%s", full, f.target.name,
-            now ~= "" and string.format("\n%s does now: %s%s", full, now, moves and "  |cffff6060(it moves you!)|r" or "")
+        local said = ns.keyNames.Short(full)
+        setStatus(string.format("Bind %s to %s?%s", ns.keyNames.Full(full), f.target.name,
+            now ~= "" and string.format("\n%s does now: %s%s", said, now, moves and "  |cffff6060(it moves you!)|r" or "")
             or "\n(that key isn't used yet)"))
     end })
     f.yes:SetScript("OnClick", function()
@@ -294,7 +295,7 @@ local function build()
                 if SaveBindings and GetCurrentBindingSet then SaveBindings(GetCurrentBindingSet()) end
             end)
             e.key = key
-            setStatus(string.format(later and "%s casts %s after this fight." or "%s now casts %s.", key, e.name))
+            setStatus(string.format(later and "%s casts %s after this fight." or "%s now casts %s.", ns.keyNames.Short(key), e.name))
         end
         setMode("choose")
     end)
@@ -672,12 +673,12 @@ ns.commands.keys = function()
         ns:Print("no key casts a spell directly: they all go through your bars.")
     else
         ns:Print("keys that cast a spell directly (not from a bar):")
-        for _, e in ipairs(spells) do print("  " .. e.key .. ": " .. e.name) end
+        for _, e in ipairs(spells) do print("  " .. ns.keyNames.Short(e.key) .. ": " .. e.name) end
     end
     local C = ns.cast
     local keys = C and C.KeysOf and C.KeysOf(ns.db.cast) or {}
     if #keys > 0 then
-        print("  Flow key: " .. table.concat(keys, ", "))
+        print("  Flow key: " .. ns.keyNames.ShortOf(keys))
         for _, line in ipairs(C.QueueLines and C.QueueLines(C:Slots()) or {}) do print("    " .. line) end
     end
     print("  Change them: Key on the Flow Spells list, or /flow bind (hover a bar button, press a key).")

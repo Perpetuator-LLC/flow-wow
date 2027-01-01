@@ -8383,10 +8383,10 @@ function N.LogWords(title, key, shown)
     if key then return "press " .. key .. " for WoW's quest log, then click " .. name .. "." end
     return "click the Quest Log button on WoW's menu bar, then " .. name .. "."
 end
--- Your key for the game's quest log, as the game writes it, or nil.
+-- Your key for the game's quest log, short, or nil.
 function N.LogKey()
     local key = GetBindingKey and GetBindingKey("TOGGLEQUESTLOG")
-    return key and ((GetBindingText and GetBindingText(key, "KEY_", true)) or key) or nil
+    return key and ns.keyNames.Short(key) or nil
 end
 -- Ctrl+click on the quest link with no secure button over it (a fight, a client without the game's button):
 -- the quest selected in the game's log, and how to open it said once. -> "game" | nil (not a quest's step)

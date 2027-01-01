@@ -482,14 +482,7 @@ ns:On("VIGNETTES_UPDATED", function() pcall(vignettes) end)
 -------------------------------------------------------------------------------
 local btn, build   -- (build: below; declared here, L.Apply calls it)
 -- Pure: the key as the buttons show one ("F12", "S-F12"), or "" for none.
-function L.KeyText(key)
-    if type(key) ~= "string" or key == "" then return "" end
-    if ns.cast and ns.cast.ShortKey then
-        local ok, s = pcall(ns.cast.ShortKey, key)
-        if ok and type(s) == "string" then return s end
-    end
-    return key
-end
+function L.KeyText(key) return ns.keyNames.Short(key) end
 -- Pure: the tooltip's rows. names; key; mode ("target" | "pull"); full: Ctrl held. -> { text }
 function L.TipRows(names, key, mode, full)
     local rows = { "Flow Look" .. ((key and key ~= "") and (" · " .. key) or "") }
@@ -1306,18 +1299,7 @@ function L.MouseKey(button)
     return n and n >= 3 and ("BUTTON" .. n) or nil
 end
 -- Pure: a binding in words: "CTRL-BUTTON4" -> "Ctrl + mouse button 4".
-function L.KeyWords(key)
-    if type(key) ~= "string" then return "" end
-    local held, last = "", key
-    for _, m in ipairs({ { "ALT-", "Alt + " }, { "CTRL-", "Ctrl + " }, { "SHIFT-", "Shift + " } }) do
-        if #last > #m[1] and last:sub(1, #m[1]) == m[1] then held, last = held .. m[2], last:sub(#m[1] + 1) end
-    end
-    local n = last:match("^BUTTON(%d+)$")
-    if n then last = "mouse button " .. n
-    elseif last == "MOUSEWHEELUP" then last = "mouse wheel up"
-    elseif last == "MOUSEWHEELDOWN" then last = "mouse wheel down" end
-    return held .. last
-end
+function L.KeyWords(key) return (ns.keyNames.Words(key)) end
 -- Pure: the names you looked for before, newest last, at most L.HISTORY_MAX (one moved to the end when used again).
 L.HISTORY_MAX = 10
 function L.AddHistory(list, entry)

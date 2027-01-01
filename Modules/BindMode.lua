@@ -40,7 +40,7 @@ local staged = {}     -- { { key, cmd, label, was } } in order; cmd nil = clear 
 local capture, panel, confirm
 local turns = 0       -- how often it was opened or closed (did a self-test?)
 
-local function keyText(key) return (GetBindingText and GetBindingText(key, "KEY_", true)) or key end
+local keyText = ns.keyNames.Short
 local function cmdName(cmd)
     if cmd == FLOW_CAST then return "Flow cast key" end
     return (cmd and _G["BINDING_NAME_" .. cmd]) or cmd or "nothing"

@@ -338,7 +338,7 @@ function WA.Where(w)
         return "your hearthstone is in your bags"
     elseif w.kind == "recall" or w.kind == "spell" then
         local name = w.kind == "recall" and "Astral Recall" or w.name
-        return key and string.format("%s is on your %s key", name, key) or (name .. " is in your spellbook")
+        return key and string.format("%s is on your %s key", name, ns.keyNames.Short(key)) or (name .. " is in your spellbook")
     elseif w.kind == "portal" then return string.format("ask your mage for a portal to %s: Flow can't see whether they have it", tostring(w.city))
     end
     return "run back to the door: the arrow is there again as you come out"

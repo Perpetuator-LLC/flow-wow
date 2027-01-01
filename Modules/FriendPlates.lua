@@ -51,10 +51,10 @@ function F.Default(who)
     local cvar = F.Name(who)
     return cvar ~= nil and GetCVarDefault ~= nil and GetCVarDefault(cvar) == "1"
 end
--- The key that switches the players' (all of them, with one setting), in the game's words, or nil.
+-- The key that switches the players' (all of them, with one setting), in words, or nil.
 function F.Key()
     local key = GetBindingKey and GetBindingKey("FRIENDNAMEPLATES")
-    return key and (GetBindingText and GetBindingText(key) or key) or nil
+    return key and ns.keyNames.Full(key) or nil
 end
 
 -- Pure: what to say of those that are off. players, people: as F.On has them; key: F.Key's; one: the client has one setting for both.

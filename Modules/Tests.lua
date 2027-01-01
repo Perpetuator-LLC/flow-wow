@@ -6676,18 +6676,6 @@ ns:Register("test", "route: quests Flow can't place are listed with the reason",
     t:ok(all:find("can't place (event)", 1, true) ~= nil, "an event objective: said")
 end)
 
-ns:Register("test", "target button: short key names in its corner", function(t)
-    local C = ns.cast
-    local text = function(k) return ({ ["`"] = "`", F = "F", BUTTON5 = "Mouse Button 5", F12 = "F12" })[k] end
-    t:eq(C.ShortKey("BUTTON5", text), "MB5", "Mouse Button 5 -> MB5")
-    t:eq(C.ShortKey("`", text), "`", "short keys stay")
-    t:eq(C.ShortKey("SHIFT-BUTTON4", text), "S-MB4", "with Shift")
-    t:eq(C.ShortKey("ALT-CTRL-NUMPAD3", text), "A-C-N3", "modifiers and the num pad")
-    t:eq(C.ShortKey("SPACE", text), "Spc", "Spacebar -> Spc")
-    t:eq(C.ShortKey("F12", text), "F12", "F12 stays")
-    t:eq(C.ShortKey(nil, text), "", "no key: nothing")
-end)
-
 ns:Register("test", "improvements: click hides, Hidden lists them, links open the thing", function(t)
     local Adv = ns.advisor
     t:eq(Adv.KeyOf({ source = "train", text = "Train 2 spell(s)" }), Adv.KeyOf({ source = "train", text = "Train 3 spell(s)" }),

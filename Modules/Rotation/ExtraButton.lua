@@ -470,7 +470,7 @@ local function show(b, list)
         btn:SetAlpha(has and 1 or 0.55)
     end
     local k = J().KeyOf(b, 1)
-    btn.keyText:SetText(k and ns.cast and ns.cast.ShortKey and ns.cast.ShortKey(k) or (k or ""))
+    btn.keyText:SetText(ns.keyNames.Short(k))
     -- (0.35.583) What Shift, Ctrl, Alt and Ctrl + Shift with its key cast: the small icons beside it,
     -- laid out for its side of the screen and its place in a pair (again only when either changes).
     local side = ns.ButtonSide and ns.ButtonSide(btn) or "left"
@@ -755,7 +755,7 @@ local function build(b)
             end
             local k = J().KeyOf(b, 1)
             return { step = btn.flowStep, presses = { shift = steps[2], ctrl = steps[3], alt = steps[4], more = steps[5] },
-                     key = k and ns.cast and ns.cast.ShortKey and ns.cast.ShortKey(k) or k, more = more,
+                     key = k and ns.keyNames.Short(k) or nil, keyFull = ns.keyNames.Full(k), more = more,
                      notes = not k and { "No key yet: Flow Settings, Your easy key." } or nil,
                      menu = "Right-click: its jobs, and its set-up." }
         end)

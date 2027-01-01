@@ -359,6 +359,8 @@ If anything is there, fix it before other work, even if nobody mentioned it:
 - Comments explain *why* and what the player sees, in plain English.
 - Player-facing text is short, plain and specific ("Loot Stringy Wolf Meat 9/66"), never
   jargon.
+- A key's name comes from `ns.keyNames` (26.53.246, `Modules/KeyNames.lua`): `Short` ("MB5") on a button, a bar and in a line, `Full` ("Mouse button 5 (MB5)") once in a tooltip.
+  Never the saved "BUTTON5" nor the game's "Button 5": Flow's own buttons have numbers. Lint refuses `GetBindingText` elsewhere.
 - An item's name comes from `ns.itemName` (26.53.128, `Modules/Items/ItemName.lua`: `Say`, `InStep` in a step, `Diag` in the
   diagnostics), never `"item " .. id`: the game loads names late. Lint refuses it.
 - **Where to send a problem** is always GitHub's issue forms, https://github.com/Perpetuator-LLC/flow-wow/issues/new/choose

@@ -848,7 +848,7 @@ end
 
 local function label(key)
     if not key then return "not set" end
-    return (GetBindingText and GetBindingText(key, "KEY_", true)) or key
+    return ns.keyNames.Full(key)
 end
 -- (0.35.554: for the Flow Buttons window's own key capture, ButtonsView.lua.)
 S.WithModifiers, S.KeyLabel, S.MOUSE, S.MODIFIER_KEYS = withModifiers, label, MOUSE, MODIFIER_KEYS

@@ -27,7 +27,8 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.244; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.246; unchecked)
+- [ ] (26.53.246) With Flow Look on a mouse button: let it look for something and look at Flow Top Bar, then point at it, then at a Flow button. **See:** "MB5" on the bar, "Key: Mouse button 5 (MB5)" in the tooltip, and in the button's tooltip the whole name once, short in the presses under Ctrl. `/flow bind`: a bar button with a mouse key says MB5 too. **(unchecked)**
 - [ ] (26.53.245) With Flow's unit frames on, as a rogue or a druid in Cat Form: target an enemy and hit it. **See:** your combo points in a line inside Flow's target frame, green when a finisher is ready; WoW's own points nowhere; the frame doesn't grow or move as they come and go. Untick "Combo points" (`/flow hud`, Unit frames, Target). **See:** WoW's own are back. Tick it again. **(unchecked)**
 - [ ] (26.53.245) As a druid go into Bear or Cat Form and out. **See:** a thin blue line of your mana under your rage or energy while in the form, WoW's own mana bar nowhere. Spend mana, shift again: the line is shorter. **(unchecked)**
 - [ ] (26.53.245) `/flow hud`, Unit frames, All: "Health as" and "Power as" stand under each other. Tick Amount, Total and Percent for power in turn, out of a fight and in one. **See:** your mana as "1.45K/1.9K" in its bar, rage and energy the same way; your target's too; no number over another. The diagnostics' "combo points" and "druid mana" lines under the unit frames say which of WoW's own this client has. **(unchecked)**

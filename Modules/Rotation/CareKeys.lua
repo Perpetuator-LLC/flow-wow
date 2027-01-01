@@ -630,7 +630,7 @@ function K.PressFor(advice, words)
     if not slot and K.Moved() and (advice.kind == "heal" or advice.kind == "emergency") and advice.spell then slot = "key" end
     if not slot then return nil end
     local key = BB.Keys()[1]
-    local label = (ns.cast and ns.cast.ShortKey and ns.cast.ShortKey(key, GetBindingText and function(k) return GetBindingText(k, "KEY_", true) end)) or key
+    local label = ns.keyNames.Short(key)
     return K.PressText(slot, label, words) .. (words and "" or ":")
 end
 -- Flow wants a heal right now (in a fight): the self button lights up.
@@ -703,10 +703,10 @@ function K.Lines()
     end
     if not K.Wanted() then out[1] = "heals and potions on the buff key: off" return out end
     local plan = K.plan or {}
-    out[1] = string.format("buff key %s in a fight: %s", table.concat(BB.Keys(), " / "), nameOf(plan.key))
+    out[1] = string.format("buff key %s in a fight: %s", ns.keyNames.ShortOf(BB.Keys()), nameOf(plan.key))
     for _, slot in ipairs(K.SLOTS) do
         local modKey = K.KeyFor(BB.Keys()[1], slot)
-        out[#out + 1] = string.format("  %s (%s): %s%s", K.NAME[slot], tostring(modKey), nameOf(plan[slot]),
+        out[#out + 1] = string.format("  %s (%s): %s%s", K.NAME[slot], modKey and ns.keyNames.Short(modKey) or "no key", nameOf(plan[slot]),
             slotText[slot] and (" [set as " .. slotText[slot] .. "]") or "")
     end
     out[#out + 1] = BB.TakesMine and BB.TakesMine()

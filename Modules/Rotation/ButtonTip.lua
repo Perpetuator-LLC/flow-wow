@@ -108,7 +108,8 @@ function BT.Rows(b, info, full)
     local function add(text, r, g, bl) rows[#rows + 1] = { text, r or 1, g or 1, bl or 1 } end
     local s = info.step
     rows[#rows + 1] = { rule = true }
-    add(string.format("Button %d%s", b, (info.key and info.key ~= "") and (" · " .. info.key) or ""), 0.6, 0.6, 0.6)
+    local full1 = info.keyFull or info.key          -- (the key's whole name here, once; short in the presses under it)
+    add(string.format("Button %d%s", b, (full1 and full1 ~= "") and (" · " .. full1) or ""), 0.6, 0.6, 0.6)
     -- (0.35.736) A modifier held: what that press casts heads it (its own tooltip is above), and the
     -- key's own spell is named after it: "if I'm holding the modifier, it shows that modifier. If I
     -- let go, it goes back to the default button."

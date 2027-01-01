@@ -1290,7 +1290,8 @@ function BI.EmergencyStep(why)
     if not it then return nil end
     local C = ns.cast
     local first = C and C.Keys and C:Keys()[1]
-    local how = BI.EmergencyHow("item:" .. it.id, C and C.EmergencyItem and C:EmergencyItem(), first and C.ItemKeyFor and C.ItemKeyFor(first))
+    local altKey = first and C.ItemKeyFor and C.ItemKeyFor(first) or nil
+    local how = BI.EmergencyHow("item:" .. it.id, C and C.EmergencyItem and C:EmergencyItem(), altKey and ns.keyNames.Short(altKey))
     local K = ns.careKeys
     if K and K.Holds and K.Holds("item:" .. it.id) and K.PressFor then
         how = "press " .. (K.PressFor({ item = "item:" .. it.id }, true) or "Alt + your second key")

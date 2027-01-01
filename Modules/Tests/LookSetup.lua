@@ -292,7 +292,7 @@ ns:Register("test", "click: Flow Look's Key box: click it, press a key or a mous
         local key = d.key
         t:ok(type(key) == "string" and key:find("BUTTON4", 1, true), "kept: " .. tostring(key))
         t:ok(wrote == 1 and d.macro == true, "its macro made, no other click")
-        t:ok(f.keyBtn:GetText():find("mouse button 4", 1, true) ~= nil, "the box says it: " .. f.keyBtn:GetText())
+        t:ok(f.keyBtn:GetText():find("ouse button 4 (MB4)", 1, true) ~= nil, "the box says it: " .. f.keyBtn:GetText())
         -- One in use: taken too, lent by what it does otherwise.
         action = "TOGGLEBACKPACK"
         L.TakeKey(f, "F12")

@@ -1,5 +1,11 @@
 # Changelog
 
+## 26.53.246
+
+Not checked in game yet:
+
+- **A mouse button has one short name everywhere: MB5.** Flow Look's item on Flow Top Bar said "BUTTON5", Flow Key Bindings and some tips "Button 5", which could be one of Flow's own buttons. On a bar, a button and in a line of text it's MB5 now, S-MB5 with Shift. A tooltip says it whole, once: "Mouse button 5 (MB5)".
+
 ## 26.53.245
 
 From playing with the unit frames. Not checked in game yet:
@@ -1574,6 +1580,7 @@ Not checked in game yet:
 - **Tooltips follow your click.** Deposit's, Withdraw's and the lists' tooltips change the moment you click, and when the list moves up you get the next line's. The Flow Seller's do the same after a sale.
 - Deposit's grid now shows spare stacks of food or potions as green, with how many go, and what Flow has just taken out as grey. Before, the button moved or left them and the grid didn't say so.
 - With your bags and your bank both full, Move all swaps a thing for a thing again. It had stopped doing that.
+
 ## 26.53.75
 
 Not checked in game yet:
@@ -2401,6 +2408,7 @@ Not checked in game yet:
 - **It says why.** The reward's tooltip reads "Flow's pick: better for Feral (Bear), +6", and so does the chat line when you turn the quest in. When another reward is better for another set you keep, both say that too: "Better for Feral (Bear): Heavy Belt, +7".
 - **The same everywhere Flow says "that's an upgrade":** Need or Greed on a loot roll ("upgrade +4.0 for Feral (Bear): Need"), the chat line at a vendor, gear you can craft, a weapon whose skill you could train (kept, and the weapon master's step), and
   the specs Flow Dungeon Map and the boss panel start with. What Flow tells you to put on now still goes by the spec you play.
+
 ## 26.52.122
 
 Not checked in game yet:
@@ -4135,6 +4143,7 @@ Fixes from the review of pull request 80. None of it is checked in game yet.
     talents, gear sets, bag swaps, crafting, and windows Flow opens by itself (they wait, so nothing pops up mid-fight).
   - A dropped quest (Flow Quest Log's review) can be dropped in a fight. `/flow screen fix` puts Flow's plain frames back
     at once in a fight; only its buttons wait.
+
 ## 26.51.46
 
 - **An escort with a caravan learns what attacks it, as other escorts do** (found by the duplication audit; not
@@ -4503,6 +4512,7 @@ Fixes from the review of pull request 80. None of it is checked in game yet.
     already had a choice of theirs. They're your choices in Flow Buttons: change them there like any other.
   - The diagnostics' "--- pull" ends with a line saying whether any spell sat on two presses of one button or one of
     Flow's moved between the pulls of one form, and each one found goes into Flow Problems (kind "press").
+
 ## 26.51.16
 
 - **Every Flow tab on the game's windows has an icon.** Flow Professions and Flow Batch on the profession window
@@ -4682,6 +4692,7 @@ Fixes from the review of pull request 80. None of it is checked in game yet.
     what your last repairer asked (the game only tells the cost at a repairer). Its options set when Flow warns
     (under 10, 20, 30 or 50%) or turn the warning off.
   - **Friends online:** a click opens the game's friends list; the tooltip names who's online and where.
+
 ## 26.51.4
 
 - **Every place Flow tells you where to send a problem now names it: GitHub's issue forms** (not checked in game yet):
