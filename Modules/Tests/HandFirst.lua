@@ -41,8 +41,11 @@ local function world(t, w, fn)
     local HF, Q, N, A, H, QH, SP, DI = ns.handFirst, ns.quests, ns.nav, ns.api, ns.howTo, ns.questHeld, ns.skillPlan, ns.disposition
     local was = { HF.Get, HF.Objectives, Q.InLog, Q.LogIds, Q.UiMapForArea, N.ToWorld, N.PlayerPos, N.GotIt, A.Count, H.OnKeyring, H.UseText, QH.InMail, QH.InBank,
         SP.BankCount, ns.writs.Objectives, HF.Wait, ns.questMarks.Again, DI.Invalidate, ns.needsFirst.live, ns.needsFirst.after, ns.needsFirst.had, Q.QuestieGet }
-    local saved = { ns.db.quests.calledUp, ns.db.quests.handTakes, HF.watch }
-    ns.db.quests.calledUp, ns.db.quests.handTakes, HF.watch = {}, {}, {}
+    local saved = { ns.db.quests.calledUp, ns.db.quests.handTakes, HF.watch, ns.db.quests.handStory, HF.Later, HF.RouteSays, HF.had, HF.wasOpen }
+    ns.db.quests.calledUp, ns.db.quests.handTakes, HF.watch, ns.db.quests.handStory, HF.wasOpen = {}, {}, {}, {}, {}
+    w.later = {}
+    HF.Later = function(_, f) w.later[#w.later + 1] = f end
+    HF.RouteSays = function() return w.route or "a step" end
     w.held, w.bank, w.log = w.held or {}, w.bank or {}, w.log or { [QID] = true }
     w.data = w.data or data()
     HF.Get = function(kind, id) return w.data[kind] and w.data[kind][id] end
@@ -68,7 +71,7 @@ local function world(t, w, fn)
     t:runs("the steps", fn, w)
     HF.Get, HF.Objectives, Q.InLog, Q.LogIds, Q.UiMapForArea, N.ToWorld, N.PlayerPos, N.GotIt, A.Count, H.OnKeyring, H.UseText, QH.InMail, QH.InBank,
         SP.BankCount, ns.writs.Objectives, HF.Wait, ns.questMarks.Again, DI.Invalidate, ns.needsFirst.live, ns.needsFirst.after, ns.needsFirst.had, Q.QuestieGet = unpack(was, 1, 22)
-    ns.db.quests.calledUp, ns.db.quests.handTakes, HF.watch = unpack(saved, 1, 3)
+    ns.db.quests.calledUp, ns.db.quests.handTakes, HF.watch, ns.db.quests.handStory, HF.Later, HF.RouteSays, HF.had, HF.wasOpen = unpack(saved, 1, 8)
 end
 local function steps(w, level, grouped)
     local goals, by, bad = {}, {}, {}
@@ -210,17 +213,104 @@ ns:Register("test", "hand-in first: how many, by its page, the game, the words; 
     t:eq(HF.Things({ { name = "Ape Fang", want = 10, sure = false }, { name = "Wine", want = 5, sure = true } }), "about 10 Ape Fang and 5 Wine", "said as about")
 end)
 
-ns:Register("test", "hand-in first: a sign and your count on the mobs that have them", function(t)
+-- What a mob's nameplate and tooltip say of it. -> the sign's count and its step's key, the tooltip's first row
+local function seenOn(w, mob, goals)
+    local QM, N = ns.questMarks, ns.nav
+    local raw = w.data.GetQuest[QID]
+    local into = { items = {}, keys = {}, drops = {}, steps = {} }
+    QM.AddNeeds(raw, ns.needsFirst.ToFind(raw, { { text = "Heart of Grokk: 0/1", finished = w.done or false } }, ns.handFirst.Get), into)
+    local item = next(into.drops[mob:lower()] or {})
+    local needs, list, blocks, info = QM.NeedsFrom, N.Goals, QM.TipBlocks, ns.api.ItemInfo
+    ns.api.ItemInfo = function(id) local it = w.data.GetItem[id] return it and it.name end
+    QM.NeedsFrom = function(n) return into.steps[n:lower()] end
+    QM.TipBlocks = function() return {} end
+    N.Goals = function() return goals or {} end
+    local ok, rows = pcall(ns.dropTip.RowsFor, mob, nil, false)
+    QM.NeedsFrom, N.Goals, QM.TipBlocks, ns.api.ItemInfo = needs, list, blocks, info
+    if not ok then error(rows) end
+    return item and into.items[item], item and into.keys[item], rows[1], #rows
+end
+ns:Register("test", "hand-in first: the mobs that have them say so, on the nameplate and in the tooltip", function(t)
     world(t, { held = { [FANG] = 7 }, words = TEN }, function(w)
-        local raw = w.data.GetQuest[QID]
-        local e = ns.handFirst.ToFind(raw)[1]
-        t:ok(e and e.short and e.have == 7 and e.want == 10, "7 of 10")
-        t:eq(e and e.from[1], "Marsh Ape", "on whoever drops them")
+        local sign, key, row = seenOn(w, "Marsh Ape")
+        t:eq(sign, "7/10", "the sign's count, as an objective's")
+        t:eq(key, QID .. ":" .. GET, "for the step that gets them")
+        local LINE = "Flow: Ape Fang (Marsh Fever, 7/10): chance not known from it"
+        t:eq(row, LINE, "the tooltip: what, for which quest, how many; with no step on the route")
+        local _, goals = steps(w)
+        local _, _, routed, n = seenOn(w, "Marsh Ape", goals)
+        t:eq(routed, LINE, "with its step there: the same")
+        t:eq(n, select(4, seenOn(w, "Marsh Ape")), "and not twice")
+        t:eq((seenOn(w, "Grokk")), nil, "nothing of it on another mob")
         w.held[FANG] = 10
-        e = ns.handFirst.ToFind(raw)[1]
-        t:ok(e and not e.short and #e.from == 0, "all of them: no sign")
+        sign, _, row = seenOn(w, "Marsh Ape")
+        t:ok(sign == nil and row == nil, "enough: the sign and the line go")
+        w.held[FANG] = 0
         ns.db.quests.calledUp[QID .. ":1"] = { at = time() }
-        t:eq(#ns.handFirst.ToFind(raw), 0, "called up: none")
+        sign, _, row = seenOn(w, "Marsh Ape")
+        t:ok(sign == nil and row == nil, "handed in, and the mob is up: none")
+        ns.db.quests.calledUp[QID .. ":1"] = nil
+        sign, _, row = seenOn(w, "Marsh Ape")
+        t:ok(sign == "0/10" and row ~= nil, "it got away: both are back")
+        w.held[FANG], w.bank[FANG] = 7, 3
+        t:eq((seenOn(w, "Marsh Ape")), nil, "the rest lies in your bank: none to loot")
+    end)
+    -- Only about how many: it took one of them for enough, and the tooltip said nothing.
+    world(t, { held = { [FANG] = 7 }, data = data(function(d) d.GetQuest[HAND].objectivesText = { "" } end) }, function(w)
+        local was = ns.handFirst.Want
+        ns.handFirst.Want = function(raw, id) local _, _, link = was(raw, id); return link and 10 or nil, false, link end
+        local ok, err = pcall(function()
+            local sign, _, row = seenOn(w, "Marsh Ape")
+            t:eq(sign, "7/~10", "not sure: the sign says about")
+            t:eq(row, "Flow: Ape Fang (Marsh Fever, 7 of about 10): chance not known from it", "and so does the tooltip")
+        end)
+        ns.handFirst.Want = was
+        t:ok(ok, "it's written: " .. tostring(err))
+    end)
+    local have, need = ns.areas.Count({ text = "Get Ape Fang (7 of about 10)" })
+    t:ok(have == 7 and need == 10, "a step that says about has a count")
+    -- And any other thing a quest needs first: a key.
+    world(t, { data = data(function(d) d.GetQuest[QID].childQuests, d.GetQuest[QID].requiredSourceItems = nil, { FANG } end) }, function(w)
+        local sign, _, row = seenOn(w, "Marsh Ape")
+        t:ok(sign == "0/1" and row ~= nil, "a quest that needs one first: the same sign and line")
+        w.done = true
+        t:eq((seenOn(w, "Marsh Ape")), nil, "with the quest's objectives done: none")
+    end)
+end)
+
+ns:Register("test", "hand-in first: what happened is kept, with what the route said", function(t)
+    local HF = ns.handFirst
+    world(t, { held = { [FANG] = 12 } }, function(w)
+        local function settle(route) w.route = route; local l = w.later; w.later = {}; for _, f in ipairs(l) do f() end end
+        local story = function(i) return (ns.db.quests.handStory[i] or {}) end
+        steps(w)
+        w.route = "the hand-in"
+        HF.Opened(HAND, {})
+        t:ok(tostring(story(1).what):find("lists nothing", 1, true) ~= nil, "a page that says nothing: noted")
+        HF.Opened(HAND)
+        HF.HandedIn(HAND)
+        w.held[FANG] = 2
+        settle("the kill")
+        t:eq(story(2).what, "handed in at Doctor Umba", "the hand-in")
+        t:eq(story(2).took, "10 Ape Fang gone", "what it took")
+        t:ok(story(2).before == "the hand-in" and story(2).after == "the kill", "the route's first step before and after")
+        t:eq((ns.db.quests.handTakes[HAND] or {})[FANG], 10, "and how many it takes is known from that")
+        HF.LookDone()
+        local link = HF.watch[BEAST][QID .. ":1"]
+        HF.Saw(link, false)
+        HF.Saw(link, false)
+        HF.Saw(link, true)
+        w.done = true
+        HF.LookDone()
+        HF.LookDone()
+        local said = {}
+        for i, e in ipairs(ns.db.quests.handStory) do said[i] = e.what end
+        t:eq(table.concat(said, "; ", 3), "Doctor Umba takes 10 Ape Fang, by what the hand-in took; Grokk in sight, alive; Grokk is dead; the objective for Grokk is done",
+            "seen, dead and done, once each")
+        settle("the quest's hand-in")
+        t:ok(table.concat(HF.Lines(), "|"):find("Grokk is dead | the kill > the quest's hand-in", 1, true) ~= nil, "in the diagnostics")
+        for i = 1, HF.STORY + 5 do HF.Note("line " .. i) end
+        t:eq(#ns.db.quests.handStory, HF.STORY, "no more than that many")
     end)
 end)
 

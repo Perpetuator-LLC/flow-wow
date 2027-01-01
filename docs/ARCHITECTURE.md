@@ -675,6 +675,9 @@ second, repeatable quest.
 - **The step** `<quest>:hand:<hand-in>` (`HF.Apply`, after NeedsFirst.lua's words); the kill has it among its `deps`. Two mobs called up by one hand-in: one step.
 - **Called up** (`quests.calledUp`, per character): at `QUEST_TURNED_IN`, or the mob is seen alive (target, mouse, nameplate; by its number, `HF.watch`).
   Over `HF.UP_SECS` after it was last seen, or `HF.LOOT_SECS` after it was seen dead. Each change goes through `HF.Changed` (`ns.nav.GotIt`).
+- **On the mobs** (26.53.168): `NF.ToFind` (NeedsFirst.lua) is the one list of what a quest in your log needs first and is still to be found on mobs, a key as well as
+  what a hand-in takes. `ns.questMarks.AddNeeds` makes the nameplates' sign and count of it and, for the tooltip (`DT.StepsOf`), a step where the route has none.
+- **What happened** (`HF.Note`, `quests.handStory`, per character): page, hand-in, seen, dead, done, with the route's first step then and `HF.SETTLE` seconds later; in the diagnostics.
 - **How many** (`HF.Number`): the hand-in's page (`quests.handTakes`), the game's objectives for it, its words, the registered `about`. The last isn't sure, and is said so.
 
 ### Quests to learn something

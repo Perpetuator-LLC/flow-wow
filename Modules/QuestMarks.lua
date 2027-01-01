@@ -255,24 +255,40 @@ local function noteObjective(quest, n, text, kind, finished)
     local l = parseObjective(text):lower()
     if l ~= "" and not (killOf[l] and not killOf[l].done) then killOf[l] = { quest = quest, n = n, done = finished and true or false } end
 end
--- (26.53.166) What's to be got for a hand-in that calls up a quest's mob (HandFirst.lua): your count, on the mobs that drop it.
-local handHave = {}   -- [item] = how many you had when it was read
-local function addHand(quest)
-    for _, e in ipairs(ns.handFirst.ToFind(quest)) do
-        handHave[e.id] = e.have
-        if e.short then
-            local lname = e.name:lower()
-            items[lname], itemKey[lname] = e.want and e.sure and (e.have .. "/" .. e.want) or tostring(e.have), quest.Id .. ":item:" .. e.id
-            for _, mob in ipairs(e.from) do
-                local key = mob:lower()
-                dropsBy[key] = dropsBy[key] or {}
-                dropsBy[key][lname] = true
-            end
+-- (26.53.168) What a quest needs first and is still to be found (NeedsFirst.lua's NF.ToFind: a key, what a hand-in takes that
+-- calls up its mob): your count on the mobs that drop it, and a step for their tooltip (DropTip.lua), from the one list.
+local needBy = {}     -- [mob, lower case] = { a step as DropTip.lua reads it }
+local needHave = {}   -- [item] = how many you had when it was read
+-- Pure: quest: { Id, name }; found: NF.ToFind's; into: { items, keys, drops, steps }, as items, itemKey, dropsBy and needBy
+function ns.questMarks.AddNeeds(quest, found, into)
+    for _, e in ipairs(found) do
+        local lname, key = e.name:lower(), quest.Id .. ":item:" .. e.id
+        local more = e.want and (e.want > 1 or e.sure)
+        if not into.items[lname] then   -- (an objective wants it too: that count stands)
+            into.items[lname] = more and string.format(e.sure and "%d/%d" or "%d/~%d", e.have, e.want) or tostring(e.have)
+            into.keys[lname] = key
+        end
+        local step = { key = key, item = e.id, target = e.name, title = quest.name, npcs = e.from, kind = "collect",
+            text = "Get " .. e.name .. (more and string.format(e.sure and " %d/%d" or " (%d of about %d)", e.have, e.want) or "") }
+        for _, mob in ipairs(e.from) do
+            local l = mob:lower()
+            into.drops[l] = into.drops[l] or {}
+            into.drops[l][lname] = true
+            into.steps[l] = into.steps[l] or {}
+            table.insert(into.steps[l], step)
         end
     end
 end
+function ns.questMarks.NeedsFrom(name) return needBy[name:lower()] end
+local function addNeeds(quest, objectives)
+    if type(quest) ~= "table" then return end
+    for _, id in ipairs(ns.quests.SourceItems(quest)) do needHave[id] = ns.needsFirst.Have(id) end
+    local ok, found = pcall(ns.needsFirst.ToFind, quest, objectives, function(kind, id) return ns.quests:QuestieGet(kind, id) end)
+    if ok then ns.questMarks.AddNeeds(quest, found, { items = items, keys = itemKey, drops = dropsBy, steps = needBy })
+    elseif not ns.tests.running then pcall(ns.problems.Caught, found) end
+end
 local function readQuests()
-    wipe(handHave)
+    wipe(needHave); wipe(needBy)
     wipe(stepDone); wipe(killOf)
     wipe(kills); wipe(uses); wipe(items); wipe(itemKey); wipe(texts); wipe(dropsBy); wipe(banked); wipe(bankedId)
     if C_QuestLog and C_QuestLog.GetInfo and C_QuestLog.GetNumQuestLogEntries then
@@ -281,14 +297,15 @@ local function readQuests()
             if info and not info.isHeader and info.questID then
                 local ods, quest = questieObjectives(info.questID)
                 local finished = {}
-                for j, o in ipairs(C_QuestLog.GetQuestObjectives(info.questID) or {}) do
+                local objectives = C_QuestLog.GetQuestObjectives(info.questID) or {}
+                for j, o in ipairs(objectives) do
                     keyNow = info.questID .. ":" .. j
                     addObjective(o.text, o.type, o.finished, ods[j], quest)
                     noteObjective(info.questID, j, o.text, o.type, o.finished)
                     finished[j] = o.finished and true or false
                 end
                 addMarked(quest, finished)
-                addHand(quest)
+                addNeeds(quest, objectives)
             end
         end
     elseif GetNumQuestLogEntries then
@@ -296,16 +313,17 @@ local function readQuests()
             local _, _, _, isHeader, _, _, _, questID = GetQuestLogTitle(i)
             if not isHeader then
                 local ods, quest = questieObjectives(questID)
-                local done = {}
+                local done, objectives = {}, {}
                 for j = 1, GetNumQuestLeaderBoards(i) do
                     local text, kind, finished = GetQuestLogLeaderBoard(j, i)
                     keyNow = tostring(questID) .. ":" .. j
                     addObjective(text, kind, finished, ods[j], quest)
                     noteObjective(questID, j, text, kind, finished)
                     done[j] = finished and true or false
+                    objectives[j] = { text = text, finished = done[j] }
                 end
                 addMarked(quest, done)
-                addHand(quest)
+                addNeeds(quest, objectives)
             end
         end
     end
@@ -667,7 +685,7 @@ ns:On("PLAYER_ENTERING_WORLD", function() readQuests(); updateAll() end)
 ns:On("LOOT_OPENED", onLoot)
 -- (Looted some Kodo Meat: the profession mobs' counts follow.)
 ns:On("BAG_UPDATE_DELAYED", function()
-    for id, had in pairs(handHave) do if ns.needsFirst.Have(id) ~= had then ns.questMarks.Again() break end end
+    for id, had in pairs(needHave) do if ns.needsFirst.Have(id) ~= had then ns.questMarks.Again() break end end
     if next(profMobs) then profAt = -10; updateAll() end
 end)
 

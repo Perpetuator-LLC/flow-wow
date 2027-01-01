@@ -260,6 +260,7 @@ function AR.Count(goal)
     local text = tostring(goal and goal.text or "")
     local have, need, rest = text:match("(%d+) %-> (%d+)%s*(.-)%s*$")
     if not have then have, need, rest = text:match("(%d+)%s*/%s*(%d+)%s*(.-)%s*$") end
+    if not have then have, need = text:match("(%d+) of about (%d+)") end   -- (26.53.168: how many isn't known for sure)
     local name = goal and goal.target
     if not name and rest and rest ~= "" then name = (rest:gsub("%s+slain$", "")) end
     return tonumber(have), tonumber(need), tostring(name or (goal and (goal.title or goal.key)) or "?")

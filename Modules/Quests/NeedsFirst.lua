@@ -156,6 +156,34 @@ function NF.ToGet(quest, q, itemId, name, get)
     return not NF.UsedUp(q.id, itemId, q.objectives) and not NF.Passed(quest, itemId, get)
 end
 
+-- (26.53.168) What a quest of your log needs first and is still to be found on mobs: the one list for the sign on their
+-- nameplates (QuestMarks.lua) and the line in their tooltip (DropTip.lua). "It's not telling me to go get the gorilla fangs
+-- from the gorillas." As the steps have it: as many as it takes, your bank's and mail's counted, not one used up.
+-- objectives: the quest log's, { { text, finished } }; get(kind, id): the quest data's record
+-- -> { { id, name, have, want (nil: nobody has said), sure, from = { the mobs' names } } }
+function NF.ToFind(raw, objectives, get)
+    local out, Q = {}, ns.quests
+    if type(raw) ~= "table" or Q.Unfinished(objectives) == 0 then return out end
+    for _, id in ipairs(Q.SourceItems(raw)) do
+        local item = get("GetItem", id)
+        if item and item.name and type(item.npcDrops) == "table" and not Q.TooManySources(id) then
+            local want, sure, link = ns.handFirst.Want(raw, id)
+            if not link then want, sure = NF.WantOf(raw, item.name), true end
+            local have, away = NF.Have(id), ns.questHeld.InBank(id) + ns.questHeld.InMail(id)
+            if have + away < (want or 1) and NF.ToGet(raw, { id = raw.Id, objectives = objectives }, id, item.name, get)
+                and not Q.ForDoneObjective(ns.howTo.ItemSpell(id), objectives) then
+                local e = { id = id, name = item.name, have = have, want = want, sure = sure, from = {} }
+                for _, n in ipairs(item.npcDrops) do
+                    local npc = get("GetNPC", n)
+                    if npc and npc.name then e.from[#e.from + 1] = npc.name end
+                end
+                out[#out + 1] = e
+            end
+        end
+    end
+    return out
+end
+
 -------------------------------------------------------------------------------
 -- The words of a quest's steps (Goals.lua, once they're made and HowTo.lua has had its say)
 -------------------------------------------------------------------------------

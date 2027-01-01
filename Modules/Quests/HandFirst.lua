@@ -21,13 +21,17 @@
 --
 -- What comes of it:
 --   * its things are among what the quest needs first (ns.quests.SourceItems): steps to get them, out of the bank, at the
---     auction house, the signs on the mobs that drop them. Your bags keep them while the objective is open (HF.Kept).
+--     auction house, the sign and the tooltip's line on the mobs that drop them (NeedsFirst.lua's NF.ToFind). Your bags keep them while the objective is open (HF.Kept).
 --   * "<quest>:hand:<hand-in>": the step at whoever takes them; the kill waits for it.
 --   * called up (you handed in, or the mob is in sight alive): the kill is free, the steps before it are gone. Not seen for
 --     HF.UP_SECS, or dead for HF.LOOT_SECS and the objective still open: they start again.
 --   * how many it takes: the hand-in's own page once you've had it open, the game's words for that quest, the quest data's
 --     words, and last the registered "about".
 -- Flow never hands them in for you.
+--
+-- (26.53.168) What happened is kept (quests.handStory, this character's, the last HF.STORY): the page's number, the hand-in and
+-- what it took, the mob seen, dead, gone, the objective done, each with the route's first step then and HF.SETTLE seconds
+-- later. In the diagnostics under "hand-in first".
 -------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -38,8 +42,12 @@ HF.BESIDE = 0.6      -- the mob's spot and whoever calls it up: this near, in hu
 HF.UP_SECS = 300     -- called up or last seen this long ago: gone again
 HF.LOOT_SECS = 60    -- lying dead this long with the objective still open: someone else's
 HF.NONE = {}
+HF.STORY = 40        -- lines of what happened that are kept
+HF.SETTLE = 4        -- what the route says after each, this many seconds later
 
 HF.watch = {}        -- [mob's number] = { ["quest:objective"] = its link }: looked for while that is to do
+
+HF.wasOpen = {}      -- ["quest:objective"] = it was still to do when last looked at
 
 local safe = function(v) return ns.api.Safe(v) end
 
@@ -260,26 +268,6 @@ function HF.Want(raw, id)
     return nil
 end
 
--- What's still to be got for this quest's hand-ins, for the signs on the mobs that have it (QuestMarks.lua).
--- -> { { id, name, have, want (nil: nobody has said), sure, short (not enough yet), from = { the mobs' names } } }
-function HF.ToFind(raw)
-    local out = {}
-    for _, id in ipairs(HF.Items(raw)) do
-        local item = HF.Get("GetItem", id)
-        if item and item.name then
-            local want, sure = HF.Want(raw, id)
-            local e = { id = id, name = item.name, have = ns.needsFirst.Have(id), want = want, sure = sure, from = {} }
-            e.short = e.have < (e.want or 1)
-            for _, n in ipairs(e.short and item.npcDrops or HF.NONE) do
-                local npc = HF.Get("GetNPC", n)
-                if npc and npc.name then e.from[#e.from + 1] = npc.name end
-            end
-            out[#out + 1] = e
-        end
-    end
-    return out
-end
-
 -- The links of your log: fn(link).
 function HF.Each(fn)
     for id in pairs(ns.quests:LogIds() or HF.NONE) do
@@ -414,6 +402,35 @@ function HF.Steps(goals, from, q, all, by, points)
 end
 
 -------------------------------------------------------------------------------
+-- What happened, for the diagnostics
+-------------------------------------------------------------------------------
+function HF.Later(secs, fn) ns.perf.Later(secs, fn) end   -- (tests)
+-- The route's first step and, where it's another, the arrow's.
+function HF.RouteSays()
+    local N = ns.nav
+    local first, cur = N.plan and N.plan[1], N.current
+    first, cur = first and first.goal, cur and cur.goal
+    local text = first and tostring(first.text) or "nothing"
+    if cur and first and cur.key ~= first.key then text = text .. " (the arrow: " .. tostring(cur.text) .. ")" end
+    return text
+end
+-- then_(entry): what's known only once it has settled
+function HF.Note(what, then_)
+    local list = db("handStory")
+    local last = list[#list]
+    if last and last.what == what and time() - last.at < 60 then return last end   -- (the same again)
+    local e = { at = time(), what = what, before = HF.RouteSays() }
+    list[#list + 1] = e
+    while #list > HF.STORY do table.remove(list, 1) end
+    HF.Later(HF.SETTLE, function()
+        if then_ then then_(e) end
+        e.after = HF.RouteSays()
+        ns:Log("quests", "hand-in first: " .. e.what .. (e.took and (", " .. e.took) or "") .. "; the route: " .. e.before .. (e.after ~= e.before and (" > " .. e.after) or ", as before"))
+    end)
+    return e
+end
+
+-------------------------------------------------------------------------------
 -- The moment it changes
 -------------------------------------------------------------------------------
 function HF.Changed(why)
@@ -431,6 +448,7 @@ local function recheck(link)
     if left > 0 then return HF.Wait(link, left) end
     db("calledUp")[keyOf(link)] = nil
     if ns.quests:InLog(link.parent) and HF.Open(link) then
+        HF.Note(link.calls .. (s.dead and " died, and the objective is still open" or " not seen for a while") .. ": from the start again")
         HF.Changed(link.calls .. (s.dead and " is dead and your quest still wants it" or " hasn't been seen for a while") .. ", from the start again")
     end
 end
@@ -442,10 +460,33 @@ function HF.Wait(link, secs)
     ns.perf.Later(secs + 1, function() if waiting[key] == mine then recheck(link) end end)
 end
 
+-- What you carry of what it takes, as its page opens: what's gone after the hand-in is what it took.
+function HF.Carried(link)
+    HF.had = { child = link.child }
+    for _, id in ipairs(link.takes) do HF.had[id] = ns.needsFirst.Have(id) end
+end
+-- -> "10 Gorilla Fang gone"; nobody has said how many: learned from that
+function HF.Took(link, had)
+    local out, page = {}, {}
+    if not had or had.child ~= link.child then return nil end
+    for _, id in ipairs(link.takes) do
+        local n = (had[id] or 0) - ns.needsFirst.Have(id)
+        local item = HF.Get("GetItem", id)
+        if n > 0 then
+            out[#out + 1] = string.format("%d %s gone", n, item and item.name or ns.itemName.Diag(id))
+            if not select(2, HF.Number(link, id)) then page[#page + 1] = { id = id, n = n } end
+        end
+    end
+    if #page > 0 then HF.Learn(link.child, page, "by what the hand-in took") end
+    return #out > 0 and table.concat(out, ", ") or "nothing gone from your bags"
+end
+
 -- You handed it in: the mob is on its way.
 function HF.HandedIn(child)
     HF.Each(function(link)
         if link.child == child and HF.Open(link) then
+            local had = HF.had
+            HF.Note("handed in at " .. link.who.name, function(e) e.took = HF.Took(link, had) end)
             db("calledUp")[keyOf(link)] = { at = time() }
             HF.Wait(link, HF.UP_SECS)
             HF.Changed("you called up " .. link.calls)
@@ -455,9 +496,11 @@ end
 
 -- It's in sight, alive or dead.
 function HF.Saw(link, dead)
-    if not (ns.quests:InLog(link.parent) and HF.Open(link)) then return end
+    if not ns.quests:InLog(link.parent) then return end
     local all, key, now = db("calledUp"), keyOf(link), time()
     local up = HF.UpAt(all[key], now)
+    if dead and up and not all[key].dead then HF.Note(link.calls .. " is dead") end
+    if not HF.Open(link) then return end
     if dead then
         -- (Someone else's, before you called it up: nothing to you.)
         if not up or all[key].dead then return end
@@ -467,6 +510,7 @@ function HF.Saw(link, dead)
     end
     local s = up and all[key] or {}
     local again = s.dead ~= nil
+    if again or not s.seen then HF.Note(link.calls .. " in sight, alive") end
     s.seen, s.dead = now, nil
     all[key] = s
     if not up or again then HF.Wait(link, HF.UP_SECS) end
@@ -475,6 +519,7 @@ end
 function HF.Look(unit)
     if not next(HF.watch) then return end
     local id = ns.dropTip.NpcId(safe(UnitGUID(unit)))
+    if unit == "target" then HF.onIt = id ~= nil and HF.watch[id] ~= nil end
     for _, link in pairs(id and HF.watch[id] or HF.NONE) do HF.Saw(link, safe(UnitIsDead(unit)) == true) end
 end
 function HF.LookAround()
@@ -483,7 +528,8 @@ function HF.LookAround()
 end
 
 -- The hand-in's own page is open: how many it takes, known from now on.
-function HF.Learn(child, page)
+-- how: where it's from, in words
+function HF.Learn(child, page, how)
     local link
     HF.Each(function(l) if l.child == child then link = l end end)
     if not link then return false end
@@ -495,7 +541,7 @@ function HF.Learn(child, page)
                 all[child] = all[child] or {}
                 all[child][id] = p.n
                 new = true
-                ns:Log("quests", string.format("hand-in first: %s takes %d %s, by its page", link.who.name, p.n, tostring(p.name)))
+                HF.Note(string.format("%s takes %d %s, %s", link.who.name, p.n, item and item.name or tostring(p.name), how or "by the page"))
             end
         end
     end
@@ -510,10 +556,40 @@ ns:On("PLAYER_TARGET_CHANGED", function() pcall(HF.Look, "target") end)
 ns:On("UPDATE_MOUSEOVER_UNIT", function() pcall(HF.Look, "mouseover") end)
 ns:On("NAME_PLATE_UNIT_ADDED", function(unit) pcall(HF.Look, unit) end)
 ns:On("QUEST_TURNED_IN", function(id) id = safe(id); if type(id) == "number" then HF.HandedIn(id) end end)
+-- The page of a hand-in is open. items: what it lists (nil: the last page, which lists none)
+function HF.Opened(child, page)
+    HF.Each(function(link)
+        if link.child ~= child then return end
+        HF.Carried(link)
+        if page and #page == 0 and #link.takes > 0 then HF.Note("the page at " .. link.who.name .. " lists nothing it takes") end
+    end)
+    if page then HF.Learn(child, page) end
+end
 ns:On("QUEST_PROGRESS", function()
     local id = GetQuestID and safe(GetQuestID())
-    if type(id) == "number" and id > 0 then HF.Learn(id, HF.Page()) end
+    if type(id) == "number" and id > 0 then HF.Opened(id, HF.Page() or {}) end
 end)
+ns:On("QUEST_COMPLETE", function()
+    local id = GetQuestID and safe(GetQuestID())
+    if type(id) == "number" and id > 0 then HF.Opened(id) end
+end)
+-- (It dies as your target: nothing else says so.)
+ns:On("UNIT_HEALTH", function(unit)
+    if HF.onIt and unit == "target" and safe(UnitIsDead("target")) == true then HF.onIt = false; pcall(HF.Look, "target") end
+end)
+-- The objective is done.
+function HF.LookDone()
+    for _, links in pairs(HF.watch) do
+        for key, link in pairs(links) do
+            if ns.quests:InLog(link.parent) then
+                local open = HF.Open(link)
+                if HF.wasOpen[key] and not open then HF.Note("the objective for " .. link.calls .. " is done") end
+                HF.wasOpen[key] = open
+            end
+        end
+    end
+end
+ns:On("QUEST_LOG_UPDATE", function() if next(HF.watch) then pcall(HF.LookDone) end end)
 -- (The game had to fetch the hand-in's words: they may say how many.)
 ns:On("QUEST_DATA_LOAD_RESULT", function(id, ok)
     id = safe(id)
@@ -540,10 +616,12 @@ ns:OnLoad(function(saved)
     saved.quests = saved.quests or {}
     saved.quests.calledUp = saved.quests.calledUp or {}
     saved.quests.handTakes = saved.quests.handTakes or {}
+    saved.quests.handStory = saved.quests.handStory or {}
 end)
 ns:PerCharacter("quests.calledUp")   -- (how many it takes is the same for everyone)
-ns:Register("testAside", "hand-in first", { of = function() return ns.handFirst end, empty = { "watch" } })
-ns:Register("testAside", "hand-in first, called up", { of = function() return ns.db and ns.db.quests end, empty = { "calledUp", "handTakes" } })
+ns:PerCharacter("quests.handStory")
+ns:Register("testAside", "hand-in first", { of = function() return ns.handFirst end, empty = { "watch", "wasOpen" } })
+ns:Register("testAside", "hand-in first, called up", { of = function() return ns.db and ns.db.quests end, empty = { "calledUp", "handTakes", "handStory" } })
 
 -- For the diagnostics.
 function HF.Lines()
@@ -558,5 +636,10 @@ function HF.Lines()
             link.child, link.who.name, #takes > 0 and table.concat(takes, ", ") or "nothing", HF.Open(link) and "still to do" or "done", HF.IsUp(link) and ", called up now" or "")
     end)
     table.insert(out, 1, "mobs called up by a hand-in, for your quests: " .. #out)
+    local story = db("handStory")
+    if #story > 0 then out[#out + 1] = "what happened (the route's first step then > a moment later):" end
+    for _, e in ipairs(story) do
+        out[#out + 1] = string.format("  %s  %s%s | %s > %s", date("%d %b %H:%M:%S", e.at), e.what, e.took and (", " .. e.took) or "", tostring(e.before), tostring(e.after or "?"))
+    end
     return out
 end

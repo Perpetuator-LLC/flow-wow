@@ -1,5 +1,14 @@
 # Changelog
 
+## 26.53.168
+
+Not checked in game yet:
+
+- **Point at a gorilla and its tooltip says what your quest wants of it:** "Gorilla Fang (Stranglethorn Fever, 7/10)" and how often it drops, as for any other thing you loot for a quest. Its nameplate has the same sign and count. Both go when you have enough, and come back if you need more.
+- **The same for every thing a quest needs first,** as a key somebody carries: a sign on whoever drops it, and a line in their tooltip, also while the route has no step for it.
+- **Fixed: a count Flow isn't sure of ("7 of about 10") was taken for enough,** so the tooltip said nothing.
+- For a mob that's called up by a hand-in, the diagnostics keep what happened: the number on the page, when you handed in and what it took, when the mob was seen and died, and what the route said each time.
+
 ## 26.53.167
 
 Not checked in game yet:

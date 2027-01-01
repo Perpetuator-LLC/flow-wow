@@ -58,7 +58,7 @@ end
 -- Pure: a step's words without its quest's name in front ("Hardened Shells: 0 -> 9 Hardened Tortoise Shell" -> "0 -> 9").
 function DT.Progress(g)
     local text = tostring(g.text or "")
-    return text:match("(%d+ %-> %d+)") or text:match("(%d+/%d+)")
+    return text:match("(%d+ %-> %d+)") or text:match("(%d+/%d+)") or text:match("(%d+ of about %d+)")
 end
 -- Pure (0.35.758): one line for each mob that drops it:
 -- "  Highland Strider (30-31): 40%, your 8 of 20, 14 s a kill, about 35 s each (fastest for you, best chance)".
@@ -395,6 +395,16 @@ local function enough(g)
     local have, need = ns.areas.Count(g)
     return DT.Enough(g, { bags = tonumber(A.Count(g.item)) or 0, bank = QH.InBank(g.item), mail = QH.InMail(g.item), coming = BL.Coming(g.item) }, have, need)
 end
+-- (26.53.168) What this mob has for your quests: the route's steps, and what a quest of your log needs first and has no step
+-- for now (held, or another zone first). From the same list as the sign on its nameplate (NeedsFirst.lua's NF.ToFind).
+function DT.StepsOf(goals, name)
+    local out, seen = DT.StepsFor(goals, name), {}
+    for _, g in ipairs(out) do if g.key then seen[g.key] = true end end
+    for _, g in ipairs(type(name) == "string" and ns.questMarks.NeedsFrom(name) or {}) do
+        if not seen[g.key] then seen[g.key] = true; out[#out + 1] = g end
+    end
+    return out
+end
 -- The line of quests a step's is in, known by its first one.
 local function chain(g)
     local id = ns.focus and ns.focus.QuestOf(g.key)
@@ -417,7 +427,7 @@ function DT.RowsFor(name, npcId, full)
     local goals = N and N.Goals and ns.rareDrops.With(N:Goals(), N.alongGoals) or {}   -- (those in one step too)
     local now = full and not K.Busy()   -- (the times: never in a fight)
     local nextKeys = DT.NextKeys(N)
-    local groups = DT.Groups(DT.StepsFor(goals, name), { name = nameOf, rate = function(item) return npcId and rateOf(item, npcId) or nil end,
+    local groups = DT.Groups(DT.StepsOf(goals, name), { name = nameOf, rate = function(item) return npcId and rateOf(item, npcId) or nil end,
         enough = try(enough), next = nextKeys, chain = try(chain) })
     local blocks = DT.Blocks(groups, full, tally, now and K.Killer() or nil)
     -- What a profession wants of it, and what it drops that starts a quest (QuestMarks.lua).
