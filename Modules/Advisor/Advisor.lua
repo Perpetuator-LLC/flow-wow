@@ -839,6 +839,11 @@ local function buildPanel()
             GameTooltip:Show()
         end)
         r.hide:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        -- (26.53.144) One that opens the game's Click Casting: the press has to be the game's (ClickOpen.lua).
+        local function arm(self)
+            local item = r.row and r.row.kind == "item" and r.row.item
+            if item and item.arm and not item.sub then item.arm(self, function() return r.row ~= nil and r.row.item == item end) end
+        end
         r.link:SetScript("OnEnter", function(self)
             local kind, label = Adv.LinkOf(r.row.item, goalFor)
             ns.Tip(self, "ANCHOR_RIGHT")
@@ -850,6 +855,7 @@ local function buildPanel()
             end
             if r.row.item.goalKey and ns.mapOverlay then ns.mapOverlay:Preview(r.row.item.goalKey) end
             GameTooltip:Show()
+            arm(self)
         end)
         r.link:SetScript("OnLeave", function()
             GameTooltip:Hide()
@@ -882,6 +888,7 @@ local function buildPanel()
                 if hint then GameTooltip:AddLine(hint, 1, 0.65, 0, true) end
             end
             GameTooltip:Show()
+            arm(self)
         end)
         r:SetScript("OnLeave", function() GameTooltip:Hide() end)
         r:RegisterForClicks("LeftButtonUp", "RightButtonUp")

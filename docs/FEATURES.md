@@ -89,7 +89,7 @@ list to walk through.
 - **0.35.750** Holding Ctrl, Shift or Alt shows every Flow button and what that press casts. *Flow Settings, Easy keys*
 - **0.35.748** Click healing: what your clicks on unit frames cast, shown by the cursor; macros that cast your best rank. *`/flow clicks`, `/flow clicks macros`*
 - **0.35.747** The Flow key offers Cultivation at a herb. *Just happens (herbalists)*
-- **26.53.71** Your clicks, bar buttons and macros that still cast an old rank, each with what puts it right, in Flow Click Casting; a row each in Flow Improvements (not checked in game). *Click the row; `/flow ranks fix`*
+- **26.53.71** Your clicks, bar buttons and macros that still cast an old rank, a row each in Flow Improvements: a click on it puts your bars right, or opens the game's Click Casting with the macro to put there (not checked in game). *Click the row; `/flow ranks fix`*
 - **26.53.67** An old rank that went off names the click binding that holds it. *`/flow ranks`*
 - **0.35.727** The rank each button casts. *`/flow ranks`*
 - **0.35.590** Heals tuned from your own fights. *Flow Settings, Easy keys; `/flow adapt`, `/flow adapt reset`*
@@ -597,7 +597,7 @@ list to walk through.
 - **0.35.1002** Flow Top Bar shows thin XP (rested paler) and reputation strips; a tick hides the game's own XP and reputation bars while they're up. *Right-click the bar, "XP and reputation strips"; Flow Settings, On your screen, "Hide the game's XP and reputation bars"*
 - **0.35.1001** Flow Top Bar stops short of the minimap and your buffs at the top, or sits above the action bars at the bottom. *Flow Settings, On your screen, "Flow Top Bar at the bottom of the screen"; right-click the bar*
 - **0.35.998** The Meters tick in the Flow menu means "always shown": one tick brings them up to set up. *Flow menu, Windows, Meters*
-- **26.53.116** Flow Click Casting: what each click casts, the macros Flow keeps with the click each is on, one button that brings them up to date (grey when they are), and a macro to take for a click (not checked in game yet). *The tab on your spellbook beside Flow Key Bindings; `/flow clicking`; Windows in the Flow menu*
+- **26.53.144** Flow Click Casting: one click opens the game's own Click Casting, with a small panel beside it: all your clicks cast your best ranks, or only those that don't, each with its macro to take; Flow's macros on no click as icons (not checked in game yet). *The tab on your spellbook beside Flow Key Bindings; `/flow clicking`; Windows in the Flow menu*
 - **26.53.113** The click-casting card is as wide as its longest spell, with the same room on every side (not checked in game yet). *Hold Shift, Ctrl or Alt over a unit frame*
 - **0.35.994** The click-casting card (hold Shift, Ctrl or Alt over a unit frame) comes up over Flow Unit Frames too. *Hold a modifier over Flow's player, target or party frame*
 - **0.35.993** Flow Unit Frames hide the game's own player and target frames while they're on (untick "Hide the game's own player and target frames" to keep them), and stand up to be dragged in Flow Edit Mode too; the Flow menu's Windows says Cooldowns, Buffs and Top Bar (Flow Cooldowns, Flow Buffs, Flow Top Bar). *Flow Settings, On your screen; Flow menu, Windows*

@@ -9,6 +9,7 @@
 --       open = function() ns.deaths:Show() end,   -- a window: opened by a click
 --       noCombat = true,                -- greyed in a fight: only for a row the game itself refuses then
 --                                       -- (none since 26.51.47: a secure part waits, AfterCombat.lua)
+--       arm = function(row) end,        -- the mouse is on its row: a press the game itself has to get (ClickOpen.lua)
 --   })
 --   ns:Register("menuWindow", "buffs", {
 --       label = "Buffs", kind = "bar", order = 30,
@@ -65,7 +66,7 @@ function MW.Row(key, d, inFight)
             func = function() d.set(not on()) end } }
     end
     if not d.open then return nil end
-    return { { text = MW.Label(key, d), tip = d.tip, disabled = off, func = d.open, menuWindow = key } }
+    return { { text = MW.Label(key, d), tip = d.tip, disabled = off, func = d.open, arm = not off and d.arm or nil, menuWindow = key } }
 end
 
 -- The Windows section's entries: windows, a line, bars. One failing row is logged and left out.

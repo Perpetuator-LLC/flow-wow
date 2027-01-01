@@ -280,6 +280,7 @@ function CC.Look(why)
     CC.NoteRead(st.reads, { at = time(), why = why or "asked", own = own, all = #list, spec = specNow(), leaving = ns.loggingOut and true or nil })
     if own > 0 and not ns.loggingOut then
         CC.seen = { list = list, at = time() }
+        CC.CheckKept(st, list, specNow())
         CC.FollowMacros(list)
     end
     return list
@@ -295,6 +296,34 @@ function CC.Now(why)
         CC.seen = nil   -- (the Click Casting window was closed since: you took them all away)
     end
     return list, CC.closedAt ~= nil and not ns.loggingOut
+end
+
+-- What came of the game's window (26.53.144): was anything saved, and is it still there after a reload? Nothing of the game's is
+-- hooked for it: the saved list as the window opens is held against the one after it closed.
+-- Pure: a list in one line: every click with what's on it; `loose` without which macro (its place moves as macros are made).
+function CC.Sign(list, loose)
+    local out = {}
+    for _, b in ipairs(list or {}) do
+        out[#out + 1] = string.format("%s %s:%s", CC.PressWords(b), tostring(b.type), loose and b.type == TYPE.MACRO and "" or tostring(b.actionID))
+    end
+    table.sort(out)
+    return table.concat(out, ", ")
+end
+-- Pure: what came of it. o: { was, now = the two lists' signs, pending = changes the window hadn't saved as it closed, blocked = the
+-- add-on the game blamed for refusing the Save }
+function CC.SaveWords(o)
+    if o.was ~= o.now then return "a change went through" end
+    if o.blocked then return "its Save was refused (" .. tostring(o.blocked) .. " blamed)" end
+    if o.pending then return "closed with changes that weren't saved" end
+    return "closed with nothing changed"
+end
+-- The change saved last, looked for in the first whole list after the next reload.
+CC.savedNow = false   -- (this session's own: nothing to look for yet)
+function CC.CheckKept(st, list, spec)
+    local s = st.saved
+    if not s or s.kept ~= nil or CC.savedNow or s.spec ~= spec then return nil end
+    s.kept, s.keptAt = s.sign == CC.Sign(list) or s.loose == CC.Sign(list, true), time()
+    return s.kept
 end
 
 -- Which macro a click binding runs, over time (26.53.71). A binding holds a macro by its place in the list, and the list is
@@ -379,8 +408,13 @@ function CC.ReadLines(st, stamp)
     if #out > 0 then table.insert(out, 1, "readings of the game's click bindings, where they changed:") end
     local w = st.window
     if w then
-        out[#out + 1] = string.format("the game's Click Casting window, opened %s: %s", stamp(w.at),
-            w.by and ("marked by " .. w.by .. ", so its Save may be refused") or "clean, its Save is the game's own")
+        out[#out + 1] = string.format("the game's Click Casting window, opened %s %s: %s; %s", stamp(w.at), tostring(w.way or "by hand"),
+            w.by and ("marked by " .. w.by .. ", so its Save may be refused") or "clean, its Save is the game's own", w.save or "still open")
+    end
+    local s = st.saved
+    if s then
+        out[#out + 1] = string.format("the last change saved there, %s, opened %s: %s", stamp(s.at), tostring(s.way),
+            s.kept == nil and "not looked for since (a /reload does it)" or s.kept and ("still there " .. stamp(s.keptAt)) or ("not the same any more " .. stamp(s.keptAt)))
     end
     local m = st.moves
     out[#out + 1] = string.format("macros on your clicks, after the macro list changed: %d went along with their macro, %d stayed at their place and run another",
@@ -779,7 +813,7 @@ function CC.Sync(opts)
 end
 
 CC.MACRO_HOW = "Open the game's Key Bindings, Click Casting, and put each \"F ...\" macro (the macro window's character tab, /macro) "
-    .. "on the click it replaces, then Save there. They cast your best rank, on whoever your mouse is over. /flow clicking has them all in a window."
+    .. "on the click it replaces, then Save there. They cast your best rank, on whoever your mouse is over. The Flow Click Casting tab on your spellbook opens it, with the macros beside it."
 
 -- Pure: the one chat line about macros not told of before (told: [name] = true, and "full:"..name). -> text or nil
 function CC.TellWords(plan, told)
@@ -869,19 +903,45 @@ function CC.Watch()
     if CC.watch or type(f) ~= "table" or not f.IsShown then return CC.watch end
     local w = CreateFrame("Frame", nil, f)
     CC.watch = w
-    w:SetScript("OnShow", function()
-        ns.clickCasting.Dirty()
-        ns.perf.Later(0.2, function() CC.NoteWindow(f) end)
-    end)
-    w:SetScript("OnHide", function() CC.WindowClosed() end)
+    w:SetScript("OnShow", function() CC.WindowOpened(f) end)
+    w:SetScript("OnHide", function() CC.WindowClosed(f) end)
     return w
 end
+-- (26.53.144) It came up: how, and what was saved then. Flow's panel comes beside it.
+function CC.WindowOpened(f)
+    CC.open = { at = time(), way = ns.clickOpen.WayNow(), was = CC.Sign(CC.Read()) }
+    saved().window = { at = CC.open.at, way = CC.open.way }
+    ns.clickCasting.Opened()
+    ns.perf.Later(0.2, function() CC.NoteWindow(f) end)
+end
+local function refused(addon, func)
+    if CC.open and tostring(func):find("SetProfileByInfo", 1, true) then CC.open.blocked = tostring(addon) end
+end
+ns:On("ADDON_ACTION_BLOCKED", refused)
+ns:On("ADDON_ACTION_FORBIDDEN", refused)
+CC._Refused = refused   -- (tests)
+-- It closed: what came of it. list: the game's list as it is now (a moment after).
+function CC.WindowDone(list)
+    local o, st = CC.open, saved()
+    if not o then return nil end
+    CC.open, o.now = nil, CC.Sign(list)
+    local words = CC.SaveWords(o)
+    if st.window then st.window.save = words end
+    if o.was ~= o.now then
+        CC.savedNow = true
+        st.saved = { at = time(), way = o.way, sign = o.now, loose = CC.Sign(list, true), spec = specNow() }
+    end
+    return words
+end
 -- (26.53.116) Whose mark the game's window carries, if any: its Save hands its own list to a call the game keeps from add-ons.
--- Only looked at, for the diagnostics: opened by your own hand (typed, or in Options) it should be clean, and this shows it.
+-- Only looked at: the diagnostics have it, and Flow's panel says it before you change anything.
 function CC.NoteWindow(f)
     if not issecurevariable then return end
     local ok, clean, by = pcall(issecurevariable, f, "dataProvider")
-    if ok then saved().window = { at = time(), by = not clean and tostring(by) or nil } end
+    local w = saved().window
+    if not (ok and w) then return end
+    w.by = not clean and tostring(by) or nil
+    if w.by then ns.clickCasting.Repaint() end
 end
 -- The same of the macro window: with it open Flow writes no macro, and Flow Click Casting's button says so.
 function CC.WatchMacros()
@@ -891,9 +951,13 @@ function CC.WatchMacros()
     CC.macroWatch:SetScript("OnShow", function() ns.clickCasting.Dirty() end)
     CC.macroWatch:SetScript("OnHide", function() ns.clickCasting.Dirty() end)
 end
-function CC.WindowClosed()
+function CC.WindowClosed(f)
     CC.closedAt = time()
+    local ok, pending = pcall(function() return f.pendingChanges end)
+    if CC.open then CC.open.pending = ok and pending and true or nil end
+    ns.clickCasting.Closed()
     ns.perf.Later(0.2, function()
+        CC.WindowDone(CC.Read())
         changed("the Click Casting window closed")
         CC.Schedule()
     end)
@@ -1022,6 +1086,7 @@ ns.commands.clicks = function(arg)
     if ns.loggingOut and CC.seen then print(string.format("  (as last read in play, at %s: the game's list is bare as you leave)", date("%H:%M:%S", CC.seen.at))) end
     for _, line in ipairs(CC.Report(list, spellName, modText, rankOf, bestOf)) do print("  " .. line) end
     for _, line in ipairs(CC.ReadLines()) do print("  " .. line) end
+    for _, line in ipairs(ns.clickOpen.Lines()) do print("  " .. line) end
     local okP, plan = pcall(CC.Sync, { dry = true })
     for _, line in ipairs(CC.MacroLines(okP and plan or CC.last, CC.Auto(),
         C_ClickBindings and C_ClickBindings.SetProfileByInfo ~= nil)) do print("  " .. line) end
@@ -1059,7 +1124,7 @@ ns:Register("advisor", "clickBindings", {
 })
 
 ns:Register("help", "clicks", { order = 49, title = "Clicks on unit frames", lines = {
-    "/flow clicking: Flow Click Casting, what each click casts, the macros Flow keeps for them, and a macro to take for a click. Also a tab on your spellbook.",
+    "/flow clicking: which of your clicks don't cast your best rank, and a button that opens the game's Click Casting. The tab on your spellbook opens both at once.",
     "/flow clicks: what each mouse button does on a party or player frame (the game's Click Bindings), and whether a plain click still targets.",
     "/flow clicks macros: make your click-cast macros now (\"F Thorns\": one per heal, cure, buff for others and resurrection, cast by name so always your best rank), and bring back any you deleted. Flow keeps them up to date by itself out of a fight (Flow Settings, In a group: Keep click-cast macros up to date); drag each onto its click in Key Bindings > Click Casting, once.",
     "/flow under: what is under the mouse right now (hover a frame that ignores your clicks first).",

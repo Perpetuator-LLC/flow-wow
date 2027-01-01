@@ -1,6 +1,6 @@
--- Self-tests for Flow Click Casting (26.53.116, Modules/ClickCasting.lua) and what it asks of Modules/ClickCheck.lua. The game's
--- side is made up and passed in: a list of clicks, and a macro list in a table (`io`, `store`). No game function is stood in for,
--- and no macro or click of the player's is read or touched.
+-- Self-tests for Flow Click Casting (26.53.144, Modules/ClickCasting.lua), the way it opens the game's window (Modules/ClickOpen.lua)
+-- and what they ask of Modules/ClickCheck.lua. The game's side is made up and passed in: a list of clicks, a macro list in a table
+-- (`io`, `store`), its window and its page (`g`). No game function is stood in for, and no macro or click of the player's is read or touched.
 
 local _, ns = ...
 
@@ -36,34 +36,44 @@ local function game(spells, max)
     return g
 end
 
--- What Flow keeps of the clicks and macros, and the window, are put back after.
+-- What Flow keeps of the clicks and macros, and the panel, are put back after.
 local function keep(fn)
-    local CC, C, db = ns.clickCheck, ns.clickCasting, ns.db
-    local was = { CC.written, CC.last, CC.lastAt, CC.pending, CC.InCombat, db.clickMacros, C.at }
+    local CC, C, O, db = ns.clickCheck, ns.clickCasting, ns.clickOpen, ns.db
+    local was = { CC.written, CC.last, CC.lastAt, CC.pending, CC.InCombat, db.clickMacros, CC.open, CC.savedNow, O.marked, O.passed, O.last }
     CC.written, CC.InCombat, db.clickMacros = {}, function() return false end, { card = db.clickMacros and db.clickMacros.card }
+    CC.open, CC.savedNow, O.marked, O.passed, O.last = nil, false, nil, nil, nil
     local open = C.IsOpen()
     C._Plan(nil)
-    local ok, err = pcall(fn, CC, C)
-    CC.written, CC.last, CC.lastAt, CC.pending, CC.InCombat, db.clickMacros, C.at = was[1], was[2], was[3], was[4], was[5], was[6], was[7]
+    local ok, err = pcall(fn, CC, C, O)
+    O.Disarm()
+    CC.written, CC.last, CC.lastAt, CC.pending, CC.InCombat, db.clickMacros, CC.open, CC.savedNow, O.marked, O.passed, O.last =
+        was[1], was[2], was[3], was[4], was[5], was[6], was[7], was[8], was[9], was[10], was[11]
     C._Plan(nil)
     if C._Frame() then C._Frame():SetShown(open) end
     if not ok then error(err, 0) end
 end
 
 local function source(g, bindings, more)
-    local s = { bindings = bindings, press = ns.clickCheck.PressWords, plan = g and g.sync({ dry = true }), old = {},
-        macroOf = function(i) for name, m in pairs(g.macros) do if m.idx == i then return { name = name, icon = 2, spell = "Moonfire" } end end end,
-        indexOf = function(name) return g.macros[name] and g.macros[name].idx end,
+    local s = { bindings = bindings, whole = true, press = ns.clickCheck.PressWords, plan = g.sync({ dry = true }), old = {},
+        macroOf = function(i) for name, m in pairs(g.macros) do if m.idx == i then return { name = name, icon = 2 } end end end,
         spellName = function(id) return IDS[id] and IDS[id][1] end, spellIcon = function() return 1 end,
         rankOf = function(id) return IDS[id] and IDS[id][2] end, bestOf = function(name) return BEST[name] end }
     for k, v in pairs(more or {}) do s[k] = v end
     return s
 end
-local function pick(rows, kind, left)
-    for _, r in ipairs(rows) do if r.kind == kind and (left == nil or r.left == left) then return r end end
+
+-- The game's side of opening it, made up: a page with its button, its window. Flags: fight, shown, none, norow, mark (before the page), rowMark.
+local function door(more)
+    local d = { pages = 0, button = {}, x = {} }
+    for k, v in pairs(more or {}) do d[k] = v end
+    d.g = { Fight = function() return d.fight or false end, Shown = function() return d.shown or false end, Close = function() return d.x end,
+        Can = function() return not d.none end, Page = function() d.pages = d.pages + 1 return true end,
+        Row = function() if not d.norow then return { Button = d.button } end end,
+        Marked = function(row) if d.mark or (row and d.rowMark) then return "data", "SomeAddon" end end }
+    return d
 end
 
-ns:Register("test", "click casting: the clicks in the order of the keys, then of the mouse; what's free in one short line", function(t)
+ns:Register("test", "click casting: the clicks in the order of the keys, then of the mouse", function(t)
     local C = ns.clickCasting
     local list = { click(48, "RightButton", 1, 10), click(15, "LeftButton", 1, 10), click(3, "RightButton", 1, 10), MENU, click(12, "Button4", 1, 10),
         click(3, "MiddleButton", 1, 10), click(51, "LeftButton", 1, 10), TARGET, click(12, "LeftButton", 1, 10) }
@@ -72,101 +82,60 @@ ns:Register("test", "click casting: the clicks in the order of the keys, then of
     t:eq(table.concat(out, "; "), "Left click; Right click; Shift + Middle click; Shift + Right click; Ctrl + Left click; Ctrl + Button 4; "
         .. "Alt + Right click; Shift + Ctrl + Left click; Shift + Alt + Left click", "none, Shift, Ctrl, Alt, then two together")
     t:eq(list[1].modifiers, 48, "the list given is left as it was")
-    local press = ns.clickCheck.PressWords
-    local used = { ["Left click"] = true, ["Right click"] = true }
-    t:eq(C.Free(used, press), "Nothing on: Middle click, Shift + Left click, Shift + Middle click, Shift + Right click and 6 more", "a few named")
-    for _, m in ipairs({ 3, 12, 48 }) do for _, b in ipairs({ "BUTTON1", "BUTTON2", "BUTTON3" }) do used[press({ button = b, modifiers = m })] = true end end
-    t:eq(C.Free(used, press), "Nothing on: Middle click", "one left")
-    used["Middle click"] = true
-    t:eq(C.Free(used, press), nil, "none: no line")
 end)
 
-ns:Register("test", "click casting: each click and macro, what it casts and how its macro stands", function(t)
-    keep(function(CC, C)
-        local g = game({ "Healing Touch", "Thorns" })
-        g.macros.Mine = { idx = 130, icon = 2, body = "/cast Moonfire" }
-        g.macros["F Thorns"].body = "/cast Thorns(Rank 1)"
-        local rows = C.Rows(source(g, { TARGET, MENU, click(3, "LeftButton", 2, 121), click(3, "RightButton", 2, 122), click(12, "LeftButton", 1, 10),
-            click(12, "RightButton", 1, 11), click(48, "LeftButton", 2, 130), click(48, "RightButton", 2, 135), click(48, "MiddleButton", 4, 1) }))
-        local r = pick(rows, "click", "Left click")
-        t:ok(r.spell == "Target" and r.note == "the game's own" and not r.button, "Target is the game's")
-        r = pick(rows, "click", "Shift + Left click")
-        t:ok(r.spell == "Healing Touch" and r.note == "up to date" and r.button == "Take" and r.index == 121, "a macro of Flow's that's right: take it")
-        r = pick(rows, "click", "Shift + Right click")
-        t:ok(r.note == "needs an update" and r.tone == "bad" and r.act == "sync" and r.want == "Thorns", "one that isn't: red, and its own button")
-        r = pick(rows, "click", "Ctrl + Left click")
-        t:ok(r.old and r.note == "Rank 3, you know Rank 4" and r.tone == "bad", "a spell at an old rank: " .. tostring(r.note))
-        r = pick(rows, "click", "Ctrl + Right click")
-        t:ok(r.note == "the spell itself, Rank 3" and not r.old and not r.button, "the best rank, with no macro for it: only said")
-        r = pick(rows, "click", "Alt + Left click")
-        t:ok(r.note == "your own macro" and r.macro == "Mine" and r.act == "take" and r.index == 130, "your own macro can be moved too")
-        t:eq(pick(rows, "click", "Alt + Right click").note, "it isn't there any more", "a macro that's gone")
-        t:eq(pick(rows, "click", "Alt + Middle click").spell, "a pet's action", "a pet's")
-        r = pick(rows, "macro", "F Healing Touch")
-        t:ok(r.note == "on Shift + Left click" and r.press == "Shift + Left click", "the macros say which click they're on")
-        t:eq(pick(rows, "macro", "F Regrowth").note, "not made yet", "one you lack")
-        t:ok(pick(rows, "macro", "F Regrowth").button == "Make", "with a button of its own")
-        g.macros["F Regrowth"] = { idx = 140, icon = 1, body = CC.MacroBody("Regrowth", "heal") }
-        rows = C.Rows(source(g, { TARGET, MENU }))
-        t:ok(pick(rows, "macro", "F Regrowth").note == "on no click" and pick(rows, "macro", "F Regrowth").tone == "gold", "one that waits for a click stands out")
-        rows = C.Rows(source(g, nil))
-        t:ok(rows[2].left:find("no click casting", 1, true) and pick(rows, "macro"), "a client without click casting: said, the macros still there")
-        rows = C.Rows(source(g, { TARGET }, { plan = { all = {} } }))
-        t:ok(rows[#rows].left:find("No heal, cure or buff", 1, true), "a class or level with none: one line")
+ns:Register("test", "click casting: the panel says all is well, or only the clicks that aren't", function(t)
+    keep(function(_, C)
+        local g = game({ "Regrowth", "Healing Touch", "Thorns" })
+        local d = C.Say(source(g, { TARGET, MENU, click(3, "LeftButton", 2, 121), click(3, "RightButton", 2, 122), click(12, "LeftButton", 2, 123), click(12, "RightButton", 1, 11) }))
+        t:ok(d.good and d.head == "All your clicks cast your best ranks." and #d.rows == 0 and #d.free == 0, "nine right clicks are one line: " .. d.head)
+        d = C.Say(source(g, { TARGET, click(3, "LeftButton", 2, 121), click(12, "LeftButton", 1, 10) }))
+        local r = d.rows[1]
+        t:ok(#d.rows == 1 and d.head == "1 click doesn't cast your best rank:" and not d.good, d.head)
+        t:ok(r.press == "Ctrl + Left click" and r.says == "Thorns: Rank 3, not 4" and r.want == "Thorns" and not r.cant, "what it casts, what it should, and a macro to take")
+        t:ok(#d.free == 2 and d.free[1].spell == "Healing Touch" and d.free[2].spell == "Thorns", "Flow's macros on no click: two to take")
+        d = C.Say(source(g, { click(3, "LeftButton", 1, 10), click(48, "RightButton", 2, 135) }))
+        t:ok(#d.rows == 2 and d.head == "2 clicks don't cast your best rank:" and d.rows[2].says == "its macro is gone" and d.rows[2].cant and not d.rows[2].want, "a macro that's gone")
+        d = C.Say(source(game({ "Regrowth" }, 1), { click(3, "LeftButton", 1, 10) }))
+        t:ok(d.rows[1].cant:find("No macro place left", 1, true) and not d.rows[1].want, "no room for its macro: why, and nothing to press")
+        d = C.Say(source(g, { click(3, "LeftButton", 1, 10) }, { plan = false }))
+        t:ok(d.rows[1].cant:find("can't read your macros", 1, true), "no macros to be had: said")
+        t:eq(C.Say(source(g, { TARGET, MENU })).head, "No spell is on a click yet.", "none yet")
+        t:ok(C.Say(source(g, { TARGET, MENU }, { whole = false })).head:find("hasn't said", 1, true), "the game's bare list isn't taken for none")
+        g.sync = function() return { all = {} } end
+        t:ok(C.Say(source(g, nil)).head:find("no click casting", 1, true), "a client without it")
     end)
 end)
 
-ns:Register("test", "click casting: old ranks elsewhere come last, a line for all of a spell's slots", function(t)
+ns:Register("test", "click casting: what you wrote yourself and what you deleted are said with Ctrl only", function(t)
     keep(function(_, C)
         local g = game({ "Healing Touch", "Thorns" })
-        local function rows(old) return C.Rows(source(g, { TARGET, click(3, "LeftButton", 1, 10) }, { old = old })) end
-        local thorns = { spell = "Thorns", best = 4, places = { { kind = "click", words = "Shift + Left click", cast = 3 } } }
-        t:eq(pick(rows({ thorns }), "old"), nil, "on a click only: its own line says it")
-        local heal = { spell = "Healing Touch", best = 7, places = { { kind = "bar", words = "slot 5", cast = 4 }, { kind = "bar", words = "slot 6", cast = 4 },
-            { kind = "macro", macro = "Small", words = "your macro", cast = 1 }, { kind = "seen", words = "a click", cast = 2 } } }
-        local list = rows({ thorns, heal })
-        t:eq(#list, #rows({ thorns }) + 4, "a heading and three lines more")
-        local bar, small, seen = list[#list - 2], list[#list - 1], list[#list]
-        t:ok(bar.left == "slot 5 and 1 more" and bar.button == "Put Rank 7" and bar.act == "bars" and not bar.index, "the bar: " .. tostring(bar.left))
-        t:ok(small.left == "Macro 'Small'" and not small.button and small.tone == "even" and small.why, "a rank you wrote yourself: only said, not in red")
-        t:ok(seen.left == "A click or a button" and seen.act == "take" and seen.index == 121, "one seen going off: its macro to take")
+        g.store.made = { ["F Regrowth"] = true }
+        local old = { { spell = "Healing Touch", best = 7, places = { { kind = "macro", macro = "Small", press = "Alt + Left click", cast = 1 }, { kind = "bar", words = "slot 5", cast = 4 } } } }
+        local d = C.Say(source(g, { click(3, "LeftButton", 2, 121), click(3, "RightButton", 2, 122) }, { old = old }))
+        t:ok(d.good and #d.notes == 2, "neither is called wrong")
+        t:ok(#C.HeadTip(d) == 3 and C.HeadTip(d)[3] == ns.tipRows.HINT, "the tooltip is short")
+        local all = table.concat(C.HeadTip(d, true), "\n")
+        t:ok(all:find("'Small', which asks for Healing Touch Rank 1", 1, true) and all:find("You deleted 'F Regrowth'", 1, true), "with Ctrl: both")
+        t:eq(C.FreeTip({ spell = "Thorns", name = "F Thorns" })[3], ns.tipRows.HINT, "an icon's: Ctrl for its macro's name")
     end)
 end)
 
-ns:Register("test", "click casting: the button's words and colour, for nothing, some and all to do, and why it can't", function(t)
+ns:Register("test", "click casting: macros out of date are one line, and why it waits", function(t)
     keep(function(_, C)
         local function look(g, now) return C.UpdateLook(g.sync({ dry = true }), now or {}) end
-        local all = { "Regrowth", "Healing Touch", "Thorns" }
-        local g = game(all)
-        local words, can = look(g)
-        t:ok(words == "Up to date" and not can, "all right: grey")
-        t:ok(look(g, { fight = true }) == "Up to date" and look(g, { busy = true }) == "Up to date", "in a fight too: there's nothing to do")
-        g = game({ "Regrowth", "Healing Touch" })
-        words, can = look(g)
-        t:ok(words == "Update 1 macro" and can, "one missing: red")
-        g = game()
-        words, can = look(g)
-        t:ok(words == "Update 3 macros" and can, "all missing")
-        words, can = look(g, { fight = true })
-        t:ok(words == "After this fight" and not can, "in a fight")
-        words, can = look(g, { busy = true })
-        t:ok(words == "Close the macro window" and not can, "the macro window is open")
-        g = game({ "Regrowth" }, 1)
-        words, can = look(g)
-        t:ok(words == "No macro place left" and not can, "no room for the rest: never called up to date")
-        g = game({ "Regrowth", "Healing Touch" })
-        g.store.made = { ["F Thorns"] = true }
-        t:eq(look(g), "Up to date", "one you deleted: your choice, not red")
-        t:eq(g.sync({ dry = true }).all[3].state, "gone", "its line says so")
-        words, can = C.UpdateLook({ all = {}, keep = {}, full = {}, wait = { {} } }, {})
-        t:ok(words ~= "Up to date" and not can, "one that would move another click's macro: " .. words)
-        local tip
-        words, can, tip = C.UpdateLook(nil, { why = "this client can't make macros" })
-        t:ok(words == "Can't update" and not can and tip:find("can't make macros", 1, true), "no macros to be had: why")
+        t:eq(look(game({ "Regrowth", "Healing Touch", "Thorns" })), nil, "all right: no line at all")
+        local words, button, can = look(game({ "Regrowth", "Healing Touch" }))
+        t:ok(words == "1 of Flow's macros isn't up to date." and button == "Update" and can, words)
+        words, button, can = look(game(), { fight = true })
+        t:ok(words == "3 of Flow's macros aren't up to date." and button == "After this fight" and not can, "in a fight")
+        words, button, can = look(game(), { busy = true })
+        t:ok(words:find("Close the macro window", 1, true) and button == "Update" and not can, "the macro window is open")
+        t:eq(look(game({ "Regrowth" }, 1)), nil, "no room for the rest: nothing to press")
     end)
 end)
 
-ns:Register("test", "click casting: a press does what the dry look said, a second changes nothing, and it stays red when the game refuses", function(t)
+ns:Register("test", "click casting: a press does what the dry look said, a second changes nothing, and it stays when the game refuses", function(t)
     keep(function(CC, C)
         local g = game({ "Healing Touch", "Thorns" })
         g.macros["F Thorns"].body = "/cast Thorns(Rank 1)"
@@ -176,110 +145,245 @@ ns:Register("test", "click casting: a press does what the dry look said, a secon
             t:eq(C.Look(), dry, "and is kept until something changes")
             local did = C.Update()
             t:ok(#did.make == 1 and #did.edit == 1 and g.writes == 2, "the press: one made, one corrected")
-            t:ok(C.ToDo(C.Look()) == 0, "looked at again: all right")
             C.Update()
-            t:eq(g.writes, 2, "a second press writes nothing")
+            t:ok(C.ToDo(C.Look()) == 0 and g.writes == 2, "a second press writes nothing")
             t:eq(C.DoneWords(did), "1 made, 1 brought up to date.", "said in few words")
-            -- Refused.
             g.macros["F Thorns"].body, g.refuse["F Thorns"] = "/cast Thorns(Rank 2)", true
             C.Dirty()
             did = C.Update()
-            t:eq(C.DoneWords(did), "The game refused: F Thorns.", "said by name")
-            t:ok(C.ToDo(C.Look()) == 1 and C.StateOf(C.Look().edit[1]) == C.STATE.refused, "and it's still red")
+            t:eq(C.DoneWords(did), "The game refused: F Thorns.", "refused: said by name")
+            t:ok(C.ToDo(C.Look()) == 1 and C.StateOf(C.Look().edit[1]) == "refused", "and it still counts")
             local n = g.writes
             g.sync()
             t:eq(g.writes, n, "Flow by itself doesn't try it over and over")
             g.refuse = {}
             C.Update()
-            t:ok(g.writes == n + 1 and C.ToDo(C.Look()) == 0, "a press of yours does, and the game takes it this time")
-            -- One of them only.
-            g.macros["F Thorns"], g.macros["F Regrowth"] = nil, nil
-            C.Dirty()
-            t:eq(#C.Look().gone, 2, "two deleted")
-            C.Update("Thorns")
-            t:ok(g.macros["F Thorns"] and not g.macros["F Regrowth"], "Bring back: that one, not the other")
-            -- In a fight.
+            t:ok(g.writes == n + 1 and C.ToDo(C.Look()) == 0, "a press of yours does")
             g.macros["F Healing Touch"].body, n = "old", g.writes
             C.Dirty()
             CC.InCombat = yes
             t:ok(C.Update() == nil and C.Update("Thorns") == nil and g.writes == n, "nothing is written in a fight")
-            t:eq(C.ToDo(C.Look()), 1, "it still shows what there is to do")
         end)
     end)
 end)
 
-ns:Register("test", "click: Flow Click Casting: the tab, the update button, taking a macro, a fight, the wheel and the X", function(t)
-    keep(function(CC, C)
-        local g = game({ "Healing Touch", "Thorns" })
-        local clicks, taken = { TARGET, MENU, click(3, "LeftButton", 2, 121), click(12, "LeftButton", 1, 10) }, nil
-        local open, realTake = true, C.Take
-        with(C, "Sync", function(o) return g.sync(o) end, function()
-        with(C, "Source", function() return source(g, clicks, { plan = C.Look() }) end, function()
-        with(C, "Busy", function() return false end, function()
-        with(C, "WindowOpen", function() return open end, function()
-        with(C, "Take", function(row) return realTake(row, function(i) taken = i end) end, function()
-            if C.IsOpen() then C.Toggle() end
-            local tab = ns:Get("gameButton", "clickCasting")
-            t:ok(tab.beside == "spellbook" and tab.label == "Flow Click Casting", "a tab beside Flow Key Bindings")
-            t:ok(ns.gameButtons.Click("clickCasting") and C.IsOpen() and tab.isOpen(), "a press opens it, and the tab is lit")
-            local f = C._Frame()
-            local function row(left) for _, r in ipairs(f.rows) do if r:IsShown() and r.row and r.row.left == left then return r end end end
-            t:ok(f.go:GetText() == "Update 1 macro" and f.go:IsEnabled() and f.go.look == "red", "one to make: red")
-            local take = row("Shift + Left click")
-            t:ok(take.go:GetText() == "Take" and take.go.look == "plain", "Take isn't red: nothing is wrong there")
-            t:runs("Take", take.go:GetScript("OnClick"), take.go)
-            t:ok(taken == 121 and f.status:GetText():find("click the line it goes on", 1, true), "its macro is on your cursor, and the next step is said")
-            taken = nil
-            t:runs("drag", take:GetScript("OnDragStart"), take)
-            t:eq(taken, 121, "so does dragging the line")
-            t:runs("tooltip", take:GetScript("OnEnter"), take)
-            take:GetScript("OnLeave")(take)
-            open = false
-            take.go:GetScript("OnClick")(take.go)
-            t:ok(f.status:GetText():find("Open the game's Click Casting first", 1, true), "the game's window closed: said")
-            t:runs("Update", f.go:GetScript("OnClick"), f.go)
-            t:ok(g.macros["F Regrowth"] and f.go:GetText() == "Up to date" and not f.go:IsEnabled() and f.go.look == "grey", "after it: grey")
-            t:eq(f.status:GetText(), "1 made.", "and what was done")
-            t:runs("its tooltip", f.go:GetScript("OnEnter"), f.go)
-            f.go:GetScript("OnLeave")(f.go)
-            CC.InCombat = yes
-            taken = nil
-            C.Paint()
-            t:ok(f:IsShown() and not take.go:IsEnabled(), "in a fight it shows, and its buttons are grey")
-            take:GetScript("OnDragStart")(take)
-            t:ok(taken == nil and f.status:GetText():find("in a fight", 1, true), "nothing is taken, and it says why")
-            CC.InCombat = function() return false end
-            t:runs("wheel", f:GetScript("OnMouseWheel"), f, -1)
-            t:runs("X", f.close:GetScript("OnClick"), f.close)
-            t:ok(not C.IsOpen(), "the X closes it")
-            -- Flow Improvements and /flow ranks fix.
-            local rows = ns.oldRanks.Advice({ { spell = "Thorns", best = 4, cast = 3, places = { { kind = "click", words = "Ctrl + Left click", cast = 3 } } } }, function() end, function() ns.oldRanks.Open() end)
-            t:runs("the row in Flow Improvements", ns.advisor.Open, rows[1])
-            t:ok(C.IsOpen() and row("Ctrl + Left click") and row("Ctrl + Left click").row.old, "opens it with that click in sight")
-            ns.gameButtons.Click("clickCasting")
-            t:ok(not C.IsOpen(), "the tab again closes it")
-            t:runs("/flow clicking", ns.commands.clicking)
-            t:ok(C.IsOpen(), "the command opens it")
-        end) end) end) end) end)
+ns:Register("test", "click casting: where a press on Flow's tab goes, and where it stops", function(t)
+    keep(function(_, C, O)
+        local d = door()
+        local b, how = O.Aim(d.g)
+        t:ok(b == d.button and how == "open" and d.pages == 1, "the game's own button on its Options page")
+        d = door({ shown = true })
+        b, how = O.Aim(d.g)
+        t:ok(b == d.x and how == "close" and d.pages == 0, "its window is open: its own X, which asks about unsaved changes")
+        d = door({ fight = true })
+        b, how = O.Aim(d.g)
+        t:ok(b == nil and how == "fight" and d.pages == 0, "a fight: nothing is asked of the game")
+        d = door({ norow = true })
+        b, how = O.Aim(d.g)
+        t:ok(b == nil and how == "row", "the page has no such button to press")
+        t:ok(O.WhyNot("row"):find("Press the game's", 1, true), "said there")
+        d = door({ none = true })
+        t:ok(select(2, O.Aim(d.g)) == "none" and d.pages == 0 and not O.Ready(d.g), "a client without it")
+        d = door({ mark = true })
+        b, how = O.Aim(d.g)
+        t:ok(b == nil and how == "marked" and d.pages == 0, "a mark on the way: Options isn't even opened")
+        O.marked = nil
+        d = door({ rowMark = true })
+        local _, h, by = O.Aim(d.g)
+        t:ok(h == "marked" and by == "SomeAddon" and d.pages == 1, "a mark on the button itself: the press stops there")
+        t:ok(select(2, O.Aim(door().g)) == "marked" and not O.Ready(door().g), "remembered until a reload")
+        local words = O.WhyNot("marked", by, "/clickcasting")
+        t:ok(words:find("type /clickcasting", 1, true) and words:find("SomeAddon", 1, true), "what to do, and who: " .. words)
+        t:ok(O.WhyNot("none", nil, nil):find("Escape, Options, Key Bindings", 1, true), "no command on this client: none said")
+        t:ok(O.Lines(door().g)[1]:find("marked by SomeAddon", 1, true), "the diagnostics say it")
+        O.passed = { at = 100, from = "by Flow's tab" }
+        t:ok(O.WayNow(101) == "by Flow's tab" and O.WayNow(110) == "by hand", "a window that comes up right after a press is that press's")
+        local a, e, why = C.Way("fight")
+        t:ok(a and not e and why:find("After it", 1, true), "the panel in a fight: a grey button, and why")
+        t:ok(C.Way("marked", "X", "/clickcasting") == false and C.Way() == true, "a mark: no button; else a button")
     end)
 end)
 
-ns:Register("test", "click casting: the way to the game's window, where Flow's stands beside it, and its tooltips", function(t)
+ns:Register("test", "click casting: the game's own way there is what Flow goes by on this client", function(t)
+    local G = ns.clickOpen.G
+    if not (G.Can() and _G.ToggleClickBindingFrame) then t:ok(true, "no click casting here") return end
+    t:eq(type(_G.Settings.ClickCastInitializer.data.buttonClick), "function", "the row on Options, Key Bindings has its press")
+    t:ok(issecurevariable("ToggleClickBindingFrame"), "nobody has put a function of their own in its place")
+end)
+
+ns:Register("test", "click: Flow Click Casting: the tab, its secure button, the panel by itself, a fight", function(t)
+    keep(function(CC, C, O)
+        local g, d = game({ "Healing Touch", "Thorns", "Regrowth" }), door()
+        with(C, "Sync", function(o) return g.sync(o) end, function()
+        with(C, "Source", function() return source(g, { TARGET, click(12, "LeftButton", 1, 10) }, { plan = C.Look() }) end, function()
+        with(C, "Busy", function() return false end, function()
+        with(C, "WindowOpen", function() return d.shown or false end, function()
+            local was = {}
+            for k, fn in pairs(d.g) do was[k] = O.G[k]; O.G[k] = fn end
+            local ok, err = pcall(function()
+                if C.IsOpen() then C.Toggle() end
+                local tab = ns:Get("gameButton", "clickCasting")
+                t:ok(tab.beside == "spellbook" and tab.label == "Flow Click Casting" and tab.arm, "a tab beside Flow Key Bindings")
+                t:eq(ns:Get("gameButton", "clickCastingGame"), nil, "none on the game's own window: the panel comes with it")
+                -- The secure button over it.
+                local link, tips = CreateFrame("Button", nil, UIParent), 0
+                link:SetSize(80, 20); link:SetPoint("BOTTOMLEFT", 10, 10)
+                function link.GetLeft() return 10 end
+                function link.GetBottom() return 10 end
+                link:SetScript("OnEnter", function() tips = tips + 1 end)
+                if not InCombatLockdown() then
+                    t:ok(tab.arm(link) and O.ArmedOn(link), "the mouse on the tab: the secure button lies over it")
+                    local b = O._Over()
+                    t:runs("its tooltip", b:GetScript("OnEnter"), b)
+                    t:eq(tips, 1, "the tab's own tooltip")
+                    t:runs("press", O.Pre, b)
+                    t:ok(d.pages == 1 and O.passed.from == "by Flow's tab" and b.how == "open", "the page is opened and the press passed on")
+                    d.shown = true
+                    t:runs("after", O.Post, b)
+                    t:ok(O.last.opened and not O.ArmedOn(link), "it opened, and the button is gone")
+                    t:ok(not tab.arm(link), "Flow's panel closed meanwhile: a press on the tab is the tab's own")
+                    d.shown = false
+                    link:Hide()
+                    t:ok(not tab.arm(link), "a hidden tab is never covered")
+                end
+                -- The panel by itself.
+                t:runs("/flow clicking", ns.commands.clicking)
+                local f = C._Frame()
+                t:ok(C.IsOpen() and tab.isOpen() and f.open:IsShown() and f.open:IsEnabled(), "a typed command: the panel, with a button that opens the game's window")
+                t:ok(f.head.text:GetText() == "1 click doesn't cast your best rank:" and f.rows[1]:IsShown() and not f.rows[1].go:IsShown(), "what's wrong, and nothing to take yet")
+                CC.InCombat, d.fight = yes, true
+                C.Paint()
+                t:ok(f:IsShown() and not f.open:IsEnabled() and f.status:GetText():find("in a fight", 1, true), "in a fight: the button grey, and why")
+                CC.InCombat, d.fight = function() return false end, false
+                C.Paint()
+                t:ok(f.open:IsEnabled(), "after it: back")
+                t:runs("X", f.close:GetScript("OnClick"), f.close)
+                t:ok(not C.IsOpen(), "the X closes it")
+                ns.gameButtons.Click("clickCasting")
+                t:ok(C.IsOpen(), "the tab where the secure button isn't: the panel")
+                C.Toggle()
+            end)
+            for k in pairs(d.g) do O.G[k] = was[k] end
+            if not ok then error(err, 0) end
+        end) end) end) end)
+    end)
+end)
+
+ns:Register("test", "click: Flow Click Casting beside the game's window: taking a macro, one made first, a mark", function(t)
+    keep(function(CC, C)
+        local g = game({ "Healing Touch", "Regrowth" })
+        local taken, realTake = nil, C.Take
+        with(C, "Sync", function(o) return g.sync(o) end, function()
+        with(C, "Source", function() return source(g, { TARGET, click(12, "LeftButton", 1, 10) }, { plan = C.Look() }) end, function()
+        with(C, "Busy", function() return false end, function()
+        with(C, "WindowOpen", yes, function()
+        with(C, "IndexOf", function(name) return g.macros[name] and g.macros[name].idx end, function()
+        with(C, "Take", function(row) return realTake(row, function(i) taken = i end) end, function()
+            C.Open()
+            local f = C._Frame()
+            local r = f.rows[1]
+            t:ok(r.go:IsShown() and r.says:GetText() == "Thorns: Rank 3, not 4" and not f.open:IsShown(), "the one that's wrong, with Take")
+            t:ok(f.icons[1]:IsShown() and f.icons[2]:IsShown() and not (f.icons[3] and f.icons[3]:IsShown()), "two macros on no click")
+            t:runs("Take", r.go:GetScript("OnClick"), r.go)
+            t:ok(g.macros["F Thorns"] and taken == g.macros["F Thorns"].idx, "its macro wasn't there: made, and on your cursor")
+            t:ok(f.status:GetText():find("Now click the Ctrl + Left click line there, then Save", 1, true), "and the next step: " .. tostring(f.status:GetText()))
+            taken = nil
+            t:runs("an icon", f.icons[1]:GetScript("OnClick"), f.icons[1])
+            t:ok(taken == g.macros[f.icons[1].row.name].idx and f.status:GetText():find("empty line", 1, true), "an icon's macro")
+            taken = nil
+            t:runs("drag", r:GetScript("OnDragStart"), r)
+            t:ok(taken ~= nil, "dragging a line takes it too")
+            for _, part in ipairs({ r, f.icons[1], f.head }) do
+                t:runs("tooltip", part:GetScript("OnEnter"), part)
+                part:GetScript("OnLeave")(part)
+            end
+            CC.InCombat, taken = yes, nil
+            C.Paint()
+            t:ok(not r.go:IsEnabled() and not C.Take(r.row) and taken == nil and f.status:GetText():find("in a fight", 1, true), "in a fight nothing is taken, and it says why")
+            CC.InCombat = function() return false end
+            ns.db.clickMacros.window = { at = 1, way = "by Flow's tab", by = "Flow" }
+            C.Paint()
+            t:ok(f.status:GetText():find("Don't change anything here yet", 1, true), "a mark on the game's window: said before you change anything")
+            C.Closed()
+            t:ok(not C.IsOpen(), "it goes with the game's window")
+        end) end) end) end) end) end)
+    end)
+end)
+
+ns:Register("test", "click casting: what came of the game's window, and whether it's still there after a reload", function(t)
+    keep(function(CC, C)
+        local a, b = { TARGET, click(3, "LeftButton", 2, 121) }, { TARGET, click(3, "LeftButton", 2, 122), click(12, "LeftButton", 1, 10) }
+        local st, list = ns.db.clickMacros, a
+        local function lines() return table.concat(CC.ReadLines(st, tostring), "\n") end
+        with(CC, "Read", function() return list end, function()
+        with(CC, "NoteWindow", function() end, function()
+        with(C, "Opened", function() end, function()
+            CC.WindowOpened({})
+            t:ok(lines():find("opened %d+ by hand: clean, its Save is the game's own; still open"), lines())
+            t:eq(CC.WindowDone(a), "closed with nothing changed", "only looked at")
+            t:ok(st.saved == nil and CC.WindowDone(a) == nil, "nothing to look for later")
+            CC.WindowOpened({})
+            CC.open.pending = true
+            t:eq(CC.WindowDone(a), "closed with changes that weren't saved", "closed without Save")
+            CC.WindowOpened({})
+            CC.open.pending = true
+            CC._Refused("Flow", "SomethingElse()")
+            CC._Refused("Flow", "C_ClickBindings.SetProfileByInfo()")
+            t:eq(CC.WindowDone(a), "its Save was refused (Flow blamed)", "the game blocked it")
+            ns.clickOpen.passed = { at = GetTime(), from = "by Flow's tab" }
+            CC.WindowOpened({})
+            CC.open.pending = true
+            t:eq(CC.WindowDone(b), "a change went through", "saved")
+            t:ok(lines():find("by Flow's tab", 1, true) and lines():find("not looked for since", 1, true), lines())
+        end) end) end)
+        local s = st.saved
+        t:eq(CC.CheckKept(st, b, s.spec), nil, "the same session: nothing to tell yet")
+        CC.savedNow = false
+        t:eq(CC.CheckKept(st, b, "another"), nil, "another specialization has a list of its own")
+        t:ok(CC.CheckKept(st, b, s.spec) == true and lines():find("still there", 1, true), "after a reload: still there")
+        s.kept = nil
+        t:eq(CC.CheckKept(st, { TARGET, click(3, "LeftButton", 2, 125), click(12, "LeftButton", 1, 10) }, s.spec), true, "its macro stands elsewhere in the list now: the same click")
+        s.kept = nil
+        t:ok(CC.CheckKept(st, a, s.spec) == false and lines():find("not the same any more", 1, true), "gone: said")
+        st.window.by = "Flow"
+        t:ok(lines():find("marked by Flow", 1, true), "whose mark the game's window carried")
+    end)
+end)
+
+ns:Register("test", "click casting: the old-rank rows in Flow Improvements and /flow ranks fix", function(t)
+    local O = ns.oldRanks
+    local function entry(spell, ...) return { spell = spell, best = 4, cast = 3, places = { ... } } end
+    local onClick, onBar = { kind = "click", words = "Ctrl + Left click", cast = 3 }, { kind = "bar", words = "slot 5", slot = 5, cast = 3, id = 1 }
+    local own = { kind = "macro", macro = "Small", words = "your macro", cast = 1 }
+    local put, open, armed = 0, 0, nil
+    local rows = O.Advice({ entry("Thorns", onClick), entry("Rebirth", onClick, onBar), entry("Swipe", own) },
+        function() put = put + 1 end, function() open = open + 1 end, function(_, after, still) armed = { after = after, still = still } return true end)
+    t:runs("a click of yours", ns.advisor.Open, rows[1])
+    t:ok(open == 1 and put == 0 and rows[1].openLabel:find("the game's Click Casting", 1, true), "opens it")
+    t:runs("with a bar slot too", ns.advisor.Open, rows[2])
+    t:ok(open == 2 and put == 1, "the bar at once, and opens it")
+    t:ok(rows[2].arm({}, yes) and armed.still == yes, "its row hands the press to the secure button")
+    armed.after()
+    t:eq(put, 2, "and the bar is put right after that press as well")
+    t:eq(ns.advisor.LinkOf(rows[3], function() end), nil, "a rank in a macro you wrote: no link, only how to change it")
+    local said = 0
+    with(ns, "Print", function() said = said + 1 end, function()
+    with(ns.clickCasting, "Open", function() open = open + 1 end, function()
+    with(O, "PutOnBars", function() return 1, "done" end, function()
+        with(O, "List", function() return { entry("Rebirth", onClick, onBar) } end, function() t:eq(table.concat({ O.Fix() }, " "), "1 1", "one slot put right, one click left") end)
+        t:ok(open == 3 and said == 1, "the panel for the click")
+        with(O, "List", function() return { entry("Rebirth", onBar) } end, O.Fix)
+        t:eq(open, 3, "only bars: nothing to open")
+        with(O, "List", function() return {} end, O.Fix)
+        t:ok(open == 3 and said == 3, "nothing at all: said")
+    end) end) end)
+end)
+
+ns:Register("test", "click casting: where the panel stands beside the game's window", function(t)
     local C = ns.clickCasting
-    t:ok(C.Head(false, "/clickcasting"):find("type /clickcasting (or Escape, Options, Key Bindings, Click Casting)", 1, true), "closed: the way there")
-    t:ok(not C.Head(false, nil):find("type", 1, true), "no command on this client: none said")
-    t:ok(C.Head(true):find("Then Save", 1, true), "open: what to do there")
-    local left, top = C.Beside({ { left = 0, right = 460, top = 900 }, { left = 500, right = 1260, top = 880 } }, 560, 2133)
+    local left, top = C.Beside({ { left = 0, right = 460, top = 900 }, { left = 500, right = 1260, top = 880 } }, 290, 2133)
     t:ok(left == 1268 and top == 900, "right of the last window open")
-    t:eq((C.Beside({ { left = 700, right = 1900, top = 900 } }, 560, 2133)), 132, "no room there: left of it")
-    t:eq(C.Beside({ { left = 100, right = 1900, top = 900 } }, 560, 2133), nil, "nor there: it stays where it is")
-    local row = { kind = "macro", left = "F Thorns", spell = "Thorns", macro = "F Thorns", index = 5, want = "Thorns", act = "take" }
-    t:ok(#C.TipLines(row) == 3 and C.TipLines(row)[3] == ns.tipRows.HINT, "short, and Ctrl for the rest")
-    t:ok(table.concat(C.TipLines(row, true), "\n"):find("On no click", 1, true), "with Ctrl: the rest")
-    t:eq(C.TipLines({ kind = "head", left = "Your clicks" }), nil, "a heading has none")
+    t:eq((C.Beside({ { left = 700, right = 1900, top = 900 } }, 290, 2133)), 402, "no room there: left of it")
+    t:eq(C.Beside({ { left = 100, right = 1900, top = 900 } }, 290, 2133), nil, "nor there: it stays where it is")
     t:ok(not (ns.infoBar and ns.infoBar.GameHasIcon) or ns.infoBar.GameHasIcon(C.ICON) ~= false, "its picture is one the game has")
-    local st = { window = { at = 1, by = "Flow" } }
-    t:ok(table.concat(ns.clickCheck.ReadLines(st, tostring), "\n"):find("marked by Flow", 1, true), "the diagnostics say whose mark the game's window carried")
-    st.window.by = nil
-    t:ok(table.concat(ns.clickCheck.ReadLines(st, tostring), "\n"):find("clean, its Save", 1, true), "or that it's clean")
 end)

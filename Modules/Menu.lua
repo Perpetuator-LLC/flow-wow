@@ -498,6 +498,7 @@ layout = function(f, list, items, at)
                 elseif not it.sep and not it.rule then Menu.HideSection() end
             end
             Menu.ShowTip(self, it, f == fly)
+            if it.arm then it.arm(self) end   -- (26.53.144: one whose press the game has to get, ClickOpen.lua)
         end)
         r:SetScript("OnLeave", function() GameTooltip:Hide() end)
     end

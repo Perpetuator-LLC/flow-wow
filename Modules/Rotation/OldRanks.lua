@@ -15,8 +15,8 @@
 -- Flow's own buttons and macros cast by name, so none of them is ever here. A spell with no ranks isn't either.
 --
 -- Worked out when it's asked for after something it goes by changed (O.Dirty): your spells, bars, macros, clicks. No timer.
--- Flow Improvements shows a row a spell, heals first; a click on it does what can be done at once (a bar slot), else opens
--- Flow Click Casting at its line (Modules/ClickCasting.lua; it was a window of its own, Flow Spell Ranks, until 26.53.116).
+-- Flow Improvements shows a row a spell, heals first; a click on it does what can be done at once (a bar slot), and for a click of
+-- yours opens the game's Click Casting, with Flow's panel beside it (26.53.144, Modules/ClickOpen.lua, ClickCasting.lua).
 -------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -159,18 +159,17 @@ function O.Words(e)
     return string.format("%s casts %s Rank %d%s: you know Rank %d", p.words, e.spell, p.cast, more, e.best)
 end
 
--- Pure: the slots of an entry, when bar slots are all there is to put right (nil otherwise).
-function O.OnlyBars(e)
-    local slots = {}
+-- Pure: what there is to put right of an entry: on a bar (Flow does it), on a click (in the game's Click Casting).
+function O.Todo(e)
+    local bar, click = false, false
     for _, p in ipairs(e.places) do
-        if p.kind ~= "bar" then return nil end
-        slots[#slots + 1] = p.slot
+        if p.kind == "bar" then bar = true elseif p.kind ~= "macro" then click = true end
     end
-    return #slots > 0 and slots or nil
+    return bar, click
 end
 
--- Pure: Flow Improvements' rows. put(entry), open(): what a click does.
-function O.Advice(list, put, open)
+-- Pure: Flow Improvements' rows. put(entry), open(), arm(row, after, still): what a click does.
+function O.Advice(list, put, open, arm)
     local out = {}
     for _, e in ipairs(list or {}) do
         local item = { importance = e.chosen and O.CHOSEN or e.heal and O.HEAL or O.OTHER,
@@ -179,11 +178,13 @@ function O.Advice(list, put, open)
         if #e.places > 1 then
             for _, p in ipairs(e.places) do item.tips[#item.tips + 1] = string.format("%s: Rank %d", p.words, p.cast) end
         end
-        if O.OnlyBars(e) then
+        local bar, click = O.Todo(e)
+        if click then   -- (and its bar slots at once, if it has some)
+            item.onClick, item.openLabel = function() if bar then put(e) end open() end, "the game's Click Casting, to put it right"
+            item.arm = arm and function(row, still) return arm(row, bar and function() put(e) end or nil, still) end or nil
+        elseif bar then
             item.act, item.actLabel = function() put(e) end, string.format("put Rank %d there", e.best)
-        else
-            item.onClick, item.openLabel = open, "Flow Click Casting, to put it right"
-        end
+        else item.tips[#item.tips + 1] = "To change it, take the rank out of it in the macro window (/macro)." end
         out[#out + 1] = item
     end
     return out
@@ -350,9 +351,29 @@ end
 
 ns:Register("advisor", "oldRanks", {
     check = function(rest)
-        return O.Advice(O.List(rest), function(e) ns:Print((select(2, O.PutOnBars(e)))) end, function() O.Open() end)
+        return O.Advice(O.List(rest), function(e) ns:Print((select(2, O.PutOnBars(e)))) end, function() ns.clickCasting.Open() end,
+            function(row, after, still) return ns.clickOpen.Arm(row, { from = "from Flow Improvements", after = after, still = still }) end)
     end,
 })
+
+-- /flow ranks fix: your bars at once, and Flow Click Casting for a click. opts: O.PutOnBars' (tests). -> slots put right, clicks left
+function O.Fix(opts)
+    local list, n, clicks, mine = O.List(), 0, 0, 0
+    for _, e in ipairs(list) do
+        local bar, click = O.Todo(e)
+        if bar then
+            local did, words = O.PutOnBars(e, opts)
+            n = n + did
+            ns:Print(words)
+        end
+        if click then clicks = clicks + 1 elseif not bar then mine = mine + 1 end
+    end
+    if clicks > 0 then ns.clickCasting.Open()
+    elseif #list == mine then
+        ns:Print("no click or bar button of yours casts an old rank." .. (mine > 0 and " (A macro of yours asks for one: /flow clicks says which.)" or ""))
+    end
+    return n, clicks
+end
 
 ns:On("ACTIONBAR_SLOT_CHANGED", function() if O.list then O.Dirty() end end)
 

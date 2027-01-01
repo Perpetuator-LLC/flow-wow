@@ -223,12 +223,12 @@ end
 
 ns:Register("help", "ranks", { order = 7, title = "Spell ranks", lines = {
     "/flow ranks - which rank of a spell Flow's buttons cast: what each name stands for, and lower ranks that went off",
-    "/flow ranks fix - Flow Click Casting, at the first click or button of yours that still casts an old rank",
+    "/flow ranks fix - puts your best rank on your bar buttons that still hold an old one, and shows the clicks that do",
 } })
 
 ns.commands = ns.commands or {}
 ns.commands.ranks = function(arg)
     pcall(R.Read)
-    if tostring(arg or ""):lower() == "fix" and ns.oldRanks and ns.oldRanks.Open then ns.oldRanks.Open() return end
+    if tostring(arg or ""):lower() == "fix" and ns.oldRanks then ns.oldRanks.Fix() return end
     for _, l in ipairs(R.Lines()) do print(l) end
 end

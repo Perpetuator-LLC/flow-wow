@@ -1,5 +1,15 @@
 # Changelog
 
+## 26.53.144
+
+Not checked in game yet:
+
+- **Flow Click Casting opens the game's own Click Casting.** One click on its tab on your spellbook brings up the window your clicks and macros live in, with a small panel of Flow's beside it. The same from the Flow menu, and from a row in Flow Improvements about a click that casts an old rank. The tab again closes it.
+- **The panel says one thing:** "All your clicks cast your best ranks." Or only the clicks that don't, each with the rank it casts, the rank it should, and Take, which puts the right macro on your cursor (made first, if you don't have it). Then click that line in the game's window, and Save. Flow's macros that are on no click are a row of icons to take from. The big table with a line for every click and macro is gone.
+- **In a fight the game lets no add-on open that window.** The panel still comes, and says so. `/flow clicking` shows the panel with a button that opens the game's window.
+- **Flow looks before it opens it.** If an add-on has touched the game's way there, the Save could be refused: then Flow doesn't open it, and says to type `/clickcasting` instead. Nothing of yours is changed by Flow: which click casts what is set in the game's window, by you.
+- **`/flow ranks fix`** puts your best rank on your bar buttons at once, and shows the clicks that still cast an old one.
+
 ## 26.53.143
 
 Not checked in game yet:

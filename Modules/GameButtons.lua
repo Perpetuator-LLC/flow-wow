@@ -478,6 +478,7 @@ local function make(key, def, frame)
         GameTooltip:Show()
     end)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    if def.arm then b:HookScript("OnEnter", function(self) def.arm(self) end) end   -- (26.53.144: a secure button laid over it, ClickOpen.lua)
     -- Its bottom on the window's top edge, near its right end: a tab standing on it (0.35.834).
     -- (After its OnShow is set: PlaceTab hooks it.)
     -- (26.51.16) beside = another tab's key on the same window: it stands left of that one, so a tab that
