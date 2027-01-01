@@ -231,9 +231,10 @@ end)
 ns:Register("test", "gold plan: closed, nothing is worked out any more, and opened again it starts over", function(t)
     local G, P, D, H = ns.goldHour, ns.posting, ns.disposition, ns.auctionHub
     local putBack = H.Keep()
-    local keep = { job = G.Job, after = ns.perf.After, keepFor = G.KEEP, spread = P.Spread, warmed = D.Warmed, buttons = H.PaintButtons }
-    local due, steps, lists, stopped = {}, 0, 0, 0
+    local keep = { job = G.Job, after = ns.perf.After, keepFor = G.KEEP, spread = P.Spread, warmed = D.Warmed, buttons = H.PaintButtons, when = D.WhenWarm }
+    local due, steps, lists, stopped, warm, waits = {}, 0, 0, 0, false, {}
     local function frame() local now = due; due = {}; for _, fn in ipairs(now) do fn() end end
+    H:Hide()   -- (open as you left it: closed first, as it is in most sessions)
     G.Stop()
     local ok, err = pcall(function()
         -- (A job that's never done, so no answer of the test's is kept.)
@@ -242,10 +243,21 @@ ns:Register("test", "gold plan: closed, nothing is worked out any more, and open
         G.KEEP = 0
         ns.perf.After = function(_, fn) due[#due + 1] = fn end
         P.Spread = function() lists = lists + 1; return { Stop = function() stopped = stopped + 1 end } end
-        D.Warmed = function() return true end
+        D.Warmed = function() return warm end
+        D.WhenWarm = function(fn) waits[#waits + 1] = fn end
         H.PaintButtons = function() end
         G.Run = function(job) pcall(job.steps[1]) return false end
         local fine, why = pcall(function()
+            -- (26.53.143) Just after a load, your bags not decided yet: it waits for them, and closing it ends that wait.
+            H:Show("gold")
+            t:ok(#waits == 1 and lists == 0, "bags not decided yet: it waits for them")
+            H:Hide(); warm = true
+            H:Show("gold")
+            t:eq(lists, 1, "closed and opened once they are: gone through at once, not waiting for the wait from before")
+            waits[1]()
+            t:eq(lists, 1, "that one's answer, when it comes, starts nothing more")
+            H:Hide()
+            steps, lists, stopped, due = 0, 0, 0, {}
             H:Show("gold"); frame(); frame()
             t:ok(steps == 2 and lists == 1, "open: a part a frame")
             H:Hide(); frame(); frame()
@@ -259,7 +271,7 @@ ns:Register("test", "gold plan: closed, nothing is worked out any more, and open
         if not fine then error(why, 0) end
     end)
     G.Stop()
-    G.Job, ns.perf.After, G.KEEP, P.Spread, D.Warmed, H.PaintButtons = keep.job, keep.after, keep.keepFor, keep.spread, keep.warmed, keep.buttons
+    G.Job, ns.perf.After, G.KEEP, P.Spread, D.Warmed, H.PaintButtons, D.WhenWarm = keep.job, keep.after, keep.keepFor, keep.spread, keep.warmed, keep.buttons, keep.when
     putBack()
     t:ok(ok, "it works" .. (ok and "" or (": " .. tostring(err))))
 end)

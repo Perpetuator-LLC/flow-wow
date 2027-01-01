@@ -240,6 +240,9 @@ ns:Register("test", "click: every Flow tab on a game window still opens its view
     local said = ns.Print
     ns.Print = function() end   -- (some say what they did: not in the test's chat)
     local clicked = 0
+    -- (26.53.143) "Only this quest" is off while a test runs (OQ.On), unless the test is about it: with a quest's text open
+    -- its tab could never say it was on. What it changes of the route is put back after every test (testAside).
+    ns.onlyQuest.testing = true
     for _, e in ipairs(GB.List()) do
         local b = GB._Buttons()[e.key]
         if b then
@@ -263,7 +266,7 @@ ns:Register("test", "click: every Flow tab on a game window still opens its view
             clicked = clicked + 1
         end
     end
-    ns.Print = said
+    ns.Print, ns.onlyQuest.testing = said, nil
     t:ok(true, "(" .. clicked .. " tab(s) clicked)")
 end)
 

@@ -6,7 +6,7 @@ local _, ns = ...
 -- the keyboard in it: Ctrl+C copies, then paste it anywhere (a web address
 -- into your browser). The line under the text says how that stands.
 --   /flow copy          what Flow said in chat lately (the last 300 lines)
---   /flow test          Copy and View on Flow Self-Tests, at the end of a run
+--   /flow test          View to Copy on Flow Self-Tests, at the end of a run
 --   the Copy button     on the Flow Chat window (/claude): the conversation
 
 local C = {}

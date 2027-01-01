@@ -408,8 +408,12 @@ function GP.Look()
     if going then again = true return end
     local D, P = ns.disposition, ns.posting
     if not D.Warmed() then
-        going = true
-        D.WhenWarm(function() going = nil; if shown() then GP.Look() end end)
+        -- (26.53.143) A wait of its own, so closing the view ends it (GP.Rest). It was only a mark: closed while your
+        -- bags were still being decided, just after a load, the view opened again went on waiting for it, and the self-test that
+        -- opens it then found nobody looking ("open: a part a frame", "nor your bags gone through").
+        local wait = { Stop = function() end }
+        going = wait
+        D.WhenWarm(function() if going == wait then going = nil; if shown() then GP.Look() end end end)
         return
     end
     local h = P.Spread(function(list, skipped, unpriced)
@@ -426,7 +430,7 @@ end
 -- Closed, or another view: what was still being worked out stops there.
 function GP.Rest()
     ns.goldHour.Stop()
-    if type(going) == "table" then going.Stop(); going = nil end
+    if going then going.Stop(); going = nil end
     again = nil
 end
 function GP.Fill()

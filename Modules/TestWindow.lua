@@ -17,7 +17,7 @@ ns.testWindow = TW
 
 TW.TITLE = "Flow Self-Tests"
 TW.EVERY = 0.2     -- seconds between two looks
-TW.NAMES = 8       -- failed tests named in it (all of them: Copy, View)
+TW.NAMES = 8       -- failed tests named in it (all of them: View to Copy)
 TW.WIDTH = 400
 
 -- Pure: seconds left. leftMs: what the tests still to do should take; doneMs: what those done since it began should have
@@ -99,14 +99,11 @@ local function build()
     f.go:SetScript("OnClick", function() TW.Press() end)
     ns.TipOnHover(f.go, function() return TW.Tip() end)
     -- (26.53.120: "just a button I could click, really copy the details ... and then maybe another button that says view".)
-    f.copy = ns.theme.PanelButton(f, "Copy", 80)
+    -- (26.53.143: "it should say View to Copy and be one button": both opened the same text in the same window.)
+    f.copy = ns.theme.PanelButton(f, "View to Copy", 120)
     f.copy:SetPoint("BOTTOMLEFT", 12, 10)
     f.copy:SetScript("OnClick", function() TW.Copy() end)
-    ns.TipOnHover(f.copy, function() return { "Copy", "Opens the results with all of it selected: press " .. ns.copyBox.KeyName() .. " and it says \"Copied\"." } end)
-    f.view = ns.theme.PanelButton(f, "View", 80)
-    f.view:SetPoint("LEFT", f.copy, "RIGHT", 6, 0)
-    f.view:SetScript("OnClick", function() TW.Copy(true) end)
-    ns.TipOnHover(f.view, { "View", "The results, to read." })
+    ns.TipOnHover(f.copy, function() return { "View to Copy", "Opens the results with all of it selected: press " .. ns.copyBox.KeyName() .. " and it says \"Copied\"." } end)
     f:Hide()
     return f
 end
@@ -141,7 +138,6 @@ function TW.Paint()
         f.go:SetText(BUTTON[s.state])
         f.go:SetShown(s.state ~= "done" or s.kept)
         f.copy:SetShown(s.state == "done")
-        f.view:SetShown(s.state == "done")
         f:SetHeight(ns.theme.TITLE_H + 100 + (names ~= "" and (f.names:GetStringHeight() or 0) + 6 or 0))
     end
     return true
@@ -199,11 +195,11 @@ function TW.Press()
     else ns.testRun.Stop() end
 end
 TW.ABOUT = "self-tests"
--- The results in Flow Copy, ready for Ctrl+C. view: only to read.
-function TW.Copy(view)
+-- The results in Flow Copy, to read and ready for Ctrl+C.
+function TW.Copy()
     local s = TW.s
     if not (s and s.lines and ns.copyBox) then return end
-    ns.copyBox:Show("self-tests, " .. s.st.failed .. " failed", ns.testRun.Text(s.ended, s.lines), { about = TW.ABOUT, view = view })
+    ns.copyBox:Show("self-tests, " .. s.st.failed .. " failed", ns.testRun.Text(s.ended, s.lines), { about = TW.ABOUT })
 end
 
 -- Not one of Flow's windows while a test runs (Windows.lua keeps the list): put back after it, where it was.

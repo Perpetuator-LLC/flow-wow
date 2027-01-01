@@ -339,11 +339,18 @@ ns:Register("test", "click: Only this quest from a step's menu, Flow Quest Line,
         OQ.Stop("back")
         -- The tab on the game's quest text.
         local def = ns:Get("gameButton", "onlyquest")
+        -- (26.53.143: by the tab's own click when it's there: the map window has been opened this session.)
+        local b = ns.gameButtons._Buttons().onlyquest
+        local press = b and function() b:GetScript("OnClick")(b, "LeftButton") end or def.click
         with(ns.mapOpen, "TextShown", function() return 90501 end, function()
-            t:runs("the tab's click", def.click)
+            t:runs("the tab's click", press)
             t:ok(OQ.Is(90501) and def.isOpen(), "on, and lit")
-            t:runs("again", def.click)
+            t:runs("again", press)
             t:ok(not OQ.On(), "off")
+        end)
+        with(ns.mapOpen, "TextShown", function() return nil end, function()
+            t:runs("with no quest's text open", press)
+            t:ok(not OQ.On() and not def.isOpen() and def.needsWindow, "nothing to do, and nothing done")
         end)
     end)
 end)

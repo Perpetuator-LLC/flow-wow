@@ -483,6 +483,8 @@ TW.stats = { runs = 0, slices = 0, slowest = 0 }
 local job          -- { co, cont, ms, slices, t0, points }
 local jobStart     -- when this slice began
 local clock = debugprofilestop or function() return 0 end
+TW.ROW = "walked ways (a little a frame, now and then)"
+TW.stage = nil     -- what this slice ended in, a part of its row (26.53.143: a slice of 64 ms, and nothing said of what)
 
 local function pause()
     if job and job.co and coroutine.running() == job.co and clock() - jobStart >= (TW.share or TW.MS) then coroutine.yield() end
@@ -518,10 +520,14 @@ local function work(cont)
     -- The network is read over several frames and a tidy puts other tables in its place: these stay as they are.
     local old = net and net.x and { x = net.x, y = net.y, adj = net.adj, indoor = net.indoor } or nil
     local allowed = ns.drops and ns.drops.EdgeTest and ns.drops.EdgeTest(cont) or nil
-    local w = TW.Work(TW.Net(tracks, old, allowed, nil, pause), hubsOf(cont), pause)
+    TW.stage = "your trails made one network"
+    local network = TW.Net(tracks, old, allowed, nil, pause)
+    TW.stage = "from each gate and flight master along them"
+    local w = TW.Work(network, hubsOf(cont), pause)
     w.at = GetTime()
     w.hubsOf, w.kept = madeOf(cont)
     -- The ways between the zones, made ready with it, so the first question after it doesn't pay for them.
+    TW.stage = "the ways between the zones"
     if ns.gates.Ready then w.ways = ns.gates.Ready(cont, w, pause) end
     return w
 end
@@ -573,7 +579,8 @@ function TW.Slice()
     local ok, w = coroutine.resume(job.co)
     local ms = clock() - jobStart
     job.ms, job.slices = job.ms + ms, job.slices + 1
-    if ms > job.slowest then job.slowest = ms end
+    ns.perf.AddPart(TW.ROW, TW.stage, ms)
+    if ms > job.slowest then job.slowest, job.slowestIn = ms, TW.stage end
     if not ok then
         TW.lastError = tostring(w)
         ns:Log("nav", "walked ways: not worked out: " .. TW.lastError)
@@ -582,10 +589,10 @@ function TW.Slice()
     elseif coroutine.status(job.co) == "dead" then
         local cont, j = job.cont, job
         job = nil
-        w.ms, w.slices, w.slowest, w.secs = j.ms, j.slices, j.slowest, GetTime() - j.t0
+        w.ms, w.slices, w.slowest, w.slowestIn, w.secs = j.ms, j.slices, j.slowest, j.slowestIn, GetTime() - j.t0
         done(cont, w)
-        ns:Log("nav", string.format("walked ways: continent %s worked out in %.0f ms over %d frames (%.0f s), the longest %.1f ms",
-            tostring(cont), w.ms, w.slices, w.secs, w.slowest))
+        ns:Log("nav", string.format("walked ways: continent %s worked out in %.0f ms over %d frames (%.0f s), the longest %.1f ms (%s)",
+            tostring(cont), w.ms, w.slices, w.secs, w.slowest, tostring(w.slowestIn)))
     end
     if not job then driver:Hide() end
 end
@@ -603,7 +610,7 @@ ns:OnLoad(function()
     driver = CreateFrame("Frame")
     driver:Hide()
     ns.perf.SetOnUpdate(driver, ns.turns.Worker(function() return driver:IsShown() end,
-        ns.perf.Wrap("walked ways (a little a frame, now and then)", TW.Slice), { slack = 1 }))
+        ns.perf.Wrap(TW.ROW, TW.Slice), { slack = 1 }))
     ns.perf.After(TW.FIRST, function()
         TW.Start()
         ns.perf.Every(TW.LOOK, "walked ways: work them out again?", TW.Start, { calm = true, lite = true, outside = true })
@@ -625,7 +632,7 @@ function TW.Lines()
             for _, d in pairs(h.gap) do if d <= TW.HUB_NEAR then on = on + 1 break end end
         end
         out[#out + 1] = string.format("  continent %s: %d points of ground you've walked in %d pieces; %d of %d gates and flight masters on them%s", tostring(cont),
-            w.n, w.pieces, on, hubs, w.ms and string.format("; worked out in %.0f ms over %d frames, the longest %.1f ms", w.ms, w.slices, w.slowest) or "")
+            w.n, w.pieces, on, hubs, w.ms and string.format("; worked out in %.0f ms over %d frames, the longest %.1f ms (%s)", w.ms, w.slices, w.slowest, tostring(w.slowestIn)) or "")
         for k, zones in pairs(w.aside) do
             local h = w.hubs[k]
             for zone, s in pairs(zones) do

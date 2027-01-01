@@ -1398,6 +1398,49 @@ end
 --   step not, or the step on it and you not.)
 function M.CrossesEdge(youOn, stopOn) return (youOn and true or false) ~= (stopOn and true or false) end
 
+-- (26.53.143) The way from one step to the next along the paths you've walked (N.LegVia) is a search through thousands of
+-- points, kept once it's found. The first redraw after a new plan made them all, 79 ms of one frame at worst. A redraw never
+-- searches now: a leg not known yet is drawn as it was last time, or straight, and the ways come a moment later, all at
+-- once, searched a few ms a frame (M.WaysSoon), as the areas do (shapesSoon).
+M.ways, M.waysN, M.WAYS_KEPT = {}, 0, 300   -- [leg] = its points as last drawn, or false: straight
+M.waysOwed = nil    -- during a redraw: the legs to search, { from, to } each (nil: search there and then, as in a self-test)
+M.waysList, M.waysJob = {}, nil
+-- a, b: the two steps' points; live: the leg that starts at you, the arrow's own way, never a search. -> points or nil
+function M.WayOf(a, b, live)
+    local owed = not live and a.wx and b.wx and M.waysOwed or nil
+    local later = false
+    local ok, list = pcall(ns.nav.LegVia, a, b, live, owed and function() later = true return true end or nil)
+    list = ok and list or nil
+    if not owed then return list end
+    local key = string.format("%s:%.0f:%.0f:%.0f:%.0f", tostring(a.cont), a.wx, a.wy, b.wx, b.wy)
+    if later then
+        owed[#owed + 1] = { a, b }
+        return M.ways[key] or list   -- (list: the gates on the way, which need no search)
+    end
+    if M.ways[key] == nil then
+        if M.waysN >= M.WAYS_KEPT then M.ways, M.waysN = {}, 0 end
+        M.waysN = M.waysN + 1
+    end
+    M.ways[key] = list or false
+    return list
+end
+-- The legs a redraw left over. One more redraw meanwhile only changes the list: the search that's on goes on.
+function M.WaysSoon(owed)
+    M.waysList = owed
+    if M.waysJob then return end
+    M.waysJob = ns.perf.Spread("world map: the ways between steps", function(rest)
+        while M.waysList[1] and M.MapOpen() do
+            local leg = table.remove(M.waysList, 1)
+            ns.nav.TrailLeg(leg[1], leg[2], nil, rest)
+            rest()
+        end
+    end, function(ok, err)
+        M.waysJob = nil
+        if not ok then M.NoteError("the ways between steps", err)
+        elseif M.MapOpen() then pcall(M.Redraw, M, true) end
+    end)
+end
+
 local function drawRoute(c, mapID, plan, color, withPins, alpha, pinsOnly)
     if not plan then return end
     local you = ns.nav:PlayerPos()
@@ -1453,8 +1496,9 @@ local function drawRoute(c, mapID, plan, color, withPins, alpha, pinsOnly)
                 -- (A preview keeps straight lines: it's a sketch of another order.)
                 local mids
                 if alpha == nil and prevPt and ns.nav.LegVia then
-                    local ok, list = pcall(ns.nav.LegVia, prevPt, s.point, first and fromYou)
-                    mids = ok and list or nil
+                    M.drawMark("route")
+                    mids = M.WayOf(prevPt, s.point, first and fromYou)
+                    M.drawMark("the ways between steps")
                 end
                 local chain = M.LegChain(px, py, x, y, mids, place)
                 for k = 1, #chain - 1 do
@@ -3744,6 +3788,7 @@ local function fullDraw(mapOnly)
     M.overview = nil
     shapesNext = {}
     shapesOwed, shapesSpent = ns.planJob.On() and {} or nil, 0
+    M.waysOwed = ns.planJob.On() and {} or nil
     M.fillsSet, M.moreAreas = 0, nil
     local mapID = WorldMapFrame:GetMapID()
     changed(last, c, mapID, pointedKey())   -- remember what this draw is of
@@ -3832,6 +3877,9 @@ local function fullDraw(mapOnly)
     local owed = shapesOwed
     shapesOwed = nil
     if owed and #owed > 0 then shapesSoon(c, mapID, owed) elseif M.moreAreas then M.Rest() end
+    local ways = M.waysOwed
+    M.waysOwed = nil
+    if ways and #ways > 0 then M.WaysSoon(ways) end
     drawTrail()
     M.drawMark("path")
     if not mapOnly then

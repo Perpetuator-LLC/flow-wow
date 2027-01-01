@@ -1,5 +1,15 @@
 # Changelog
 
+## 26.53.143
+
+Not checked in game yet:
+
+- **Flow Self-Tests has one button for the results, "View to Copy".** It opens them in Flow Copy with all of it selected, ready for Ctrl+C. It was two, Copy and View, for the same text.
+- **No more stutter each time the route is gathered with one big quest in your log.** Something that drops from hundreds of mobs was looked up in one frame, up to 108 ms, again and again until you had it. It's done a few ms a frame now, and the steps are the same.
+- **The world map no longer stutters after a new plan.** The ways between your steps, along the paths you've walked, were all searched for in the frame the map was drawn in, 79 ms once. A way Flow hasn't worked out yet is a straight line for a moment, then it bends along your path.
+- **Flow Auctions' Gold view, closed and opened again just after a load, starts over** instead of waiting for what the closed one had begun.
+- **For reports:** a long frame on the list of problems says whether a clean-up of memory began with it, and for the walked ways and your quests, what was being worked on. One of 64 ms at the walked ways couldn't be told from the record: the same work had taken 5 ms at most a few minutes before.
+
 ## 26.53.142
 
 Not checked in game yet:

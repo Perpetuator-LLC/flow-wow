@@ -37,7 +37,7 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 - **Only this quest** (26.53.125, not checked in game yet): one click makes a quest your whole route, with what must be done first for it, and says where to go. Right-click it in Flow Quest Log
   or on any of its steps, or use the button on Flow Quest Line, Flow Plan's search or the game's own quest text. "x back" under the Flow Tracker brings your route back as it was.
 - **Flow Copy says when it's copied** (26.53.120, not checked in game yet): "Selected. Press Ctrl+C.", then "Copied: 42 lines", or that the keyboard has left the
-  text and how to get it back. Flow Self-Tests has "Copy" and "View" at the end of every run, and the results say which run they are.
+  text and how to get it back. Flow Self-Tests has "View to Copy" at the end of every run, and the results say which run they are.
 - **Filled crates count** (26.53.119, not checked in game yet): with enough sealed crates in your bags for "You're Hired!", the route says
   "hand in 2 sealed crates to Dokimi" and stops asking you to fill more.
 - **Find a quest by anything in it** (26.53.117, not checked in game yet): Flow Quest Log has a search box that looks through names, objectives, texts, items, people, mobs
@@ -1808,7 +1808,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   or the middle, and puts everything back after login and when the window or UI scale changes
   (Remote Desktop, a second monitor). `/flow screen` lists them, `/flow screen fix` puts them back.
 - **Self-tests**: `/flow test` runs Flow's built-in checks over a few seconds while you play; Flow Self-Tests shows how far
-  they are, with a Stop button (26.53.51, not checked in game yet), and at the end Copy and View for the results, which say
+  they are, with a Stop button (26.53.51, not checked in game yet), and at the end View to Copy for the results, which say
   which run they are (26.53.120, not checked in game yet). A developer install also runs
   them at a `/reload`, once a version.
 - **Ask Claude from the game** (optional): `/claude make the arrow green`. A Claude session on

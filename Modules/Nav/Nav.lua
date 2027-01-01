@@ -286,6 +286,7 @@ local function link(g, a, b)
     g.adj[a] = g.adj[a] or {}
     g.adj[b] = g.adj[b] or {}
     for _, v in ipairs(g.adj[a]) do if v == b then return end end
+    N.joins = N.joins + 1
     if N.noPath then N.NoPathJoin(g, a, b) end
     table.insert(g.adj[a], b)
     table.insert(g.adj[b], a)
@@ -861,6 +862,7 @@ function N.NoPathKnown(m, g, ver, drops, s, t)
 end
 -- A new join a-b in network g: one between inside and outside ends the answer, unless the outside point is
 -- brand new (the next step of the trail you're walking now): then it's inside too.
+N.joins = 0   -- how many joins were made, for a search that stood still meanwhile
 function N.NoPathJoin(g, a, b)
     local m = N.noPath
     if not m or m.g ~= g then return end
@@ -870,12 +872,15 @@ function N.NoPathJoin(g, a, b)
     if #(g.adj[out] or {}) == 0 then m.seen[out] = true else N.noPath = nil end
 end
 -- -> the points from s to t and their yards (or nil, nil), and how many points were looked at
-local function astar(cont, s, t)
+-- rest (26.53.143): called every N.SEARCH_REST points, for a search spread over frames (never inside a pcall). When the
+-- network was replaced while it stood still, or a drop learned, its points are old: nil, nil, and false for "not known".
+N.SEARCH_REST = 50
+local function astar(cont, s, t, rest)
     local g = graph(cont)
     local ver, drops = N.graphVersion[cont] or 0, ns.drops and ns.drops.gen
     if N.NoPathKnown(N.noPath, g, ver, drops, s, t) then return nil, nil, 0 end
     local tx, ty = g.x[t], g.y[t]
-    local open, gScore, came, closed = {}, { [s] = 0 }, {}, {}
+    local open, gScore, came, closed, joins = {}, { [s] = 0 }, {}, {}, N.joins
     -- (Costs are in yards at running speed: a stretch's length, or the time it
     -- took you. The guess to the end is the straight line at the best a timed
     -- stretch can count, so the search stays exact.)
@@ -887,6 +892,10 @@ local function astar(cont, s, t)
     while #open > 0 do
         steps = steps + 1
         if steps > 20000 then return nil, nil, steps end
+        if rest and steps % N.SEARCH_REST == 0 then
+            rest()
+            if graph(cont) ~= g or (N.graphVersion[cont] or 0) ~= ver or (ns.drops and ns.drops.gen) ~= drops then return nil, nil, false end
+        end
         local cur = heapPop(open)
         if cur == t then
             local path, n, length = { t }, t, 0
@@ -911,7 +920,8 @@ local function astar(cont, s, t)
             end
         end
     end
-    N.noPath = { g = g, ver = ver, drops = drops, seen = closed }
+    -- (Two stretches joined while it stood still: what it had seen by then isn't all it could reach.)
+    if N.joins == joins then N.noPath = { g = g, ver = ver, drops = drops, seen = closed } end
     return nil, nil, steps
 end
 N._astar = astar   -- (tests)
@@ -7439,7 +7449,9 @@ N.LEG_POINTS = 60   -- at most this many trail points a leg (a long trail is thi
 -- at most half again the straight line); each leg's trail is worked out once per network.
 local legCache, legCacheN = {}, 0
 N.LEG_CACHE = 200
-function N.TrailLeg(a, b)
+-- wait (26.53.143): asked before a search for a leg not worked out yet; true: not now (-> nil: the caller knows it
+-- isn't the answer, it said so). rest: the search is spread over frames (astar).
+function N.TrailLeg(a, b, wait, rest)
     if not (a and b and a.wx and b.wx and a.cont and a.cont == b.cont and N.TrailsOn()) then return nil end
     local direct = dist(a.wx, a.wy, b.wx, b.wy)
     if direct < 80 then return nil end
@@ -7450,8 +7462,10 @@ function N.TrailLeg(a, b)
     local key = table.concat({ a.cont, s, t, #g.x, N.graphVersion and N.graphVersion[a.cont] or 0 }, ":")
     local hit = legCache[key]
     if hit ~= nil then return hit or nil end
+    if wait and wait() then return nil end
     local out = false
-    local nodes, length = astar(a.cont, s, t)
+    local nodes, length, looked = astar(a.cont, s, t, rest)
+    if looked == false then return nil end   -- (the network changed under it: asked again)
     if nodes and N.TrailWorthIt(length + (sd or 0) + (td or 0), direct, false, N.SurePath(nodes, g.w)) then
         out = {}
         local step = math.max(1, math.ceil(#nodes / N.LEG_POINTS))
@@ -7492,9 +7506,9 @@ function N.LegSane(a, b, pts)
     return tail <= N.LEG_END and (len + tail) <= math.max(direct * N.LEG_DETOUR, direct + 60), len + tail
 end
 N.legDropped = {}   -- (a field, not a local: this file is near the 200 locals a chunk may hold)
-function N.LegVia(a, b, live)
+function N.LegVia(a, b, live, wait)
     local out
-    if not live then out = N.TrailLeg(a, b) end   -- (0.35.571: the other legs along your paths too)
+    if not live then out = N.TrailLeg(a, b, wait) end   -- (0.35.571: the other legs along your paths too)
     if live and route and N.how == "path"
         and not N.RouteStale(route, route.goalKey, route.cont, graph(route.cont), N.graphVersion[route.cont]) then
         local g = graph(route.cont)

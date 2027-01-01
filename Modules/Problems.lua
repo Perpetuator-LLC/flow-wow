@@ -275,6 +275,7 @@ function P.LinesOf(l)
             date("%d %b %H:%M", e.last or 0))
         if e.chain then out[#out + 1] = "      called through: " .. tostring(e.chain) end
         if e.slow then out[#out + 1] = "      its slowest part, the last time: " .. tostring(e.slow) end
+        if e.clean then out[#out + 1] = "      " .. tostring(e.clean) end   -- (26.53.143: Perf.lua P.CleanWords)
         if e.felt then out[#out + 1] = string.format("      %d such run%s, all while you played", e.felt, e.felt == 1 and "" or "s") end
         -- (26.53.127: until then a self-test's run and one behind a loading screen counted too.)
         if e.kind == "perf" and not e.felt and tostring(e.text):find("a hitch you can see", 1, true) then

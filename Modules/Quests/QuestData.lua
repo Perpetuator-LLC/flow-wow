@@ -394,6 +394,7 @@ end
 --   opts.map      your map: its spawns fill the cap first
 --   opts.onlyMap  if any spawns are on your map, keep only those
 --   opts.mapFor   areaId -> uiMap (tests); default Questie's zone table
+--   opts.rest     called after each spawn table: work spread over frames may stop there (26.53.143)
 -- Returns points, anyOnYourMap, how many spawns were known.
 -- Two passes (count, then pick) so only the kept spots become tables: a quest
 -- can have hundreds of spawns and this runs on every route refresh.
@@ -407,6 +408,7 @@ function Q.SpreadPoints(spawnTables, cap, opts)
         if m == nil then m = mapFor(areaId) or false; maps[areaId] = m end
         return m
     end
+    local rest = opts.rest or function() end
     local nMine, nAway = 0, 0
     for _, spawns in ipairs(spawnTables or {}) do
         for areaId, list in pairs(spawns or {}) do
@@ -419,6 +421,7 @@ function Q.SpreadPoints(spawnTables, cap, opts)
                 end
             end
         end
+        rest()
     end
     local takeMine = math.min(cap, nMine)
     local takeAway = (opts.onlyMap and nMine > 0) and 0 or math.max(0, math.min(cap - takeMine, nAway))
@@ -447,6 +450,7 @@ function Q.SpreadPoints(spawnTables, cap, opts)
                 end
             end
         end
+        rest()
     end
     return out, nMine > 0, nMine + nAway
 end

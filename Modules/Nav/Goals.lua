@@ -133,9 +133,10 @@ end
 -- Spawn tables -> at most MAX_POINTS spots, spread over all of them with the
 -- ones on your map first (ns.quests.SpreadPoints): every mob that drops the
 -- item gets its share, not just the first one listed.
-local function pointsFrom(tables)
+-- rest: questGoals' (nil: in one go).
+local function pointsFrom(tables, rest)
     local map = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player") or nil
-    local pts, _, known = ns.quests.SpreadPoints(tables, MAX_POINTS, { map = map })
+    local pts, _, known = ns.quests.SpreadPoints(tables, MAX_POINTS, { map = map, rest = rest })
     return pts, known
 end
 
@@ -184,13 +185,17 @@ end
 --   q    = { id, title, complete, objectives = { { text, finished, have, need } } }
 --   opts = { prefix = "help:" (key prefix), who = "Bob" (shown in the text),
 --            skip = function(key) -> true to leave a goal out,
---            unplaced = {} (gets { id, title, why } for what can't be placed) }
+--            unplaced = {} (gets { id, title, why } for what can't be placed),
+--            rest = function(what) called between its pieces, never inside a pcall: a gathering spread over frames may
+--                   stop there (logSteps). One quest is no small piece: a thing that drops all over the world has
+--                   hundreds of mobs to look up (26.53.143) }
 -- Appends to `goals`. A quest Flow can't place used to drop off the route
 -- without a word ("Dirt-stained Map"); `unplaced` says which and why, for
 -- /flow nav why and the diagnostics.
 local function questGoals(db, q, goals, opts)
     opts = opts or {}
     local prefix, skip = opts.prefix or "", opts.skip or function() return false end
+    local rest = opts.rest or function() end
     local whose = opts.who and (opts.who .. ": ") or ""
     local function cant(why)
         if opts.unplaced then opts.unplaced[#opts.unplaced + 1] = { id = q.id, title = q.title, why = why } end
@@ -481,11 +486,13 @@ local function questGoals(db, q, goals, opts)
                         mobIds[#mobIds + 1] = npcId
                     end
                     if npcRaw and (npcRaw.rank or 0) >= 1 then anyElite = true else anyNormal = true end
+                    rest("what drops it")
                 end
                 elite = anyElite and not anyNormal
                 for _, objId in ipairs(item and item.objectDrops or {}) do
                     local holder = objectSpawns(db, spawns, objId)
                     if holder then holders[#holders + 1] = holder end
+                    rest("what holds it")
                 end
                 -- Nothing drops it and nothing holds it, but the quest data lists who
                 -- has it (0.35.387: The Warsong Reports' three "updates" are handed
@@ -501,7 +508,7 @@ local function questGoals(db, q, goals, opts)
             -- (26.53.20) Someone to speak to is no fight: not elite, no mobs to look for or time, and no level to wait for.
             local talk = verb == "Speak with"
             if talk then elite, mobs, mobIds = false, {}, {} end
-            local points, known = pointsFrom(spawns)
+            local points, known = pointsFrom(spawns, function() rest("its spots") end)
             -- A quest 3+ levels above you (orange or red): its mobs hit hard.
             -- Planned later, like elites, so the easier ones come first.
             local myLevel = opts.level or UnitLevel("player")
@@ -670,6 +677,7 @@ local function questGoals(db, q, goals, opts)
                 missing[#missing + 1] = { key = key, text = obj.text, why = why, kind = "use" }
             end
         end
+        rest("its objectives")
     end
     -- What the quest asks for is in your bank (0.35.398). "I have a bunch of
     -- quest items in my bank ... it keeps telling me to come out here to do
@@ -819,6 +827,7 @@ local function questGoals(db, q, goals, opts)
                 for _, npcId in ipairs(item and item.npcDrops or {}) do
                     local dropper = npcSpawns(db, spawns, npcId)
                     if dropper then targets[#targets + 1] = dropper end
+                    rest("what drops what it needs first")
                 end
                 for _, objId in ipairs(item and item.objectDrops or {}) do objectSpawns(db, spawns, objId) end
                 -- (26.53.56) Nothing has it but whoever sells it or hands it over: there, if they're on your side.
@@ -832,7 +841,7 @@ local function questGoals(db, q, goals, opts)
                         end
                     end
                 end
-                local points, known = pointsFrom(spawns)
+                local points, known = pointsFrom(spawns, function() rest("the spots of what it needs first") end)
                 local key = prefix .. q.id .. ":item:" .. itemId
                 local name = item and item.name or "what it needs"
                 if #points > 0 and not skip(key) then
@@ -1727,6 +1736,8 @@ do
         local from = #goals + 1
         build(db, q, goals, opts)
         if opts.who or q.failed or not ns.howTo then return end
+        local rest = opts.rest or function() end
+        rest("its steps")
         local quest = call(db, "GetQuest", q.id)
         if not quest then return end
         local ok, err = pcall(ns.howTo.Apply, goals, from, quest, q, { get = function(kind, id) return call(db, kind, id) end,
@@ -1734,6 +1745,7 @@ do
         if not ok and opts.unplaced then
             opts.unplaced[#opts.unplaced + 1] = { id = q.id, title = q.title, why = "what to do first couldn't be read: " .. tostring(err) }
         end
+        rest("what to do first")
         -- (26.53.56) And what it needs first, in words: whom it's from and what it's for (NeedsFirst.lua).
         ok, err = pcall(ns.needsFirst.Apply, goals, from, quest, q, function(kind, id) return call(db, kind, id) end)
         if not ok and opts.unplaced then
@@ -1770,27 +1782,41 @@ ns.quests.MarkClassQuests = markClassQuests   -- (tests)
 
 -- (26.53.55) A quest at a time, and the rest on the next frame once this one has had its share: 23 ms in one go, 43 at
 -- worst. pause: N.Sliced's (nil: all in one go).
+-- (26.53.143) And within a quest: it rested only between two, and one quest was 87 to 108 ms of a frame, each time the log was
+-- gathered. Which quest wasn't on record: each is a part of this row now, with what it was at when a frame was full.
+local markQuest = ns.perf.Marker("gather: questie")
 local function logSteps(pause)
     local db = ns.quests.QuestieDB and ns.quests.QuestieDB()
     if not db then return nil end
     local goals, unplaced = {}, {}
-    for _, q in ipairs(questLog()) do
+    local id, at
+    local function out() markQuest(at and string.format("quest %s: %s", tostring(id), at) or "quest " .. tostring(id)) end
+    local function rest(what) at = what; if pause then pause(out, markQuest) end end
+    markQuest()
+    local log = ns.quests.Log()
+    markQuest("reading your quest log")
+    for _, q in ipairs(log) do
         local from = #goals + 1
-        questGoals(db, q, goals, { unplaced = unplaced })
+        id, at = q.id, nil
+        questGoals(db, q, goals, { unplaced = unplaced, rest = rest })
         -- (0.35.793) Its event is over: its people are gone, so none of it is on your route.
         local EV = ns.events
         local over = EV and EV.Over and EV.Over(q.id, call(db, "GetQuest", q.id))
         if over then EV.Hold(goals, from, over) end
-        if pause then pause() end
+        at = nil
+        out()
+        if pause then pause(nil, markQuest) end
     end
     ns.quests.unplaced = unplaced   -- (/flow nav why)
     if ns.quests.ClassQuestSteps then
         local ok, steps = pcall(ns.quests.ClassQuestSteps, ns.quests)
         if ok then markClassQuests(goals, steps) end
+        markQuest("your class quests")
         if pause then pause() end
     end
     return goals
 end
+ns.quests._LogSteps = logSteps   -- (tests)
 ns:Register("navGoal", "questie", {
     collect = function() return logSteps() end,
     slices = function() return ns.nav.Sliced(logSteps) end,

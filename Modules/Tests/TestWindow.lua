@@ -79,17 +79,16 @@ ns:Register("test", "click: Flow Self-Tests follows a run, its X hides it, Stop,
         -- The end.
         st.i = 40
         t:ok(TW.End(st, "done", { "tests: 39 passed, 1 failed" }), "it stays at the end")
-        t:ok(f.names:GetText() == "- made-up: bad" and f.go:GetText() == "Reload" and f.copy:IsShown() and f.view:IsShown(), "what failed, and its three buttons")
+        t:ok(f.names:GetText() == "- made-up: bad" and f.go:GetText() == "Reload" and f.copy:IsShown() and f.copy:GetText() == "View to Copy", "what failed, and its two buttons")
+        t:eq(f.view, nil, "no second button for the same text")
         local reloads, copied, how = 0, nil, nil
         with(TW, "Reload", function() reloads = reloads + 1 end, function() click(f.go) end)
         t:eq(reloads, 1, "Reload")
         with(ns, "copyBox", { Show = function(_, _, lines, opts) copied, how = lines, opts end }, function()
             click(f.copy)
-            t:ok(copied and copied[1] == "tests: 39 passed, 1 failed" and not how.view, "Copy: the results, ready to copy")
-            click(f.view)
-            t:eq(how.view, true, "View: to read")
+            t:ok(copied and copied[1] == "tests: 39 passed, 1 failed" and not how.view and how.about == TW.ABOUT, "View to Copy: the results, selected and ready to copy")
         end)
-        for _, b in ipairs({ f.go, f.copy, f.view }) do
+        for _, b in ipairs({ f.go, f.copy }) do
             t:runs("its tooltip", function() b:GetScript("OnEnter")(b); b:GetScript("OnLeave")(b) end)
         end
     end)

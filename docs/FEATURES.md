@@ -643,8 +643,9 @@ list to walk through.
 
 ## Diagnostics (for a report, and for developers)
 
+- **26.53.143** A long frame says whether a clean-up of memory began with it, and which quest or which stage of the walked ways it was (not checked in game yet). *"--- problems" and "--- perf" in the diagnostics*
 - **26.53.127** A hitch on the list of problems is one you could have seen, with how many there were; long runs in a self-test, behind a loading screen or as you leave are said apart (not checked in game yet). *`/flow problems`, `/flow perf`*
-- **26.53.120** Flow Self-Tests: "Copy" and "View" at the end of every run; the results say the version, when the run ended and whether another has begun since (not checked in game yet). *`/flow test`*
+- **26.53.120** Flow Self-Tests: "View to Copy" at the end of every run (one button since 26.53.143); the results say the version, when the run ended and whether another has begun since (not checked in game yet). *`/flow test`*
 - **26.53.85** What Flow cost in each dungeon stay, in fights and out of them apart, also after a reload in a group in there; long frames name the handlers behind them (not checked in game yet). *`/flow perf`; "--- inside" and "--- turns" in the diagnostics*
 - **26.53.66** How many frames had more than 8, 16 and 33 ms of Flow's work, what was in the worst, and who was the dearest how often. *"--- turns", `tools\read-diag.ps1`.*
 - **26.53.32** What your last four dungeons and raids cost: ms and garbage a second, the dearest jobs, any that ran though it should have waited. *`/flow perf`; "--- perf", `tools\read-diag.ps1`*

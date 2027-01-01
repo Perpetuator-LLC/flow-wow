@@ -176,6 +176,7 @@ function P.Wrap(name, fn)
         st.calls, st.total = st.calls + 1, st.total + own
         st.inRun = nil
         P.Ran(st, own, P.Unfelt())
+        if own >= P.HITCH[1] and own == st.max then st.hitch = P.Hitch(GetTime(), own) end
         tick.ms = tick.ms + own
         if own > tick.top then tick.top, tick.name = own, name end
         if st.tickMs then st.tickMs, st.tickN = st.tickMs + own, st.tickN + 1
@@ -508,16 +509,46 @@ end
 -- clean-up is the stutter; the rows' "makes" say how much of it is Flow's.
 P.mem = { made = 0, cleaned = 0, last = nil, peak = 0, n = 0 }
 -- Pure: one reading into the tally; -> the tally.
-function P.MemStep(m, kb)
+-- now (26.53.143): the time of this reading, for m.turns: how often memory began to fall after it had risen, a clean-up's start.
+function P.MemStep(m, kb, now)
     if m.last then
-        if kb >= m.last then m.made = m.made + (kb - m.last) else m.cleaned = m.cleaned + 1 end
+        if kb >= m.last then m.made, m.falling = m.made + (kb - m.last), nil
+        else
+            m.cleaned = m.cleaned + 1
+            if not m.falling then
+                m.falling, m.turns = true, (m.turns or 0) + 1
+                if now then P.Turned(P.hitches, now) end
+            end
+        end
     end
     m.last, m.n = kb, m.n + 1
     if kb > m.peak then m.peak = kb end
     return m
 end
 if C_Timer and C_Timer.NewTicker then
-    C_Timer.NewTicker(1, function() P.MemStep(P.mem, collectgarbage("count")) end)
+    C_Timer.NewTicker(1, function() P.MemStep(P.mem, collectgarbage("count"), GetTime()) end)
+end
+-- (26.53.143) Was a hitch the work's own, or the game cleaning up memory in the middle of it? "walked ways" took 64 ms in one
+-- frame of 708, and the same work from the same trails had taken 5 at most eight minutes before: nothing said what else ran.
+-- Lua frees all add-ons' old memory a little at a time, but for one stretch it can't break off, and whoever is running then is
+-- billed for it. Memory falls right after that stretch: a fall that begins within P.CLEAN_SECS of a hitch is the sign of it.
+P.CLEAN_SECS = 2.5
+P.hitches = {}   -- the last few: { at, ms, turned = a clean-up began with it }
+function P.Hitch(at, ms)
+    local h = { at = at, ms = ms }
+    table.insert(P.hitches, 1, h)
+    P.hitches[9] = nil
+    return h
+end
+-- Pure: memory began to fall at `now`.
+function P.Turned(list, now)
+    for _, h in ipairs(list) do if now >= h.at and now - h.at <= P.CLEAN_SECS then h.turned = true end end
+end
+-- Pure: what that says of a hitch, or nil (none, or too soon to tell). m: P.mem, secs: how long it has been read
+function P.CleanWords(h, m, now, secs)
+    if not h or (not h.turned and now - h.at <= P.CLEAN_SECS) then return nil end
+    if not h.turned then return "no clean-up of memory began with it: the time is its own" end
+    return string.format("a clean-up of all add-ons' memory began with it (%d did in %d s): likely that, not its own work", m.turns or 0, secs)
 end
 
 -- Catches a slowdown by itself (Problems.lua). A hitch (one run of anything
@@ -575,6 +606,7 @@ function P.Watch(stats)
         elseif more > 0 and st.entry then
             st.told, st.entry.felt = st.hits, (st.entry.felt or 0) + more
         end
+        if st.entry and st.hitch then st.entry.clean = P.CleanWords(st.hitch, P.mem, GetTime(), P.mem.n) end
     end
 end
 P.IDLE_RUNS = 3
@@ -621,7 +653,7 @@ end
 function P:Reset()
     for _, st in pairs(self.stats) do
         st.calls, st.total, st.max, st.kb, st.parts, st.test, st.fms, st.fkb = 0, 0, 0, 0, nil, nil, nil, nil
-        st.hid, st.hidWhy, st.hits, st.told, st.most = nil, nil, nil, nil, nil
+        st.hid, st.hidWhy, st.hits, st.told, st.most, st.hitch = nil, nil, nil, nil, nil, nil
     end
     self.since = GetTime()
     P.mem = { made = 0, cleaned = 0, last = nil, peak = 0, n = 0 }
@@ -689,9 +721,10 @@ function P:Report(quick)
             -- (0.35.949) With the part that was slowest at its worst: the "most in" line goes by time in all,
             -- and a part that is quick but for one run (the 50 ms of "the way there") wasn't on it.
             local part, ms, n = P.WorstPart(r.st)
-            out[#out + 1] = string.format("  ! %s once took %.0f ms (a visible hitch%s)%s", r.name, r.st.max,
+            local clean = P.CleanWords(r.st.hitch, P.mem, GetTime(), P.mem.n)
+            out[#out + 1] = string.format("  ! %s once took %.0f ms (a visible hitch%s%s)%s", r.name, r.st.max,
                 part and string.format("; its slowest part at worst: %s, %.0f ms%s", part, ms, P.Pieces(n)) or "",
-                P.ONCE[r.name] and (": " .. P.ONCE[r.name]) or "")
+                clean and "; " .. clean or "", P.ONCE[r.name] and (": " .. P.ONCE[r.name]) or "")
         end
     end
     -- (26.53.127) Longer, but not while you played: no hitch.
