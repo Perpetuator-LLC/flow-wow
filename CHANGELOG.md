@@ -1,5 +1,11 @@
 # Changelog
 
+## 26.53.270
+
+Not checked in game yet:
+
+- **Somebody without mana, rage or energy has no empty power bar any more**, as a Voidwalker Minion had with "0/0" and "0%" on it. Health takes its room and the frame stays as large as it is; combo points and a cast come in right under health. On your target, focus, party, pets and bosses alike.
+
 ## 26.53.269
 
 Not checked in game yet:

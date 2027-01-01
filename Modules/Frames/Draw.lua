@@ -35,7 +35,7 @@ function FD.Letters(high) return math.max(8, math.min(14, math.floor(high * 0.55
 local NOTHING = {}
 -- Pure. k: how many pixels one unit is; between: the gap's key; edge: the line round the bars (inside of the frame, at its sides). All from the
 -- frame's top left corner, down and right.
--- now: what shows of what comes and goes: { combo, mana, dots }. Their lines are taken from health, so the frame is as high with them as without.
+-- now: what shows of what comes and goes: { combo, mana, dots, powerless (it has no mana, rage or energy at all) }. Their lines are taken from health, so the frame is as high with them as without.
 -- With the cast bar inside (spec.cast "in") its room is part of the frame, always: health and power have it while nobody casts (now.squeeze:
 -- 0 to 1, how much of it the bar has; Squeeze.lua). spec.high is health's height while somebody does.
 -- -> { x, w (the bars'), healthY, health, powerY, power (false: none), manaY, mana, comboY, combo, letters (how high the bar is that the words in
@@ -61,6 +61,8 @@ function FD.Lay(spec, k, between, out, edge, now)
     out.health = out.health - (now.combo and combo or 0) - (now.mana and mana or 0)
     local worded = spec.powerText and spec.powerText ~= "none"
     out.power = spec.power and S.Px(math.max(3, spec.high * FD.POWER, worded and FD.WORDED or 0), k) or false
+    -- (26.53.270: one that has no power of any kind: health has that bar's room too, and the frame is as high as ever.)
+    if now.powerless and out.power then out.health, out.power = out.health + gap + out.power, false end
     out.lettersPower = out.power
     local small = out.health
     if out.power then
@@ -362,7 +364,8 @@ function FD.Use(f, spec)
         f.cast:SetAlpha(1)
         f.cast:SetShown(S.Casting(f))
         f.dressed, f.placedAt, f.square.sig = false, nil, nil
-        if f.power then f.power:Show() end
+        if f.power then f.power:Show(); f.power:SetAlpha(1) end
+        f.has.powerless = nil
         for _, t in pairs(f.pows or NOTHING) do t:SetShown(false) end
         f.powered, f.lacks = "", nil
         if not full and f.picture then Q.Picture(f.picture, nil) end

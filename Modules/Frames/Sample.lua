@@ -107,6 +107,7 @@ function SM.Show(p, areas, row)
     local role = ns.style.Colour() == "class" and (row.role or row.you and select(2, UnitClass("player"))) or nil
     p.health:SetStatusBarColor(UF.NameColor(role ~= nil, role, row.reaction or 5))
     p.health:SetMinMaxValues(0, row.hp[2]); p.health:SetValue(row.hp[1])
+    UF.Without(p, false)
     local has = SM.Power(p, row)
     p.power:SetStatusBarColor(UF.PowerColor(has.power))
     p.power:SetMinMaxValues(0, has.mp[2]); p.power:SetValue(has.mp[1])

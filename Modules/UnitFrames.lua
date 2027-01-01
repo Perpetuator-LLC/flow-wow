@@ -467,12 +467,55 @@ local function updateWho(f)
 end
 
 function UF.Power(unit) return UnitPower(unit), UnitPowerMax(unit) end
+-- (26.53.270) Has it no power at all, as most beasts and demons? "0/0" and "0%" stood in an empty bar on a Voidwalker Minion. max: the game hides
+-- it for every creature. cur: it hides that too, but for one that has no power of that kind (its own notes on UnitPower say so): a 0 that can
+-- be read beside a most that can't is "none". Unless that kind's amounts are never hidden: then a 0 may be an empty bar.
+function UF.NeverHidden(ptype)
+    local level = C_Secrets and C_Secrets.GetPowerTypeSecrecy and Enum and Enum.SecrecyLevel and Enum.SecrecyLevel.NeverSecret
+    if level == nil then return false end
+    local ok, v = pcall(C_Secrets.GetPowerTypeSecrecy, ptype)
+    return ok and safe(v) == level
+end
+UF.powers = {}                  -- what the game told, for the diagnostics: words -> how often
+function UF.Powerless(ptype, cur, max)
+    local most, left = safe(max), safe(cur)
+    local none
+    if most ~= nil then none = most <= 0 else none = left == 0 and not UF.NeverHidden(ptype) end
+    return none, most, left
+end
+local function noted(none, most, left)
+    local said = (most == nil and "most hidden" or most <= 0 and "most 0" or "most told") .. (left == nil and ", amount hidden" or left == 0 and ", amount 0" or ", amount told")
+        .. (none and ": no bar" or ": a bar")
+    UF.powers[said] = (UF.powers[said] or 0) + 1
+end
+function UF.PowersSaid()
+    local out = {}
+    for said, n in pairs(UF.powers) do out[#out + 1] = said .. " (" .. n .. "x)" end
+    table.sort(out)
+    return "  power, as the game told it: " .. (#out > 0 and table.concat(out, "; ") or "nothing yet")
+end
+-- A drawing without a power bar, or with one again. (The slim look keeps the room of that thin line: only the bar goes.)
+function UF.Without(p, none)
+    none = none and true or false
+    if (p.has.powerless or false) == none then return end
+    p.has.powerless = none
+    p.power:SetAlpha(none and not p.layout and 0 or 1)
+    if not p.layout then return end
+    local was = p.what
+    S.Place(p)
+    if p.what ~= was and p.tell then p.tell(p) end             -- (its health's numbers stood in the power bar)
+end
 local function updatePower(f)
     local unit, bar = f.unit, f.draw.power
-    if f.draw.layout and not f.draw.lay.power then return end
+    if f.draw.layout and not f.draw.spec.power then return end
     if not there(unit) then bar:SetMinMaxValues(0, 1); bar:SetValue(0); UF.PowerText(f.draw, unit, 0, 0) return end
     local ptype = UnitPowerType and safe((UnitPowerType(unit))) or 0
     local cur, max = UF.Power(unit)
+    local none, most, left = UF.Powerless(ptype, cur, max)
+    if f.draw.has.powerless ~= none then noted(none, most, left) end
+    UF.Without(f.draw, none)
+    f.draw.has.powerless = none
+    if none then return end
     fillBar(bar, cur, max)
     FB.Extra("power", UF.PowerText, f.draw, unit, cur, max)
     bar:SetStatusBarColor(UF.PowerColor(ptype))
@@ -1429,6 +1472,7 @@ function UF.Lines()
     local c = UF.cost
     out[#out + 1] = string.format("  Flow's frames drawn %d times: %.1f ms in all, %.2f the longest", c.n, c.ms, c.most)
     out[#out + 1] = "  " .. FB.Line()
+    out[#out + 1] = UF.PowersSaid()
     out[#out + 1] = "  raid frames: " .. ns.raidFrames.Say()
     for _, line in ipairs(AR.Lines()) do out[#out + 1] = "  " .. line end
     local none = {}

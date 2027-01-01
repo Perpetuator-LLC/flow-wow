@@ -606,3 +606,63 @@ ns:Register("test", "click: Name's colour on the page All of Flow Unit Frames co
     ns.editPanes.Close()
     back()
 end)
+
+-- (26.53.270) A Voidwalker Minion had an empty bar with "0/0" and "0%" on it.
+ns:Register("test", "frames power: who has no power at all has no bar for it, and health has its room (26.53.270)", function(t)
+    local S = ns.plateSlim
+    with(UF, "NeverHidden", function(ptype) return ptype == 99 end, function()
+        -- (What the game hides can't be made here: nil is what Flow has of it.)
+        t:ok(UF.Powerless(0, 0, 0) and not UF.Powerless(0, 0, 100) and not UF.Powerless(0, 50, 100), "told: by the most it can have; an empty one keeps its bar")
+        t:ok(UF.Powerless(0, 0, nil), "the most hidden and a 0 that can be read: none")
+        t:ok(not UF.Powerless(0, nil, nil), "both hidden: it has some")
+        t:ok(not UF.Powerless(99, 0, nil), "a kind that's never hidden: a 0 may be an empty bar")
+    end)
+    world(function(w)
+        local cur, max = 30, 100
+        with(UF, "Power", function() return cur, max end, function()
+            for _, kind in ipairs({ "player", "target", "focus", "party", "pet" }) do C.Set(kind, "power", true) end
+            UF.Apply()
+            local f = w.frames.player                             -- (the one who is surely there)
+            local p = f.draw
+            f:Show()
+            local function heard() f.listen:GetScript("OnEvent")(f.listen, "UNIT_MAXPOWER", "player") end
+            heard()
+            local L = p.lay
+            local high, health, power, width, fh = L.high, L.health, L.power, L.width, f:GetHeight()
+            t:ok(p.power:IsShown() and power and p.pows.health:IsShown(), "with power: its bar and numbers")
+            cur, max = 0, 0
+            heard()
+            L = p.lay
+            t:ok(not p.power:IsShown() and not p.pows.health:IsShown() and not p.pows.percent:IsShown(), "without: no bar, no numbers")
+            t:near(L.health, health + L.gap + power, 0.01, "health has its room")
+            t:ok(L.high == high and L.width == width and f:GetHeight() == fh, "the frame is as large as ever")
+            -- Casting, and combo points, without it.
+            p.has.combo = true
+            S.Place(p)
+            t:near(p.lay.comboY, p.lay.healthY + p.lay.health + p.lay.gap, 0.01, "combo points right under health")
+            t:near(p.lay.high, high, 0.01, "in the same frame")
+            p.has.combo = nil
+            local now = GetTime() * 1000
+            S.Cast(p, { name = "Shadow Bolt", start = now, finish = now + 2000, locked = false })
+            SQ.Settle(p)
+            t:ok(p.cast:IsShown() and math.abs(p.lay.castY - (p.lay.healthY + p.lay.health + p.lay.gap)) < 0.01 and math.abs(p.lay.high - high) < 0.01, "a cast comes in under health")
+            S.CastOver(p); SQ.Settle(p)
+            cur, max = 30, 100
+            heard()
+            t:ok(p.power:IsShown() and p.pows.health:IsShown() and math.abs(p.lay.health - health) < 0.01, "somebody with power again: as before")
+            -- The name in the bar: health's amount stood in the power bar.
+            C.Set("player", "words", "in"); C.Set("player", "numbers", "full"); C.Set("player", "powerText", "none")
+            UF.Apply()
+            cur, max = 0, 0
+            heard()
+            t:ok(select(2, p.nums.health:GetPoint(1)) == p.health, "then it stands in health")
+            C.Set("player", "look", "slim")
+            UF.Apply()
+            t:eq(p.power:GetAlpha(), 0, "slim: no bar either")
+            cur, max = 30, 100
+            heard()
+            t:eq(p.power:GetAlpha(), 1, "and back")
+        end)
+    end)
+    t:ok(UF.PowersSaid():find("as the game told it", 1, true) ~= nil, "the diagnostics say what the game told")
+end)
