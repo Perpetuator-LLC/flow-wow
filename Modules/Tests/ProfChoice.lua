@@ -226,7 +226,7 @@ ns:Register("test", "profchoice: every old pair of a choice and an aim does what
         { "asgo", "pace", "pace", goal = 125, plan = 125 }, { "asgo", "cap", "cap", goal = 150, plan = 125 },
         -- "Level it fast" planned for 300 and bought for it, whatever the aim said.
         { "fast", nil, "cap", goal = 150, plan = 300, buys = true }, { "fast", "carry", "cap", goal = 150, plan = 300, buys = true },
-        { "fast", "pace", "cap", goal = 150, plan = 300, buys = true }, { "fast", "cap", "cap", goal = 150, plan = 300, buys = true },
+        { "fast", "cap", "cap", goal = 150, plan = 300, buys = true },
         { "notnow", nil, "notnow", sold = true }, { "notnow", "pace", "notnow", sold = true }, { "notnow", "cap", "notnow", sold = true },
     }
     local ok, err
@@ -245,8 +245,10 @@ ns:Register("test", "profchoice: every old pair of a choice and an aim does what
                 t:eq(PC.IsFast("Alchemy"), o.buys or false, name .. ": bought for or not")
                 t:eq(P.ForGold("Alchemy"), o.sold or false, name .. ": its materials sold or not")
             end
-            -- New: keep pace, and buy for it. Up to your level's skill, no further.
+            -- New: keep pace, and buy for it. Up to your level's skill, no further. (26.53.155: kept at that first load too.)
             ns.db.prof.choice, ns.db.crafting.aim, ns.db.crafting.active = { Alchemy = "fast" }, { Alchemy = "pace" }, {}
+            PC.CarryAims(ns.db.prof.choice, ns.db.crafting.aim)
+            t:eq(ns.craftAim.Get("Alchemy"), "pace", "an aim picked isn't turned into another")
             t:ok(SP:Targets().Alchemy.target == 125 and SP.Pace("Alchemy", 20) == 125 and PC.IsFast("Alchemy"), "keep pace and buy: to 125")
         end)
     end) end) end) end) end) end)

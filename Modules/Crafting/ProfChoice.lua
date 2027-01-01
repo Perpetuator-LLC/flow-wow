@@ -141,9 +141,10 @@ end
 function PC.Saved(prof) local pr = db(); return pr and pr.choice and pr.choice[prof] or nil end
 -- (26.53.98) Once a character: "Level it fast" went for 300 whatever the aim beside it said, so that's its aim now. From
 -- then on "Keep pace" with the buying tick on is a choice of its own: bought up to your level's skill.
+-- (26.53.155) A "Keep pace" that's saved stays: until then no aim lived through a reload, so it was picked just before this one.
 -- Pure. choices, aims: { [prof] = saved }; the aims are changed.
 function PC.CarryAims(choices, aims)
-    for prof, m in pairs(choices or {}) do if m == PC.FAST then aims[prof] = "cap" end end
+    for prof, m in pairs(choices or {}) do if m == PC.FAST and aims[prof] ~= "pace" then aims[prof] = "cap" end end
 end
 ns:OnLoad(function(saved)
     if saved.prof.aimed then return end
@@ -701,7 +702,7 @@ ns:Register("nameDraw", "profession plans", PC.ForgetPlans)
 -- "Fishing paces with the water, crafting with your level" failed on 31 Dec: First Aid was on "Push to the cap" with the
 -- buying ticked, chosen twelve minutes after the test had passed. So nothing is chosen while a test runs: Flow's own plan
 -- for your class, "Use what I carry", nothing bought, no professions mode. A test about a choice makes its own.
-PC.SAVED = { "choice", "gold", "keepFor", "later", "sellFrom", "mustBuy", "focus", "plan", "chosen" }
+PC.SAVED = { "choice", "gold", "keepFor", "later", "sellFrom", "mustBuy", "focus", "plan", "chosen", "aimAt" }
 ns:Register("testAside", "profession choices", { of = db, none = PC.SAVED })
 ns:Register("testAside", "crafting aims", { of = function() return ns.db and ns.db.crafting end, empty = { "aim", "active" } })
 ns:Register("testAside", "profession plans", { take = function() PC.ForgetPlans() end, back = function() PC.ForgetPlans() end })
@@ -726,7 +727,10 @@ function PC.DiagLines()
         end
         for g, crafts in pairs(pr.sellFrom or {}) do if crafts[prof] then how = how .. ", what " .. g .. " brings sold" end end
         if pr.mustBuy and pr.mustBuy[prof] then how = how .. ", buying came with the aim" end
-        if not PC.GATHER[prof] then how = how .. ", aim " .. ns.craftAim.Get(prof) .. " (saved " .. tostring(ns.db.crafting.aim[prof]) .. ")" end
+        if not PC.GATHER[prof] then
+            local CA = ns.craftAim
+            how = how .. ", aim " .. CA.Get(prof) .. " (saved " .. tostring(ns.db.crafting.aim[prof]) .. "; " .. CA.SinceWords(prof, (pr.aimAt or {})[prof], CA.load) .. ")"
+        end
         local okE, effect = pcall(PC.Effect, prof)
         out[#out + 1] = string.format("  %s: %s (%s); sold, not kept: %s; %s", prof, PC.Of(prof), how,
             tostring(PC.IsNotNow(prof)), okE and tostring(effect) or ("effect failed: " .. tostring(effect)))

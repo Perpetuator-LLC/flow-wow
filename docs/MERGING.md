@@ -145,7 +145,7 @@ time. Each line: what to look for, and why it bites on WoW: Forever.
 | A bare game function for items: `GetItemCount`, `GetItemInfo` | Gone or moved on Forever. `ns.api.Count`, `ns.api.ItemInfo` (0.35.169: a test called one and failed at every login). |
 | A distance or range question asked in a fight (`CheckInteractDistance`) | Forbidden in combat on anything but an enemy: a "blocked action" popup. Go through `ns.rotation.Near` (0.35.159, again in 0.35.169). |
 | Work on a tick (the 10-a-second display, every refresh of an open window) that reads buffs, bags or the whole plan | The slowdown. Once a second, out of a fight, or kept until its inputs change (0.35.169: buffs read ten times a second). |
-| A setting about one character saved account-wide | `ns:PerCharacter("section.field")` next to its `ns:OnLoad` (0.35.169: "Only the dungeon run"). |
+| A setting about one character saved account-wide | `ns:PerCharacter("section.field")` next to its `ns:OnLoad` (0.35.169: "Only the dungeon run"). Not when the whole section is declared already (26.53.155: `crafting` and `crafting.aim`). |
 | A new option that doesn't follow the group it joins (a radio button among ticks) | The route's "includes" are ticks since 0.35.157; settings are grouped by use since 0.35.170, and name their subject too (`topic`, 0.35.850). |
 | An item matched by its ID only | Forever's IDs differ from classic's. By ID or by name (0.35.169: the enchanting rods). |
 | A test that depends on the player (in a fight, dead, their route ticks, their language) or leaves something behind | It fails for the next player, or at the next run. Pass values in; put back what you change (0.35.170: the press audit test counted its own leftover). |

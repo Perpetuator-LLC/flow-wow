@@ -168,6 +168,13 @@ end
 -- instead, as adopt(old, ctx, current), for checks that need the game ready
 -- (which professions you have); returning false there means "can't tell
 -- yet", and it's tried again at the next login.
+--
+-- (26.53.155) A section and a field inside it may both be declared, in either
+-- order. The field keeps a place of its own in FlowCharDB: taken out of its
+-- section before that is stored, put back after it. One still found inside its
+-- stored section is the character's own, and stays. ("crafting" was stored with
+-- "crafting.aim" in it, and nothing was written over it at the next load: the
+-- aim chosen for a profession was gone after every /reload.)
 -------------------------------------------------------------------------------
 
 local function getPath(t, path)
@@ -201,6 +208,30 @@ function ns:PerCharacter(path, def)
     return self:Register("charData", path, def or {})
 end
 
+-- What's declared, as { path, def }: a section before its fields, or its fields first (inner). And by path, as a set.
+local function declared(self, inner)
+    local byDepth, deepest, out, set = {}, 0, {}, {}
+    for path, def in self:Each("charData") do
+        set[path] = true
+        local _, dots = path:gsub("%.", "")
+        byDepth[dots] = byDepth[dots] or {}
+        table.insert(byDepth[dots], { path, def })
+        deepest = math.max(deepest, dots)
+    end
+    for i = 0, deepest do
+        for _, x in ipairs(byDepth[inner and deepest - i or i] or {}) do out[#out + 1] = x end
+    end
+    return out, set
+end
+-- Is this a field of a section that's declared as well?
+local function inDeclared(path, set)
+    repeat
+        path = path:match("^(.+)%.")
+        if path and set[path] then return true end
+    until not path
+    return false
+end
+
 local function context()
     local _, class = UnitClass("player")
     return { class = class, level = UnitLevel("player"), name = UnitName("player") }
@@ -227,18 +258,26 @@ function ns:SplitCharacterData(account, char, ctx)
     char.data = char.data or {}
     char.adopted = char.adopted or {}
     local legacy, store = account.legacyShared, char.data
-    for path in self:Each("charData") do
+    local paths, set = declared(self)
+    local parked = {}
+    for _, x in ipairs(paths) do
+        local path = x[1]
         if not account.charSplit[path] then
-            local v = getPath(account, path)
-            if v ~= nil then legacy[path] = v; setPath(account, path, nil) end
+            legacy[path] = getPath(account, path)
             account.charSplit[path] = true
+            parked[#parked + 1] = path
         end
     end
-    for path, def in self:Each("charData") do
+    -- (Out of the shared data once all are parked: a section would take its fields with it.)
+    for _, path in ipairs(parked) do setPath(account, path, nil) end
+    for _, x in ipairs(paths) do
+        local path, def = x[1], x[2]
         if not char.adopted[path] and not def.later then
             if store[path] == nil then store[path] = adoptOne(path, def, legacy[path], ctx) end
             char.adopted[path] = true
         end
+        -- Its section, back just now, may have brought it along.
+        if store[path] == nil and inDeclared(path, set) then store[path] = getPath(account, path) end
         setPath(account, path, store[path])
     end
 end
@@ -246,12 +285,22 @@ end
 -- At login: adoption that needs the game ready, merged into the live value.
 function ns:AdoptLaterCharacterData(account, char, ctx)
     local legacy = account.legacyShared or {}
-    for path, def in self:Each("charData") do
+    local paths = declared(self)
+    for _, x in ipairs(paths) do
+        local path, def = x[1], x[2]
         if def.later and not char.adopted[path] then
             local keep = adoptOne(path, def, legacy[path], ctx, getPath(account, path))
             -- false = the game isn't ready to tell yet: try again next login.
             if keep ~= false then
-                if keep ~= nil then setPath(account, path, keep) end
+                if keep ~= nil then
+                    -- (What the character has of its own inside it stays.)
+                    local own = {}
+                    for _, y in ipairs(paths) do
+                        if y[1]:sub(1, #path + 1) == path .. "." then own[y[1]] = getPath(account, y[1]) end
+                    end
+                    setPath(account, path, keep)
+                    for inside, v in pairs(own) do setPath(account, inside, v) end
+                end
                 char.adopted[path] = true
             end
         end
@@ -261,7 +310,8 @@ end
 -- At logout: this character's data back to FlowCharDB, out of FlowDB.
 function ns:StoreCharacterData(account, char)
     char.data = char.data or {}
-    for path in self:Each("charData") do
+    for _, x in ipairs(declared(self, true)) do
+        local path = x[1]
         char.data[path] = getPath(account, path)
         setPath(account, path, nil)
     end

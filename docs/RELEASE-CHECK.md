@@ -27,7 +27,8 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.154; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.155; unchecked)
+- [ ] (26.53.155) In Flow Professions choose "Keep pace with my level" for First Aid with "Buy what's missing" ticked, and another aim for Cooking. `/reload` twice, then log out and in. **See:** both aims are still there, in Flow Professions and in the box under the profession's window. In the diagnostics "--- profession choices" says "set to pace ..., there at the last load" for First Aid, and `/flow problems` has no aim that "wasn't there any more". **(unchecked)**
 - [ ] (26.53.154) With quests on both continents and "Finish each zone before leaving it" on (Flow menu, Order), `/reload` and open the Flow Router, then `/flow plan`. **See:** every step you can do, on both sides of the sea, in one list: the zone you're in, then zone by zone, and a row for each trip over, "Zeppelin to Undercity" or "Hearthstone to ...", with the steps over there after it. No "47 steps wait". The hearthstone is there once at most. **(unchecked)**
 - [ ] (26.53.154) Do the steps of the zone you're in. **See:** the arrow stays in the zone until nothing of yours can be done there, whatever is ready over the sea; an errand or a step you put first goes through, and the route comes back. Then the next zone is the one the Flow Router had said. **(unchecked)**
 - [ ] (26.53.154) Cross by the route's zeppelin, boat or hearthstone. **See:** the route stays on that side and goes on with the zone the crossing was for; it doesn't send you straight back. "--- broken promises" has nothing new of theme "crossing" or "zone". **(unchecked)**

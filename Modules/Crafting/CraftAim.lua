@@ -44,10 +44,36 @@ CA.NOT = { key = "notnow", text = "Not now: keep nothing for it", state = "Not n
 ns:OnLoad(function(db)
     db.crafting = db.crafting or {}
     db.crafting.aim = db.crafting.aim or {}
+    CA.Loaded(db.crafting.aim, db.prof and db.prof.aimAt)
 end)
-ns:PerCharacter("crafting.aim")
+-- (The character's own, with the rest of "crafting": Recipes.lua. A declaration of its own beside that one is what lost it
+-- at every reload until 26.53.155.)
 
 local function aims() return ns.db and ns.db.crafting and ns.db.crafting.aim or {} end
+-- (26.53.155) When each aim was last set, and to what: prof.aimAt[prof] = { key, at }, saved apart from the aims. So a load
+-- can tell an aim that was lost from one never chosen: the diagnostics say which, and a lost one is on the problems list, once.
+-- -> the professions whose aim was gone, by name
+function CA.Loaded(saved, aimAt, now)
+    local lost, was = {}, {}
+    for prof, key in pairs(saved or {}) do was[prof] = key end
+    for prof, e in pairs(aimAt or {}) do if was[prof] ~= e.key then lost[#lost + 1] = prof end end
+    table.sort(lost)
+    CA.load = { was = was, at = now or time() }
+    for _, prof in ipairs(lost) do
+        if not aimAt[prof].lost then
+            aimAt[prof].lost = true
+            ns.problems.Note("saved", "crafting.aim", string.format("the aim chosen for %s wasn't there any more at a load", prof))
+        end
+    end
+    return lost
+end
+-- Pure: the same, for the diagnostics. e: aimAt's; load: { was = { [prof] = key }, at }
+function CA.SinceWords(prof, e, load)
+    local was = load and load.was[prof]
+    if not e then return "never set since 26.53.155, at the last load " .. tostring(was) end
+    return string.format("set to %s %s, %s", e.key, date("%m-%d %H:%M", e.at), not load and "no load seen"
+        or e.at >= load.at and "after the last load" or was == e.key and "there at the last load" or "GONE at the last load (" .. tostring(was) .. ")")
+end
 local function row(key)
     if key == CA.NOT.key then return CA.NOT end
     for _, x in ipairs(CA.AIMS) do if x.key == key then return x end end
@@ -77,6 +103,11 @@ function CA.Store(prof, key)
     if not (ns.db and ns.db.crafting) then return end
     ns.db.crafting.aim = ns.db.crafting.aim or {}
     ns.db.crafting.aim[prof] = key
+    local pr = ns.db.prof
+    if pr then
+        pr.aimAt = pr.aimAt or {}
+        pr.aimAt[prof] = { key = key, at = time() }
+    end
 end
 function CA.Set(prof, key)
     if not (prof and row(key) and ns.db and ns.db.crafting) then return false end

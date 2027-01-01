@@ -1,5 +1,13 @@
 # Changelog
 
+## 26.53.155
+
+Not checked in game yet:
+
+- **The aim you choose for a profession stays.** "Keep pace with my level", "Use what I carry" or "Push to the cap" was forgotten at every /reload and every login, so a craft with "Buy what's missing at the auction house" ticked was back on "Push to the cap" each time, and any other on "Use what I carry". **Choose it once more if it's wrong after this update:** only an aim chosen since your last /reload or login could be kept. "Not now" and the buying tick were never lost.
+- Coming from a version before 26.53.98, a craft on "Level it fast" with "Keep pace with my level" chosen beside it keeps that aim: Flow buys up to your level's skill, not for the cap.
+- If an aim you chose ever goes missing again, Flow notes it by itself in `/flow problems`, and the diagnostics say when you chose it.
+
 ## 26.53.154
 
 Not checked in game yet:

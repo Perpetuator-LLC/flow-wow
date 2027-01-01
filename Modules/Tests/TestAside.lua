@@ -124,7 +124,7 @@ ns:Register("test", "tests: what you chose for your professions is put aside for
     -- Yours, as odd as they come: every craft bought for and pushed to the cap, herbs sold, professions mode on, a plan of your own.
     local odd = { choice = { ["First Aid"] = "fast", Alchemy = "notnow", Cooking = "fast" }, gold = { Herbalism = true }, keepFor = { Tailoring = true },
         sellFrom = { Fishing = { Cooking = true } }, mustBuy = { Cooking = true }, focus = { on = true, all = true, picks = {}, buy = true },
-        plan = { { name = "Tailoring" } }, chosen = true }
+        plan = { { name = "Tailoring" } }, chosen = true, aimAt = { Cooking = { key = "cap", at = 1 } } }
     local aim, active, was = { ["First Aid"] = "cap", Cooking = "cap" }, { Cooking = 300 }, {}
     for _, k in ipairs(PC.SAVED) do was[k] = pr[k] end
     local wasAim, wasActive, stops, buys = crafting.aim, crafting.active, SP.lastStops, ns.craftPlan.buys
