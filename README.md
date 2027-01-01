@@ -24,6 +24,7 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **A step's tooltip, each thing once** (26.53.258, not checked in game yet): what to do, one line of why, what comes after it in its quest and how far, and what the clicks do. Hold Ctrl for the rest: the step you point at stands in its quest's list as "this step".
 - **Wider tooltips, wider still with Ctrl** (26.53.257, not checked in game yet): Flow's long tooltips have about 55 letters a line, where they had 35, and about 85 while you hold Ctrl. Short ones stay small.
 - **Build a custom route, and see it on the map** (26.53.256, not checked in game yet): one button beside Auto and Shortest opens Flow Planner (Flow Plan until now) on the route you're on, to move, skip, take out and add. Point at a stop or a quest there, and the open map shows its steps and their areas.
 - **How full your quest log is, and your bank** (26.53.254, not checked in game yet): on Flow Top Bar, "32/40" quests, amber when nearly full; click it for the quest log. Ctrl-click the free bag slots for your bank's, or both.
@@ -175,7 +176,7 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
   Everything else starts after them, one thing at a time, when the game runs smoothly. Leaving in a fight or in a dungeon group is quicker, and Flow keeps an eye on every pause while you play.
 - **A plan for gold, wherever you are** (26.53.53, not checked in game yet): `/flow gold`, or Gold in the Flow menu. What you're saving for, what to list, what's still up, and the best farm you can do
   alone with how long the rest takes there; click it for the arrow. Under it what makes you the most gold an hour, and mobs worth a try for what they drop.
-- **Short step tooltips** (26.53.52, not checked in game yet): point at a step and it says what to do, how many and how far, in eight lines at most. Hold Ctrl for everything else: why it's on your route, every mob with its chance, the quest's text.
+- **Short step tooltips** (26.53.52, not checked in game yet): point at a step and it says what to do, how many and how far, in a few lines. Hold Ctrl for everything else: why it's on your route, every mob with its chance, the quest's text.
 - **Where each boss stands** (26.53.47, not checked in game yet): point at a boss in Flow Dungeon Map and a circle shows it on the dungeon's picture; go down the list and see the way through.
   Every boss of the floor is a small skull with the list's number, dimmed once you've beaten it this run. Spots Flow is only roughly sure of say "about here".
 - **Hand-ins when your quest log needs room** (26.53.46, not checked in game yet): while the log is nearly full, a place with several finished quests comes earlier on the route, if it's worth

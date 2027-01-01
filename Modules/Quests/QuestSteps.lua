@@ -39,9 +39,12 @@ function QP.Find(key, lists)
     end
     return nil
 end
--- Pure: what stands behind the objective. short, why: what holds it, in a word or two and whole.
-function QP.Say(found, short, why)
-    if not found then return "not on your route", "Flow has no step for it. Your quest log says how." end
+-- Why one isn't on the route, in a few words: by WhyOff.lua's code. (Any other: "not on your route", and why with the mouse.)
+QP.NONE = "not on your route"
+QP.OFF = { after = "after the rest", over = "after the crossing", feeds = "waits for your bank", zones = "after your zones", far = "later", sea = "across the sea" }
+-- Pure: what stands behind the objective. short, why: what holds it, in a word or two and whole; off: its code there
+function QP.Say(found, short, why, off)
+    if not found then return QP.NONE, "Flow has no step for it. Your quest log says how." end
     if found.state == "route" then
         -- (The Flow Router's own number: an area's row has one for all its steps, a quest to pick up has "!2".)
         local label = tostring(found.label or found.n):match("^!?%d+") or tostring(found.n)
@@ -50,7 +53,8 @@ function QP.Say(found, short, why)
     if found.state == "along" then return "comes as you go", "From many mobs around: it comes while you fight there." end
     if found.state == "skipped" then return "skipped", "You skipped this step: " .. ns.nav.CLEAR_SKIP .. "." end
     if found.state == "held" then return "waits: " .. tostring(short), why end
-    return "not on your route", why
+    if off == "bank" then return found.goal and found.goal.toHand and "later" or "waits for your bank", why end   -- (26.53.258)
+    return QP.OFF[off or ""] or QP.NONE, why
 end
 
 local labels, labelsFor, labelsAt
@@ -60,7 +64,7 @@ local function labelOf(n)
     return labels[n]
 end
 
--- An objective's step as the route is now. -> { words, tip (lines), key, goal (nil: none), on (it's on the route) }
+-- An objective's step as the route is now. -> { words, tip (lines), key (nil: none), map, on (it's on the route), deps (the keys it waits for) }
 function QP.Of(id, which)
     local N, WO = ns.nav, ns.whyOff
     local plan, cut = {}, {}
@@ -71,13 +75,14 @@ function QP.Of(id, which)
         { "off", N:Goals() }, { "off", cut } })
     local g = found and found.goal
     if found and found.state == "route" then found.label = labelOf(found.n) end
-    local why = g and found.state ~= "route" and WO.Of(g) or nil
-    local words, more = QP.Say(found, g and g.blockedBy and N.ShortBlocked(g), why)
+    local why, off
+    if g and found.state ~= "route" then why, off = WO.Of(g) end
+    local words, more = QP.Say(found, g and g.blockedBy and N.ShortBlocked(g), why, off)
     local tip = { g and tostring(g.text or g.title) or nil }
     if more then tip[#tip + 1] = more end
     local map = g and N.GoalMap(g) or nil
     if map then tip[#tip + 1] = "Click: show it on the map." end
-    return { words = words, tip = tip, key = g and g.key or nil, map = map, on = found ~= nil and found.state == "route" }
+    return { words = words, tip = tip, key = g and g.key or nil, map = map, on = found ~= nil and found.state == "route", deps = g and g.deps or nil }
 end
 
 -- A click: the step is lit on the map. (The game's own button opens the map, MapOpen.lua; in a fight it's yours to open.)

@@ -151,10 +151,44 @@ function NF.Passed(quest, itemId, get)
     end
     return false
 end
+-- (26.53.258) Made of the thing the quest gave you? "Nimboya's Laden Pike" is Nimboya's Pike with a skull on it. The quest data
+-- lists it with what the quest needs first, and nothing and nobody that has it: Flow sent you to look for it where the skulls
+-- are. So: nothing is known to have it, and what the quest gives is the same kind of thing by its name's last word.
+-- item: its record; given: the number of what the quest gives -> that thing's name, or nil
+function NF.MadeFrom(item, given, get)
+    given = tonumber(given) or 0
+    if type(item) ~= "table" or type(item.name) ~= "string" or given == 0 or item.Id == given then return nil end
+    for _, k in ipairs({ "npcDrops", "objectDrops", "itemDrops", "vendors", "questRewards" }) do
+        if type(item[k]) == "table" and next(item[k]) ~= nil then return nil end
+    end
+    local from = get("GetItem", given)
+    local name = from and from.name
+    local last = type(name) == "string" and name:lower():match("(%a%a%a+)$")
+    return last and name ~= item.name and item.name:lower():match("(%a+)$") == last and name or nil
+end
+-- Is such a thing with you already? Then what went into it isn't needed again.
+function NF.MadeIt(quest, itemId, get)
+    for _, id in ipairs(ns.quests.SourceItems(quest)) do
+        if id ~= itemId and NF.Have(id) > 0 and NF.MadeFrom(get("GetItem", id), quest.sourceItemId, get) then return true end
+    end
+    return false
+end
+-- The quest's own steps say how to come by it. goals[from..]; mine: what this quest's keys begin with; made: { { name, from } }
+function NF.SayMade(goals, from, mine, made)
+    for i = #made > 0 and from or #goals + 1, #goals do
+        local g = goals[i]
+        if type(g.key) == "string" and g.key:sub(1, #mine) == mine and g.key:sub(#mine + 1):find("^%d+$") and type(g.details) == "table" then
+            for _, m in ipairs(made) do
+                g.details[#g.details + 1] = string.format("%s has no place of its own: it seems to be made of %s, which the quest gave you. Try using that from your bags.", m.name, m.from)
+            end
+        end
+    end
+end
 -- Still to get? get(kind, id): the quest data's record.
 function NF.ToGet(quest, q, itemId, name, get)
     if NF.Have(itemId) >= NF.WantOf(quest, name, itemId) then return false end
     if select(3, ns.handFirst.Want(quest, itemId)) then return true end   -- (26.53.169: handed in and for nothing: all of them again)
+    if NF.MadeIt(quest, itemId, get) then return false end
     return not NF.UsedUp(q.id, itemId, q.objectives) and not NF.Passed(quest, itemId, get)
 end
 

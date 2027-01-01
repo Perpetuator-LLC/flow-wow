@@ -1,5 +1,14 @@
 # Changelog
 
+## 26.53.258
+
+From a step's tooltip 44 lines high that said the same thing three times. Not checked in game yet:
+
+- **A step's tooltip says what you need at a glance:** what to do, one line of why, what comes after it in its quest with how far, and what the clicks do. Hold Ctrl for everything else.
+- **With Ctrl, each thing once.** The step you point at is in its quest's list as "this step", the others say "step 7", "after this one" or "waits for your bank", with the distance at the right edge. The steps you do in the same area are a short list, without those of the same quest.
+- **A quest's thing in your bank no longer waits for the rest of the quest.** "Grim Message" needs the pike its giver gave you and a skull. With the pike in the bank, the step at the bank waited until you had the skull, and placing it fell off your route. Now the bank doesn't wait, and with no bank near your way the skull waits too, so you go to that zone once and not twice.
+- **Flow no longer sends you to look for a thing you make yourself** ("Get Nimboya's Laden Pike", the pike with the skull on it). The step that uses it says what it's made of, and once you've made it the skull isn't asked for again.
+
 ## 26.53.257
 
 "These tooltips could really use much wider views, perhaps only when we hold Ctrl?" Not checked in game yet:

@@ -22761,9 +22761,10 @@ ns:Register("test", "route: steps done in the same area are one group, and the p
     t:eq(AR.Lead({ { goal = { areaGroup = "A" } }, { goal = { areaGroup = "A" } }, { goal = {} }, { goal = { areaGroup = "A" } } }), 2, "two of the group lead the plan")
     t:eq(AR.Lead({ { goal = {} }, { goal = { areaGroup = "A" } } }), 1, "the next step is in no group: just it")
     t:eq(AR.Lead({}), 1, "no plan: one")
-    t:eq(AR.CardLine({ "Chen's Empty Keg", "Field to Clear" }),
-        "In this area with Chen's Empty Keg; Field to Clear: Flow has you do them together, then move on.", "the card names the others")
-    t:eq(AR.CardLine({}), nil, "none: nothing")
+    local two = { { key = "987654401:1", text = "Chen's Empty Keg: Get it." }, { key = "987654402:1", text = "Field to Clear" } }
+    t:eq(table.concat(AR.CardLines(two), " / "), AR.WITH .. " / - Chen's Empty Keg: Get it / - Field to Clear", "the card names the others, a line each")
+    t:eq(table.concat(AR.CardLines(two, 987654401), " / "), AR.WITH .. " / - Field to Clear", "not the quest's own steps: they stand above it")
+    t:eq(#AR.CardLines({}) + #AR.CardLines({ two[1] }, 987654401), 0, "none: nothing")
     -- On the route's own steps, and through the planner.
     local was = ns.db.nav.areaGroups
     ns.db.nav.areaGroups = nil
@@ -22779,7 +22780,7 @@ ns:Register("test", "route: steps done in the same area are one group, and the p
     t:ok(goals[1].areaGroup and goals[1].areaGroup == goals[2].areaGroup and goals[2].areaGroup == goals[3].areaGroup, "the three in the field")
     t:eq(goals[1].areaSize, 3, "each knows how many there are here")
     t:eq(far.areaGroup, nil, "the far one is in none")
-    t:ok(goals[1].details[#goals[1].details]:find("In this area with", 1, true) ~= nil, "its card says who it's with")
+    t:ok(#goals[1].areaWith == 2 and #goals[1].details == 0, "it knows who it's with, for its card")
     t:ok(N:FormatStop(1, goals[1], "1"):find("this area: 3 steps", 1, true) ~= nil, "and its line says how many steps are here")
     local okP, plan = pcall(P.Plan, P, at(0, 0), goals, {})
     t:ok(okP and plan and #plan == 4, "the planner takes them")

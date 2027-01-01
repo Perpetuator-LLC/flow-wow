@@ -677,7 +677,9 @@ objective's number, 0 for the quest as a whole). A wrapper round `questGoals` (G
 entry holds everyone who drops or sells the item: no instruction. **Read the special objectives only through `ns.quests.Marked(quest)`**, which leaves those out (H.Read, QuestGivers.lua's entries, `ns.quests.ExtraSpawns`).
 
 - **Still to get?** `NF.ToGet`: fewer with you (bags, keyring) than the quest's words ask (`NF.Want`, "5 Intact Elemental Bracers"), not used up in the last `NF.USED_SECS` (`howDid[quest]["used<item>"]`), and not gone into a later one
-  of them (`NF.Passed`: punch cards). Goals.lua makes the step (`<quest>:item:<item>`, at who drops, holds or sells it) and the quest's other steps wait for it; `NF.Apply` words both.
+  of them (`NF.Passed`: punch cards). Goals.lua makes the step (`<quest>:item:<item>`, at who drops, holds or sells it) and the quest's other steps wait for it, never the one at your bank; `NF.Apply` words both.
+- **Made, not got** (26.53.258, `NF.MadeFrom`): the data knows nothing and nobody that has it, and its name ends as that of the thing the quest gave you ("Nimboya's Laden Pike", "Nimboya's Pike"). No step; the
+  quest's own steps say so (`NF.SayMade`), and with it in your bags what went into it isn't asked for again (`NF.MadeIt`).
 - **An instruction that gets it** (`H.Gets`): it says obtain, get, gather or collect, or it names the item and is done at one the data lists as having it. Done once you have the item.
 - **The moment it changes**: `NF.Look` at `BAG_UPDATE_DELAYED` asks `ns.nav.GotIt`, which gathers from the next frame, in a fight too. `NF.After` hands the arrived hold (RouteWatch.lua) from the step that got it to the one it was for.
 
@@ -836,7 +838,8 @@ the nearest bank within `BF.MORE` yards of the cheapest (`BF.Place`, `BF.Put`). 
 (26.53.217) **What needs a thing from the bank never leads before the step that takes it out.** `BF.Hold` runs before the plan is made: when the nearest bank is more than
 `BF.WAY` yards out of the way (`BF.Detour`), the steps that wait for it, and what waits for those (`BF.Chain`), are left out of the plan, whatever put them first
 (`o.first`, `o.keep`), with `plan.left` code "bank", `wait = true` (`BF.WaitWords`). Such a bank step is placed by `BF.Pass` where the route passes a bank. Not held: your own
-pick, a bank step that has led the route (`BF.sent`), one needed across the sea, or when nothing else real is left on this continent. `BF.Bring` (in `N:Collect`, after the mode's
+pick, a bank step that has led the route (`BF.sent`), one needed across the sea, or when nothing else real is left on this continent. (26.53.258) What a quest needs first
+and only those steps use waits with them (`BF.Feed`, code "feeds"): one trip there, not two. `BF.Bring` (in `N:Collect`, after the mode's
 cut and after the zones') puts back a bank step that a cut took away from its hand-in. `QG.Away` never reads a bank step as where a quest goes on, and
 `QG.Unpark` (from `Goals.lua`) drops a "held for across the sea" mark when what needs the thing is on your side. `BF.Due` says whether it's the bank you're at now or
 next: Flow Banker's Withdraw (`B.RouteFetch`, `QG.NeededHere`) goes by it, and `BF.StayWhy` is why a thing stays in. `BF.Stand(quest)` is "skip", "later" or
@@ -1548,8 +1551,10 @@ yet: [UI.md](UI.md). A new shared part goes in `Modules/UI/`; `tools/lint.ps1` c
   A list or grid filled again ends with `ns.TipAgain(rows, ...)` (26.53.76): its tooltip follows the click.
   What's under the mouse is asked with `ns.UnderMouse()`, and any frame Flow didn't make with `ns.MayRead(f)` and `ns.ParentOf(f)` first (26.53.77, `Core.lua`): the game lets no add-on ask some frames anything.
 - A step's tooltip (`Modules/Nav/StepTip.lua`, `ns.stepTip`, 26.53.52): `N:FillTooltip` and `MK.Fill` show `ST.Overview` without Ctrl
-  (title with number and yards, `ST.Do` or `ST.Things` a line a thing, the steps also there, `ST.Now`, the hint; `ST.Layout` is pure
-  and keeps it to `ST.ROWS`) and `N:FillDetails` with it, which is also the step card's text. What shows one calls
+  (title with number and yards, `ST.Do` or `ST.Things` a line a thing, the steps also there, (26.53.258) why in one line (`W.Short`), what's
+  left of its quest besides (`T.Lines` with `brief`), `ST.Now`, the clicks, the hint; `ST.Layout` is pure
+  and keeps it to `ST.ROWS`) and `N:FillDetails` with it, which is also the step card's text. A fact is said once: the quest's own steps only in its
+  list, where the one you point at reads "this step" (`here`), what else is done in the area from `goal.areaWith` (`AR.CardLines`). What shows one calls
   `ST.Keep(owner, fn)`, so it's filled again as Ctrl goes down or up.
 - Marks (`Modules/Nav/MarkTip.lua`, `ns.markTip`, 0.35.856): every mark Flow draws says what it's for, in
   the step's own words. `MK.Fill(tt, goal, { spot, yards, footer, head })` is the Flow Tracker's step
@@ -2423,7 +2428,7 @@ on an update. `QT.View` gathers, `QT.Blocks` (pure) says what's shown, `QT.Paint
 screen. A quest not in your log: Questie's words, read as shown and never kept. Diagnostics "quest text" (`QT.Lines`):
 the call that gave it, lengths, why none; never the words.
 `Modules/Quests/QuestSteps.lua` (`ns.questSteps`, 26.53.134) ties objectives to steps: `QP.Of(id, which)` (which: the objective's number, "done", "pickup") finds the step with that key on the route, among
-what's skipped, held, met in passing (a step's `parts` too) or cut, and says it: "step 3", "waits: ...", with the whole reason (`WO.Of`) as its tip. Flow Quest Text's blocks carry it (`step`, `quest`, `whole`, `click`: a block
+what's skipped, held, met in passing (a step's `parts` too) or cut, and says it: "step 3", "waits: ...", (26.53.258) "after the rest", "waits for your bank" (`QP.OFF`, by WhyOff.lua's code), with the whole reason (`WO.Of`) as its tip. Flow Quest Text's blocks carry it (`step`, `quest`, `whole`, `click`: a block
 with one of these gets a button over its words), and `QP.Line` puts the quest line there. A click on a quest in Flow Quest Log opens that panel and no Flow Quest Line (`QR.RowClick`, wrapped in QuestText.lua): two windows for one quest were one too many.
 
 `Modules/Quests/QuestTip.lua` (`ns.questTip`, 26.53.140) says every step of a quest, start to hand-in, wherever a quest is pointed at: `T.Lines(id, { more, bare, giver, max, hint })` is the

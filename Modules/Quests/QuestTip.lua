@@ -31,6 +31,9 @@ ns.questTip = T
 T.OBJECTIVES = 6     -- objectives named without Ctrl; T.MOST with it
 T.MOST = 12
 T.LINE = 96          -- letters a line has at most (without Ctrl)
+T.WIDE = 78          -- letters of a line with its distance at the right edge, in a tooltip with Ctrl; T.NARROW without (TipWidth.lua).
+T.NARROW = 50        -- A longer one is written as a sentence, which wraps: the game never wraps a line of two halves
+T.BRIEF = 3          -- steps named in a step's overview
 T.SPOTS = 12         -- spots looked at for the nearest one
 T.KEEP = 1           -- seconds an answer is kept: pointing at a step's tooltip asks more than once
 T.HEAD = "Flow's steps"
@@ -57,6 +60,18 @@ function E.data(what, id) return ns.quests:QuestieGet(what, id) end
 function E.reading() return QuestieLoader ~= nil and not ns.quests:Source() end
 function E.learned(id, which) return ns.learnedSpots.Points(id, which) end
 function E.step(id, which) return ns.questSteps.Of(id, which) end
+-- (26.53.258) The steps that aren't an objective's: what it needs first, and what comes out of your bank for that.
+function E.needs(id)
+    local out, mine = {}, id .. ":"
+    for _, list in ipairs({ ns.nav:Goals() or {}, ns.nav.blockedGoals or {} }) do
+        for _, g in ipairs(list) do
+            local rest = type(g.key) == "string" and g.key:sub(1, #mine) == mine and g.key:sub(#mine + 1)
+            if rest and (rest == "bank" or rest:find("^item:%d+$")) then out[#out + 1] = g end
+        end
+    end
+    table.sort(out, function(a, b) return a.key < b.key end)
+    return out
+end
 function E.price(id) return ns.writs.Price(id) end
 function E.maker(id) return (ns.keepCorner.MadeBy(id, ns.db.crafting)) end
 function E.pos() return ns.nav:PlayerPos() end
@@ -192,8 +207,15 @@ local function nameOf(env, raw, i)
     return names(list, n) or "Objective " .. i
 end
 
+-- A step's own words where it isn't an objective: "Get Witherbark Skull", "Take 1 Nimboya's Pike out of your bank".
+local function stepName(g)
+    local s = ns.stepTip.Do(g)
+    if g.key:find(":bank$") then return s:match("^(.-): ") or s end
+    return g.target and s == g.target and "Get " .. s or s
+end
+
 -- Everything about a quest, a row a step. o: { giver (who offers it now) }
--- -> { inLog, done, rows = { { kind = "start"|"do"|"end", name, say, where, done, held, step, next, more } }, why, whole }
+-- -> { inLog, done, rows = { { kind = "start"|"need"|"do"|"end", i (its objective), name, say, where, done, held, step, next, more } }, why, whole }
 function T.Of(id, o, env)
     env, o = env or T.env, o or {}
     local raw = env.data("GetQuest", id)
@@ -220,10 +242,18 @@ function T.Of(id, o, env)
     local objs = entry and entry.objectives or env.objectives(id)
     local held = entry and env.held(entry) or {}
     local ready = entry and entry.complete or false
+    local banked = false   -- (an objective's own thing is in the bank: its row has that step)
+    for _, how in pairs(held) do banked = banked or how == "bank" end
+    for _, g in ipairs(entry and not ready and env.needs and env.needs(id) or {}) do
+        if not (banked and g.key:find(":bank$")) then
+            local where = T.Where(nil, g.points, env)
+            add({ kind = "need", name = stepName(g), where = where, say = where and where.zone, step = env.step(id, g.key:match("^%d+:(.+)$")) })
+        end
+    end
     for i = 1, math.max(#objs, not entry and raw and type(raw.ObjectiveData) == "table" and #raw.ObjectiveData or 0) do
         local ob = objs[i]
         local said = ob and text(ob.text)
-        local r = add({ kind = "do", name = said or raw and raw.ObjectiveData and raw.ObjectiveData[i] and nameOf(env, raw, i) or "Objective " .. i, counted = said ~= nil })
+        local r = add({ kind = "do", i = i, name = said or raw and raw.ObjectiveData and raw.ObjectiveData[i] and nameOf(env, raw, i) or "Objective " .. i, counted = said ~= nil })
         r.done = v.done or ready or ob ~= nil and entry ~= nil and safe(ob.finished) == true
         if held[i] then r.held, r.say = true, "you have it, " .. ns.questHeld.WORDS[held[i]]
             if held[i] == "bank" then r.step = env.step(id, ns.questSteps.Which(i, held[i])) end   -- (26.53.142)
@@ -272,18 +302,68 @@ function T.Far(where)
     return where.yards and string.format("%d yd", where.yards) or nil
 end
 
--- Pure but for the theme: one step's line. bare: the game's own tooltip above it has the counts already.
-function T.Row(r, more, bare)
-    local name = r.name
+-- Is this row the step you point at? here: the route's step.
+local function isHere(r, here)
+    if not here then return false end
+    if r.here then return true end
+    if r.step and r.step.key and r.step.key == here.key then return true end
+    for _, i in ipairs(r.kind == "do" and here.forObjectives or {}) do if i == r.i then return true end end
+    return false
+end
+local function waitsFor(step, here)
+    for _, key in ipairs(here and step.deps or {}) do if key == here.key then return true end end
+    return false
+end
+-- Pure: the few words of the route at the end of a row. (26.53.258: "next, not on your route" stood beside each other, and the
+-- step you pointed at wasn't there at all.)
+function T.Tail(r, here)
+    if isHere(r, here) then return "this step" end
+    local s = r.step and (r.step.on or r.step.key) and r.step or nil
+    local out = {}
+    if r.next and (not s or s.on) then out[1] = "next" end
+    if s then out[#out + 1] = not s.on and waitsFor(s, here) and (s.words == ns.questSteps.OFF.after or s.words == ns.questSteps.NONE) and "after this one" or s.words end
+    return table.concat(out, ", ")
+end
+
+-- Pure but for the theme: one step's line. bare: the game's own tooltip above it has the counts already. here: the step you
+-- point at, or nil. wide: letters that fit beside each other: then { left, right }, its distance and the route at the right edge.
+function T.Row(r, more, bare, here, wide)
+    local name = r.name:gsub("([^%.])%.%s*$", "%1")   -- ("Place the grim message.: The Hinterlands")
     if r.kind == "do" and bare then name = name:gsub("^%d+%s*/%s*%d+%s+", ""):gsub("%s*:?%s*%d+%s*/%s*%d+%s*$", "") end
-    local far = not r.done and (r.kind == "end" or r.next) and T.Far(r.where) or nil
-    local line = name .. (r.say and not (r.done and r.kind == "do") and (": " .. r.say) or "") .. (far and (", " .. far) or "")
+    local far = not r.done and (r.kind == "end" or r.next or here and r.where and r.where.yards and not isHere(r, here)) and T.Far(r.where) or nil
+    local line = name .. (r.say and not (r.done and r.kind == "do") and (": " .. r.say) or "")
+    local tail = r.done and "done" or T.Tail(r, here)
+    local colour = r.done and "|cff" .. hex("good") or (here and isHere(r, here) or not here and r.next) and "|cffffffff" or "|cffcccccc"
+    local words = tail ~= "" and ("|cff" .. hex(r.done and "good" or "arrow") .. tail .. "|r") or nil
+    if wide and (far or words) and #line + #(far or "") + #tail + 4 <= wide then
+        return { colour .. line .. "|r", (far and (colour .. far .. "|r") or "") .. (far and words and "  " or "") .. (words or "") }
+    end
+    if far then line = line .. ", " .. far end
     if not more then line = ns.stepTip.Cut(line, T.LINE) end
-    local tail = {}
-    if r.done then return string.format("|cff%s%s  done|r", hex("good"), line) end
-    if r.next then tail[1] = "next" end
-    if r.step and (r.step.on or r.step.key) then tail[#tail + 1] = r.step.words end
-    return string.format("%s%s|r%s", r.next and "|cffffffff" or "|cffcccccc", line, #tail > 0 and ("  |cff" .. hex("arrow") .. table.concat(tail, ", ") .. "|r") or "")
+    if r.done then return colour .. line .. "  done|r" end
+    return colour .. line .. "|r" .. (words and ("  " .. words) or "")
+end
+-- Pure: the rows with the step you point at among them, always: one that's none of the quest's objectives stands before what's
+-- still to do. brief: only what's left besides it, T.BRIEF at most.
+function T.Rows(v, here, brief)
+    local out, found = v.rows, here == nil or v.done
+    for _, r in ipairs(v.rows) do found = found or isHere(r, here) end
+    if not found and v.inLog and tostring(here.key):find("^" .. v.id .. ":") then
+        out = {}
+        for _, r in ipairs(v.rows) do
+            if not found and not r.done then found = true; out[#out + 1] = { kind = "need", name = stepName(here), here = true } end
+            out[#out + 1] = r
+        end
+    end
+    if not brief then return out end
+    local left = {}
+    for _, r in ipairs(out) do
+        local lost = type(r.say) == "string" and r.say:find(T.UNKNOWN, 1, true) and not (r.step and r.step.on)   -- (nothing to go by: Ctrl says so)
+        if r.kind ~= "start" and not r.done and not lost and not isHere(r, here) and not (r.held and not r.step) then left[#left + 1] = r end
+    end
+    -- (The hand-in is the one to keep: it says where all of it ends.)
+    while #left > T.BRIEF do table.remove(left, #left - 1) end
+    return left
 end
 -- What Ctrl adds under a step.
 local function under(r, env)
@@ -305,22 +385,29 @@ local function under(r, env)
     return out
 end
 
--- All of it, as lines with their colours. o: { more (Ctrl), bare, giver, hint = false (no "Hold Ctrl" line), max (objectives) }
+-- All of it, as lines with their colours. o: { more (Ctrl), bare, giver, hint = false (no "Hold Ctrl" line), max (objectives),
+-- here (the route's step you point at), brief (what's left besides it), pairs (letters side by side: T.Row) }
 function T.Say(v, o, env)
     env, o = env or T.env, o or {}
     if v.reading and #v.rows <= 2 then return { "|cff999999" .. T.READING .. "|r" } end
     if v.done then return { "|cff999999You've done this quest.|r" } end
+    if o.brief then
+        local few = {}
+        for i, r in ipairs(T.Rows(v, o.here, true)) do few[i] = T.Row(r, false, false, o.here, o.pairs) end
+        return few
+    end
     local out, left, most = {}, 0, o.max or (o.more and T.MOST or T.OBJECTIVES)
     local todo, n = 0, 0
-    for _, r in ipairs(v.rows) do if r.kind == "do" then n = n + 1; if not r.done then todo = todo + 1 end end end
+    local rows = T.Rows(v, o.here)
+    for _, r in ipairs(rows) do if r.kind == "do" then n = n + 1; if not r.done then todo = todo + 1 end end end
     local shown = 0
-    for _, r in ipairs(v.rows) do
-        -- (Too many: those done give way, then the last ones.)
-        if r.kind == "do" and n > most and (r.done and todo > 0 or shown >= most) then left = left + 1
+    for _, r in ipairs(rows) do
+        -- (Too many: those done give way, then the last ones; never the one you point at.)
+        if r.kind == "do" and n > most and (r.done and todo > 0 or shown >= most) and not isHere(r, o.here) then left = left + 1
         else
             if r.kind == "do" then shown = shown + 1 end
             if r.kind == "end" and left > 0 then out[#out + 1] = "|cff999999" .. left .. " more objective" .. (left == 1 and "" or "s") .. "|r" end
-            out[#out + 1] = T.Row(r, o.more, o.bare)
+            out[#out + 1] = T.Row(r, o.more, o.bare, o.here, o.pairs)
             if o.more then for _, l in ipairs(under(r, env)) do out[#out + 1] = "|cff999999    " .. l .. "|r" end end
         end
     end

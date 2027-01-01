@@ -213,6 +213,23 @@ function BF.Chain(goals, key)
     return out
 end
 
+-- (26.53.258) Pure: what's got only for those: a thing a quest needs first ("<quest>:item:<item>"), when all that needs it
+-- waits. Got now it means the same long way twice: to a far zone for a skull, and there again once the pike is out of the bank.
+-- free(key): is this one let go (yours, or the one you're on your way to)? -> { [key] = the step it's for }, or nil
+function BF.Feed(goals, chain, free)
+    local out
+    for _, g in ipairs(goals) do
+        if type(g.key) == "string" and g.key:find(":item:%d+$") and not chain[g.key] and not free(g.key) then
+            local by, other
+            for _, d in ipairs(goals) do
+                if needs(d, g.key) then if chain[d.key] then by = by or d.key else other = true end end
+            end
+            if by and not other then out = out or {}; out[g.key] = by end
+        end
+    end
+    return out
+end
+
 -- Pure: how far out of the way its nearest bank is, for a step at `to`: on the way there, or there and back.
 -- far(a, b) -> yards -> yards (huge: no bank on that continent is known), the bank nearest to it
 function BF.Detour(goal, me, to, far)
@@ -241,7 +258,7 @@ end
 -- Pure: which of these bank steps are too far out of the way now, so that what needs their things waits.
 -- mine: the bank steps; rest: the other steps; o = { far, picks ({ [key] = true }: your own), keep (the step first until now),
 -- was = { [bank step] = true }: on the route until now, sent = { [bank step] = true }: you were sent there }
--- -> { [bank step's key] = { goal, chain, at = the nearest bank } }, or nil
+-- -> { [bank step's key] = { goal, chain, feed (BF.Feed), at = the nearest bank } }, or nil
 function BF.Hold(mine, rest, me, o)
     local out, held
     for _, g in ipairs(mine) do
@@ -265,8 +282,10 @@ function BF.Hold(mine, rest, me, o)
         end
         if not free and next(chain) and best > BF.WAY * (o.was and o.was[g.key] and BF.STAY or 1) then
             out, held = out or {}, held or {}
-            out[g.key] = { goal = g, chain = chain, at = near }
+            local feed = BF.Feed(rest, chain, function(key) return o.keep == key or o.picks ~= nil and o.picks[key] == true end)
+            out[g.key] = { goal = g, chain = chain, feed = feed, at = near }
             for key in pairs(chain) do held[key] = true end
+            for key in pairs(feed or NONE) do held[key] = true end
         end
     end
     if not out then return nil end
@@ -365,7 +384,10 @@ function P.Plan(self, me, goals, opts)
     local function way(a, b) return P._Far(a, b, o) end
     local hold = BF.Hold(mine, rest, me, { far = way, picks = o.picks, keep = o.keep or o.keepElse, was = BF.on, sent = BF.sent })
     local off, lost = {}, nil   -- what waits, by key; of those, the one that was first
-    for _, h in pairs(hold or NONE) do for key, by in pairs(h.chain) do off[key] = { by = by, h = h } end end
+    for _, h in pairs(hold or NONE) do
+        for key, by in pairs(h.chain) do off[key] = { by = by, h = h } end
+        for key, by in pairs(h.feed or NONE) do off[key] = { by = by, h = h, feed = true } end
+    end
     if hold then
         local go = {}
         for _, g in ipairs(rest) do if not off[g.key] then go[#go + 1] = g end end
@@ -408,7 +430,8 @@ function P.Plan(self, me, goals, opts)
         last[#last + 1] = { key = g.key, at = at, bank = bank, cost = cost, kept = kept == g.key, waits = h ~= nil, near = near }
     end
     for key, e in pairs(off) do
-        if e.h.chain[e.by] then out.left[key] = { code = "after", key = e.by }
+        if e.feed then out.left[key] = { code = "feeds", key = e.by }
+        elseif e.h.chain[e.by] then out.left[key] = { code = "after", key = e.by }
         else
             local n = 0
             for _ in pairs(e.h.goal.fetch or NONE) do n = n + 1 end
@@ -417,7 +440,8 @@ function P.Plan(self, me, goals, opts)
     end
     if lost then
         local why = out.left[lost]
-        local text = why.code == "bank" and BF.WaitWords(why) or "what it waits for needs something from your bank"
+        local text = why.code == "bank" and BF.WaitWords(why) or why.code == "feeds" and "what it's for needs something from your bank"
+            or "what it waits for needs something from your bank"
         if opts.first == lost then P.firstRefused = { key = lost, at = GetTime and GetTime() or 0 } end
         if opts.keep == lost then P.keepWhy = { key = lost, code = "waits", text = text } end
     end

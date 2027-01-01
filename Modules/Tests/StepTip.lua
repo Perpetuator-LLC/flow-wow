@@ -59,13 +59,15 @@ ns:Register("test", "step tooltip: the overview says what, how many and how far;
     tusk.key = "990581:1"
     scene(route(g, tusk), false, function(fill)
         local l = fill(fillOf(g, "Click: open it. Right-click: menu."))
-        t:eq(#l, 3, "three lines: " .. show(l))
+        t:eq(#l, 5, "five lines: " .. show(l))
         t:ok(l[1]:find("Test Mastery", 1, true) and l[1]:find("Step 1, 500 yd", 1, true), "the quest, its number and how far")
         t:eq(l[2], "Test Panther 4 of 10", "what's left to do")
-        t:eq(l[3], ns.tipRows.HINT, "and where the rest is")
+        t:eq(l[3], "Why it's here: It's a quest in your log.", "why, in one line")
+        t:eq(l[4], "Click: open it. Right-click: menu.", "what the clicks do")
+        t:eq(l[5], ns.tipRows.HINT, "and where the rest is")
         l = fill(fillOf(tusk))
         t:eq(l[2], "Kill Test Warrior, Test Scout or others for Test Tusk: 3 of 9", "one with no count of its own: the quest log's")
-        t:eq(#l, 3, "no more than that: " .. show(l))
+        t:eq(#l, 4, "no more than that: " .. show(l))
     end)
     scene(route(g, tusk), true, function(fill)
         local l = fill(fillOf(g, "Click: open it. Right-click: menu."))
@@ -92,7 +94,7 @@ ns:Register("test", "step tooltip: a step with nothing more to say doesn't offer
     end)
 end)
 
-ns:Register("test", "step tooltip: an area's row is a line a thing, at most eight rows", function(t)
+ns:Register("test", "step tooltip: an area's row is a line a thing, at most ten rows", function(t)
     local kinds = { "Test Panther", "Test Raptor", "Test Troll", "Test Ogre", "Test Naga", "Test Crab", "Test Bear", "Test Ape" }
     local function area(n)
         local list = {}
@@ -112,7 +114,7 @@ ns:Register("test", "step tooltip: an area's row is a line a thing, at most eigh
             t:eq(l[2], "Test Panther 1 of 10 and 0 of 5", "one kind for two quests is one line")
             t:eq(l[3], "Test Raptor 2 of 10", "a line a thing")
             t:ok(l[4]:find("^Test Tusk 3 of 10%s+from Test Mob Of A Long Name 1 or others$"), "who has it: " .. l[4])
-            t:eq(l[5], ns.tipRows.HINT, "then the hint")
+            t:eq(l[5] .. " / " .. l[6], "Click: open it. / " .. ns.tipRows.HINT, "the click, then the hint")
             t:ok(not has(l, "Quest Of"), "the quests' names wait for Ctrl")
         end)
         list = area(8)
@@ -156,7 +158,7 @@ ns:Register("test", "step tooltip: only a note that says so is in the overview, 
     local ok, err = pcall(function()
         scene(route(g), false, function(fill)
             local l = fill(fillOf(g))
-            t:ok(#l == 3 and not has(l, "LOUD"), "the notes wait for Ctrl: " .. show(l))
+            t:ok(#l == 4 and not has(l, "LOUD"), "the notes wait for Ctrl: " .. show(l))
             for i, o in ipairs(own) do o.def.now = function() return "NOW " .. i .. " " .. ("very long words "):rep(30) end end
             l = fill(fillOf(g))
             local now = 0
@@ -199,7 +201,7 @@ ns:Register("test", "step tooltip: the line that changes what you do now", funct
     with(ns.nav, "Goals", function() return { g } end, function() t:eq(ST.Now({ g }), ns.logRoom.WAITS, "the quest log's full") end)
 end)
 
-ns:Register("test", "step tooltip: the longest step there is stays within eight rows", function(t)
+ns:Register("test", "step tooltip: the longest step there is stays within ten rows", function(t)
     local ST = ns.stepTip
     local long = ("a very long name of a quest nobody could read "):rep(6)
     local details = {}

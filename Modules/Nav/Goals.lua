@@ -805,6 +805,7 @@ local function questGoals(db, q, goals, opts)
     local handKeys = {}   -- (26.53.166) of those, the ones for a hand-in that calls up its mob: only that waits for them (HandFirst.lua)
     if not opts.who then
         local unplacedNeeds = {}   -- { itemId, name, key, holder } Questie has no spot for
+        local made = {}            -- (26.53.258) what you make of the thing the quest gave you: nothing to go and get
         for _, itemId in ipairs(ns.quests.SourceItems(quest)) do
             -- (0.35.637) Not a thing that only goes into an objective you've done: "We have chapter 3
             -- done, so we should not be doing any of those later pages." Each page's use says its
@@ -871,7 +872,7 @@ local function questGoals(db, q, goals, opts)
                         npcs = #targets > 0 and targets or nil, target = item and item.name, item = itemId,
                         text = (title and (title .. ": ") or "") .. "Get " .. name,
                         details = { "Quest: " .. (title or "?"),
-                            "You need " .. name .. " before the rest of this quest can be done: it's found here. The quest's other steps come after." },
+                            "You need " .. name .. " before the rest of the quest can be done." },
                     }
                     -- (0.35.646) And what your own looting says of it, and the auction house's price.
                     local d = goals[#goals].details
@@ -886,7 +887,9 @@ local function questGoals(db, q, goals, opts)
                     -- Report is in the Bundle of Reports the quest gave you.)
                     local holder, holderId = ns.quests.HeldIn(item, function(id) return ns.api.Count and ns.api.Count(id) or 0 end,
                         function(id) local it = call(db, "GetItem", id) return it and it.name end)
-                    unplacedNeeds[#unplacedNeeds + 1] = { itemId = itemId, name = name, key = key, holder = holder, holderId = holderId }
+                    local from = not holder and ns.needsFirst.MadeFrom(item, quest.sourceItemId, function(kind, id) return call(db, kind, id) end)
+                    if from then made[#made + 1] = { name = name, from = from }
+                    else unplacedNeeds[#unplacedNeeds + 1] = { itemId = itemId, name = name, key = key, holder = holder, holderId = holderId } end
                 end
             end
         end
@@ -915,10 +918,13 @@ local function questGoals(db, q, goals, opts)
                 openFirst = openFirst or u.holderId
             end
         end
+        ns.needsFirst.SayMade(goals, firstGoal, prefix .. q.id .. ":", made)
         if #needKeys > 0 then
             local mine = prefix .. q.id .. ":"
             for _, other in ipairs(goals) do
-                if type(other.key) == "string" and other.key:sub(1, #mine) == mine and not other.key:find(":item:", 1, true) then
+                -- (26.53.258) Nor the step at your bank: what's in there doesn't wait for what's out here. Grim Message: the pike
+                -- stayed in the bank until you had the skull, and placing it was off the route all the while.
+                if type(other.key) == "string" and other.key:sub(1, #mine) == mine and not other.key:find(":item:", 1, true) and other.key ~= bankKey then
                     other.deps = other.deps or {}
                     for _, k in ipairs(needKeys) do if not handKeys[k] then table.insert(other.deps, k) end end
                 end

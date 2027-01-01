@@ -10,7 +10,8 @@
 -- the whole. So the rule is turned round, in this one file: a line is in the overview only when it says so.
 --
 --   ST.Overview   without Ctrl, ST.ROWS rows at most: the step with its number and how far, what to do there (a line
---                 a thing, with its count), at most one line that changes what you do now, and the "Hold Ctrl" line.
+--                 a thing, with its count), the strongest reason it's there, what's left of its quest besides, at most one
+--                 line that changes what you do now, what the clicks do, and the "Hold Ctrl" line.
 --   ST.Now        that one line. A "stepNote" gives it with now = fn(goal) -> a line or nil, and rank (the lowest one
 --                 that has something to say is shown). One without `now` waits for Ctrl, whatever it adds.
 --   N:FillDetails with Ctrl: everything, in the order it always had (Nav.lua).
@@ -24,7 +25,7 @@ local _, ns = ...
 local ST = {}
 ns.stepTip = ST
 
-ST.ROWS = 8        -- rows of the overview, the "Hold Ctrl" one among them (a line that wraps counts as two)
+ST.ROWS = 10       -- rows of the overview, the "Hold Ctrl" one among them (a line that wraps counts as two)
 ST.THINGS = 6      -- things to do named at most
 ST.WRAP = 60       -- letters that fit on one row (as N.WRAP_FROM)
 ST.LINE_MAX = 110  -- a line is cut at this: two rows
@@ -137,8 +138,10 @@ ns:Register("stepNote", "helping", { rank = 50, now = function(goal)
 end })
 
 -- Pure: the overview's lines. o: { title, where ("Step 1, 515 yd"), label (a mark's own, a line of its own first),
--- icon, level, things = { what to do }, also = { the other steps at the spot }, now }. more: Ctrl has more than this.
--- -> { { text, kind } }: kind "label", "title", "thing", "also", "now" or "hint"
+-- icon, level, things = { what to do }, also = { the other steps at the spot }, why, steps = { the quest's others: a line, or
+-- { left, right } }, now, clicks }. more: Ctrl has more than this.
+-- What there's no room for goes in this order: the quest's steps (the last first), what else is here, why, the clicks.
+-- -> { { text, kind, right } }: kind "label", "title", "thing", "also", "why", "step", "now", "clicks" or "hint"
 function ST.Layout(o, more)
     local out, left = {}, ST.ROWS
     local cutAny, hidden = more or false, 0
@@ -160,6 +163,17 @@ function ST.Layout(o, more)
     if now ~= o.now then cutAny = true end
     -- (Kept back: the line that matters now, and the "Hold Ctrl" one, which there may turn out to be no need for.)
     local room = left - (now and ST.RowsOf(now) or 0) - 1
+    local first = o.things and o.things[1] and ST.RowsOf(ST.Cut(o.things[1])) or 0
+    local function keep(s)   -- (a line there's room for beside the first thing to do)
+        if not s then return nil end
+        local line = ST.Cut(s)
+        local rows = ST.RowsOf(line)
+        if room - rows < first then cutAny = true return nil end
+        room = room - rows
+        return s
+    end
+    local clicks = keep(o.clicks)
+    local why = keep(o.why)
     for i, s in ipairs(o.things or {}) do
         local line = ST.Cut(s)
         local rows = ST.RowsOf(line)
@@ -182,14 +196,24 @@ function ST.Layout(o, more)
             end
         end
     end
+    if why then add(why, "why") end
+    for _, s in ipairs(o.steps or {}) do
+        local pair = type(s) == "table"
+        local rows = pair and 1 or ST.RowsOf(ST.Cut(s))
+        if rows > room then cutAny = true break end
+        room = room - rows
+        add(pair and s[1] or s, "step")
+        if pair then out[#out][3] = s[2] end
+    end
     if now then add(now, "now") end
+    if clicks then add(clicks, "clicks") end
     if hidden > 0 then out[#out + 1] = { ns.tipRows.More(hidden) .. ". " .. ns.tipRows.HINT, "hint" }
     elseif cutAny then out[#out + 1] = { ns.tipRows.HINT, "hint" } end
     return out
 end
 
 ST.COLORS = { label = { 1, 1, 1 }, title = { 1, 0.82, 0.25 }, thing = { 1, 1, 1 }, alsoHead = { 1, 0.82, 0.25 },
-    also = { 0.85, 0.85, 0.85 }, now = { 1, 0.6, 0.4 }, hint = { 0.5, 0.5, 0.5 } }
+    also = { 0.85, 0.85, 0.85 }, why = { 0.85, 0.85, 0.85 }, step = { 0.85, 0.85, 0.85 }, now = { 1, 0.6, 0.4 }, clicks = { 0.55, 0.55, 0.55 }, hint = { 0.5, 0.5, 0.5 } }
 
 -- Is there anything with Ctrl that the overview doesn't say? (No hint where holding it would change nothing.)
 function ST.HasMore(goal, members, said)
@@ -207,7 +231,7 @@ function ST.HasMore(goal, members, said)
 end
 
 -- The overview of a step (or of the area's row it's on) into a tooltip.
--- o: { footer (what clicks do: waits for Ctrl), label, spot, yards, also = { lines } or nil }
+-- o: { footer (what clicks do; true: Ctrl has it), label, spot, yards, also = { lines } or nil }
 function ST.Overview(tt, goal, o)
     o = o or {}
     local N, MK = ns.nav, ns.markTip
@@ -223,8 +247,13 @@ function ST.Overview(tt, goal, o)
         spec.title = title
         spec.level = goal.level and (ns.questLevels and ns.questLevels.For(goal.level, "  ") or string.format("  |cff999999[%d]|r", goal.level)) or nil
         spec.things = doing ~= title and { doing } or {}   -- (a step with no title of its own is all title)
+        -- (26.53.258) One line of why, and the quest's other steps: "to where after this?" is asked without a key held.
+        spec.why = ns.whyHere.Short(goal)
+        local id = ns.takeStep.About(goal)
+        spec.steps = id and ns.questTip.Lines(id, { hint = false, here = goal, brief = true, pairs = tt.AddDoubleLine and ns.questTip.NARROW or nil }) or nil
     end
-    local lines = ST.Layout(spec, o.footer ~= nil)
+    spec.clicks = type(o.footer) == "string" and o.footer or nil
+    local lines = ST.Layout(spec, o.footer == true)
     if lines[#lines][2] ~= "hint" then
         local said = {}
         for i, l in ipairs(lines) do said[i] = l[1] end
@@ -232,7 +261,8 @@ function ST.Overview(tt, goal, o)
     end
     for _, l in ipairs(lines) do
         local c = ST.COLORS[l[2]]
-        tt:AddLine(l[1], c[1], c[2], c[3], l[2] ~= "title" and l[2] ~= "hint")
+        if l[3] then tt:AddDoubleLine(l[1], l[3], c[1], c[2], c[3], c[1], c[2], c[3])
+        else tt:AddLine(l[1], c[1], c[2], c[3], l[2] ~= "title" and l[2] ~= "hint") end
     end
 end
 

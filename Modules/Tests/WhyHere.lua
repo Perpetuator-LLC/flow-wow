@@ -121,7 +121,7 @@ ns:Register("test", "why it's here: quests in your log, in your zones and out of
         g.testZone = "Hillsbrad Foothills"
         has(t, text(g), "Hillsbrad Foothills isn't one of your zones. It's a quest in your log: with \"Finish each zone before leaving it\" on", "the setting that keeps it")
         with(ns.crossings, "last", { { key = "cross:1", toCont = 1, hold = { keys = { g.key } } } }, function()
-            has(t, text(g), "its turn comes before you cross to Kalimdor.", "a crossing comes after it")
+            has(t, text(g), "Flow finishes those on this side before you go to Kalimdor.", "a crossing comes after it")
         end)
         g.testZone = "Undercity"
         t:eq(text(g), "It's a quest in your log.", "a city: no zones to be outside of")

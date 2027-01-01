@@ -27,7 +27,9 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.257; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.258; unchecked)
+- [ ] (26.53.258) Point at a step of a quest with several parts, in the Flow Router. **See:** its name, number and yards; what to do; one "Why it's here" line; the quest's other steps with yards and "step 7" or "after this one"; what the clicks do. Press Ctrl. **See:** the quest's list with "this step" on the one you point at, distances at the right edge, nothing said twice, and nowhere "next, not on your route". **(unchecked)**
+- [ ] (26.53.258) With Grim Message in your log and Nimboya's Pike in the bank (or any quest whose given thing is in the bank): look at the Flow Router. **See:** no step "Get Nimboya's Laden Pike"; with no bank near your way, neither the skull nor the placing, each with why under what's off the route; once the pike is in your bags, the skull, then the placing, then the hand-in. **(unchecked)**
 - [ ] (26.53.257) Point at a step in the Flow Router or on the map, then press Ctrl and let go, without moving the mouse. **See:** about 55 letters a line, then about 85, and back at once; never under the mouse, never off the screen, at the left and the right edge too. Then point at an item in your bags and at a mob: as wide as before. A short tooltip (a button of Flow's) is as small as its words. `/reload`, "--- tooltip width" in the diagnostics: what it got is what it asked for; "didn't take" says how often its lines had to go in twice. **(unchecked)**
 - [ ] (26.53.256) Open the map on Auto, then on Shortest. **See:** the third of the three in the Flow Router is a button, "Build a custom route", whole and not over "Shortest"; no "Plan" beside the Route list. Click it: Flow Planner opens on the same steps, and the route, the arrow and the order lit stay as they are. **(unchecked)**
 - [ ] (26.53.256) With a custom route on (click a ^). **See:** the button says "Edit custom route" with an orange line under it, and the Flow menu's Order has the same words, once. **(unchecked)**
@@ -643,7 +645,7 @@ master. Parts 1 to 4 are the ones that must pass.
   **See:** that kind in "Kill and loot", "only 10 looted". **(unchecked)**
 - [ ] (26.53.53) Right-click "Learn riding" while you can't pay for it, "A plan for the gold"; then Flow Improvements, the line "Learn riding: ...". **See:** both open Gold. **(unchecked)**
 - [ ] (26.53.53) Open Gold, walk to an auctioneer and talk to them. **See:** Post next and Buy next are on the bar; "List ... things" opens Sell. Market has only its table. In the diagnostics "--- gold plan" says the same as the tab. **(unchecked)**
-- [ ] (26.53.52) Point at the first step of the Flow Tracker, best one with several things in its area. **See:** eight lines at most: the step with its number and yards, a line a thing with its count, "Hold Ctrl for details". Keep the mouse there and press
+- [ ] (26.53.52) Point at the first step of the Flow Tracker, best one with several things in its area. **See:** ten lines at most: the step with its number and yards, a line a thing with its count, "Hold Ctrl for details". Keep the mouse there and press
   Ctrl. **See:** the whole tooltip at once, and the short one again as you let go. **(unchecked)**
 - [ ] (26.53.52) The same on a row of the Flow Router, a step's number and its area on the world map, a dot of its mobs there, the minimap's mark, the arrow (on the way and once you're there) and the small profession arrow. **See:** each is short, and Ctrl changes each. **(unchecked)**
 - [ ] (26.53.52) Point at a locked step (its reason under the others in the Flow Tracker or Flow Router). **See:** one "Blocked: ..." line with why. Click a step. **See:** its card still has the whole text. **(unchecked)**

@@ -433,7 +433,7 @@ function SP.WhyLine(r)
     return s .. string.format(" After \"%s\" the arrow leads to what's left, about %d more%s.", tostring(after or "those"), r.rest,
         r.known and "" or " (a guess: Flow hasn't seen how often it drops)")
 end
-SP.LEADS = "Found all over the area, and no step with its own place is left around it: the arrow leads to where most of them stand on the way on."
+SP.LEADS = "It's all over the area, and nothing else is left to do around it: the arrow goes to where most of it is."
 ns:Register("stepNote", "spread", { order = 7, lines = function(goal)
     local r = SP.now and SP.now[goal.key]
     if r then return { SP.WhyLine(r) } end

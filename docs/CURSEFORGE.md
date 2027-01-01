@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **See what comes after a step:** its tooltip says what to do, why in one line, and the rest of its quest with how far; hold Ctrl for everything, each thing once (not checked in game yet).
 - **Wider tooltips, wider still with Ctrl:** Flow's long tooltips are easier to read and not so tall; hold Ctrl for more room (not checked in game yet).
 - **How full your quest log is, and your bank:** on Flow Top Bar, "32/40" quests, amber when nearly full; click it for the quest log. Ctrl-click the free bag slots for your bank's (not checked in game yet).
 - **Buffs that stand still, debuffs beside them:** in Flow Buffs a heal over time comes and goes at one end and nothing else moves; debuffs can stand at the right or left of your buffs, bigger (not checked in game yet).
@@ -106,7 +107,7 @@ each marked "not checked in game yet": reports are very welcome.
 - **No more short freezes:** your route, Flow Improvements and the rest are worked out a few thousandths of a second at a time and take turns, also at a vendor, after a loot and on the map, and the route you see stays until the new one is whole (not checked in game yet).
 - **Your buttons first, also in a fight:** after a `/reload` your Flow buttons and keys come up in the first frame as they were, in the middle of a fight too when the game allows it; everything else follows one thing at a time, when the game runs smoothly (not checked in game yet).
 - **A plan for gold, wherever you are:** `/flow gold` says what you're saving for, what to list, what's still up and the best farm for you with the time it takes; click it and the arrow goes there. Mobs whose drops sell are on it too (not checked in game yet).
-- **Short step tooltips:** point at a step and it says what to do, how many and how far, in eight lines at most; hold Ctrl for why it's on your route, every mob with its chance and the rest (not checked in game yet).
+- **Short step tooltips:** point at a step and it says what to do, how many and how far, in a few lines; hold Ctrl for every mob with its chance and the rest (not checked in game yet).
 - **See where each boss stands:** point at a boss in Flow Dungeon Map and a circle shows it on the picture; move down the list and plan your way through. Every boss is a numbered skull, dimmed once beaten (not checked in game yet).
 - **Hand-ins when your quest log needs room:** while it's nearly full, a place with several finished quests comes earlier on your route, if it's worth the walk, and the arrow never leads to a quest you have no slot for (not checked in game yet).
 - **A leaner quest log:** with 10 free slots or fewer Flow finishes the quests you have before it takes new ones, and it fetches the quests of one dungeon at a time, the one nearest to ready (not checked in game yet).

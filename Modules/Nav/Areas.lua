@@ -154,14 +154,19 @@ function AR.Lead(plan)
     return n
 end
 
--- Pure: a group's words on one of its steps' card.
-function AR.CardLine(others)
-    local n = #(others or {})
-    if n == 0 then return nil end
-    local shown = {}
-    for i = 1, math.min(3, n) do shown[i] = tostring(others[i]) end
-    return string.format("In this area with %s%s: Flow has you do them together, then move on.",
-        table.concat(shown, "; "), n > 3 and string.format(" and %d more", n - 3) or "")
+-- Pure: a group's words on one of its steps' card: a heading and a line a step. others: { { key, text } }. (26.53.258: it was one
+-- sentence, "In this area with A: b.; A: c: Flow has you ...", and named the quest's own steps, which stand above it with their
+-- places: those are left out.) quest: the step's own, or nil -> { lines }, none when there's nobody else
+AR.WITH = "Done together with, in this area:"
+AR.WITH_MOST = 4
+function AR.CardLines(others, quest)
+    local out = {}
+    for _, o in ipairs(others or {}) do
+        if not quest or tostring(o.key):match("^(%d+):") ~= tostring(quest) then out[#out + 1] = "- " .. ns.stepTip.Cut(o.text, 70):gsub("([^%.])%.$", "%1") end
+    end
+    out = ns.tipRows.Cut(out, AR.WITH_MOST, "- and %d more")
+    if #out > 0 then table.insert(out, 1, AR.WITH) end
+    return out
 end
 
 local function worldPoints(g)
@@ -176,7 +181,7 @@ local function worldPoints(g)
 end
 
 -- Sorts the route's steps into groups (see the top). Changes the goals:
--- areaGroup (the id), areaSize, and a line on the card.
+-- areaGroup (the id), areaSize, and areaWith (the others: { { key, text } }, for the card).
 function AR.Apply(goals)
     AR.last = {}
     local O = ns.overlap
@@ -184,7 +189,7 @@ function AR.Apply(goals)
     local steps, byKey = {}, {}
     for _, g in ipairs(goals or {}) do
         byKey[g.key] = g
-        g.areaGroup, g.areaSize = nil, nil
+        g.areaGroup, g.areaSize, g.areaWith = nil, nil, nil
         if O.IsStep(g) then steps[#steps + 1] = { key = g.key, points = worldPoints(g) } end
     end
     if #steps < 2 then return 0 end
@@ -205,14 +210,14 @@ function AR.Apply(goals)
         for _, k in ipairs(grp.keys) do
             local g = byKey[k]
             g.areaGroup, g.areaSize = grp.id, #grp.keys
-            names[#names + 1] = tostring(g.text or g.title or k)
+            names[#names + 1] = { key = k, text = tostring(g.text or g.title or k) }
         end
         for i, k in ipairs(grp.keys) do
             local g, others = byKey[k], {}
             for j, name in ipairs(names) do if j ~= i then others[#others + 1] = name end end
-            local line = AR.CardLine(others)
-            if line and type(g.details) == "table" then g.details[#g.details + 1] = line end
+            g.areaWith = #others > 0 and others or nil
         end
+        for i, o in ipairs(names) do names[i] = o.text end
         AR.last[#AR.last + 1] = string.format("%d steps: %s", #grp.keys, table.concat(names, "; "))
     end
     return #groups
@@ -432,8 +437,7 @@ function AR.FoldLines(members, more, why)
             if more then
                 local list = {}
                 for _, d in ipairs(g.details or {}) do
-                    if not d:find("^Quest: ") and not d:find("^Objective: ") and not d:find("^In this area with ")
-                        and not (g.moreMobs and d:find("^%- and %d+ more$")) then list[#list + 1] = d end
+                    if not d:find("^Quest: ") and not d:find("^Objective: ") and not (g.moreMobs and d:find("^%- and %d+ more$")) then list[#list + 1] = d end
                 end
                 for _, l in ipairs(g.moreMobs or {}) do list[#list + 1] = l end
                 local share = math.floor(room / kinds)

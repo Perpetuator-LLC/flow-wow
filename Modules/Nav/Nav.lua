@@ -6143,10 +6143,12 @@ function N:FillDetails(tt, goal, footer, head)
     local id = ns.takeStep.About(goal)
     if id then
         -- (26.53.140) Its quest from start to hand-in, each step with its place, not the objectives' names alone (QuestTip.lua).
-        local steps = ns.questTip.Lines(id, { hint = false })
+        local steps = ns.questTip.Lines(id, { hint = false, here = goal, pairs = tt.AddDoubleLine and ns.questTip.WIDE or nil })
         if #steps > 0 then
             tt:AddLine(" ")
-            for _, l in ipairs(steps) do tt:AddLine("  " .. l, 1, 1, 1, true) end
+            for _, l in ipairs(steps) do
+                if type(l) == "table" then tt:AddDoubleLine(l[1], l[2], 1, 1, 1, 1, 1, 1) else tt:AddLine(l, 1, 1, 1, true) end
+            end
         end
         local text = questText(id)
         if text then
@@ -6156,6 +6158,11 @@ function N:FillDetails(tt, goal, footer, head)
             tt:AddLine(" ")
             tt:AddLine(text, 0.7, 0.7, 0.7, true)
         end
+    end
+    local with = AR and goal.areaWith and AR.CardLines(goal.areaWith, id) or {}
+    for i, l in ipairs(with) do
+        if i == 1 then tt:AddLine(" ") end
+        tt:AddLine(l, 0.8, 0.8, 0.8, N.WrapLine(l))
     end
     local first = true
     for _, d in ipairs(goal.details or {}) do

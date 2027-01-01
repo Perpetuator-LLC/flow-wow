@@ -144,7 +144,7 @@ function W.Reasons(f)
         if f.finished then
             add("log", outside and "The quest is done: a finished one is handed in whatever zones you picked." or "The quest is done and ready to hand in.")
         elseif outside and f.cross then
-            add("log", string.format("It's a quest in your log, and its turn comes before you cross to %s.", f.cross))
+            add("log", string.format("It's a quest in your log: Flow finishes those on this side before you go to %s.", f.cross))
         elseif outside and f.zonesFirst then
             add("log", "It's a quest in your log: with \"Finish each zone before leaving it\" on, those count in any zone.",
                 "untick \"Finish each zone before leaving it\" in the Flow menu, Order")
@@ -278,6 +278,11 @@ function W.Of(goal)
     return {}, {}
 end
 
+-- The strongest reason alone, for the overview of a step's tooltip (26.53.258). -> one line, or nil
+function W.Short(goal)
+    local first = W.Of(goal)[1]
+    return first and ("|cffffd200" .. W.LABEL .. "|r " .. first.words) or nil
+end
 -- The step's lines (W.Lines), and the same as plain words for the diagnostics: "[run, log] It's for ...".
 -- (Nothing for one that isn't on the route and has no reason: a card can be of a step that's only looked at.)
 function W.For(goal, more)

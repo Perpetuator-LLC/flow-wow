@@ -52,6 +52,9 @@ function WO.Words(off, i)
     if c == "after" then
         return string.format("it waits for \"%s\"%s", i.after or tostring(off.key), i.afterWhy and (", which isn't on the route: " .. i.afterWhy) or ", which isn't on the route")
     end
+    if c == "feeds" then   -- (26.53.258: BankFetch.lua BF.Feed)
+        return string.format("it's for \"%s\", which needs something from your bank first: both in one trip then", i.after or tostring(off.key))
+    end
     if c == "over" then   -- (26.53.162: WholeWay.lua WW.NoteOff)
         local after = i.after or tostring(off.key)
         if i.bank or i.passing then return string.format("it waits for the next town you pass with a %s, after \"%s\"", i.bank and "bank" or "trainer", after) end
@@ -177,7 +180,7 @@ function WO.Of(goal, depth)
         i.sea = cont ~= nil and C.NAMES and C.NAMES[cont] or nil
         local step = cont ~= nil and C.StepFor(cont, N:Goals()) or nil
         i.crossing = step and planned(step.key) and ns.handIns.CrossingName(step.text or step.title) or nil
-    elseif r.code == "after" or r.code == "over" then
+    elseif r.code == "after" or r.code == "over" or r.code == "feeds" then
         local text, g = textOf(r.key)
         i.after = text
         if g and (depth or 0) < 3 then i.afterWhy = WO.Of(g, (depth or 0) + 1) end

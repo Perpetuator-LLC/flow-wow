@@ -127,7 +127,7 @@ function AT.Lines(list, opts)
         if opts.more then
             local k = 0
             for _, d in ipairs(e.goal.details or {}) do
-                if k < AT.DETAILS and not d:find("^Quest: ") and not d:find("^Objective: ") and not d:find("^In this area with ") then
+                if k < AT.DETAILS and not d:find("^Quest: ") and not d:find("^Objective: ") then
                     k = k + 1
                     add(d, 0.7, 0.7, 0.7)
                 end
