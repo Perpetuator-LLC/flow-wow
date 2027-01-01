@@ -208,10 +208,12 @@ local bearAoe = {
 -- game says when it can't). Before the pull it's the opener the key casts
 -- (the fight starts when it lands, then the key stays on Wrath); in a fight
 -- it shows on the icon when the mob is on you again: press it on your bar.
--- Not on a caster mob (it has a mana pool: it casts from where it stands
--- anyway). Beasts and fighters report mana as their power with none of it.
-function ns.MeleeMob(manaMax) return not (manaMax and manaMax > 0) end
-local function meleeMob() return ns.MeleeMob(A.Safe(UnitPowerMax and UnitPowerMax("target", 0))) end
+-- Not on a mob with mana: it may cast from where it stands. (26.53.287: by its kind of power. Flow asked for the most mana it can have,
+-- which the game hides for every creature, so all of them counted as fighters. In December's combat logs 24 of 107 roots went on mobs
+-- with mana, and some cast at you from there. Some of those do fight hand to hand, and Flow can't see that: no roots for them either.)
+-- hasMana: true, false, or nil (the game doesn't say: a fighter, as most are).
+function ns.MeleeMob(hasMana) return hasMana ~= true end
+local function meleeMob() return ns.MeleeMob(ns.unitFrames.HasMana("target")) end
 local function targetOnYou()
     return A.Safe(UnitIsUnit("targettarget", "player")) == true
 end

@@ -27,7 +27,8 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.286; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.287; unchecked)
+- [ ] (26.53.287) As a druid out of any form, outdoors and not in a fight, target a caster with a mana bar (a Syndicate Conjuror or Magus), then a beast or a fighter. **See:** the key opens with Entangling Roots on the second only. **(unchecked)**
 - [ ] (26.53.286) With Questie in and its nameplate icon on, go where there are mobs for the step you're on, and target one. **See,** on each: the sign of what to do with your count on the name's line at the right of the bars, the (o) right under it beside the health bar, their left edges in line; the same on the one you target, and nothing moves over as you do. No second sword or bag at the left: the level is close beside the bars. Show Claude a picture (`/si`, or ask it to look). **(unchecked)**
 - [ ] (26.53.286) A mob for your step that has no count, and your target in a group, with your share of threat beside its bars. **See:** the (o) in the same place without a count; the percent behind the (o), not under it. **(unchecked)**
 - [ ] (26.53.286) `/flow hud nameplates`, "Signs": tick "Questie's icon too". **See:** Questie's comes back at the left at once and the level makes way; untick it and it's gone. In Questie's own options nothing has changed. After half an hour `/reload`: under "--- nameplates" the line "Questie's icon" says how often it was out of sight, and "not there at all" should be few. **(unchecked)**

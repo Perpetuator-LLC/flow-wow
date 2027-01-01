@@ -518,6 +518,16 @@ function UF.PowersSaid()
 end
 -- (The one place that asks: 0 mana, 1 rage, 2 focus, 3 energy; nil: hidden.) -> kind, is it a creature
 function UF.PowerKind(unit) return UnitPowerType and safe((UnitPowerType(unit))), UF.Creature(unit) end
+-- (26.53.287) Does it have mana? true, false, or nil: the game doesn't say. For every class's rules, so none asks a creature's most itself:
+-- the game hides that (lint refuses it). The kind tells: in the combat logs of December 2026 every creature told as having mana had some.
+UF.MANA = 0
+function UF.HasMana(unit)
+    local kind, creature = UF.PowerKind(unit)
+    if kind == nil then return nil end
+    if kind ~= UF.MANA then return false end
+    local cur, max = UF.Power(unit)
+    return not UF.Powerless(kind, cur, max, creature)
+end
 -- A drawing without a power bar, or with one again. (The slim look keeps the room of that thin line: only the bar goes.)
 function UF.Without(p, none)
     none = none and true or false

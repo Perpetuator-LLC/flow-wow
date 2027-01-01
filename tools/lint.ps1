@@ -90,6 +90,14 @@ foreach ($s in ($luaFiles | Where-Object { $_.FullName -notlike "*\Modules\HowNe
 }
 if ($near -eq 0) { "how near somebody is, is asked in one place" }
 
+# (26.53.287) The game hides the most power a creature can have: a rule that asked for it took every mob for one without mana. Your own can be read.
+$most = 0
+foreach ($s in ($luaFiles | Where-Object { $_.FullName -notlike "*\Modules\UnitFrames.lua" } | Select-String -CaseSensitive -Pattern "^(?!\s*--)(?:(?!--).)*?(?<![\w`"'])UnitPowerMax\s*[(,](?!\s*[`"']player)")) {
+    "{0}:{1}: asks how much power somebody can have, which the game hides; use ns.unitFrames.HasMana (Modules\UnitFrames.lua): {2}" -f $s.Path.Substring($root.Length + 1), $s.LineNumber, $s.Line.Trim()
+    $most = 1
+}
+if ($most -eq 0) { "whether somebody has mana is asked in one place" }
+
 # (26.53.192) Whether friends have nameplates is asked and switched in one place, Modules\FriendPlates.lua (ns.friendPlates): WoW: Forever has
 # two settings where older clients had one, and six places asked for the one it hasn't got.
 $plates = 0
@@ -508,5 +516,5 @@ if ($stamp -eq 0) {
 }
 if ($stamp -eq 0) { "the files say the version Flow.toc says" }
 
-if ($stamp -ne 0 -or $itemNo -ne 0 -or $noval -ne 0 -or $selnum -ne 0 -or $safeor -ne 0 -or $version -ne 0 -or $ui -ne 0 -or $toplevel -ne 0 -or $andor -ne 0 -or $lua -ne 0 -or $tex -ne 0 -or $taint -ne 0 -or $asks -ne 0 -or $held -ne 0 -or $goes -ne 0 -or $near -ne 0 -or $plates -ne 0 -or $apart -ne 0 -or $catches -ne 0 -or $binds -ne 0 -or $named -ne 0 -or $ownBars -ne 0 -or $dupes -ne 0 -or $closes -ne 0 -or $cmds -ne 0 -or $tables -ne 0 -or $untimed -ne 0) { "LINT FAILED: fix the lines above before committing."; exit 1 }
+if ($stamp -ne 0 -or $itemNo -ne 0 -or $noval -ne 0 -or $selnum -ne 0 -or $safeor -ne 0 -or $version -ne 0 -or $ui -ne 0 -or $toplevel -ne 0 -or $andor -ne 0 -or $lua -ne 0 -or $tex -ne 0 -or $taint -ne 0 -or $asks -ne 0 -or $held -ne 0 -or $goes -ne 0 -or $near -ne 0 -or $most -ne 0 -or $plates -ne 0 -or $apart -ne 0 -or $catches -ne 0 -or $binds -ne 0 -or $named -ne 0 -or $ownBars -ne 0 -or $dupes -ne 0 -or $closes -ne 0 -or $cmds -ne 0 -or $tables -ne 0 -or $untimed -ne 0) { "LINT FAILED: fix the lines above before committing."; exit 1 }
 "lint OK"

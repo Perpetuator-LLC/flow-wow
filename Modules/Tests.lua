@@ -8447,8 +8447,8 @@ ns:Register("test", "target button: War Stomp stops a cast close by; Roots opens
         t:eq(E:Interrupt(fight, "Heal", true), nil, "War Stomp not ready (or not a tauren): nothing")
     end)
     -- Roots: only on a mob without a mana pool, before its own heals and damage.
-    t:ok(ns.MeleeMob(0) and ns.MeleeMob(nil), "no mana pool (a beast, a fighter): melee")
-    t:ok(not ns.MeleeMob(120), "a mana pool: a caster, no roots")
+    t:ok(ns.MeleeMob(false) and ns.MeleeMob(nil), "no mana (a beast, a fighter), or not told: melee")
+    t:ok(not ns.MeleeMob(true), "mana: a caster, no roots")
     local def = ns:Get("rotation", "DRUID")
     local roots, moonfire
     for i, r in ipairs(def.priority) do
@@ -11439,6 +11439,35 @@ ns:Register("test", "target button: a friendly player targeted gets your buffs, 
         end)
     end
     E.ClearFriendCache()
+end)
+
+ns:Register("test", "druid: no roots on a mob with mana, though the game hides how much (26.53.287)", function(t)
+    local UF, A, with = ns.unitFrames, ns.api, ns.tests.With
+    local HID = { "hidden" }                     -- (comparing it is an error, as with the game's own)
+    local safe, kind, cur, max, creature = A.Safe, nil, HID, HID, true
+    with(A, "Safe", function(v) if rawequal(v, HID) then return nil end return safe(v) end, function()
+        with(UF, "PowerKind", function() return kind, creature end, function() with(UF, "Power", function() return cur, max end, function()
+            local rule
+            for _, r in ipairs(ns:Get("rotation", "DRUID").priority) do if r.spell == "Entangling Roots" then rule = rule or r end end
+            local function roots()
+                local says
+                with(A, "Form", function() end, function() with(A, "Debuff", function() end, function()
+                    says = rule.when({ hostile = true, inCombat = false, engine = ns.rotation })
+                end) end)
+                return says
+            end
+            kind = 0
+            t:ok(UF.HasMana("target") == true and not roots(), "mana, how much is hidden: no roots")
+            kind = 1
+            t:ok(UF.HasMana("target") == false and roots(), "rage, as every creature without mana: roots")
+            kind = nil
+            t:ok(UF.HasMana("target") == nil and roots(), "the game doesn't say: as most are, a fighter")
+            kind, cur, max = 0, 0, 0
+            t:ok(UF.HasMana("target") == false, "mana, and it can have none: none")
+            creature, cur, max = false, 0, 2000
+            t:ok(UF.HasMana("target") == true, "a player with none left still has mana")
+        end) end)
+    end)
 end)
 
 ns:Register("test", "druid: Nature's Grasp when a melee mob is hitting you", function(t)

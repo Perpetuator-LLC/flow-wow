@@ -1,5 +1,11 @@
 # Changelog
 
+## 26.53.287
+
+Not checked in game yet:
+
+- **Druid, out of a form: no more Entangling Roots or Nature's Grasp suggested on a mob with mana.** That was always the rule, as many of them cast at you from where they're held, but the game hides how much mana a creature can have, and Flow took every one for a fighter. It goes by the mob's kind of power now, which the game does tell. Roots stay on your keys for when you want them.
+
 ## 26.53.286
 
 Not checked in game yet:
