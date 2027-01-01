@@ -437,6 +437,7 @@ local function dress(f, d)
     if f.bar then
         if big then f.share:SetPoint("RIGHT", f.bar, "RIGHT", -S.INSET, 0) else f.share:SetPoint("LEFT", f.bar, "RIGHT", 3, 0) end
     end
+    f.shareAt = 3
     f.wroteForm = nil                             -- (its colour has to be said again)
     f.told = nil
 end
@@ -444,7 +445,11 @@ end
 local function placeRight(f)
     local q = f.square
     local signs = not f.low and q.far > 0 and S.PAST + f.lay.edge + q.far or 0
-    f.past = math.max(signs, f.shares and not f.words and 3 + S.Column("share") or 0)
+    -- (Your share of the threat stands at the end of its line, behind the (o) that's there.)
+    local now = not f.low and q.plan.beyond and q.plan.now
+    local at = 3 + (now and S.PAST + f.lay.edge - f.inset + now.x + now.size / 2 - 1 or 0)
+    if not (f.words or f.layout) and f.shareAt ~= at then f.shareAt = at; f.share:SetPoint("LEFT", f.bar, "RIGHT", at, 0) end
+    f.past = math.max(signs, f.shares and not f.words and at + S.Column("share") or 0)
     if f.beyond then f.past = f.beyond(f, f.past) end             -- (a buff of yours that runs out: PlateBuffs.lua)
     if f.far then
         f.far:ClearAllPoints()
@@ -692,12 +697,11 @@ function S.Place(f)
     if f.coming then f.coming:SetWidth(f.wide); f.shield:SetWidth(f.wide) end
     if f.notchAt then BP.Notch(f.notch, f.health, f.notchAt, f.wide, L.health, k) end
     local q = f.square
-    -- (The signs at the right are in line with the name, over the share of threat; with words in the bars, where that's in its own, in line
-    -- with the health bar.)
-    local _, again = extra(f, "signs", Q.Set, q, L.side, S.Has(f, "level"), f.low, big and L.foot - L.health / 2 or nil)
+    -- (The signs at the right are in line with the name; where that's in the bar, in line with the health bar.)
+    local _, again = extra(f, "signs", Q.Set, q, L.side, S.Has(f, "level"), f.low, f.all and L.foot - L.health / 2 or nil)
     -- (Where its level stands without a picture: on the name's line, which a cast moves up.)
     local half = S.Px(size.line or S.NAME, k) / 2
-    local _, moved = extra(f, "signs", Q.Beside, q, L.foot, L.foot - L.nameY + half, not f.all and L.foot + L.edge + S.Px(S.GAP, k) + half, f.font)
+    local _, moved = extra(f, "signs", Q.Beside, q, L.foot, L.foot - L.nameY + half, f.font)
     again = again or moved
     if f.picture then extra(f, "picture", Q.PictureSize, f.picture, L.side, k) end
     if again or f.placedAt ~= L.foot then
@@ -806,6 +810,7 @@ end
 function S.Marks(f, todo, now)
     f.todo, f.now = todo, now
     putSigns(f)
+    if f.marked then f.marked(f) end                  -- (PlateOwn.lua: is somebody else's sign for the same there?)
 end
 -- Your target's picture. f.unit: whose it is (nil: nobody's).
 -- (A unit frame has its own choice: f.pic.)

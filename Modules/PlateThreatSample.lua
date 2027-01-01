@@ -36,8 +36,8 @@ X.ROWS = {
       own = { picture = function() return X.Pictured() end }, says = "Safe to hit.", also = "Your target, an elite, for your step (o). Green points: a finisher is ready. Thin line: a finishing blow works from there." },
     { mode = "pull", mine = 84, vals = { 100 }, level = 42, class = "elite", hp = { 4100, 6100 }, says = "You're getting close." },
     { mode = "onyou", mine = 100, vals = { 60 }, hp = { 95, 1880 }, class = "rare", says = "It's on you.", also = "A rare one." },
-    { who = "friend", name = "Your side", role = "PRIEST", feels = 5, vals = {}, hp = { 1180, 2010 }, heal = 420, mark = 6, now = "next", left = 66 },
-    { name = "A neutral one", feels = 4, vals = {}, hp = { 1610, 2010 }, by = 4, nth = 1 },
+    { who = "friend", name = "Your side", role = "PRIEST", feels = 5, vals = {}, hp = { 1180, 2010 }, heal = 420, mark = 6, left = 66 },
+    { name = "A neutral one", feels = 4, now = "next", vals = {}, hp = { 1610, 2010 }, by = 4, nth = 1 },
     { who = "foe", name = "Other, flagged", role = "ROGUE", feels = 2, other = true, pvp = true, vals = {}, hp = { 1490, 1900 }, by = 8, nth = 1 },
     { who = "friend", name = "Other, not", role = "MAGE", feels = 2, other = true, vals = {}, hp = { 1500, 1500 }, by = 8, nth = 2 },
     { who = "friend", name = "Target, your side", role = "DRUID", feels = 5, target = true, unit = "player", level = 42, vals = {}, hp = { 1180, 2010 }, give = { spell = "Mark of the Wild", icon = "Interface\\Icons\\Spell_Nature_Regeneration", left = 58, lasts = 1800 }, by = 8, nth = 0, down = 1, own = { picture = function() return X.Pictured() end } },
@@ -71,15 +71,7 @@ end
 local AP = ns.plateApart
 X.CARDS = { { key = "bars", title = "Bars", col = 1 }, { key = "picture", title = "Picture and signs", col = 1 }, { key = "words", title = "Name and numbers", col = 2 },
     { key = "threat", title = "Threat and combo points", col = 2 } }
--- Questie's own icon on nameplates, while it's on: the same switch as in Flow Setup (Setup.lua), and only ever your click. -> that row, or nil
-function X.Questie()
-    local d = ns:Get("setupItem", "questieNameplates")
-    return d and O.On() and d.available() and d.isOn() and d or nil
-end
-function X.SetQuestie(on)
-    ns:Get("setupItem", "questieNameplates").set(on)
-    O.All()                                                 -- (the level and the dragon back where they were)
-end
+local PQ = ns.plateQuestie
 X.THIN = {}
 for i, d in ipairs(S.SIZES) do X.THIN[i] = { key = d.key, label = d.threat .. ", " .. d.combo } end
 -- whole: also what does nothing as it is now (the room is measured with it).
@@ -88,9 +80,10 @@ function X.Rows(whole)
     for i, d in ipairs(O.WHOSE) do whose[i] = { d.key, d.label, O.WhoseTip(d.key) } end
     -- (What the threat and the points do on anybody's nameplate, the game's own too: their ticks, as they were added.)
     for i, t in ipairs(X.TICKS) do threat[i] = { key = t.key, label = t.label, tip = t.tip, get = t.get, set = t.set, grey = t.grey and t.grey() } end
-    local mode, own = S.Mode(), X.Questie()
+    local mode = S.Mode()
     local signs = { { key = "crest", label = "Faction crest", tip = S.CREST_TIP, get = S.Crest, set = S.SetCrest, grey = not O.Everyone() } }
-    if own then signs[2] = { key = "questie", label = "Questie's own icon is on too", tip = own.why, get = own.isOn, set = X.SetQuestie } end
+    -- (Only with a Questie that has its own on.)
+    if PQ.Doubled() then signs[2] = { key = "questie", label = PQ.LABEL, tip = PQ.TIP, get = PQ.Too, set = PQ.SetToo } end
     local rows = {
         { ticks = {
             { key = "use", label = "Use these nameplates", tip = O.TIP, get = O.Chosen, set = O.Set },

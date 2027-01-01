@@ -99,9 +99,9 @@ ns:Register("setupItem", "questieDropIcons", {
     suggested = false, isNew = true,
     default = function() return true end,
 })
--- Questie hangs its own quest icon on a nameplate, at the left, over Flow's level. Flow's own nameplates say the same with the
--- count (PlateSquare.lua), so while they do, Flow suggests turning Questie's off. Same switch as "Enable Nameplate Quest
--- Objectives" in its options, and only ever your click.
+-- Questie hangs its own quest icon on a nameplate, at the left. Until 26.53.286 Flow suggested here turning that off. Now it isn't shown where Flow's own
+-- nameplates say the same (PlateQuestie.lua), so there's nothing to suggest: the row is there only while it's off in Questie, to turn it on again. Same switch as
+-- "Enable Nameplate Quest Objectives" in its options, and only ever your click.
 S.questie = {}
 ns.questieIcon = S.questie
 function S.questie.Profile() return Questie and Questie.db and Questie.db.profile or nil end
@@ -112,18 +112,17 @@ end
 function S.questie.Doubled() return ns.plateOwn ~= nil and ns.plateOwn.On() and ns.db.quests.enabled == true end
 ns:Register("setupItem", "questieNameplates", {
     order = 47, label = "Questie: its quest icon on nameplates",
-    why = "Off: nothing of Questie's lies over the level on Flow's nameplates. Flow's say the same at the right: kill, loot, talk or use, with your count.",
-    -- (Off already: it stays here to be turned on again, whatever draws the nameplates.)
+    why = "It's off in Questie. On, you see it on the game's own nameplates; Flow's have a sign of their own for the same.",
     available = function()
         local p = S.questie.Profile()
-        return p ~= nil and p.nameplateEnabled ~= nil and (p.nameplateEnabled == false or S.questie.Doubled())
+        return p ~= nil and p.nameplateEnabled == false
     end,
     isOn = function() return S.questie.Profile().nameplateEnabled ~= false end,
     set = function(on)
         S.questie.Profile().nameplateEnabled = on and true or false
         if not on then pcall(S.questie.Clear) end      -- (on again: each comes with the next nameplate, as with Questie's own tick)
     end,
-    suggested = false, isNew = true,
+    suggested = false,
     default = function() return true end,
 })
 cvarRow("autoPush", 50, "Auto-place new spells on bars",

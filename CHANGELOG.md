@@ -1,5 +1,14 @@
 # Changelog
 
+## 26.53.286
+
+Not checked in game yet:
+
+- **The (o) for your step stands at the right of a nameplate, right under what to do and your count.** It was up at the left, by the picture or the level. It's in the same place with a count or without, and doesn't move when you target the mob. Your share of threat makes room for it. On your target's frame it stays at the picture's corner.
+- **No second quest icon:** the extra sword or bag at the left of a nameplate is Questie's. Where Flow's nameplate has its own sign for the quest, Questie's isn't shown any more, by itself. Questie's settings stay as they are, and its icon is still there where Flow has none.
+- **Want both?** Flow HUD (`/flow hud nameplates`), "Signs": tick "Questie's icon too". It's only there while Questie has its own on. It takes the place of "Questie's own icon is on too", which switched it off in Questie.
+- Flow Setup no longer suggests turning Questie's off. If you turned it off there, a row lets you turn it on again.
+
 ## 26.53.285
 
 Not checked in game yet:

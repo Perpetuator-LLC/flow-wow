@@ -192,7 +192,7 @@ local BREAKS = {
     front = { function() return ns.plateFront, "Put" end }, line = { function() return ns.barParts, "Behind" end },
     signs = { function() return ns.plateSquare, "Put" end, back = "LevelFrame" }, picture = { function() return ns.plateSquare, "Picture" end },
     cast = { function() return S, "CastNow" end, back = "CastBarsContainer" }, heals = { function() return S, "Coming" end }, names = { function() return ns.nameTone, "For" end }, record = { function() return ns.plateMissing, "Count" end, call = true },
-    buffs = { function() return ns.plateBuffs, "Take" end },
+    buffs = { function() return ns.plateBuffs, "Take" end }, questie = { function() return ns.plateQuestie, "Look" end, call = true },
 }
 ns:Register("test", "plates apart: an error in an extra switches off that extra, never Flow's nameplates", function(t)
     for what in pairs(O.EXTRAS) do t:ok(BREAKS[what] ~= nil, what .. ": has its break here") end
@@ -360,7 +360,7 @@ ns:Register("test", "nameplates: the level and the dragon stand clear of Questie
         end
         t:near(now.wide, was.wide + 25, 0.01, "and the enemy's buffs beyond those")
     end
-    for _, what in ipairs({ "mark", "now" }) do
+    for _, what in ipairs({ "mark" }) do
         local was, now = {}, {}
         Q.Plan({ picture = 30, [what] = true }, 30, true, false, was); Q.Plan({ picture = 30, [what] = true, clear = 25 }, 30, true, false, now)
         t:near(was[what].x - now[what].x, 25, 0.01, "the badge goes with its picture: " .. what)
@@ -368,7 +368,7 @@ ns:Register("test", "nameplates: the level and the dragon stand clear of Questie
     end
 end)
 
-ns:Register("test", "click: nameplates, the crest's tick, and Questie's own switch only while its icon is on", function(t)
+ns:Register("test", "click: nameplates, the crest's tick, and \"Questie's icon too\" only while Questie has its own on", function(t)
     local X, back = ns.plateThreat.sample, ns.tests.HudWas()
     local profile = { nameplateEnabled = true, nameplateX = -17, nameplateScale = 1 }
     kept(function(db)
@@ -382,10 +382,16 @@ ns:Register("test", "click: nameplates, the crest's tick, and Questie's own swit
                 if c then t:runs("a click", c:GetScript("OnClick"), c) end
                 t:ok(db.crest == false and f.plates[10].square.key == nil and f.plates[8].square.key == nil, "off, and gone from the friend's sample")
                 c = f.lines:Find("questie")
-                t:ok(c and c:GetChecked(), "Questie's: there while it's on")
+                t:ok(c and not c:GetChecked(), "Questie's: there, and off at first")
                 if c then t:runs("a click on it", c:GetScript("OnClick"), c) end
-                t:ok(profile.nameplateEnabled == false and profile.cleared and profile.again, "Questie's own switch, by your click, and the nameplates drawn again")
-                t:ok(not f.lines:Find("questie"), "then the line is gone")
+                t:ok(db.questie == true and ns.plateQuestie.Too(), "both, as you chose")
+                t:ok(profile.nameplateEnabled == true and not profile.cleared, "nothing of Questie's is written")
+                c = f.lines:Find("questie")
+                if c then t:runs("and off again", c:GetScript("OnClick"), c) end
+                t:eq(db.questie, nil, "off")
+                profile.nameplateEnabled = false
+                X.Fill()
+                t:ok(not f.lines:Find("questie"), "off in Questie: no tick")
             end)
         end)
     end)

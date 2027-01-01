@@ -1421,15 +1421,14 @@ ns:Register("test", "setup: Questie's icon on nameplates has a row, its own swit
         profile = {}
         t:ok(not row.available(), "a Questie without the switch: none")
         profile.nameplateEnabled = true
-        t:ok(row.available() and row.isOn() and row.suggested == false and row.default(), "on, and Flow's say the same: Flow suggests it off")
-        t:ok(profile.nameplateEnabled == true and cleared == 0, "and changes nothing by itself")
+        t:ok(not row.available() and row.isOn() and not row.isNew, "on: no row, Flow's nameplates see to it by themselves (26.53.286)")
+        t:ok(profile.nameplateEnabled == true and cleared == 0, "and nothing of Questie's is changed")
         row.set(false)
         t:ok(profile.nameplateEnabled == false and cleared == 1 and not row.isOn(), "off: Questie's switch, and the ones on the screen go")
         doubled = false
         t:ok(row.available(), "off, with Flow's own nameplates off too: still there, to turn it on again")
         row.set(true)
         t:ok(profile.nameplateEnabled == true and cleared == 1 and row.isOn(), "on again")
-        t:ok(not row.available(), "Flow doesn't draw any: nothing to suggest")
         Qu.Clear = function() error("another Questie") end
         row.set(false)
         t:ok(profile.nameplateEnabled == false, "one that can't be told to clear them: the switch is off all the same")

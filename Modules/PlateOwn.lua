@@ -233,6 +233,7 @@ O.EXTRAS = {
     names = { name = "The colour of the names", off = function(rec) S.Tint(rec.f, nil) end },
     record = { name = "The note of who has no nameplate" },
     buffs = { name = "Your buffs on others' nameplates", off = function(rec) ns.plateBuffs.Away(rec) end, part = function(rec) return O.Buffs(rec) end },
+    questie = { name = "Hiding Questie's icon where Flow has its own", off = function(rec) ns.plateQuestie.Away(rec) end },
 }
 local partOf = {}        -- [the game's part] = the extra that's in its place
 local function without(d)
@@ -409,8 +410,8 @@ local function wide()
 end
 O.Wide = wide
 
--- (26.53.243) QUESTIE'S ICON. It hangs its own at the left of a nameplate, over Flow's level and dragon. While it does (its switch is its own:
--- Flow HUD, Nameplates, has it too), those stand beyond it, on the nameplates that have one. Asked of Questie itself, never written.
+-- (26.53.243) QUESTIE'S ICON. It hangs its own at the left of a nameplate, over Flow's level and dragon. Where Flow has a sign for the same it isn't seen (26.53.286,
+-- PlateQuestie.lua). Where it is, since you want both or Flow has none, those stand beyond it. Asked of Questie itself, never written.
 -- Pure. x: where its icon's left edge is, from the nameplate's; size: how wide; inset: how far in Flow's bars begin. -> how far past the bars it
 -- reaches, or 0: it isn't in the way
 function O.PastBars(x, size, inset)
@@ -429,7 +430,7 @@ function O.Questies(unit)
     return p.nameplateX, 16 * (tonumber(p.nameplateScale) or 1)
 end
 local function questies(rec)
-    if rec.kind ~= "mob" and rec.kind ~= "calm" then return nil end
+    if rec.kind ~= "mob" and rec.kind ~= "calm" or ns.plateQuestie.Wants(rec) then return nil end
     local x, size = O.Questies(rec.unit)
     local clear = x and O.PastBars(x, size, select(2, wide())) or 0
     return clear > 0 and clear or nil
@@ -541,6 +542,12 @@ local function signs(rec)
     if left then st.marksLeft = st.marksLeft + 1 end
 end
 local function square(rec) O.Extra("signs", signs, rec) end
+O.Square = square
+-- Flow has put its signs for your quests there, or taken them away.
+local function marked(rec)
+    local ok, moved = O.Extra("questie", ns.plateQuestie.Look, rec)
+    if ok and moved then square(rec) end
+end
 -- Somebody took the flag, or lost it: whether the game shows its sign for that is known once it has heard the same.
 local function crests() each(function(rec) if rec.kind == "foe" or rec.kind == "friend" then square(rec) end end) end
 local function sorted(rec)
@@ -631,6 +638,7 @@ local PUT_AWAY = {
     function(rec) S.Combo(rec.f, nil) end,
     function(rec) off("heals", rec) end,
     function(rec) off("buffs", rec) end,
+    function(rec) off("questie", rec) end,
     function(rec) rec.f.unit = nil; S.Marks(rec.f, nil, nil) end,
     function(rec) if rec.f.picture then S.Picture(rec.f) end end,
     function(rec) rec.f:Hide() end,
@@ -720,6 +728,7 @@ local function record(plate)
     rec.f.hung = function() if mine[plate] == rec then hang(rec) end end
     rec.f.front = function() if mine[plate] == rec then O.Extra("front", ns.plateFront.Put, rec) end end
     rec.f.spread = function() if mine[plate] == rec then O.Extra("room", ns.plateApart.Fit, rec) end end
+    rec.f.marked = function() if mine[plate] == rec then marked(rec) end end
     rec.f.tell = function() if mine[plate] == rec then O.Tell(rec, GetTime()) end end
     rec.ev:SetScript("OnEvent", function(_, event) run(rec, heard, event) end)
     rec.f:Hide()
@@ -911,6 +920,7 @@ function O.Lines()
         O.stuck and ("; not any more, so the signs stand under the plate: " .. O.stuck) or "")
     for _, l in ipairs(ns.plateMissing.Lines()) do out[#out + 1] = l end
     for _, l in ipairs(ns.plateBuffs.Lines()) do out[#out + 1] = l end
+    out[#out + 1] = ns.plateQuestie.Line()
     for _, l in ipairs(ns.plateApart.Lines()) do out[#out + 1] = l end
     for _, l in ipairs(ns.castLine.Lines()) do out[#out + 1] = l end
     for _, l in ipairs(ns.nameTone.Lines()) do out[#out + 1] = l end
