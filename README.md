@@ -24,6 +24,7 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **The quest that teaches your profession is accepted too** (26.53.191, not checked in game yet): with "Accept Flow's route" ticked, every quest the route sends you to take is taken, and professions mode follows it to its hand-in.
 - **Food that gives XP is kept while you level** (26.53.190, not checked in game yet): Flow reads it in the food's own tooltip and never sells it. A stack stays with you, the rest goes to the bank, and it's offered before a fight when Well Fed has run out.
 - **Buy what the steps ahead ask for, before you leave town** (26.53.189, not checked in game yet): in a town with an auction house, before a flight to a quest that wants eggs and cheese, the route says "Buy 3 things for Clamlette Surprise (about 95s)" first.
   One switch in the Flow Router's menu: "Buy what my route needs".

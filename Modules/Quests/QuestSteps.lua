@@ -32,7 +32,7 @@ function QP.Which(i, had) return had == "bank" and "bank" or i end
 function QP.Find(key, lists)
     for _, l in ipairs(lists) do
         for n, g in ipairs(l[2] or {}) do
-            local is = g.key == key
+            local is = g.key == key or g.takesQuest ~= nil and key == QP.Key(g.takesQuest, "pickup")   -- (TakeStep.lua)
             for _, part in ipairs(g.parts or {}) do is = is or part.key == key end
             if is then return { goal = g, state = l[1], n = n } end
         end

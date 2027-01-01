@@ -136,7 +136,7 @@ function F.Keeps(goal, quests, keys, also)
     if type(goal) ~= "table" or type(goal.key) ~= "string" then return false end
     if keys and (keys[goal.key] or (goal.inGroup and keys[goal.inGroup])) then return true end   -- (inGroup: RareDrops.lua)
     if also and also(goal) then return true end
-    local id = F.QuestOf(goal.key)
+    local id = ns.takeStep.About(goal)
     if id ~= nil and quests ~= nil and quests[id] == true then return true end
     -- The crossing a line needs to go on (Crossings.lua): its zeppelin or boat.
     for q in pairs(type(goal.forQuests) == "table" and quests and goal.forQuests or {}) do
@@ -889,6 +889,7 @@ function F.AddNext(out, mine, quests)
     local inLog = Q.LogIds and Q:LogIds() or {}
     local has = {}
     for _, g in ipairs(out) do has[g.key] = true end
+    for _, g in ipairs(out) do if g.takesQuest then has["pickup:" .. g.takesQuest] = true end end   -- (TakeStep.lua)
     for _, line in ipairs(mine) do
         local ids = not line.dungeon and F.IdsOf(line) or nil
         for _, id in ipairs(ids or {}) do

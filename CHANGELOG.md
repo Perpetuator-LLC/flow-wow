@@ -1,5 +1,15 @@
 # Changelog
 
+## 26.53.191
+
+Not checked in game yet:
+
+- **A quest your route sends you to is accepted for you, whatever the step is called.** In professions mode the route led to Dirge Quikcleave for Clamlette Surprise, with "Accept Flow's route" ticked, and Flow left the quest to you as "not on your route": it only knew the steps that are called after a quest, and this one is called after the training. Now every step that has you take a quest says which: the quests that teach Cooking, First Aid and Fishing beyond 225, and recipes that are a quest's reward.
+- What was yours stays yours: a quest that starts an escort or a fight at once, a full quest log, a visit you do with Ctrl held, and hand-ins that take your gold.
+- **In professions mode that quest stays on your route once you have it**: what it asks for, buying it, and the hand-in, whatever zone they're in. Before, the mode took all quest steps off, this quest's too, and said nothing more about it. An objective a little above your level isn't held back there; one among elites still is, and says so.
+- Such a quest now also counts when Flow works out the room in your quest log, and its page in Flow Quest Text names the step that takes it.
+- Nat Pagle's quest could be two steps, Fishing's training and a new quest of its zone. It's one.
+
 ## 26.53.190
 
 Not checked in game yet:

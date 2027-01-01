@@ -166,7 +166,7 @@ function O.Apply(goals)
     local byKey, pickups, steps = {}, {}, {}
     for _, g in ipairs(goals or {}) do
         byKey[g.key] = g
-        local id = type(g.key) == "string" and tonumber(g.key:match("^pickup:(%d+)$"))
+        local id = ns.takeStep.Of(g)
         if id and not g.blockedBy and g.points and #g.points > 0 then
             pickups[#pickups + 1] = { key = g.key, giver = worldPoints(g), spots = function() return O.SpotsOf(id) end }
         elseif O.IsStep(g) then

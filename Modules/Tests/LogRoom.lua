@@ -216,7 +216,7 @@ ns:Register("test", "log room: said on the hand-in's card, in the Flow Router's 
         t:ok(LR.Notes(a)[1]:find("^After a hand%-in") ~= nil, "the accept says it comes after")
         t:eq(LL.RouterLine(#p), LL.Line(40, 40, #p, LR.on.n), "the Flow Router's line")
         t:eq(LL.Line(36, 40, 10, 6), "36 of 40 quests: handing in 6 first to make room", "in these words")
-        t:eq(LR.Waits(a.key), LR.LAST_SLOTS, "at the quest giver it's left to you")
+        t:eq(LR.Waits(ns.takeStep.Of(a)), LR.LAST_SLOTS, "at the quest giver it's left to you")
         t:eq(LR.Waits(nil), nil, "a quest with no number isn't looked for")
         local lines = table.concat(LR.Lines(), "\n")
         t:ok(lines:find("40 of 40 now", 1, true) ~= nil and lines:find("after a hand-in: " .. a.key, 1, true) ~= nil, "the diagnostics")

@@ -989,7 +989,7 @@ function SP.TierGoal(prof, level, optional)
             local pts, giver, q = questGiver(id)
             local fits = q and (not ns.dungeons or not ns.dungeons.Eligible or ns.dungeons.Eligible(q))
             if fits and giver then
-                return goal({ kind = "accept", points = pts, npcs = { giver }, teaches = { quest = id, prof = prof },   -- (teaches: what it asks for, ShopAhead.lua)
+                return goal({ kind = "accept", points = pts, npcs = { giver }, takesQuest = id, takesName = q.name, teaches = prof,   -- (TakeStep.lua; teaches: what it asks for, ShopAhead.lua)
                               text = SP.QuestWords(q.name, giver, title),
                               details = { why, string.format("No trainer teaches it: %s's quest does.", giver) },
                               blockedBy = #pts == 0 and ("Flow doesn't know where " .. giver .. " stands") or nil }), tier
@@ -1135,7 +1135,7 @@ local function questRecipeStop(s)
     local who = giver or "its giver"
     local need = q and q.requiredLevel
     local low = need and UnitLevel and (UnitLevel("player") or 0) < need
-    return { key = "recipequest:" .. id, kind = "accept", points = pts, npcs = giver and { giver } or nil,
+    return { key = "recipequest:" .. id, kind = "accept", takesQuest = id, takesName = q and q.name, points = pts, npcs = giver and { giver } or nil,
              text = SP.QuestWords(q and q.name, giver, s.recipe .. " plans"),
              details = { string.format("The levelling guides make %s here. No vendor or trainer has it: %s's quest gives it.", s.recipe, who) },
              blockedBy = (low and string.format("needs level %d", need))

@@ -1076,12 +1076,13 @@ function N.Sliced(fn, ms, now)
 end
 
 -- The steps among these that are your own pick: what you put first, a quest you added by name (FlowPlan.lua), and the quest that's your whole route
--- (RouteMode.lua keys). { [key] = any }, or nil. cut: the mode has made its choice among them, so for one that's the
+-- (RouteMode.lua keys), or that teaches what professions mode levels. { [key] = any }, or nil. cut: the mode has made its choice among them, so for one that's the
 -- whole route everything left is yours (its steps folded into one, what they buy, the bank visit for them).
 function N.PickedIn(steps, cut)
     local RM = ns.routeMode
     local keys, more = ns.picks.Keys(steps), RM.Ask("keys", steps)
     keys = ns.flowPlan.Both(keys, ns.flowPlan.Asked(steps))
+    keys = ns.flowPlan.Both(keys, ns.profFocus.Asked(steps))   -- (26.53.191: the quests that teach what professions mode levels)
     if cut and more and RM.On().whole then for _, g in ipairs(steps) do more[g.key] = 1 end end
     for key in pairs(more or {}) do keys = keys or {}; keys[key] = keys[key] or 1 end
     return keys
@@ -1161,6 +1162,7 @@ function N:Collect(gathered, rest)
         return N:Includes(kind)
     end, UnitLevel("player"), pickedKeys)
     left("kinds", list)
+    list = ns.takeStep.Once(list)
     local whole = list
     -- "Only the dungeon run" (Dungeons.lua): just the prepared run's steps. Here
     -- with the ticks, before the blocked steps are set apart, so a blocked
@@ -5973,7 +5975,7 @@ function N:FillDetails(tt, goal, footer, head)
     local notes, notesHidden = N.StepNotes(goal, more)
     for _, l in ipairs(notes) do tt:AddLine(l, 0.85, 0.85, 0.85, true) end
     if notesHidden then hidden = true end
-    local id = tonumber(goal.key:match("^(%d+):")) or tonumber(goal.key:match("^pickup:(%d+)$"))
+    local id = ns.takeStep.About(goal)
     if id then
         -- (26.53.140) Its quest from start to hand-in, each step with its place, not the objectives' names alone (QuestTip.lua).
         local steps = ns.questTip.Lines(id, { hint = false })

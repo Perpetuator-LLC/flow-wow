@@ -259,11 +259,54 @@ local function markHigh(g, me, level)
     g.markedText = g.text
 end
 
+-- (26.53.191) The quests that teach a profession: the next rank (Clamlette Surprise, Triage, Nat Pagle) and recipes that are a
+-- quest's reward. The step that takes one is a profession's; once it's in your log, its own steps (what it asks for, handing it
+-- in) are quest steps, and the mode takes those off: you'd have taken it for nothing. So these stay, whatever zone they're in.
+-- -> { [quest] = true }
+function PF.QuestsOf(prof)
+    local out, SP = {}, ns.skillPlan
+    for cap = 75, 225, 75 do
+        local ok, tier = pcall(SP.Tier, prof, cap, cap, 60)
+        for _, id in ipairs(ok and tier and tier.quests or {}) do out[id] = true end
+    end
+    local guide = ns:Get("profGuide", prof)
+    for _, s in ipairs(guide and guide.steps or {}) do
+        if type(s) == "table" and type(s.quest) == "table" and s.quest.id then out[s.quest.id] = true end
+    end
+    return out
+end
+local teach = {}   -- (they never change: read once a profession)
+-- Those of every profession the mode levels now -> { [quest] = true }
+function PF.Taught()
+    local out = {}
+    for _, p in ipairs(PF.List()) do
+        teach[p.name] = teach[p.name] or PF.QuestsOf(p.name)
+        for id in pairs(teach[p.name]) do out[id] = true end
+    end
+    return out
+end
+function PF.Teaches(id) return PF.Taught()[id] == true end
+-- The steps of those quests among these, with what they wait for: { [key] = any }, or nil. (N.PickedIn: no cut takes them.)
+function PF.Asked(steps)
+    if not PF.On() then return nil end
+    local keys, taught = nil, PF.Taught()
+    for _, g in ipairs(steps) do
+        local id = ns.takeStep.About(g) or type(g.key) == "string" and tonumber(g.key:match("^qbuy:(%d+):")) or nil
+        if id and taught[id] then keys = keys or {}; keys[g.key] = 1 end
+    end
+    return keys and ns.picks.WithDeps(keys, steps) or nil
+end
+
 -- N:Collect's cut while it's on.
 function PF.Filter(list)
     local out = {}
     PF.all = list   -- (every step before the cut, for Flow Quest Log: Focus.lua F.SetAside)
-    for _, g in ipairs(list) do if PF.Keep(g, PF.Picked) then out[#out + 1] = g end end
+    local asked = PF.Asked(list)
+    for _, g in ipairs(list) do
+        -- (Held only because it's hard for you: the mode says so of a place, and goes there. An elite still waits.)
+        if asked and asked[g.key] then out[#out + 1] = g.heldWhy == "level" and ns.onlyQuest.Released(g) or g
+        elseif PF.Keep(g, PF.Picked) then out[#out + 1] = g end
+    end
     local me = ns.nav:PlayerPos()
     if me and me.wx and ns.mapZoneLevels then
         local level = UnitLevel("player")

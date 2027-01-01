@@ -323,18 +323,18 @@ function SA.Asks(id)
 end
 -- The quest that teaches a profession's next tier (goal.teaches: SkillPlan.lua SP.TierGoal).
 ns:Register("stepNeeds", "training", { order = 10, of = function(g)
-    local t = g.teaches
-    local a = t and SA.Asks(t.quest)
+    local id = g.teaches and g.takesQuest
+    local a = id and SA.Asks(id)
     if not a then return nil end
     local items = {}
     for _, i in ipairs(a.items) do if i.want then items[#items + 1] = { id = i.id, name = i.name, want = i.want } end end
-    return { id = tostring(t.quest), quest = t.quest, title = a.name, who = g.npcs and g.npcs[1], place = placeOf(g), must = true,
-        off = not ns.profChoice.IsFast(t.prof), items = items }
+    return { id = tostring(id), quest = id, title = a.name, who = g.npcs and g.npcs[1], place = placeOf(g), must = true,
+        off = not ns.profChoice.IsFast(g.teaches), items = items }
 end })
 
 -- A quest to pick up. Only one whose own words say how many of everything.
 ns:Register("stepNeeds", "quests to pick up", { order = 20, of = function(g)
-    local id = type(g.key) == "string" and not g.helping and tonumber(g.key:match("^pickup:(%d+)$"))
+    local id = not g.teaches and not g.helping and ns.takeStep.Of(g)
     local a = id and SA.Asks(id)
     if not a then return nil end
     local items = {}

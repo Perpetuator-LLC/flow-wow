@@ -24,7 +24,7 @@ end
 local HOUSE, FAR_HOUSE, COOK_AT = at(100, 0, { npc = "Test Auctioneer" }), at(12100, 0, { npc = "Test Auctioneer Two" }), at(12300, 0)
 local function cook()
     return { key = "train:Cooking", kind = "accept", provider = "errands", title = "Artisan Cooking", text = "Somebody: accept \"A Test of Taste\"", npcs = { "Somebody" },
-        points = { COOK_AT }, teaches = { quest = COOK, prof = "Cooking" } }
+        points = { COOK_AT }, takesQuest = COOK, teaches = "Cooking" }
 end
 local ASKS = { name = "A Test of Taste", items = { { id = EGG, name = NAMES[EGG], want = 12 }, { id = CLAM, name = NAMES[CLAM], want = 10 }, { id = CHEESE, name = NAMES[CHEESE], want = 20 } } }
 local function fly() return { key = "fly:Test A>Test B", kind = "flight", before = "train:Cooking", flightFor = "train:Cooking", points = { at(200, 0, { lands = at(12200, 0), flown = 600 }) } } end

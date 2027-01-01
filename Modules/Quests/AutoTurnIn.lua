@@ -49,28 +49,11 @@ function AT.Allows(all, route, onRoute, fromItem)
     if all then return true end
     return (route and (onRoute == true or fromItem == true)) and true or false
 end
--- Pure: is quest `id` a pickup step of `plan` ({ { goal = { key, title } } })? Lists that give no id
--- (an NPC's plain list) are matched by the quest's title.
-function AT.PickupOnRoute(plan, id, title)
-    local want = type(id) == "number" and ("pickup:" .. id) or nil
-    if not want and type(title) ~= "string" then return false end
-    for _, s in ipairs(plan or {}) do
-        local g = s.goal
-        if g and want and g.key == want then return true end
-        if g and not want and g.title == title and type(g.key) == "string" and g.key:find("^pickup:") then return true end
-    end
-    return false
-end
+-- Pure: does a step of `plan` ({ { goal = { key, title } } }) have you take quest `id`, whatever kind of step it is
+-- (TakeStep.lua)? Lists that give no id (an NPC's plain list) are matched by the quest's title.
+function AT.PickupOnRoute(plan, id, title) return ns.takeStep.Find(plan, id, title) ~= nil end
 -- (26.53.69) The same of your route as it is: the plan (the nearest steps), and every step there is.
-function AT.Routed(id, title)
-    local N = ns.nav
-    if not N then return false end
-    if AT.PickupOnRoute(N.plan, id, title) then return true end
-    for _, g in ipairs(N:Goals() or {}) do
-        if type(g.key) == "string" and g.key:find("^pickup:") and (id and g.key == "pickup:" .. id or not id and title ~= nil and g.title == title) then return true end
-    end
-    return false
-end
+function AT.Routed(id, title) return ns.takeStep.On(id, title) ~= nil end
 -- May Flow take quest `id` (or, with no id, the one called `title`)? why: the words when it may not.
 function AT.MayTakeHere(id, title, fromItem)
     local N = ns.nav
@@ -282,7 +265,7 @@ function AT.Facts(id, title, fromItem, waited, at)
     local kind, by = ns.startsNow.Now(id, title, at.page)
     local o = { id = id, starts = kind and ns.startsNow.Why(kind, by) or nil, startsKind = kind, list = at.list, held = not at.anyway and AT.Paused(),
         route = AT.RouteOn(), all = AT.AllOn(), free = freeSlots(), onRoute = AT.Routed(id, title), fromItem = fromItem and true or false,
-        behind = AT.RouteBehind(AT.changedAt, AT.RouteReadAt()), waited = waited or 0, rival = rival, forNow = ns.forNow.WaitWords(id), room = id and ns.logRoom.Waits("pickup:" .. id) or nil }
+        behind = AT.RouteBehind(AT.changedAt, AT.RouteReadAt()), waited = waited or 0, rival = rival, forNow = ns.forNow.WaitWords(id), room = ns.logRoom.Waits(id) }
     if id and fromItem then
         local okW, words = pcall(ns.writs.OfferWords, id, title)
         if not okW then ns:Log("quests", "a writ's quest: " .. tostring(words)) end
@@ -375,8 +358,8 @@ end
 -- Pure: the plan's first step, when it's an Accept step of another quest than `id`, or nil.
 function AT.StepWords(id, plan)
     local first = type(plan) == "table" and plan[1] and plan[1].goal or nil
-    if type(first) == "table" and type(first.key) == "string" and first.key:find("^pickup:")
-        and first.key ~= ("pickup:" .. tostring(id)) and type(first.text) == "string" then
+    local takes = ns.takeStep.Of(first)
+    if takes and takes ~= id and type(first.text) == "string" then
         return "Flow's step is " .. first.text .. "."
     end
     return nil
@@ -992,7 +975,7 @@ function AT.QuestNpcs()
     if AT.AcceptOn() then
         for _, s in ipairs(N and N.plan or {}) do
             local g = s.goal
-            if g and type(g.key) == "string" and g.key:find("^pickup:") then add(g) end
+            if ns.takeStep.Of(g) then add(g) end
         end
     end
     if AT.TurnInOn() then

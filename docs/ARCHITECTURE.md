@@ -1909,8 +1909,10 @@ items, its objects, who takes it in, and for a breadcrumb the next quest's giver
 
 Auto-accept (`Modules/Quests/AutoTurnIn.lua`, 0.35.791) goes by two ticks, `ns.db.quests.autoAccept` (Flow's
 route, on unless turned off) and `ns.db.quests.acceptAll` (everything, grey quests too): `AT.Allows(all, route,
-onRoute, fromItem)`, where `onRoute` is a `pickup:` step (`AT.Routed`, by id or, for lists
-without ids, by title) or one judged to be the route's, and `fromItem` a quest with no NPC (an item started it). **The quest on
+onRoute, fromItem)`, where `onRoute` is a step that has you take it (`AT.Routed`, by id or, for lists
+without ids, by title; **`Modules/Quests/TakeStep.lua`, `ns.takeStep`, 26.53.191, is the one answer to "does this step take a quest, and
+which?"**: `TS.Of(goal)` is the number in a `pickup:<id>` key, or `goal.takesQuest` of a step called after something else, with
+`goal.takesName` for the quest's name; a new step of that kind sets both, and never ask the key yourself. `TS.On` is "is it on the route?") or one judged to be the route's, and `fromItem` a quest with no NPC (an item started it). **The quest on
 the screen is judged by itself, at once** (26.53.69, `OR.Judge` in OffRoute.lua): the route hears of a quest a hand-in opens only seconds
 later. `AT.Decide` gets `judged` (true, false with `off`, or nil: the quest data is still being read) and waits for nil alone, up to
 `AT.ROUTE_WAIT`. What is left is `AT.left` (`AT.Leave`): its line over the bar (`AT.LeftWords`), tooltip (`AT.LeftTip`) and click (`AT.LeftClick`,
@@ -2063,7 +2065,8 @@ profession step's menu, `PC.RouteMenuItems` (your other professions, a `{ rule =
 (`PC.DiagLines`, 0.35.1040) say each choice and where it came from; `PC.GoldNote` is the Fast plan's gold check.
 
 `Modules/Crafting/ProfFocus.lua` (`ns.profFocus`, 26.52.3): **professions mode**, the route as a professions plan and
-nothing else, per character (`ns.db.prof.focus`: `on`, `all`, `picks`, `buy`, `said`). It isn't a custom route:
+nothing else, per character (`ns.db.prof.focus`: `on`, `all`, `picks`, `buy`, `said`). The quests that teach one of its professions
+(`PF.Taught`, 26.53.191: `SP.Tier`'s and the guides') keep their own steps: `PF.Asked`, in `N.PickedIn`. It isn't a custom route:
 `F.Active()` is false while it's on, so the custom route's lines wait. The hooks all ask `PF.On()` (false while a
 self-test runs, unless it sets `PF.testing`): `ns:ActiveProfessionPlan` and `SP:Targets` give the ticked professions
 (target 300, `mode = true`), `N:Includes` asks `PF.Kind` (a `routeKind`'s `profMode`: `true` always on, `false` off;

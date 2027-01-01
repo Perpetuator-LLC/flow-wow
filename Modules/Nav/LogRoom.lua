@@ -50,7 +50,7 @@ end
 -- Pure: a step's quest, and whether it takes a slot or frees one: id, "take" | "hand"; nil for any other step.
 function LR.IdOf(goal)
     local key = tostring(goal.key)
-    local id = tonumber(key:match("^pickup:(%d+)$"))
+    local id = ns.takeStep.Of(goal)
     if id then return id, "take" end
     id = not goal.helping and tonumber(key:match("^(%d+):done$")) or nil
     if id then return id, "hand" end
@@ -76,7 +76,7 @@ end
 -------------------------------------------------------------------------------
 -- The quests to pick up, against the free slots
 -------------------------------------------------------------------------------
--- Pure: is quest a worth its slot before b? { tier (1 your pick or one you were walking to, 2 a chain's next part or a class quest, 3 the next dungeon's, 4 any
+-- Pure: is quest a worth its slot before b? { tier (1 your pick or one you were walking to, 2 a chain's next part, a class quest or a profession's, 3 the next dungeon's, 4 any
 -- other), yards (to the nearest of the steps you have), key }
 function LR.Before(a, b)
     if a.tier ~= b.tier then return a.tier < b.tier end
@@ -128,7 +128,7 @@ function LR.Hands(goals, o)
     end
     -- (Not one that waits for a quest to pick up, itself or through its steps: neither would ever come.)
     local function sound(g, depth)
-        if depth > 6 or g.key:find("^pickup:") or not near(g) then return false end
+        if depth > 6 or ns.takeStep.Of(g) or not near(g) then return false end
         for _, d in ipairs(g.deps or NONE) do
             if byKey[d] and not (d:find("^pickup:") and g.softDeps and g.softDeps[d]) and not sound(byKey[d], depth + 1) then return false end
         end
@@ -444,7 +444,7 @@ function LR.Tiers()
     return function(g, id)
         if ns.picks.At(g.key) or ns.flowPlan.Wants(id) or ns.leanLog.Kept(g.key) then return 1 end
         local raw = ns.quests:QuestieGet("GetQuest", id)
-        if g.classQuest or type(raw) == "table" and ns.nav.QuestKind(raw) == "class" then return 2 end
+        if g.classQuest or g.takesQuest or type(raw) == "table" and ns.nav.QuestKind(raw) == "class" then return 2 end
         rules = rules or ns.quests.PickupRules() or NONE
         if type(raw) == "table" and rules.continues and rules.continues({ id = id, raw = raw }) then return 2 end
         return ns.leanLog.ForNext(id) and 3 or 4
@@ -494,13 +494,10 @@ function LR.After(info, plan)
     if not was and #names > 0 then ns:Log("nav", string.format("quest log %d of %d: handing in first: %s", info.have, info.max, table.concat(names, "; "))) end
 end
 
--- Does a quest on the route wait for a hand-in to make room? -> why Flow leaves it to you meanwhile, or nil
-function LR.Waits(key)
-    if not key then return nil end
-    for _, g in ipairs(ns.nav:Goals() or NONE) do
-        if g.key == key and g.roomAfter then return LR.LAST_SLOTS end
-    end
-    return nil
+-- Does quest `id`, on the route, wait for a hand-in to make room? -> why Flow leaves it to you meanwhile, or nil
+function LR.Waits(id)
+    local g = ns.takeStep.Find(ns.nav:Goals(), id)
+    return g and g.roomAfter and LR.LAST_SLOTS or nil
 end
 
 -------------------------------------------------------------------------------

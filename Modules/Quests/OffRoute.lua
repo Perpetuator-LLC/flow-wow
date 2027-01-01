@@ -174,10 +174,6 @@ end
 -------------------------------------------------------------------------------
 -- The game's facts
 -------------------------------------------------------------------------------
-local function hasKey(list, key)
-    for _, g in ipairs(list or {}) do if g.key == key then return g end end
-    return nil
-end
 
 -- Is quest `id` the part of a class quest's chain that's next (Goals.lua addClassQuests)? kind: N.QuestKind's.
 local function classStep(id, kind)
@@ -216,11 +212,11 @@ end
 -- here: "npc" or "object", who has it on their window for you now (nil: nobody). fresh: judge it though it's a step.
 function OR.Facts(id, offer)
     offer = offer or {}
-    local N, Q, D = ns.nav, ns.quests, ns.dungeons
+    local N, Q, D, TS = ns.nav, ns.quests, ns.dungeons, ns.takeStep
     local key = "pickup:" .. id
     local level = ns.api.Safe(UnitLevel("player")) or 0
     local f = { key = key, myLevel = level, above = Q.Above(), floor = level - (N.LOW_QUEST_BELOW or 4), here = offer.here == "npc" }
-    f.step = (hasKey(N:Goals(), key) or hasKey(N.alongGoals, key)) and true or false
+    f.step = (TS.Find(N:Goals(), id) or TS.Find(N.alongGoals, id)) ~= nil
     if f.step and not offer.fresh then return f end
     f.step = false
     local src = Q:Source()
@@ -241,18 +237,20 @@ function OR.Facts(id, offer)
     if f.reading then return f end
     -- What you chose, and what the route is made of now.
     local planned = ns.flowPlan.Wants(id)
-    f.profs = ns.profFocus and ns.profFocus.On() or false
+    f.profs = ns.profFocus.On() and not ns.profFocus.Teaches(id)
     f.mode = not planned and ns.routeMode.Ask("refuses", id) or nil
     local custom = ns.focus and ns.focus.Active and ns.focus.Active() or false
     local line = custom and ns.focus.Sets()[id] and true or false
     f.custom = custom and not line and not planned
     f.chosen = planned or line or ns.forNow.Due(id)
     f.forNow = not (planned or line) and ns.forNow.WaitWords(id) or nil
-    f.hidden = (hasKey(N.hiddenGoals, key) or (ns.db.nav.hidden and ns.db.nav.hidden[key])) and true or false
+    local skipped = TS.Find(N.hiddenGoals, id)
+    if skipped then f.key = skipped.key end   -- (the step that takes it may be called after something else: that one is brought back)
+    f.hidden = (skipped or (ns.db.nav.hidden and ns.db.nav.hidden[key])) and true or false
     f.run = D and D:Claims(id) and (D.Of(id) or "dungeon") or nil
     f.runOnly = D and D:RunOnly() and not f.run or false
     f.party = ns.partyHelp ~= nil and #ns.partyHelp:FilterGoals({ { key = key } }) == 0
-    local held = hasKey(N.blockedGoals, key)
+    local held = TS.Find(N.blockedGoals, id)
     f.held = held and not held.leanHeld and not (f.here and refuted(held)) and (held.blockedBy or "it waits") or nil
     f.fit = D and D.Fit(id) or nil
     f.unpicked = D and D:Unpicked(id) or nil

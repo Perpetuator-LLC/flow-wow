@@ -467,7 +467,7 @@ function C.Text(how, toName, zone) return C.For(C.RideWords(how, toName), zone) 
 function C.QuestsOf(goals)
     local out = {}
     for _, g in ipairs(goals or {}) do
-        local id = type(g.key) == "string" and tonumber(g.key:match("^pickup:(%d+)$") or g.key:match("^(%d+):"))
+        local id = ns.takeStep.About(g)
         if id then out[id] = true end
     end
     return out

@@ -96,6 +96,41 @@ ns:Register("test", "professions mode: only the ticked professions' steps, their
     t:ok(PF.IsHigh(30, 20) and not PF.IsHigh(20, 18) and not PF.IsHigh(nil, 18), "a zone well above you is a high level area; a city has no level")
 end)
 
+ns:Register("test", "professions mode: the quest that teaches the next rank stays on it until it's handed in", function(t)
+    mode(function(PF)
+        local N = ns.nav
+        local function route(steps)
+            -- As N:Collect cuts them: the kinds, the mode, then the zones (none of these is in one of yours).
+            local list = N.FilterKinds(steps, function(kind) return N:Includes(kind) end, 43, N.PickedIn(steps))
+            list = PF.Filter(list)
+            local out = {}
+            for _, g in ipairs(ns.picks.Keep({}, list, N.PickedIn(list, true))) do out[g.key] = g end
+            return out
+        end
+        for prof, other in pairs({ Cooking = "Fishing", ["First Aid"] = "Cooking", Fishing = "First Aid" }) do
+            PF.Stop()
+            PF.Start({ prof })
+            local ids = ns.skillPlan.Tier(prof, 225, 225, 43).quests
+            t:ok(not PF.Teaches(900001) and not PF.Teaches(ns.skillPlan.Tier(other, 225, 225, 43).quests[1]), prof .. ": no other quest")
+            for _, id in ipairs(ids) do
+                t:ok(PF.Teaches(id), prof .. ": its quest is known")
+                local r = route({
+                    { key = id .. ":1", provider = "questie", level = 45, heldAt = 44, heldWhy = "level", blockedBy = "level 45 quest: back on the route at level 44", blockedShort = "at level 44" },
+                    { key = id .. ":2", provider = "questie", level = 45, heldAt = 50, heldWhy = "elite", blockedBy = "elite, hard to solo" },
+                    { key = "qbuy:" .. id .. ":3", provider = "questbuy", kind = "buy" },
+                    { key = id .. ":done", provider = "questie", level = 45, deps = { id .. ":1", id .. ":2" } },
+                    { key = "900001:1", provider = "questie", level = 43 }, { key = "pickup:900002", provider = "pickups", level = 43 },
+                })
+                t:ok(r[id .. ":1"] and r[id .. ":2"] and r["qbuy:" .. id .. ":3"] and r[id .. ":done"], prof .. ": what it asks for and its hand-in")
+                t:ok(not r["900001:1"] and not r["pickup:900002"], prof .. ": and no other quest's")
+                t:ok(r[id .. ":1"] and not r[id .. ":1"].blockedBy and r[id .. ":2"] and r[id .. ":2"].blockedBy, prof .. ": a place that's hard for you is gone to, an elite still waits")
+            end
+        end
+        PF.Stop()
+        t:eq(PF.Asked({ { key = "6610:1" } }), nil, "off: nothing of it")
+    end)
+end)
+
 ns:Register("test", "click: professions mode's ticks start it, add to it and stop it", function(t)
     mode(function(PF, said)
         local N, M, F = ns.nav, ns.menu, ns.focus

@@ -407,10 +407,7 @@ function L.GoneNow(qid, raw)
     local J, N, Q, EV = ns.journal, ns.nav, ns.quests, ns.events
     local dropped = J and J.DroppedNow and J.DroppedNow() or nil
     local function offered(id)
-        for _, s in ipairs(N and N.plan or {}) do
-            if s.goal and s.goal.key == "pickup:" .. id then return true end
-        end
-        return false
+        return ns.takeStep.Find(N and N.plan, id) ~= nil
     end
     local function over(id, q) return EV and EV.Over and EV.Over(id, q) or nil end
     local function whyNot(q) return Q and Q.WhyNot and (Q:WhyNot(q)) or nil end
@@ -489,6 +486,7 @@ function L.RouteKeys()
             keys[g.key] = true
             local q = g.key:match("^(%d+):")
             if q then keys[q] = true end
+            if g.takesQuest then keys["pickup:" .. g.takesQuest] = true end   -- (TakeStep.lua)
         end
     end
     return keys

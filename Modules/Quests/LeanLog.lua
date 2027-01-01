@@ -438,9 +438,8 @@ end
 -- Why Flow doesn't accept an offered quest, in words; nil: none of these rules. It's a step that waits; or, with "Accept
 -- everything" ticked (all), any quest that would. id: nil when the NPC's list gives only its title.
 function LL.Offer(id, title, all)
-    local key = id and "pickup:" .. id
     for _, g in ipairs(ns.nav.blockedGoals or {}) do
-        if g.leanHeld and (g.key == key or not key and title ~= nil and g.title == title) then return g.blockedBy end
+        if g.leanHeld and ns.takeStep.Find({ g }, id, title) then return g.blockedBy end
     end
     local judge = all and LL.Judge() or nil
     if not judge then return nil end

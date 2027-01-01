@@ -27,7 +27,9 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.190; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.191; unchecked)
+- [ ] (26.53.191) "Accept Flow's route" ticked, professions mode on First Aid, Fishing or Cooking at 225 of 225 and level 35 or more, its quest not done. Go where the route leads and talk to the giver. **See:** the quest is accepted at once (an escort or a fight would wait for you). The next steps are what it asks for and then its hand-in; with the things in your bags the hand-in is next, at the same NPC, and a click on them finishes it. `/flow accept route` was enough: "--- auto accept" says "accepted". **(unchecked)**
+- [ ] (26.53.191) The same with the mode off and the profession on your plan. **See:** accepted just the same. Hold Ctrl as you click the giver: it's left to you. **(unchecked)**
 - [ ] (26.53.190) Below the top level, with food that gives XP in your bags (Roast Raptor, Curiously Tasty Omelet: "experience gained from kills is increased by 5%") and a food that heals more: `/reload`, point at it, then open a vendor. **See:** "gives +5% XP from kills for 15 min", no mark to sell, and the Flow Seller leaves it; your healing food is kept as before and weaker plain food goes. If you once chose to sell it, that choice stands: Flow Seller, Overrides. **(unchecked)**
 - [ ] (26.53.190) With more than a stack of it, or two kinds, at a bank: open Flow Banker. **See:** one stack of the kind that suits your spec stays with you, the rest is on the put-away list, "XP food for later" or a stack being enough. Away from a bank, no step sends you there for it. **(unchecked)**
 - [ ] (26.53.190) Out questing with Well Fed run out and nobody near, then hurt with a plain food in your bags. **See:** Flow's buttons offer the XP food before the next fight, once; hurt, the Eat button takes the plain food. **(unchecked)**

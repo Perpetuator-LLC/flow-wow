@@ -240,7 +240,7 @@ end
 local function planPlaces(id, spots)
     local leadAt, thereAt
     for i, s in ipairs(ns.nav.plan or {}) do
-        if s.goal and s.goal.key == "pickup:" .. id then leadAt = leadAt or i end
+        if ns.takeStep.Of(s.goal) == id then leadAt = leadAt or i end
         local at = not thereAt and s.point and ns.flowPlan.SpotOf(s.point)
         for _, spot in ipairs(at and spots or {}) do
             local d = yards(at, spot)

@@ -41,7 +41,7 @@ function FP.Asked(list)
     if not FP.WantsAny() or ns.routeMode.Ask("whole") then return nil end
     local out
     for _, g in ipairs(list) do
-        local id = ns.focus.QuestOf(g.key)
+        local id = ns.takeStep.About(g)
         if id and FP.State().quests[id] then out = out or {}; out[g.key] = true end
     end
     return out
