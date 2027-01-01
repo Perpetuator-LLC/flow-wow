@@ -27,7 +27,7 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.272; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.273; unchecked)
 - [ ] (26.53.272) Cast a spell of 1.5 s or longer with Flow Cast Bar on (a developer's install has it on; else `/flow castbar on`). **See:** Flow's bar where the game's was, the game's nowhere, also not for a moment as the cast ends; icon, name, seconds; a blue end with a fine line, over a quarter of a 1.5 s cast. **(unchecked)**
 - [ ] (26.53.272) Press the next spell as the bar turns blue. **See:** its icon at the bar's right end, and it begins at once after the first, without a blink between. Press much earlier. **See:** the icon in grey for a moment, nothing cast. **(unchecked)**
 - [ ] (26.53.272) Get hit while casting, then walk off in the middle of one. **See:** "+0.5" by the seconds and the bar set back; then "Interrupted" in grey for under a second. **(unchecked)**

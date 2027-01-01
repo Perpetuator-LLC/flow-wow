@@ -1,5 +1,11 @@
 # Changelog
 
+## 26.53.273
+
+Not checked in game yet:
+
+- Should Flow Cast Bar ever have an error, your own unit frame gets back the cast bar you had chosen for it, beside the game's own bar.
+
 ## 26.53.272
 
 Not checked in game yet:

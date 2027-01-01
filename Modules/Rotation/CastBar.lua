@@ -463,6 +463,7 @@ ns:Register("fallBack", "cast bar", { name = FC.NAME, stands = FC.Ticked, back =
     { "the game's cast bar in sight", function() ns.fade.Give("cast bar"); FC.away = nil; FC.Stale() end, fight = true },
     { "Flow's out of the way", function() FC.PutAway(); driver:Hide() end, fight = true },
     { "the batch's bar under the game's", function() ns.craftBar.Hang() end, fight = true },
+    { "your own frame's cast bar, if it had one", function() ns.frameChoices.Changed("player") end },
 } })
 ns:On("PLAYER_LOGIN", function() ns.perf.After(1, function() FC.Refresh() end, "see") end)
 local function again() if f then ns.fallBack.Try("cast bar", FC.Layout) end end

@@ -229,7 +229,8 @@ function C.Spec(kind)
         for _, f in ipairs(C.FIELDS) do
             if C.For(kind, f) then s[f.key] = C.Get(kind, f.key) else s[f.key] = false end
         end
-        if s.cast == "own" then s.cast = false end             -- (none on the frame)
+        -- (None on the frame; after an error of Flow Cast Bar's, what you had chosen for the frame: 26.53.273.)
+        if s.cast == "own" then s.cast = not ns.castBar.On() and chosen(kind, "cast") or false end
         specs[kind] = s
     end
     return s

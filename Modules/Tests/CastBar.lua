@@ -248,6 +248,9 @@ end)
 
 ns:Register("test", "cast bar: an error on purpose, and the game's bar is there", function(t)
     play(function(FC, g)
+        ns.db.screen.unitFrameLook = { player = { cast = "under" } }
+        ns.frameChoices.Forget()
+        t:eq(ns.frameChoices.Spec("player").cast, false, "while it's on your own frame has none")
         FC.Refresh()
         g.cast(2, 0)
         ns.fallBack.OnPurpose(function()
@@ -259,8 +262,19 @@ ns:Register("test", "cast bar: an error on purpose, and the game's bar is there"
         t:eq(g.gone[#g.gone], "back", "the game's own is back")
         t:ok(not FC.frame:IsShown() and not FC.On() and not FC.Wants(), "and Flow's gone")
         t:ok(FC.Ticked(), "your choice stays, for after a /reload")
+        t:eq(ns.frameChoices.Spec("player").cast, "under", "your own frame has the cast bar you had chosen for it")
         FC.Refresh()
         t:ok(g.gone[#g.gone] == "back" and not FC.frame:IsShown(), "no choice hides the game's again")
+    end)
+end)
+
+ns:Register("test", "cast bar: off, a frame you took the cast bar out of stays without", function(t)
+    play(function(FC)
+        local C = ns.frameChoices
+        ns.db.screen.unitFrameLook = { player = { cast = false } }
+        C.Forget()
+        FC.SetOn(false)
+        t:ok(C.Get("player", "cast") == false and C.Spec("player").cast == false, "still out")
     end)
 end)
 
