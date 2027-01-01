@@ -4,14 +4,12 @@
 -- the time left, under your player frame. No frame, no header: as a list, each
 -- row is the buff's icon, its name, the time at its right, and a thin bar
 -- under it that drains as the time runs down; as icons, the icon with the
--- time under it. A buff with no end stands faded with "on". Timed buffs first,
--- soonest to run out first; then the ones with no end, by name. At most the
--- number you chose, then "+N more".
+-- time under it. A buff with no end stands faded with "on". In which order:
+-- BuffOrder.lua. At most the number you chose, then "+N more".
 --
 -- (26.52.1) "It would be nice to RMB on the buff bar for its options, and I should be able to select how many
 -- buffs I want etc, maybe even adjust width?" Right-click a buff: how many, a list or icons, icons per row, the
--- list's width, the icon size, which way it grows, debuffs (off, with your buffs, or apart after them, and how
--- many), sort by time left, Flow HUD, Flow Edit Mode. Its tab of Flow HUD
+-- list's width, the icon size, which way it grows, debuffs (where, how big, how many), the order, Flow HUD, Flow Edit Mode. Its tab of Flow HUD
 -- draws the same list (B.MenuRows). Plain frames, so every change
 -- shows at once, in a fight too.
 --
@@ -27,6 +25,10 @@
 -- "Icons across" where a line that isn't full stands in the bar's width (any line: the collapsed icons, icons in
 -- rows, a list side by side). Neither moves the rows, and which way the bar fills stays "Grow".
 -- What you see of the bar is strip.FlowBox (B.Box): its move handle and the alignment lines go by it.
+--
+-- (26.53.247) "I almost want my debuffs to appear to the right of my buffs, and I want them to be a bigger icon." Debuffs have a size and a look
+-- of their own (o.dsize, o.dstyle), and may stand beside your buffs (o.side): level with the end that's fixed, growing the same way, neither
+-- pushing the other. Which cells: B.DebuffOpts. At the edge of the screen they go to the other side (B.Swing, by Ties.lua's rule).
 --
 -- Look only, and only a list: which buff is due and casting it is the self
 -- button's work (Rotation/BuffButton.lua, BB.Soonest), so nothing here says
@@ -61,11 +63,14 @@ B.UNDER = 12         -- icons: the line under each icon that says its time
 B.ICON_GAP = 3       -- icons: between two side by side
 B.SIDE_GAP = 6       -- a list growing left or right: between two rows side by side
 B.APART = 8          -- between your buffs and the debuffs shown apart
+B.BESIDE = 8         -- the same, with the debuffs beside them
+B.FADE = 0.15        -- seconds: one that comes is there
 B.ALWAYS_GAP = 4     -- between the collapsed always-on icons and what's over them
 B.TIGHT = 2          -- the least room over them, at the top of their band
 B.MORE_H = 13        -- the "+N more" line
 B.ON = "on"
 B.HERE = "Your buffs show here"   -- the one row in edit mode with no buff on you, so it can be moved
+B.HARM_HERE = "Your debuffs show here"   -- the same where they stand beside your buffs
 B.MENU_HINT = "Right-click: Flow Buffs' options"
 
 -- (26.52.1) The choices. A count of 0 is "all".
@@ -75,10 +80,13 @@ B.WIDTHS = { { 160, "Narrow" }, { 220, "Normal" }, { 300, "Wide" } }
 B.SIZES = { 16, 20, 24, 32, 40 }
 B.STYLES = { { "list", "List", "A list: each buff's icon, name, time left and a bar that drains." },
              { "icons", "Icons", "Icons in rows, the time left under each: Icons per row says how wide." } }
-B.DEBUFF_MODES = { { "off", "Off" }, { "with", "With your buffs" }, { "apart", "Apart, after them" } }
+B.DEBUFF_MODES = { { "off", "Off", "None in Flow Buffs." }, { "with", "With your buffs", "Mixed in with your buffs, in their size, with a red edge." }, { "apart", "After them", "After your buffs: they move as your buffs come and go." },
+                   { "right", "At the right", "Beside your buffs: neither moves the other. At the left where the screen ends." }, { "left", "At the left", "Beside your buffs: neither moves the other. At the right where the screen ends." } }
+B.DEBUFF_SIZES = { 16, 20, 24, 30, 36, 48, 60 }
+B.DEBUFF_STYLES = { { "list", "List", "Icon, name, time left and a bar." }, { "icons", "Icons", "Icons only, the time left under each." } }
 B.DEBUFF_COUNTS = { 4, 8, 16, 0 }
 B.DEFAULTS = { style = "list", count = B.MAX, perRow = 8, width = B.WIDTH, size = B.ROW,
-               debuffs = "off", debuffCount = 8, sortTime = true, collapse = false, across = "auto", updown = "middle" }
+               debuffs = "off", debuffCount = 8, debuffSize = 0, debuffStyle = "auto", order = "still", collapse = false, across = "auto", updown = "middle" }
 -- (26.52.111) Where the icons stand. Across, "auto" (nothing picked) is the side the bar fills from: right when it grows left.
 B.ACROSS = { { "left", "Left" }, { "center", "Center" }, { "right", "Right" } }
 B.UPDOWN = { { "top", "Top" }, { "middle", "Middle" }, { "bottom", "Bottom" } }
@@ -206,15 +214,16 @@ end
 -- The options (26.52.1): ns.db.screen.buffStripLook, shared by your characters as the strip's
 -- place and its tick are. A value that isn't one Flow can use reads as the default.
 -------------------------------------------------------------------------------
-local RANGES = { count = { 0, 40 }, perRow = { 1, 40 }, width = { 100, 600 }, size = { 10, 64 }, debuffCount = { 0, 40 } }
-local WORDS = { style = { list = true, icons = true }, debuffs = { off = true, with = true, apart = true },
+local RANGES = { count = { 0, 40 }, perRow = { 1, 40 }, width = { 100, 600 }, size = { 10, 64 }, debuffCount = { 0, 40 }, debuffSize = { 10, 64 } }
+local WORDS = { style = { list = true, icons = true }, debuffs = { off = true, with = true, apart = true, right = true, left = true },
+    debuffStyle = { list = true, icons = true }, order = { still = true, soonest = true, game = true },
     across = { auto = true, left = true, center = true, right = true }, updown = { top = true, middle = true, bottom = true } }
 -- Pure: is v a value option `key` can take?
 function B.Valid(key, v)
     local r = RANGES[key]
     if r then return finite(v) and v == math.floor(v) and v >= r[1] and v <= r[2] end
     if WORDS[key] then return WORDS[key][v] == true end
-    if key == "sortTime" or key == "collapse" then return type(v) == "boolean" end
+    if key == "collapse" then return type(v) == "boolean" end
     return false
 end
 function B.Opt(key)
@@ -222,6 +231,8 @@ function B.Opt(key)
     local v
     if type(l) == "table" then v = l[key] end
     if v ~= nil and B.Valid(key, v) then return v end
+    -- (Until 26.53.247 it was a tick, "Sort by time left": who had it unticked keeps the game's order.)
+    if key == "order" and type(l) == "table" and l.sortTime == false then return "game" end
     return B.DEFAULTS[key]
 end
 -- Changes one option and shows it at once. -> false for an option or value Flow doesn't know.
@@ -230,6 +241,7 @@ function B.SetOpt(key, v)
     ns.db.screen = ns.db.screen or {}
     if type(ns.db.screen.buffStripLook) ~= "table" then ns.db.screen.buffStripLook = {} end
     ns.db.screen.buffStripLook[key] = v
+    if key == "debuffs" then B.swung = nil end      -- (where you put them is where they belong)
     B.Refresh()
     if key == "debuffs" then B.Told() end
     ns.ties.Later()
@@ -246,6 +258,26 @@ function B.Across() return B.AcrossOf(B.Opt("across"), B.Grow()) end
 local function cap(v) return (v == 0) and HUGE or v end
 function B.Count() return cap(B.Opt("count")) end
 function B.DebuffCount() return cap(B.Opt("debuffCount")) end
+-- (26.53.247) Debuffs' own size and look: as you chose, else half as big again as your buffs', and icons only beside them.
+function B.DebuffSize()
+    local v = B.Opt("debuffSize")
+    return v > 0 and v or math.floor(B.Opt("size") * 1.5 + 0.5)
+end
+function B.DebuffStyle()
+    local v, mode = B.Opt("debuffStyle"), B.Opt("debuffs")
+    if v ~= "auto" then return v end
+    return (mode == "right" or mode == "left") and "icons" or B.Opt("style")
+end
+-- The side of your buffs they stand at now; nil: not beside them. (Flow Buffs hung at a frame's side goes to the other one whole.)
+function B.Side()
+    local side = B.Opt("debuffs")
+    local other = ns.ties.OTHER[side]
+    if not other then return nil end
+    if not B.swung then return side end
+    local tie = ns.ties.Held("buffs")
+    return tie and ns.ties.OTHER[tie.side] and side or other
+end
+ns:Register("testAside", "Flow Buffs' debuffs", { of = function() return B end, none = { "swung" } })
 -- Pure: a count's words in the menu.
 function B.CountText(c) return (c == 0) and "All" or tostring(c) end
 
@@ -265,15 +297,8 @@ function B.Short(seconds)
 end
 
 -- Pure: the rows in order, in place. rows: { { name, at } }, `at` the time it runs out (math.huge: no end).
--- Soonest to run out first; the ones with no end last, by name.
-local function byEnd(a, b)
-    if a.at ~= b.at then return a.at < b.at end
-    return a.name < b.name
-end
-function B.Sort(rows)
-    table.sort(rows, byEnd)
-    return rows
-end
+-- way: O.WAYS (BuffOrder.lua); nil: the one you chose.
+function B.Sort(rows, way) return ns.buffOrder.Sort(rows, way or B.Opt("order")) end
 
 -- Pure: seconds left of a row at `now`; nil for one with no end.
 function B.Left(row, now)
@@ -353,17 +378,19 @@ end
 -- way it grows (the debuffs shown apart start after the buffs). Left fills right to left, the rest left to right;
 -- up stacks the lines upward, the rest downward. across: where a line that isn't full stands in the width (room, else
 -- one full line of its own); nil: from the side it fills from.
+-- side, out: beside your buffs, that far out from the strip's own corner, filling away from them.
 -- -> { point, cols, cellW, cellH, w, h, lineW, from, at = { { x, y }, ... } }: every cell hangs by `point` from the
 -- strip's same corner at x, y; w and h cover the n cells (h without `from`); lineW is one full line.
 function B.Layout(n, o)
     local dir = o.dir
     local cw, ch, gx, gy = B.Cell(o.style, o.size, o.width)
     local cols = B.Cols(o.style, dir, o.perRow)
-    local hs = (dir == "left") and -1 or 1
+    local hs = (o.side or dir) == "left" and -1 or 1
     local vs = (dir == "up") and 1 or -1
-    local from = o.from or 0
+    local from, beyond = o.from or 0, o.out or 0
     local out = { point = (vs > 0 and "BOTTOM" or "TOP") .. (hs < 0 and "RIGHT" or "LEFT"),
-        cols = cols, cellW = cw, cellH = ch, from = from, at = {} }
+        cols = cols, cellW = cw, cellH = ch, from = from, at = {},
+        x = hs * beyond, y = vs * from, blank = B.Blank(o.style), style = o.style, size = o.size, width = o.width }   -- (x, y: where the first line starts)
     n = finite(n) and math.max(0, math.floor(n)) or 0
     local room = o.room or (cols * (cw + gx) - gx)
     for i = 1, n do
@@ -374,7 +401,7 @@ function B.Layout(n, o)
             shift = ns.AlignShift(o.across, free)
             if hs < 0 then shift = free - shift end   -- (counted from the right edge)
         end
-        out.at[i] = { hs * (shift + col * (cw + gx)), vs * (from + line * (ch + gy)) }
+        out.at[i] = { hs * (beyond + shift + col * (cw + gx)), vs * (from + line * (ch + gy)) }
     end
     local lines = math.ceil(n / cols)
     out.w = (n > 0) and (math.min(n, cols) * (cw + gx) - gx) or 0
@@ -407,6 +434,25 @@ function B.BandShift(updown, slack)
     if updown == "top" then return math.max(0, slack - B.TIGHT) end
     return ns.AlignShift(updown, slack)
 end
+-- Pure (26.53.247): how the debuffs that aren't among your buffs are laid out. lineW: one line of your buffs; from: where they'd start after
+-- them. Beside them they start level with what's drawn at the fixed end, whatever your buffs do. Of another size or look than your buffs, as
+-- many stand on a line as your buffs are wide.
+function B.DebuffOpts(o, lineW, from)
+    local style, size, upright = o.dstyle or o.style, o.dsize or o.size, o.dir == "up" or o.dir == "down"
+    local d = { style = style, dir = o.dir, perRow = o.perRow, size = size, width = o.width }
+    if o.side then
+        d.side, d.out = o.side, lineW + B.BESIDE
+        d.from = o.dir == "up" and math.max(0, (o.collapse and 0 or B.Blank(o.style)) - B.Blank(style)) or 0
+        if o.style == "list" and upright then d.perRow = 1 end      -- (one column, as your buffs are)
+        return d
+    end
+    d.from, d.across = from, o.across
+    if style ~= o.style or size ~= o.size then
+        local cw, _, gx = B.Cell(style, size, o.width)
+        d.perRow, d.room = math.max(1, math.floor((lineW + gx) / (cw + gx))), lineW
+    end
+    return d
+end
 -- Pure: the whole bar. nb buffs with a row, nd debuffs apart, na collapsed icons. The icons stand under the rest on the
 -- screen whichever way the bar grows: growing up they come first, at its corner, and the rest over them; else they come last.
 -- o.updown (26.52.111): where in their band they stand, from what's drawn over them to the bar's end; the rows and the
@@ -426,7 +472,8 @@ function B.Arrange(nb, nd, na, o)
     local from = after(B.ALWAYS_GAP)
     out.buffs = took(part(nb, from), from)
     from = after(nb > 0 and B.APART or B.ALWAYS_GAP)
-    out.debuffs = took(part(nd, from), from)
+    out.debuffs = B.Layout(nd, B.DebuffOpts(o, lineW, from))
+    if not o.side then took(out.debuffs, from) end
     if not out.always then
         from = after(B.ALWAYS_GAP)
         if from == 0 then out.under = 0 end
@@ -440,24 +487,25 @@ end
 -- -> { l, r = from the strip's left edge, lo, hi = from its corner the way it grows, under = the empty room at its
 --      bottom edge }; nil with nothing shown
 function B.Box(arr, o, more)
-    local w, up, blank = arr.buffs.lineW, o.dir == "up", B.Blank(o.style)
+    local w, up = arr.buffs.lineW, o.dir == "up"
     local box
     local function add(lay, lo, hi)
         if #lay.at == 0 then return end
         box = box or { l = math.huge, r = -math.huge, lo = math.huge, hi = -math.huge }
         for _, at in ipairs(lay.at) do
-            local x = o.dir == "left" and w + at[1] - lay.cellW or at[1]
+            local x = lay.point:find("RIGHT", 1, true) and w + at[1] - lay.cellW or at[1]
             box.l, box.r = math.min(box.l, x), math.max(box.r, x + lay.cellW)
         end
         box.lo, box.hi = math.min(box.lo, lo), math.max(box.hi, hi)
     end
     for _, lay in ipairs({ arr.buffs, arr.debuffs }) do
-        add(lay, lay.from + (up and blank or 0), lay.from + lay.h - (up and 0 or blank))
+        add(lay, lay.from + (up and lay.blank or 0), lay.from + lay.h - (up and 0 or lay.blank))
     end
     local a = arr.always
     add(a, up and 0 or a.from, a.from + a.h + (up and 0 or arr.under))
     if not box then return nil end
     box.under = #a.at > 0 and arr.under or 0
+    if not up and box.hi > a.from + a.h + arr.under then box.under = 0 end      -- (debuffs beside them reach further down)
     if more then
         box.hi = math.max(box.hi, arr.used + B.MORE_H)
         if not up then box.under = 0 end
@@ -467,20 +515,50 @@ end
 -- (26.53.211) How far it reaches out of the strip at its fullest, for what's locked to it or what it's locked to (Ties.lua): every row it may
 -- show as you chose. "All" of them counts as B.MANY. -> left, right, up, down
 B.MANY = 16
+B.MANY_BESIDE = 8        -- ("all" of the debuffs beside your buffs)
+-- The bar at its fullest. -> B.Arrange's answer
+function B.Full(o)
+    local mode = B.Opt("debuffs")
+    local d = mode ~= "off" and math.min(B.DebuffCount(), B.DebuffCount() == HUGE and o.side and B.MANY_BESIDE or B.MANY) or 0
+    local nb = math.min(B.Count(), B.MANY) + (mode == "with" and d or 0)
+    return B.Arrange(nb, mode ~= "with" and d or 0, B.Opt("collapse") and B.Cols(o.style, o.dir, o.perRow) or 0, o)
+end
 function B.Room()
-    local o, mode, n = B.LayoutOpts(), B.Opt("debuffs"), B.Count()
-    local d = mode ~= "off" and (B.DebuffCount() > 0 and math.min(B.DebuffCount(), B.MANY) or B.MANY) or 0
-    local nb = math.min(n, B.MANY) + (mode == "with" and d or 0)
-    local arr = B.Arrange(nb, mode == "apart" and d or 0, B.Opt("collapse") and B.Cols(o.style, o.dir, o.perRow) or 0, o)
-    local box = B.Box(arr, o, n < 40)
+    local o = B.LayoutOpts()
+    local arr = B.Full(o)
+    local box = B.Box(arr, o, B.Count() < 40)
     local w, h = math.max(1, arr.buffs.lineW), math.max(1, arr.buffs.cellH)
     if not box then return 0, 0, 0, 0 end
     if o.dir == "up" then return -box.l, box.r - w, box.hi - h, -box.lo end
     return -box.l, box.r - w, -box.lo, box.hi - h
 end
+-- (26.53.247) Ties.lua asks, once it knows where the strip is going to be: do the debuffs beside your buffs go to the other side there?
+-- d: its box, with all its room (T.Box). -> did that change
+function B.Swing(f, d)
+    local T, side = ns.ties, B.Opt("debuffs")
+    local was, now = B.swung or false, false
+    local k = (f:GetEffectiveScale() or 1) / (UIParent:GetEffectiveScale() or 1)
+    local l, r = B.Room()
+    local left, right = d.l + l * k, d.r - r * k             -- (your buffs' own edges)
+    if T.OTHER[side] then
+        local o = B.LayoutOpts()
+        local wide = (B.BESIDE + B.Full(o).debuffs.w) * k
+        local atLeft, atRight = left - wide, (UIParent:GetWidth() or 0) - right - wide
+        if side == "right" then now = T.Swings(atRight, atLeft, was) else now = T.Swings(atLeft, atRight, was) end
+    end
+    if now == was then return false end
+    if T.Fight() then T.pending = true return false end
+    B.swung = now or nil
+    l, r = B.Room()
+    d.l, d.r = left - l * k, right + r * k
+    ns.fallBack.Run("buffs", B.Refresh)
+    return true
+end
 -- The layout options as they stand.
 function B.LayoutOpts()
-    return { style = B.Opt("style"), dir = B.Grow(), perRow = B.Opt("perRow"), size = B.Opt("size"), width = B.Opt("width"),
+    local own = B.Opt("debuffs") ~= "with" or nil        -- (among your buffs they look as those do)
+    return { order = B.Opt("order"), collapse = B.Opt("collapse"), side = B.Side(), dstyle = own and B.DebuffStyle(), dsize = own and B.DebuffSize(),
+        style = B.Opt("style"), dir = B.Grow(), perRow = B.Opt("perRow"), size = B.Opt("size"), width = B.Opt("width"),
         across = B.Across(), updown = B.Opt("updown") }
 end
 
@@ -496,13 +574,14 @@ local weapons            -- the weapon enchants shown (nil while they aren't tic
 local mine = {}          -- your buffs and those after them (only filled while they're ticked)
 local timed, always = {}, {}   -- your buffs in two while the always-on ones are collapsed (B.Split)
 local peaks = {}
+local marks, dmarks, wmarks = ns.buffOrder.New(), ns.buffOrder.New(), ns.buffOrder.New()   -- which came first, and how long each lasts
 local docked = false     -- put under the player frame (or where you left it)
 
 -- What a row shows, for its tooltip (AuraTip.lua, 26.52.18: the game's own words for the buff, then where the
 -- options are). The row edit mode puts up with no buff on you says only what it is.
 function B.AuraOf(f)
     local r = f.row
-    if not r then return { name = B.NAME, plain = true, hint = B.MENU_HINT } end
+    if not r or r.here then return { name = B.NAME, plain = true, hint = B.MENU_HINT } end
     if r.slot then   -- (a weapon enchant is no aura: the weapon's own tooltip says what's on it)
         return { unit = "player", slot = r.slot, name = r.name, at = r.at, view = B.NAME .. " (" .. B.Opt("style") .. ")", hint = B.MENU_HINT,
             says = { B.HAND[r.slot], r.count and string.format("%d charge%s", r.count, r.count == 1 and "" or "s") or nil } }
@@ -547,6 +626,15 @@ end
 -- (Tests) a buff's frame on screen.
 function B.Face(i) return faces[i] end
 
+-- (26.53.247) The time under an icon: its letters by the icon's size, and never wider than the icon and the gap beside it. The game writes some
+-- of these itself (BuffsFight.lua), in words of its own.
+function B.UnderLetters(size) return size >= 30 and 11 or math.max(6, math.min(10, math.floor(size / 2))) end
+local function letters(f, size)
+    f.under:SetWidth(size + B.ICON_GAP - 1)
+    f.under:SetWordWrap(false)
+    local file, _, flags = GameFontHighlightSmall:GetFont()
+    if file then f.under:SetFont(file, B.UnderLetters(size), flags) end
+end
 -- A face's parts for the look: laid out again only when the look changed.
 local function shape(f, style, size, width)
     local key = style .. ":" .. size .. ":" .. width
@@ -567,6 +655,7 @@ local function shape(f, style, size, width)
         f.icon:SetSize(size, size)
         f.icon:SetPoint("TOP", f, "TOP", 0, 0)
         f.under:SetPoint("TOP", f.icon, "BOTTOM", 0, -1)
+        letters(f, size)
         f.name:Hide(); f.right:Hide(); f.under:Show()
         f.barBg:Hide(); f.bar:Hide()
         return
@@ -586,6 +675,20 @@ end
 B.Shape = shape
 function B.Scale() return ns.ClampScale(place().scale or 1) end
 
+-- One that has just come fades in where it stands; what's there already never moves for it, and what goes is gone.
+function B.FadeIn(f)
+    local g = f.fadeIn
+    if not g then
+        g = f:CreateAnimationGroup()
+        g.alpha = g:CreateAnimation("Alpha")
+        g.alpha:SetFromAlpha(0)
+        g.alpha:SetDuration(B.FADE)
+        f.fadeIn = g
+    end
+    g:Stop()
+    g.alpha:SetToAlpha(f:GetAlpha())
+    g:Play()
+end
 -- One buff (r), or the edit mode row (r nil, which says `here`).
 local function paint(f, r, style, size, width, now, here)
     f.row = r
@@ -702,10 +805,50 @@ end
 -- nb, na: your buffs with a row and the collapsed ones; more: the "+N more" line stands.
 local function follow(nb, na, o, more)
     if ns.buffsFight.Fight() then return end
-    local used = B.Arrange(nb, 0, na, o).used + (more and B.MORE_H or 0)
-    ns.buffsFight.Follow(strip, used > 0 and used + B.APART or 0, o)
+    local arr = B.Arrange(nb, 0, na, o)
+    local used = arr.used + (more and B.MORE_H or 0)
+    ns.buffsFight.Follow(strip, B.Layout(0, B.DebuffOpts(o, arr.buffs.lineW, used > 0 and used + B.APART or 0)), o)
 end
 
+-- (26.53.247) In Flow Edit Mode, with the debuffs beside your buffs: the room each of the two takes at its fullest, with its name. Pure: where.
+-- -> { { name, box (as B.Box) }, { name, box } }
+function B.Zones(arr, o)
+    local none = B.Layout(0, o)
+    return { { "Buffs", B.Box({ buffs = arr.buffs, debuffs = none, always = arr.always, under = arr.under, used = arr.used }, o) },
+        { "Debuffs", B.Box({ buffs = B.Layout(0, o), debuffs = arr.debuffs, always = none, under = 0, used = 0 }, o) } }
+end
+local function zones(on, o)
+    if not on then
+        for _, z in ipairs(strip.zones or {}) do z:Hide(); z.name:Hide() end
+        return
+    end
+    strip.zones = strip.zones or {}
+    local up = o.dir == "up"
+    for i, zone in ipairs(B.Zones(B.Full(o), o)) do
+        local z, b = strip.zones[i], zone[2]
+        if not z then
+            z = strip:CreateTexture(nil, "BACKGROUND")
+            z:SetColorTexture(1, 1, 1, 0.06)
+            z.name = strip:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+            strip.zones[i] = z
+        end
+        z.name:SetText(zone[1])
+        z:ClearAllPoints(); z.name:ClearAllPoints()
+        z:SetShown(b ~= nil); z.name:SetShown(b ~= nil)
+        if b then
+            z:SetSize(b.r - b.l, b.hi - b.lo)
+            if up then
+                z:SetPoint("BOTTOMLEFT", strip, "BOTTOMLEFT", b.l, b.lo)
+                z.name:SetPoint("BOTTOMLEFT", z, "TOPLEFT", 1, 2)
+            else
+                z:SetPoint("TOPLEFT", strip, "TOPLEFT", b.l, -b.lo)
+                z.name:SetPoint("TOPLEFT", z, "BOTTOMLEFT", 1, -2)
+            end
+        end
+    end
+end
+
+B.NO_HARM = { { name = B.HARM_HERE, at = HUGE, harm = true, here = true } }
 -- One read, one paint. Hidden when off or with nothing to list.
 function B.Refresh()
     if not strip then return end
@@ -715,12 +858,13 @@ function B.Refresh()
     local old = rows
     rows = B.Latest(old, read, now)
     if read then spare = old end
-    local mode, told = B.Opt("debuffs"), true
+    local mode, told, dfresh, wfresh = B.Opt("debuffs"), true, false, false
     if mode ~= "off" then
         local dread = ns.api.Debuffs and ns.api.Debuffs("player", dspare) or nil
         local dold = drows
         drows = B.Latest(dold, dread, now)
         if dread then dspare = dold end
+        dfresh = dread ~= nil
         told = dread ~= nil or not ns.buffsFight.Ready()
     else
         drows = nil
@@ -730,7 +874,7 @@ function B.Refresh()
     local harm = told and drows or nil
     for i = #all, 1, -1 do all[i] = nil end
     for _, r in ipairs(rows or {}) do all[#all + 1] = r end
-    weapons = B.WeaponShown() and B.Latest(weapons, B.WeaponRows(now), now) or nil
+    if B.WeaponShown() then weapons, wfresh = B.Latest(weapons, B.WeaponRows(now), now) else weapons = nil end
     if weapons then
         for i = #mine, 1, -1 do mine[i] = nil end
         for _, r in ipairs(rows or {}) do mine[#mine + 1] = r end
@@ -738,13 +882,16 @@ function B.Refresh()
     end
     for _, r in ipairs(harm or {}) do all[#all + 1] = r end
     B.Peaks(peaks, all, now)
+    -- (Only what the game has just told: rows kept from before know their places.)
+    local O, order = ns.buffOrder, B.Opt("order")
+    if read then O.Mark(marks, rows, peaks) end
+    if dfresh then O.Mark(dmarks, drows, peaks) end
+    if wfresh and weapons then O.Mark(wmarks, weapons, peaks) end
     local buffs, debuffs = weapons and mine or rows, nil
     local own = buffs and #buffs or 0
-    if mode == "with" then buffs = all elseif mode == "apart" then debuffs = harm end
-    if B.Opt("sortTime") then
-        if buffs then B.Sort(buffs) end
-        if debuffs then B.Sort(debuffs) end
-    end
+    if mode == "with" then buffs = all elseif mode ~= "off" then debuffs = harm end
+    if buffs then B.Sort(buffs, order) end
+    if debuffs then B.Sort(debuffs, order) end
     local icons
     if B.Opt("collapse") then buffs, icons = B.Split(buffs, timed, always) end
     local nb, nd = (buffs and #buffs or 0) + (icons and #icons or 0), debuffs and #debuffs or 0
@@ -757,6 +904,8 @@ function B.Refresh()
         follow(n - na, na, o, over > 0)
     end
     if nb + nd == 0 and not editing then show(false) return end
+    if editing and o.side and told and nd == 0 then debuffs = B.NO_HARM end
+    zones(editing and o.side, o)
     local lay, more = B.Stand(strip, buffs, debuffs, icons, o, now)
     fit(lay.buffs)
     B.dir = o.dir
@@ -774,29 +923,31 @@ function B.Stand(host, buffs, debuffs, icons, o, now)
     local shownB, moreB = B.Cap(nb)
     local shownD, moreD = 0, 0
     if debuffs then shownD, moreD = B.Cap(nd, B.DebuffCount()) end
-    local empty = nb + nd == 0
+    local empty = nb == 0 and (nd == 0 or debuffs[1].here)
     -- (Collapsed: "How many buffs" counts rows and icons together, the ones with a timer first.)
     local shownA = icons and math.max(0, shownB - #buffs) or 0
     shownB = shownB - shownA
+    local skipB, skipD = ns.buffOrder.Skip(buffs and #buffs or 0, shownB, o.order), ns.buffOrder.Skip(nd, shownD, o.order)
     local lay = B.Arrange(empty and 1 or shownB, shownD, shownA, o)
-    local function put(i, r, at, point, look)
+    local function put(i, r, at, point, look, size)
         local f = host.Face(i)
-        look = look or style
-        shape(f, look, sz, width)
-        paint(f, r, look, sz, width, now, B.HERE)
+        look, size = look or style, size or sz
+        shape(f, look, size, width)
+        paint(f, r, look, size, width, now, B.HERE)
         f:ClearAllPoints()
         f:SetPoint(point, host, point, at[1], at[2])
         f:Show()
+        if r and r.new then r.new = nil; B.FadeIn(f) end
         if host.Changed then host.Changed(f) end   -- (you may be pointing at it, and another buff stands in it now)
     end
     local point = lay.buffs.point
     if empty then
         put(1, nil, lay.buffs.at[1], point)
     else
-        for i = 1, shownB do put(i, buffs[i], lay.buffs.at[i], point) end
+        for i = 1, shownB do put(i, buffs[skipB + i], lay.buffs.at[i], point) end
     end
     local n = empty and 1 or shownB
-    for i = 1, shownD do put(n + i, debuffs[i], lay.debuffs.at[i], point) end
+    for i = 1, shownD do put(n + i, debuffs[skipD + i], lay.debuffs.at[i], lay.debuffs.point, lay.debuffs.style, lay.debuffs.size) end
     n = n + shownD
     for i = 1, shownA do put(n + i, icons[i], lay.always.at[i], point, "plain") end
     n = n + shownA
@@ -841,7 +992,7 @@ function B.Start()
         if ns.Placed then ns.Placed(strip, B.Place) end
         if ns.MoveHandle then
             B.handle = ns:MoveHandle(strip, { name = "your buffs", save = place, edit = true, pane = "buffs",
-                tie = { key = "buffs", name = B.NAME, room = B.Room, whole = true, stands = B.Stands, placed = function() return place().point ~= nil end,
+                tie = { key = "buffs", name = B.NAME, room = B.Room, whole = true, swing = B.Swing, stands = B.Stands, placed = function() return place().point ~= nil end,
                     first = function() return ns.frameHide.On("units") end },      -- (else it's under the game's own player frame)
                 menu = function() return B.OpenMenu() end,   -- (26.52.75: a right-click in Flow Edit Mode too)
                 onDone = function() B.Refresh() end })   -- (0.35.1020: the default way it grows follows its half)
@@ -880,7 +1031,8 @@ local function optRadio(choice, key, value, text, tip)
     end
 end
 B.CHOICES = { count = "How many buffs", style = "Look", perRow = "Icons per row", width = "List width",
-    size = "Icon size", grow = "Grow", across = "Icons across", updown = "Icons up and down", debuffs = "Debuffs", debuffCount = "How many debuffs" }
+    size = "Icon size", grow = "Grow", across = "Icons across", updown = "Icons up and down", order = "Order", debuffs = "Debuffs", debuffSize = "Debuffs' size",
+    debuffStyle = "Debuffs' look", debuffCount = "How many debuffs" }
 
 -- The tick for the always-on ones: in the right-click menu, Flow Settings and Flow Edit Mode's options.
 function B.CollapseRow()
@@ -919,14 +1071,32 @@ function B.Lines()
         elseif r.at == HUGE then unsure[#unsure + 1] = r.name
         else n = n + 1 end
     end
-    return { string.format("Flow Buffs: %s, icons %s and %s, collapse always-on buffs %s; %d with a timer; always on: %s; no end, but the game doesn't say it lasts for good: %s",
-        B.Opt("style"), B.Across(), B.Opt("updown"), B.Opt("collapse") and "ticked" or "not ticked", n,
+    local mode, side = B.Opt("debuffs"), B.Side()
+    local harm = mode == "off" and "no debuffs" or mode == "with" and "debuffs among them" or string.format("debuffs %s%s, %s of %d", mode,
+        side and side ~= mode and " (at the other side: no room)" or "", B.DebuffStyle(), B.DebuffSize())
+    return { string.format("Flow Buffs: order %s, grows %s, %s; %s, icons %s and %s, collapse always-on buffs %s; %d with a timer; always on: %s; no end, but the game doesn't say it lasts for good: %s",
+        B.Opt("order"), B.Grow(), harm, B.Opt("style"), B.Across(), B.Opt("updown"), B.Opt("collapse") and "ticked" or "not ticked", n,
         #on > 0 and table.concat(on, ", ") or "none", #unsure > 0 and table.concat(unsure, ", ") or "none"), fight }
 end
 
 -- The rows: each built on its own (ns.menu.SafeRows), so one that fails is left out and the menu still opens.
--- The first part (open in the menu) is the sort and the ways to Flow HUD and Flow Edit Mode; each choice
--- after it pops out. A row with menuOnly isn't on the tab.
+-- The first part (open in the menu) is the ticks and the ways to Flow HUD and Flow Edit Mode; each choice
+-- after it pops out: the order, the debuffs, the size, the look and place (B.CARDS: the same four on the tab, each in a card). A row with
+-- menuOnly isn't on the tab.
+B.CARDS = { { key = "shows", title = B.NAME, col = 1 }, { key = "order", title = "Order", col = 1 }, { key = "debuffs", title = "Debuffs", col = 2 },
+    { key = "size", title = "Size", col = 2 }, { key = "look", title = "Look and place", col = 1 } }
+B.CARD_OF = { order = "order", debuffs = "debuffs", debuffSize = "debuffs", debuffStyle = "debuffs", debuffCount = "debuffs",
+    count = "size", size = "size", width = "size", perRow = "size", style = "look", grow = "look", across = "look", updown = "look" }
+-- The tab's lines (ns.editPanes.PaneRows), each told its card.
+function B.Dealt(lines)
+    for _, row in ipairs(lines) do
+        row.card = "shows"
+        for key, words in pairs(B.CHOICES) do
+            if row.key == words then row.card, row.said = B.CARD_OF[key], key == "order" end
+        end
+    end
+    return lines
+end
 function B.MenuRows()
     local C = B.CHOICES
     local parts = {
@@ -937,13 +1107,6 @@ function B.MenuRows()
                 checked = B.Shown(),
                 refresh = function(it) it.checked = B.Shown() end,
                 func = function() B.Set(not B.Shown()) end }
-        end,
-        function()
-            return { kind = "buffs", key = "sortTime", text = "Sort by time left", stay = true,
-                tip = "Soonest to run out first, the ones with no end last. Untick for the order the game gives.",
-                checked = B.Opt("sortTime") and true or false,
-                refresh = function(it) it.checked = B.Opt("sortTime") and true or false end,
-                func = function() B.SetOpt("sortTime", not B.Opt("sortTime")) end }
         end,
         B.CollapseRow,
         function()
@@ -961,30 +1124,42 @@ function B.MenuRows()
                 tip = "The same choices on one page, with a sample of how they look.",
                 func = function() ns.settings:OpenFor("buffs") end }
         end,
-        function() return { title = true, text = C.count } end,
     }
-    for _, c in ipairs(B.COUNTS) do parts[#parts + 1] = optRadio(C.count, "count", c, B.CountText(c)) end
-    parts[#parts + 1] = function() return { title = true, text = C.style } end
-    for _, s in ipairs(B.STYLES) do parts[#parts + 1] = optRadio(C.style, "style", s[1], s[2], s[3]) end
-    parts[#parts + 1] = function() return { title = true, text = C.perRow } end
-    for _, c in ipairs(B.PER_ROW) do
-        parts[#parts + 1] = optRadio(C.perRow, "perRow", c, tostring(c), "How wide Flow Buffs is as icons (and as a list growing left or right).")
+    local function choices(title, list, add)
+        parts[#parts + 1] = function() return { title = true, text = title } end
+        for _, v in ipairs(list) do parts[#parts + 1] = add(v) end
     end
-    parts[#parts + 1] = function() return { title = true, text = C.width } end
-    for _, w in ipairs(B.WIDTHS) do parts[#parts + 1] = optRadio(C.width, "width", w[1], w[2], "How wide each row of the list is.") end
-    parts[#parts + 1] = function() return { title = true, text = C.size } end
-    for _, s in ipairs(B.SIZES) do parts[#parts + 1] = optRadio(C.size, "size", s, tostring(s)) end
+    local function opts(key, list, tip)      -- list: { { value, words, tip } } or numbers
+        choices(C[key], list, function(v)
+            if type(v) ~= "table" then v = { v, tostring(v) } end
+            return optRadio(C[key], key, v[1], v[2], v[3] or tip)
+        end)
+    end
+    local function counts(list)
+        local out = {}
+        for i, c in ipairs(list) do out[i] = { c, B.CountText(c) } end
+        return out
+    end
+    -- (As they are now, chosen or by themselves.)
+    local function nows(key, list, now, tip)
+        choices(C[key], list, function(v)
+            if type(v) ~= "table" then v = { v, tostring(v) } end
+            return function() return radio(C[key], v[2], function() return now() == v[1] end, function() B.SetOpt(key, v[1]) end, v[3] or tip) end
+        end)
+    end
+    opts("order", ns.buffOrder.WAYS)
+    opts("debuffs", B.DEBUFF_MODES)
+    nows("debuffSize", B.DEBUFF_SIZES, B.DebuffSize, "How big their icons are. Until you choose, half as big again as your buffs'. Mixed in with your buffs they have your buffs' size.")
+    nows("debuffStyle", B.DEBUFF_STYLES, B.DebuffStyle, "Until you choose: icons beside your buffs, else as your buffs.")
+    opts("debuffCount", counts(B.DEBUFF_COUNTS), "How many debuffs at most, where they aren't mixed in with your buffs.")
+    opts("count", counts(B.COUNTS))
+    opts("size", B.SIZES)
+    opts("width", B.WIDTHS, "How wide each row of the list is.")
+    opts("perRow", B.PER_ROW, "How wide Flow Buffs is as icons (and as a list growing left or right).")
+    opts("style", B.STYLES)
     for _, part in ipairs(ns.menu.GrowParts("buffs", C.grow, function() return place().grow end, B.SetGrow,
         "Up from the bottom half of your screen, down from the top half.")) do parts[#parts + 1] = part end
     for _, part in ipairs(B.AlignParts()) do parts[#parts + 1] = part end
-    parts[#parts + 1] = function() return { title = true, text = C.debuffs } end
-    for _, m in ipairs(B.DEBUFF_MODES) do
-        parts[#parts + 1] = optRadio(C.debuffs, "debuffs", m[1], m[2], "Debuffs on you, with a red edge: mixed in with your buffs, or apart after them.")
-    end
-    parts[#parts + 1] = function() return { title = true, text = C.debuffCount } end
-    for _, c in ipairs(B.DEBUFF_COUNTS) do
-        parts[#parts + 1] = optRadio(C.debuffCount, "debuffCount", c, B.CountText(c), "With debuffs apart: how many at most.")
-    end
     return ns.menu.SafeRows(parts, "buffs")
 end
 function B.OpenMenu()
@@ -1000,10 +1175,10 @@ if ns.settings and ns.settings.AddCheck then
         group = "key", topic = "buffs", window = "buttons", part = "buffs", editMode = true, frame = "FlowBuffStrip",
         label = "List my buffs and their time left",
         note = "(not checked in game yet)",
-        tip = "A small list under your player frame: the buffs on you with the time left, soonest to run out first. "
+        tip = "A small list under your player frame: the buffs on you with the time left. "
             .. "Look only: the self button is what casts the one that's due. Right-click it for how many, icons or a list, "
-            .. "the size, debuffs. Move it in Flow Edit Mode. Not checked in game yet.",
-        synonyms = { "buff", "buffs", "debuffs", "time left", "player frame", "strip", "list" },
+            .. "the size, the order, debuffs. Move it in Flow Edit Mode. Not checked in game yet.",
+        synonyms = { "buff", "buffs", "debuffs", "time left", "player frame", "strip", "list", "sort", "order" },
         get = function() return B.Shown() end,
         set = function(on) B.Set(on) end,
     })

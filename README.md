@@ -24,6 +24,7 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Buffs that stand still, debuffs beside them** (26.53.247, not checked in game yet): in Flow Buffs a heal over time comes and goes at the end that grows and nothing else moves. Debuffs can stand at the right or the left of your buffs, bigger, in a look of their own. Right-click a buff: Order, Debuffs.
 - **See who casts** (26.53.243, not checked in game yet): a casting enemy's nameplate comes forward with a bar for the spell and its seconds, amber when you can interrupt it; your target's lies over all. Names keep their room, and players have a small crest of their side.
 - **Nameplates that keep apart** (26.53.238, not checked in game yet): in a big pull the nameplates of enemies push each other away, each with the room it needs, and a thin black line round the bars shows where one ends. Both can be changed in Flow HUD, Nameplates.
 - **A dungeon's quests before its entrance** (26.53.236, not checked in game yet): with a dungeon run on your route Flow takes you to the quests you can pick up for it first, across the sea too, whatever you ticked or whichever mode is on, and never to the entrance from half-read quests right after a login. Hover the dungeon to see them: "Before you go: Rig Wars (Nogg, Orgrimmar)".
@@ -1830,10 +1831,11 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   Its clock shows server time, local time or both, marked S or L; click it for the next (0.35.1052). Click its free-slots item to open every bag (Shift: the keyring); "Fold the game's bag buttons into one" folds the
   game's bag and keyring buttons into it (0.35.1003).
 - **Flow Buffs** (0.35.974; off until you tick "List my buffs and their time left" or type `/flow buffs on`; not
-  checked in game yet): a plain list under your player frame of the buffs on you with the time left, soonest
-  first, at most 8 rows and then "+N more". Move it in Flow Edit Mode. (26.52.2) Right-click a buff for its options:
+  checked in game yet): a plain list under your player frame of the buffs on you with the time left,
+  at most 8 rows and then "+N more". Move it in Flow Edit Mode. (26.52.2) Right-click a buff for its options:
   how many (4 to 32, or all), a list or icons in rows, icons per row, the list's width, the icon size, which way it
-  grows, your debuffs (with your buffs or apart after them, and how many), sort by time left, and (26.52.107) "Collapse
+  grows, your debuffs (with your buffs, after them, or since 26.53.247 at the right or the left of them, in a size and look of their own,
+  and how many), the order (26.53.247: short ones at the end that grows, so that the rest stands still; soonest to run out first; or the game's), and (26.52.107) "Collapse
   always-on buffs": forms, tracking and auras as plain icons at the bottom, under the timed ones. (26.52.111) "Icons across"
   (left, center, right) and "Icons up and down" (top, middle, bottom of their room) say where the icons stand. The same options stand in
   Flow HUD, Buffs. Changes show at once, in a fight too. (26.52.18) Point at a buff for the

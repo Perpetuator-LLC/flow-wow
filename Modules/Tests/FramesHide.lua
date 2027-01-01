@@ -234,8 +234,12 @@ ns:Register("test", "buffs in a fight: where the game won't say, it fills Flow B
         strip:SetSize(220, 26)
         strip:SetPoint("TOPLEFT", 50, -60)
         BF.refused = nil
+        local function follow(from)
+            o.from = from
+            BF.Follow(strip, B.Layout(0, o), o)
+        end
         with(AR, "NewBox", newBox, function() with(BF, "Fight", function() return fight end, function()
-            BF.Follow(strip, 100, o)
+            follow(100)
             t:ok(BF.Ready() and calls.filter == "HARMFUL" and calls.SetUnit[1] == "player", "your debuffs, asked of the game")
             local put = calls.row.put
             t:ok(put.SetIcon == calls.row.icon and put.SetSpellName == calls.row.name and put.SetDurationText == calls.row.right and put.SetDurationBar == calls.row.bar,
@@ -249,15 +253,15 @@ ns:Register("test", "buffs in a fight: where the game won't say, it fills Flow B
             BF.See(true)
             t:ok(BF.host:IsShown() and calls.UpdateAllAuras, "the game won't say: in sight")
             o.style, o.size = "icons", 32
-            BF.Follow(strip, 60, o)
+            follow(60)
             t:eq(#boxes, 1, "nothing is made or moved in a fight")
             fight = false
             BF.See(false)
-            BF.Follow(strip, 60, o)
+            follow(60)
             t:ok(#boxes == 2 and calls.row.put.SetDurationText == calls.row.under and not calls.row.put.SetDurationBar, "another look after it: icons with the time under them")
             calls.refuse = "SetIcon"
             o.size = 40
-            with(FB, "Note", function(_, err) told[#told + 1] = err end, function() BF.Follow(strip, 60, o) end)
+            with(FB, "Note", function(_, err) told[#told + 1] = err end, function() follow(60) end)
             t:ok(not BF.Ready() and #told == 1, "the game refuses a part of it: not ready, and told of once: " .. tostring(told[1]))
         end) end)
         strip:Hide()

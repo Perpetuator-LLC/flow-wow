@@ -156,7 +156,8 @@ ns:Register("test", "click: \"Collapse always-on buffs\" turns forms and trackin
             hidden = false
             B.SetGrow("up")
             placed(faceOf("Test form"), "BOTTOMLEFT", 0, mid, "growing up: the icons still at the very bottom")
-            placed(faceOf("Test thorns"), "BOTTOMLEFT", 0, B.ROW + B.ALWAYS_GAP, "the soonest to run out right over them")
+            placed(faceOf("Test unsure"), "BOTTOMLEFT", 0, B.ROW + B.ALWAYS_GAP, "the one with no end right over them")
+            placed(faceOf("Test thorns"), "BOTTOMLEFT", 0, B.ROW + B.ALWAYS_GAP + 2 * rowH, "the shortest at the top")
             B.SetGrow("down")
             for _, mode in ipairs({ "with", "apart" }) do
                 B.SetOpt("debuffs", mode)

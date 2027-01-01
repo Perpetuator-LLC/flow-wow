@@ -5,11 +5,11 @@
 -- would have been nowhere. The game has a list for add-ons that it fills by itself (as on Flow's unit frames: Frames/Auras.lua), and it
 -- takes a name, a time and a bar: so these rows are drawn as Flow Buffs draws its own, and look the same.
 --
--- It stands where the debuffs start, after your buffs, from the moment the game won't say till it says again. Flow never learns what's in
+-- It stands where the debuffs start, after your buffs or beside them (26.53.247: in the size and look of their own), from the moment the game won't say till it says again. Flow never learns what's in
 -- it. It's made and placed out of a fight only, and hangs from the screen, not from Flow Buffs: whatever the game locks about it in a
 -- fight, Flow Buffs goes on moving and drawing.
 --
---   ns.buffsFight.Follow(strip, at, o)   out of a fight: where (so far along the way it grows) and how (B.LayoutOpts)
+--   ns.buffsFight.Follow(strip, lay, o)  out of a fight: where and how big (lay: B.Layout's answer for the debuffs) and how (o: B.LayoutOpts)
 --   ns.buffsFight.See(on)                in sight or not
 --   ns.buffsFight.Ready()                can it stand in, as Flow Buffs is set now?
 -------------------------------------------------------------------------------
@@ -56,6 +56,7 @@ function BF.Broke(err)
     ns.frameHide.Buffs()
 end
 
+-- o: { style, size, width, order }
 local function make(o)
     local AR = ns.auraArea
     if not BF.host then
@@ -69,7 +70,8 @@ local function make(o)
     local look = { style = o.style, size = o.size, width = o.width }
     local w, h, gx, gy = B.Cell(o.style, o.size, o.width)
     local put = { elementSpacing = gx, lineSpacing = gy, elementWidth = w, elementHeight = h }
-    local sort = type(AuraContainerSortMethod) == "table" and AuraContainerSortMethod.Expiration or nil
+    -- (The game can't order them by how long they last; in its own order what's new comes last, so the others stay.)
+    local sort = type(AuraContainerSortMethod) == "table" and AuraContainerSortMethod[o.order == "soonest" and "Expiration" or "Default"] or nil
     local did, err = AR.Do(box, "AddAuraGroup", "all", "HARMFUL", { maxFrameCount = BF.Most(), sortMethod = sort, layout = put,
         initializeFrame = function(b)
             local fine, why = pcall(BF.Row, b, look)
@@ -84,25 +86,26 @@ function BF.Most()
     return n > 0 and n < BF.ALL and n or BF.ALL
 end
 
--- As Flow Buffs is now. at: how much of its length your buffs take.
-function BF.Follow(strip, at, o)
+-- As Flow Buffs is now.
+function BF.Follow(strip, lay, o)
     if BF.refused or BF.Fight() then return end
-    local key = table.concat({ o.style, o.size, o.width, ns.bars.Style("buffs") }, ":")
+    local order = o.order == "soonest" and "soonest" or "game"
+    local key = table.concat({ lay.style, lay.size, lay.width, ns.bars.Style("buffs"), order }, ":")
     local box = BF.boxes[key]
     if not box then
         local err
-        box, err = make(o)
+        box, err = make({ style = lay.style, size = lay.size, width = lay.width, order = order })
         if BF.refused then return end
         if not box then BF.Broke(err) return end
         BF.boxes[key] = box
     end
     if BF.now and BF.now ~= box then BF.now:Hide() end
-    local AR, up, left = ns.auraArea, o.dir == "up", o.dir == "left"
-    local point = (up and "BOTTOM" or "TOP") .. (left and "RIGHT" or "LEFT")
+    local AR, point = ns.auraArea, lay.point
+    local up, left = point:find("BOTTOM", 1, true) ~= nil, point:find("RIGHT", 1, true) ~= nil
     local x, y = left and strip:GetRight() or strip:GetLeft(), up and strip:GetBottom() or strip:GetTop()
     if not (x and y) then return end
-    y = y + (up and at or -at)
-    local where = string.format("%s %s %d %d %.1f %.1f %.3f", key, o.dir, B.Cols(o.style, o.dir, o.perRow), BF.Most(), x, y, strip:GetScale())
+    x, y = x + lay.x, y + lay.y
+    local where = string.format("%s %s %d %d %.1f %.1f %.3f", key, point, lay.cols, BF.Most(), x, y, strip:GetScale())
     if BF.now == box and BF.where == where then return end
     BF.now, BF.where = box, where
     BF.host:SetScale(strip:GetScale())
@@ -116,8 +119,7 @@ function BF.Follow(strip, at, o)
         AR.Do(box, "SetFlowLayoutAnchorPoint", point)
         AR.Do(box, "SetFlowLayoutGrowthDirection", left and way.Left or way.Right, up and way.Up or way.Down)
     end
-    local w, _, gx = B.Cell(o.style, o.size, o.width)
-    AR.Do(box, "SetFlowLayoutMaximumLineSize", B.Cols(o.style, o.dir, o.perRow) * (w + gx) - gx + 0.5)
+    AR.Do(box, "SetFlowLayoutMaximumLineSize", lay.lineW + 0.5)
     box:Show()
 end
 

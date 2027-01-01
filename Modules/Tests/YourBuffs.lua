@@ -10,7 +10,7 @@ ns:Register("test", "your buffs: rows in order, times, the cap and the dock", fu
     t:eq(B.Time(7200), "2 h", "hours"); t:eq(B.Time(600), "10 min", "minutes"); t:eq(B.Time(45), "45 s", "seconds")
     t:eq(B.Time(nil), nil, "no time: none shown")
     local rows = B.Sort({ { name = "Fort", at = 1300 }, { name = "Thorns", at = math.huge }, { name = "Mark", at = 130 },
-                          { name = "Aura", at = math.huge } })
+                          { name = "Aura", at = math.huge } }, "soonest")
     t:eq(rows[1].name, "Mark", "soonest to run out first"); t:eq(rows[2].name, "Fort", "then the next")
     t:eq(rows[3].name, "Aura", "then the ones with no end, by name"); t:eq(rows[4].name, "Thorns", "the last of them")
     t:eq(B.Left(rows[1], 100), 30, "seconds left, from the time it ends")
@@ -145,23 +145,23 @@ ns:Register("test", "your buffs: options are saved, read back after a reload, an
     local was = ns.db.screen.buffStripLook
     ns.db.screen.buffStripLook = nil
     t:eq(B.Opt("count"), B.MAX, "nothing saved: the default count")
-    t:eq(B.Opt("sortTime"), true, "and sorted by time left")
+    t:eq(B.Opt("order"), "still", "and the short ones at the moving end")
     with(B, "Refresh", function() end, function()
-        t:ok(B.SetOpt("count", 16) and B.SetOpt("style", "icons") and B.SetOpt("sortTime", false) and B.SetOpt("debuffs", "apart"),
+        t:ok(B.SetOpt("count", 16) and B.SetOpt("style", "icons") and B.SetOpt("order", "soonest") and B.SetOpt("debuffs", "apart"),
             "the options take what the menu offers")
         t:eq(B.SetOpt("count", 7.5), false, "not a whole number: refused")
         t:eq(B.SetOpt("style", "grid"), false, "a look Flow doesn't have: refused")
         t:eq(B.SetOpt("nope", 1), false, "an option Flow doesn't have: refused")
     end)
     local saved = ns.db.screen.buffStripLook
-    t:ok(type(saved) == "table" and saved.count == 16 and saved.style == "icons" and saved.sortTime == false,
+    t:ok(type(saved) == "table" and saved.count == 16 and saved.style == "icons" and saved.order == "soonest",
         "saved in Flow's saved data, beside the strip's place")
     -- A reload: the game hands the saved table back as a new one.
     local copy = {}
     for k, v in pairs(saved) do copy[k] = v end
     ns.db.screen.buffStripLook = copy
     t:ok(B.Opt("count") == 16 and B.Opt("style") == "icons" and B.Opt("debuffs") == "apart", "read back after a reload")
-    t:eq(B.Opt("sortTime"), false, "an unticked sort stays unticked (false isn't \"nothing saved\")")
+    t:eq(B.Opt("order"), "soonest", "the order too")
     t:eq(B.Count(), 16, "the count is the cap")
     copy.count = 0
     t:eq(B.Count(), math.huge, "\"All\": no cap")
@@ -195,7 +195,7 @@ ns:Register("test", "settings: a menu's choices are one row of buttons in Flow S
         local ok, list = pcall(pane.rows)
         local choices = {}
         for _, r in ipairs(ok and S.ChoiceRuns(list) or {}) do if r.choice then choices[#choices + 1] = r.choice end end
-        t:eq(table.concat(choices, " | "), "How many buffs | Look | Icons per row | List width | Icon size | Grow | Icons across | Icons up and down | Debuffs | How many debuffs",
+        t:eq(table.concat(choices, " | "), "Order | Debuffs | Debuffs' size | Debuffs' look | How many debuffs | How many buffs | Icon size | List width | Icons per row | Look | Grow | Icons across | Icons up and down",
             "every choice of the menu, each one row")
     end
 end)
@@ -273,8 +273,9 @@ ns:Register("test", "click: right-click Flow Buffs opens its options, and each e
         for _, c in ipairs(B.DEBUFF_COUNTS) do
             pick(C.debuffCount, B.CountText(c), function() return B.Opt("debuffCount") == c end, "How many debuffs: " .. B.CountText(c))
         end
-        pick(nil, "Sort by time left", function() return B.Opt("sortTime") == false end, "Sort by time left: unticked")
-        pick(nil, "Sort by time left", function() return B.Opt("sortTime") == true end, "and ticked again")
+        for _, v in ipairs(B.DEBUFF_SIZES) do pick(C.debuffSize, tostring(v), function() return B.DebuffSize() == v end, "Debuffs' size: " .. v) end
+        for _, v in ipairs(B.DEBUFF_STYLES) do pick(C.debuffStyle, v[2], function() return B.DebuffStyle() == v[1] end, "Debuffs' look: " .. v[2]) end
+        for _, v in ipairs(ns.buffOrder.WAYS) do pick(C.order, v[2], function() return B.Opt("order") == v[1] end, "Order: " .. v[2]) end
         pick(nil, "Show Flow Buffs", function() return not B.Shown() end, "Show Flow Buffs: unticked hides it")
         pick(nil, "Show Flow Buffs", function() return B.Shown() end, "and ticked shows it again")
         local asked
@@ -344,7 +345,7 @@ ns:Register("test", "hover: a stone on your weapon has a row of its own, and poi
     ns.db.screen = ns.db.screen or {}
     local S = ns.db.screen
     local wasOn, wasLook, wasWeapon = S.buffStrip, S.buffStripLook, S.buffStripWeapon
-    S.buffStripLook, S.buffStripWeapon = nil, nil
+    S.buffStripLook, S.buffStripWeapon = { order = "soonest" }, nil
     local now = GetTime()
     local asked, says, read, told = 0, { true, 60000, 40, 900001, true, 120000, 0, 900001 }, 0, nil
     local tt = { lines = {}, NumLines = function(self) return #self.lines end }

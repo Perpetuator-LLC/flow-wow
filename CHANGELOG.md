@@ -1,5 +1,16 @@
 # Changelog
 
+## 26.53.247
+
+For Flow Buffs, the list of the buffs on you. Not checked in game yet:
+
+- **It stands still when a short buff comes and goes.** What lasts longest stands at the end that's fixed, and short ones come and go at the end that grows: in a list growing up, a heal over time pops up at the top and nothing under it moves. It goes by how long a buff lasts in full, not by what's left, so rows never swap places while they run down, and a buff cast again keeps its place. What comes fades in quickly where it stands.
+- **"Order"** (right-click a buff, or Flow HUD, Buffs) has three: "Short ones at the moving end", which it starts with, "Soonest to run out first", as it was, and "As the game gives them". It takes the place of the tick "Sort by time left"; if you had that unticked, you keep the game's order.
+- **Debuffs beside your buffs:** Debuffs, "At the right" or "At the left". They start level with your buffs, grow the same way, and neither moves the other. Where the screen ends they go to the other side.
+- **Debuffs have a size and a look of their own**, one and a half times your buffs' size until you choose, and icons only when they stand beside your buffs. With "After them" they're bigger now too; the size you want is one click. In a fight the game draws them in the same place, size and look.
+- With "How many buffs" set lower than what's on you, the short ones are shown and the longest are counted in "+N more".
+- The page Buffs of Flow HUD stands in cards (Order, Debuffs, Size, Look and place), and its sample shows a heal coming and going beside two debuffs. Flow Edit Mode shows the room your buffs and your debuffs take, each with its name.
+
 ## 26.53.246
 
 Not checked in game yet:

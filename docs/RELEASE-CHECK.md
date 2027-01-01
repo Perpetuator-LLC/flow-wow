@@ -27,7 +27,11 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.246; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.247; unchecked)
+- [ ] (26.53.247) With Flow Buffs on, long buffs on you, cast a heal over time on yourself a few times. **See:** it fades in at the end that grows (the top, in a list growing up) and goes again, and no other row moves; cast again before it ends, it keeps its place. The same in a fight. **(unchecked)**
+- [ ] (26.53.247) Right-click a buff, Debuffs, "At the right", and get a few debuffs. **See:** bigger icons beside your buffs, level with the end that's fixed, the time under each and none reaching into the next; your buffs come and go without moving them. Get one in a fight: same place, size and look, and no "blocked" message. **(unchecked)**
+- [ ] (26.53.247) Flow Edit Mode: drag Flow Buffs to the right edge of the screen and back. **See:** "Buffs" and "Debuffs" each over a faint area, moved as one; at the edge the debuffs go to the left, and back when there's room. **(unchecked)**
+- [ ] (26.53.247) `/flow hud`, Buffs: watch the sample for 20 seconds under each Order, then change Debuffs' size and look. **See:** a heal that comes and goes, with everything else still under the first order; no word cut off, nothing over the buttons below. **(unchecked)**
 - [ ] (26.53.246) With Flow Look on a mouse button: let it look for something and look at Flow Top Bar, then point at it, then at a Flow button. **See:** "MB5" on the bar, "Key: Mouse button 5 (MB5)" in the tooltip, and in the button's tooltip the whole name once, short in the presses under Ctrl. `/flow bind`: a bar button with a mouse key says MB5 too. **(unchecked)**
 - [ ] (26.53.245) With Flow's unit frames on, as a rogue or a druid in Cat Form: target an enemy and hit it. **See:** your combo points in a line inside Flow's target frame, green when a finisher is ready; WoW's own points nowhere; the frame doesn't grow or move as they come and go. Untick "Combo points" (`/flow hud`, Unit frames, Target). **See:** WoW's own are back. Tick it again. **(unchecked)**
 - [ ] (26.53.245) As a druid go into Bear or Cat Form and out. **See:** a thin blue line of your mana under your rage or energy while in the form, WoW's own mana bar nowhere. Spend mana, shift again: the line is shorter. **(unchecked)**
@@ -1455,9 +1459,9 @@ master. Parts 1 to 4 are the ones that must pass.
 - [ ] (26.52.3) With Profession steps off and Trainers on, and a profession whose next tier you can learn (skill 50 of 75).
   **See:** "Train Journeyman ..." on your usual route, once you can pay for it.
 - [ ] (26.52.2) Tick Flow Buffs (`/flow buffs on`), then right-click one of your buffs. **See:** a menu named Flow Buffs:
-  Show Flow Buffs, Sort by time left, Move in Flow Edit Mode, Open in Flow HUD, then How many buffs,
-  Look, Icons per row, List width, Icon size, Grow, Debuffs, How many debuffs. Pick 4, then Icons, 6 per row, size 32,
-  Grow Left, Debuffs Apart: each shows at once (four icons, filled right to left, "+N more" under them). Get a debuff
+  Show Flow Buffs, Move in Flow Edit Mode, Open in Flow HUD, then Order, Debuffs, their size, look and how many,
+  How many buffs, Icon size, List width, Icons per row, Look, Grow. Pick 4, then Icons, 6 per row, size 32,
+  Grow Left, Debuffs After them: each shows at once (four icons, filled right to left, "+N more" under them). Get a debuff
   (a mob's curse, a poison): it stands after the buffs with a red edge. Do the same in a fight: the menu opens and the
   changes show. Hover a buff: its tooltip (26.52.18's box) ends with "Right-click: Flow Buffs' options". Left-click on the world beside
   the icons still works. "Open in Flow HUD" opens its tab Buffs, with the same choices

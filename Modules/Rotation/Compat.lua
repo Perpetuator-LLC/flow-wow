@@ -361,6 +361,7 @@ function A.AlwaysOn(duration, expires) return duration == 0 and expires == 0 end
 -- debuffs. A harmful row carries harm = true.
 -- (26.52.18) A row also carries inst (the aura's ID on the unit) and spell (its spell ID) for its tooltip
 -- (AuraTip.lua), each nil when the game doesn't say: that alone never spoils the read.
+-- (26.53.247) lasts: how long it lasts in full, nil when the game doesn't say or it has no end (Flow Buffs' order, BuffOrder.lua).
 -- A row carries always = true when the game says it has no time to count (A.AlwaysOn), for Flow Buffs' collapsed icons.
 function A.Auras(unit, filter, into)
     local harm = filter == "HARMFUL"
@@ -390,6 +391,7 @@ function A.Auras(unit, filter, into)
         row.inst, row.spell = inst, spell
         row.at = (expires > 0) and expires or math.huge
         row.always = A.AlwaysOn(lasts, expires) or nil
+        row.lasts = type(lasts) == "number" and lasts > 0 and lasts or nil
         out[n] = row
     end
     for i = #out, n + 1, -1 do out[i] = nil end

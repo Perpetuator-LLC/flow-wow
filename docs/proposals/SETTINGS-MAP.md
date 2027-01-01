@@ -214,7 +214,7 @@ Three rows came after this list was made (26.53.207, "Hide the game's own party 
 | Hide the game's own player and target frames | On their windows, Flow Unit Frames | Moves | Flow HUD, Unit frames | about Flow Unit Frames |
 | Lock Flow Unit Frames | On their windows, Flow Unit Frames | Moves | Flow HUD, Unit frames | about Flow Unit Frames |
 | Show Flow Buffs | On their windows, Flow Buffs | Moves | Flow HUD, Buffs, or right-click a buff | about Flow Buffs |
-| Sort by time left | On their windows, Flow Buffs | Moves | Flow HUD, Buffs, or right-click a buff | about Flow Buffs |
+| Sort by time left (Order since 26.53.247) | On their windows, Flow Buffs | Moves | Flow HUD, Buffs, or right-click a buff | about Flow Buffs |
 | Collapse always-on buffs | On their windows, Flow Buffs | Moves | Flow HUD, Buffs, or right-click a buff | about Flow Buffs |
 | Show weapon stones, oils and poisons | On their windows, Flow Buffs | Moves | Flow HUD, Buffs, or right-click a buff | about Flow Buffs |
 | How many buffs | On their windows, Flow Buffs | Moves | Flow HUD, Buffs, or right-click a buff | about Flow Buffs |
