@@ -4,24 +4,26 @@
 -- combo, and then if they start casting, I think it should be 2 pixels tall." One plate, top to bottom:
 --
 --   the name's line     the name, and its health in numbers at the right end
---   the cast line       only while it casts: the spell's name takes the name's line, the seconds left the number's place
---   health
+--   the cast line       only while it casts: the spell takes the name's place, with its seconds right behind it
+--   health              with a thin light line where your finishing blow starts to work (S.Notch)
 --   threat              the threat bar's own picture (PlateThreatBar.lua), without its edge; your target's share stands
 --                       outside the plate at its right, so it takes no height
 --   combo points        five short dashes across the plate, or the round dots (PlateCombo.lua); your target's only
 --
--- At its left, as tall as all of it, stands the square with its level, sign and raid mark (26.53.147, PlateSquare.lua), and
--- your target's picture beside that if you want one. The square's room is always there and as high as every line together,
--- whichever of them show now.
+-- At its left, foot on foot with the bars, stand the level and the signs, and beyond them your target's picture if you want one
+-- (PlateSquare.lua). Only the level's room is always there.
 --
--- Each has a dark track and stands one unit from the next. While a mob casts only the name's line moves, up by the cast
--- line; nothing under it does. (A taller cast bar with the words inside would be another S.Lay and another place for
--- the words: S.Words and S.Lay are the two that say so.)
+-- Each has a dark track and stands one unit from the next: clear, black, or not at all (S.GAPS). While a mob casts only the
+-- name's line moves, up by the cast line; nothing under it does.
 --
--- NUMBERS (26.53.101). None stands on a bar: 3 high holds no words. Each has one place, so the eye learns it, and a column
--- of its own as wide as its longest, so the name never moves as digits change (and nothing has to measure a text the game
--- hides). Health at the left end, before the name, was drawn too: the names then start at a different place on your target
--- than on the others, and jump as you change target.
+-- NUMBERS (26.53.101). Each has one place, so the eye learns it, and a column of its own as wide as its longest, so the name
+-- never moves as digits change (and nothing has to measure a text the game hides). (26.53.153) The health keeps its place while
+-- the mob casts too: "they can't tell if they cross the threshold". Where room is short the spell's name is cut, never a number.
+--
+-- THE BIG SIZE (26.53.153) has bars high enough for words, so they stand in them: health with its amount and its percent, the
+-- share of threat, the spell with its seconds; the name alone stays above. For everything, or only for elites and bosses
+-- (f.big, S.Bigger); a unit frame has it once it's tall enough (f.size, UnitFrames.lua). S.Lay and placeWords are the two that
+-- know the difference.
 --
 -- UNIT FRAMES (26.53.148, UnitFrames.lua) are this same drawing, a little larger: S.New(parent, up, { power = true, ... }) has
 -- a line for mana, rage or energy where a plate has its threat, and no room kept for combo points.
@@ -48,6 +50,19 @@ S.SIZES = {
     { key = "321", label = "3, 2, 1", health = 3, threat = 2, combo = 1 },
     { key = "432", label = "4, 3, 2", health = 4, threat = 3, combo = 2 },
     { key = "642", label = "6, 4, 2", health = 6, threat = 4, combo = 2 },
+    { key = "big", label = "Big", health = 12, threat = 9, combo = 3, cast = 11, words = true,
+      tip = "Bars high enough for the words to stand in them: health with its amount and percent, the share of threat, the spell with its seconds." },
+}
+S.BIG = S.SIZES[4]
+S.LEVELS = {
+    { key = "plain", label = "Plain number", tip = "The level at the left, with a soft shadow close behind it." },
+    { key = "soft", label = "Soft circle", tip = "The same, with a soft dark patch behind it and behind each sign beside it." },
+    { key = "name", label = "In the name", tip = "The level stands before the name. The signs stay at the left." },
+}
+S.GAPS = {
+    { key = "clear", label = "Clear", tip = "A thin gap between the bars that you can see through." },
+    { key = "black", label = "Black", tip = "The same gap, black." },
+    { key = "none", label = "None", tip = "Bar to bar, nothing between them. Combo points keep a thin line between each other, so you can count them." },
 }
 S.LOOKS = {
     { key = "dashes", label = "Dashes", tip = "Five short lines across the plate." },
@@ -59,8 +74,9 @@ S.NUMBERS = {
     { key = "all", label = "All enemies", tip = "The same, and each other enemy's health in percent." },
 }
 S.CAST, S.GAP, S.NAME, S.FONT = 2, 1, 10, 9     -- the cast line, between two lines, the name's line and its letters
-S.BESIDE = 2                                     -- between the plate and the square at its left
+S.BESIDE = 2                                     -- between the plate and what stands at its left
 S.SMALL = 8                                      -- the letters of the others' health
+S.INSET = 3                                      -- a word in a bar, from the bar's end (the big size)
 S.WIDTH = 124                                    -- how wide, where the game doesn't say
 S.HOSTILE, S.NEUTRAL, S.TAPPED = { 0.80, 0.14, 0.12 }, { 0.88, 0.76, 0.12 }, { 0.50, 0.50, 0.50 }
 S.AMBER, S.GREY = { 1.00, 0.70, 0.15 }, { 0.62, 0.62, 0.64 }     -- a cast you can interrupt, one you can't
@@ -73,14 +89,20 @@ function S.Of(list, key)
 end
 S.SIZES.start, S.NUMBERS.start = 2, 3          -- (26.53.147: 4, 3, 2 and every enemy's; it was 3, 2, 1 and your target's)
 S.PICTURES = Q.KINDS
-S.LISTS = { size = S.SIZES, combo = S.LOOKS, numbers = S.NUMBERS, picture = S.PICTURES }
+S.LISTS = { level = S.LEVELS, gap = S.GAPS, size = S.SIZES, combo = S.LOOKS, numbers = S.NUMBERS, picture = S.PICTURES }
 function S.Size() return S.Of(S.SIZES, cfg().size) end
+function S.Level() return S.Of(S.LEVELS, cfg().level).key end
+function S.Gap() return S.Of(S.GAPS, cfg().gap).key end
 function S.Look() return S.Of(S.LOOKS, cfg().combo).key end
 function S.Numbers()
     local v = cfg().numbers
     return S.Of(S.NUMBERS, v == true and "mine" or v).key      -- (true: the tick of 26.53.98)
 end
 function S.PictureKind() return S.Of(S.PICTURES, cfg().picture).key end
+-- Elites and bosses in the big size, whatever the rest have.
+function S.Bigger() return cfg().bigger == true end
+-- The size of this one. f.size: its own (a unit frame, a sample); f.big: it's an elite or a boss.
+function S.SizeOf(f) return f.size or (f.big and S.Bigger() and S.BIG) or S.Size() end
 
 -------------------------------------------------------------------------------
 -- The rules (pure)
@@ -95,34 +117,42 @@ end
 function S.Px(units, k) return math.max(1, math.floor(units * k + 0.5)) / k end
 
 -- Where every line stands. y: how far its top is under the top of the health bar (what's above it is below 0); h: how high.
--- has: { threat, combo, casting, dots, power (a unit frame: the second line is its power, and there's no third) }. out: a table to fill again. -> out
-function S.Lay(size, k, has, out)
+-- has: { threat, combo, casting, dots, power (a unit frame: the second line is its power, and there's no third) }. between: the
+-- gap's key. out: a table to fill again. -> out
+function S.Lay(size, k, has, out, between)
     out = out or {}
-    local gap = S.Px(S.GAP, k)
+    local one = S.Px(S.GAP, k)
+    local gap = between == "none" and 0 or one
     out.health = S.Px(size.health, k)
-    out.threat, out.combo, out.cast = S.Px(size.threat, k), has.dots and PC.HEIGHT or S.Px(size.combo, k), S.Px(S.CAST, k)
+    out.threat, out.combo, out.cast = S.Px(size.threat, k), has.dots and PC.HEIGHT or S.Px(size.combo, k), S.Px(size.cast or S.CAST, k)
     local y = out.health + gap
     out.threatY = y
     if has.threat then y = y + out.threat + gap end
-    out.comboY = y + (has.dots and gap or 0)
-    if has.combo then y = out.comboY + out.combo + gap end
-    out.under = y - gap
+    out.bars = y - gap                                        -- (the foot of the bars: the dots aren't one)
+    out.comboY = has.dots and out.bars + 2 * one or y
+    if has.combo then
+        y = out.comboY + out.combo + gap
+        if not has.dots then out.bars = y - gap end
+    end
+    out.under = has.combo and out.comboY + out.combo or out.bars
     out.castY = -(gap + out.cast)
-    out.nameY = has.casting and out.castY - gap or -gap       -- the bottom of the name's line
-    -- The square: from the top of the name's line (no cast) to the bottom of the last line, if all of them showed.
-    out.above = S.Px(S.NAME, k) + gap
-    out.side = out.above + out.health + gap + out.threat
-    if not has.power then out.side = out.side + gap + (has.dots and gap or 0) + out.combo end
+    out.nameY = (has.casting and out.castY or 0) - one        -- the bottom of the name's line
+    -- For what stands at its left: from the top of the name's line (no cast) to the foot of the last line, if all of them showed.
+    out.above = S.Px(S.NAME, k) + one
+    -- (The big size has high lines: without threat the level would hang far under the one bar there is.)
+    out.foot = out.health + ((has.threat or not size.words) and gap + out.threat or 0)
+    if not has.power and (has.combo or not size.words) then out.foot = out.foot + (has.dots and 2 * one or gap) + out.combo end
+    out.side = out.above + out.foot
     out.gap = gap
     return out
 end
 
--- Which words stand on the name's line. numbers: "none", "mine", "all". -> what the line says ("name", "spell"), what
--- stands at its right ("health", "percent", "secs", ""), and whether the share of threat stands beside its bar
-function S.Words(casting, numbers, target)
+-- Which numbers it has. numbers: "none", "mine", "all"; big: they stand in the bars. -> its health ("health", "percent", "both"
+-- or "": none), and whether the share of threat is written
+function S.Words(numbers, target, big)
     local mine = target and numbers ~= "none" or false
-    if casting then return "spell", "secs", mine end
-    return "name", mine and "health" or (numbers == "all" and "percent") or "", mine
+    if big then return (mine or numbers == "all") and "both" or "", mine end
+    return mine and "health" or (numbers == "all" and "percent") or "", mine
 end
 
 -- The health bar's colour. reaction: the game's 1 to 8; tapped: someone else's.
@@ -157,6 +187,22 @@ function S.Share(r, hidden)
 end
 
 -------------------------------------------------------------------------------
+-- Finishing blows: a spell that can only be used on a target with little health left. key: its name; share: how little.
+-- Another is one more registration.
+-------------------------------------------------------------------------------
+ns:Register("finisher", "Execute", { share = 0.20 })
+ns:Register("finisher", "Hammer of Wrath", { share = 0.20 })
+-- The highest share at which one your character knows can be used, or nil: none.
+function S.NotchShare(knows)
+    knows = knows or function(spell) return ns.rotation:Knows(spell) end
+    local best
+    for spell, def in ns:Each("finisher") do
+        if knows(spell) and (not best or def.share > best) then best = def.share end
+    end
+    return best
+end
+
+-------------------------------------------------------------------------------
 -- One plate
 -------------------------------------------------------------------------------
 S.all = setmetatable({}, { __mode = "k" })       -- every one made
@@ -179,13 +225,7 @@ S.LONGEST = { health = "188K/188K", healthPoint = "1.88K/1.88K", percent = "100%
 local columns
 function S.Column(what)
     if not columns then
-        local f = CreateFrame("Frame", nil, UIParent)
-        f:Hide()
-        local function long(size, s, least)
-            local t = words(f, "LEFT", size)
-            t:SetText(s)
-            return math.max(least, math.ceil((tonumber(A.Safe(t:GetStringWidth())) or 0) + 2))
-        end
+        local function long(size, s, least) return math.max(least, Q.Wide(s, size) + 2) end
         columns = { percent = long(S.SMALL, S.LONGEST.percent, 18), secs = long(S.FONT, S.LONGEST.secs, 18), share = long(S.FONT, S.LONGEST.percent, 20),
             health = math.max(long(S.FONT, S.LONGEST.health, 40), long(S.FONT, S.LONGEST.healthPoint, 40)) }
     end
@@ -198,28 +238,36 @@ local function line(f, y, h, region)
     region:SetHeight(h)
 end
 
--- opts, for a unit frame: power (it has that line), bright (its name is white, your target or not), ending = fn(f, casting) -> what
--- stands at the right of the name's line, as S.Words' second answer.
+-- opts, for a unit frame: power (it has that line), bright (its name is white, your target or not), ending = fn(f, big) -> its
+-- health's numbers, as S.Words' first answer.
 function S.New(parent, up, opts)
     opts = opts or {}
     local f = CreateFrame("Frame", nil, parent)
     f:SetFrameLevel((parent:GetFrameLevel() or 0) + (up or 1))
     f:SetSize(S.WIDTH, 3)
+    f.black = f:CreateTexture(nil, "BACKGROUND", nil, -4)            -- (seen between the bars, if that's to be black)
+    f.black:SetColorTexture(0, 0, 0, 1)
     f.square = Q.New(f)
-    f.name = words(f, "LEFT")
-    f.right = words(f, "RIGHT")                                       -- the seconds of a cast
-    f.nums = { health = words(f, "RIGHT"), percent = words(f, "RIGHT", S.SMALL) }
-    f.nums.percent:SetTextColor(0.66, 0.66, 0.66)
-    f.share = words(f, "LEFT")                                        -- the threat, outside at the right
-    f.share:SetWidth(S.Column("share"))
+    f.over = CreateFrame("Frame", nil, f)                             -- the words: over the bars, which are frames too
+    f.over:SetAllPoints(f)
+    f.over:SetFrameLevel(f:GetFrameLevel() + 12)
+    f.name, f.spell = words(f.over, "LEFT"), words(f.over, "LEFT")
+    f.spell:Hide()
+    f.right = words(f.over, "LEFT")                                   -- the seconds of a cast
+    f.nums = { health = words(f.over, "RIGHT"), percent = words(f.over, "RIGHT", S.SMALL) }
+    f.share = words(f.over, "LEFT")                                   -- the threat
     f.health = ns.ui.Bar(f, { area = "plates" })
     f.health:SetFrameLevel(f:GetFrameLevel() + 1)
     track(f.health, f.health)
+    f.notch = f.health:CreateTexture(nil, "OVERLAY")
+    f.notch:SetColorTexture(1, 1, 1, 0.9)
+    f.notch:Hide()
     f.cast = ns.ui.Bar(f, { area = "plates" })
     f.cast:SetFrameLevel(f:GetFrameLevel() + 1)
     track(f.cast, f.cast)
     f.cast:Hide()
-    f.has, f.lay, f.wide = {}, {}, S.WIDTH
+    f.has, f.lay, f.wide, f.what = {}, {}, S.WIDTH, ""
+    f.reach, f.room, f.low, f.framed, f.size, f.big, f.words, f.notchAt = 0, 0, false, false, false, false, false, false
     f.ending, f.bright, f.power = opts.ending or false, opts.bright or false, false
     if opts.power then
         f.power = ns.ui.Bar(f, { area = "plates" })
@@ -230,7 +278,6 @@ function S.New(parent, up, opts)
         f.bar = B.New(f, 1, true)
         f.bar:Hide()
         f.bar.away = true
-        f.share:SetPoint("LEFT", f.bar, "RIGHT", 3, 0)
     end
     S.Place(f)
     S.all[f] = true
@@ -248,34 +295,135 @@ local function pixels(f)
 end
 ns:On("DISPLAY_SIZE_CHANGED", function() high = nil end)
 
--- The words across the line, in the room they have now.
+-- The letters and colours of the words, which differ in a bar: white there, whatever the bar's own colour is.
+S.IN_BAR = { health = 10, percent = 10, share = 8, spell = 9, secs = 9 }
+local function dress(f, big)
+    local own = S.IN_BAR
+    local function set(t, size, justify) t:SetFont(STANDARD_TEXT_FONT, size, "OUTLINE"); t:SetJustifyH(justify) end
+    set(f.nums.health, big and own.health or S.FONT, big and "LEFT" or "RIGHT")
+    set(f.nums.percent, big and own.percent or S.SMALL, "RIGHT")
+    set(f.share, big and own.share or S.FONT, big and "RIGHT" or "LEFT")
+    set(f.spell, big and own.spell or S.FONT, "LEFT")
+    set(f.right, big and own.secs or S.FONT, big and "RIGHT" or "LEFT")
+    local c = big and 1 or 0.66
+    f.nums.percent:SetTextColor(c, c, c)
+    f.share:ClearAllPoints()
+    if f.bar then
+        if big then f.share:SetPoint("RIGHT", f.bar, "RIGHT", -S.INSET, 0) else f.share:SetPoint("LEFT", f.bar, "RIGHT", 3, 0) end
+    end
+    f.share:SetWidth(S.Column("share"))
+    f.wrote = nil                                 -- (its colour has to be said again)
+    f.told = nil
+end
+-- One word at an end of a bar.
+local function into(t, bar, side, wide)
+    t:ClearAllPoints()
+    t:SetPoint(side, bar, side, side == "LEFT" and S.INSET or -S.INSET, 0)
+    t:SetWidth(wide)
+end
+-- The words, in the room they have now.
 local function placeWords(f)
-    local y, casting = -f.lay.nameY, f.has.casting
-    local what, share, _
-    if f.ending then what, share = f.ending(f, casting), false else _, what, share = S.Words(casting, S.Numbers(), f.target) end
-    local right = S.Column(what)
+    local y, casting, big, q = -f.lay.nameY, f.has.casting or false, f.words, f.square
+    local what, share
+    if f.ending then what, share = f.ending(f, big), false else what, share = S.Words(S.Numbers(), f.target, big) end
     f.what = what
-    for key, text in pairs(f.nums) do text:SetShown(key == what) end
-    f.right:SetShown(what == "secs")
+    f.nums.health:SetShown(what == "health" or what == "both")
+    f.nums.percent:SetShown(what == "percent" or what == "both")
     f.share:SetShown(share)
-    local text = what == "secs" and f.right or f.nums[what]
-    if text then
-        text:ClearAllPoints()
-        text:SetPoint("BOTTOMRIGHT", f, "TOPRIGHT", 0, y)
-        text:SetWidth(right)
-        right = right + 2
+    f.name:SetShown(big or not casting)
+    f.spell:SetShown(casting); f.right:SetShown(casting)
+    -- The level before the name, if that's where it goes.
+    local left = 0
+    if q.look == "name" and (q.text or "") ~= "" then
+        for _, region in ipairs({ q.level, q.skull }) do
+            region:ClearAllPoints()
+            region:SetPoint("BOTTOMLEFT", f, "TOPLEFT", 0, y + (region == q.skull and 0 or 0.5))
+        end
+        left = (q.text == "skull" and 11 or Q.Wide(q.text, S.FONT)) + 2
+    end
+    local room = f.wide - left
+    if big then
+        local half = f.wide - 2 * S.INSET
+        into(f.nums.health, f.health, "LEFT", half); into(f.nums.percent, f.health, "RIGHT", half)
+        into(f.spell, f.cast, "LEFT", math.max(20, half - S.Column("secs") - 2)); into(f.right, f.cast, "RIGHT", S.Column("secs"))
+    else
+        local text = f.nums[what]
+        if text then
+            text:ClearAllPoints()
+            text:SetPoint("BOTTOMRIGHT", f, "TOPRIGHT", 0, y)
+            text:SetWidth(S.Column(what))
+            room = room - S.Column(what) - 2
+        end
+        if casting then
+            -- As wide as it is, so the seconds come right behind it, or cut where there isn't the room. (One the game hides
+            -- can't be measured: all the room.)
+            local secs = S.Column("secs")
+            local most = math.max(12, room - secs - 2)
+            local spell = A.Safe(f.spelling)
+            f.spell:ClearAllPoints()
+            f.spell:SetPoint("BOTTOMLEFT", f, "TOPLEFT", left, y)
+            f.spell:SetWidth(type(spell) == "string" and math.min(most, Q.Wide(spell, S.FONT) + 2) or most)
+            f.right:ClearAllPoints()
+            f.right:SetPoint("BOTTOMLEFT", f.spell, "BOTTOMRIGHT", 2, 0)
+            f.right:SetWidth(secs)
+        end
     end
     f.name:ClearAllPoints()
-    f.name:SetPoint("BOTTOMLEFT", f, "TOPLEFT", 0, y)
-    f.name:SetWidth(math.max(20, f.wide - right))
+    f.name:SetPoint("BOTTOMLEFT", f, "TOPLEFT", left, y)
+    f.name:SetWidth(math.max(20, room))
 end
 S.PlaceWords = placeWords
+
+-- How far the left side reaches, and the picture and the edge (f.left: what of the game's hangs on it) put there.
+-- f.reach: that far; f.room: what of it is always kept. f.moved(f): called when that changes.
+local function placeLeft(f)
+    local L, q, p = f.lay, f.square, f.picture
+    local reach = not f.low and q.wide > 0 and S.BESIDE + q.wide or 0
+    local room = not f.low and q.room > 0 and S.BESIDE + q.room or 0
+    if p and p.shows then
+        p:ClearAllPoints()
+        if f.low then p:SetPoint("LEFT", f, "TOPRIGHT", 5 + S.Column("share"), L.above - L.side / 2)
+        else
+            p:SetPoint("RIGHT", f, "TOPLEFT", -(reach + S.BESIDE), L.above - L.side / 2)
+            reach = reach + S.BESIDE + p.side + p.over
+        end
+    end
+    f.reach = reach
+    if f.left then
+        f.left:ClearAllPoints()
+        f.left:SetPoint("RIGHT", f, "TOPLEFT", -reach, -L.health / 2)
+    end
+    if f.room ~= room then
+        f.room = room
+        if f.moved then f.moved(f) end
+    end
+end
+-- What stands at the left, put again. -> false: a mark Flow can't draw
+local function putSigns(f)
+    local s = f.put
+    if not s then placeLeft(f) return true end
+    local p = f.picture
+    if p then
+        Q.PictureSize(p, f.lay.side)
+        f.framed = Q.Ring(p, s.class)
+    end
+    s.framed, s.todo, s.now = p and p.shows and f.framed or nil, f.todo, f.now
+    local drew = Q.Put(f.square, s)
+    placeLeft(f)
+    return drew
+end
+
 -- Every line in its place (after a change of size, scale, or of what shows).
 function S.Place(f)
     local k = pixels(f)
     f.k = k
     f.has.dots = S.Look() == "dots"
-    local L = S.Lay(S.Size(), k, f.has, f.lay)
+    local size, between = S.SizeOf(f), S.Gap()
+    local big = size.words or false
+    local other = f.words ~= big or not f.dressed
+    if other then f.words, f.dressed = big, true; dress(f, big) end
+    local L = S.Lay(size, k, f.has, f.lay, between)
+    if other and f.hung then f.hung(f) end                  -- (whoever hung it up: the big one wants room over it for its cast)
     f:SetSize(f.wide, math.max(L.health, L.under))
     line(f, 0, L.health, f.health)
     line(f, L.castY, L.cast, f.cast)
@@ -286,20 +434,52 @@ function S.Place(f)
         if f.has.dots then d:SetPoint("TOP", f, "TOP", 0, -L.comboY)
         else line(f, L.comboY, L.combo, d) end
     end
-    placeWords(f)
-    if f.sideNow ~= L.side then
-        f.sideNow = L.side
-        Q.Size(f.square, L.side)
-        f.square:ClearAllPoints()
-        f.square:SetPoint("TOPRIGHT", f, "TOPLEFT", -S.BESIDE, L.above)
-        if f.put then Q.Put(f.square, f.put) end
-        if f.picture then f.picture:SetSize(L.side, L.side) end
-        if f.moved then f.moved(f) end
+    -- (Behind all of them: what shows of it is only what's between.)
+    f.black:SetShown(between ~= "clear")
+    if between ~= "clear" then
+        local top = f.has.casting and L.castY or 0
+        line(f, top, L.bars - top, f.black)
     end
+    if f.notchAt then
+        f.notch:ClearAllPoints()
+        f.notch:SetPoint("TOPLEFT", f.health, "TOPLEFT", math.floor(f.wide * f.notchAt * k + 0.5) / k, 0)
+        f.notch:SetSize(S.Px(1, k), L.health)
+    end
+    local q = f.square
+    local again = Q.Set(q, L.side, S.Level(), f.low)
+    if again or f.placedAt ~= L.foot then
+        f.placedAt = L.foot
+        q:ClearAllPoints()
+        if f.low then q:SetPoint("CENTER", f, "TOPLEFT", 0, -(L.foot + 3 + Q.DO / 2)) else q:SetPoint("CENTER", f, "TOPLEFT", -S.BESIDE, -L.foot) end
+        putSigns(f)
+    end
+    placeWords(f)
 end
--- How much room the square takes at the left, and your target's picture with it. (f.moved(f): called when that changes.)
-function S.Side(f)
-    return f.lay.side + S.BESIDE + (f.picture and f.picture.shows and f.lay.side + S.BESIDE or 0)
+-- How much room is always kept at the left, and how far what stands there now reaches.
+function S.Room(f) return f.room end
+function S.Side(f) return f.reach end
+-- In one row under it instead, clear of the left (the game keeps something there that won't move).
+function S.Low(f, on)
+    on = on and true or false
+    if f.low == on then return end
+    f.low = on
+    S.Place(f)
+end
+-- It's an elite or a boss: the big size, if you ticked that.
+function S.Big(f, on)
+    on = on and true or false
+    if f.big == on then return end
+    f.big = on
+    S.Place(f); S.DashesAgain(f)
+end
+-- Where a finishing blow starts to work, for your target. share: nil: the one of your own spells. It's a place on the bar: no
+-- health is compared, so it works where the game hides it.
+function S.Notch(f, on, share)
+    share = on and (share or S.NotchShare()) or false
+    f.notch:SetShown(share and true or false)
+    if f.notchAt == share then return end
+    f.notchAt = share
+    S.Place(f)
 end
 -- Its scale may have changed since (the game grows your target's plate).
 function S.Fit(f)
@@ -320,14 +500,19 @@ end
 -------------------------------------------------------------------------------
 -- What it shows
 -------------------------------------------------------------------------------
-function S.Name(f, name)
-    f.said = name                       -- (may be hidden: only ever handed on)
-    if not f.has.casting then f.name:SetText(name) end
-end
--- What stands in the square (Q.Put's table; kept, for a change of size). -> false: a mark Flow can't draw
+function S.Name(f, name) f.name:SetText(name) end         -- (may be hidden: only ever handed on)
+-- Its level, kind and raid mark (Q.Put's table; kept, for a change of size). -> false: a mark Flow can't draw
 function S.Square(f, s)
     f.put = s
-    return Q.Put(f.square, s)
+    local was = f.square.text
+    local drew = putSigns(f)
+    if f.square.look == "name" and f.square.text ~= was then placeWords(f) end
+    return drew
+end
+-- What to do with it for your quests: todo { kind, label, icon, trim } or nil; now: "route" or "follow" when it's for your step.
+function S.Marks(f, todo, now)
+    f.todo, f.now = todo, now
+    putSigns(f)
 end
 -- Your target's picture. f.unit: whose it is (nil: nobody's).
 function S.Picture(f)
@@ -336,15 +521,12 @@ function S.Picture(f)
     if not f.picture then
         if kind == "none" or not unit then return end
         f.picture = Q.NewPicture(f)
-        f.picture:SetSize(f.lay.side, f.lay.side)
-        f.picture:SetPoint("TOPRIGHT", f.square, "TOPLEFT", -S.BESIDE, 0)
     end
-    local was = f.picture.shows
+    Q.PictureSize(f.picture, f.lay.side)
     Q.Picture(f.picture, kind, unit)
-    if (was == nil) ~= (f.picture.shows == nil) and f.moved then f.moved(f) end
+    putSigns(f)
 end
 local function nameColor(f)
-    if f.has.casting then return end
     local c = (f.target or f.bright) and 1 or 0.8
     f.name:SetTextColor(c, c, c)
 end
@@ -353,6 +535,7 @@ function S.Target(f, target)
     if f.target == target then return end
     f.target = target
     nameColor(f)
+    S.Notch(f, target)
     placeWords(f)
     if not target then S.Write(f, nil) end
     S.Picture(f)
@@ -362,15 +545,15 @@ end
 -- the plate asked to say it again, when the place changed.
 function S.Health(f, unit, cur, max)
     local what = f.what
-    local text = f.nums[what]
-    if not text then return end
+    if what == "" then return end
     if B.Hidden(cur) or B.Hidden(max) then f.told = nil
     else
         local now = what == "percent" and ns.numbers.Share(cur, max) or cur
         if f.told == what and f.toldCur == now and (what == "percent" or f.toldMax == max) then return end
         f.told, f.toldCur, f.toldMax = what, now, max
     end
-    if what == "percent" then ns.numbers.Percent(text, unit, cur, max) else ns.numbers.Health(text, cur, max) end
+    if what ~= "percent" then ns.numbers.Health(f.nums.health, cur, max) end
+    if what ~= "health" then ns.numbers.Percent(f.nums.percent, unit, cur, max) end
 end
 function S.Color(f, c)
     if f.tone == c then return end
@@ -396,7 +579,7 @@ function S.Write(f, v, key)
     end
     if f.wroteKey ~= key or f.wrote == nil then
         f.wroteKey = key
-        local c = B.COLORS[key] or S.PLAIN
+        local c = not f.words and B.COLORS[key] or S.PLAIN            -- (in the bar: the bar has the colour)
         f.share:SetTextColor(c[1], c[2], c[3])
     end
     if B.Hidden(v) then
@@ -436,7 +619,7 @@ local function drawDashes(d, f, points, max, ready)
             t:ClearAllPoints()
             t:SetPoint("TOPLEFT", d, "TOPLEFT", x, 0)
             t:SetPoint("BOTTOMLEFT", d, "BOTTOMLEFT", x, 0)
-            t:SetWidth(w)
+            t:SetWidth(i == max and math.max(w, f.wide - x) or w)           -- (the last one to the very end)
             if i <= points then ns.bars.Fill(t, r, g, b, 1, "plates") else ns.bars.Fill(t, e[1] + 0.12, e[2] + 0.12, e[3] + 0.10, e[4], "plates") end
         end
     end
@@ -485,17 +668,17 @@ S._casts = casts   -- (tests)
 local slow, fast = CreateFrame("Frame"), CreateFrame("Frame")
 slow:Hide(); fast:Hide()
 
--- (The same colour for the line and the words: at two units high the line alone wouldn't tell.)
+-- (The same colour for the line and the words: at two units high the line alone wouldn't tell. Words in the bar stay white.)
 local amber, grey
 local function castColor(f, locked)
     if B.Hidden(locked) then
-        if not (f.name.SetVertexColorFromBoolean and CreateColor) then locked = false
+        if not (f.spell.SetVertexColorFromBoolean and CreateColor) then locked = false
         else
             amber = amber or CreateColor(S.AMBER[1], S.AMBER[2], S.AMBER[3], 1)
             grey = grey or CreateColor(S.GREY[1], S.GREY[2], S.GREY[3], 1)
             local ok = pcall(function()
-                f.name:SetTextColor(1, 1, 1)
-                f.name:SetVertexColorFromBoolean(locked, grey, amber)
+                f.spell:SetTextColor(1, 1, 1)
+                if not f.words then f.spell:SetVertexColorFromBoolean(locked, grey, amber) end
                 f.cast:GetStatusBarTexture():SetVertexColorFromBoolean(locked, grey, amber)
             end)
             f.mixed = true
@@ -505,7 +688,7 @@ local function castColor(f, locked)
     end
     local c = locked and S.GREY or S.AMBER
     f.cast:SetStatusBarColor(c[1], c[2], c[3], 1)
-    f.name:SetTextColor(c[1], c[2], c[3])
+    if f.words then f.spell:SetTextColor(1, 1, 1) else f.spell:SetTextColor(c[1], c[2], c[3]) end
 end
 S.CastColor = castColor
 
@@ -528,12 +711,13 @@ function S.Cast(f, c)
     c.readable = not (B.Hidden(c.start) or B.Hidden(c.finish)) and type(c.start) == "number" and type(c.finish) == "number"
     f.right:SetText("")
     f.right:SetTextColor(0.95, 0.95, 0.95)
-    f.name:SetText(c.name)
+    f.spelling = c.name                 -- (may be hidden)
+    f.spell:SetText(c.name)
     castColor(f, c.locked)
     B.Give(f.cast.SetMinMaxValues, c.start, f.cast, c.start, c.finish)
     S.Run(f, c, GetTime())
     fast:Show()
-    set(f, "casting", true)
+    if f.has.casting then placeWords(f) else set(f, "casting", true) end       -- (another spell: as wide as that one)
     f.cast:Show()
     seconds(f, c, GetTime())
     slow:Show()
@@ -551,11 +735,8 @@ function S.CastOver(f)
     if n == 0 then slow:Hide(); fast:Hide() end
     f.cast:Hide()
     f.right:SetText("")
-    if f.mixed then f.mixed = nil; f.name:SetVertexColor(1, 1, 1, 1) end
+    if f.mixed then f.mixed = nil; f.spell:SetVertexColor(1, 1, 1, 1) end
     set(f, "casting", false)
-    nameColor(f)
-    f.name:SetText(f.said)
-    if f.tell then f.tell(f) end        -- (its health has the place again)
 end
 function S.Casting(f) return casts[f] ~= nil end
 -- A cast as the game says it: one table for each drawing, filled again for the next. unitOf() -> whose.
@@ -609,15 +790,22 @@ function S.Again()
         S.Place(f)
         if points then S.Combo(f, points, max, ready) end
         if S.Numbers() == "none" then S.Write(f, nil) end
-        S.Picture(f)
+        if f.picture or S.PictureKind() ~= "none" then S.Picture(f) end
         if f.tell then f.tell(f) end
     end
 end
 S.heard = {}
 function S.OnChange(fn) S.heard[#S.heard + 1] = fn end
--- what: "size", "combo", "numbers", "picture".
-function S.Choose(what, value)
-    ns.db.plateOwn[what] = S.Of(S.LISTS[what], value).key
+local function changed()
     S.Again()
     for _, fn in ipairs(S.heard) do fn() end
+end
+-- what: a key of S.LISTS.
+function S.Choose(what, value)
+    ns.db.plateOwn[what] = S.Of(S.LISTS[what], value).key
+    changed()
+end
+function S.SetBigger(on)
+    ns.db.plateOwn.bigger = on and true or nil
+    changed()
 end

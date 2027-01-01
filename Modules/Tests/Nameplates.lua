@@ -15,10 +15,10 @@ end
 local function kept(fn)
     local was, threat = ns.db.plateOwn, ns.db.plateThreat.off
     ns.db.plateOwn, ns.db.plateThreat.off = { on = false }, nil
-    local broken, refused = O.broken, Q.refused
-    O.broken, Q.refused = nil, nil
+    local broken, refused, stuck = O.broken, Q.refused, O.stuck
+    O.broken, Q.refused, O.stuck = nil, nil, nil
     local ok, err = pcall(fn, ns.db.plateOwn)
-    ns.db.plateOwn, ns.db.plateThreat.off, O.broken, Q.refused = was, threat, broken, refused
+    ns.db.plateOwn, ns.db.plateThreat.off, O.broken, Q.refused, O.stuck = was, threat, broken, refused, stuck
     S.Again()
     O.All()
     if not ok then error(err, 0) end
@@ -55,17 +55,16 @@ ns:Register("test", "nameplates: which line stands where, and a cast moves nothi
     t:ok(C.castY == -3 and C.cast == 2 and C.nameY == -4, "the cast line between the words and the health bar")
     t:eq(S.Lay(size, 1, { combo = true }).comboY, 4, "no threat to show: the points move up")
     t:eq(S.Lay(size, 1, { combo = true, dots = true }).combo, ns.plateCombo.HEIGHT, "the dots are as high as they are")
-    local function says(casting, numbers, target)
-        local line, right, share = S.Words(casting, numbers, target)
-        return line .. " " .. right .. (share and " +threat" or "")
+    local function says(numbers, target, big)
+        local health, share = S.Words(numbers, target, big)
+        return health .. (share and " +threat" or "")
     end
-    t:eq(says(true, "none", true), "spell secs", "casting: the spell and the seconds, numbers or not")
-    t:eq(says(true, "mine", true), "spell secs +threat", "your target's threat has its own place, casting or not")
-    t:eq(says(false, "mine", true), "name health +threat", "your target: its health and the threat")
-    t:eq(says(false, "mine", false), "name ", "another enemy: nothing")
-    t:eq(says(false, "all", false), "name percent", "all: its health in percent")
-    t:eq(says(false, "all", true), "name health +threat", "all: your target as before")
-    t:eq(says(false, "none", true), "name ", "none: nothing")
+    t:eq(says("mine", true), "health +threat", "your target: its health and the threat")
+    t:eq(says("mine", false), "", "another enemy: nothing")
+    t:eq(says("all", false), "percent", "all: its health in percent")
+    t:eq(says("all", true), "health +threat", "all: your target as before")
+    t:eq(says("none", true), "", "none: nothing")
+    t:ok(says("all", false, true) == "both" and says("mine", true, true) == "both +threat" and says("mine", false, true) == "" and says("none", true, true) == "", "in the big size: amount and percent")
 end)
 
 ns:Register("test", "nameplates: the colour, and whose stays the game's (26.53.99)", function(t)
@@ -106,7 +105,7 @@ ns:Register("test", "nameplates: nothing chosen is on, in 4 3 2 with everyone's 
             db.on = nil
         end)
         with(O, { Loaded = function() return false end }, function() O.AskAgain(); O.On() end)
-        t:ok(O.On() and S.Size().key == "432" and S.Look() == "dashes" and S.Numbers() == "all" and S.PictureKind() == "none", "nothing chosen: on, 4 3 2, dashes, numbers on all, no picture")
+        t:ok(O.On() and S.Size().key == "432" and S.Look() == "dashes" and S.Numbers() == "all" and S.PictureKind() == "none" and S.Level() == "plain" and S.Gap() == "clear" and not S.Bigger(), "nothing chosen: on, 4 3 2, dashes, numbers on all, no picture, a plain level, clear gaps, elites as the rest")
         t:ok(ns.plateThreat.On(), "and the threat line")
         O.broken = "made up"
         t:ok(not O.On() and O.Chosen(), "an error keeps them off, and isn't your choice")
@@ -131,13 +130,18 @@ ns:Register("test", "nameplates: a cast takes the name's line and gives it back 
         t:ok(f.name:GetText() == "Sample enemy" and f.square.level:GetText() == "45" and not f.cast:IsShown(), "its name and level")
         local now = GetTime() * 1000
         S.Cast(f, { name = "Shadow Bolt", start = now - 500, finish = now + 1500, locked = false })
-        t:ok(f.name:GetText() == "Shadow Bolt" and f.square.level:GetText() == "45" and f.cast:IsShown() and f.right:IsShown(), "the spell, with the seconds at the right; the level stays")
+        t:ok(f.spell:GetText() == "Shadow Bolt" and f.spell:IsShown() and not f.name:IsShown() and f.square.level:GetText() == "45" and f.cast:IsShown() and f.right:IsShown(), "the spell in the name's place; the level stays")
+        local p, on, to = f.right:GetPoint(1)
+        t:ok(p == "BOTTOMLEFT" and on == f.spell and to == "BOTTOMRIGHT", "the seconds right behind it")
         t:eq(f.right:GetText(), "1.5", "how long it still takes")
-        t:near((f.name:GetTextColor()), S.AMBER[1], 0.02, "amber: you can interrupt it")
+        t:near((f.spell:GetTextColor()), S.AMBER[1], 0.02, "amber: you can interrupt it")
         S.Name(f, "Another name")
-        t:eq(f.name:GetText(), "Shadow Bolt", "a new name doesn't take the line from it")
+        t:ok(f.spell:GetText() == "Shadow Bolt" and not f.name:IsShown(), "a new name doesn't take the line from it")
         S.Cast(f, { name = "Mind Blast", start = now, finish = now + 1000, locked = true })
-        t:near((f.name:GetTextColor()), S.GREY[1], 0.02, "grey: you can't")
+        t:near((f.spell:GetTextColor()), S.GREY[1], 0.02, "grey: you can't")
+        local short = f.spell:GetWidth()
+        S.Cast(f, { name = ("A spell with a very long name "):rep(4), start = now, finish = now + 1000, locked = true })
+        t:ok(f.spell:GetWidth() >= short and f.spell:GetWidth() + S.Column("secs") <= f.wide, "a long one is cut: the seconds still have their place")
         S.CastLook(GetTime() + 5)
         t:ok(not S.Casting(f) and not f.cast:IsShown() and f.name:GetText() == "Another name", "over: the name again")
         S.Combo(f, 3, 5, false)
@@ -158,11 +162,11 @@ local function madeUp()
     plate.FlowThreatBar, plate.FlowThreat = false, false      -- (none yet; said, for the tests outside the game)
     local uf = CreateFrame("Frame", nil, plate)
     plate.UnitFrame = uf
-    for _, key in ipairs({ "HealthBarsContainer", "CastBarsContainer", "LevelFrame", "AurasFrame" }) do uf[key] = CreateFrame("Frame", nil, uf) end
+    for _, key in ipairs({ "HealthBarsContainer", "CastBarsContainer", "LevelFrame", "AurasFrame", "ClassificationFrame" }) do uf[key] = CreateFrame("Frame", nil, uf) end
     uf.RaidTargetFrame = CreateFrame("Frame", nil, uf)
     uf.RaidTargetFrame:Hide()
     local list = CreateFrame("Frame", nil, uf.AurasFrame)
-    list:SetPoint("RIGHT", uf.HealthBarsContainer, "LEFT", -5, 0)
+    list:SetPoint("RIGHT", uf.ClassificationFrame, "LEFT", -5, 0)
     uf.AurasFrame.BuffListFrame = list
     uf.name = uf:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     uf.selectionHighlight = uf:CreateTexture()
@@ -270,7 +274,7 @@ ns:Register("test", "click: every choice on Flow Unit Frames, and the nameplates
         t:ok(other.nums.percent:GetText() == "5%" and other.nums.percent:IsShown() and mine.nums.health:IsShown(), "all: the others in percent")
         click(f.ticks, "casting")
         t:ok(X.casting and S.Casting(f.plates[1]) and S.Casting(f.plates[12]), "every sample casts")
-        t:ok(mine.right:IsShown() and not mine.nums.health:IsShown() and mine.share:IsShown() and not other.nums.percent:IsShown(), "the seconds in the number's place")
+        t:ok(mine.right:IsShown() and mine.nums.health:IsShown() and mine.share:IsShown() and other.nums.percent:IsShown(), "the seconds, and the health where it was")
         click(f.ticks, "casting")
         t:ok(mine.nums.health:IsShown() and mine.nums.health:GetText() == "1.24K/2.01K", "its health again")
         click(f.choices, "numbers", "none")
@@ -298,56 +302,90 @@ ns:Register("test", "click: every choice on Flow Unit Frames, and the nameplates
     X.Show(shown)
 end)
 
-ns:Register("test", "nameplates: the square says how strong, what kind and which mark (26.53.147)", function(t)
+ns:Register("test", "nameplates: what stands at the left says how strong and what kind (26.53.153)", function(t)
     local function tones(mine, ...) local o = {} for _, l in ipairs({ ... }) do o[#o + 1] = Q.Tone(l, mine, 8) end return table.concat(o, " ") end
     t:eq(tones(40, 31, 32, 37, 38, 40, 42, 43, 44, 45, 60), "grey green green yellow yellow yellow orange orange red red", "the game's own steps for a level beside yours")
     t:ok(Q.Tone(-1, 40, 8) == "red" and Q.Tone(nil, 40) == "plain" and Q.Tone(40, nil) == "plain", "one it won't say, and one that's hidden")
     local r, g, b = Q.Color("green", { EASY_DIFFICULTY_COLOR = { r = 0.1, g = 0.2, b = 0.3 } })
     t:ok(r == 0.1 and g == 0.2 and b == 0.3, "the game's own colour")
     t:eq((Q.Color("green", {})), 0.25, "Flow's copy of it where there's none")
-    local function what(...) local fills, text, signs = Q.What(...); return tostring(fills) .. " " .. text .. " " .. (signs and table.concat(signs, "+") or "-") end
-    t:eq(what(42, "normal"), "level 42 -", "a level")
-    t:eq(what(42, "elite"), "level 42 dragon", "an elite")
-    t:eq(what(42, "rare"), "level 42 star", "a rare one")
-    t:eq(what(42, "rareelite"), "level 42 star+silver", "both")
-    t:eq(what(-1, "worldboss"), "skull skull -", "a boss")
-    t:eq(what(42, "elite", true), "mark 42 dragon", "a raid mark fills it, the rest stays")
-    t:eq(what(nil, "elite"), "sign  dragon", "a hidden level: the sign alone")
-    t:eq(what(nil, nil), "nil  -", "nothing known: nothing")
+    local function what(...) local text, sign = Q.What(...); return text .. " " .. (sign or "-") end
+    t:eq(what(42, "normal"), "42 -", "a level")
+    t:eq(what(42, "elite"), "42 dragon", "an elite: the gold dragon")
+    t:eq(what(42, "rare"), "42 star", "a rare one: the star")
+    t:eq(what(42, "rareelite"), "42 silver", "both: the silver dragon")
+    t:eq(what(-1, "worldboss"), "skull dragon", "a boss")
+    t:eq(what(42, "elite", true), "42 -", "in a dragon frame: that says it")
+    t:eq(what(nil, "elite"), " dragon", "a hidden level: the sign alone")
+    t:eq(what(nil, nil), " -", "nothing known: nothing")
     local w, h = Q.Fit(40, 20, 10)
     t:ok(w == 10 and h == 5 and Q.Fit(nil, nil, 7) == 7, "a picture keeps its shape")
 end)
 
-ns:Register("test", "nameplates: the square is drawn in its place, and its room is the same whatever it says (26.53.147)", function(t)
+ns:Register("test", "nameplates: each sign has a place of its own, and only the level's room is always kept (26.53.153)", function(t)
+    local function plan(has, high, named, low) return Q.Plan(has, high or 22, named, low, {}) end
+    local one = plan({})
+    t:ok(one.level and not (one.sign or one.mark or one.todo or one.now) and one.wide == one.room, "a level alone: its own room")
+    local all = { sign = true, mark = true, todo = true, count = 20, now = true }
+    for _, high in ipairs({ 18, 22, 27, 45 }) do
+        local P = plan(all, high)
+        t:eq(P.room, plan({}, high).room, "the same room kept, whatever there is")
+        t:ok(P.level.x == plan({}, high).level.x and P.level.y == plan({}, high).level.y, "the level never moves")
+        t:ok(P.sign.y - P.sign.size / 2 >= P.level.size - 0.01, "the sign is over the level, not on it")
+        t:ok(P.mark.x + P.mark.size / 2 <= math.min(P.sign.x - P.sign.size / 2, P.level.x - P.level.size / 2), "the mark left of both")
+        t:ok(P.todo.x + P.todo.size / 2 < P.mark.x - P.mark.size / 2, "what to do left of that")
+        t:ok(P.now.x == P.todo.x and P.now.y - P.now.size / 2 >= P.todo.y + P.todo.size / 2, "the (o) over it")
+        t:ok(P.count.x + P.count.size / 2 < P.todo.x - P.todo.size / 2 and P.wide >= -(P.count.x - P.count.size / 2), "its count beyond, and all of it counted")
+        t:near(P.mark.y - P.mark.size / 2, 0, 0.01, "foot on foot with the bars")
+        t:near(P.todo.y - P.todo.size / 2, 0, 0.01, "this one too")
+        t:ok(P.mark.size > P.todo.size, "the raid mark a little larger")
+    end
+    t:near(plan({ now = true }).now.y, plan({ todo = true }).todo.y, 0.01, "an (o) alone: at the foot")
+    local named = plan(all, 22, true)
+    t:ok(not named.level and named.room == 0 and named.sign.y == named.sign.size / 2, "the level in the name: no room kept, the sign at the foot")
+    local low, x = plan(all, 22, false, true), -1
+    for _, what in ipairs({ "level", "sign", "mark", "todo", "count", "now" }) do
+        t:ok(low[what].y == 0 and low[what].x > x, "under the plate, in one row: " .. what)
+        x = low[what].x
+    end
+    t:ok(low.room == 0 and low.wide == 0, "and nothing at the left")
+end)
+
+ns:Register("test", "nameplates: the level in its three looks, and never a dark square (26.53.153)", function(t)
     kept(function()
-        local L = S.Lay(S.SIZES[2], 1, { threat = true, combo = true })
-        t:eq(L.side, L.above + L.under, "as tall as the whole plate")
-        t:eq(S.Lay(S.SIZES[2], 1, {}).side, L.side, "with no threat and no points too")
-        t:eq(S.Lay(S.SIZES[2], 1, { casting = true }).side, L.side, "and while it casts")
+        for _, size in ipairs(S.SIZES) do
+            local L = S.Lay(size, 1, { threat = true, combo = true })
+            t:near(L.side, L.above + L.under, 0.01, size.label .. ": as tall as the whole plate")
+            local bare = S.Lay(size, 1, {})
+            if size.words then t:near(bare.foot, bare.health, 0.01, "its level stands at the foot of what shows: its lines are high")
+            else t:eq(bare.side, L.side, "with no threat and no points too: nothing jumps") end
+            t:eq(S.Lay(size, 1, { casting = true }).side, bare.side, "nor while it casts")
+        end
         with(Q, { Info = function() return 32, 32 end }, function()
             Q.Forget()
             local f = S.New(UIParent)
             local q = f.square
-            local function at(region) local _, _, _, x, y = region:GetPoint(1); return x, y end
             local wide = f.name:GetWidth()
-            S.Square(f, { level = 42, mine = 40, range = 8, class = "normal" })
-            t:ok(q.level:GetText() == "42" and not q.signs[1].pic:IsShown() and not q.mark:IsShown(), "a level alone")
+            local function put(level, class, mark) S.Square(f, { level = level, mine = 40, range = 8, class = class, mark = mark }) end
+            put(42, "normal")
+            t:ok(q.level:GetText() == "42" and not q.sign.pic:IsShown() and not q.mark:IsShown(), "a level alone")
             t:near((q.level:GetTextColor()), (Q.Color("yellow")), 0.01, "in its colour")
-            S.Square(f, { level = 46, mine = 40, range = 8, class = "elite" })
-            t:ok(q.signs[1].pic:IsShown() and not q.signs[2].pic:IsShown(), "an elite: the dragon with it")
-            S.Square(f, { level = 46, mine = 40, range = 8, class = "rareelite" })
-            t:ok(q.signs[1].pic:IsShown() and q.signs[2].pic:IsShown(), "a rare elite: two signs")
-            S.Square(f, { level = 46, mine = 40, range = 8, class = "elite", mark = 8 })
-            local x, y = at(q.level)
-            t:ok(q.mark:IsShown() and q.signs[1].pic:IsShown() and q.level:GetText() == "46" and x > 0 and y < 0, "a mark over all of it, the level small in the corner")
-            S.Square(f, { level = 30, mine = 40, range = 8, class = "normal", mark = 1 })
-            local x2, y2 = at(q.level)
-            t:ok(x2 == x and y2 == y and not q.signs[1].pic:IsShown(), "the same corner for the next")
-            S.Square(f, { level = -1, mine = 40, range = 8, class = "worldboss" })
+            t:ok(q.behind.level:IsShown() and not (q.behind.sign and q.behind.sign:IsShown()), "a shadow close behind it, and nothing else dark")
+            local side = S.Side(f)
+            put(46, "elite", 8)
+            t:ok(q.sign.pic:IsShown() and q.mark:IsShown() and q.level:GetText() == "46" and S.Side(f) > side, "an elite with a mark: both, and it reaches further")
+            t:near(f.name:GetWidth(), wide, 0.01, "the name has kept its room")
+            S.Choose("level", "soft")
+            t:ok(q.behind.level:IsShown() and q.behind.sign:IsShown() and q.behind.mark:IsShown(), "Soft circle: behind each, at once")
+            S.Choose("level", "name")
+            t:ok(not q.behind.level:IsShown() and not q.behind.sign:IsShown() and q.level:GetText() == "46" and q.sign.pic:IsShown(), "In the name: no patch, the sign still there")
+            t:ok(f.name:GetWidth() < wide, "the name makes room for it")
+            S.Choose("level", "plain")
+            t:near(f.name:GetWidth(), wide, 0.01, "and back")
+            put(-1, "worldboss")
             t:ok(q.skull:IsShown() and (q.level:GetText() or "") == "" and not q.mark:IsShown(), "a boss: the skull")
             S.Square(f, {})
-            t:ok(not q.skull:IsShown() and (q.level:GetText() or "") == "" and q:IsShown(), "nothing known: empty, and still there")
-            t:near(f.name:GetWidth(), wide, 0.01, "the name has kept its room all along")
+            t:ok(not q.skull:IsShown() and (q.level:GetText() or "") == "" and not q.behind.level:IsShown(), "nothing known: nothing")
             S.all[f] = nil
             f:Hide()
         end)
@@ -355,10 +393,115 @@ ns:Register("test", "nameplates: the square is drawn in its place, and its room 
             Q.Forget()
             local q = Q.New(UIParent)
             Q.Put(q, { level = 42, mine = 40, range = 8, class = "rareelite" })
-            t:ok(q.signs[1].word:GetText() == "R" and q.signs[2].word:GetText() == "+" and not q.signs[1].pic:IsShown(), "a client without the pictures: letters")
+            t:ok(q.sign.word:GetText() == "R+" and not q.sign.pic:IsShown(), "a client without the pictures: letters")
             q:Hide()
         end)
         Q.Forget()
+    end)
+end)
+
+ns:Register("test", "nameplates: what to do with a mob stands with its level, and (o) only for your step (26.53.153)", function(t)
+    kept(function()
+        local f = S.New(UIParent)
+        local q = f.square
+        S.Square(f, { level = 40, mine = 40, range = 8, class = "normal" })
+        S.Marks(f, { kind = "kill", label = "3/10" }, "route")
+        t:ok(q.todo:IsShown() and q.count:GetText() == "3/10" and q.now.ring:IsShown(), "for your step: the sign, its count and the (o)")
+        local bright = q.count:GetTextColor()
+        S.Marks(f, { kind = "item", label = "2/6" }, nil)
+        t:ok(q.todo:IsShown() and q.count:GetText() == "2/6" and not q.now.ring:IsShown(), "on your way: no (o)")
+        t:ok((q.count:GetTextColor()) < bright, "and quieter")
+        S.Marks(f, nil, "route")
+        t:ok(not q.todo:IsShown() and (q.count:GetText() or "") == "" and q.now.ring:IsShown(), "somebody to talk to, with nothing counted: the (o)")
+        S.Marks(f, nil, nil)
+        t:ok(not q.todo:IsShown() and not q.now.ring:IsShown() and S.Side(f) == S.Room(f), "done: gone")
+        for kind in pairs(Q.TODO) do S.Marks(f, { kind = kind, label = "" }, nil); t:ok(q.todo:IsShown(), kind .. ": has a sign") end
+        S.all[f] = nil
+        f:Hide()
+    end)
+end)
+
+ns:Register("test", "nameplates: the gap between the bars: clear, black or none; combo points stay apart (26.53.153)", function(t)
+    local has = { threat = true, combo = true }
+    for _, size in ipairs(S.SIZES) do
+        for _, k in ipairs({ 0.53, 1, 1.8 }) do
+            local L = S.Lay(size, k, has, nil, "none")
+            t:ok(math.abs(L.threatY - L.health) < 0.001 and math.abs(L.comboY - L.threatY - L.threat) < 0.001, size.label .. ": none: bar on bar")
+            local B, C = S.Lay(size, k, has, nil, "black"), S.Lay(size, k, has)
+            t:ok(B.threatY == C.threatY and B.under == C.under and B.threatY > L.threatY, "black stands as clear does")
+            t:near(S.Lay(size, k, { casting = true }, nil, "none").castY, -L.cast, 0.001, "the cast bar right on it too")
+        end
+    end
+    kept(function()
+        local f = S.New(UIParent)
+        S.Combo(f, 2, 5, false)
+        t:ok(not f.black:IsShown(), "Clear: nothing behind")
+        S.Choose("gap", "black")
+        t:ok(f.black:IsShown(), "Black: seen between them")
+        S.Choose("gap", "none")
+        t:ok(f.black:IsShown() and f.lay.gap == 0, "None: no gap, the points divided by black")
+        local _, gap = S.DashWide(f.wide, 5, f.k)
+        t:ok(gap > 0, "so you can count them")
+        S.Choose("gap", "clear")
+        t:ok(not f.black:IsShown() and f.lay.gap > 0, "and clear again")
+        S.all[f] = nil
+        f:Hide()
+    end)
+end)
+
+ns:Register("test", "nameplates: a thin line where your finishing blow starts, on your target only (26.53.153)", function(t)
+    t:eq(S.NotchShare(function(s) return s == "Execute" end), 0.20, "Execute")
+    t:eq(S.NotchShare(function(s) return s == "Hammer of Wrath" end), 0.20, "Hammer of Wrath")
+    t:eq(S.NotchShare(function() return false end), nil, "neither known: none")
+    kept(function()
+        with(S, { NotchShare = function() return 0.20 end }, function()
+            local f = S.New(UIParent)
+            t:ok(not f.notch:IsShown(), "not your target: none")
+            S.Target(f, true)
+            t:ok(f.notch:IsShown(), "your target: there")
+            local _, _, _, x = f.notch:GetPoint(1)
+            t:near(x, f.wide * 0.20, 1 / f.k + 0.01, "a fifth of the way, whatever its health is")
+            S.Wide(f, 80)
+            _, _, _, x = f.notch:GetPoint(1)
+            t:near(x, 16, 1 / f.k + 0.01, "on a narrower plate too")
+            S.Target(f, false)
+            t:ok(not f.notch:IsShown(), "another target: gone")
+            S.all[f] = nil
+            f:Hide()
+        end)
+    end)
+end)
+
+ns:Register("test", "nameplates: the big size has its words in the bars, for all or for elites and bosses (26.53.153)", function(t)
+    t:ok(O.IsBig(40, "elite") and O.IsBig(40, "rareelite") and O.IsBig(-1, "normal") and O.IsBig(nil, "worldboss"), "elites and bosses")
+    t:ok(not O.IsBig(40, "normal") and not O.IsBig(40, "rare") and not O.IsBig(nil, nil), "not the rest, nor one the game says nothing of")
+    kept(function()
+        local f = S.New(UIParent)
+        local function room(text) local p, on = text:GetPoint(1); return p, on end
+        f.tell = function(g) S.Health(g, nil, 1249, 2010) end
+        S.Name(f, "Sample enemy")
+        S.Target(f, true); f.tell(f)
+        t:ok(not f.words and f.what == "health", "4 3 2: over the bars")
+        S.Big(f, true)
+        t:ok(not f.words, "an elite: the same, until you tick it")
+        S.SetBigger(true)
+        t:ok(f.words and f.lay.health > 10 and f.what == "both", "ticked: big")
+        f.tell(f)
+        t:ok(f.nums.health:GetText() == "1.24K/2.01K" and f.nums.percent:GetText() == "62%" and f.nums.health:IsShown() and f.nums.percent:IsShown(), "its amount and its percent")
+        local p1, on1 = room(f.nums.health)
+        local p2, on2 = room(f.nums.percent)
+        t:ok(p1 == "LEFT" and p2 == "RIGHT" and on1 == f.health and on2 == f.health, "at the two ends of the health bar")
+        t:ok(select(2, room(f.share)) == f.bar, "the share in the threat bar")
+        local now = GetTime() * 1000
+        S.Cast(f, { name = "Shadow Bolt", start = now, finish = now + 1500, locked = false })
+        t:ok(f.name:IsShown() and f.name:GetText() == "Sample enemy" and f.spell:IsShown() and select(2, room(f.spell)) == f.cast and select(2, room(f.right)) == f.cast, "casting: its name stays over it, the spell and its seconds in the cast bar")
+        S.CastOver(f)
+        S.Big(f, false)
+        t:ok(not f.words, "no elite: the size of the rest")
+        S.SetBigger(false); S.Choose("size", "big")
+        t:ok(f.words, "Big for all")
+        S.all[f] = nil
+        f:Hide()
     end)
 end)
 
@@ -375,24 +518,27 @@ ns:Register("test", "nameplates: the raid mark is drawn once, by Flow or by the 
                 local f = O.Of(plate)
                 local q, rec = f.square, O._mine[plate]
                 local heard = rec.ev:GetScript("OnEvent")
-                t:ok(its:GetAlpha() == 0 and not q.mark:IsShown() and q.fills == "level", "no mark: the level")
-                local _, _, _, x = list:GetPoint(1)
-                t:near(x, -5 - S.Side(f) * f:GetEffectiveScale() / list:GetEffectiveScale(), 0.6, "the enemy's own buffs stand beside the square")
+                t:ok(its:GetAlpha() == 0 and not q.mark:IsShown() and not f.low, "no mark: the level alone")
+                local p, on, to = list:GetPoint(1)
+                t:ok(p == "RIGHT" and on == f.left and to == "LEFT", "the enemy's own buffs hang on the end of Flow's signs")
+                local _, _, _, short = f.left:GetPoint(1)
                 wears = 8; its:Show(); heard(rec.ev, "RAID_TARGET_UPDATE")
-                t:ok(q.mark:IsShown() and q.fills == "mark" and its:GetAlpha() == 0, "a mark: Flow's, the game's can't be seen")
+                t:ok(q.mark:IsShown() and its:GetAlpha() == 0, "a mark: Flow's, the game's can't be seen")
+                local _, _, _, far = f.left:GetPoint(1)
+                t:ok(far < short, "and the buffs go on by its room, with nothing of the game's measured")
                 wears = HID; heard(rec.ev, "RAID_TARGET_UPDATE")
-                t:ok(q.cell:IsShown() and not q.mark:IsShown() and q.fills == "mark" and its:GetAlpha() == 0, "one whose number is hidden: handed on")
+                t:ok(q.cell:IsShown() and not q.mark:IsShown() and its:GetAlpha() == 0, "one whose number is hidden: handed on")
                 its:Hide(); heard(rec.ev, "RAID_TARGET_UPDATE")
-                t:ok(not q.cell:IsShown() and q.fills == "level", "hidden, and the game shows none: none")
+                t:ok(not q.cell:IsShown(), "hidden, and the game shows none: none")
                 its:Show(); refuse = true; heard(rec.ev, "RAID_TARGET_UPDATE")
-                t:ok(Q.refused and not q.cell:IsShown() and q.fills == "mark" and its:GetAlpha() == 1, "refused: the game's own mark, and the room for it")
+                t:ok(Q.refused and not q.cell:IsShown() and its:GetAlpha() == 1 and f.low, "refused: the game's own mark, and Flow's signs under the plate")
                 O.Look(plate)
                 t:eq(its:GetAlpha(), 1, "and it stays seen")
                 wears = nil; its:Hide(); heard(rec.ev, "RAID_TARGET_UPDATE")
-                t:ok(q.fills == "level" and its:GetAlpha() == 0, "gone: the level again")
+                t:ok(not f.low and its:GetAlpha() == 0, "gone: at the left again")
                 O.Give(plate)
-                local _, _, _, back = list:GetPoint(1)
-                t:ok(its:GetAlpha() == 1 and math.abs(back + 5) < 0.01, "given back: the game's mark and its buffs as they were")
+                local _, was, _, back = list:GetPoint(1)
+                t:ok(its:GetAlpha() == 1 and was == uf.ClassificationFrame and math.abs(back + 5) < 0.01, "given back: the game's mark and its buffs as they were")
             end)
         end)
         plate:Hide()
@@ -402,20 +548,25 @@ end)
 ns:Register("test", "nameplates: your target's picture, still, moving, or the still one where the game won't (26.53.147)", function(t)
     kept(function(db)
         local drew, may = {}, true
-        with(Q, { Portrait = function(_, unit) drew[#drew + 1] = "still " .. unit end, Seen = function() return true end,
+        with(Q, { Portrait = function(_, unit) drew[#drew + 1] = "still " .. unit end, Seen = function() return true end, Info = function() return 80, 80, "file", 0, 1, 0, 1 end,
             Model = function(_, unit) if may == nil then error("not allowed") end drew[#drew + 1] = "moving " .. unit return may end }, function()
+            Q.Forget()
             local f = S.New(UIParent)
             f.unit = "player"
+            S.Square(f, { level = 42, mine = 40, range = 8, class = "elite" })
             local room = S.Side(f)
             S.Target(f, true)
             t:ok(not f.picture and #drew == 0, "None: nothing made")
             db.picture = "still"
             S.Picture(f)
             t:ok(f.picture.shows == "still" and drew[1] == "still player" and f.picture:IsShown(), "still")
-            t:near(S.Side(f), 2 * room, 0.01, "in a square of its own, the same size")
+            t:ok(f.picture.ring:IsShown() and not f.square.sign.pic:IsShown(), "in the gold dragon frame, which says elite: no sign for it")
+            t:near(f.picture:GetWidth(), f.lay.side, 0.01, "as tall as the plate")
+            t:ok(S.Side(f) > S.Room(f) + f.lay.side, "beyond the level")
             db.picture = "moving"
             S.Picture(f)
             t:ok(f.picture.shows == "moving" and drew[2] == "moving player" and not f.picture.still:IsShown(), "moving")
+            t:ok(not f.picture.ring:IsShown() and f.square.sign.pic:IsShown(), "which can't be cut round: no frame, its dragon beside it")
             may = nil
             S.Picture(f)
             t:ok(f.picture.shows == "still" and f.picture.still:IsShown() and not f.picture.model:IsShown(), "the game won't: the still one")
@@ -430,34 +581,137 @@ ns:Register("test", "nameplates: your target's picture, still, moving, or the st
     end)
 end)
 
-ns:Register("test", "click: a target's picture on the samples, and a sample for each thing in the square (26.53.147)", function(t)
+ns:Register("test", "nameplates: buffs the game won't have moved: the signs make way, and nothing else is lost (26.53.153)", function(t)
+    kept(function(db)
+        db.on = true
+        local plate, uf = madeUp()
+        local list = uf.AurasFrame.BuffListFrame
+        list.GetPoint = function() error("Can't measure restricted regions") end
+        with(O, { PlateOf = function() return plate end, Facts = function() return { attack = true } end, CastNow = function() return false end,
+            MarkOf = function() return nil end, Kind = function() return 20, "elite" end }, function()
+            O.Take("player")
+            local f = O.Of(plate)
+            t:ok(f and not O.stuck and O._mine[plate].beside == list, "one that can't be measured is placed all the same: Flow never asks where it is")
+            O.Give(plate)
+            list.SetPoint = function() error("not allowed") end
+            O.Take("player")
+            f = O.Of(plate)
+            t:ok(f and O.stuck and f.low and f.square.level:GetText() == "20", "placing refused too: Flow's plate is drawn, its signs under it")
+            t:eq(S.Side(f), 0, "so nothing of Flow's is where the buffs are")
+            t:ok(table.concat(O.Lines(), " "):find("not allowed", 1, true), "and the diagnostics say why")
+            O.Give(plate)
+        end)
+        plate:Hide()
+    end)
+end)
+
+ns:Register("test", "nameplates: one left to the game says what it was and why (26.53.153)", function(t)
+    kept(function(db)
+        db.on = true
+        local plate, uf = madeUp()
+        with(O, { PlateOf = function() return plate end, Facts = function() return { attack = true } end, CastNow = function() return false end,
+            Kind = function() return -1, "worldboss" end }, function()
+            uf.name.IsProtected = function() return true end
+            O.Take("player")
+            t:eq(O.stats.left["its name is protected (worldboss, a skull for its level)"], 1, "protected")
+            uf.HealthBarsContainer = false
+            O.Take("player")
+            t:eq(O.stats.left["its health bar isn't where Flow looks (worldboss, a skull for its level)"], 1, "not there")
+        end)
+        plate:Hide()
+    end)
+end)
+
+ns:Register("test", "nameplates: a self-test starts with none of your counts, and leaves them as they were (26.53.153)", function(t)
+    local A, NU = ns.testAside, ns.numbers
+    local o, q, n, w = O.stats, Q.stats, NU.stats, S.wrote
+    A.Take()
+    local ok, err = pcall(function()
+        t:ok(O.stats ~= o and O.stats.drawn == 0 and next(O.stats.left) == nil, "nameplates drawn, and left to the game: none at the start")
+        t:ok(Q.stats ~= q and Q.stats.still == 0 and Q.stats.moving == 0, "pictures")
+        t:ok(NU.stats ~= n and NU.stats.written == 0 and S.wrote == 0, "hidden numbers")
+        O.stats.left["made up"], O.stuck, Q.refused, S.wrote = 1, "made up", "made up", 7
+    end)
+    A.Back()
+    t:ok(ok, tostring(err))
+    t:ok(O.stats == o and Q.stats == q and NU.stats == n and S.wrote == w and O.stuck ~= "made up" and Q.refused ~= "made up", "and back as they were")
+end)
+
+-- The window open with your choices put aside, the game's pictures stood in for. fn(f, db, click): click(key, option) is a click on a choice.
+local function samples(t, fn)
     local X = ns.plateThreat.sample
     local shown = X.Shown()
     kept(function(db)
-        with(Q, { Portrait = function() end, Model = function() return true end, Seen = function() return true end }, function()
+        with(Q, { Portrait = function() end, Model = function() return true end, Seen = function() return true end, Info = function() return 32, 32 end }, function()
+            Q.Forget()
             X.Show(true)
-            local f = X.frame
-            local has = {}
-            for i, row in ipairs(X.ROWS) do
-                if row.square then
-                    local q = f.plates[i].square
-                    has[(q.fills or "none") .. " " .. (q.class or "") .. " " .. q.tone] = true
+            fn(X.frame, db, function(key, option)
+                for _, c in ipairs(X.frame.choices) do
+                    if c.choice.key == key and c.option[1] == option then t:runs("a click on " .. key .. " " .. option, c:GetScript("OnClick"), c) return end
                 end
-            end
-            for _, want in ipairs({ "level normal yellow", "level normal red", "level normal grey", "level elite yellow", "level rare yellow", "level rareelite orange", "skull worldboss red", "mark normal yellow", "mark elite yellow" }) do
-                t:ok(has[want], "a sample: " .. want)
-            end
-            local last = f.plates[#X.ROWS]
-            for _, kind in ipairs({ "still", "moving", "none" }) do
-                for _, c in ipairs(f.choices) do
-                    if c.choice.key == "picture" and c.option[1] == kind then t:runs("a click on " .. kind, c:GetScript("OnClick"), c) end
-                end
-                t:ok(db.picture == kind and (last.picture and last.picture.shows or "none") == kind, kind .. ": on the sample of your target")
-            end
+                t:ok(false, "no such choice: " .. key .. " " .. option)
+            end)
             X.Show(false)
         end)
     end)
+    Q.Forget()
     X.Show(shown)
+end
+local function yours(f)
+    local target, always
+    for _, p in ipairs(f.plates) do if p.unit then target = p elseif p.size then always = p end end
+    return target, always
+end
+
+ns:Register("test", "nameplates: the window has a sample of each thing that can stand at the left (26.53.153)", function(t)
+    local target, always
+    samples(t, function(f)
+        local has = {}
+        for i, row in ipairs(ns.plateThreat.sample.ROWS) do
+            local p = f.plates[i]
+            local q = p.square
+            if row.left then has[q.text .. " " .. (q.key or "-") .. " " .. (q.index or "-") .. " " .. (p.todo and p.todo.kind or "-") .. " " .. (p.now and "o" or "-")] = true end
+        end
+        for _, want in ipairs({ "40 - - - -", "42 dragon - - -", "39 star - - -", "43 silver - - -", "skull dragon - - -", "42 dragon 8 - -", "41 dragon - kill o", "28 - - item -", "42 dragon 7 kill o" }) do
+            t:ok(has[want], "a sample: " .. want)
+        end
+        target, always = yours(f)
+        t:ok(target.notch:IsShown() and S.Casting(target) and target.nums.health:IsShown(), "your target casts at low health, and the number is still there")
+        t:ok(always.words and not f.plates[1].words, "one is always in the big size")
+    end)
+    t:ok(not S.Casting(target) and not S.Casting(always), "closed: nothing goes on running")
+end)
+
+ns:Register("test", "click: Level and Gap show on every sample at once (26.53.153)", function(t)
+    samples(t, function(f, _, click)
+        for _, d in ipairs(S.LEVELS) do
+            click("level", d.key)
+            t:ok(f.plates[1].square.look == d.key and f.plates[14].square.look == d.key and f.units[1].square.look == d.key, d.label .. ": on the nameplates and the unit frames")
+        end
+        for _, d in ipairs(S.GAPS) do
+            click("gap", d.key)
+            t:ok(f.plates[1].black:IsShown() == (d.key ~= "clear") and f.units[1].black:IsShown() == (d.key ~= "clear"), d.label .. ": on both")
+        end
+    end)
+end)
+
+ns:Register("test", "click: Picture, the big size and Bigger for elites and bosses show on the samples (26.53.153)", function(t)
+    samples(t, function(f, db, click)
+        local target = yours(f)
+        for _, kind in ipairs({ "still", "moving", "none" }) do
+            click("picture", kind)
+            t:ok(db.picture == kind and (target.picture and target.picture.shows or "none") == kind, kind .. ": on the sample of your target")
+        end
+        click("size", "big")
+        t:ok(f.plates[1].words and f.plates[13].words, "Big: all of them")
+        click("size", "432")
+        for _, c in ipairs(f.ticks) do
+            if c.tick.key == "bigger" then
+                t:runs("a click on the tick", c:GetScript("OnClick"), c)
+                t:ok(S.Bigger() and c:GetChecked() and f.plates[14].words and not f.plates[13].words, "the elite, not the one beside it")
+            end
+        end
+    end)
 end)
 
 ns:Register("test", "numbers: three digits and a letter, rounded down, never 0 for what's alive (26.53.101)", function(t)

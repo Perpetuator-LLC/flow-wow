@@ -35,14 +35,18 @@ local function quietly(fn)
 end
 
 ns:Register("test", "unitframes: what stands at the end of the name's line", function(t)
-    local UF = ns.unitFrames
-    t:eq(UF.Says("both", false, false), "health", "numbers: what's left and the most")
-    t:eq(UF.Says("current", false, false), "health", "what's left only: the same place")
-    t:eq(UF.Says("percent", false, false), "percent", "percent")
-    t:eq(UF.Says("both", true, false), "percent", "a small frame: percent, whatever was chosen")
-    t:ok(UF.Says("none", false, false) == "" and UF.Says("none", true, false) == "", "none: nothing")
-    t:eq(UF.Says("none", false, false, "Dead"), "health", "a state is said all the same")
-    t:eq(UF.Says("both", false, true, "Dead"), "secs", "casting: the seconds left")
+    local UF, S = ns.unitFrames, ns.plateSlim
+    t:eq(UF.Says("both", false), "health", "numbers: what's left and the most")
+    t:eq(UF.Says("current", false), "health", "what's left only: the same place")
+    t:eq(UF.Says("percent", false), "percent", "percent")
+    t:eq(UF.Says("both", true), "percent", "a small frame: percent, whatever was chosen")
+    t:ok(UF.Says("both", false, nil, true) == "both" and UF.Says("both", true, nil, true) == "both", "a tall one: the amount and the percent, in its bar")
+    t:ok(UF.Says("percent", false, nil, true) == "percent" and UF.Says("current", false, nil, true) == "health", "or the one you chose")
+    t:ok(UF.Tall(1.3) and UF.Tall(UF.TALL) and (not UF.Tall(1) or S.Size().words), "tall from there on")
+    t:ok(UF.ScaleFor(nil, 1, "target") == 1.3 and UF.ScaleFor(nil, 1, "player") == 1 and UF.ScaleFor({ scale = 0.9 }, 1, "target") == 0.9, "your target starts larger; what you chose stays")
+    t:ok(UF.Says("none", false) == "" and UF.Says("none", true) == "" and UF.Says("none", false, nil, true) == "", "none: nothing")
+    t:eq(UF.Says("none", false, "Dead"), "health", "a state is said all the same")
+    t:eq(UF.Says("both", false, "Dead", true), "health", "in a tall one too")
     t:eq(UF.StateText(false, false, true), "Offline", "offline first")
     t:eq(UF.StateText(true, true, false), "Ghost", "then a ghost")
     t:eq(UF.StateText(true, false, false), "Dead", "then dead")
@@ -677,7 +681,7 @@ local function plain(fn)
     if not ok then error(err, 0) end
 end
 
-ns:Register("test", "unitframes: each is a nameplate's drawing, with a line for power and the square (26.53.148)", function(t)
+ns:Register("test", "unitframes: each is a nameplate's drawing, with a line for power and the level (26.53.148)", function(t)
     local UF, S = ns.unitFrames, ns.plateSlim
     plain(function(_, screen)
         screen.unitFrameText = nil
@@ -686,9 +690,9 @@ ns:Register("test", "unitframes: each is a nameplate's drawing, with a line for 
         local p = UF.Draw(f, "player")
         t:ok(S.all[p] and p.power and not p.bar, "drawn by the nameplates' code; power in the threat's place")
         local L = p.lay
-        t:near(L.side, L.above + L.health + L.gap + L.threat, 0.01, "the square is as tall as it, with no room for combo points")
+        t:near(L.side, L.above + L.health + L.gap + L.threat, 0.01, "as tall as its lines, with no room for combo points")
         local w, h = UF.Extent(p)
-        t:ok(w > L.side * p:GetScale() and math.abs(h - L.side * p:GetScale()) < 0.01, "its button has room for all of it")
+        t:ok(w > p.wide * p:GetScale() and math.abs(h - L.side * p:GetScale()) < 0.01, "its button has room for all of it")
         S.Name(p, "Somebody")
         UF.Numbers(p, nil, 1249, 2010)
         t:ok(p.nums.health:GetText() == "1.24K/2.01K" and p.nums.health:IsShown(), "health as on a nameplate")
@@ -707,9 +711,17 @@ ns:Register("test", "unitframes: each is a nameplate's drawing, with a line for 
         UF.Numbers(p, nil, 1249, 2010)
         local now = GetTime() * 1000
         S.Cast(p, { name = "Healing Wave", start = now, finish = now + 2000, locked = false })
-        t:ok(p.name:GetText() == "Healing Wave" and p.cast:IsShown() and p.right:IsShown(), "a cast takes the name's line")
+        t:ok(p.spell:GetText() == "Healing Wave" and p.spell:IsShown() and p.cast:IsShown() and p.right:IsShown() and p.nums.health:IsShown() == (p.what ~= ""), "a cast takes the name's place")
         S.CastOver(p)
-        t:eq(p.name:GetText(), "Somebody", "and gives it back")
+        t:ok(p.name:GetText() == "Somebody" and p.name:IsShown() and not p.spell:IsShown(), "and gives it back")
+        screen.unitFrameText = nil
+        local slim = p.lay.side * p:GetScale()
+        UF.Dress(p, "player", 1.4)
+        UF.Numbers(p, nil, 1249, 2010)
+        t:ok(p.words and p.nums.health:GetText() == "1.24K/2.01K" and p.nums.percent:GetText() == "62%" and p.nums.percent:IsShown(), "made taller: both numbers, in its bar")
+        t:ok(p.lay.side * p:GetScale() > slim, "and higher by itself")
+        UF.Dress(p, "player", 1)
+        t:ok(p.words == (S.Size().words or false), "smaller again: over the bars again")
         S.all[p] = nil
         f:Hide()
     end)
@@ -766,14 +778,15 @@ ns:Register("test", "click: the unit frames' samples, ticks and numbers in Flow 
         t:ok(not UF.Shows("pet") and not by.pet:IsShown() and by.party:IsShown(), "Pet: off, its sample too")
         tick("show pet")
         t:ok(UF.Shows("pet") and by.pet:IsShown(), "and on")
-        for _, o in ipairs({ { "percent", "62%" }, { "current", "1.24K" }, { "both", "1.24K/2.01K" } }) do
+        for _, o in ipairs({ { "percent", "62%" }, { "current", "1.24K" }, { "both", "1.24K/2.01K" } }) do          -- (your target's is tall: its amount at the left of the bar)
             for _, b in ipairs(f.choices) do
                 if b.choice.key == "unittext" and b.option[1] == o[1] then t:runs("a click on " .. o[1], b:GetScript("OnClick"), b) end
             end
-            local text = by.target.nums[by.target.what]
+            local text = by.target.nums[by.target.what == "both" and "health" or by.target.what]
             t:eq(text and text:GetText(), o[2], o[1] .. ": as its button says it")
         end
-        t:ok(by.target.square.class == "elite" and by.party.square.fills == "mark", "an elite, and a raid mark, in their squares")
+        t:ok(by.target.square.class == "elite" and by.party.square.mark:IsShown(), "an elite, and a raid mark")
+        t:ok(by.target.words and by.target.nums.percent:IsShown() and (ns.plateSlim.Size().words or not by.player.words), "your target's is taller, with its words in the bars")
         tick("casting")
         t:ok(ns.plateSlim.Casting(by.player) and ns.plateSlim.Casting(by.target) and not ns.plateSlim.Casting(by.pet), "you and your target cast")
         X.Show(false)

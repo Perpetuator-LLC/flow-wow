@@ -45,7 +45,7 @@ local topics = {
         "/flow nav on|off|learn|forget",
     } },
     { "quests", 50, "Quests", {
-        "Nameplate marks: skull = kill (count), diamond = drops what you need, star = talk.",
+        "Nameplate marks, with your count: what to kill, loot, talk to or use; the (o) beside it: for the step you're on. On the game's own nameplates skull = kill, diamond = loot, star = talk.",
         "/flow quest (plates turns nameplates on), /flow missed - quests you skipped",
     } },
     { "gear", 60, "Gear", {

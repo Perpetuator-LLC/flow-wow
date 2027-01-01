@@ -8,8 +8,11 @@
 -- (26.53.148) Each is drawn as Flow's own nameplates are, by the same code (Modules/PlateSlim.lua, PlateSquare.lua), a little
 -- larger: thin flat lines, no borders. A change there is a change here. Each frame is one click-to-target button (the game's
 -- secure unit button, so left-click targets and right-click opens the unit's menu, in a fight too) with that drawing on it:
---   - the square at the left: level, skull, elite or rare, the raid mark; beside it your target's picture, if you chose one;
+--   - at the left the level, and what there is beside it: a skull, elite or rare, the raid mark; your target's picture, if you
+--     chose one, round, in the game's own dragon frame for an elite or a rare one;
 --   - the name, with the health in numbers at the end of its line;
+--   - (26.53.153) each has its own size (the wheel in edit mode), and the taller it is, the more is written in it: from UF.TALL on
+--     its bars are high enough for words, and health has its amount and its percent inside. Your target is as tall as that at first;
 --   - a line for health, coloured by class (players) or by how the unit feels about you, and one for power;
 --   - a cast of yours or your target's in the name's line, as on a nameplate;
 --   - the target's buffs above and debuffs below, and the party's debuffs at
@@ -44,8 +47,12 @@ ns.unitFrames = UF
 
 UF.UNITS = { "player", "target", "targettarget", "pet", "party1", "party2", "party3", "party4" }
 -- How each kind is drawn: how wide its lines are, in a nameplate's units, and how much larger than a nameplate.
-UF.SHAPE = { player = { wide = 140, k = 1.5 }, target = { wide = 140, k = 1.5 }, targettarget = { wide = 84, k = 1.1 }, pet = { wide = 84, k = 1.1 },
-    party = { wide = 124, k = 1.25 } }
+-- tall: the same for the big size, which is about as wide on the screen, with more height.
+UF.SHAPE = { player = { wide = 140, k = 1.5, tall = { wide = 190, k = 1.1 } }, target = { wide = 140, k = 1.5, tall = { wide = 190, k = 1.1 } },
+    targettarget = { wide = 84, k = 1.1, tall = { wide = 104, k = 1 } }, pet = { wide = 84, k = 1.1, tall = { wide = 104, k = 1 } },
+    party = { wide = 124, k = 1.25, tall = { wide = 155, k = 1 } } }
+UF.TALL = 1.25          -- from this size on, a frame has its words in its bars
+UF.START = { target = 1.3 }     -- how large one is beside the others until you size it yourself
 UF.REACH = 3            -- a click this far above or under a frame is still on it: they're thin
 UF.MAX_AURAS = 8        -- icons in a row
 UF.ICON = 16            -- an aura icon's size
@@ -154,11 +161,14 @@ function UF.Scale()
     return ns.ClampScale and ns.ClampScale(v) or 1
 end
 -- Pure: one frame's size: its own (the wheel in edit mode) or the one for all (/flow frames scale).
-function UF.ScaleFor(saved, all)
+-- unit: whose (UF.START; nil: as the rest).
+function UF.ScaleFor(saved, all, unit)
     local own = type(saved) == "table" and saved.scale or nil
-    if not finite(own) then own = all end
+    if not finite(own) then own = (finite(all) and all or 1) * (unit and UF.START[UF.SizeKey(unit)] or 1) end
     return ns.ClampScale and ns.ClampScale(own) or 1
 end
+-- Pure but for the size you chose: is one of this size tall enough for words in its bars?
+function UF.Tall(scale) return (scale or 1) >= UF.TALL - 0.001 or S.Size().words == true end
 function UF.Label(unit) return UF.LABELS[unit] or tostring(unit) end
 -- Pure: the events one frame listens to: { { event, unit, part } }, part "health", "who", "power", "auras", "cast", "picture" or "all".
 -- The target's target gets none of its own from the game: it is drawn again when the target picks another
@@ -187,12 +197,13 @@ function UF.StateText(dead, ghost, offline)
     return nil
 end
 
--- What stands at the end of the name's line (S.Words' second answer): "secs" while it casts, "health" for the numbers and for
--- "Dead", "percent", or "" for nothing. compact: a small frame, which has room for the percent only.
-function UF.Says(mode, compact, casting, state)
-    if casting then return "secs" end
+-- Its health's numbers (S.Words' first answer): "health" for the numbers and for "Dead", "percent", "both", or "" for nothing.
+-- compact: a small frame, which has room for the percent only; big: a tall one, with room for both in its bar.
+function UF.Says(mode, compact, state, big)
     if state then return "health" end
     if mode == "none" then return "" end
+    if big and mode == "both" then return "both" end
+    if big then return mode == "percent" and "percent" or "health" end
     return (compact or mode == "percent") and "percent" or "health"
 end
 
@@ -348,20 +359,29 @@ local function newIcon(parent)
     return b
 end
 
+-- Where a row starts. The one at the top is clear of the name, which goes up by the cast bar while it casts.
+local function hangRow(f, row)
+    if row.where ~= "top" then return end
+    local above = f.reading and math.ceil(-f.draw.lay.castY * f.draw:GetScale()) or 0
+    if row.above == above then return end
+    row.above = above
+    row.icons[1]:ClearAllPoints()
+    row.icons[1]:SetPoint("BOTTOMLEFT", f, "TOPLEFT", 0, 2 + above)
+end
 -- A row of aura icons that grows from `where` of the frame: "top" and "bottom" run to the right, "right" too.
-local function newRow(f, where, above)
+local function newRow(f, where)
     local row = { icons = {}, where = where }
     for i = 1, UF.MAX_AURAS do
         local ic = newIcon(f)
         if i == 1 then
-            if where == "top" then ic:SetPoint("BOTTOMLEFT", f, "TOPLEFT", 0, 2 + above)
-            elseif where == "bottom" then ic:SetPoint("TOPLEFT", f, "BOTTOMLEFT", 0, -2)
+            if where == "bottom" then ic:SetPoint("TOPLEFT", f, "BOTTOMLEFT", 0, -2)
             else ic:SetPoint("LEFT", f, "RIGHT", 4, 0) end
         else
             ic:SetPoint("LEFT", row.icons[i - 1], "RIGHT", 1, 0)
         end
         row.icons[i] = ic
     end
+    hangRow(f, row)
     return row
 end
 
@@ -390,23 +410,32 @@ end
 -- (Where it stands follows the square's size, in a fight too: p.moved.)
 function UF.Hang(p)
     p:ClearAllPoints()
-    p:SetPoint("TOPLEFT", p:GetParent(), "TOPLEFT", p.lay.side + S.BESIDE, -p.lay.above)
+    p:SetPoint("TOPLEFT", p:GetParent(), "TOPLEFT", S.Room(p), -p.lay.above)
 end
-function UF.Draw(parent, kind)
+-- Its shape for the size it has. scale: the frame's own (the wheel); whole: nothing above it has that scale, so the drawing takes it.
+function UF.Dress(p, kind, scale, whole)
     local shape = UF.SHAPE[kind]
-    local compact = kind == "targettarget" or kind == "pet"
-    local p = S.New(parent, 1, { power = true, bright = true, ending = function(f, casting) return UF.Says(UF.TextMode(), compact, casting, f.state) end })
-    p.moved, p.state, p.unit = UF.Hang, false, false
-    p:SetScale(shape.k)
+    local tall = UF.Tall(scale)
+    if tall then shape = shape.tall end
+    p.size = tall and S.BIG or false
+    p:SetScale(shape.k * (whole and scale or 1))
     p.wide = shape.wide
     S.Place(p)
+    S.DashesAgain(p)
+end
+function UF.Draw(parent, kind, scale, whole)
+    local compact = kind == "targettarget" or kind == "pet"
+    local p = S.New(parent, 1, { power = true, bright = true, ending = function(f, big) return UF.Says(UF.TextMode(), compact, f.state, big) end })
+    p.moved, p.state, p.unit = UF.Hang, false, false
+    UF.Dress(p, kind, scale or 1, whole)
     UF.Hang(p)
     return p
 end
--- How wide and high the whole of it is, in its parent's units. (Your target's picture hangs out at the left.)
+-- How wide and high the whole of it is, in its parent's units. (What isn't always there hangs out at the left: an elite's sign, a
+-- raid mark, your target's picture.)
 function UF.Extent(p)
     local k = p:GetScale()
-    return (p.lay.side + S.BESIDE + p.wide) * k, p.lay.side * k
+    return (S.Room(p) + p.wide) * k, p.lay.side * k
 end
 -- Its health at the end of the name's line; cur and max may be hidden. state: "Dead" and the like, instead.
 function UF.Numbers(p, unit, cur, max, state)
@@ -441,6 +470,7 @@ local function updateSquare(f)
         s.mark = UF.Mark(unit)
     end
     if not S.Square(f.draw, s) then s.mark = nil; S.Square(f.draw, s) end
+    if unit == "target" then S.Notch(f.draw, s.friend == false and there(unit)) end
 end
 
 local function updateHealth(f)
@@ -608,10 +638,9 @@ local function build(unit)
     local rows = UF.AURAS[unit]
     if rows then
         f.auras = {}
-        local above = f.reading and math.ceil((S.CAST + S.GAP) * UF.SHAPE[key].k) or 0      -- (the name goes up by that while it casts)
-        if rows.helpful then f.auras.helpful = newRow(f, rows.helpful, above) end
+        if rows.helpful then f.auras.helpful = newRow(f, rows.helpful) end
         if rows.harmful then
-            f.auras.harmful = newRow(f, rows.harmful, above)
+            f.auras.harmful = newRow(f, rows.harmful)
             f.auras.harmful.harmful = true
         end
     end
@@ -650,8 +679,10 @@ end
 
 local function place(unit, f)
     local saved = savedFor(unit)
-    f:SetScale(UF.ScaleFor(saved, UF.Scale()))
-    S.Place(f.draw)                     -- (whole pixels at the size it has now)
+    local scale = UF.ScaleFor(saved, UF.Scale(), unit)
+    f:SetScale(scale)
+    UF.Dress(f.draw, UF.SizeKey(unit), scale)                     -- (whole pixels at the size it has now, and its words where they go)
+    for _, row in pairs(f.auras or {}) do hangRow(f, row) end
     UF.Hang(f.draw)
     f:SetSize(UF.Extent(f.draw))
     local p = UF.Place(unit, saved)
@@ -660,6 +691,10 @@ local function place(unit, f)
     f:SetPoint(p[1], UIParent, p[2], p[3], p[4])
 end
 
+-- Moved or sized by its handle: what's written in it goes by its size.
+function UF.Sized(unit)
+    if frames[unit] and not (InCombatLockdown and InCombatLockdown()) then place(unit, frames[unit]) end
+end
 -- The game's own frames that Flow's stand in for: away while asked, and kept away (Modules/Fade.lua: one way for
 -- all of Flow). stands: kind -> true. Called out of a fight only (UF.Apply).
 local asked = false
@@ -697,6 +732,7 @@ function UF.Apply(noEdit)
                     editAlso = function() return ns.editMode ~= nil and ns.editMode.active == true end,
                     off = function() return UF.Locked() end,
                     menu = function() return UF.OpenMenu(unit) end,
+                    onDone = function() UF.Sized(unit) end,
                     save = function() return savedFor(unit, true) end })
             end
         end) end
@@ -781,10 +817,10 @@ function UF.SetLocked(on)
     if ns.RefreshMoveHandles then pcall(ns.RefreshMoveHandles) end
 end
 -- Pure: one frame's size after a step of `by` (its own, else the one for all), clamped. -> scale
-function UF.Stepped(saved, all, by) return ns.ClampScale(UF.ScaleFor(saved, all) + by) end
+function UF.Stepped(saved, all, by, unit) return ns.ClampScale(UF.ScaleFor(saved, all, unit) + by) end
 function UF.Resize(unit, by)
     local t = savedFor(unit, true)
-    if by == nil then t.scale = nil else t.scale = UF.Stepped(t, UF.Scale(), by) end
+    if by == nil then t.scale = nil else t.scale = UF.Stepped(t, UF.Scale(), by, unit) end
     UF.Apply()
 end
 
@@ -822,7 +858,7 @@ function UF.MenuRows(unit)
         add(function() return { title = true, text = "Size of " .. UF.Label(unit) } end)
         add(function() return { kind = "bigger", text = "Bigger", stay = true, func = function() UF.Resize(unit, 0.1) end } end)
         add(function() return { kind = "smaller", text = "Smaller", stay = true, func = function() UF.Resize(unit, -0.1) end } end)
-        add(function() return { kind = "samesize", text = "The size of the others", func = function() UF.Resize(unit, nil) end } end)
+        add(function() return { kind = "samesize", text = "Its first size", func = function() UF.Resize(unit, nil) end } end)
     end
     add(function() return { sep = true } end)
     add(function()

@@ -343,7 +343,7 @@ list to walk through.
 - **0.35.217** Leftovers: quest items and quests with nothing left to do. *`/flow leftovers`; Flow Improvements*
 - **0.35.185** A quest's usable item as a button on the Flow Tracker; the Flow key uses it at its step. *Flow Tracker; `/flow questitems`*
 - **0.35.106** Repeatable hand-ins as one optional step, naming the one for your role. *The route menu; `/flow repeatables`*
-- **0.35.77** Marks on nameplates: a skull to kill, a diamond for a drop, a star to talk. *`/flow quest on|off`, `/flow quest plates`*
+- **0.35.77** Marks on nameplates: what to kill, loot or talk to, with your count (on the game's own nameplates a skull, a diamond, a star; on Flow's its own signs, 26.53.153). *`/flow quest on|off`, `/flow quest plates`*
 - **0.35.66** Finished quests are turned in for you (Ctrl skips). *Flow Settings, Quests; `/flow turnin on|off`*
 - **0.33.1** Class quests on the route, marked "(class quest)". *`/flow classquests`*
 - **0.9.0** Quests you skipped here. *`/flow missed`*
@@ -534,8 +534,10 @@ list to walk through.
 
 ## Fights, meters and nameplates
 
-- **26.53.148** Flow Unit Frames drawn as Flow's nameplates are, with the same square, numbers and looks; one window with samples and every choice of both, which was Flow Threat Bars (the frames stay off until you tick them; not checked in game yet). *`/flow frames`, "Use these unit frames", the kinds, "Health"; also `/flow threat sample`*
-- **26.53.147** A square at the left of each of Flow's nameplates: the level in the game's colours, a dragon for an elite, a star for a rare one, a skull for a boss, a raid mark over all of it; your target's picture if you like. Flow's nameplates are on unless you switch them off (not checked in game yet). *`/flow threat sample`, "Use these nameplates", "Threat line", "Target's picture"; `/flow plates on|off`*
+- **26.53.153** Plain signs at the left of Flow's nameplates instead of a square: level, the game's dragon or silver star, raid mark, and what a quest wants (kill, loot, talk, use, with your count and the (o)). Level, gap, a big size with the words in the bars, a line where Execute starts, your target's picture round in its dragon frame (not checked in game yet). *`/flow frames`: Level, Gap, Size, Picture, Numbers, "Bigger for elites and bosses"*
+- **26.53.153** Flow Unit Frames: the taller one is, the more is written in it (not checked in game yet). *Flow Edit Mode, Ctrl + wheel on a frame*
+- **26.53.148** Flow Unit Frames drawn as Flow's nameplates are, with the same signs, numbers and looks; one window with samples and every choice of both, which was Flow Threat Bars (the frames stay off until you tick them; not checked in game yet). *`/flow frames`, "Use these unit frames", the kinds, "Health"; also `/flow threat sample`*
+- **26.53.147** At the left of each of Flow's nameplates: the level in the game's colours, a dragon for an elite, a star for a rare one, a skull for a boss, a raid mark (in a square until 26.53.153); your target's picture if you like. Flow's nameplates are on unless you switch them off (not checked in game yet). *`/flow threat sample`, "Use these nameplates", "Threat line", "Picture"; `/flow plates on|off`*
 - **26.53.101** Numbers on Flow's nameplates: your target's health and threat, or none, or every enemy's health in percent; at most three digits and a letter, there and in Flow Unit Frames and Flow Meters (not checked in game yet). *`/flow threat sample`, "Numbers"; `/flow plates numbers none`, `target`, `all`*
 - **26.53.99** Flow's own slim nameplates: name, health, threat and combo points as thin lines, a cast in the name's line; three sizes to try (on unless you switch them off since 26.53.147). *`/flow threat sample`, "Use these nameplates"; `/flow plates on|off`*
 - **26.53.87** Slim threat bars: the tank's threat on each enemy in blue, to one scale, with yours (or while you tank, the closest player's) in front; where the blue ends the enemy turns. Up as soon as anyone in the group fights it. *Just happens in a group; `/flow threat sample` shows each picture*

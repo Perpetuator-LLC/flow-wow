@@ -6127,16 +6127,18 @@ ns:Register("test", "keys: hover-to-bind is easy to find", function(t)
     t:ok(type(ns.bind.Start) == "function", "it opens hover-to-bind mode")
 end)
 
-ns:Register("test", "nameplates: the unit you're heading to shows only the (o)", function(t)
+ns:Register("test", "nameplates: the unit you're heading to shows the (o) and what to do with it", function(t)
     local L = ns.QuestMarksLayout
     local marks = { { kind = "item", label = "2/6" }, { kind = "kill", label = "3/10" } }
-    local shown, count = L(marks, "route")
-    t:eq(#shown, 0, "no diamond or skull on top of the (o)")
-    t:eq(count, "2/6", "but the objective's count stays beside it")
+    local shown = L(marks, "route")
+    t:ok(#shown == 1 and shown[1].label == "2/6", "one sign beside the (o), with its count")
+    marks[1].key, marks[2].key = "900001:1", "900002:1"
+    t:eq(L(marks, "route", { "900002:1", "900001:1" })[1].label, "3/10", "for two things: the one your step wants first")
+    t:eq(L(marks, "route", { "900002:1", "900001:1" }, { ["900002:1"] = true })[1].label, "2/6", "that one done: the other")
+    t:eq(ns.questMarks.One({}, { "900002:1" }), nil, "nothing to do: none")
     local others = L(marks, nil)
     t:eq(#others, 2, "every other unit keeps its icons")
-    local _, none = L({}, "route")
-    t:eq(none, nil, "an NPC with no objective: just the (o)")
+    t:eq(#L({}, "route"), 0, "an NPC with no objective: just the (o)")
 end)
 
 ns:Register("test", "first time: Flow's pieces come in one at a time", function(t)

@@ -7,11 +7,12 @@
 -- THE GAME'S PLATE ISN'T TAKEN AWAY. Its visible parts are made see-through (SetAlpha 0: its health bar, cast bar, name,
 -- level, elite dragon and raid mark) and Flow's lines are drawn on the same nameplate. Nothing is hidden or given another
 -- parent, nothing is written into the game's own tables, no function of the game's is hooked. One thing moves, the enemy's own
--- buffs, a step to the left (O.Beside): they'd lie on the square. So:
+-- buffs, a step to the left (O.Beside): they'd lie on the level and the signs. So:
 --   * the nameplate is still what you click: the game finds it by where its parts stand, seen or not;
 --   * your debuffs on it, the quest marks and the soft target's icon are the game's (or Flow's) own, as before;
---   * the raid mark is drawn by Flow, big, in the square. Where the game hides which one it is and won't let Flow hand it on,
---     the game's own mark shows there instead (26.53.147, O.Mark);
+--   * the raid mark is drawn by Flow, with its signs. Where the game hides which one it is and won't let Flow hand it on,
+--     the game's own mark shows instead, and Flow's signs make way for it (26.53.147, O.Mark);
+--   * what a quest of yours wants of it stands with the signs too (26.53.153, QuestMarks.lua asks O.Of);
 --   * the alpha of the parts is what's remembered, and put back as it was: when the nameplate goes, when the mob is one
 --     Flow doesn't draw, and at once for all of them when you switch it off.
 -- Not `UnitFrame` itself: the game sets its alpha to 1 again at every change of the unit's flags (a fight begins), and
@@ -22,8 +23,12 @@
 -- hears the same event later in the same frame and nothing shows. O.stats.back counts what was found visible all
 -- the same.
 --
--- WHOSE: enemies you may attack, bosses too since 26.53.147 (the square has the skull for them). Players and their pets,
--- friends, plates the game keeps to itself ("forbidden") and those that are only a widget keep the game's own (O.Whose).
+-- NOTHING OF THE GAME'S IS MEASURED. On a nameplate it refuses that ("Can't measure restricted regions": GetPoint, and with it
+-- GetWidth, GetRect and the rest). What Flow puts somewhere goes by what it knows itself: its own sizes, and the one point the
+-- game gives the buffs (O.BUFFS_AT). Only a part's alpha and whether it's shown are read.
+--
+-- WHOSE: enemies you may attack, bosses too since 26.53.147. Players and their pets, friends, plates the game keeps to itself
+-- ("forbidden") and those that are only a widget keep the game's own (O.Whose).
 --
 -- WORK: events only, each plate's own. A health event hands one number to one bar. The threat line and the points come
 -- with the looks PlateThreat.lua and PlateCombo.lua take anyway.
@@ -65,7 +70,18 @@ local mine = {}         -- [plate] = its record, while Flow draws it
 local by = {}           -- [unit] = the same record
 local kept = setmetatable({}, { __mode = "k" })     -- [plate] = its record, kept for the next mob
 O._mine = mine   -- (tests)
-O.stats = { drawn = 0, left = {}, back = 0, nameBack = 0, casts = 0, castsHidden = 0, noSecs = 0, marks = 0, marksHidden = 0, marksLeft = 0, beside = 0 }
+function O.NewStats() return { drawn = 0, left = {}, back = 0, nameBack = 0, casts = 0, castsHidden = 0, noSecs = 0, marks = 0, marksHidden = 0, marksLeft = 0, beside = 0, big = 0 } end
+O.stats = O.NewStats()
+-- What was drawn and refused is what you met: a self-test starts with none of it, and leaves none (TestAside.lua).
+ns:Register("testAside", "nameplate counts", {
+    of = function() return O end, keep = { "stats", "stuck" }, start = function(t) t.stats, t.stuck = t.NewStats(), nil end,
+})
+ns:Register("testAside", "nameplate counts, drawing", {
+    of = function() return S end, none = { "refused" }, keep = { "wrote" }, start = function(t) t.wrote = 0 end,
+})
+ns:Register("testAside", "nameplate counts, signs", {
+    of = function() return Q end, none = { "refused" }, keep = { "stats" }, start = function(t) t.stats = t.NewStats() end,
+})
 
 -- Flow's own drawing on a nameplate, or nil: the game's shows.
 function O.Of(plate) local r = plate and mine[plate]; return r and r.f or nil end
@@ -112,8 +128,13 @@ function O.May(part)
 end
 -- rec.parts, rec.was: what was touched, and how visible it was. -> true, or false and why nothing was done
 function O.Clear(rec, uf)
-    if type(uf) ~= "table" or (uf.IsForbidden and uf:IsForbidden()) then return false, "the game keeps it to itself" end
-    if not O.May(uf.HealthBarsContainer) or not O.May(uf.name) then return false, "its health bar or name is protected, or isn't where Flow looks" end
+    if type(uf) ~= "table" then return false, "it has no frame where Flow looks" end
+    if uf.IsForbidden and uf:IsForbidden() then return false, "the game keeps it to itself" end
+    for _, what in ipairs({ { "HealthBarsContainer", "health bar" }, { "name", "name" } }) do
+        local part = uf[what[1]]
+        if type(part) ~= "table" or not part.SetAlpha then return false, "its " .. what[2] .. " isn't where Flow looks" end
+        if not O.May(part) then return false, "its " .. what[2] .. " is protected" end
+    end
     rec.parts, rec.was = rec.parts or {}, rec.was or {}
     wipe(rec.parts); wipe(rec.was)
     for _, key in ipairs(O.PARTS) do
@@ -147,38 +168,44 @@ function O.Keep(rec)
     end
 end
 
--- The enemy's own buffs stand at the left of the game's health bar, where the square is: a step further left for as long as
--- Flow draws this one. They hang on one point, which the game sets once; it's put back as it was.
+-- The enemy's own buffs stand at the left of the game's health bar, where the level and the signs are: beyond those for as long
+-- as Flow draws this one. They hang on one point, set once by the game's own layout (Blizzard_NamePlates.xml): it's replaced by
+-- one on an edge of Flow's own (S.New's f.left, which follows the signs), and put back as the game has it. Nothing is measured.
+O.BUFFS_AT = { "RIGHT", "ClassificationFrame", "LEFT", -5, 0 }
+-- Why the game wouldn't have them moved (nil: it did). Then Flow's own make way: one row under the plate (S.Low).
+O.stuck = nil
+function O.Buffs(rec)
+    local uf = rec.plate.UnitFrame
+    return type(uf) == "table" and type(uf.AurasFrame) == "table" and uf.AurasFrame.BuffListFrame or nil
+end
 function O.Beside(rec)
-    local b = rec.beside
-    if not b then
-        local uf = rec.plate.UnitFrame
-        local list = type(uf) == "table" and type(uf.AurasFrame) == "table" and uf.AurasFrame.BuffListFrame or nil
-        if not O.May(list) or not list.GetPoint then return end
-        if A.Safe(list:GetNumPoints()) ~= 1 then return end
-        local point, to, toPoint, x, y = list:GetPoint(1)
-        x, y = tonumber(A.Safe(x)), tonumber(A.Safe(y))
-        if not (x and y and A.Safe(point) and A.Safe(toPoint) and type(to) == "table") then return end
-        b = { list = list, point = point, to = to, toPoint = toPoint, x = x, y = y }
-        rec.beside = b
-        O.stats.beside = O.stats.beside + 1
+    local list = O.Buffs(rec)
+    if not list then return end                       -- (a client that shows none there)
+    if not O.May(list) then error("they're protected", 0) end
+    if type(rec.plate.UnitFrame[O.BUFFS_AT[2]]) ~= "table" then error("what they hang on isn't where Flow looks", 0) end
+    local f = rec.f
+    if not f.left then
+        f.left = CreateFrame("Frame", nil, f)
+        f.left:SetSize(1, 1)
+        f.left:SetPoint("RIGHT", f, "TOPLEFT", -S.Side(f), 0)
     end
-    local mine, its = tonumber(A.Safe(rec.f:GetEffectiveScale())) or 1, tonumber(A.Safe(b.list:GetEffectiveScale())) or 1
-    local by = math.floor(S.Side(rec.f) * mine / (its > 0 and its or 1) + 0.5)
-    if b.by == by then return end
-    b.by = by
-    b.list:SetPoint(b.point, b.to, b.toPoint, b.x - by, b.y)
+    list:SetPoint(O.BUFFS_AT[1], f.left, O.BUFFS_AT[3], -3, 0)
+    rec.beside = list
+    O.stats.beside = O.stats.beside + 1
 end
 function O.BesideBack(rec)
-    local b = rec.beside
+    local list = rec.beside
     rec.beside = nil
-    if b then pcall(b.list.SetPoint, b.list, b.point, b.to, b.toPoint, b.x, b.y) end
+    if list then pcall(list.SetPoint, list, O.BUFFS_AT[1], rec.plate.UnitFrame[O.BUFFS_AT[2]], O.BUFFS_AT[3], O.BUFFS_AT[4], O.BUFFS_AT[5]) end
 end
--- (Where the game won't say where they stand, they stay there, over the square.)
+-- Where Flow's own stand on this one: at the left, or under the plate when something of the game's stays there.
+local function aside(rec) S.Low(rec.f, O.stuck ~= nil or rec.theirs) end
 local function beside(rec)
-    if O.stats.besideWhy then return end
-    local ok, err = pcall(O.Beside, rec)
-    if not ok then O.stats.besideWhy = tostring(err) end
+    if not O.stuck and not rec.beside then
+        local ok, err = pcall(O.Beside, rec)
+        if not ok then O.stuck = tostring(err) end
+    end
+    aside(rec)
 end
 
 -------------------------------------------------------------------------------
@@ -202,7 +229,7 @@ local function inside()
 end
 
 local function name(rec) S.Name(rec.f, (UnitName(rec.unit))) end
--- The square: level, sign and raid mark. Which mark it is may be hidden; then whether there is one is told by the game's own,
+-- At its left: level, sign and raid mark. Which mark it is may be hidden; then whether there is one is told by the game's own,
 -- which is shown or not (see-through as it is).
 -- -> the mark (nil: none), and whether the game has to draw it
 function O.Mark(rec)
@@ -214,6 +241,10 @@ function O.Mark(rec)
     if not rec.mark then return nil, true end
     if not ns.rotation.Yes(rec.mark:IsShown(), false) then return nil, Q.refused ~= nil end
     return index, Q.refused ~= nil
+end
+-- Pure: is it one of those that may have the big size? (A level the game won't say: a boss, or as good as one.)
+function O.IsBig(level, class)
+    return class == "elite" or class == "rareelite" or class == "worldboss" or (tonumber(level) or 1) <= 0
 end
 local function theirs(rec, on)
     if not rec.mark or rec.theirs == on then return end
@@ -227,13 +258,15 @@ local function square(rec)
     local index, left = O.Mark(rec)
     local hid = Q.Hidden(index)
     local has = hid or index ~= nil
-    s.mark, s.theirs = nil, has and left
+    s.mark = nil
     if has and not left then s.mark = index end
     if not S.Square(rec.f, s) then                          -- (refused just now: the game's own, and the room for it)
-        s.mark, s.theirs, left = nil, true, true
+        s.mark, left = nil, true
         S.Square(rec.f, s)
     end
-    theirs(rec, left)
+    theirs(rec, has and left or false)
+    aside(rec)
+    S.Big(rec.f, O.IsBig(s.level, s.class))
     if not has then return end
     st.marks = st.marks + 1
     if hid then st.marksHidden = st.marksHidden + 1 end
@@ -254,7 +287,7 @@ function O.Tell(rec, now)
     S.Health(rec.f, rec.unit, UnitHealth(rec.unit), UnitHealthMax(rec.unit))
 end
 local function numbers(rec)
-    if not rec.f.nums[rec.f.what] then return end           -- (none on this one, or it casts)
+    if rec.f.what == "" then return end                     -- (none on this one)
     local now = GetTime()
     if now - (rec.toldAt or 0) >= O.EVERY then O.Tell(rec, now) return end
     waiting[rec] = true
@@ -305,6 +338,7 @@ function O.Give(plate)
     S.Combo(rec.f, nil)
     waiting[rec] = nil
     rec.f.unit = nil
+    S.Marks(rec.f, nil, nil)
     if rec.f.picture then S.Picture(rec.f) end
     rec.f:Hide()
     rec.f:ClearAllPoints()      -- (what it hung on goes to another nameplate)
@@ -333,6 +367,13 @@ local function heard(ev, event)
     elseif what then what(rec) end
 end
 
+-- Where it hangs: its health bar where the game's is. In the big size lower by the cast bar, whether it casts or not: so the name
+-- goes up to where the game has its own, and not into your debuffs over that.
+local function hang(rec)
+    local f = rec.f
+    f:ClearAllPoints()
+    f:SetPoint("TOP", rec.plate.UnitFrame.HealthBarsContainer, "TOP", 0, (inside() and -(S.NAME + S.GAP) or 0) + (f.words and f.lay.castY or 0))
+end
 local function record(plate)
     local rec = kept[plate]
     if rec then return rec end
@@ -340,7 +381,7 @@ local function record(plate)
     if rec.f.bar.SetIgnoreParentAlpha then rec.f.bar:SetIgnoreParentAlpha(true) end     -- (its layers would show through each other: B.Alpha)
     rec.ev.rec = rec
     rec.cast, rec.square = S.NewCast(function() return rec.unit end), {}
-    rec.f.moved = function() if mine[plate] == rec then beside(rec) end end
+    rec.f.hung = function() if mine[plate] == rec then hang(rec) end end
     rec.f.tell = function() if mine[plate] == rec then O.Tell(rec, GetTime()) end end
     rec.ev:SetScript("OnEvent", function(ev, event)
         local ok, err = pcall(heard, ev, event)
@@ -351,6 +392,10 @@ local function record(plate)
     return rec
 end
 
+-- Pure: what kind of unit it is, for the diagnostics.
+function O.KindWords(level, class)
+    return (class == nil and "a kind the game hides" or class) .. ((tonumber(level) or 1) <= 0 and ", a skull for its level" or "")
+end
 -- Draws this unit's plate, or leaves it to the game. Again for one that's drawn: is it still one of Flow's, and its colour.
 function O.Take(unit)
     local plate = O.PlateOf(unit)
@@ -368,15 +413,19 @@ function O.Take(unit)
     rec = record(plate)
     local uf = plate.UnitFrame
     local ok, why = O.Clear(rec, uf)
-    if not ok then O.stats.left[why] = (O.stats.left[why] or 0) + 1 return end
+    if not ok then
+        why = why .. " (" .. O.KindWords(O.Kind(unit)) .. ")"
+        O.stats.left[why] = (O.stats.left[why] or 0) + 1
+        return
+    end
     rec.unit = unit
     mine[plate], by[unit] = rec, rec
     O.stats.drawn = O.stats.drawn + 1
     local f = rec.f
     f.wide = wide()
     S.Place(f)
-    f:ClearAllPoints()
-    f:SetPoint("TOP", uf.HealthBarsContainer, "TOP", 0, inside() and -(S.NAME + S.GAP) or 0)
+    hang(rec)
+    if O.IsBig(O.Kind(unit)) and S.Bigger() then O.stats.big = O.stats.big + 1 end
     S.CastOver(f)
     f.unit = unit
     name(rec); square(rec); most(rec); color(rec); target(rec)
@@ -391,6 +440,7 @@ end
 -- The threat line and the points go where they belong now.
 function O.Told(plate, unit)
     if plate.FlowThreatBar then B.Off(plate.FlowThreatBar) end
+    ns.questMarks.Unit(unit)
     ns.plateThreat.Soon()
     if ns.rotation.Yes(UnitIsUnit(unit, "target"), false) then ns.plateCombo.Again() end
 end
@@ -404,7 +454,7 @@ function O.Check() for _, rec in pairs(mine) do O.Keep(rec) end end
 local function check() safely(O.Check) end
 ns.perf.SetOnUpdate(later, function() safely(O.TellWaiting, GetTime()) end, O.EVERY)
 -- Your level went up: every level has another colour. (The game says the new one a moment after the event.)
-local function squares() for _, rec in pairs(mine) do square(rec) end end
+local function squares() for _, rec in pairs(mine) do square(rec); S.Notch(rec.f, rec.f.target) end end
 ns:On("PLAYER_LEVEL_UP", function() if next(mine) then ns.perf.Later(1, function() safely(squares) end) end end)
 function O.Look(plate) local rec = mine[plate]; if rec then O.Keep(rec) end end      -- (PlateThreatBar.lua, with its look at this one)
 
@@ -424,6 +474,7 @@ end)
 function O.All()
     for plate in pairs(mine) do safely(O.Give, plate) end
     if O.On() then for unit in pairs(units) do safely(O.Take, unit) end end
+    ns.questMarks.Refresh()                  -- (on Flow's plate, or back over the game's)
     ns.plateThreat.Soon()
     ns.plateCombo.Again()
 end
@@ -438,7 +489,7 @@ end
 -- Settings, /flow plates, diagnostics
 -------------------------------------------------------------------------------
 O.TIP = "Each enemy as a few thin lines on its nameplate: name, health, threat, and your combo points on your target, with your target's health and threat in numbers. While it casts, the spell's name takes the place of its own, with the seconds left. "
-    .. "The square at its left has its level, in the game's colours for how hard it is for you, a dragon for an elite and a star for a rare one; a raid mark fills it. Your debuffs and quest marks stay. Players and friends keep the game's nameplates. With another nameplate add-on they stay off until you tick this.\nOff, the game's are back at once, with Flow's threat bar and combo points on them."
+    .. "At its left stand its level, in the game's colours for how hard it is for you, the game's dragon for an elite or its silver sign for a rare one, its raid mark, and what a quest of yours wants of it: kill, loot, talk or use, with your count, and Flow's (o) when it's for the step you're on. Your debuffs stay. Players and friends keep the game's nameplates. With another nameplate add-on they stay off until you tick this.\nOff, the game's are back at once, with Flow's threat bar and combo points on them."
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
         group = "screen", topic = "combat.plates",
@@ -463,7 +514,7 @@ function O.Lines()
     local n, st = 0, O.stats
     for _ in pairs(mine) do n = n + 1 end
     local out = { string.format("Flow's own nameplates: %s; sizes %s, combo points as %s, numbers: %s; %d on screen now, %d drawn this session", O.Chosen() and (O.broken and "on, but off until a reload" or cfg().on and "on, chosen" or "on, as Flow comes") or cfg().on == nil and "off, because of " .. tostring(O.Other()) or "off, chosen",
-        S.Size().label, S.Look(), S.Numbers(), n, st.drawn) }
+        S.Size().label .. (S.Bigger() and string.format(", elites and bosses big (%d so far)", st.big) or "") .. ", level " .. S.Level() .. ", gap " .. S.Gap(), S.Look(), S.Numbers(), n, st.drawn) }
     if O.broken then out[#out + 1] = "  why: " .. O.broken end
     local left = {}
     for why, k in pairs(st.left) do left[#left + 1] = why .. " " .. k end
@@ -472,8 +523,8 @@ function O.Lines()
     out[#out + 1] = string.format("  the game showed a part again before Flow looked: its name %d time(s), others %d", st.nameBack, st.back)
     out[#out + 1] = string.format("  casts: %d, their times hidden %d, no seconds shown %d; hidden shares written as text: %d%s", st.casts, st.castsHidden, st.noSecs, S.wrote,
         S.refused and ("; the game refused one: " .. S.refused) or "")
-    out[#out + 1] = string.format("  raid marks: %d, which one hidden %d, left to the game %d; enemies' own buffs moved beside the square %d%s", st.marks, st.marksHidden, st.marksLeft, st.beside,
-        st.besideWhy and ("; not any more: " .. st.besideWhy) or "")
+    out[#out + 1] = string.format("  raid marks: %d, which one hidden %d, left to the game %d; enemies' own buffs put beyond the signs %d%s", st.marks, st.marksHidden, st.marksLeft, st.beside,
+        O.stuck and ("; not any more, so the signs stand under the plate: " .. O.stuck) or "")
     for _, l in ipairs(Q.Lines()) do out[#out + 1] = l end
     out[#out + 1] = string.format("  a plate is %.0f wide; one unit is %.2f pixels here", wide(), S.PerUnit(A.Safe(UIParent:GetEffectiveScale()), GetPhysicalScreenSize and select(2, GetPhysicalScreenSize()) or nil))
     return out

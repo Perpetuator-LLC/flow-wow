@@ -5,7 +5,8 @@
 -- the next dungeon. (26.53.99) The samples are Flow's own slim nameplates, drawn by their own code (PlateSlim.lua) with
 -- made-up numbers, and the window is where you try things: the style of the bars, the sizes, how combo points look, what a
 -- cast looks like, the threat in numbers. Each changes every sample at once, and the real ones when you use them.
--- (26.53.147) A third column: what can stand in the square at the left (PlateSquare.lua), for a made-up you of level X.MINE.
+-- (26.53.147) A third column: what can stand at the left (PlateSquare.lua), for a made-up you of level X.MINE. (26.53.153) Five
+-- choices, "We don't want to overdo it": level, gap, size, picture, numbers.
 -- /flow frames, /flow plates sample or /flow threat sample; shown by Flow Edit Mode too.
 -------------------------------------------------------------------------------
 
@@ -16,9 +17,10 @@ local X = {}
 P.sample = X
 
 X.TITLE = "Flow Unit Frames"
-X.COL, X.ROW = 330, 34
-X.W = 14 + 3 * X.COL
-X.ROOM = { 26, 26, 50 }        -- at the left of each column's plates: the square, and in the third your target's picture too
+X.COL, X.ROW, X.MORE = 330, 42, 44          -- (the third column is wider by MORE)
+X.W = 14 + 3 * X.COL + X.MORE
+X.ROOM = { 20, 20, 78 }        -- at the left of each column's plates: the level, and in the third everything there can be
+X.SHRINK = 0.84                -- the big size, in rows of this height
 
 -- What each sample shows. back: the threat behind, as a share of a full track (nil: none); vals: the bars in front;
 -- dots: combo points { how many, a finisher is ready }; target: this one is your target (one in each column, and the ones
@@ -36,17 +38,22 @@ X.ROWS = {
     { mode = "pull", back = 0.55, vals = { 94 }, says = "About to turn on you: stop." },
     { mode = "loose", vals = {},                 says = "The tank hasn't touched it." },
     { mode = "onyou", back = 0.55, vals = { 60 }, says = "It's on you. Blue fills the red: the tank has it back." },
-    -- The square. level, class, mark: what it is (level X.MINE, normal, none). unit: whose picture stands in for your target's.
-    { square = true, says = "Your own level: yellow." },
-    { square = true, level = 46, says = "Far above you: red." },
-    { square = true, level = 28, says = "Far below you: grey." },
-    { square = true, level = 42, class = "elite", says = "Elite: the dragon." },
-    { square = true, level = 39, class = "rare", says = "Rare: the star." },
-    { square = true, level = 43, class = "rareelite", says = "Rare elite: the star and the dragon." },
-    { square = true, level = -1, class = "worldboss", says = "A boss, or a level the game won't say." },
-    { square = true, mark = 7, says = "A raid mark: the level goes small." },
-    { square = true, mark = 8, level = 42, class = "elite", says = "A raid mark on an elite." },
-    { square = true, level = 41, unit = "player", mode = "pull", back = 0.80, vals = { 35 }, dots = { 4, true }, says = "Your target, with its picture if you choose one." },
+    -- What stands at the left. level, class, mark, todo, now: what it is and what you want of it (level X.MINE, normal, nothing).
+    -- unit: whose picture stands in for your target's; always: it casts whether the others do or not; notch: where a finishing
+    -- blow starts; size: its own, whatever you chose.
+    { left = true, says = "Your own level: yellow." },
+    { left = true, level = 42, class = "elite", says = "Elite: the gold dragon." },
+    { left = true, level = 39, class = "rare", says = "Rare: the silver star." },
+    { left = true, level = 43, class = "rareelite", says = "Rare elite: the dragon in silver." },
+    { left = true, level = -1, class = "worldboss", says = "A boss, or a level the game won't say." },
+    { left = true, level = 42, class = "elite", mark = 8, says = "With a raid mark." },
+    { left = true, level = 41, class = "elite", todo = { kind = "kill", label = "3/10" }, now = "route", says = "Kill it for the step you're on." },
+    { left = true, level = 28, todo = { kind = "item", label = "2/6" }, says = "It drops something you need: if it's in your way." },
+    { left = true, level = 42, class = "elite", mark = 7, todo = { kind = "kill", label = "3/10" }, now = "route", says = "All of it at once." },
+    { left = true, level = 42, class = "elite", unit = "player", target = true, always = true, notch = 0.20,
+      says = "Your target, casting. Down from the thin line, Execute or Hammer of Wrath works." },
+    { left = true, level = 42, class = "elite", target = true, always = true, size = S.BIG, mode = "pull", back = 0.80, vals = { 35 }, dots = { 4, true },
+      says = "The big size: the words stand in the bars." },
 }
 X.MINE, X.RANGE = 40, 8
 -- The unit frames' samples. x, y: where in their part of the window; color and power: as UF.NameColor and UF.POWER_COLORS
@@ -54,23 +61,24 @@ X.MINE, X.RANGE = 40, 8
 X.UNITS = {
     { kind = "player", name = "You", x = 0, y = 0, hp = { 1902, 2010 }, mp = { 1450, 1900 }, power = 0, you = true, friend = true },
     { kind = "target", name = "Your target", x = 300, y = 0, level = 42, class = "elite", hp = { 1249, 2010 }, mp = { 30, 100 }, power = 1, reaction = 2, unit = "player" },
-    { kind = "targettarget", name = "Its target", x = 0, y = 44, hp = { 1880, 1880 }, mp = { 620, 1200 }, power = 0, reaction = 5, friend = true },
-    { kind = "pet", name = "Your pet", x = 150, y = 44, level = 39, hp = { 890, 1420 }, mp = { 80, 100 }, power = 3, reaction = 5, friend = true },
-    { kind = "party", name = "Your party", x = 300, y = 44, level = 41, mark = 1, hp = { 640, 1880 }, mp = { 900, 2400 }, power = 0, role = "PRIEST", friend = true },
+    { kind = "targettarget", name = "Its target", x = 0, y = 60, hp = { 1880, 1880 }, mp = { 620, 1200 }, power = 0, reaction = 5, friend = true },
+    { kind = "pet", name = "Your pet", x = 150, y = 60, level = 39, hp = { 890, 1420 }, mp = { 80, 100 }, power = 3, reaction = 5, friend = true },
+    { kind = "party", name = "Your party", x = 300, y = 60, level = 41, mark = 1, hp = { 640, 1880 }, mp = { 900, 2400 }, power = 0, role = "PRIEST", friend = true },
 }
-X.UNITS_H = 76          -- how high they stand together
+X.UNITS_H = 96          -- how high they stand together
 X.HP = { { 2010, 2010 }, { 1902, 2010 }, { 1249, 2010 }, { 12345, 45600 }, { 640, 1880 }, { 1880, 1880 },
     { 1249, 2010 }, { 187, 2010 }, { 1500, 1920 }, { 123456, 456000 }, { 2010, 2010 }, { 95, 1880 },
-    { 1900, 1900 }, { 2610, 2610 }, { 310, 640 }, { 5210, 6100 }, { 1700, 1850 }, { 6800, 6800 }, { 190000, 200000 }, { 1420, 1900 }, { 6100, 6100 }, { 1249, 2010 } }
+    { 1900, 1900 }, { 6800, 6800 }, { 1700, 1850 }, { 5210, 6100 }, { 190000, 200000 }, { 6100, 6100 }, { 4100, 6100 }, { 310, 640 }, { 5900, 6400 },
+    { 980, 6100 }, { 3900, 6100 } }
 for i, row in ipairs(X.ROWS) do
     row.hp = X.HP[i]
-    row.target = row.dots ~= nil or i == 3 or i == 4 or i == 10
+    row.target = row.target or row.dots ~= nil or i == 3 or i == 4 or i == 10
 end
-X.LINES, X.SQUARES = 6, 10       -- how many stand under each other, in the first two columns and in the third
+X.LINES, X.LEFTS = 6, #X.ROWS - 12       -- how many stand under each other, in the first two columns and in the third
 X.TOP = 1000
 X.CAST_SECS = 3
 
-X.NOTE = "Blue: the tank's threat, drawn to one scale on every enemy. In front: yours, or while you tank, the closest player's. Where the blue ends, the enemy turns. Combo points turn green when a finisher is ready. The brighter samples are your target, with its numbers. With the game's own nameplates, the bar stands under the health bar of the game's own nameplates."
+X.NOTE = "Blue: the tank's threat, drawn to one scale on every enemy. In front: yours, or while you tank, the closest player's. Where the blue ends, the enemy turns. Combo points turn green when a finisher is ready. The brighter samples are your target, with its numbers. A big one is drawn a little smaller here than it will be, but for the last. With the game's own nameplates, the bar stands under the health bar of the game's own nameplates."
 
 -------------------------------------------------------------------------------
 -- What you can try: a line for each choice, then the ticks
@@ -91,13 +99,17 @@ X.CHOICES = {
           for k, def in ns:Each("barStyle") do out[#out + 1] = { k, def.label, def.tip .. " " .. ns.bars.TIP } end
           return out
       end },
-    { key = "size", label = "Sizes", get = function() return S.Size().key end, set = function(k) S.Choose("size", k) end,
+    { key = "level", label = "Level", get = function() return S.Level() end, set = function(k) S.Choose("level", k) end,
+      options = listed(S.LEVELS) },
+    { key = "gap", label = "Gap", get = function() return S.Gap() end, set = function(k) S.Choose("gap", k) end,
+      options = listed(S.GAPS) },
+    { key = "size", label = "Size", get = function() return S.Size().key end, set = function(k) S.Choose("size", k) end,
       options = listed(S.SIZES, "How high health, threat and combo points are, in that order. Always whole pixels of your screen, never less than one.") },
     { key = "combo", label = "Combo points", get = function() return S.Look() end, set = function(k) S.Choose("combo", k) end,
       options = listed(S.LOOKS) },
     { key = "numbers", label = "Numbers", get = function() return S.Numbers() end, set = function(k) S.Choose("numbers", k) end,
       options = listed(S.NUMBERS) },
-    { key = "picture", label = "Target's picture", get = function() return S.PictureKind() end, set = function(k) S.Choose("picture", k) end,
+    { key = "picture", label = "Picture", get = function() return S.PictureKind() end, set = function(k) S.Choose("picture", k) end,
       options = listed(S.PICTURES) },
     { key = "unittext", label = "Health", units = 3, get = function() return ns.unitFrames.TextMode() end, set = function(k) ns.unitFrames.SetText(k) end,
       options = function()
@@ -108,11 +120,13 @@ X.CHOICES = {
 }
 X.casting = false       -- the samples cast (only while the window is looked at)
 X.TICKS = {
-    { key = "casting", label = "Casting", width = 90, tip = "Shows every sample casting. Amber can be interrupted, grey can't. The seconds left stand where its health was.",
+    { key = "casting", label = "Casting", width = 90, tip = "Shows every sample casting. Amber can be interrupted, grey can't. The spell takes the name's place, with its seconds behind it.",
       get = function() return X.casting end, set = function(on) X.casting = on end },
     { key = "use", label = "Use these nameplates", width = 170, tip = O.TIP, get = function() return O.Chosen() end, set = function(on) O.Set(on) end },
     { key = "threat", label = "Threat line", width = 120, tip = "The thin line under the health: who has how much threat, in a group and in a fight. Off, the game's own nameplates have none of Flow's either.",
       get = function() return P.On() end, set = function(on) P.Set(on) end },
+    { key = "bigger", label = "Bigger for elites and bosses", width = 210, tip = "Elites and bosses in the big size, with the words in their bars, whatever size the rest have.",
+      get = function() return S.Bigger() end, set = function(on) S.SetBigger(on) end },
     { key = "frames", units = 1, label = "Use these unit frames", width = 190, tip = "Flow's own frames for you, your target, its target, your pet and your party. Click one to target it, right-click for its menu; your click casts work on them. To move them: Flow Edit Mode. In a fight they come, or go, when it's over. Not checked in game yet.",
       get = function() return ns.unitFrames.Enabled() end, set = function(on) ns.unitFrames.SetEnabled(on) end },
     { key = "hidegame", units = 1, label = "Hide the game's own", width = 190, tip = "While Flow's are used, the game's own go, each only where Flow's stands in for it. Unticked, or with Flow's off, they're back as they were.",
@@ -144,10 +158,20 @@ end
 local function castAgain(f)
     local now = GetTime() * 1000
     local locked = f.index % 2 == 0
-    S.Cast(f, { name = locked and "Can't be interrupted" or "Can be interrupted", start = now, finish = now + X.CAST_SECS * 1000, channel = false,
-        locked = locked, after = function(g) if X.casting and X.Shown() then castAgain(g) end end })
+    S.Cast(f, { name = f.always and "Frostbolt" or locked and "Can't be interrupted" or "Can be interrupted", start = now, finish = now + X.CAST_SECS * 1000, channel = false,
+        locked = locked, after = function(g) if (X.casting or g.always) and X.Shown() then castAgain(g) end end })
 end
 
+-- A sample in its place, and the big size small enough for its row (but for the one that always has it).
+local function fit(p)
+    local k = S.SizeOf(p).words and not p.size and X.SHRINK or 1
+    if p.fitted == k then return end
+    p.fitted = k
+    p:SetScale(k)
+    p:ClearAllPoints()
+    p:SetPoint("TOPLEFT", p:GetParent(), "TOPLEFT", p.atX / k, -p.atY / k)
+    S.Fit(p)
+end
 function X.Fill()
     local f = X.frame
     if not f then return end
@@ -159,7 +183,9 @@ function X.Fill()
     end
     for i, p in ipairs(f.plates) do
         local row = X.ROWS[i]
-        if X.casting and not S.Casting(p) then castAgain(p) elseif not X.casting then S.CastOver(p) end
+        fit(p)
+        local casts = X.casting or p.always
+        if casts and not S.Casting(p) then castAgain(p) elseif not casts then S.CastOver(p) end
         if row.mode and P.On() then
             local r = X.Made(row)
             B.Paint(p.bar, r, row.target)
@@ -170,6 +196,12 @@ function X.Fill()
     end
     for _, p in ipairs(f.units) do
         p:SetShown(ns.unitFrames.Shows(p.row.kind))
+        local tall = ns.unitFrames.Tall(p.first)
+        if p.tall ~= tall then
+            p.tall = tall
+            ns.unitFrames.Dress(p, p.row.kind, p.first, true)
+            p.moved()
+        end
         local casts = X.casting and p.index and p:IsShown()
         if casts and not S.Casting(p) then castAgain(p) elseif not casts then S.CastOver(p) end
         S.PlaceWords(p); p.tell(p)
@@ -182,24 +214,29 @@ end
 -------------------------------------------------------------------------------
 local function plate(f, i)
     local row = X.ROWS[i]
-    local first = 2 * X.LINES                                -- (the two columns of the threat bar, then the square's)
-    local col = row.square and 2 or row.tank and 0 or 1
-    local line = row.square and i - first - 1 or (i - 1) % X.LINES
+    local first = 2 * X.LINES                                -- (the two columns of the threat bar, then the signs')
+    local col = row.left and 2 or row.tank and 0 or 1
+    local line = row.left and i - first - 1 or (i - 1) % X.LINES
     local p = S.New(f)
-    p.index = i
+    p.index, p.always, p.size = i, row.always or false, row.size or false
+    S.Big(p, O.IsBig(row.level or X.MINE, row.class))
+    S.Place(p)
     S.Wide(p, math.max(90, math.min(S.WIDTH, O.Wide())))
-    p:SetPoint("TOPLEFT", 14 + X.ROOM[col + 1] + col * X.COL, -(X.Top() + 34 + line * X.ROW))
+    p.atX, p.atY = 14 + X.ROOM[col + 1] + col * X.COL, X.Top() + 38 + line * X.ROW + (row.size and 6 or 0)
+    fit(p)
     S.Name(p, "Sample enemy")
     S.Square(p, { level = row.level or X.MINE, mine = X.MINE, range = X.RANGE, class = row.class or "normal", mark = row.mark })
     p.unit = row.unit
     p.tell = function(q) S.Health(q, nil, row.hp[1], row.hp[2]) end
+    S.Marks(p, row.todo, row.now)
     S.Target(p, row.target)
+    if row.notch then S.Notch(p, true, row.notch) end
     p.tell(p)
     S.Color(p, S.HOSTILE)
     p.health:SetMinMaxValues(0, row.hp[2]); p.health:SetValue(row.hp[1])
-    p.says = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    p.says = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")           -- (the window's: the plate may be drawn smaller)
     p.says:SetPoint("LEFT", p, "RIGHT", 34, 2)        -- (past the threat in numbers)
-    p.says:SetWidth(X.COL - X.ROOM[col + 1] - p.wide - 44)
+    p.says:SetWidth(X.COL + (col == 2 and X.MORE or 0) - X.ROOM[col + 1] - p.wide - 44)
     p.says:SetJustifyH("LEFT")
     p.says:SetText(row.says)
     return p
@@ -208,12 +245,13 @@ end
 -- One of the unit frames, drawn by their own code (UnitFrames.lua) on a plain frame. Your party's is a priest's, for the colour.
 local function unitSample(f, row, n)
     local UF = ns.unitFrames
-    local p = UF.Draw(f, row.kind)
-    p.row = row
+    local first = UF.ScaleFor(nil, 1, row.kind)                -- (each in the size it has until you choose another)
+    local p = UF.Draw(f, row.kind, first, true)
+    p.row, p.first, p.tall = row, first, UF.Tall(first)
     p.moved = function()
         p:ClearAllPoints()
         local k = p:GetScale()
-        p:SetPoint("TOPLEFT", f, "TOPLEFT", (14 + row.x) / k + p.lay.side + S.BESIDE, -(X.UnitsAt() + 26 + row.y) / k - p.lay.above)
+        p:SetPoint("TOPLEFT", f, "TOPLEFT", (14 + row.x) / k + S.Room(p), -(X.UnitsAt() + 26 + row.y) / k - p.lay.above)
     end
     p.moved()
     p.index = n <= 2 and n or false                          -- (you and your target cast)
@@ -261,8 +299,8 @@ end
 
 local function build()
     local f = CreateFrame("Frame", "FlowThreatBars", UIParent)
-    f:SetSize(X.W, X.UnitsAt() + 26 + X.UNITS_H + 44)
-    f:SetPoint("CENTER", 0, 120)
+    f:SetSize(X.W, math.max(X.UnitsAt() + 26 + X.UNITS_H + 54, X.Top() + 38 + X.LEFTS * X.ROW + 8))
+    f:SetPoint("CENTER", 0, 0)
     f:EnableMouse(true)
     f.bg = f:CreateTexture(nil, "BACKGROUND"); f.bg:SetAllPoints()
     ns.theme:PaintGround(f.bg, 0.95)
@@ -279,7 +317,7 @@ local function build()
         h:SetPoint("TOPLEFT", i == 2 and X.UNITS_X or 14, i == 3 and -X.UnitsAt() - 4 or -(ns.theme.TITLE_H + 6))
         h:SetText(words)
     end
-    for i, words in ipairs({ "Tanking", "Not tanking", "The square at the left" }) do
+    for i, words in ipairs({ "Tanking", "Not tanking", "At the left" }) do
         local h = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
         h:SetPoint("TOPLEFT", 14 + (i - 1) * X.COL, -X.Top())
         h:SetText(words)

@@ -1,5 +1,20 @@
 # Changelog
 
+## 26.53.153
+
+Not checked in game yet:
+
+- **No dark square any more on Flow's nameplates.** An enemy's level is a plain number at the left in the game's colours for how hard it is, with a soft shadow close behind it. What else there is stands beside it and only when it's there: the game's own gold dragon for an elite, its silver star for a rare one, its silver dragon for a rare elite, then the raid mark. Each has its own place, and the bars never move.
+- **What a quest of yours wants of a mob stands there too:** a small sign for kill, loot, talk or use with your count, 3/10, and Flow's (o) over it when it's for the step you're on now. Without the (o) the sign is quieter: take it if it's in your way. A mob that's for several things shows what your step wants first; the rest is in its tooltip. On the game's own nameplates the (o) now has that sign beside it as well, where it used to stand alone.
+- **A cast no longer takes the place of the health number.** The spell stands where the name was with its seconds right behind it, and your target's health stays at the right end.
+- **A thin light line on your target's health bar** where Execute or Hammer of Wrath starts to work, if you know one of them. It works in dungeons too.
+- **Your target's picture is round,** in the game's own dragon frame: gold for an elite, silver for a rare one. The moving one can't be cut round by an add-on, so it stays square with its dragon beside it, and nothing dark behind it.
+- **Five choices in Flow Unit Frames (`/flow frames`), each on every sample at once:** Level (plain number, soft circle, in the name), Gap between the bars (clear, black, none), Size, Picture and Numbers. Combo points keep a thin line between them whatever the gap is. What you had chosen stays.
+- **A big size,** with the words inside the bars: health with its amount and percent, your share of threat, and the spell with its seconds. Choose Big for all, or tick "Bigger for elites and bosses".
+- **Flow Unit Frames say more the taller they are.** Each frame has its own size (Flow Edit Mode, Ctrl + wheel): small, the health stands over the bar; from 125% on, its amount and percent stand inside. Your target starts at 130%. They share the level, the signs and the gap with the nameplates, and stay off until you tick them.
+- **Fixed: an enemy's own buffs could lie under the level.** The game doesn't let an add-on measure them; Flow now places them without asking where they are. If the game refuses that too, Flow's level and signs stand in a row under the plate.
+- **For reports:** "--- nameplates" in the diagnostics counts only what you met, not what the self-tests made up, and a nameplate left to the game says what kind of enemy it was and why.
+
 ## 26.53.152
 
 Not checked in game yet:

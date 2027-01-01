@@ -70,6 +70,10 @@ local function right(o)
     return true
 end
 function NU.Forget() how, opts = nil, nil end      -- (tests)
+-- (What was written and refused is what you met: a self-test starts with none of it, and leaves none.)
+ns:Register("testAside", "hidden numbers", {
+    of = function() return NU end, none = { "why" }, keep = { "stats" }, start = function(t) t.stats = { written = 0, refused = 0 } end,
+})
 local function ready()
     if how ~= nil then return how end
     how = false

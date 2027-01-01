@@ -1,14 +1,31 @@
 -------------------------------------------------------------------------------
 -- Flow - PlateSquare.lua
--- (26.53.147) The square at the left of a nameplate of Flow's, as tall as the whole plate: how strong it is, what kind it
--- is, and the raid mark it wears. One thing fills it:
---   the level           in the game's own difficulty colours; a skull where the game shows one (a boss, one too far above you)
---   with its sign       elite, rare or rare elite: the sign stands over the level
---   a raid mark         the whole square; the level goes small in the lower right corner, its sign in the lower left
--- Its room is always kept, so nothing beside it moves. Beside it, if you want one, your target's picture: still or moving.
+-- What stands at the left of a nameplate of Flow's, and of its unit frames: how strong it is, what kind it is, the raid mark it
+-- wears, and what you want of it. (26.53.147 drew all that in a dark square, hence the file's name. "Very blocky and nasty":
+-- since 26.53.153 there's no square and nothing black, only the signs.)
 --
--- The signs are the game's own pictures (its nameplates use the same), each with letters to fall back on. A rare elite has
--- the star and the dragon: told by shape, not by colour alone.
+-- It starts small and grows with what there is, each thing in a place of its own, so the eye learns it:
+--
+--      (o)            sign         the sign: elite, rare or rare elite
+--      3/10 kill  mark  level  | the bars      everything's foot is on the foot of the bars
+--
+--   the level      in the game's own difficulty colours, as large as the name; a skull where the game shows one
+--   the mark       the raid mark, a little larger than the rest
+--   kill           what to do with it for a quest of yours (Flow's own plain signs, SignKill and so on), with its count
+--   (o)            the same (o) as on the map: it's for the step you're on now. Without it the sign is quieter: take it if it's in
+--                  your way.
+-- Only the level's room is always kept. The plate itself never moves.
+--
+-- LOOKS of the level: "plain" (a number with a soft shadow close behind it), "soft" (a soft dark patch behind every sign),
+-- "name" (it stands before the name; the signs stay here).
+-- LOW: where the game keeps an enemy's own buffs at the left and won't let Flow put them aside, all of it stands in one row
+-- under the plate instead (PlateOwn.lua).
+--
+-- YOUR TARGET'S PICTURE, if you chose one, stands beyond the signs: round, with the game's own dragon round it, gold for an
+-- elite, silver for a rare one. Then there's no sign for that. The moving one can't be cut round (the game cuts pictures, not
+-- models): it stands there as it is, with its sign beside it.
+--
+-- The dragons, the star and the skull are the game's own pictures, as its nameplates have them, each with letters to fall back on.
 --
 -- HIDDEN VALUES. Levels and kinds are readable everywhere, by the game's own papers; a raid mark's number may be hidden. It's
 -- only ever handed on (SetSpriteSheetCell takes one). Whoever calls passes what's hidden of the rest as nil: then it isn't there.
@@ -19,19 +36,33 @@ local A = ns.api
 local Q = {}
 ns.plateSquare = Q
 
-Q.GROUND = { 0.05, 0.05, 0.07, 0.85 }        -- (the same dark as a bar's track)
 Q.GOLD, Q.SILVER = { 1.00, 0.82, 0.00 }, { 0.82, 0.86, 0.92 }
-
 -- The game's pictures for the signs, and the letters where a client hasn't one.
 Q.PICTURES = {
     dragon = { atlas = "nameplates-icon-elite-gold", word = "+", color = Q.GOLD },
-    silver = { atlas = "nameplates-icon-elite-silver", word = "+", color = Q.SILVER },
+    silver = { atlas = "nameplates-icon-elite-silver", word = "R+", color = Q.SILVER },
     star = { atlas = "UI-HUD-UnitFrame-Target-PortraitOn-Boss-Rare-Star", word = "R", color = Q.SILVER },
 }
-Q.SIGNS = { elite = { "dragon" }, rare = { "star" }, rareelite = { "star", "silver" } }
+-- One each, as the game's nameplates have them: a rare elite is the elite's dragon in the rare one's silver.
+Q.SIGNS = { elite = "dragon", worldboss = "dragon", rare = "star", rareelite = "silver" }
+-- The frame round a picture, as the game's target frame has it, and how far it hangs over that frame's corner.
+Q.RINGS = {
+    elite = { atlas = "UI-HUD-UnitFrame-Target-PortraitOn-Boss-Gold", x = 0, y = 1 },
+    worldboss = { atlas = "UI-HUD-UnitFrame-Target-PortraitOn-Boss-Gold-Winged", x = 11, y = -4 },
+    rare = { atlas = "UI-HUD-UnitFrame-Target-PortraitOn-Boss-Rare-Silver-Winged", x = 8, y = -7 },
+    rareelite = { atlas = "UI-HUD-UnitFrame-Target-PortraitOn-Boss-Rare-Silver-Winged", x = 8, y = -7 },
+}
+Q.PORTRAIT, Q.PORTRAIT_X, Q.PORTRAIT_Y = 58, 55, 48       -- that frame's picture: how wide, and its middle from the same corner
 Q.SKULL = "ui-hud-nameplates-levelindicator-skull"
 Q.SKULL_FILE = "Interface\\TargetingFrame\\UI-TargetingFrame-Skull"
 Q.MARK_FILE, Q.MARK_SHEET = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_%d", "Interface\\TargetingFrame\\UI-RaidTargetingIcons"
+-- Flow's own (tools/make-plate-signs.ps1): the raid marks' skull, diamond and star would pass for raid marks here.
+local ART = "Interface\\AddOns\\Flow\\Modules\\UI\\Art\\"
+Q.SOFT = ART .. "Soft"
+Q.TODO = { kill = ART .. "SignKill", item = ART .. "SignLoot", talk = ART .. "SignTalk", use = ART .. "SignUse" }
+Q.PICTURED = { drop = "Interface\\GossipFrame\\AvailableQuestIcon" }          -- (as it is, in its own colours: it starts a quest)
+Q.ROUND = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
+Q.NOW, Q.LATER = { 1, 1, 1 }, { 0.66, 0.66, 0.68 }        -- for your step, and on your way
 
 -------------------------------------------------------------------------------
 -- The rules (pure)
@@ -65,16 +96,12 @@ function Q.Color(tone, from)
     return c[2], c[3], c[4]
 end
 
--- What stands in it. marked: it wears a raid mark. -> what fills it ("mark", "skull", "level" or "sign"; nil: nothing), the
--- level's words (""; "skull": drawn as one), the signs (a list, or nil)
-function Q.What(level, class, marked)
+-- What its level and kind say. framed: the frame round its picture says the kind already. -> the level's words (""; "skull":
+-- drawn as one), the sign (or nil)
+function Q.What(level, class, framed)
     level = tonumber(level)
-    local signs = Q.SIGNS[class]
     local words = not level and "" or level <= 0 and "skull" or tostring(math.floor(level))
-    if marked then return "mark", words, signs end
-    if words == "skull" then return "skull", words, signs end
-    if words ~= "" then return "level", words, signs end
-    return signs and "sign" or nil, "", signs
+    return words, not framed and Q.SIGNS[class] or nil
 end
 -- A picture w by h in a box, its shape kept. -> width, height
 function Q.Fit(w, h, box)
@@ -82,6 +109,67 @@ function Q.Fit(w, h, box)
     if w <= 0 or h <= 0 then return box, box end
     local k = box / math.max(w, h)
     return w * k, h * k
+end
+
+Q.LEVEL_W, Q.LEVEL_H, Q.MARK, Q.DO, Q.APART = 13, 10, 15, 11, 2      -- at a plate Q.USUAL high (4, 3, 2)
+Q.USUAL = 22
+-- Where each stands. has: { sign, mark, todo, count (how wide its words are), now }; high: the plate, from the top of the name to
+-- the foot of the last bar; named: the level stands in the name; low: one row under the plate.
+-- -> out: [what] = { x, y (the middle, from the foot of the bars at the plate's side; low: from the row's left end), size } or
+-- false; out.unit: one of Q.USUAL's units; out.room: what's always kept; out.wide: how far it reaches
+local function put(out, what, x, y, size)
+    local p = out["_" .. what] or {}
+    out["_" .. what] = p
+    p.x, p.y, p.size = x, y, size
+    out[what] = p
+end
+function Q.Plan(has, high, named, low, out)
+    out = out or {}
+    local u = math.max(0.9, math.min(1.3, high / Q.USUAL))
+    local lw, lh, gap = Q.LEVEL_W * u, Q.LEVEL_H * u, Q.APART
+    out.unit, out.level, out.sign, out.mark, out.todo, out.count, out.now = u, false, false, false, false, false, false
+    local count = has.todo and has.count and has.count > 0 and has.count or 0
+    if low then
+        local x = 0
+        local function add(what, size, wide)
+            put(out, what, x + (wide or size) / 2, 0, size)
+            x = x + (wide or size) + gap
+        end
+        if not named then add("level", lh, lw) end
+        if has.sign then add("sign", Q.LEVEL_W * u) end
+        if has.mark then add("mark", Q.LEVEL_W * u) end
+        if has.todo then add("todo", Q.DO * u) end
+        if count > 0 then add("count", count) end
+        if has.now then add("now", Q.DO * u) end
+        out.room, out.wide = 0, 0
+        return out
+    end
+    local x = named and 0 or lw
+    if not named then put(out, "level", -lw / 2, 0.45 * lh, lh) end
+    if has.sign then
+        -- (A dragon has to look like one: never smaller than this, and as large as there's room for over the level.)
+        local size = math.max(Q.LEVEL_W * u, math.min(1.5 * Q.LEVEL_W * u, high - lh))
+        x = math.max(x, size)                                      -- (never over the bars)
+        put(out, "sign", -x / 2, (named and 0 or lh) + size / 2, size)
+    end
+    out.room = named and 0 or lw
+    if has.mark then
+        local size = Q.MARK * u
+        x = x + (x > 0 and gap or 0)
+        put(out, "mark", -(x + size / 2), size / 2, size)
+        x = x + size
+    end
+    if has.todo or has.now then
+        local size = Q.DO * u
+        x = x + (x > 0 and gap or 0)
+        if has.todo then put(out, "todo", -(x + size / 2), size / 2, size) end
+        -- (Over it, up to the top of the plate; alone, its foot is where the others have theirs.)
+        if has.now then put(out, "now", -(x + size / 2), (has.todo and math.max(size + 1, high - size) or 0) + size / 2, size) end
+        if count > 0 then put(out, "count", -(x + size + 1 + count / 2), 0.45 * lh, count) end
+        x = x + size + (count > 0 and count + 1 or 0)
+    end
+    out.wide = x
+    return out
 end
 
 -------------------------------------------------------------------------------
@@ -98,33 +186,55 @@ function Q.Range(mine)
     rangeAt, rangeNow = mine, v or 8
     return rangeNow
 end
--- -> the picture's width and height, or nil: this client hasn't got it
+-- -> the picture's width and height, its file and where in it (left, right, top, bottom), or nil: this client hasn't got it
 function Q.Info(atlas)
     local T = _G.C_Texture
     if not (T and T.GetAtlasInfo) then return nil end
     local ok, i = pcall(T.GetAtlasInfo, atlas)
     if not ok or type(i) ~= "table" then return nil end
-    return i.width, i.height
+    return i.width, i.height, i.file, i.leftTexCoord, i.rightTexCoord, i.topTexCoord, i.bottomTexCoord
 end
 local sizes = {}
 local function info(atlas)
     local s = sizes[atlas]
     if s == nil then
-        local w, h = Q.Info(atlas)
-        s = w and { w, h } or false
+        s = { Q.Info(atlas) }
+        if not s[1] then s = false end
         sizes[atlas] = s
     end
     return s
 end
-function Q.Forget() wipe(sizes) end      -- (tests)
 function Q.Cell(tex, index) tex:SetSpriteSheetCell(index, 4, 4, 64, 64) end      -- (index may be hidden: this call takes one)
 Q.refused = nil         -- why the game wouldn't draw a mark whose number it hides (nil: it did, or never had to)
+
+-- How wide words are, measured away from any nameplate (the game won't have those measured), each once. size: the letters'.
+local ruler
+local measured, kept = {}, 0
+function Q.Wide(text, size)
+    local key = size .. text
+    local w = measured[key]
+    if w then return w end
+    if not ruler then
+        local f = CreateFrame("Frame", nil, UIParent)
+        f:Hide()
+        ruler = f:CreateFontString(nil, "OVERLAY")
+    end
+    ruler:SetFont(STANDARD_TEXT_FONT, size, "OUTLINE")
+    ruler:SetText(text)
+    w = math.ceil(tonumber(A.Safe(ruler:GetStringWidth())) or size * 0.6 * #text)
+    if kept >= 400 then wipe(measured); kept = 0 end          -- (names and counts come and go)
+    measured[key], kept = w, kept + 1
+    return w
+end
+function Q.Forget() wipe(sizes); wipe(measured); kept = 0 end      -- (tests)
 
 -------------------------------------------------------------------------------
 -- Drawing it
 -------------------------------------------------------------------------------
-local function picture(q, sub)
-    local t = q:CreateTexture(nil, "ARTWORK", nil, sub)
+Q.SHADE, Q.PATCH = 0.75, 0.9               -- how dark the shadow behind a plain number is, and a soft patch, in the middle
+local function texture(q, layer, sub, file)
+    local t = q:CreateTexture(nil, layer, nil, sub)
+    if file then t:SetTexture(file) end
     t:Hide()
     return t
 end
@@ -134,156 +244,209 @@ local function words(q)
     t:SetWordWrap(false)
     return t
 end
-local function ground(f)
-    local t = f:CreateTexture(nil, "BACKGROUND")
-    t:SetAllPoints(f)
-    t:SetColorTexture(Q.GROUND[1], Q.GROUND[2], Q.GROUND[3], Q.GROUND[4])
-    return t
-end
 function Q.New(parent)
     local q = CreateFrame("Frame", nil, parent)
-    q:SetSize(20, 20)
-    q.ground = ground(q)
-    q.mark = picture(q, 0)
-    q.cell = picture(q, 0)         -- (a mark whose number is hidden is cut out of the sheet, and that picture stays cut)
-    q.mark:SetAllPoints(q); q.cell:SetAllPoints(q)
-    q.skull = picture(q, 2)
-    q.signs = {}
-    for i = 1, 2 do q.signs[i] = { pic = picture(q, 2), word = words(q) } end
-    q.level = words(q)
-    q.side = 20
+    q:SetSize(1, 1)
+    q.behind = {}                                   -- the soft patches: behind the level, the sign, ...
+    q.level, q.skull = words(q), texture(q, "ARTWORK", 2)
+    q.sign = { pic = texture(q, "ARTWORK", 2), word = words(q) }
+    q.mark = texture(q, "ARTWORK", 0)
+    q.cell = texture(q, "ARTWORK", 0)               -- (a mark whose number is hidden is cut out of the sheet, and that picture stays cut)
+    q.todo, q.count = texture(q, "ARTWORK", 2), words(q)
+    q.now = {}
+    q.high, q.look, q.low, q.plan, q.has = Q.USUAL, "plain", false, {}, {}
+    q.room, q.wide = Q.LEVEL_W, Q.LEVEL_W
     return q
 end
--- How big the level's letters are for a share of the square: as asked, or smaller where two digits wouldn't fit.
-local fits = {}
-local function size(q, share)
-    local want = math.max(6, math.floor(q.side * share + 0.5))
-    local key = want * 1000 + math.floor(q.side * 4)
-    local got = fits[key]
-    if not got then
-        got = want
-        q.level:SetFont(STANDARD_TEXT_FONT, want, "OUTLINE")
-        q.level:SetText("88")
-        local w = tonumber(A.Safe(q.level:GetStringWidth())) or 0
-        local room = q.side * 0.94
-        if w > room and room > 0 then got = math.max(6, math.floor(want * room / w)) end
-        fits[key] = got
-    end
-    return got
-end
--- x, y: from the square's middle, in shares of its side.
-local function at(q, region, x, y)
+local function at(q, region, p)
     region:ClearAllPoints()
-    region:SetPoint("CENTER", q, "CENTER", x * q.side, y * q.side)
+    region:SetPoint("CENTER", q, "CENTER", p.x, p.y)
+end
+-- The soft patch behind one of them. (nil size: none)
+local function behind(q, what, p, w, h, dark)
+    local t = q.behind[what]
+    if not w then if t then t:Hide() end return end
+    if not t then
+        t = texture(q, "BACKGROUND", 0, Q.SOFT)
+        q.behind[what] = t
+    end
+    t:SetVertexColor(0, 0, 0, dark)
+    t:SetSize(w, h)
+    at(q, t, p)
+    t:Show()
 end
 
-local function sign(q, i, key, x, y, share)
-    local s = q.signs[i]
-    local p = key and Q.PICTURES[key]
-    local have = p and info(p.atlas)
+local function sign(q, key, p)
+    local s = q.sign
+    local d = key and Q.PICTURES[key]
+    local have = d and info(d.atlas)
     s.pic:SetShown(have and true or false)
-    s.word:SetText(p and not have and p.word or "")
-    if not p then return end
-    local box = share * q.side
+    s.word:SetText(d and not have and d.word or "")
+    if not d then return end
     if have then
-        s.pic:SetAtlas(p.atlas)
-        s.pic:SetSize(Q.Fit(have[1], have[2], box))
-        at(q, s.pic, x, y)
+        s.pic:SetAtlas(d.atlas)
+        s.pic:SetSize(Q.Fit(have[1], have[2], p.size))
+        at(q, s.pic, p)
     else
-        s.word:SetFont(STANDARD_TEXT_FONT, math.max(6, math.floor(box + 0.5)), "OUTLINE")
-        s.word:SetTextColor(p.color[1], p.color[2], p.color[3])
-        at(q, s.word, x, y)
+        s.word:SetFont(STANDARD_TEXT_FONT, math.max(6, math.floor(p.size * 0.8 + 0.5)), "OUTLINE")
+        s.word:SetTextColor(d.color[1], d.color[2], d.color[3])
+        at(q, s.word, p)
     end
 end
-local function skull(q, x, y, share)
-    local have = info(Q.SKULL)
-    if have then q.skull:SetAtlas(Q.SKULL) else q.skull:SetTexture(Q.SKULL_FILE) end
-    q.skull:SetSize(Q.Fit(have and have[1], have and have[2], share * q.side))
-    at(q, q.skull, x, y)
-    q.skull:Show()
-end
-
--- The mark over the whole square. -> true, or false: the game won't draw one whose number it hides
-local function mark(q, index)
-    if not Q.Hidden(index) then
-        q.mark:SetTexture(Q.MARK_FILE:format(index))
-        q.cell:Hide()
-        q.mark:Show()
+-- The raid mark. -> true, or false: the game won't draw one whose number it hides
+local function mark(q, index, p)
+    local hidden = Q.Hidden(index)
+    local t, other = q.mark, q.cell
+    if hidden then t, other = other, t end
+    other:Hide()
+    t:SetSize(p.size, p.size)
+    at(q, t, p)
+    if not hidden then
+        t:SetTexture(Q.MARK_FILE:format(index))
+        t:Show()
         return true
     end
-    q.mark:Hide()
-    q.cell:SetTexture(Q.MARK_SHEET)
-    local ok, err = pcall(Q.Cell, q.cell, index)
+    t:SetTexture(Q.MARK_SHEET)
+    local ok, err = pcall(Q.Cell, t, index)
     if not ok then Q.refused = tostring(err) end
-    q.cell:SetShown(ok)
+    t:SetShown(ok)
     return ok
+end
+-- Flow's (o), as on the map: a ring, a dark gap, a dot, with a dark edge.
+local DOT = { { "edge", 1.16, 0 }, { "ring", 1, 1 }, { "hole", 0.72, 2 }, { "dot", 0.42, 3 } }
+local function dot(q, p, color)
+    local d = q.now
+    if not p then for _, t in pairs(d) do t:Hide() end return end
+    for _, part in ipairs(DOT) do
+        local key = part[1]
+        local t = d[key]
+        if not t then
+            t = texture(q, "ARTWORK", part[3], Q.ROUND)
+            if key == "edge" then t:SetVertexColor(0, 0, 0, 0.9) elseif key == "hole" then t:SetVertexColor(0.05, 0.05, 0.08, 1) end
+            d[key] = t
+        end
+        if key == "ring" or key == "dot" then t:SetVertexColor(color[1], color[2], color[3], 1) end
+        t:SetSize(p.size * part[2], p.size * part[2])
+        at(q, t, p)
+        t:Show()
+    end
+end
+
+-- The level's number or skull, `size` high: here, or in the name's line (PlateSlim.lua puts it there).
+local function level(q, text, tone, size)
+    if text == "skull" then
+        local have = info(Q.SKULL)
+        if have then q.skull:SetAtlas(Q.SKULL) else q.skull:SetTexture(Q.SKULL_FILE) end
+        q.skull:SetSize(Q.Fit(have and have[1], have and have[2], size * 1.1))
+        q.skull:Show()
+        q.level:SetText("")
+        return
+    end
+    q.skull:Hide()
+    if text ~= "" then
+        q.level:SetFont(STANDARD_TEXT_FONT, math.floor(size + 0.5), "OUTLINE")
+        q.level:SetTextColor(Q.Color(tone))
+    end
+    q.level:SetText(text)
 end
 
 -- s: { level, mine (your level), class, friend (not one you fight), range (nil: asked), mark (1 to 8, may be hidden; nil:
--- none), theirs (the mark is drawn by the game itself: only make room) }. -> false when the mark can't be drawn by Flow.
+-- none), todo ({ kind, label, icon }: what to do with it, or nil), now ("route" or "follow": for your step), framed (its picture's
+-- frame says its kind) }. -> false when the mark can't be drawn by Flow.
 function Q.Put(q, s)
     local hidden = Q.Hidden(s.mark)
-    local marked = hidden or s.mark ~= nil or s.theirs == true
-    local fills, text, signs = Q.What(s.level, s.class, marked)
+    local index = not hidden and s.mark or nil
+    local text, key = Q.What(s.level, s.class, s.framed)
     local tone = s.friend and "plain" or Q.Tone(s.level, s.mine, s.range or Q.Range(s.mine))
-    local plain = not hidden and s.mark or nil
-    if not hidden and not q.hid and q.fills == fills and q.text == text and q.class == s.class and q.tone == tone and q.index == plain
-        and q.theirs == s.theirs and q.drawnAt == q.side then return true end
-    q.fills, q.text, q.class, q.tone, q.index, q.theirs, q.hid, q.drawnAt = fills, text, s.class, tone, plain, s.theirs, hidden, q.side
+    local todo, named = s.todo, q.look == "name"
+    local sig = table.concat({ text, key or "-", tone, tostring(index), todo and todo.kind or "-", todo and todo.label or "-", todo and tostring(todo.icon) or "-",
+        s.now or "-", q.high, q.look, q.low and "low" or "-" }, "|")
+    if not hidden and q.sig == sig then return true end
+    q.sig = not hidden and sig or nil
+    q.text, q.tone, q.class, q.key, q.index = text, tone, s.class, key, index
+
+    local has, P = q.has, q.plan
+    local label = todo and todo.label or ""
+    local unit = math.max(0.9, math.min(1.3, q.high / Q.USUAL))
+    local letters = math.floor(9 * unit + 0.5)
+    has.sign, has.mark, has.todo, has.now = key ~= nil, hidden or index ~= nil, todo and true or false, s.now and true or false
+    has.count = label ~= "" and Q.Wide(label, letters) or 0
+    Q.Plan(has, q.high, named, q.low, P)
+    q.room, q.wide = P.room, P.wide
+
+    level(q, text, tone, named and 9 or P.level.size)
+    if P.level then
+        at(q, q.level, P.level); at(q, q.skull, P.level)
+    end
+    sign(q, key, P.sign)
     local drew = true
-    if (hidden or plain) and not s.theirs then drew = mark(q, s.mark) else q.mark:Hide(); q.cell:Hide() end
-    local one, two = signs and signs[1], signs and signs[2]
-    local small = fills == "mark"
-    if small then
-        sign(q, 1, two or one, -0.27, -0.27, 0.46)
-        sign(q, 2, two and one, -0.30, 0.30, 0.38)
-    elseif fills == "sign" then
-        sign(q, 1, one, two and -0.25 or 0, 0, two and 0.5 or 0.9)
-        sign(q, 2, two, 0.25, 0, 0.5)
-    else
-        sign(q, 1, one, two and -0.25 or 0, 0.20, two and 0.52 or 0.60)
-        sign(q, 2, two, 0.25, 0.20, 0.52)
+    if has.mark then drew = mark(q, s.mark, P.mark) else q.mark:Hide(); q.cell:Hide() end
+    q.todo:SetShown(has.todo)
+    q.count:SetText(label)
+    if todo then
+        local c = s.now and Q.NOW or Q.LATER
+        local own = Q.TODO[todo.kind]
+        -- (A profession's own icon, or the "!" of a quest it starts, in their own colours.)
+        q.todo:SetTexture(own or Q.PICTURED[todo.kind] or todo.icon or Q.TODO.item)
+        if own or not todo.trim then q.todo:SetTexCoord(0, 1, 0, 1) else q.todo:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+        if own then q.todo:SetVertexColor(c[1], c[2], c[3]) else q.todo:SetVertexColor(1, 1, 1) end
+        q.todo:SetSize(P.todo.size, P.todo.size)
+        at(q, q.todo, P.todo)
+        if P.count then
+            q.count:SetFont(STANDARD_TEXT_FONT, letters, "OUTLINE")
+            q.count:SetTextColor(c[1], c[2], c[3])
+            at(q, q.count, P.count)
+        end
     end
-    local x, y = small and 0.24 or 0, small and -0.29 or one and -0.28 or 0
-    if text == "skull" then skull(q, x, y, small and 0.46 or one and 0.46 or 0.90) else q.skull:Hide() end
-    local number = text ~= "skull" and text or ""
-    if number ~= "" then
-        q.level:SetFont(STANDARD_TEXT_FONT, size(q, small and 0.42 or one and 0.52 or 0.72), "OUTLINE")
-        q.level:SetTextColor(Q.Color(tone))
-        at(q, q.level, x, y)
+    dot(q, P.now, ns.theme and (s.now == "follow" and ns.theme.waypoint or ns.theme.route) or Q.GOLD)
+
+    local soft = q.look == "soft"
+    local there = P.level and text ~= "" and P.level
+    if there then
+        -- (Past the number by 2 on every side, as round as it's high for the patch; the shadow is close to it.)
+        local w, h = Q.LEVEL_W * P.unit, 0.8 * there.size
+        if soft then behind(q, "level", there, w + 6, w + 6, Q.PATCH) else behind(q, "level", there, w + 5, h + 6, Q.SHADE) end
+    else behind(q, "level") end
+    for _, what in ipairs({ "sign", "mark", "todo", "now" }) do
+        local p = soft and P[what]
+        if p then behind(q, what, p, p.size * 1.35, p.size * 1.35, Q.PATCH) else behind(q, what) end
     end
-    q.level:SetText(number)
+    if soft and P.count then behind(q, "count", P.count, P.count.size + 8, 15 * P.unit, Q.PATCH) else behind(q, "count") end
     return drew
 end
-function Q.Size(q, side)
-    if q.side == side then return end
-    q.side = side
-    q:SetSize(side, side)
+-- high: the plate's whole height; look: the level's; low: in a row under it. -> true: what's in it has to be put again
+function Q.Set(q, high, look, low)
+    low = low and true or false
+    if q.high == high and q.look == look and q.low == low then return false end
+    q.high, q.look, q.low, q.sig = high, look, low, nil
+    return true
 end
 
 -------------------------------------------------------------------------------
--- A picture of somebody, in a square of its own beside it
+-- A picture of somebody, beyond the signs
 -------------------------------------------------------------------------------
 Q.KINDS = {
     { key = "none", label = "None", tip = "No picture." },
-    { key = "still", label = "Still", tip = "Your target's picture, in a square of its own at the left. The level and the marks keep theirs." },
-    { key = "moving", label = "Moving", tip = "Your target itself, moving. In dungeons the game may keep that from add-ons: then it's the still one." },
+    { key = "still", label = "Still", tip = "Your target's picture at the left, round, in the game's own dragon frame for an elite, gold, or a rare one, silver." },
+    { key = "moving", label = "Moving", tip = "Your target itself, moving. It can't be cut round, so its dragon stands beside it. In dungeons the game may keep that from add-ons: then it's the still one." },
 }
-function Q.Portrait(tex, unit) SetPortraitTexture(tex, unit, true) end
+function Q.Portrait(tex, unit) SetPortraitTexture(tex, unit) end           -- (the game cuts it round)
 function Q.Seen(unit) return ns.rotation.Yes(UnitIsVisible(unit), true) end
 function Q.Model(m, unit)
     local ok = m:SetUnit(unit)
     m:SetPortraitZoom(1)
     return A.Safe(ok) ~= false
 end
-Q.stats = { still = 0, moving = 0, instead = 0, ms = 0, most = 0 }
+function Q.NewStats() return { still = 0, moving = 0, instead = 0, ms = 0, most = 0 } end
+Q.stats = Q.NewStats()
 
 function Q.NewPicture(parent)
     local p = CreateFrame("Frame", nil, parent)
     p:SetSize(20, 20)
-    p.ground = ground(p)
-    p.still = p:CreateTexture(nil, "ARTWORK")
+    p.side, p.over = 20, 0
+    p.still = p:CreateTexture(nil, "BORDER")
     p.still:SetAllPoints(p)
+    p.ring = texture(p, "ARTWORK", 1)
     p:Hide()
     return p
 end
@@ -295,6 +458,35 @@ local function moving(p, unit)
     end
     p.model:Show()
     return Q.Model(p.model, unit)
+end
+-- The dragon round it. The game's looks out to the right; this one stands at the left, so it's turned round.
+-- p.over: how far it reaches past the picture. -> does it say what kind it is?
+function Q.Ring(p, class)
+    local d = p.shows == "still" and Q.RINGS[class] or nil
+    local have = d and info(d.atlas)
+    p.ring:SetShown(have and true or false)
+    p.over = 0
+    if not have then return false end
+    local k = p.side / Q.PORTRAIT
+    local x, y = (Q.PORTRAIT_X + d.x) * k, (Q.PORTRAIT_Y + d.y) * k
+    p.ring:SetSize(have[1] * k, have[2] * k)
+    p.ring:ClearAllPoints()
+    if have[3] and have[4] and have[7] then
+        p.ring:SetTexture(have[3])
+        p.ring:SetTexCoord(have[5], have[4], have[6], have[7])
+        p.ring:SetPoint("TOPLEFT", p, "CENTER", -x, y)
+        p.over = math.max(0, x - p.side / 2)
+    else
+        p.ring:SetAtlas(d.atlas)
+        p.ring:SetPoint("TOPRIGHT", p, "CENTER", x, y)
+        p.over = math.max(0, have[1] * k - x - p.side / 2)
+    end
+    return true
+end
+function Q.PictureSize(p, side)
+    if p.side == side then return end
+    p.side = side
+    p:SetSize(side, side)
 end
 -- kind: one of Q.KINDS' keys; unit: nil puts it away. -> what shows: "still", "moving" or nil
 function Q.Picture(p, kind, unit)
@@ -338,8 +530,9 @@ function Q.Lines()
     local st, missing = Q.stats, {}
     for _, key in ipairs({ "dragon", "silver", "star" }) do if not info(Q.PICTURES[key].atlas) then missing[#missing + 1] = key end end
     if not info(Q.SKULL) then missing[#missing + 1] = "skull" end
+    for _, key in ipairs({ "elite", "worldboss", "rare" }) do if not info(Q.RINGS[key].atlas) then missing[#missing + 1] = "the frame for " .. key end end
     return {
-        "  the square: pictures this client hasn't got: " .. (#missing > 0 and table.concat(missing, ", ") or "none")
+        "  the signs: pictures this client hasn't got: " .. (#missing > 0 and table.concat(missing, ", ") or "none")
             .. (Q.refused and ("; a hidden raid mark was refused: " .. Q.refused) or ""),
         string.format("  your target's picture: still %d, moving %d (%.1f ms in all to start, %.1f the longest), still instead of moving %d%s%s", st.still, st.moving, st.ms, st.most, st.instead,
             st.why and (": " .. st.why) or "", st.noStill and ("; no still one: " .. st.noStill) or ""),

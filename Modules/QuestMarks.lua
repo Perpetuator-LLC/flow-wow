@@ -1,15 +1,13 @@
--- Puts a marker above nameplates of units your quests need.
---   Skull   = kill it, with your count (e.g. 3/10)
---   Diamond = it drops an item you need, with your count (e.g. 0/1)
---   Star    = talk to / interact with it (an objective mentions its name)
---   (o)     = Flow's target marker: the unit your current step is about (the
---             mob to kill or loot, the turn-in, quest giver or trainer), and
---             every mob or NPC of the other steps right by it (your waypoint's
---             area), in the route colour (purple on Most XP), INSTEAD of the
---             icons above (its count stays beside it); green on the party
---             member you follow. Every other unit keeps its skull / diamond / star.
--- One mob can show several, side by side: e.g. skull 3/10 and diamond 0/1
--- when one quest wants it dead and another wants something it drops.
+-- Marks the nameplates of units your quests need. Two things at most:
+--   what to do  a small sign with your count (3/10): kill it, loot it, talk to it, use something on it
+--   (o)         beside that: it's for the step you're on now (the mob to kill or loot, the turn-in, quest giver or trainer), or for
+--               one right by it (your waypoint's area), in the route colour (purple on Most XP); green on the party member you
+--               follow. No (o): take it if it's in your way. No mark: Flow doesn't need it.
+-- ON FLOW'S OWN NAMEPLATES (26.53.153) they stand with the level at the left (PlateSquare.lua), in Flow's own plain signs, and one
+-- thing to do at most: what the current step wants first, the rest is in the mob's tooltip (QM.One).
+-- ON THE GAME'S they stand above the plate: a skull to kill, a diamond to loot, a star to talk, each with its count. One with the
+-- (o) has the sign for the step beside it (until 26.53.153 the (o) stood alone: "on exactly the mob that matters most you
+-- couldn't see whether to kill it or loot it"). One without can show several, side by side: e.g. skull 3/10 and diamond 0/1.
 --
 -- Markers sit on nameplates, so nameplates must be on: V toggles enemy
 -- nameplates, Shift+V friendly ones (needed for NPC markers).
@@ -36,6 +34,8 @@ local plates = {}      -- [unit token] = true
 local routeNames = {}  -- [lower name] = "current" | "here" | "next": who your route's steps are about
 local routeKeys = {}   -- (26.52.102) [lower name] = { the keys of the steps it's for } (Nav/RouteMarks.lua)
 local stepDone = {}    -- (26.52.102) ["677:1"] = true: that objective is done, by the quest log
+local keyNow            -- "677:1": the objective being read (readQuests), kept with what it asks for
+local itemKey = {}      -- [lower item name] = that, for an item
 local killOf = {}      -- (26.52.102) [lower mob name] = { quest, n, done }: the objective that counts it
 
 local function db() return ns.db.quests end
@@ -174,6 +174,11 @@ function ns.questMarks.BankLine(name, count, inBank)
     return string.format("  in your bank: %s: %s (your quest log counts only your bags: %s). Not marked on the mobs that drop it.",
         tostring(name), table.concat(parts, ", "), tostring(count ~= nil and count ~= "" and count or "no count"))
 end
+-- Which objective the last label of a mob's list is from (beside the labels: list.keys[#list]).
+function ns.questMarks.KeyOf(list, key)
+    list.keys = list.keys or {}
+    list.keys[#list] = key
+end
 local function addObjective(text, kind, finished, od, quest)
     if finished or not text or text == "" then return end
     -- (0.35.832) Counted for one creature, done to the ones it lists ("Kodos tamed 0/5": the Aged, Dying
@@ -187,7 +192,8 @@ local function addObjective(text, kind, finished, od, quest)
         end, function(id) return ns.api.ItemIcon and ns.api.ItemIcon(id) or nil end)) do
             local list = mark.kind == "use" and uses or kills
             list[mark.name] = list[mark.name] or {}
-            table.insert(list[mark.name], mark.kind == "use" and { label = mark.label, icon = mark.icon } or mark.label)
+            table.insert(list[mark.name], mark.kind == "use" and { label = mark.label, icon = mark.icon, key = keyNow } or mark.label)
+            if mark.kind ~= "use" then ns.questMarks.KeyOf(list[mark.name], keyNow) end
         end
         texts[#texts + 1] = text:lower()
         return
@@ -197,6 +203,7 @@ local function addObjective(text, kind, finished, od, quest)
     if kind == "monster" then
         kills[lname] = kills[lname] or {}
         table.insert(kills[lname], count or "")
+        ns.questMarks.KeyOf(kills[lname], keyNow)
     elseif kind == "item" then
         -- (0.35.398: enough of it lies in your bank: you have it. No mark on the
         -- mobs that drop it, no "0/1" in their tooltips: you wouldn't even get
@@ -206,7 +213,7 @@ local function addObjective(text, kind, finished, od, quest)
             bankedId[lname] = od.Id
             return
         end
-        items[lname] = count or ""
+        items[lname], itemKey[lname] = count or "", keyNow
         local item = od and od.Type == "item" and ns.quests:QuestieGet("GetItem", od.Id)
         for _, npcId in ipairs(item and item.npcDrops or {}) do
             local npc = ns.quests:QuestieGet("GetNPC", npcId)
@@ -250,7 +257,7 @@ local function noteObjective(quest, n, text, kind, finished)
 end
 local function readQuests()
     wipe(stepDone); wipe(killOf)
-    wipe(kills); wipe(uses); wipe(items); wipe(texts); wipe(dropsBy); wipe(banked); wipe(bankedId)
+    wipe(kills); wipe(uses); wipe(items); wipe(itemKey); wipe(texts); wipe(dropsBy); wipe(banked); wipe(bankedId)
     if C_QuestLog and C_QuestLog.GetInfo and C_QuestLog.GetNumQuestLogEntries then
         for i = 1, C_QuestLog.GetNumQuestLogEntries() do
             local info = C_QuestLog.GetInfo(i)
@@ -258,6 +265,7 @@ local function readQuests()
                 local ods, quest = questieObjectives(info.questID)
                 local finished = {}
                 for j, o in ipairs(C_QuestLog.GetQuestObjectives(info.questID) or {}) do
+                    keyNow = info.questID .. ":" .. j
                     addObjective(o.text, o.type, o.finished, ods[j], quest)
                     noteObjective(info.questID, j, o.text, o.type, o.finished)
                     finished[j] = o.finished and true or false
@@ -273,6 +281,7 @@ local function readQuests()
                 local done = {}
                 for j = 1, GetNumQuestLeaderBoards(i) do
                     local text, kind, finished = GetQuestLogLeaderBoard(j, i)
+                    keyNow = tostring(questID) .. ":" .. j
                     addObjective(text, kind, finished, ods[j], quest)
                     noteObjective(questID, j, text, kind, finished)
                     done[j] = finished and true or false
@@ -283,7 +292,7 @@ local function readQuests()
     end
 end
 
--- Returns a list of { kind, label } marks for a unit. One mob can need
+-- Returns a list of { kind, label, icon, key (the objective it's from: "677:1", or nil) } marks for a unit. One mob can need
 -- several: e.g. a kill count for one quest and a book drop for another.
 local function classify(unit)
     if not UnitExists(unit) or UnitIsPlayer(unit) or UnitIsDead(unit) then return {} end
@@ -292,11 +301,12 @@ local function classify(unit)
     local lname = name:lower()
     local marks = {}
 
-    for _, label in ipairs(kills[lname] or {}) do
-        marks[#marks + 1] = { kind = "kill", label = label }
+    local of = kills[lname]
+    for i, label in ipairs(of or {}) do
+        marks[#marks + 1] = { kind = "kill", label = label, key = of.keys and of.keys[i] }
     end
     for _, u in ipairs(uses[lname] or {}) do
-        marks[#marks + 1] = { kind = "use", label = u.label, icon = u.icon }
+        marks[#marks + 1] = { kind = "use", label = u.label, icon = u.icon, key = u.key }
     end
 
     -- Items this mob drops: from Questie, or learned when you looted one.
@@ -305,7 +315,7 @@ local function classify(unit)
         for item in pairs(source) do
             if items[item] and not seen[item] then
                 seen[item] = true
-                marks[#marks + 1] = { kind = "item", label = items[item] }
+                marks[#marks + 1] = { kind = "item", label = items[item], key = itemKey[item] }
             end
         end
     end
@@ -313,7 +323,7 @@ local function classify(unit)
     -- A profession wants what it drops (Kodo Meat for Cooking): its icon, your count.
     local pm = profMobsNow()[lname]
     if pm and UnitCanAttack("player", unit) then
-        marks[#marks + 1] = { kind = "prof", icon = pm.icon,
+        marks[#marks + 1] = { kind = "prof", icon = pm.icon, key = pm.key, trim = true,
                               label = (pm.have and pm.need) and (pm.have .. "/" .. pm.need) or "" }
     end
 
@@ -402,21 +412,24 @@ local function targetMark(m)
     t.dot = t:CreateTexture(nil, "ARTWORK", nil, 2)
     t.dot:SetPoint("TOPLEFT", 7, -7); t.dot:SetPoint("BOTTOMRIGHT", -7, 7)
     t.dot:SetTexture(CIRCLE)
-    -- The objective's count stays next to it (the skull's or diamond's "3/10").
-    t.count = t:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    t.count:SetPoint("LEFT", t, "RIGHT", 2, 0)
     t:Hide()
     m.target = t
     return t
 end
 
--- What a nameplate shows: the unit you're heading to gets only the (o), with
--- the count of its objective beside it (no skull or diamond on top of it as
--- well); every other unit keeps its skull / diamond / star.
--- Returns the marks to draw and the (o)'s count text.
-function ns.QuestMarksLayout(marks, tgt)
-    if not tgt then return marks, nil end
-    return {}, marks[1] and marks[1].label or nil
+-- Pure (26.53.153): the one thing to do with a mob that's for several: what its steps want, the first of them first (keys: the
+-- route's, strongest first; done: the objectives the log says are done), else the first there is. -> a mark, or nil
+function ns.questMarks.One(marks, keys, done)
+    for _, key in ipairs(keys or {}) do
+        for _, m in ipairs(marks) do if m.key == key and not (done and done[key]) then return m end end
+    end
+    return marks[1]
+end
+-- Above the game's own nameplate: the unit you're heading to gets the (o) with the one sign of its step beside it; every
+-- other keeps all of its own. -> the marks to draw beside or without the (o)
+function ns.QuestMarksLayout(marks, tgt, keys, done)
+    if not tgt then return marks end
+    return { ns.questMarks.One(marks, keys, done) }
 end
 
 -- Pure: the picture for a mark: its own (a profession's icon), its kind's,
@@ -449,37 +462,38 @@ local function markerFor(plate)
     return m
 end
 
+function ns.questMarks.PlateOf(unit) return C_NamePlate and C_NamePlate.GetNamePlateForUnit(unit) or nil end
 local function updateUnit(unit)
-    if not C_NamePlate then return end
-    local plate = C_NamePlate.GetNamePlateForUnit(unit)
+    local plate = ns.questMarks.PlateOf(unit)
     if not plate then return end
     local on = ns.db.quests.enabled
     local marks = on and classify(unit) or {}
     local tgt = on and targetOf(unit) or nil
-    if #marks == 0 and not tgt then
+    local name = tgt and ns.api.Safe(UnitName(unit)) or nil
+    local keys = type(name) == "string" and routeKeys[name:lower()] or nil
+    local own = ns.plateOwn and ns.plateOwn.Of(plate) or nil
+    if own then ns.plateSlim.Marks(own, ns.questMarks.One(marks, keys, stepDone), tgt ~= "next" and tgt or nil) end
+    if own or (#marks == 0 and not tgt) then
         if plate.FlowQuestMark then plate.FlowQuestMark:Hide() end
         return
     end
     local m = markerFor(plate)
-    -- The unit you're heading to: just the (o), with its objective's count.
-    local count
-    marks, count = ns.QuestMarksLayout(marks, tgt)
+    marks = ns.QuestMarksLayout(marks, tgt, keys, stepDone)
     local t = targetMark(m)
+    local dot = 0                -- (how much room the (o) takes, before the signs)
     if tgt then
         local c = tgt == "follow" and ns.theme.waypoint or ns.theme.route
         local soon = tgt == "next"   -- a later step: smaller, fainter
         t.ring:SetVertexColor(c[1], c[2], c[3], soon and 0.6 or 1)
         t.dot:SetVertexColor(c[1], c[2], c[3], soon and 0.6 or 1)
         t:SetSize(soon and 17 or 24, soon and 17 or 24)
-        t.count:SetText(count or "")
-        t:ClearAllPoints()
-        t:SetPoint("CENTER", m, "CENTER", 0, 0)
+        dot = (soon and 17 or 24) + (marks[1] and 4 or 0)
         t:Show()
     else
         t:Hide()
     end
-    -- Lay the icons out left to right, centred over the nameplate.
-    local widths, total = {}, 0
+    -- Lay them out left to right, centred over the nameplate.
+    local widths, total = {}, dot
     for i = 1, MAX_MARKS do
         local s, mark = m.slots[i], marks[i]
         if mark then
@@ -487,7 +501,8 @@ local function updateUnit(unit)
             s.icon:SetTexture(tex)
             if trim then s.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) else s.icon:SetTexCoord(0, 1, 0, 1) end
             s.count:SetText(mark.label or "")
-            widths[i] = 20 + (mark.label and mark.label ~= "" and (s.count:GetStringWidth() + 4) or 0)
+            -- (Measured off the nameplate: what hangs on one may not be.)
+            widths[i] = 20 + (mark.label and mark.label ~= "" and (ns.plateSquare.Wide(mark.label, 10) + 4) or 0)
             total = total + widths[i]
             s:Show()
         else
@@ -495,6 +510,11 @@ local function updateUnit(unit)
         end
     end
     local x = -total / 2
+    if tgt then
+        t:ClearAllPoints()
+        t:SetPoint("LEFT", m, "CENTER", x, 0)
+        x = x + dot
+    end
     for i = 1, MAX_MARKS do
         if marks[i] then
             m.slots[i]:ClearAllPoints()
@@ -547,6 +567,7 @@ function safeUpdate(unit)
         ns:Log("marks", "a nameplate marker failed: " .. tostring(err))
     end
 end
+function ns.questMarks.Unit(unit) if plates[unit] then safeUpdate(unit) end end      -- (one plate again: PlateOwn.lua took it, or gave it back)
 ns:On("NAME_PLATE_UNIT_ADDED", function(unit) plates[unit] = true; safeUpdate(unit) end)
 ns:On("NAME_PLATE_UNIT_REMOVED", function(unit)
     plates[unit] = nil
@@ -617,7 +638,7 @@ local function platesNote()
     local cvar = GetCVar and GetCVar("nameplateShowEnemies")
     if not ns.questMarks.PlatesNote(db().enabled, true, cvar, toldPlates) then return end
     toldPlates = true
-    ns:Print("your enemy nameplates are off, so Flow can't mark quest mobs (the skull, diamond and count sit on nameplates). Press V to turn them on, or type /flow quest plates.")
+    ns:Print("your enemy nameplates are off, so Flow can't mark quest mobs (what to do with them and your count sit on nameplates). Press V to turn them on, or type /flow quest plates.")
 end
 local function logMarks() readQuests(); pcall(readDrops); updateAll(); pcall(platesNote) end
 ns:On("QUEST_LOG_UPDATE", function() ns.perf.Soon("quest marks: your log changed", logMarks) end)

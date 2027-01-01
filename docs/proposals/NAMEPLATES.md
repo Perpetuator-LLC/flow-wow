@@ -3,7 +3,7 @@
 Agreed 2026-12-30. The player, a tank or a cat in five-player dungeons: the plates stood too tall and lay over each other, and "I want to see how much
 threat the tank has on each mob, so I know which one I can hit."
 
-**All three are built: step 1 (26.53.87), step 2 (26.53.99; on for everyone since 26.53.147, with the square at the left) and step 3, the unit frames (26.53.148;
+**All three are built: step 1 (26.53.87), step 2 (26.53.99; on for everyone since 26.53.147, with plain signs at the left since 26.53.153) and step 3, the unit frames (26.53.148;
 off until ticked).** Step 2 has been used outdoors, not yet in a dungeon; step 3 hasn't been seen in the game.
 
 ## Step 1: slim bars on the game's own plates (built)
@@ -29,28 +29,32 @@ itself to the pull: two mobs past a full track look the same, and at the start a
 "3 on the health, 2 on the threat, 1 on the combo, and then if they start casting, I think it should be 2 pixels tall."
 
 - Name, health, threat, combo points: thin lines, no borders, whole pixels. Sizes 3 2 1, 4 3 2 or 6 4 2; combo points as dashes or dots.
-- A cast takes the name's line (the spell, the seconds left) with a line of 2 under it. The other layout shown, a taller cast bar with the words in it, would be a change to `S.Lay` and `S.Words`.
+- A cast takes the name's line (the spell, the seconds left) with a line of 2 under it. The other layout, bars tall enough for the words, is the big size (26.53.153): for all, or for elites and bosses.
 - The game's plate is made see-through part by part (alpha only), never hidden: it's still what you click. Read in the game's own UI source; blocked actions are to be watched for in the game.
 - Debuffs are left to the game's own row, as it is.
-- Players and friends keep the game's plates. Special bosses did too until 26.53.147: the square has the skull for them now.
+- Players and friends keep the game's plates. Special bosses did too until 26.53.147: they have the skull now.
 - Sizes 4 3 2, dashes and numbers on all enemies are the start (26.53.147); only who chose otherwise has otherwise.
 - Numbers (26.53.101): none, my target or all enemies (the start). Your target's health at the right end of the name's line, its threat outside beside the threat bar, the others' health in percent, a cast's seconds always.
   Health at the left end was drawn too: names then start further in on your target than on the others and jump when you change target.
 - In dungeons a hidden threat number can be written only when there's one player to write it for: several can't be compared. Hidden health is written by the game itself.
-- **The square at the left** (26.53.147). As tall as all the lines together, its room always kept. One thing fills it: the level (in the game's difficulty colours; a skull for a boss), with its
-  dragon or star over it; or the raid mark, and then the level is small at the lower right and the sign at the lower left, always. Before, a level showed only when it said something, which left you to guess what its absence meant.
-- **Your target's picture** (26.53.147): none (the start), still, moving. In a second square of the same size, further left, so the level and the mark are never under it. The moving one is the game's model, for one target, started
+- **Signs at the left** (26.53.153). 26.53.147 drew them in a dark square: "very blocky and nasty, tacky". Now nothing is dark but a soft shadow. Each has its place, seen from the bars: the level, the dragon or star over it, then the raid mark, then what a
+  quest wants with its count and the (o) over that. Only the level's room is always kept; the plate never moves. Three looks: plain number (the start), soft circle, in the name.
+- **Two signs of Flow's at most** (26.53.153): what to do, and the (o) if it's for the step you're on. Flow's own plain pictures: a skull, a diamond or a star would pass for a raid mark there.
+- **Health stays where it is during a cast** (26.53.153): it used to make way for the seconds just when you want to know whether a finishing blow works. That place has a thin line of its own on your target (Execute, Hammer of Wrath).
+- **Five choices, no more** (26.53.153): "We don't want to overdo it." Level, Gap (clear, black, none), Size, Picture, Numbers, and one tick for bigger elites and bosses.
+- **Your target's picture** (26.53.147): none (the start), still, moving. Beyond the signs, so none is under it; since 26.53.153 the still one is round, in the game's own dragon frame. The moving one is the game's model, for one target, started
   once for each change of target; where the game hides who it is, the still one.
 - The raid mark is Flow's own drawing, the game's is see-through. Where its number is hidden it's cut out of the game's sheet by the hidden number; should the game refuse that, its own mark is left to show.
-- The enemy's own buffs stood where the square is: they're moved left by its width, the one thing of the game's that moves.
+- The enemy's own buffs stood where the signs are: they hang beyond them, the one thing of the game's that moves. The game lets nothing of a nameplate be measured, so Flow goes by what it drew itself; if it refuses that too, the signs stand under the plate.
 - Not built: your interrupt's cooldown beside a cast. In a fight the game hides cooldown times: the seconds could be written, but not whether they're fewer than the cast's.
 - Not built: energy and the global cooldown on your target.
 
 ## Step 3: unit frames in the same style (built, off until ticked)
 
 - Built (26.53.93): one bar style for every bar of Flow's, flat or shaded, picked once (`Modules/UI/Bar.lua`).
-- Built (26.53.148): you, your target, its target, your pet and your party are the nameplates' own drawing (`S.New` with a line for power), 1.1 to 1.5 times as large, with the same square and your target's picture.
+- Built (26.53.148): you, your target, its target, your pet and your party are the nameplates' own drawing (`S.New` with a line for power), 1.1 to 1.5 times as large, with the same signs and your target's picture.
 - The second line is the unit's mana, rage or energy, where a nameplate has its threat. Combo points and threat stay on the nameplates: once each.
+- Its size says how much is in it (26.53.153): each has its own, and from 125% on the words stand in its bars, the amount and the percent. Your target starts at 130%.
 - Health in numbers at the end of the name's line, or percent, or none; the small ones have room for the percent only. "Dead", "Ghost" and "Offline" stand there too.
 - A cast of yours or your target's takes the name's line. The cast bar under the frame is gone.
 - One window for both, Flow Unit Frames (`/flow frames`), which was Flow Threat Bars. Sizes, points, pictures and bar style hold for both.
