@@ -108,6 +108,7 @@ local function run(rec, fn, ...)
     local ok, err = pcall(fn, rec, ...)
     if not ok then O.Slip(err, rec) end
 end
+O.Run = run
 local function each(fn) for _, rec in pairs(mine) do run(rec, fn) end end
 
 -------------------------------------------------------------------------------
@@ -455,7 +456,10 @@ local function coming(rec)
     if rec.f.ally and not rec.only then S.Coming(rec.f, (UnitHealthMax(rec.unit)), O.Incoming(rec.unit)) end
 end
 local function most(rec) rec.f.health:SetMinMaxValues(0, (UnitHealthMax(rec.unit))); health(rec); coming(rec) end
-local function target(rec) S.Target(rec.f, ns.rotation.Yes(UnitIsUnit(rec.unit, "target"), false)) end
+local function target(rec)
+    S.Target(rec.f, ns.rotation.Yes(UnitIsUnit(rec.unit, "target"), false))
+    ns.plateApart.Fit(rec)
+end
 
 local function cast(rec)
     if rec.only then return end                             -- (the game shows none there either)
@@ -485,6 +489,7 @@ local ALL = { PLAYER_TARGET_CHANGED = target, UPDATE_MOUSEOVER_UNIT = false, RAI
 -- Flow's own drawing put away, a step at a time: one that fails doesn't keep the others from being done.
 local PUT_AWAY = {
     function(rec) rec.ev:UnregisterAllEvents() end,
+    function(rec) ns.plateApart.LetGo(rec) end,
     function(rec) S.CastOver(rec.f) end,
     function(rec) S.Threat(rec.f, nil) end,
     function(rec) S.Combo(rec.f, nil) end,
@@ -503,11 +508,13 @@ local function give(plate)
     local st = O.stats
     st.given = st.given + 1
     if plate.UnitFrame ~= rec.uf then st.gone = st.gone + 1 end
+    rec.wasUf = rec.uf
     local slip = O.Restore(rec)
     for _, step in ipairs(PUT_AWAY) do
         local ok, err = pcall(step, rec)
         if not ok then slip = slip or tostring(err) end
     end
+    rec.wasUf = nil
     return slip
 end
 function O.Give(plate)
@@ -545,6 +552,7 @@ function O.Failed(err)
     wipe(by)
     for part in pairs(hid) do show(part) end         -- (whatever is still see-through, whosever it was)
     ns:Log("plates", "Flow's own nameplates are off until a reload: " .. O.broken)
+    ns.fallBack.Try("nameplates apart", ns.plateApart.Again)      -- (the game's setting for keeping them apart, as it was)
 end
 
 local function heard(rec, event)
@@ -562,7 +570,8 @@ end
 local function hang(rec)
     local f = rec.f
     f:ClearAllPoints()
-    f:SetPoint("TOP", rec.uf.HealthBarsContainer, "TOP", 0, (inside() and -(S.NAME + S.GAP) or 0) + (f.words and not f.all and f.lay.castY or 0))
+    rec.hung = (inside() and -(S.NAME + S.GAP) or 0) + (f.words and not f.all and f.lay.castY or 0)
+    f:SetPoint("TOP", rec.uf.HealthBarsContainer, "TOP", 0, rec.hung)
 end
 local function record(plate)
     local rec = kept[plate]
@@ -610,6 +619,7 @@ local function draw(rec, uf)
     f:Show()
     if O.CastNow(unit) then cast(rec) end
     O.Told(plate, unit)
+    ns.plateApart.Hold(rec)                              -- (last: it goes by what stands beside the bars)
 end
 -- Draws this unit's plate, or leaves it to the game. Again for one that's drawn: is it still one of Flow's, and its colour.
 -- (It may be somebody else now: no mob, whose colour is all there is to it.)
@@ -695,6 +705,7 @@ function O.Set(on)
     ns.db.plateOwn.on = on and true or false
     if on then O.broken, O.slipAt = nil, {} end
     O.All()
+    ns.plateApart.Again()
     for _, fn in ipairs(S.heard) do fn() end
 end
 -- key: one of O.WHOSE's.
@@ -746,6 +757,7 @@ function O.Lines()
         S.refused and ("; the game refused one: " .. S.refused) or "")
     out[#out + 1] = string.format("  raid marks: %d, which one hidden %d, left to the game %d; enemies' own buffs put beyond the signs %d%s", st.marks, st.marksHidden, st.marksLeft, st.beside,
         O.stuck and ("; not any more, so the signs stand under the plate: " .. O.stuck) or "")
+    for _, l in ipairs(ns.plateApart.Lines()) do out[#out + 1] = l end
     for _, l in ipairs(ns.castLine.Lines()) do out[#out + 1] = l end
     for _, l in ipairs(Q.Lines()) do out[#out + 1] = l end
     out[#out + 1] = string.format("  a plate is %.0f wide; one unit is %.2f pixels here", wide(), S.PerUnit(A.Safe(UIParent:GetEffectiveScale()), GetPhysicalScreenSize and select(2, GetPhysicalScreenSize()) or nil))

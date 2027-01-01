@@ -1,5 +1,13 @@
 # Changelog
 
+## 26.53.238
+
+For nameplates that lay over each other in a pull. Not checked in game yet:
+
+- **Nameplates of enemies that stand together keep apart**, with Flow's nameplates: they push each other away, so you can read and click each one. It's the game's own setting, and Flow switches it on for you, says so once in the chat, and puts it back when you untick "Keep nameplates apart" (`/flow hud nameplates`), when you switch Flow's nameplates off, or if they ever break. Switched off in the game's own options, it stays off.
+- **Each one asks for as much room as it really takes:** the name, a cast bar, all its bars, and your target's picture. The room for a cast is always there, so nothing jumps when one begins. A click counts on all of it.
+- **Nameplates begin with the thin black line round their bars too**, one pixel, so you see where one ends and the next begins. None or 2 pixels: Flow HUD, Nameplates, "Line round bars". What you chose yourself stays.
+
 ## 26.53.237
 
 From playing 26.53.211 to 26.53.218. Not checked in game yet:

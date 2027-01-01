@@ -67,6 +67,7 @@ replaces something of the game's, or takes a key, comes with its way back: a `fa
   a test that wants one puts it in `ns.going.stand` (`{ flight = true, speed = 30 }`).
   Whether the game shows friends' nameplates (players, the people of a town) is asked and set only through `ns.friendPlates` (26.53.192, `Modules/FriendPlates.lua`; lint refuses the settings' names elsewhere);
   a test starts with a game that doesn't say, and puts what it wants in `ns.friendPlates.stand`.
+  Whether enemies' nameplates push each other away is `ns.plateApart`'s in the same way (26.53.238, `Modules/PlateApart.lua`, `ns.plateApart.stand`).
   It starts with the three roles every class has (26.53.179, `Modules/Roles.lua`): a druid's Balance and a shaman's Elemental are put aside, and a test about them plays or ticks them itself.
   And with the usual "Keep set for" ticks in the usual order (26.53.181, `Modules/Gear/KeepSets.lua`), not the player's: every spec of the class but that fourth, so for most classes more than one counts. A test that needs to know which specs count says them (`{ "dps", "tank" }`, with `placed` and `main` for an order of your own; 26.53.184).
   None of the player's choices for the buttons is there either, nor their "Use Flow's choices" for a situation (26.53.218, `Modules/Rotation/Situations.lua`): a test puts its own in `ns.db.buttonPins` and `ns.db.buttonSit`.

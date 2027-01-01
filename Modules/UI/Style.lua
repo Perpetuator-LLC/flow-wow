@@ -6,7 +6,7 @@
 --
 --   the bars' picture   UI/Bar.lua (ns.bars), as before
 --   the gap             PlateSlim.lua (S.Gap): chosen for nameplates first, the unit frames share it
---   the line round them ns.style.Line(): BP.LINES; the unit frames' (26.53.237). Nameplates have their own (S.Line): none at first
+--   the line round them ns.style.Line(): BP.LINES; the unit frames' (26.53.237). Nameplates have their own (S.Line)
 --   the font            ns.style.Font() -> a file for SetFont
 --   health's colour     ns.style.Colour(): "class" (players by class, creatures by how they feel about you) or "green"
 --   (an amount: each page's "Health as", BP.MIXES in UI/BarParts.lua)

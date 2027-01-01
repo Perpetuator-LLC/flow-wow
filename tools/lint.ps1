@@ -90,6 +90,14 @@ foreach ($s in ($luaFiles | Where-Object { $_.FullName -notlike "*\Modules\Frien
 }
 if ($plates -eq 0) { "friends' nameplates are asked for in one place" }
 
+# Whether nameplates push each other away is asked and switched in one place, Modules\PlateApart.lua (ns.plateApart), which gives it back.
+$apart = 0
+foreach ($s in ($luaFiles | Where-Object { $_.FullName -notlike "*\Modules\PlateApart.lua" } | Select-String -Pattern "^(?!\s*--).*[`"']nameplate(StackingTypes|Motion)[`"']|^(?!\s*--).*:SetStackingBoundsFrame\(")) {
+    "{0}:{1}: switches how nameplates keep apart; use ns.plateApart (Modules\PlateApart.lua): {2}" -f $s.Path.Substring($root.Length + 1), $s.LineNumber, $s.Line.Trim()
+    $apart = 1
+}
+if ($apart -eq 0) { "how nameplates keep apart is asked and switched in one place" }
+
 # (26.53.114) A window that waits for a key goes through ns.ui.CatchKeys (Modules\UI\KeyCatch.lua): it lets go of the keyboard
 # while a text box has it. Flow Key Bindings took Ctrl+C from Flow Copy. (Cast.lua's own only listens and passes every key on.)
 $catches = 0
@@ -475,5 +483,5 @@ if ($stamp -eq 0) {
 }
 if ($stamp -eq 0) { "the files say the version Flow.toc says" }
 
-if ($stamp -ne 0 -or $itemNo -ne 0 -or $noval -ne 0 -or $selnum -ne 0 -or $safeor -ne 0 -or $version -ne 0 -or $ui -ne 0 -or $toplevel -ne 0 -or $andor -ne 0 -or $lua -ne 0 -or $tex -ne 0 -or $taint -ne 0 -or $asks -ne 0 -or $held -ne 0 -or $goes -ne 0 -or $plates -ne 0 -or $catches -ne 0 -or $binds -ne 0 -or $ownBars -ne 0 -or $dupes -ne 0 -or $closes -ne 0 -or $cmds -ne 0 -or $tables -ne 0 -or $untimed -ne 0) { "LINT FAILED: fix the lines above before committing."; exit 1 }
+if ($stamp -ne 0 -or $itemNo -ne 0 -or $noval -ne 0 -or $selnum -ne 0 -or $safeor -ne 0 -or $version -ne 0 -or $ui -ne 0 -or $toplevel -ne 0 -or $andor -ne 0 -or $lua -ne 0 -or $tex -ne 0 -or $taint -ne 0 -or $asks -ne 0 -or $held -ne 0 -or $goes -ne 0 -or $plates -ne 0 -or $apart -ne 0 -or $catches -ne 0 -or $binds -ne 0 -or $ownBars -ne 0 -or $dupes -ne 0 -or $closes -ne 0 -or $cmds -ne 0 -or $tables -ne 0 -or $untimed -ne 0) { "LINT FAILED: fix the lines above before committing."; exit 1 }
 "lint OK"

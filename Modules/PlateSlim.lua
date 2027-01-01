@@ -145,7 +145,8 @@ end
 -- (Not chosen: before the name, or as it was with thin bars.)
 function S.Level() return S.Of(S.LEVELS, cfg().level or S.Mode() ~= "above" and "name" or nil).key end
 function S.Gap() return S.Of(S.GAPS, cfg().gap).key end
-function S.Line() return S.Of(BP.LINES, cfg().line).key end
+-- (Not chosen: one pixel. "Without borders it isn't clear where one stops and starts.")
+function S.Line() return S.Of(BP.LINES, cfg().line or "1").key end
 function S.Look() return S.Of(S.LOOKS, cfg().combo).key end
 function S.Numbers()
     local v = cfg().numbers

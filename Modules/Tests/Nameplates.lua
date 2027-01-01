@@ -12,10 +12,10 @@ local function with(tbl, over, fn)
     for k in pairs(over) do tbl[k] = was[k] end
     if not ok then error(err, 0) end
 end
--- What you chose, put back whatever happens. It starts off, with thin bars, nothing else chosen and the threat line on.
+-- What you chose, put back whatever happens. It starts off, with thin bars and no line round them, nothing else chosen and the threat line on.
 local function kept(fn)
     local was, threat = ns.db.plateOwn, ns.db.plateThreat.off
-    ns.db.plateOwn, ns.db.plateThreat.off = { on = false, words = "above" }, nil
+    ns.db.plateOwn, ns.db.plateThreat.off = { on = false, words = "above", line = "0" }, nil
     local broken, refused, stuck = O.broken, Q.refused, O.stuck
     O.broken, Q.refused, O.stuck = nil, nil, nil
     local ok, err = pcall(fn, ns.db.plateOwn)
@@ -1088,9 +1088,10 @@ ns:Register("test", "click: Health as shows on every sample that has numbers, it
     end)
 end)
 
-ns:Register("test", "click: Line round bars: none at first, then whole pixels of the screen round every sample's bars (26.53.237)", function(t)
+ns:Register("test", "click: Line round bars: one pixel at first; none, and then whole pixels of the screen round every sample's bars (26.53.237)", function(t)
     samples(t, function(f, db, click)
-        t:eq(S.Line(), "0", "none to begin with")
+        db.line = nil
+        t:eq(S.Line(), "1", "one pixel to begin with")
         for _, words in ipairs({ "above", "numbers", "all" }) do
             click("words", words)
             local p = f.plates[5]

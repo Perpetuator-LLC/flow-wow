@@ -41,7 +41,7 @@ local WHO = {
 local function stage(fn)
     local was = ns.db.plateOwn
     local colour = ns.db.bars and ns.db.bars.colour
-    ns.db.plateOwn = { on = true, words = "above", size = "432", level = "plain", numbers = "all" }
+    ns.db.plateOwn = { on = true, words = "above", line = "0", size = "432", level = "plain", numbers = "all" }
     if ns.db.bars then ns.db.bars.colour = nil end
     local a, ua = madeUp()
     local b, ub = madeUp()

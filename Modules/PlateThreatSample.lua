@@ -60,6 +60,7 @@ end
 local function slim(key, label, list, get, tip)
     return { key = key, label = label, options = listed(list, tip), get = get, set = function(k) S.Choose(key, k) end }
 end
+local AP = ns.plateApart
 -- whole: also what does nothing as it is now (the room is measured with it).
 function X.Rows(whole)
     local styles, whose, threat = {}, {}, {}
@@ -71,6 +72,7 @@ function X.Rows(whole)
     local rows = {
         { ticks = {
             { key = "use", label = "Use these nameplates", tip = O.TIP, get = O.Chosen, set = O.Set },
+            { key = "apart", label = AP.LABEL, tip = AP.Now() == nil and AP.NONE or AP.TIP, get = AP.On, set = AP.Set, grey = AP.Now() == nil or not O.On() },
             -- (Casting: one tick for both pages, and for the frames on the screen in Flow Edit Mode: Frames/Sample.lua.)
             { key = "casting", label = "Casting", tip = "Shows every sample casting. Amber can be interrupted, grey can't.",
               get = function() return SM.casting end, set = SM.SetCasting },
