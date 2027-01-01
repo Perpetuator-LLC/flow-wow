@@ -492,10 +492,11 @@ ns:Register("test", "click: every choice on the unit frames' page does what it s
         t:ok(C.Get("player", "numbers") == "pair" and PG.page.samples.player.draw.what == "apart", "the amount and the percent")
         choose("line", "0")
         local p = PG.page.samples.player.draw
-        local high = p.lay.high
         t:eq(p.lay.edge, 0, "no line round the bars")
         choose("line", "2")
         t:near(p.lay.edge, 2 / p.k, 0.001, "two pixels of the screen, on the sample at once")
+        -- (As high as it would be without: at the size the sample has now, which goes by the room the page has for it.)
+        local high = FD.Lay(C.Spec("player"), p.k, S.Gap(), nil, 0).high
         t:near(p.lay.high - high, 2 * (p.lay.gap - S.Px(1, p.k)), 0.01, "within the frame's height: only what's between the bars changes it, twice: power and cast")
         t:ok(p.black:IsShown() and math.abs(p.black:GetWidth() - p.lay.w - 4 / p.k) < 0.01, "black, round all of them")
         choose("line", "1")

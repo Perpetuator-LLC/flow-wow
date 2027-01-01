@@ -1,5 +1,9 @@
 # Changelog
 
+## 26.53.267
+
+- **Flow HUD, Unit frames, All**: the samples have their full size again. "Buffs and debuffs" stands in the right column, where there was room, and a self-test that went by the samples' size no longer does.
+
 ## 26.53.266
 
 - Three self-tests about wide tooltips no longer fail at a UI scale below 1: their made-up tooltip was measured at another scale than your screen. The tooltips themselves had their full width.
