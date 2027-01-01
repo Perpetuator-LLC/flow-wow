@@ -1,5 +1,9 @@
 # Changelog
 
+## 26.53.288
+
+- **Why some players of the other side have no nameplate:** the game gives none to a player of the other side who isn't flagged for PvP, and has no setting that would. It isn't Flow or your settings. The tick "Use these nameplates" says so now.
+
 ## 26.53.287
 
 Not checked in game yet:

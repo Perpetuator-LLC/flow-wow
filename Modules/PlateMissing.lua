@@ -8,6 +8,10 @@
 --   whom you point at   players only
 --   the other side      always noted, whatever there is: does the game give them a nameplate, and what did Flow make of it?
 --
+-- (26.53.288) ANSWERED for the other side: a player who isn't flagged for PvP is neither an enemy nor a friend to the game (you can't attack each other), and gets no
+-- nameplate. None of this client's settings is for them (read in the client itself, January 2027; docs/ARCHITECTURE.md has the list). The record stays: should the game
+-- hand one out after all, M.sides counts "a player of the other side, not flagged".
+--
 -- The last M.KEEP are saved (plateOwn.noBar). NEVER A PLAYER'S NAME: a player is "a player of the other side", and nothing else tells them apart.
 -- M.sides counts the players' nameplates the game handed out, by side and by what Flow took them for.
 -- An error in here is the extra "record" (O.EXTRAS, PlateOwn.lua): the record alone goes off.

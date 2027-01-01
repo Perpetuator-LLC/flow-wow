@@ -438,6 +438,7 @@ ns:Register("test", "nameplates: who has none, and why, is kept: your target, an
             who = { player = true, side = "other", pvp = false }; M.Count("x", "friend")
             who = { player = true, side = "own", pvp = false }; M.Count("x", nil)
             who = { attack = true }; M.Count("x", "mob")
+            t:ok(O.TIP:find("the other side who isn't flagged for PvP has no nameplate", 1, true), "the tick says who gets none from the game (26.53.288)")
             t:ok(M.sides["a player of the other side, flagged for PvP, taken for foe"] == 2 and M.sides["a player of the other side, not flagged, taken for friend"] == 1
                 and M.sides["a player of your side, not flagged, left to the game"] == 1, "counted by side and by what Flow took them for")
             t:ok(M.Lines()[1]:find("taken for foe 2", 1, true), "and said")
