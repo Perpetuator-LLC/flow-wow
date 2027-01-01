@@ -575,6 +575,7 @@ list to walk through.
 
 ## Fights, meters and nameplates
 
+- **26.53.269** A nameplate's cast bar: a thin line with the spell in the name's place, or a higher bar with the words in it (not checked in game yet). *`/flow hud nameplates`, Cast bar*
 - **26.53.268** A raid mark on a nameplate stays solid, targeted or not, and is larger than the other signs; the signs round a picture hang mostly outside it (not checked in game yet). *By itself, with Flow's nameplates*
 - **26.53.260** Nameplates with health's numbers in the health bar and the line over it for the level and name alone; cast, threat and combo points as thin lines. First choice for whoever never chose (not checked in game yet). *`/flow hud nameplates`, Words: Health in its bar*
 - **26.53.260** The colour of a name on a nameplate says whose side somebody is on, as the game has it, flagged for PvP or not; or the class's, or white (not checked in game yet). *`/flow hud nameplates`, Name's colour*

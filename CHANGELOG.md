@@ -1,5 +1,11 @@
 # Changelog
 
+## 26.53.269
+
+Not checked in game yet:
+
+- **Nameplates: a cast over thin bars is a thin line again.** The spell and its seconds stand in the name's place while it casts, amber or grey, and the numbers make way so the spell is whole. The higher bar with the words in it, and the name over it, is a choice: **Cast bar**, "Thin" or "With words in it", with "Above, thin bars" and "Health in its bar".
+
 ## 26.53.268
 
 Not checked in game yet:

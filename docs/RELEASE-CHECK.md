@@ -27,7 +27,8 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.268; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.269; unchecked)
+- [ ] (26.53.269) Words on "Above, thin bars" or "Health in its bar", and a fight with a caster; then Cast bar on "With words in it". **See:** a thin amber or grey line, the whole spell and its seconds where the name was, and the name again after it; then a higher bar with the spell in it, and the name staying.
 - [ ] (26.53.268) Put a raid mark on a mob, walk up from far away without targeting it, then target another. **See:** the mark as solid on the nameplate as it was from afar, about as large, while the rest of that nameplate is faded; gone when you take it off.
 - [ ] (26.53.268) Target a player of your side and one of the other, with Picture on Still, then Moving. **See:** the crest at the picture's lower left and the level at its lower right, both mostly outside the picture, and neither on the bars. The same on your target's frame.
 - [ ] (26.53.266) `/flow test tooltip width`, then `/reload`. **See:** no failure in the diagnostics' "--- tests". Then point at a step with long lines and hold Ctrl: it gets clearly wider.

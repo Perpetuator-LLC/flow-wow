@@ -106,6 +106,7 @@ function X.Rows(whole)
             or mode == "health" and slim("size", "Thin lines", X.THIN, function() return S.Thin().key end, "How high threat and combo points are, in that order; a cast is as high as the threat.") or false,
         (mode ~= "above" or whole) and slim("letters", "Letters", S.LETTERS, function() return S.Letters().key end, "How large the words are. The bars are as high as they need.", "words") or false,
         slim("level", "Level", S.LEVELS, S.Level, nil, "words"),
+        (mode == "above" or mode == "health" or whole) and slim("castbar", "Cast bar", S.CASTBARS, S.CastBar) or false,
         slim("gap", "Gap", S.GAPS, S.Gap),
         slim("line", "Line round bars", ns.barParts.LINES, S.Line),
 

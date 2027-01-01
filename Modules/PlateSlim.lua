@@ -97,6 +97,11 @@ function S.Inside(font, all)
     end
     return d
 end
+-- (26.53.269) How a cast shows where the name stands over thin lines ("you don't need the name all the time. That helps us keep the cast bar really small").
+S.CASTBARS = {
+    { key = "thin", label = "Thin", tip = "A thin line over the health. The spell and its seconds stand in the name's place while it casts." },
+    { key = "words", label = "With words in it", tip = "A higher bar with the spell and its seconds in it. The name stays." },
+}
 -- The same for health alone: its bar as high as its numbers need, the others thin. solo: only health has its words in its bar. (26.53.260)
 local alone = {}
 function S.Alone(font, thin)
@@ -104,7 +109,7 @@ function S.Alone(font, thin)
     alone[thin] = of
     local d = of[font]
     if not d then
-        d = { health = font + 3, cast = thin.threat, threat = thin.threat, combo = thin.combo, solo = true, font = font, line = font + 1 }
+        d = { health = font + 3, cast = font + 1, threat = thin.threat, combo = thin.combo, solo = true, font = font, line = font + 1 }
         of[font] = d
     end
     return d
@@ -150,7 +155,7 @@ end
 S.SIZES.start, S.NUMBERS.start = 2, 3          -- (26.53.147: 4, 3, 2 and every enemy's; it was 3, 2, 1 and your target's)
 S.MODES.start, S.LETTERS.start = 1, 2          -- (health in its bar since 26.53.260; it was the numbers in the bars)
 S.PICTURES = Q.KINDS
-S.LISTS = { words = S.MODES, letters = S.LETTERS, level = S.LEVELS, gap = S.GAPS, size = S.SIZES, combo = S.LOOKS, numbers = S.NUMBERS, written = S.WRITTEN, picture = S.PICTURES, line = BP.LINES }
+S.LISTS = { words = S.MODES, letters = S.LETTERS, level = S.LEVELS, gap = S.GAPS, size = S.SIZES, combo = S.LOOKS, numbers = S.NUMBERS, written = S.WRITTEN, picture = S.PICTURES, line = BP.LINES, castbar = S.CASTBARS }
 function S.Mode() return S.Of(S.MODES, cfg().words).key end
 function S.Letters() return S.Of(S.LETTERS, cfg().letters) end
 function S.Thin() return S.Of(S.SIZES, cfg().size) end
@@ -163,6 +168,7 @@ function S.Size()
 end
 -- (Not chosen: before the name, or as it was with thin bars.)
 function S.Level() return S.Of(S.LEVELS, cfg().level or S.Mode() ~= "above" and "name" or nil).key end
+function S.CastBar() return S.Of(S.CASTBARS, cfg().castbar).key end
 function S.Gap() return S.Of(S.GAPS, cfg().gap).key end
 -- (Not chosen: one pixel. "Without borders it isn't clear where one stops and starts.")
 function S.Line() return S.Of(BP.LINES, cfg().line or "1").key end
@@ -201,14 +207,14 @@ S.PerUnit, S.Px = BP.PerUnit, BP.Px
 -- Where every line stands. y: how far its top is under the top of the health bar (what's above it is below 0); h: how high.
 -- has: { threat, combo, casting, dots, power (a unit frame: the second line is its power, and there's no third) }. between: the
 -- gap's key. out: a table to fill again. edge: the line round the bars. -> out
--- (has.bare: no bars now, only the name's line.)
+-- (has.bare: no bars now, only the name's line; has.thin: its cast is a thin line, as high as the threat's.)
 function S.Lay(size, k, has, out, between, edge)
     out = out or {}
     edge = not has.bare and edge or 0
     local one = S.Px(S.GAP, k)
     local gap = BP.Gap(between, k, edge)
     out.health = S.Px(size.health, k)
-    out.threat, out.combo, out.cast = S.Px(size.threat, k), has.dots and PC.HEIGHT or S.Px(size.combo, k), S.Px(size.cast or has.power and S.CAST or S.BAR, k)
+    out.threat, out.combo, out.cast = S.Px(size.threat, k), has.dots and PC.HEIGHT or S.Px(size.combo, k), S.Px(has.thin and size.threat or size.cast or has.power and S.CAST or S.BAR, k)
     out.bars = BP.Stack(out, gap, "health", true, "threat", has.threat, "combo", has.combo and not has.dots)   -- (the dots aren't a bar)
     if has.dots then out.comboY = out.bars + edge + 2 * one end
     out.under = has.combo and out.comboY + out.combo or out.bars
@@ -428,7 +434,7 @@ S.IN_BAR = { health = 10, percent = 10, share = 8, spell = 9, secs = 9 }        
 local nameColor
 local function dress(f, d)
     local big, font = d.words, d.font or S.FONT
-    local barred = big or not f.has.power and not d.solo or false         -- (its cast has a bar with words in it)
+    local barred = big or not f.has.power and not f.has.thin or false         -- (its cast has a bar with words in it)
     local function set(t, what, justify)
         local size = d.font or big and S.IN_BAR[what] or what == "percent" and S.SMALL or S.FONT
         ns.style.Letters(t, size); t:SetJustifyH(justify); t:SetHeight(d.line or S.NAME)
@@ -544,7 +550,13 @@ local function placeWords(f)
         what = S.ForName(what, BP.Mix(S.Written()).percent, named and Q.Wide(named, f.font) + 2, (f.all and inBar or f.wide) - left, function(w) return S.Column(w, size) + 2 end)
         if what ~= was and BP.LESS[was] ~= what then less = what == "" and "a number beside this name" or "more than the percent" end
     end
-    f.what, f.less = what, less or BP.Without(asked, what)
+    -- (While the spell stands there, the numbers make way for it in the same way. One the game hides can't be measured: all the room.)
+    if f.has.thin and casting and not inside and what ~= "" then
+        local spell = A.Safe(f.spelling)
+        local need = type(spell) == "string" and Q.Wide(spell, S.FONT) + S.Column("secs") + 4 or f.wide
+        what = S.ForName(what, BP.Mix(S.Written()).percent, need, f.wide - left, function(w) return S.Column(w) + 2 end)
+        f.what, f.less = what, false
+    else f.what, f.less = what, less or BP.Without(asked, what) end
     local above = not inside and (what == "percent" and f.nums.percent or what ~= "" and f.nums.health) or nil
     local wide = what == "percent" and f.short and "amount" or what
     local worded = big and S.Column("shareIn", f.font) <= inBar
@@ -671,7 +683,9 @@ function S.Place(f)
     end
     local size, between = S.SizeOf(f), S.Has(f, "gap")
     local big = size.words or false
-    local other = f.sized ~= size or not f.dressed
+    local slender = not (big or f.has.power) and S.CastBar() == "thin" or nil
+    local other = f.sized ~= size or not f.dressed or f.has.thin ~= slender
+    f.has.thin = slender
     if other then
         f.sized, f.dressed = size, true
         dress(f, size)
@@ -1018,7 +1032,9 @@ function S.Cast(f, c)
         c.after = function() S.CastOver(f); if after then after(f) end end
     end
     C.Run(f.cast, c)
+    local was = f.what
     if f.has.casting then placeWords(f) else set(f, "casting", true) end       -- (another spell: as wide as that one)
+    if f.what ~= was and f.tell then f.tell(f) end
     if f.front then f.front(f) end
 end
 function S.CastOver(f)

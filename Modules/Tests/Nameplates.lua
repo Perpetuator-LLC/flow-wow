@@ -133,8 +133,51 @@ ns:Register("test", "nameplates: nothing chosen is on, its health in its bar, ev
     end)
 end)
 
-ns:Register("test", "nameplates: a cast over thin bars has a bar with the spell and its seconds in it, and the name stays", function(t)
-    kept(function()
+-- "I really like how the name switches to the spell they're casting. That helps us keep the cast bar really small."
+ns:Register("test", "nameplates: a cast over thin bars is a thin line, and the spell with its seconds stands in the name's place, whole (26.53.269)", function(t)
+    kept(function(db)
+        db.words, db.numbers, db.written = "above", "all", "full"
+        t:eq(S.CastBar(), "thin", "the first choice")
+        local f = S.New(UIParent)
+        local told = 0
+        f.tell = function() told = told + 1 end
+        S.Name(f, "Sample enemy")
+        S.Square(f, { level = 45, mine = 40, range = 8, class = "elite" })
+        local what, above, now = f.what, f.lay.above, GetTime() * 1000
+        S.Cast(f, { name = "Shadow Bolt", start = now - 500, finish = now + 1500, locked = false })
+        t:ok(f.cast:IsShown() and f.lay.cast == f.lay.threat and f.lay.cast < 6, "a line as thin as the threat's")
+        t:ok(f.spell:IsShown() and f.right:IsShown() and f.spell:GetText() == "Shadow Bolt" and not f.name:IsShown(), "the spell and its seconds, and no name")
+        t:ok(select(2, f.spell:GetPoint(1)) ~= f.cast, "not in the bar: in the name's line")
+        t:ok(f.spell:GetWidth() >= ns.plateSquare.Wide("Shadow Bolt", S.FONT), "the spell is whole: the numbers make way first")
+        t:near((f.spell:GetTextColor()), S.AMBER[1], 0.02, "amber: you can interrupt it")
+        t:ok(told > 0 or f.what == what, "what's left of the numbers is written again")
+        S.Cast(f, { name = ("A spell with a very long name "):rep(4), start = now, finish = now + 1000, locked = true })
+        t:eq(f.what, "", "a very long one: no number at all")
+        C.Look(GetTime() + 5)
+        t:ok(f.name:IsShown() and not f.spell:IsShown() and f.what == what and f.lay.above == above, "over: the name and the numbers again")
+        S.all[f] = nil
+        f:Hide()
+        db.words = "health"
+        local g = S.New(UIParent)
+        S.Cast(g, { name = "Shadow Bolt", start = now, finish = now + 9000 })
+        t:ok(g.lay.cast == g.lay.threat and not g.name:IsShown(), "the same with health in its bar")
+        S.Choose("castbar", "words")
+        t:ok(g.lay.cast > g.lay.threat and g.lay.cast >= g.font and g.name:IsShown() and select(2, g.spell:GetPoint(1)) == g.cast, "With words in it: a higher bar, the spell in it, and the name stays")
+        S.all[g] = nil
+        g:Hide()
+        db.words = "numbers"
+        local h = S.New(UIParent)
+        local high = h.lay.cast
+        S.Choose("castbar", "thin")
+        t:eq(h.lay.cast, high, "where all words stand in the bars it says nothing")
+        S.all[h] = nil
+        h:Hide()
+    end)
+end)
+
+ns:Register("test", "nameplates: a cast over thin bars may have a bar with the spell and its seconds in it, and the name stays", function(t)
+    kept(function(db)
+        db.castbar = "words"
         local f = S.New(UIParent)
         S.Name(f, "Sample enemy")
         S.Square(f, { level = 45, mine = 40, range = 8, class = "elite" })
@@ -283,7 +326,10 @@ ns:Register("test", "click: every choice on the nameplates' page, and the namepl
         t:ok(other.nums.health:GetText() == "95" and other.nums.health:IsShown() and not other.nums.percent:IsShown() and mine.nums.health:IsShown(), "all: the others too, over thin bars without the total")
         click("casting")
         t:ok(ns.frameSample.casting and S.Casting(f.plates[1]) and S.Casting(f.plates[7]), "every sample casts")
-        t:ok(mine.right:IsShown() and mine.nums.health:IsShown() and mine.share:IsShown() and other.nums.health:IsShown(), "the seconds, and the health where it was")
+        t:ok(mine.right:IsShown() and mine.spell:IsShown() and not mine.name:IsShown() and mine.share:IsShown(), "the spell and its seconds in the name's place, and the share of threat where it was")
+        click("castbar", "words")
+        t:ok(mine.name:IsShown() and mine.nums.health:IsShown() and other.nums.health:IsShown(), "With words in it: the name and the health stay")
+        click("castbar", "thin")
         click("casting")
         t:ok(mine.nums.health:IsShown() and mine.nums.health:GetText() == "1.24K/2.01K", "its health again")
         click("numbers", "none")
