@@ -192,6 +192,7 @@ local BREAKS = {
     front = { function() return ns.plateFront, "Put" end }, line = { function() return ns.barParts, "Behind" end },
     signs = { function() return ns.plateSquare, "Put" end, back = "LevelFrame" }, picture = { function() return ns.plateSquare, "Picture" end },
     cast = { function() return S, "CastNow" end, back = "CastBarsContainer" }, heals = { function() return S, "Coming" end }, names = { function() return ns.nameTone, "For" end }, record = { function() return ns.plateMissing, "Count" end, call = true },
+    buffs = { function() return ns.plateBuffs, "Take" end },
 }
 ns:Register("test", "plates apart: an error in an extra switches off that extra, never Flow's nameplates", function(t)
     for what in pairs(O.EXTRAS) do t:ok(BREAKS[what] ~= nil, what .. ": has its break here") end
@@ -202,7 +203,7 @@ ns:Register("test", "plates apart: an error in an extra switches off that extra,
             AP.stand = { on = false, default = false }
             with(ns, "Print", function() end, function() AP.Again() end)
             local tbl, key = b[1](plate)
-            local kind = what == "heals" and { attack = false, player = true } or { attack = true }
+            local kind = (what == "heals" or what == "buffs") and { attack = false, player = true } or { attack = true }
             ns.fallBack.OnPurpose(function()
                 with(O, "PlateOf", function() return plate end, function() with(O, "Facts", function() return kind end, function() with(O, "CastNow", function() return what == "cast" end, function() with(O, "Online", function() return true end, function()
                     with(tbl, key, function() error("made up by a self-test", 0) end, function()

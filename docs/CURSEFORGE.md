@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **Your buffs on others, just before they run out:** a small icon with the time left beside a friend's nameplate, from the moment your Buffs key would cast it again; or always, or never (not checked in game yet).
 - **Threat you can read at a glance:** under each enemy's health a gray band is the other player's threat, the thinner line in its middle is yours: green, yellow when it's close, red when it's trouble. The same whether you tank or not (not checked in game yet).
 - **Mark a mob without leaving stealth:** Flow Look's key targets and tags the mob you look for; with Ctrl it only targets and marks it, so you can walk up and hit from behind (not checked in game yet).
 - **Flow Cast Bar:** your casts in place of the game's bar, with a blue end that says when your next press already counts, so you lose no time between two spells. `/flow castbar on` (not checked in game yet).

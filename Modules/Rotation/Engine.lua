@@ -1381,7 +1381,7 @@ end
 -------------------------------------------------------------------------------
 -- A rotation lists who gets what (def.groupBuffs):
 --   { spell, aura = { names that count } (default the spell), minutes (how
---     long it lasts), rebuff (seconds left to re-cast at), who = fn(u) -> bool,
+--     long it lasts; when it's due again: E.DueAt), who = fn(u) -> bool,
 --     group = "blessing" (one of the group per person: the first that fits) }
 --   groupBuffs.canHeal = fn() -> bool: may a friend you target be healed now? (a druid in caster form)
 --   groupBuffs.canCast = fn() -> bool: may you buff others at all now? (nil: by the rule for your own, BuffCycle.lua)
@@ -1537,7 +1537,13 @@ function E.GroupReadLine()
     for _ in pairs(E.bounced) do n = n + 1 end
     return E.GroupReadText(E.groupRead, n)
 end
--- Has this person got it, with more than `rebuff` seconds left?
+-- (26.53.283) A buff on somebody else is about to run out: one rule for the key that casts it again, for the sign on their nameplate (PlateBuffs.lua) and for every
+-- class. A tenth of its length, since you have to see it, walk over and cast; never less than half a minute nor more than two.
+E.DUE_SHARE, E.DUE_LEAST, E.DUE_MOST = 0.1, 30, 120
+function E.Lasts(rule) return (rule.minutes or 5) * 60 end
+-- Pure: -> seconds left from which on it's due. (rule.rebuff: a heal over time says its own.)
+function E.DueAt(rule) return rule.rebuff or math.max(E.DUE_LEAST, math.min(E.DUE_MOST, E.Lasts(rule) * E.DUE_SHARE)) end
+-- Has this person got it, and isn't it about to run out (E.DueAt)?
 --   read(unit, names) -> up, left (or nil: unknown); defaults to the game.
 function E.GroupCovered(u, rule, now, read)
     -- The game refused it a moment ago ("A more powerful spell is already
@@ -1550,16 +1556,16 @@ function E.GroupCovered(u, rule, now, read)
     local names = {}
     for _, n in ipairs(rule.aura or { rule.spell }) do names[n] = true end
     local up, left = (read or auraOn)(u.unit, names)
-    local rebuff = rule.rebuff or 30
+    local due = E.DueAt(rule)
     -- (0.35.956) What the answer went by, counted for the diagnostics ("your buffs"): their buffs as the
     -- game showed them, or, where it won't say, what you cast on them yourself.
     local R = not read and E.groupRead or nil
     if up ~= nil then
         if R then R.read = R.read + 1 end
-        return up and left > rebuff
+        return up and left > due
     end
     if R then R.hidden = R.hidden + 1 end
-    return m ~= nil and (now - m) < ((rule.minutes or 5) * 60 - rebuff)
+    return m ~= nil and (now - m) < (E.Lasts(rule) - due)
 end
 
 -- May you cast your buffs on others now? -> true, false, or why not in words. (26.53.4: by the one rule for your own
@@ -1815,7 +1821,7 @@ end
 -- Why, in words, for the icon's tooltip.
 function E.FriendReason(pick, name)
     name = name or "your target"
-    if pick.kind == "buff" then return string.format("%s for %s (your target): they don't have it", pick.spell, name) end
+    if pick.kind == "buff" then return string.format("%s for %s (your target): missing or running out", pick.spell, name) end
     if pick.why == "hurt in a fight" then return string.format("%s on %s: hurt, and in a fight", pick.spell, name) end
     if pick.why == "hurt" then return string.format("%s on %s: they're hurt", pick.spell, name) end
     if pick.why == "in a fight" then return string.format("%s on %s: in a fight (the game hides their health)", pick.spell, name) end
@@ -1892,7 +1898,7 @@ function E.BuffForFriend(step, missing, name)
     local spell = missing[1]
     for _, m in ipairs(missing) do if step and m == step.spell then spell = m end end   -- (the same buff, if it's one)
     return { spell = spell, kind = "buff", unit = "target", target = name,
-             reason = string.format("%s for %s (your target): they don't have it. Once they do, it's yours to refresh", spell, tostring(name or "your target")) }
+             reason = string.format("%s for %s (your target): missing or running out. Once they have it, it's yours to refresh", spell, tostring(name or "your target")) }
 end
 -- Your target, if it's a friendly player you could buff now (not you). -> { unit, guid, name } or nil
 function E.FriendlyPlayer()

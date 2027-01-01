@@ -147,7 +147,7 @@ local function anybody() return true end
 
 register("MAGE", {
     heals = {},
-    groupBuffs = { { spell = "Arcane Intellect", aura = { "Arcane Intellect", "Arcane Brilliance" }, minutes = 30, rebuff = 60, who = mana } },
+    groupBuffs = { { spell = "Arcane Intellect", aura = { "Arcane Intellect", "Arcane Brilliance" }, minutes = 30, who = mana } },
     dispels = { { spell = "Remove Lesser Curse", types = { Curse = true } } },
     fightKeys = fightKeys({ "Fire Blast", "Frost Nova" }, { "Counterspell" }),
     fightOrder = { "Fire Blast", "Frostbolt", "Fireball", "Arcane Missiles", "Frost Nova", "Cone of Cold", "Arcane Explosion", "Counterspell", "Scorch" },
@@ -173,8 +173,8 @@ register("PRIEST", {
     heals = { "Flash Heal", "Heal", "Greater Heal", "Lesser Heal" },
     -- (Not Shadow Protection: that's for some fights, and would be missing on everybody all the time.)
     groupBuffs = {
-        { spell = "Power Word: Fortitude", aura = { "Power Word: Fortitude", "Prayer of Fortitude" }, minutes = 30, rebuff = 60, who = anybody },
-        { spell = "Divine Spirit", aura = { "Divine Spirit", "Prayer of Spirit" }, minutes = 30, rebuff = 60, who = mana },
+        { spell = "Power Word: Fortitude", aura = { "Power Word: Fortitude", "Prayer of Fortitude" }, minutes = 30, who = anybody },
+        { spell = "Divine Spirit", aura = { "Divine Spirit", "Prayer of Spirit" }, minutes = 30, who = mana },
     },
     dispels = {
         { spell = "Dispel Magic", types = { Magic = true } },

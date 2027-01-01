@@ -232,16 +232,19 @@ O.EXTRAS = {
     heals = { name = "Healing on its way on nameplates", off = function(rec) S.Coming(rec.f) end },
     names = { name = "The colour of the names", off = function(rec) S.Tint(rec.f, nil) end },
     record = { name = "The note of who has no nameplate" },
+    buffs = { name = "Your buffs on others' nameplates", off = function(rec) ns.plateBuffs.Away(rec) end, part = function(rec) return O.Buffs(rec) end },
 }
 local partOf = {}        -- [the game's part] = the extra that's in its place
 local function without(d)
     for _, rec in pairs(mine) do
         if d.off then ns.fallBack.Try(d.key, d.off, rec) end
-        for _, key in ipairs(d.parts or {}) do
+        local function back(part)
             for i = #rec.parts, 1, -1 do
-                if rec.parts[i] == rec.uf[key] then show(table.remove(rec.parts, i)) end
+                if rec.parts[i] == part then show(table.remove(rec.parts, i)) end
             end
         end
+        for _, key in ipairs(d.parts or {}) do back(rec.uf[key]) end
+        if d.part then back(d.part(rec)) end
     end
 end
 for what, d in pairs(O.EXTRAS) do
@@ -249,7 +252,7 @@ for what, d in pairs(O.EXTRAS) do
     for _, part in ipairs(d.parts or {}) do partOf[part] = what end
     ns:Register("fallBack", d.key, {
         name = d.name,
-        words = d.name .. " had an error, so that's off until a /reload" .. (d.parts and ", and the game's own shows" or "") .. ". Flow's nameplates stay.",
+        words = d.name .. " had an error, so that's off until a /reload" .. ((d.parts or d.part) and ", and the game's own shows" or "") .. ". Flow's nameplates stay.",
         back = { { "what it did on each nameplate", function() without(d) end, fight = true }, d.back and { "the game's setting", d.back, fight = true } or nil },
     })
 end
@@ -276,15 +279,23 @@ function O.Clear(rec, uf)
     holder[uf] = rec
     local dim = false
     local player = rec.kind == "foe" or rec.kind == "friend"
+    local function away(part)
+        if hid[part] then dim = true else hid[part] = tonumber(A.Safe(part:GetAlpha())) or 1 end
+        rec.parts[#rec.parts + 1] = part
+        part:SetAlpha(0)
+    end
     for _, key in ipairs(O.PARTS) do
         local part = not (partOf[key] and O.Down(partOf[key])) and uf[key] or nil
         -- (Who carries the flag is told there, in a battleground: on a player it stays, and is put beyond the signs.)
         if O.May(part) and not (player and key == "ClassificationFrame") then
-            if hid[part] then dim = true else hid[part] = tonumber(A.Safe(part:GetAlpha())) or 1 end
-            rec.parts[#rec.parts + 1] = part
-            part:SetAlpha(0)
+            away(part)
             if key == "RaidTargetFrame" then rec.mark, rec.markWas = part, hid[part] end
         end
+    end
+    -- (26.53.283) Your buffs on a friend, unless you want them there all the time (PlateBuffs.lua).
+    if rec.kind == "friend" and not O.Down("buffs") and ns.plateBuffs.Hides() then
+        local list = O.Buffs(rec)
+        if O.May(list) then away(list) end
     end
     if dim then O.stats.dim = O.stats.dim + 1 end
     return true
@@ -342,7 +353,7 @@ local function hold(rec)
         local list = a[key]
         if type(list) == "table" and not (rec.held and rec.held[list]) then
             if not O.May(list) then error("they're protected", 0) end
-            list:SetPoint(O.HELD_AT[1], S.Edge(rec.f, "far"), O.HELD_AT[3], 3, 0)
+            list:SetPoint(O.HELD_AT[1], S.Edge(rec.f, "far"), O.HELD_AT[3], 3 + ns.plateBuffs.Room(rec), 0)
             rec.held = rec.held or {}
             rec.held[list] = to
         end
@@ -619,6 +630,7 @@ local PUT_AWAY = {
     function(rec) S.Threat(rec.f, nil) end,
     function(rec) S.Combo(rec.f, nil) end,
     function(rec) off("heals", rec) end,
+    function(rec) off("buffs", rec) end,
     function(rec) rec.f.unit = nil; S.Marks(rec.f, nil, nil) end,
     function(rec) if rec.f.picture then S.Picture(rec.f) end end,
     function(rec) rec.f:Hide() end,
@@ -682,6 +694,7 @@ end
 
 local function heard(rec, event)
     if mine[rec.plate] ~= rec then return end
+    if event == "UNIT_AURA" and rec.kind == "friend" then O.Extra("buffs", ns.plateBuffs.Heard, rec) return end
     if rec.name then rec.name:SetAlpha(0) end        -- (the game has just coloured it again, or may have)
     local what = EVENTS[event]
     if what == nil then what = ALL[event] end
@@ -745,6 +758,7 @@ local function draw(rec, uf)
     for event in pairs(ALL) do rec.ev:RegisterEvent(event) end
     if kind ~= "mob" then for event in pairs(OTHERS) do pcall(rec.ev.RegisterUnitEvent, rec.ev, event, unit) end end
     if kind == "calm" then for event in pairs(CALM) do pcall(rec.ev.RegisterUnitEvent, rec.ev, event, unit) end end
+    if kind == "friend" then O.Extra("buffs", ns.plateBuffs.Take, rec) end
     f:Show()
     if O.CastNow(unit) then cast(rec) end
     O.Told(plate, unit)
@@ -896,6 +910,7 @@ function O.Lines()
     out[#out + 1] = string.format("  raid marks: %d, which one hidden %d, left to the game %d; enemies' own buffs put beyond the signs %d%s", st.marks, st.marksHidden, st.marksLeft, st.beside,
         O.stuck and ("; not any more, so the signs stand under the plate: " .. O.stuck) or "")
     for _, l in ipairs(ns.plateMissing.Lines()) do out[#out + 1] = l end
+    for _, l in ipairs(ns.plateBuffs.Lines()) do out[#out + 1] = l end
     for _, l in ipairs(ns.plateApart.Lines()) do out[#out + 1] = l end
     for _, l in ipairs(ns.castLine.Lines()) do out[#out + 1] = l end
     for _, l in ipairs(ns.nameTone.Lines()) do out[#out + 1] = l end

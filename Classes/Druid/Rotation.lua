@@ -366,9 +366,9 @@ end
 -- (26.52.113) From Cat and Bear Form too, by the rule for your own (BuffCycle.lua). A heal on a friend only as yourself.
 local groupBuffs = {
     canHeal = caster,
-    { spell = "Mark of the Wild", aura = { "Mark of the Wild", "Gift of the Wild" }, minutes = 30, rebuff = 60,
+    { spell = "Mark of the Wild", aura = { "Mark of the Wild", "Gift of the Wild" }, minutes = 30,
       who = function() return true end },
-    { spell = "Thorns", minutes = 10, rebuff = 30, who = function() return true end },
+    { spell = "Thorns", minutes = 10, who = function() return true end },
 }
 
 -- Curses and poisons on you or your group (Engine Dispel). Caster form only.

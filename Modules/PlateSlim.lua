@@ -388,7 +388,7 @@ function S.New(parent, up, opts)
     if not opts.power then f.cast.ground = ground; ground:SetColorTexture(1, 1, 1, 1) end     -- (a dark shade of the cast's own colour)
     f.cast:Hide()
     f.has, f.lay, f.wide, f.what = {}, { edge = 0 }, S.WIDTH, ""
-    f.casts, f.extra = false, opts.extra or false
+    f.casts, f.extra, f.beyond, f.gives = false, opts.extra or false, false, false
     f.reach, f.room, f.low, f.framed, f.size, f.sized, f.words, f.all, f.notchAt, f.own = 0, 0, false, false, false, false, false, false, false, false
     f.font, f.worded, f.barred, f.solo = S.FONT, false, false, false
     f.past = 0
@@ -445,6 +445,7 @@ local function placeRight(f)
     local q = f.square
     local signs = not f.low and q.far > 0 and S.PAST + f.lay.edge + q.far or 0
     f.past = math.max(signs, f.shares and not f.words and 3 + S.Column("share") or 0)
+    if f.beyond then f.past = f.beyond(f, f.past) end             -- (a buff of yours that runs out: PlateBuffs.lua)
     if f.far then
         f.far:ClearAllPoints()
         f.far:SetPoint("LEFT", f, "TOPRIGHT", f.past - f.inset, f.has.bare and f.lay.above / 2 or -f.lay.health / 2)
@@ -719,6 +720,8 @@ function S.Edge(f, side)
     if side == "left" then placeLeft(f) else placeRight(f) end
     return e
 end
+-- One thing more at its right, past all the rest: fn(f, past) puts it there -> how far it reaches now. nil: nothing any more.
+function S.Beyond(f, fn) f.beyond = fn or false; placeRight(f) end
 -- In one row under it instead, clear of both sides (the game keeps something there that won't move).
 function S.Low(f, on)
     on = on and true or false

@@ -40,7 +40,7 @@ X.ROWS = {
     { name = "A neutral one", feels = 4, vals = {}, hp = { 1610, 2010 }, by = 4, nth = 1 },
     { who = "foe", name = "Other, flagged", role = "ROGUE", feels = 2, other = true, pvp = true, vals = {}, hp = { 1490, 1900 }, by = 8, nth = 1 },
     { who = "friend", name = "Other, not", role = "MAGE", feels = 2, other = true, vals = {}, hp = { 1500, 1500 }, by = 8, nth = 2 },
-    { who = "friend", name = "Target, your side", role = "DRUID", feels = 5, target = true, unit = "player", level = 42, vals = {}, hp = { 1180, 2010 }, by = 8, nth = 0, down = 1, own = { picture = function() return X.Pictured() end } },
+    { who = "friend", name = "Target, your side", role = "DRUID", feels = 5, target = true, unit = "player", level = 42, vals = {}, hp = { 1180, 2010 }, give = { spell = "Mark of the Wild", icon = "Interface\\Icons\\Spell_Nature_Regeneration", left = 58, lasts = 1800 }, by = 8, nth = 0, down = 1, own = { picture = function() return X.Pictured() end } },
     { who = "foe", name = "Target, other side", role = "WARRIOR", feels = 2, other = true, pvp = true, target = true, unit = "player", level = 41, vals = {}, hp = { 1490, 1900 }, mark = 7, by = 8, nth = 1.35, down = 1,
       own = { picture = function() return X.Pictured() end } },
 }
@@ -54,7 +54,7 @@ end
 X.MINE, X.RANGE = 40, 8
 X.CAST_SECS = 3
 X.FOOT = 56                                 -- from the last line's health bars to the page's foot: the line of words
-X.NOTE = "Gray: the other's threat, the tank's or the closest player's. The coloured line: yours. Where the shorter one catches up, the enemy turns; yellow from 75%, red from 90%. Lighter green: healing on its way."
+X.NOTE = "Gray: the other's threat, the tank's or the closest player's. The coloured line: yours. Where the shorter one catches up, the enemy turns; yellow from 75%, red from 90%. Lighter green: healing on its way. The icon beside a friend: your buff, about to run out."
 
 -------------------------------------------------------------------------------
 -- What you can choose (ns.ui.ChoiceLines' rows)
@@ -114,6 +114,7 @@ function X.Rows(whole)
         { key = "written", label = "Health as", card = "words", ticks = ns.barParts.NumberTicks(S.Written, function(k) S.Choose("written", k) end) },
         slim("picture", "Picture", S.PICTURES, S.PictureKind, nil, "picture"),
         { label = "Signs", ticks = signs, card = "picture" },
+        { key = "buffs", label = ns.plateBuffs.LABEL, options = listed(ns.plateBuffs.CHOICES), get = ns.plateBuffs.Mode, set = ns.plateBuffs.Set, card = "picture" },
         { label = "Threat", ticks = threat, card = "threat", said = true },
         slim("combo", "Combo points", S.LOOKS, S.Look, nil, "threat"),
     }
@@ -192,6 +193,7 @@ function X.Fill()
         if row.who then
             S.Color(p, O.Tone(row.who, ns.style.Colour() == "class" and row.role or nil, row.feels, false))
             X.Square(p, row)
+            ns.plateBuffs.Sample(p, row.give)
         end
     end
     local less = X.Less()

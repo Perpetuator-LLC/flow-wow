@@ -24,6 +24,7 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Your buffs on others, just before they run out** (26.53.283, not checked in game yet): a small icon with the time left at the right of a friend's nameplate, from the moment your Buffs key would cast it again. Or always, so that no icon means they need it, or never: `/flow hud nameplates`, "Your buffs on others"
 - **Threat you can read at a glance** (26.53.276, not checked in game yet): on each enemy's nameplate a gray band is the other player's threat and the thinner line in its middle is yours. Green is fine, yellow is close, red is trouble, and where the shorter one catches up the enemy turns. The same whether you tank or not; `/flow hud nameplates` shows each.
 - **Mark a mob without leaving stealth** (26.53.278, not checked in game yet): hold Ctrl with Flow Look's key and it only targets the mob and marks it, nothing is cast. Flow Top Bar says "(mark only)" while you hold it. And the eye stands beside everyone a step sends you to: a vendor, a trainer, a flight master.
 - **Flow Cast Bar: see when your next press already counts** (26.53.272, not checked in game yet): your casts in place of the game's bar, with a blue end. From its line on the game keeps your next press and casts it as soon as it can, so no time is lost between two spells. `/flow castbar on`

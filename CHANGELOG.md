@@ -1,5 +1,14 @@
 # Changelog
 
+## 26.53.283
+
+Not checked in game yet:
+
+- **Your buffs on other players show on their nameplates only when they're about to run out,** at the right of the bars, one small icon with the time left. Before, every buff of yours stood at the left of everybody around you, all the time.
+- **Your choice:** Flow HUD (`/flow hud nameplates`), "Your buffs on others": **Running out**, **Always** (the game's icons at the right, all the time: no icon means they need it) or **Off**. It's in the nameplates' menu too, and a sample shows it.
+- **The sign and your Buffs key go by the same moment:** a tenth of the buff's time is left, but never less than half a minute nor more than two. Two minutes for Mark of the Wild, Fortitude and Arcane Intellect, one for Thorns, half a minute for a blessing. For your party and raid as before; for anybody else only when you target them. Nothing is cast without your press.
+- In a fight the game may hide somebody's buffs: Flow then goes by what it saw before, or by what you cast on them, and shows nothing where it knows neither.
+
 ## 26.53.282
 
 Not checked in game yet:
