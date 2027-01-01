@@ -1,5 +1,12 @@
 # Changelog
 
+## 26.53.289
+
+Not checked in game yet:
+
+- **The numbers in a unit frame's power bar no longer touch its edges.** They were as large as health's in a much lower bar. Up to "Height" 26 they're a little smaller now, with room over and under; from 32 on as large as health's. The words of a cast the same, up to "Height" 20. Your frame's and your target's still match.
+- Two self-tests failed in the game over a hair's breadth in a frame's height; the frames were right.
+
 ## 26.53.288
 
 - **Why some players of the other side have no nameplate:** the game gives none to a player of the other side who isn't flagged for PvP, and has no setting that would. It isn't Flow or your settings. The tick "Use these nameplates" says so now.

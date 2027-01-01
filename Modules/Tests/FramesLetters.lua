@@ -13,12 +13,28 @@ local function written(fn)
     end) end)
     C.Forget()
 end
--- Every text in its bars that shows.
+-- Every text in its bars that shows, with how large it should be: health's always the same, power's and a cast's by their own bar.
 local function each(p, fn)
-    for _, text in ipairs({ p.nums.health, p.nums.percent, p.pows and p.pows.health, p.pows and p.pows.percent, p.spell, p.right }) do
-        if text and text:IsShown() then fn(text) end
+    local power, cast = FD.Letters(p.lay.powerLeast or 0), FD.Letters(p.lay.cast)
+    for text, size in pairs({ [p.nums.health] = FD.LETTERS, [p.nums.percent] = FD.LETTERS, [p.pows.health] = power, [p.pows.percent] = power, [p.spell] = cast, [p.right] = cast }) do
+        if text:IsShown() then fn(text, size) end
     end
 end
+
+ns:Register("test", "frames letters: power's and a cast's have a pixel over and under, and never shrink in a higher bar (26.53.289)", function(t)
+    local k = 1.8                                 -- (as on the picture it was measured on: 4K, the game's scale at 0.64)
+    for _, h in ipairs(C.Field("high").options) do
+        local L = FD.Lay({ width = 200, high = h[1], picture = "none", words = "above", power = true, powerText = "full", cast = "in" }, k, "clear", nil, 1 / k, { squeeze = 1 })
+        for _, bar in ipairs({ "power", "cast" }) do
+            local size = FD.Letters(L[bar == "power" and "powerLeast" or "cast"])
+            -- (The numbers with their black edge, and how far over the middle they stand.)
+            local high, over = size * 0.74 * k + 2, size * 0.06 * k
+            t:ok((L[bar] * k - high) / 2 - over >= 1, h[1] .. " high: " .. bar .. ", letters " .. size .. " in " .. L[bar] * k .. " pixels")
+        end
+    end
+    local last = 0
+    for bar = 8, 30, 0.5 do t:ok(FD.Letters(bar) >= last and FD.Letters(bar) <= FD.LETTERS, "a bar " .. bar .. " high"); last = FD.Letters(bar) end
+end)
 
 ns:Register("test", "frames letters: one size at any height, with power or without, whatever line comes or goes (26.53.285)", function(t)
     written(function(w, size)
@@ -34,7 +50,7 @@ ns:Register("test", "frames letters: one size at any height, with power or witho
                 local p, said = f.draw, h[1] .. " high, "
                 local function look(how)
                     local n = 0
-                    each(p, function(text) n = n + 1; t:eq(size[text], FD.LETTERS, said .. how) end)
+                    each(p, function(text, want) n = n + 1; t:eq(size[text], want, said .. how) end)
                     t:ok(n >= 2, said .. how .. ": there are words")
                 end
                 look("with power")
@@ -82,13 +98,13 @@ end)
 
 ns:Register("test", "frames letters: a narrow bar has fewer numbers, not smaller ones, and a low power bar none of health's (26.53.285)", function(t)
     written(function(w, size)
-        C.Set("player", "numbers", "full"); C.Set("player", "picture", "none")
+        C.Set("player", "numbers", "full"); C.Set("player", "powerText", "full"); C.Set("player", "picture", "none")
         local had
         for _, wide in ipairs({ 240, 120, 70 }) do
             C.Set("player", "width", wide)
             UF.Apply()
             local p = w.frames.player.draw
-            each(p, function(text) t:eq(size[text], FD.LETTERS, wide .. " wide") end)
+            each(p, function(text, want) t:eq(size[text], want, wide .. " wide") end)
             t:ok(p.what ~= "", wide .. " wide: a number")
             had = had or p.what
             if wide == 70 then t:ok(p.what ~= had and p.less ~= nil, "the narrowest: some left out, and the page says which") end
@@ -115,7 +131,7 @@ ns:Register("test", "frames letters: a sample says what the real frame says, as 
                 local s = SM.New(UIParent, "player", 1)
                 SM.Put(s, scale, false)
                 t:ok(s.draw.what == p.what and s.draw.powered == p.powered, h .. " high: the same numbers, at " .. scale)
-                t:eq(size[s.draw.nums.health], size[p.nums.health], h .. " high: as large")
+                t:ok(size[s.draw.nums.health] == size[p.nums.health] and size[s.draw.pows.health] == size[p.pows.health], h .. " high: as large")
                 t:near(s.draw.lay.side, s.draw.lay.high, 1, h .. " high: its picture as high as all of it")
                 SM.Drop(s)
             end

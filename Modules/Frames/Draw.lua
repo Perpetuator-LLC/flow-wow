@@ -34,6 +34,10 @@ FD.SPEC = { look = "full", width = 180, high = 20, picture = "none", side = "lef
 -- height has the same letters whoever is in it, and a higher bar never smaller ones. Its digits fit the lowest bar there is; where a bar is too short
 -- for all of the numbers, fewer of them (FD.Fitting). Bigger all in all: the frame's "Size".
 FD.LETTERS = 12
+-- (26.53.289) Its power and its cast stand in lower bars, and 12 touched their edges: on a picture of the game at 1.8 pixels a unit the numbers are
+-- 18 pixels high, a little over the middle, in a bar of 20. So they go by that bar, which goes by "Height" alone: still the same whoever is in it.
+FD.SMALL, FD.TALL = 10, 12.5
+function FD.Letters(bar) return bar >= FD.TALL and FD.LETTERS or FD.SMALL end
 FD.LOW = 10              -- a power bar lower than this has no words in it
 
 local NOTHING = {}
@@ -112,12 +116,12 @@ function FD.Says(numbers, state, above, power)
     return what, "right"
 end
 FD.NUMBERS = 0.62                                -- of a bar with the name in it too, as much as this for its numbers
--- Pure but for the letters: what there's room for. half: the bar's, for words; size: the letters'.
-function FD.Fitting(what, at, half, size)
+-- Pure but for the letters: what there's room for. half: the bar's, for words; size, low: the letters' in health and in power.
+function FD.Fitting(what, at, half, size, low)
     local BP = ns.barParts
     if at == "power" then
         -- (Two bars: the amount has one to itself, the percent stands in the other with the name.)
-        if S.Column(S.ENDS[what] or what, size) <= half then return what end
+        if S.Column(S.ENDS[what] or what, low) <= half then return what end
         return BP.LESS[what] or what
     end
     return BP.Shorter(what, at == "right" and half * FD.NUMBERS or half, function(w) return S.Needs(w, size) end)
@@ -235,7 +239,7 @@ function OWN.Power(f)
         for _, t in pairs(f.pows) do t:SetWordWrap(false) end
     end
     local half = L.w - 2 * FD.INSET
-    local size = FD.LETTERS
+    local size = FD.Letters(L.powerLeast or 0)
     local asked = FD.TWO[what] or what
     what = ns.barParts.Shorter(asked, half, function(w) return S.Needs(w, size) end)
     f.powered, f.lacks = what, ns.barParts.Without(asked, what)
@@ -250,7 +254,7 @@ function OWN.Power(f)
 end
 
 local function castWords(f, L, half)
-    local letters = FD.LETTERS
+    local letters = FD.Letters(L.cast)
     local secs = S.Column("secsIn", letters)
     word(f.spell, letters, "LEFT", L.cast)
     f.spell:SetPoint("LEFT", f.cast, "LEFT", FD.INSET, 0)
@@ -278,8 +282,9 @@ function OWN.Words(f)
     local what, at = FD.Says(f.numbers and f.numbers(f) or spec.numbers, f.state, above, L.power and f.powered == "" and L.powerLeast >= FD.LOW - 0.5)
     local half = L.w - 2 * FD.INSET
     local low = at == "power" and L.power
+    local small = low and FD.Letters(L.powerLeast)
     local asked = what
-    if not f.state then what = FD.Fitting(what, at, half, size) end
+    if not f.state then what = FD.Fitting(what, at, half, size, small) end
     f.what, f.told, f.less = what, nil, ns.barParts.Without(asked, what)
     local amount, percent = f.nums.health, f.nums.percent
     amount:SetShown(what ~= "" and what ~= "percent")
@@ -289,7 +294,7 @@ function OWN.Words(f)
     f.spell:SetShown(casting); f.right:SetShown(casting)
     percent:SetTextColor(1, 1, 1)
     -- The health's numbers.
-    word(amount, size, at == "left" and "LEFT" or "RIGHT", low or L.health)
+    word(amount, small or size, at == "left" and "LEFT" or "RIGHT", low or L.health)
     if at == "left" then amount:SetPoint("LEFT", f.health, "LEFT", FD.INSET, up) else amount:SetPoint("RIGHT", low and f.power or f.health, "RIGHT", -FD.INSET, low and 0 or up) end
     amount:SetWidth(half)
     word(percent, size, "RIGHT", L.health)

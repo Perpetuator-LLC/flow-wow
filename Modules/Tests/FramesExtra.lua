@@ -331,7 +331,10 @@ ns:Register("test", "frames cast: it glides there, waits after the end, and shor
         t:near(p.lay.health, tall, 0.001, "all of it")
         for m in pairs(real) do f[m] = nil end
         t:eq(calls, 0, "the secure button was never touched")
-        t:ok(f:GetHeight() == high and f:GetWidth() == wide and f.areas[1].plan.y == areas, "and nothing round it moved")
+        -- (Near, never ==: the game gives a size back a hair off.)
+        t:near(f:GetHeight(), high, 0.01, "and nothing round it moved: its height")
+        t:near(f:GetWidth(), wide, 0.01, "its width")
+        t:near(f.areas[1].plan.y, areas, 0.01, "its buffs and debuffs")
         cast()
         SQ.Settle(p)
         t:eq(p.has.squeeze, 1, "another target that casts: as it is, at once")
@@ -640,7 +643,9 @@ ns:Register("test", "frames power: who has no power at all has no bar for it, an
             L = p.lay
             t:ok(not p.power:IsShown() and not p.pows.health:IsShown() and not p.pows.percent:IsShown(), "without: no bar, no numbers")
             t:near(L.health, health + L.gap + power, 0.01, "health has its room")
-            t:ok(L.high == high and L.width == width and f:GetHeight() == fh, "the frame is as large as ever")
+            t:near(L.high, high, 0.01, "the frame is as high as ever")
+            t:near(L.width, width, 0.01, "and as wide")
+            t:near(f:GetHeight(), fh, 0.01, "its button too")
             -- Casting, and combo points, without it.
             p.has.combo = true
             S.Place(p)
@@ -699,7 +704,7 @@ ns:Register("test", "frames power: a creature with rage has no bar, and the word
                     cur, max, kind, creature, share = HID, HIDMAX, 1, true, 0
                     heard()
                     t:ok(not p.power:IsShown() and not p.pows.health:IsShown() and not p.pows.percent:IsShown(), "a creature with rage: no bar, no words")
-                    t:eq(p.lay.high, high, "the frame is as high")
+                    t:near(p.lay.high, high, 0.01, "the frame is as high")
                     kind = 0
                     heard()
                     t:ok(p.power:IsShown(), "with mana: its bar")
