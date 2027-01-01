@@ -67,9 +67,14 @@ Each is a version of its own.
 - `Modules/Frames/Acts.lua` (`ns.frameActs`): what you can do for somebody, from the class's own `groupBuffs` and `dispels`.
 - `Modules/Frames/Signs.lua` (`ns.groupSigns`): the buffs you give, there, missing or not known. Flow's red sign lies under, and the game's own icon covers it while the buff is there.
 - `Modules/Frames/Raid.lua` (`ns.raidFrames`): the groups of five, in the game's own secure group headers, made a group a turn.
+- `Modules/Frames/Back.lua` (`ns.frameBack`): an error in one of them brings the game's own back (below), with the add-on's shared way for it (`Modules/FallBack.lua`, `ns.fade.Give`).
 - `Modules/Frames/Sample.lua` (`ns.frameSample`): made-up people, for the page and Flow Edit Mode.
 - `Modules/Frames/Page.lua`: the page with the samples and the choices.
 - `Modules/UnitFrames.lua` stays the one that makes the buttons, listens and hides the game's own.
+
+**When one breaks** (26.53.177). One kind of frame goes back to the game, the rest stay: first the game's own, then Flow's away, then it's told, each step by itself. In a
+fight both are there: the game's in sight at once (Flow only ever changed its alpha, and the game's own list of functions doesn't have `SetAlpha` and
+`SetIgnoreParentAlpha` among the protected ones), its mouse after the fight; Flow's button, which nobody may hide then, with a plain bar on it that can be clicked.
 
 **Cost.** A frame listens only to its own unit and only while it's shown. Flow does nothing for auras: the game fills the
 containers. "--- unit frames" has the time all frames took.

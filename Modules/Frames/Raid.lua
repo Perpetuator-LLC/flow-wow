@@ -13,7 +13,7 @@
 -------------------------------------------------------------------------------
 
 local _, ns = ...
-local C, AR, SM = ns.frameChoices, ns.auraArea, ns.frameSample
+local C, AR, SM, FB = ns.frameChoices, ns.auraArea, ns.frameSample, ns.frameBack
 local RF = {}
 ns.raidFrames = RF
 
@@ -52,14 +52,16 @@ function RF.Base()
     end
     return RF.base
 end
--- The game has given a button somebody (or nobody). In a fight too.
+-- The game has given a button somebody (or nobody). In a fight too. (An error here would be one in the game's own header.)
 function RF.Given(f, name, unit)
     if name ~= "unit" then return end
-    ns.unitFrames.Take(f, type(unit) == "string" and unit or false)
+    local ok, err = pcall(ns.unitFrames.Take, f, type(unit) == "string" and unit or false)
+    if not ok then FB.Broke("raid", err, f) end
 end
 function RF.NewHeader(i) return CreateFrame("Frame", RF.NAME .. i, RF.Base(), "SecureGroupHeaderTemplate") end
 function RF.Make(i)
     local g = RF.NewHeader(i)
+    RF.making = g
     g:SetAttribute("template", "SecureUnitButtonTemplate")
     g:SetAttribute("templateType", "Button")
     g:SetAttribute("groupFilter", tostring(i))
@@ -79,24 +81,33 @@ function RF.Make(i)
         f.group, f.place = i, n
         RF.buttons[#RF.buttons + 1] = f
     end
-    RF.groups[i] = g
+    RF.groups[i], RF.making = g, nil
+end
+-- All of it out of sight, each by itself (out of a fight): something in it broke, and the game's raid frames are back.
+function RF.Away()
+    RF.on = false
+    local all = { RF.base }
+    all[#all + 1] = RF.making                   -- (half made)
+    for _, g in pairs(RF.groups) do all[#all + 1] = g end
+    for _, h in ipairs(RF.samples) do all[#all + 1] = h end
+    for _, f in pairs(all) do pcall(f.Hide, f) end
 end
 
 -- All eight, one group a turn (a turn of Flow's own work in a frame, Modules/Turns.lua): forty frames at once would be felt. A fight stops
 -- it, and its end goes on with it. When they're all there, UF.Apply shows them. One the game refuses: no more tries till the next /reload.
-local function wanted() return not RF.Built() and not RF.failed and RF.InRaid() and ns.unitFrames.Enabled() and ns.unitFrames.Shows("raid") end
+local function wanted() return not RF.Built() and not RF.failed and FB.off.raid == nil and RF.InRaid() and ns.unitFrames.Enabled() and ns.unitFrames.Shows("raid") end
 function RF.Build()
     if not wanted() or InCombatLockdown() then return end
     local ok, err = pcall(RF.Make, #RF.groups + 1)
     if not ok then
         RF.failed = tostring(err)
-        ns.problems.Caught(err)
+        FB.Broke("raid", err)
     elseif RF.Built() then ns.unitFrames.Apply()
     else RF.Later() end
 end
 function RF.Later() ns.perf.Soon("raid frames", RF.Build) end
 function RF.Say()
-    if RF.failed then return "the game refused one: " .. RF.failed end
+    if RF.failed then return "one couldn't be made: " .. RF.failed end
     return string.format("%d groups made, %d frames, showing %s", #RF.groups, #RF.buttons, tostring(RF.on or false))
 end
 

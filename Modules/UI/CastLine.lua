@@ -136,6 +136,27 @@ function C.Unfollow(bar)
     if C.following[bar] then C.following[bar] = nil; C.Wake() end
 end
 
+-- One step of one cast. An error in it ends that one, and the others run on; c.slip(err) is whose it is (nil: an error as any other).
+local function one(bar, c, fn, now)
+    local ok, res = pcall(fn, bar, c, now)
+    if ok then return res end
+    C.running[bar] = nil
+    if not c.slip then error(res, 0) end
+    c.slip(res)
+    return true
+end
+local function grow(bar, c, now)
+    if c.way == "own" then bar:SetValue(C.At(c, now)) else C.Eased(bar, now * 1000) end
+end
+-- -> was it the end of it?
+local function look1(bar, c, now)
+    if (c.over and c.over()) or (c.way == "own" and now >= c.finish / 1000 + 0.3) then
+        C.Stop(bar)
+        if c.after then c.after(bar) end
+        return true
+    end
+    seconds(c, now)
+end
 -- Every frame: only the bars that are seen.
 function C.Move(now)
     for bar, at in pairs(C.following) do
@@ -146,19 +167,12 @@ function C.Move(now)
         end
     end
     for bar, c in pairs(C.running) do
-        if c.way ~= "game" and bar:IsVisible() then
-            if c.way == "own" then bar:SetValue(C.At(c, now)) else C.Eased(bar, now * 1000) end
-        end
+        if c.way ~= "game" and bar:IsVisible() then one(bar, c, grow, now) end
     end
 end
 function C.Look(now)
     for bar, c in pairs(C.running) do
-        if (c.over and c.over()) or (c.way == "own" and now >= c.finish / 1000 + 0.3) then
-            C.Stop(bar)
-            if c.after then c.after(bar) end
-            break                                  -- (one a look: the list changed)
-        end
-        seconds(c, now)
+        if one(bar, c, look1, now) then break end              -- (one a look: the list changed)
     end
 end
 ns.perf.SetOnUpdate(every, function() C.Move(GetTime()) end)

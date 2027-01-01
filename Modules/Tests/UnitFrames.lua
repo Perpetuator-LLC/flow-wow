@@ -436,6 +436,84 @@ ns:Register("test", "fade: a frame that keeps showing is a problem once, and a r
     t:eq(K.Say("Nobody"), "Nobody: not on this client", "one the client lacks says so")
 end)
 
+-- 26.53.177: what stands in for one of the game's frames breaks, and the game's comes back, in a fight too.
+ns:Register("test", "fade: given back in a fight: in sight at once and left so, its clicks when the fight is over", function(t)
+    local you, target = fake(nil, { alpha = 0.8, click = true, motion = true }), fake(nil, { click = true, motion = true })
+    local pet, loose = fake(you, { click = true }), fake(you, { ignore = true })
+    local K, w = keeper({ PlayerFrame = you, TargetFrame = target, PetFrame = pet })
+    K.Set("unit", { "PlayerFrame", "TargetFrame", "PetFrame" }, true, { deep = true })
+    t:ok(you.alpha == 0 and pet.alpha == 0 and target.alpha == 0 and not loose.ignore, "all away")
+    w.inFight = true
+    for _, f in ipairs({ you, target, pet }) do
+        for _, m in ipairs({ "EnableMouse", "SetMouseClickEnabled", "SetMouseMotionEnabled" }) do
+            local real = f[m]
+            f[m] = function(...) if w.inFight then error("blocked in a fight") end return real(...) end
+        end
+    end
+    K.Give("unit", { "PlayerFrame" })
+    t:eq(you.alpha, 0.8, "yours is in sight, as it was")
+    t:ok(loose.ignore, "its loose part with it")
+    t:ok(target.alpha == 0 and pet.alpha == 0, "the others stay away")
+    t:ok(not you.click, "its clicks can't come yet")
+    for _ = 1, 10 do K.Look() end
+    you:SetAlpha(1)
+    t:eq(you.alpha, 1, "nobody puts it away again, and the game may change it")
+    t:eq(#w.notes, 0, "which is no problem")
+    t:ok(K.Say("PlayerFrame"):find("given back", 1, true) ~= nil and not K.Say("PlayerFrame"):find("failed", 1, true), K.Say("PlayerFrame"))
+    w.inFight = false
+    K.Apply(true)
+    t:ok(you.click and you.motion and you.alpha == 1, "over: clicks too")
+    t:ok(target.alpha == 0 and not target.click, "the other is still away")
+    K.Set("unit", { "PlayerFrame", "TargetFrame" }, true, { deep = true })
+    t:ok(you.alpha == 0 and not you.click, "asked away again: away")
+end)
+
+ns:Register("test", "fade: a part given back in a fight is in sight though the frame it sits in stays away", function(t)
+    local you = fake(nil, { click = true })
+    local pet = fake(you, { click = true })
+    local K, w = keeper({ PlayerFrame = you, PetFrame = pet })
+    K.Set("unit", { "PlayerFrame", "PetFrame" }, true, { deep = true })
+    w.inFight = true
+    K.Give("unit", { "PetFrame" })
+    t:ok(pet.alpha == 1 and pet.ignore and you.alpha == 0, "your pet's shows, yours doesn't")
+    w.inFight = false
+    K.Apply(true)
+    t:ok(pet.alpha == 1 and pet.ignore and pet.click and not you.click, "after it as well, with its clicks")
+    K.Set("unit", {}, false)
+    t:ok(you.alpha == 1 and you.click and not pet.ignore, "all back: as they were")
+    t:runs("one nobody had asked for", K.Give, "nobody", { "PlayerFrame" })
+end)
+
+ns:Register("test", "fade: asked away again in the same fight, it goes when the fight is over", function(t)
+    local you = fake(nil, { click = true })
+    local K, w = keeper({ PlayerFrame = you })
+    K.Set("unit", { "PlayerFrame" }, true)
+    w.inFight = true
+    K.Give("unit", { "PlayerFrame" })
+    K.Set("unit", { "PlayerFrame" }, true)
+    t:eq(you.alpha, 1, "still in sight")
+    w.inFight = false
+    K.Apply(true)
+    t:ok(you.alpha == 0 and not you.click, "over: away")
+end)
+
+ns:Register("test", "fade: one frame that can't be put back, or is gone, keeps none of the others", function(t)
+    local a, b, c = fake(nil, { click = true }), fake(nil, { click = true }), fake(nil, { click = true })
+    local K, w = keeper({ A = a, B = b, C = c })
+    local slips = 0
+    w.slip = function() slips = slips + 1 end
+    K.Set("unit", { "A", "B", "C" }, true)
+    -- B errors at every call and isn't there by name any more; a look at the help tips errors too.
+    for k in pairs(b) do if type(b[k]) == "function" then b[k] = function() error("gone") end end end
+    setmetatable(b, { __index = function() error("gone") end })
+    w.frames.B = nil
+    w.held = function() error("no tips") end
+    t:runs("all asked back", K.Set, "unit", {}, false)
+    t:ok(a.alpha == 1 and a.click and c.alpha == 1 and c.click, "the other two are back whole")
+    t:ok(slips > 0 or K.Say("B") ~= nil, "and it's told")
+    t:eq(#K.Changed(), 0, "none is left behind")
+end)
+
 -- 26.52.24: the seven bag buttons on Flow Problems at every load.
 ns:Register("test", "fade: a frame with a SetAlpha of its own fades whole, and comes back as it was", function(t)
     -- As the game's item buttons: SetAlpha on the button dims its picture, the widget's own is under it.

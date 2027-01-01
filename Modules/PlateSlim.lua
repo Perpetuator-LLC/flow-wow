@@ -724,17 +724,26 @@ function S.CastNow(f, c, unit)
     return new
 end
 
--- Every plate drawn so far, again: after a choice.
+local function again(f)
+    local points, max, ready = f.points, f.max, f.ready
+    S.Combo(f, nil)
+    S.Place(f)
+    if points then S.Combo(f, points, max, ready) end
+    if S.Numbers() == "none" then S.Write(f, nil) end
+    if f.picture or S.PictureOf(f) ~= "none" then S.Picture(f) end
+    if f.tell then f.tell(f) end
+end
+-- Every plate drawn so far, again: after a choice. An error in one keeps none of the others from it; f.slip(err) is whose it is (nil: told
+-- as any other, when all are done).
 function S.Again()
+    local first
     for f in pairs(S.all) do
-        local points, max, ready = f.points, f.max, f.ready
-        S.Combo(f, nil)
-        S.Place(f)
-        if points then S.Combo(f, points, max, ready) end
-        if S.Numbers() == "none" then S.Write(f, nil) end
-        if f.picture or S.PictureOf(f) ~= "none" then S.Picture(f) end
-        if f.tell then f.tell(f) end
+        local ok, err = pcall(again, f)
+        if not ok then
+            if f.slip then f.slip(err) else first = first or err end
+        end
     end
+    if first then error(first, 0) end
 end
 S.heard = {}
 function S.OnChange(fn) S.heard[#S.heard + 1] = fn end

@@ -1,5 +1,13 @@
 # Changelog
 
+## 26.53.177
+
+Not checked in game yet:
+
+- **If one of Flow's unit frames has an error, WoW's own comes back,** so you can play on. Only the one that broke goes (your target's, say, or the party's); the rest stay. Flow says so once in chat and notes it for the report. Your next `/reload` tries Flow's again, and so does ticking it again.
+- **In a fight too.** WoW's own is in sight at once. Add-ons may not make it clickable before the fight ends, so until then Flow's button stays where it was, as a plain bar with the name and health, and a click on it still targets.
+- **For reports:** "unit frames" in the diagnostics says which were given back to the game, and why.
+
 ## 26.53.176
 
 Not checked in game yet:

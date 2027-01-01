@@ -159,8 +159,8 @@ local function parts(b)
     b.count:SetPoint("BOTTOMRIGHT", 0, 1)
 end
 AR.Parts = parts
-local function gameIcon(harm)
-    return function(b)
+local function gameIcon(harm, f)
+    local function make(b)
         parts(b)
         -- (Clicks go through it to the frame, which one may stand on; its tooltip stays.)
         try("SetMouseClickEnabled", b.SetMouseClickEnabled, b, false)
@@ -171,6 +171,11 @@ local function gameIcon(harm)
         if harm and styles then
             try("AddDispelTypeTexture", b.AddDispelTypeTexture, b, b.edge, { style = styles.PreserveAsset, showWhenHarmful = true, showWithoutDispelType = true })
         end
+    end
+    -- (The game calls this, in a fight too: an error is f's, the frame it stands on.)
+    return function(b)
+        local ok, err = pcall(make, b)
+        if not ok then ns.unitFrames.Slip(f, err) end
     end
 end
 AR.GameIcon = gameIcon
@@ -289,7 +294,7 @@ local function fill(a, filter, others)
         a.box = box
         AR.stats.made = AR.stats.made + 1
         local sort = type(AuraContainerSortMethod) == "table" and AuraContainerSortMethod.Default or nil
-        ok = ask(a, "AddAuraGroup", "all", filter, { initializeFrame = gameIcon(a.harm), maxFrameCount = spec.count, candidateFilters = others, sortMethod = sort,
+        ok = ask(a, "AddAuraGroup", "all", filter, { initializeFrame = gameIcon(a.harm, a.f), maxFrameCount = spec.count, candidateFilters = others, sortMethod = sort,
             layout = { elementSpacing = AR.GAP / k, lineSpacing = AR.GAP / k, elementWidth = AR.BASE, elementHeight = AR.BASE } })
         if not ok then
             AR.can = false

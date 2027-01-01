@@ -188,7 +188,7 @@ ns:Register("test", "frames: a raid's frames are made a group a turn, and one th
     if InCombatLockdown() then return end
     local groups, buttons, failed = RF.groups, RF.buttons, RF.failed
     RF.groups, RF.buttons, RF.failed = {}, {}, nil
-    local later, applied, made = 0, 0, {}
+    local later, applied, broke, made = 0, 0, 0, {}
     local ok, err = pcall(with, RF, "InRaid", function() return true end, function()
         with(UF, "Enabled", function() return true end, function()
             with(UF, "Shows", function() return true end, function()
@@ -202,8 +202,8 @@ ns:Register("test", "frames: a raid's frames are made a group a turn, and one th
                         end)
                         RF.groups, later, applied = {}, 0, 0
                         with(RF, "Make", function() error("no") end, function()
-                            with(ns.problems, "Caught", function() end, function() RF.Build(); RF.Build() end)
-                            t:ok(RF.failed and later == 0 and applied == 0, "refused: no more tries")
+                            with(ns.frameBack, "Broke", function() broke = broke + 1 end, function() RF.Build(); RF.Build() end)
+                            t:ok(RF.failed and later == 0 and applied == 0 and broke == 1, "refused: no more tries, and the game's are back")
                         end)
                     end)
                 end)
