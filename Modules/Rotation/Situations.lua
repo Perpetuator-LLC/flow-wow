@@ -116,6 +116,12 @@ function S.SetMine(key, on)
     d.off[key] = (not on) and true or nil
     return true
 end
+-- (26.53.218) Your choices for the presses, and where you said "Use Flow's choices", are put aside for each self-test and back after
+-- it: a druid had that on for Cat Form in a fight, the very situation four tests give their own choices for, and all four failed.
+-- The plan made with one isn't the other's.
+ns:Register("testAside", "your choices for the buttons", { of = function() return ns.db end, empty = { "buttonPins", "buttonSit" } })
+local function planAgain() ns.buttonPlan.Invalidate() end
+ns:Register("testAside", "the buttons as planned", { take = planAgain, back = planAgain })
 -- Your choice for a press in a situation. conds: the press's { [key] = pin }. -> pin or nil
 function S.Choice(conds, key)
     local p = type(conds) == "table" and conds[key] or nil

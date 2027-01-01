@@ -27,7 +27,8 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.217; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.218; unchecked)
+- [ ] (26.53.218) In Flow Buttons set Cat Form, in a fight, to "Use Flow's choices", then `/flow test situations` and `/flow test a press's spell`. **See:** 0 failed, and the setting and your spells on every press are as they were. **(unchecked)**
 - [ ] (26.53.217) With a quest whose item is in your bank (A Quick Grocery Run), stand in the zone where it's handed in, no bank near, Focus on. **See:** the hand-in isn't the first step; Flow Quest Log says "its item is in your bank: <town> is the nearest", once. Go to a town with a bank. **See:** a step to take it out, then the hand-in after it. The same with Focus off. **(unchecked)**
 - [ ] (26.53.217) The same quest: right-click it, "Do this first". **See:** the route goes to a bank first, then to the hand-in, and doesn't turn round on the way. Undo it halfway. **See:** it still goes to the bank. **(unchecked)**
 - [ ] (26.53.217) With a finished quest handed in across the sea, let Flow Banker put its item in the bank. **See:** no step asks for it back on this side, the crossing stays on the route, and over there a bank comes before the hand-in. **(unchecked)**

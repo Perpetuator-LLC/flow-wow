@@ -1,5 +1,11 @@
 # Changelog
 
+## 26.53.218
+
+Not checked in game yet:
+
+- **Four of Flow's self-tests about the buttons no longer fail because of your own setting.** With "Use Flow's choices" on for Cat Form in a fight, the tests that put a spell on a press there read that setting instead of their own. Your choices for the buttons are now put aside for each self-test and are back right after. The buttons themselves were never wrong, and nothing about them changes.
+
 ## 26.53.217
 
 Not checked in game yet:

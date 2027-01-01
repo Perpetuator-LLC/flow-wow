@@ -19,6 +19,26 @@ ns:Register("test", "tests: each starts standing still in no form, however you a
     t:ok(BC.stand == mine and BC.back == way, "after it: as it was")
 end)
 
+ns:Register("test", "tests: each starts with no choices of yours for the buttons, and every situation using them", function(t)
+    local S, P, BP = ns.situations, ns.buttonPins, ns.buttonPlan
+    local CAT = "Cat Form|fight"
+    local pins, sit = { [1] = { alt = { [CAT] = { spell = "Dash" } } } }, { off = { [CAT] = true } }
+    local conds = { [CAT] = { spell = "Rip" } }
+    local planned = 0
+    with(ns.db, "buttonPins", pins, function() with(ns.db, "buttonSit", sit, function() with(BP, "Invalidate", function() planned = planned + 1 end, function()
+        t:ok(not S.MineOn(CAT) and P.Resolve(conds, "Cat Form", "fight") == nil, "yours: Flow's choices for Cat Form in a fight")
+        A.Take()
+        local on, got, left = S.MineOn(CAT), P.Resolve(conds, "Cat Form", "fight"), next(ns.db.buttonPins)
+        ns.db.buttonPins[2] = { key = { [CAT] = { spell = "Wrath" } } }   -- (what a test leaves)
+        S.SetMine("Bear Form|fight", false)
+        A.Back()
+        t:ok(on and got and got.spell == "Rip", "during a test: a test's own choice holds there")
+        t:eq(left, nil, "and none of yours is on a press")
+        t:ok(ns.db.buttonPins == pins and ns.db.buttonSit == sit and pins[2] == nil and not sit.off["Bear Form|fight"], "after it: yours, untouched")
+        t:eq(planned, 2, "the buttons are planned again for each")
+    end) end) end)
+end)
+
 -- only: it's "only this quest", with a custom route of your own waiting behind it (OnlyQuest.lua). Focus is on behind it, with
 -- a zone of yours (1 January: "the same custom route" failed with it on, and only then).
 local function yoursBack(t, only)
