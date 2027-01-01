@@ -46,6 +46,8 @@ end
 local function runOne(name, fn, acc)
     local t = setmetatable({ n = 0, fails = {} }, T)
     -- (0.35.825) While a test runs, what it sets off isn't the player's (RouteWatch.lua RW.Mine).
+    -- (26.53.215) One that runs another is still a test after it: until then the rest of it ran with your own Focus leading.
+    local outer = ns.tests and ns.tests.running or nil
     if ns.tests then ns.tests.running = true end
     -- (0.35.947) The verdicts on your bags as they stood, put back when the test forgot them (D.TestKeep).
     local D = ns.disposition
@@ -69,7 +71,7 @@ local function runOne(name, fn, acc)
     end
     -- (26.52.8) What it logged comes out of your log, into the tests' own (Diag.lua D.TestLogBack).
     if ns.diag and ns.diag.TestLogBack then pcall(ns.diag.TestLogBack) end
-    if ns.tests then ns.tests.running = nil end
+    if ns.tests then ns.tests.running = outer end
     -- (0.35.803) When the tests last ran: a route change right after them may be theirs (RouteWatch.lua).
     if ns.tests then ns.tests.lastAt = time() end
     if not ok then t.fails[#t.fails + 1] = "error: " .. tostring(err) end

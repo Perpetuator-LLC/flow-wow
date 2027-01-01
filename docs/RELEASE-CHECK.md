@@ -27,7 +27,8 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.214; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.215; unchecked)
+- [ ] (26.53.215) With Focus on and a zone pinned in it, `/flow test a custom route`, then `/flow test that runs another`. **See:** 0 failed, and Focus is as it was, pinned zone too; what you had put first is still first. The same with "Only this quest" on. **(unchecked)**
 - [ ] (26.53.214) On Most XP, right-click a quest's step in the Flow Router, "Only this quest". **See:** at once all orange: the Flow Tracker's title and bar ("Custom route: only ...   x back"), the arrow and its line, the map's path; "Custom route" is the order lit in the Flow Router and ticked in the Flow menu and Flow Plan; only that quest's steps. Press x back. **See:** Most XP, purple, the same step first as before. **(unchecked)**
 - [ ] (26.53.214) Right-click the same quest in the Flow Router, the Flow Tracker, on the map, on the arrow, in Flow Quest Log, Flow Quest Line and Flow Plan's search. **See:** the same entries in the same order: Open it, Only this quest, Do this first, Do its quest line first (if it has one), Show on the map, ... With a custom route on, the two in the middle read "Add ... to my custom route". A trainer's or a vendor's step: "Only go here". **(unchecked)**
 - [ ] (26.53.214) In that menu rest on Open it, then press and let go of Ctrl, then hold it and click. **See:** "Open in WoW's quest log" while it's held, the row lit and its tooltip right; the click opens the game's own quest log on that quest and closes the menu. "Show on the map" opens the map on the spot. In a fight each names your key instead. After a `/reload`, "Blocked actions" is empty. **(unchecked)**

@@ -1,5 +1,9 @@
 # Changelog
 
+## 26.53.215
+
+- Flow's self-tests no longer touch Focus: your zones, your pinned one and what you had put first are put aside while they run, and back after. One of them failed only when Focus was on ("the same custom route"): your custom route was never lost, and the check covers "Only this quest" too now.
+
 ## 26.53.214
 
 Not checked in game yet:

@@ -587,7 +587,7 @@ function R.Typed(filter)
             st.i > 0 and " more, the rest of this version's (/flow test all: every one again)" or "", math.max(1, R.LeftMs(list, st, slow) / 1000)))
     end
     window("Begin", st, { kept = kept, version = ns.tests.Version(), filter = filter, left = function() return R.LeftMs(list, st, slow) end })
-    if kept and st.failed > 0 then pcall(R.Again, st, list, { clock = clockNow, one = ns.tests.RunOne, most = R.FRAME, note = note }) end
+    if kept and st.failed > 0 and not pcall(R.Again, st, list, { clock = clockNow, one = ns.tests.RunOne, most = R.FRAME, note = note }) then R.MendLight() end
     local queue = R.Queue(list, st, slow, failing)
     local turn = {}   -- (stopped and gone on with before the last step came round: that one doesn't run beside the new one)
     R.turn = turn

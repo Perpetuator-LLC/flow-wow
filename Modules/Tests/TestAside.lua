@@ -19,21 +19,32 @@ ns:Register("test", "tests: each starts standing still in no form, however you a
     t:ok(BC.stand == mine and BC.back == way, "after it: as it was")
 end)
 
-ns:Register("test", "tests: a trip, picks and a custom route of yours are put aside for each test, and back exactly", function(t)
-    local N, C, RT, PK, F = ns.nav, ns.crossings, ns.roundTrip, ns.picks, ns.focus
+-- only: it's "only this quest", with a custom route of your own waiting behind it (OnlyQuest.lua). Focus is on behind it, with
+-- a zone of yours (1 January: "the same custom route" failed with it on, and only then).
+local function yoursBack(t, only)
+    local N, C, RT, PK, F, OQ, FM = ns.nav, ns.crossings, ns.roundTrip, ns.picks, ns.focus, ns.onlyQuest, ns.focusMode
     -- Yours: over there on a trip, a custom route of a line, a step put first, a crossing on the route.
     local trip = { key = "train:class", name = "Loganaar", home = 0, to = 1, out = time(), till = time() + 600 }
     local line, on, pick = { key = "test:mine", title = "Mine" }, { key = "train:class", out = true }, { first = "test:mine", queue = { { key = "test:mine" } } }
     local nav = { roundTrip = trip, focus = { line }, sorter = "custom", baseSorter = "distance", hidden = { ["test:hid"] = true }, selectedKey = "test:mine" }
+    local mode = { on = true, custom = only, n = 1, zones = { { zone = 1417, name = "Arathi Highlands", why = "made up" } }, pin = 1417 }
+    local waits = { { key = "test:before", title = "Before" } }
+    if only then
+        line.key, line.quest, line.alone = nil, 900001, true
+        nav.only = { at = 0, lines = waits, sorter = "custom", hidden = {} }
+    end
+    local behind = nav.only
     local focus, hidden, last, goals, plan = nav.focus, nav.hidden, { { key = "cross:test", toCont = 0 } }, { { key = "test:mine" } }, {}
     local seen = {}
     local function inside(tt)
         seen = { trip = RT.Rec() == nil and RT.Held("train:class") == nil and RT.on == nil, picks = not PK.Any() and nav.selectedKey == nil,
             route = F.State() == nil and nav.sorter == "distance" and #nav.focus == 0, hidden = next(nav.hidden) == nil, cross = C.last == nil,
-            goals = N._Goals() == goals and N.plan == plan }
+            goals = N._Goals() == goals and N.plan == plan, mode = next(FM.State()) == nil and not FM.On() and nav.only == nil and not OQ.On() }
         -- (All that a careless test can do to them, and then an error.)
         nav.roundTrip, nav.sorter, nav.selectedKey, nav.hidden["test:x"] = nil, "xp", "test:x", true
         nav.focus[1] = { key = "test:x" }
+        nav.only = { at = 1, lines = {} }
+        ns.db.focusMode.on, ns.db.focusMode.pick = true, { first = "test:x" }
         RT.on, C.last, N.selection, N.trip, N.plan = {}, {}, { first = "test:x" }, { key = "test:x" }, { 1 }
         N._Goals({})
         tt:ok(true, "ran")
@@ -43,6 +54,7 @@ ns:Register("test", "tests: a trip, picks and a custom route of yours are put as
     with(ns.db, "nav", nav, function() with(RT, "on", on, function() with(C, "last", last, function() with(N, "selection", pick, function()
     with(N, "trip", nil, function() with(N, "plan", plan, function() with(N, "planDirty", false, function()
     with(ns, "disposition", nil, function() with(ns, "diag", nil, function() with(ns.tests, "running", true, function()
+    with(ns.db, "focusMode", mode, function() with(FM, "noData", nil, function() with(OQ, "testing", only, function()
         N._Goals(goals)
         ns.tests.RunOne("made-up", inside, acc)
         t:ok(acc.failed == 1 and acc.out[2] == "    error: stopped here", "it ran, to its error: " .. tostring(acc.out[2]))
@@ -52,8 +64,15 @@ ns:Register("test", "tests: a trip, picks and a custom route of yours are put as
         t:ok(seen.hidden, "nothing hidden")
         t:ok(seen.cross, "and no crossing to lead to a step across the sea, wherever you stand")
         t:ok(seen.goals, "the route's steps are there")
+        t:ok(seen.mode, "no Focus, and nothing waiting behind a custom route")
+        t:ok(ns.tests.running == true, "and a test that ran another is still a test")
         t:ok(nav.roundTrip == trip and RT.on == on, "after it: the same trip")
-        t:ok(nav.focus == focus and #focus == 1 and focus[1] == line and nav.sorter == "custom" and F.State() == "lines", "the same custom route")
+        t:ok(nav.focus == focus and #focus == 1 and focus[1] == line, "the same custom route: its lines")
+        t:eq(nav.sorter, "custom", "the same custom route: the order")
+        t:eq(F.State(), "lines", "the same custom route: it leads")
+        t:ok(nav.only == behind and OQ.On() == (only or false) and OQ.Is(900001) == (only or false), "only one quest, if it was")
+        t:ok(not only or behind.lines == waits and #waits == 1 and behind.sorter == "custom", "your own custom route still waits behind it")
+        t:ok(ns.db.focusMode == mode and mode.on and mode.custom == only and mode.pin == 1417 and #mode.zones == 1 and mode.pick == nil, "Focus as you had it")
         t:ok(N.selection == pick and nav.selectedKey == "test:mine" and N.trip == nil, "the same pick, nothing set off for")
         t:ok(nav.hidden == hidden and hidden["test:x"] == nil and C.last == last, "the same hidden steps and crossings")
         t:ok(N._Goals() == goals and N.plan == plan and N.planDirty == true, "the same steps in the same order, to be drawn again")
@@ -63,8 +82,35 @@ ns:Register("test", "tests: a trip, picks and a custom route of yours are put as
         A.Take()
         nav.roundTrip = { key = "test:x" }
         t:eq(A.BackAll(n), 2, "both put back")
-        t:ok(nav.roundTrip == trip and nav.sorter == "custom" and nav.focus == focus, "and yours is there again")
+        t:ok(nav.roundTrip == trip and nav.sorter == "custom" and nav.focus == focus and nav.only == behind, "and yours is there again")
+    end) end) end)
     end) end) end) end) end) end) end) end) end) end)
+end
+ns:Register("test", "tests: a trip, picks and a custom route of yours are put aside for each test, and back exactly", function(t) yoursBack(t) end)
+ns:Register("test", "tests: a custom route that's only one quest is put aside for each test, and back with yours behind it (26.53.215)", function(t) yoursBack(t, true) end)
+
+-- Until 26.53.215 the inner run took the mark away: Focus was on again for the rest of the test, and answered "what leads?".
+ns:Register("test", "tests: one that runs another is still a test after it, and your Focus stays out of it (26.53.215)", function(t)
+    local FM, T = ns.focusMode, ns.tests
+    local function acc() return { passed = 0, failed = 0, checks = 0, out = {} } end
+    local mode = { on = true, zones = { { zone = 1417, name = "Arathi Highlands", why = "made up" } } }
+    local seen = {}
+    with(ns, "disposition", nil, function() with(ns, "diag", nil, function() with(ns.db, "focusMode", mode, function() with(FM, "noData", nil, function()
+        with(T, "running", true, function()
+            T.RunOne("made-up", function() error("stopped", 0) end, acc())
+            t:ok(T.running == true and not FM.On(), "after an inner test, one with an error too: still a test, Focus doesn't lead")
+        end)
+        with(T, "running", nil, function()
+            T.RunOne("made-up", function(tt)
+                T.RunOne("made-up inside", function() seen.inner = T.running end, acc())
+                seen.outer = T.running
+                tt:ok(true)
+            end, acc())
+            seen.after = T.running
+        end)
+    end) end) end) end)
+    t:ok(seen.inner == true and seen.outer == true, "both are tests to their end")
+    t:eq(seen.after, nil, "and after the last one none is running")
 end)
 
 ns:Register("test", "tests: each starts with the Flow Router open and unfolded, however you keep yours (26.53.49)", function(t)

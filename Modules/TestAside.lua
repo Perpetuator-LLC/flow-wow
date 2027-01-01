@@ -55,6 +55,8 @@ ns:Register("testAside", "nav", {
     none = { "selection", "trip", "keepBack", "addFirst", "addingCustom", "taxiTrip", "lastSpeed" },
     keep = { "plan", "blockedGoals", "hiddenGoals", "profGoals", "alongGoals", "allSteps", "allGathered" },
 })
+-- (26.53.215) Focus as you have it: its zones, and what you had put first before it. What a test clicks is said to one that's off.
+ns:Register("testAside", "focus", { of = function() return ns.db end, empty = { "focusMode" } })
 -- (26.53.132) The quests you added by name in Flow Plan are kept on any route: a made-up one has none.
 ns:Register("testAside", "flow plan", { of = function() return ns.db and ns.db.plan end, none = { "quests" } })
 -- (26.53.149) The flight or the ship you're on: Going.lua says you stand on the ground, and a plan made with that would be the one
