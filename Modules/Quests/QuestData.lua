@@ -194,7 +194,10 @@ function Q:AsIfHandedIn(id, fn, ...)
 end
 
 ns:On("PLAYER_LOGIN", function() loadCompleted(); loadLog() end)
-ns:On("QUEST_LOG_UPDATE", loadLog)
+ns:On("QUEST_LOG_UPDATE", function()
+    if not next(completed) then loadCompleted() end   -- (asked too early at a login, it has none)
+    loadLog()
+end)
 ns:On("QUEST_TURNED_IN", function(id) if id then completed[id] = true end end)
 -- (The quest's number is the last one the game gives: old and new clients differ.)
 function Q.IdOf(...)

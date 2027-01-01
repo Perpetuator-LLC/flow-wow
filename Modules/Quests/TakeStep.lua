@@ -48,11 +48,24 @@ end
 function TS.Once(list)
     local other
     for _, g in ipairs(list) do
-        if g.takesQuest and not g.blockedBy then other = other or {}; other["pickup:" .. g.takesQuest] = true end
+        if g.takesQuest and not g.blockedBy then other = other or {}; other["pickup:" .. g.takesQuest] = g.key end
     end
     if not other then return list end
     local out = {}
-    for _, g in ipairs(list) do if not other[g.key] then out[#out + 1] = g end end
+    for _, g in ipairs(list) do
+        if not other[g.key] then
+            out[#out + 1] = g
+            -- (What waited for the one left out waits for the one that stands for it, or it would count as done.)
+            local deps
+            for i, dep in ipairs(g.deps or {}) do
+                if other[dep] and other[dep] ~= g.key then
+                    if not deps then deps = {} for n, d in ipairs(g.deps) do deps[n] = d end end
+                    deps[i] = other[dep]
+                end
+            end
+            g.deps = deps or g.deps
+        end
+    end
     return out
 end
 

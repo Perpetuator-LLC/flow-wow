@@ -62,7 +62,7 @@ end
 -- Pure: how much of a run's quests you hold or have done, 0 to 1, in tenths (so one quest more or less isn't all that
 -- decides). c: D.Counts' answer. What's for a later level isn't part of this run.
 function LL.Share(c)
-    local n = (c.total or 0) - (c.later or 0)
+    local n = (c.total or 0) - (c.later or 0) - (c.unknown or 0)   -- (nor one Flow can't send you to)
     if n <= 0 then return 0 end
     return math.floor(((c.done or 0) + (c.on or 0)) / n * 10 + 0.5) / 10
 end

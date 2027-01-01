@@ -917,6 +917,8 @@ end
 -- Kraul as the custom route gave a custom route whose quests were all inside the dungeon and
 -- whose hand-ins waited for them: with the entrance not counted, nothing of it could be done, the
 -- custom route waited and the usual route showed, every step of it. "It did not clear the route."
+-- The boats and zeppelins to the dungeon runs' own steps among `kept` that aren't in it. (DungeonFirst.lua)
+function F.WaysOver(kept, list) return F.CrossingsFor(kept, list, awayNow(), nil) end
 function F.AddWays(out, list, mine, quiet)
     if F.AnyDungeon() then
         local has = {}

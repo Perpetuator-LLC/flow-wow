@@ -54,6 +54,7 @@ DW.GROUPS = {
     { id = "log", title = "In your log" },
     { id = "pickup", title = "Pick up before you go" },
     { id = "inside", title = "Inside" },
+    { id = "unknown", title = "Flow doesn't know who gives it" },
     { id = "later", title = "Later" },
     { id = "notforyou", title = "Not for you", folded = true },
 }
@@ -63,6 +64,7 @@ DW.GROUP_OF_KIND = {
     complete = "log", on = "log",
     get = "pickup", chain = "pickup",
     inside = "inside",
+    unknown = "unknown",
     later = "later",
     cant = "notforyou",
 }
@@ -72,6 +74,7 @@ DW.NEXT = {
     pickup = "Pick it up before you go in.",
     unlock = "Do the quests named first, then pick this one up.",
     inside = "You pick it up inside, during the run.",
+    unknown = "Flow doesn't know who gives it.",
     followup = "It opens during the run; pick it up there.",
     nextrun = "Come back for it on a later run.",
     toolong = "Its lead-in is long; leave it for a later run.",
@@ -165,22 +168,23 @@ end
 -- Of its quests for you (not those for another class, race or faction, or that a quest you did ruled out): how
 -- many you've done, how many are in your log, how many you could get for a run at your level (to pick up, after
 -- a short lead-in, or inside). The whole dungeon, not this trip: this run's counts are DW.RunText's.
--- Pure: list is D:QuestList's, fin { [id] = true } your log's finished quests.
+-- Pure: list is D:QuestList's, fin { [id] = true } your log's finished quests. (26.53.236: counted by D.Counts, as a run is.)
+DW.LIST_OF_KIND = { on = "ready", complete = "ready", get = "pickups", chain = "unlocks", inside = "inside", unknown = "unknown" }
 function DW.WholeCounts(list, fin, level)
     local DQ, D = ns.dungeonQuests, ns.dungeons
-    local c = { done = 0, forYou = 0, log = 0, get = 0, cant = 0 }
+    local run, cant = { done = 0, next = 0 }, 0
     for _, e in ipairs(list or {}) do
-        local kind = DQ.Kind(e, fin and fin[e.id], level, D and D.LEVEL_ABOVE)
-        if kind == "cant" then
-            c.cant = c.cant + 1
-        else
-            c.forYou = c.forYou + 1
-            if kind == "done" then c.done = c.done + 1
-            elseif kind == "on" or kind == "complete" then c.log = c.log + 1
-            elseif kind == "get" or kind == "chain" or kind == "inside" then c.get = c.get + 1 end
-        end
+        local kind = DQ.Kind(e, fin and fin[e.id], level, D.LEVEL_ABOVE)
+        local into = DW.LIST_OF_KIND[kind]
+        if into then
+            run[into] = run[into] or {}
+            table.insert(run[into], kind == "chain" and { id = e.id } or e.id)
+        elseif kind == "cant" then cant = cant + 1
+        elseif kind == "done" then run.done = run.done + 1
+        else run.next = run.next + 1 end
     end
-    return c
+    local c = D.Counts(run)
+    return { done = c.done, forYou = c.total, log = c.on, get = c.missing + c.inside, unknown = c.unknown, cant = cant }
 end
 
 -- Pure: "2 of 4 quests done", "all 5 quests done", or that none is for you.
@@ -260,7 +264,7 @@ end
 -- LeanLog.lua). -> it, and a shorter one
 function DW.FitLine(words, on, c, after)
     local left
-    if on and c and c.forYou > 0 and c.log + c.get == 0 then left = c.done >= c.forYou and "nothing left to do" or "nothing to do there now" end
+    if on and c and c.forYou > 0 and c.log + c.get + (c.unknown or 0) == 0 then left = c.done >= c.forYou and "nothing left to do" or "nothing to do there now" end
     local short = left and (c.done >= c.forYou and "done" or "later")
     if on and not left and after then left, short = after, after end
     if not (words or left) then return nil end
@@ -288,6 +292,17 @@ function DW.WhyNoRun(d, level, above)
     return "There's nothing Flow can plan there for you now."
 end
 
+-- What's to fetch before you go in, for the dungeon's runs on your route: short lines (DungeonFirst.lua).
+function DW.FetchLines(key, all)
+    local D, fetch, seen = ns.dungeons, {}, {}
+    for _, run in ipairs(D:RunsOf(key)) do
+        for _, f in ipairs(D:IsPrepared(run.key) and D.ToFetch(run) or {}) do
+            if not seen[f.id] then seen[f.id] = true; fetch[#fetch + 1] = f end
+        end
+    end
+    return ns.dungeonFirst.FetchLines(fetch, all)
+end
+
 -- The line over the quests: the dungeon, its quest levels, and the whole
 -- dungeon's count (c: DW.WholeCounts).
 function DW.SummaryText(name, levels, c)
@@ -301,11 +316,11 @@ end
 -- questing XP an hour". The counts are D.Counts', the worth the best run's.
 function DW.RunText(runs)
     local D = ns.dungeons
-    local on, missing, inside, before, n, best = 0, 0, 0, 0, 0, nil
+    local on, missing, inside, unknown, before, n, best = 0, 0, 0, 0, 0, 0, nil
     for _, r in ipairs(runs or {}) do
         local c = D.Counts(r)
         on, missing, inside, n = on + c.on, missing + c.missing, inside + c.inside, n + 1
-        before = before + c.before
+        before, unknown = before + c.before, unknown + c.unknown
         local ratio = r.worth and r.worth.ratio
         if ratio and (not best or ratio > best) then best = ratio end
     end
@@ -314,6 +329,7 @@ function DW.RunText(runs)
     if on > 0 then parts[#parts + 1] = on .. " in your log" end
     if missing > 0 then parts[#parts + 1] = missing .. " to pick up" .. (before > 0 and (" (" .. D.BeforeText(before) .. ")") or "") end
     if inside > 0 then parts[#parts + 1] = inside .. (inside == 1 and " starts" or " start") .. " inside" end
+    if unknown > 0 then parts[#parts + 1] = unknown .. " with a giver Flow doesn't know" end
     local text = (n > 1 and ("This run (" .. n .. " wings): ") or "This run: ")
         .. (#parts > 0 and table.concat(parts, ", ") or "nothing left to do")
     if best then text = text .. string.format(" \194\183 about %.1fx your questing XP an hour", best) end
@@ -626,9 +642,13 @@ local function leftRow(f, i)
         GameTooltip:AddLine(whole:sub(1, 1):upper() .. whole:sub(2) .. (c.forYou > 0 and ": those for you, in the whole dungeon" or ""), 1, 1, 1, true)
         if c.log > 0 then GameTooltip:AddLine(c.log .. " in your log", 1, 1, 1) end
         if c.get > 0 then GameTooltip:AddLine(c.get .. " you could get for a run at your level", 1, 1, 1) end
+        if (c.unknown or 0) > 0 then GameTooltip:AddLine(c.unknown .. " more: Flow doesn't know who gives " .. (c.unknown == 1 and "it" or "them"), 0.8, 0.8, 0.8) end
         if c.cant > 0 then GameTooltip:AddLine(c.cant .. " not for you", 0.6, 0.6, 0.6) end
         if self.fitText then GameTooltip:AddLine(self.fitText, 0.8, 0.8, 0.8) end
-        if self.box:GetChecked() then GameTooltip:AddLine("On your route.", 0.4, 0.87, 0.4) end
+        if self.box:GetChecked() then
+            GameTooltip:AddLine("On your route.", 0.4, 0.87, 0.4)
+            for _, l in ipairs(DW.FetchLines(self.key, ns.hands.Ctrl())) do GameTooltip:AddLine(l, 1, 1, 1, true) end
+        end
         GameTooltip:Show()
     end)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)

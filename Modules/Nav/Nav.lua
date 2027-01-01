@@ -1082,6 +1082,7 @@ local function gatherFrom(key, provider, list)
 end
 -- One step source's answer, added to `list` (or, when it failed, said with debug on).
 function N.AddFound(key, ok, found, list)
+    ns.routeReady.Answer(key, ok, found)   -- (26.53.236: a dungeon's entrance waits when a source failed)
     if ok then
         local name = ns.quests and ns.quests.NameGiver
         for _, goal in ipairs(found or {}) do
@@ -1223,6 +1224,7 @@ function N:Collect(gathered, rest)
         if customOn and FK.Replaces(kind) then return true end
         return N:Includes(kind)
     end, UnitLevel("player"), pickedKeys)
+    list = ns.dungeonFirst.Bring(list, N.allSteps)   -- (26.53.236: a tick never takes a dungeon run's quests and leaves its entrance)
     left("kinds", list)
     list = ns.takeStep.Once(list)
     local whole = list
@@ -1257,6 +1259,7 @@ function N:Collect(gathered, rest)
         end
         list = PK.Keep(list, whole, PK.WithDeps(PK.Keys(whole), whole))
     end
+    list = ns.dungeonFirst.Bring(list, whole)
     list = ns.bankFetch.Bring(list, whole)   -- (26.53.217: a hand-in kept keeps the bank step it waits for)
     left("custom", list)
     -- (0.35.769) goal.before = key: this step comes before that one (the Grom'gol zeppelin before the
@@ -1442,6 +1445,7 @@ function N:Collect(gathered, rest)
         if okC then shown, N.cityLeftOut = keptC, outC end
     end
     shown = ns.forNow.Keep(PK.Keep(shown, unhidden, picked), unhidden)   -- (and one you dropped for now that it's time for)
+    shown = ns.dungeonFirst.Bring(shown, unhidden)
     shown = ns.bankFetch.Bring(shown, unhidden)
     left("zones", shown)
     -- New quests that wait: your log is nearly full, or their dungeon isn't the next one (LeanLog.lua). Listed last of what's held.
@@ -1450,7 +1454,7 @@ function N:Collect(gathered, rest)
         local okL, keptL, heldL = pcall(ns.leanLog.Hold, shown, picked)
         if okL then shown, leanHeld = keptL, heldL else ns:Log("nav", "lean log: " .. tostring(keptL)) end
         -- One zone at a time, what you started before new quests ("Finish each zone before leaving it": FinishZone.lua).
-        local okF, keptF, heldF = pcall(ns.finishZone.Hold, shown, present, blockedGoals, picked)
+        local okF, keptF, heldF = pcall(ns.finishZone.Hold, shown, present, blockedGoals, ns.flowPlan.Both(ns.dungeonFirst.Keys(shown, shown, false), picked))
         if okF then
             shown = keptF
             for _, g in ipairs(heldF) do leanHeld[#leanHeld + 1] = g end
@@ -1555,7 +1559,7 @@ function N:Collect(gathered, rest)
     -- the steps and may pick which ones count.
     if ns.xpValue then
         local okA, count = pcall(ns.xpValue.Apply, ns.xpValue, shown)
-        if okA and count then shown = PK.Keep(count, shown, picked) end
+        if okA and count then shown = ns.dungeonFirst.Bring(PK.Keep(count, shown, picked), shown) end
     end
     left("order", shown)
     ns.finishZone.After(shown)
@@ -1570,6 +1574,7 @@ function N:Collect(gathered, rest)
     -- A craft whose materials come from a step that's off the route (blocked,
     -- hidden, filtered out) can't be made yet: it waits, never "Here: Make".
     local held
+    shown = ns.dungeonFirst.Settle(shown, present, blockedGoals)
     shown, held = N.HoldCrafts(shown, present)
     for _, g in ipairs(held) do blockedGoals[#blockedGoals + 1] = g end
     for _, g in ipairs(leanHeld) do blockedGoals[#blockedGoals + 1] = g end
@@ -3226,6 +3231,7 @@ end
 function N:SetGroup(group, on)
     ns.db.nav.kindGroups = ns.db.nav.kindGroups or {}
     ns.db.nav.kindGroups[group] = on and true or false
+    N.LogTick(group, on)
     N.Ticked()
 end
 function N:Includes(kind)
@@ -3245,7 +3251,10 @@ function N:YourTick(kind)
     local def = ns:Get("routeKind", kind)
     return not def or def.default ~= false
 end
+-- (26.53.236) Said in the log: when 36 steps were gone at once, nothing told that a tick had taken them.
+function N.LogTick(kind, on) ns:Log("nav", "Route includes: " .. tostring(kind) .. (on and " ticked" or " unticked")) end
 function N:SetKind(kind, on)
+    N.LogTick(kind, on)
     local def = ns:Get("routeKind", kind)
     if def and def.set then return def.set(on and true or false) end
     if on and def and def.group then
@@ -3262,6 +3271,7 @@ function N:SetKind(kind, on)
     N.Ticked()
 end
 function N:SetAllKinds(on)
+    N.LogTick("every kind", on)
     local custom = ns.focus and ns.focus.KindsOn and ns.focus.KindsOn()
     -- (0.35.812) A group's tick is shared by your usual route and a custom one. Clear all on a custom
     -- route unticked it, and with it flights on your usual route (a self-test did exactly that at every
@@ -5355,6 +5365,8 @@ function N.NoteFirst(result, p)
     if not held and RW and RW.held == s.goal.key then held = "arrived" end
     if not held and ns.picks.Is(s.goal.key) then held = "you picked it" end
     ns:Log("nav", N.FirstWords(old, now, held))
+    pcall(ns.routeReady.NoteFirst, s.goal, #result)
+    pcall(ns.dungeonFirst.Led, s.goal)
     -- (0.35.704) Every change kept for the diagnostics, flips back and forth noted (RouteWatch.lua).
     if old and not old.onRoute then old.gone = true end   -- (0.35.938: done, or no longer a step: coming back from it is no flip)
     if RW then pcall(RW.Changed, old, now, #result, held) end
@@ -6552,6 +6564,18 @@ local function rank(p)
     return ranked
 end
 
+-- Pure: of these rows ({ goal }), those whose step waits for none of `steps`; all of them when every one waits.
+function N.Ready(rows, steps)
+    local there, out = {}, {}
+    for _, g in ipairs(steps) do there[g.key] = true end
+    for _, r in ipairs(rows) do
+        local waits = false
+        for _, dep in ipairs(r.goal.deps or {}) do waits = waits or there[dep] == true end
+        if not waits then out[#out + 1] = r end
+    end
+    return #out > 0 and out or rows
+end
+
 -- Is any step on your continent at all? (Else there's nothing to plan.)
 -- Known again when the steps are gathered, you change continent, or after 5 s.
 local reach = { at = -10 }
@@ -6755,6 +6779,7 @@ local function choose(p, how)
     for _, goal in ipairs(goals) do
         if goal.anywhere then goal.points = { { cont = p.cont, wx = p.wx, wy = p.wy, map = p.map, x = p.x, y = p.y } } end
     end
+    if not plan and ns.routeReady.Half() then N.plan = nil return nil end   -- (26.53.236: just loaded, not all read: no route from half the steps)
     if not anyReachable(p) then N.plan = nil return nil end
     if pinnedKey then
         for _, r in ipairs(rank(p)) do if r.goal.key == pinnedKey then return r end end
@@ -6816,8 +6841,8 @@ local function choose(p, how)
         end
         return { goal = s.goal, point = pt, d = d, fold = members }
     end
-    -- No plan (no planner, or it failed): the nearest step.
-    local ranked = rank(p)
+    -- No plan (no planner, or it failed): the nearest step, of those that wait for no other (26.53.236).
+    local ranked = N.Ready(rank(p), goals)
     if #ranked == 0 then return nil end
     -- Sticky: don't flip between goals unless the new one is clearly closer.
     if current then
@@ -9849,7 +9874,7 @@ local function collectSpread(w, settled)
         end
         if t0 then spent = spent + clock() - t0 end
         N.CutSpread(list, function(ms)
-            N.gatheredFrom = N.KnowsFrom(readFrom, N.pickupsFrom)
+            N.gatherBegan, N.gatheredFrom = readFrom, N.KnowsFrom(readFrom, N.pickupsFrom)
             if N.planKept then N.planReadAt = N.gatheredFrom end   -- (nothing it read then differs: the plan knows it too)
             if ns.perf and ns.perf.AddPart then ns.perf.AddPart("route: gather steps", why, spent + ms) end
             finishRefresh()

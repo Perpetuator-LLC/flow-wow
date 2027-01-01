@@ -230,7 +230,7 @@ function DM.PlanSource(name)
     local journal, journalCount = DM.JournalOf(instanceID)
     local quests, seen = {}, {}
     for _, run in ipairs(D.RunsOf and D:RunsOf(key) or {}) do
-        for _, list in ipairs({ run.ready or {}, run.pickups or {}, run.inside or {} }) do
+        for _, list in ipairs({ run.ready or {}, run.pickups or {}, run.inside or {}, run.unknown or {} }) do
             for _, id in ipairs(list) do
                 if not seen[id] then
                     seen[id] = true

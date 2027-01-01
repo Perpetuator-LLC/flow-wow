@@ -40,14 +40,16 @@ DQ.ICONS = {
     get = "Interface\\GossipFrame\\AvailableQuestIcon",
     chain = "Interface\\GossipFrame\\AvailableQuestIcon",
     inside = "Interface\\RaidFrame\\ReadyCheck-Waiting",
+    unknown = "Interface\\RaidFrame\\ReadyCheck-Waiting",
     later = "Interface\\RaidFrame\\ReadyCheck-Waiting",
     cant = "Interface\\RaidFrame\\ReadyCheck-NotReady",
 }
 -- The order of the rows, and each kind in a few words.
-DQ.ORDER = { "complete", "on", "get", "chain", "inside", "later", "cant", "done" }
+DQ.ORDER = { "complete", "on", "get", "chain", "inside", "unknown", "later", "cant", "done" }
 DQ.WORDS = {
     done = "Done", complete = "In your log: ready to hand in", on = "In your log", get = "To pick up",
-    chain = "To pick up, after other quests", inside = "Starts inside the dungeon", later = "Not yet", cant = "Not for you",
+    chain = "To pick up, after other quests", inside = "Starts inside the dungeon", unknown = "Flow doesn't know who gives it",
+    later = "Not yet", cant = "Not for you",
 }
 
 -- Pure: what a dungeon quest is for you.
@@ -63,6 +65,7 @@ function DQ.Kind(e, complete, level, above)
     if s == "unlock" then return "chain" end
     if s == "inside" or s == "followup" then return "inside" end
     if s == "pickup" then return "get" end
+    if s == "unknown" then return "unknown" end
     return "later"
 end
 
@@ -165,6 +168,7 @@ function DQ.Next(e, kind, who, stepInfo, level, lines, away)
         if e.state == "followup" then return { "It opens during the run: after an earlier part, from someone at the entrance or inside." } end
         return { "It starts inside the dungeon (someone in there, or an item that drops there): nothing to do before you go in." }
     end
+    if kind == "unknown" then return { "The quest data doesn't say who gives it, or where. Someone in your group may be able to share it." } end
     if kind == "cant" then return { "You can't take it: " .. tostring(e.info or "it isn't for you") .. "." } end
     -- later
     if e.state == "toolong" then
@@ -222,6 +226,7 @@ function DQ.Tally(rows)
     add((n.on or 0) + (n.complete or 0), "in your log")
     add((n.get or 0) + (n.chain or 0), "to get")
     add(n.inside or 0, "inside")
+    add(n.unknown or 0, "with a giver Flow doesn't know")
     add(n.later or 0, "not yet")
     add(n.cant or 0, "not for you")
     return table.concat(parts, ", ")

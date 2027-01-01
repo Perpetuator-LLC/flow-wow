@@ -22129,15 +22129,16 @@ ns:Register("test", "dungeons: the window's groups, chain places and lines", fun
         { kind = "done", name = "Did It", level = 14 },
     }
     local groups = DW.GroupRows(rows)
-    t:eq(#groups, 5, "five groups")
+    t:eq(#groups, 6, "six groups")
     t:eq(groups[1].id, "log", "in your log first")
     t:eq(#groups[1].rows, 2, "both log kinds together")
     t:eq(groups[1].rows[1].name, "Hand In", "by level inside a group")
     t:eq(#groups[2].rows, 2, "to pick up: plain, and after other quests")
     t:eq(#groups[3].rows, 1, "inside")
-    t:eq(#groups[4].rows, 1, "later")
-    t:eq(groups[5].folded, true, "not for you starts folded")
-    t:eq(#groups[5].rows, 1, "and holds the ones not for you")
+    t:eq(#groups[4].rows, 0, "nobody known to give it: none of these")
+    t:eq(#groups[5].rows, 1, "later")
+    t:eq(groups[6].folded, true, "not for you starts folded")
+    t:eq(#groups[6].rows, 1, "and holds the ones not for you")
     local listed = 0
     for _, g in ipairs(groups) do listed = listed + #g.rows end
     t:eq(listed, 7, "done is counted in the summary, not listed")

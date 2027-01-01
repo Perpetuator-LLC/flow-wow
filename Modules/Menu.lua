@@ -409,7 +409,8 @@ end
 
 -- A row's tooltip (0.35.814: one helper, ns.TipLines, every line wrapped; it was a line as wide
 -- as the screen when a tipLine was a quest's description). `tip`: a sentence or two;
--- `tipLines`: a heading and lines under it. A row with neither whose words were cut short at
+-- `tipLines`: a heading and lines under it. `ctrlTip` (with tipLines): a function(ctrl) -> those lines, for one that says
+-- more while Ctrl is held. A row with neither whose words were cut short at
 -- the widest menu: all of its words.
 function Menu.ShowTip(row, it, inFly)
     local cut = not (it.tip or it.tipLines) and row.text and row.text.IsTruncated and row.text:IsTruncated()
@@ -420,7 +421,7 @@ function Menu.ShowTip(row, it, inFly)
     if fly and frame and fly:GetLeft() and frame:GetLeft() then flyOnRight = fly:GetLeft() > frame:GetLeft() end
     local tt = ns.Tip(row, Menu.TipWant(inFly, flyOnRight, flyShown))
     if cut then ns.TipLine(tt, Menu.Plain(it.text))
-    else ns.TipLines(tt, it.tipLines, it.tip) end
+    else ns.TipLines(tt, it.ctrlTip and it.ctrlTip(ns.hands.Ctrl()) or it.tipLines, it.tip) end
     if box and it.opens then ns.TipLine(tt, Menu.BOX_TIP, 0.6, 0.6, 0.6) end
     tt:Show()
     return true
@@ -747,6 +748,11 @@ function Menu.HasCtrlWords(items)
     return false
 end
 function Menu.CtrlChanged()
+    for _, list in ipairs({ rows, flyRows }) do
+        for _, r in ipairs(list) do
+            if r:IsShown() and r.item and r.item.ctrlTip and r:IsMouseOver() then Menu.ShowTip(r, r.item, list == flyRows) end
+        end
+    end
     if not (frame and frame:IsShown() and Menu.HasCtrlWords(Menu.items)) then return false end
     Menu:Redraw()
     for _, r in ipairs(rows) do

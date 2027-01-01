@@ -1424,6 +1424,16 @@ yet: [UI.md](UI.md). A new shared part goes in `Modules/UI/`; `tools/lint.ps1` c
   (`N.TripBegins`, `trip.begun`), a flight map's trip included (the TakeTaxiNode hook made its trip on the
   ground, so before 0.35.880 no flight from a flight master held its step); and the arrow's way isn't
   counted as flipping on a flight (`RW.HowCounts`).
+- What a route may be made of after a load (`Modules/Nav/RouteReady.lua`, `ns.routeReady`, 26.53.236): `RR.Half` says what isn't in yet (your
+  quest log, the quests done, the quest data, the steps gathered since; `RR.MOST` at most), and until then `choose` makes no plan and FirstWay
+  says it. `RR.RunsRead`: the dungeon runs on your route were worked out from all of it (`D:RunsFrom`); until then the "dungeon" source gives no
+  step for them, however long it takes. `RR.Answer` has each source's last answer (`RR.Failed`). "--- first 30 seconds" in the diagnostics.
+- A dungeon's entrance and its quests (`Modules/Nav/DungeonFirst.lua`, `ns.dungeonFirst`, 26.53.236). A dep that isn't among the steps counts as
+  done, so a cut that takes a run's pick-up frees its entrance. **Anything that cuts steps in `N:Collect` is followed by `DF.Bring(now, before)`**
+  (the ticks, the modes, the zones, the order), which puts back what an entrance still there waits for, and the crossing. `DF.Settle`, after the last
+  cut, holds an entrance whose quest went missing all the same or while a source fails (`DF.TRIES` looks). `DF.Led` notes one that led anyway.
+  Also there: where a giver stands (`DF.GiverAt`), one quest under several numbers (`DF.Twins`), the words for what's to fetch (`DF.FetchLines`
+  from `D.ToFetch`). `run.unknown` are quests nobody is known to give. Numbers come from `D.Counts`, everywhere.
 - The first seconds after a load (`Modules/Nav/FirstWay.lua`, `ns.firstWay`, 26.53.151): no arrow and no plan until Questie can be read, the
   steps have been gathered once with it and the step first at logout is among them (`W.LATE` after that gathering at most; `W.MOST` in all). The
   arrow's two lines say what it waits for. `W.Waits()` is asked before `choose()`, `W.Say` after it; once the first step leads, `W.over` ends it

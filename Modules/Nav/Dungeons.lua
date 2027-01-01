@@ -193,6 +193,7 @@ function D.State(q, ctx)
     end
     if #steps > 0 then return "unlock", steps end
     if ctx.inside and ctx.inside(q) then return "inside" end
+    if ctx.unknown and ctx.unknown(q) then return "unknown" end   -- (Flow doesn't know who gives it: DungeonFirst.lua)
     return "pickup"
 end
 
@@ -210,6 +211,7 @@ function D.NewRun(dungeon, dungeonName, wing, wingTitle)
     return { key = tostring(dungeon) .. ":" .. (wing or ""), dungeon = dungeon, wing = wing,
              name = wingTitle or ((dungeonName or "?") .. (wing and (" " .. wing) or "")),
              ready = {}, pickups = {}, inside = {}, followups = {}, unlocks = {}, leadIns = {}, breadcrumbs = {},
+             unknown = {},   -- (nobody in the quest data gives them: never "to pick up outside")
              opens = {},   -- (26.52.39: the unlocks that only wait for finished quests to be handed in, { id, steps })
              waits = {}, grey = 0,   -- (26.53.9: the unlocks that wait for a quest in your log you haven't finished; how many quests are far below you)
              parts = {}, gives = {},   -- (26.52.39: a quest with something in several wings: how many, and what it's here for)
@@ -252,7 +254,7 @@ function D.CutRuns(entries, level, floor)
             -- set as the custom route it was over at once: "it doesn't change my route".
             if s ~= "ready" and floor and lv < floor and not e.low then run.grey = run.grey + 1 end
             local list = (s == "ready" and run.ready) or (s == "pickup" and run.pickups)
-                or (s == "inside" and run.inside) or (s == "followup" and run.followups)
+                or (s == "inside" and run.inside) or (s == "followup" and run.followups) or (s == "unknown" and run.unknown)
             if s == "unlock" then
                 run.unlocks[#run.unlocks + 1] = { id = e.id, name = e.name, steps = e.info }
                 local only, mine = true, true
@@ -770,20 +772,36 @@ local PROFESSION = {
     [202] = "Engineering", [333] = "Enchanting", [356] = "Fishing", [393] = "Skinning",
 }
 
+-- (Only what was found is kept: asked before the quest data can be read, "nobody" was kept for the whole session.)
 local npcCache = {}
 local function npc(id)
     if not id then return nil end
-    if npcCache[id] == nil then npcCache[id] = ns.quests:QuestieGet("GetNPC", id) or false end
-    return npcCache[id] or nil
+    if npcCache[id] == nil then npcCache[id] = ns.quests:QuestieGet("GetNPC", id) or nil end
+    return npcCache[id]
+end
+local objectCache = {}
+local function object(id)
+    if objectCache[id] == nil then objectCache[id] = ns.quests:QuestieGet("GetObject", id) or nil end
+    return objectCache[id]
 end
 
 local questCache = {}
 local function quest(id)
-    if questCache[id] == nil then questCache[id] = ns.quests:QuestieGet("GetQuest", id) or false end
-    return questCache[id] or nil
+    if questCache[id] == nil then questCache[id] = ns.quests:QuestieGet("GetQuest", id) or nil end
+    return questCache[id]
 end
 
 local function starterNPC(q) return q.Starts and q.Starts.NPC and npc(q.Starts.NPC[1]) end
+-- Everyone and everything that gives a quest, or takes it (from: its Starts or its Finisher): { { key, name, spawns, zoneID } }.
+local function peopleOf(from)
+    local out = {}
+    local function add(kind, n, who)
+        if who then out[#out + 1] = { key = kind .. n, name = who.name, spawns = who.spawns, zoneID = who.zoneID } end
+    end
+    for _, n in ipairs(from and from.NPC or {}) do add("npc", n, npc(n)) end
+    for _, n in ipairs(from and from.GameObject or {}) do add("object", n, object(n)) end
+    return out
+end
 
 function D.Eligible(q)
     if band then
@@ -832,15 +850,23 @@ end
 
 -- Where a quest's giver is: inside the dungeon, or at its entrance (within
 -- a few yards of the doorway on the zone map).
+-- (A thing that gives quests counts as a person does: the Sparklematic 5200 in Gnomeregan was "to pick up outside".)
 local function giverInside(q, d)
-    local g = starterNPC(q)
-    if not (g and g.spawns) then return false end
-    local any = false
-    for zone in pairs(g.spawns) do
-        if not d.areas[zone] then return false end
-        any = true
+    local function takes(key)
+        if not d.takers then
+            d.takers = {}
+            for _, id in ipairs(d.ids) do
+                local other = quest(id)
+                for _, p in ipairs(other and peopleOf(ns.quests.FinisherOf(other)) or {}) do
+                    d.takers[p.key] = d.takers[p.key] or {}
+                    table.insert(d.takers[p.key], id)
+                end
+            end
+        end
+        for _, id in ipairs(d.takers[key] or {}) do if id ~= (q.Id or q.id) then return true end end
+        return false
     end
-    return any
+    return ns.dungeonFirst.GiverAt(peopleOf(q.Starts), d.areas, takes) == "in"
 end
 
 local function giverAtEntrance(q, d)
@@ -861,6 +887,10 @@ local function startsInside(q, d)
         return true   -- an item that drops in there
     end
     return giverInside(q, d)
+end
+local function giverUnknown(q)
+    local s = q.Starts or {}
+    return not (s.Item and s.Item[1]) and #peopleOf(s) == 0
 end
 
 -- A dungeon's boss-defined wings, each with the level band of its bosses
@@ -1505,6 +1535,26 @@ function D.WhereOfRun(run)
     return D.WhereText(zone, best and best.town, dir, bd)
 end
 
+-- One dungeon's quests with each counted once (DungeonFirst.lua DF.Twins): the quest data has some under several numbers.
+-- list: { { id, name, state, info } } -> those to go by. The rest are kept for the diagnostics, and so a second number of a
+-- quest the run picks up isn't a step of its own beside it.
+D.twins = {}   -- { [dungeon] = { { id = the one gone by, ids = { all }, told = the quest data rules the others out } } }
+function D.Once(top, list)
+    local kept, groups = ns.dungeonFirst.Twins(list, quest, function(q)
+        local all = {}
+        for _, p in ipairs(peopleOf(q.Starts)) do all[#all + 1] = p.key end
+        table.sort(all)
+        return #all > 0 and table.concat(all, ",") or nil
+    end, function(id) return D.TakeNow(quest(id) or {}) end)
+    D.twins[top] = #groups > 0 and groups or nil
+    return kept
+end
+-- The other numbers of a quest the run goes by, or {}.
+function D.TwinsOf(id)
+    for _, g in ipairs(D.twins[dungeonOfId[id] or ""] or {}) do if g.id == id then return g.ids end end
+    return {}
+end
+
 -- low: the lower level dungeons instead (none of whose quests is in your log:
 -- those are in the usual list), with every quest counted whatever its level.
 -- rest (26.53.55): may stop here for the next frame (runSpread); nil: in one go.
@@ -1514,7 +1564,7 @@ local function compute(low, rest)
     local Q = ns.quests
     questCache = {}
     local done = setmetatable({}, { __index = function(_, id) return Q:IsCompleted(id) end })
-    local ctx = { get = quest, done = done, log = Q:LogIds(), level = level, eligible = D.Eligible,
+    local ctx = { get = quest, done = done, log = Q:LogIds(), level = level, eligible = D.Eligible, unknown = giverUnknown,
                   dungeonOf = function(id) return dungeonOfId[id] end, fits = D.Fits }
     local entries = {}
     local relevantTops = {}
@@ -1535,18 +1585,23 @@ local function compute(low, rest)
             ctx.inside = function(q) return startsInside(q, d) end
             ctx.atEntrance = function(q) return giverAtEntrance(q, d) end
             ctx.handIn = handIn(d)
+            d.takers = nil
+            local mine = {}
             for _, id in ipairs(d.ids) do
                 rest()
                 local q = quest(id)
                 if q and (q.level or 0) > 0 then
                     local ok, st, info = pcall(D.State, q, ctx)
-                    if ok then
-                        local fits, fitWords = D.Fits(id)
-                        for _, e in ipairs(D.WingEntries({ id = id, name = q.name, level = q.level, dungeon = top, fits = fits, fitWords = fitWords,
-                            dungeonName = d.name, state = st, info = info, low = band == "low" or nil }, wingsFor(id, q, d, inLog[id]))) do
-                            entries[#entries + 1] = e
-                        end
-                    end
+                    if ok then mine[#mine + 1] = { id = id, name = q.name, state = st, info = info } end
+                end
+            end
+            for _, m in ipairs(D.Once(top, mine)) do
+                rest()
+                local q = quest(m.id)
+                local fits, fitWords = D.Fits(m.id)
+                for _, e in ipairs(D.WingEntries({ id = m.id, name = q.name, level = q.level, dungeon = top, fits = fits, fitWords = fitWords,
+                    dungeonName = d.name, state = m.state, info = m.info, low = band == "low" or nil }, wingsFor(m.id, q, d, inLog[m.id]))) do
+                    entries[#entries + 1] = e
                 end
             end
         end
@@ -1660,14 +1715,15 @@ function D:Runs()
         if ns.planJob.On() then
             if working[false] then return runs end   -- (still at it; what changed since comes after)
             D.dirty = false
+            local at = GetTime()
             runSpread(false, function(r)
-                runs, D.gen = r, (D.gen or 0) + 1
+                runs, D.gen, D.madeAt = r, (D.gen or 0) + 1, at
                 if #D:PreparedKeys() > 0 and ns.nav.RequestCollect then ns.nav.RequestCollect("dungeon list ready") end
             end)
             return runs
         end
         local ok, r = pcall(timedCompute)
-        if ok then runs, self.dirty = r, false; D.gen = (D.gen or 0) + 1
+        if ok then runs, self.dirty = r, false; D.gen, D.madeAt = (D.gen or 0) + 1, lastCompute
         else ns:Log("quests", "dungeon runs failed: " .. tostring(r)) end
     end
     return runs
@@ -1684,10 +1740,10 @@ function D:LowRuns(wait)
         if (lowRuns or wait) and ns.planJob.On() then
             local gen = D.gen
             runSpread(true, function(r)
-                local first = lowRuns == nil
                 lowRuns, lowGen = r, gen
                 D.lowMade = (D.lowMade or 0) + 1   -- (the open window looks again: DW:Signature)
-                if first and #D:PreparedKeys() > 0 and ns.nav.RequestCollect then ns.nav.RequestCollect("dungeon list ready") end
+                -- (26.53.236: each time, when a run of yours is one of these: its steps stayed those of the log before.)
+                if D:LowPrepared() and ns.nav.RequestCollect then ns.nav.RequestCollect("dungeon list ready") end
             end)
             return lowRuns
         end
@@ -1696,6 +1752,23 @@ function D:LowRuns(wait)
         else ns:Log("quests", "lower level dungeon runs failed: " .. tostring(r)) end
     end
     return lowRuns
+end
+
+-- Is a run on your route one of the lower level dungeons (or not known among the others)?
+function D:LowPrepared()
+    local usual = {}
+    for _, list in ipairs({ runs or {}, D.finished or {}, D.empty or {} }) do for _, run in ipairs(list) do usual[run.key] = true end end
+    for _, key in ipairs(D:PreparedKeys()) do if not usual[key] then return true end end
+    return false
+end
+-- When the working out of the runs on your route, as they're known now, began (GetTime()); nil: not worked out yet.
+function D:RunsFrom()
+    if not self:Runs() or not D.madeAt then return nil end
+    if D:LowPrepared() then
+        self:LowRuns(true)
+        if not lowRuns or lowGen ~= D.gen then return nil end   -- (made after the others, from as much)
+    end
+    return D.madeAt
 end
 
 function D:Run(key)
@@ -1851,24 +1924,27 @@ function D:QuestList(key, breathe)
     local inLog, handIn = logState()
     local ctx = { get = quest, done = done, log = Q:LogIds(), level = level, eligible = D.Eligible,
                   dungeonOf = function(id) return dungeonOfId[id] end, fits = D.Fits,
-                  maxSteps = maxSteps, handIn = handIn(d),
+                  maxSteps = maxSteps, handIn = handIn(d), unknown = giverUnknown,
                   inside = function(q) return startsInside(q, d) end,
                   atEntrance = function(q) return giverAtEntrance(q, d) end }
-    local list, doneCount = {}, 0
+    local mine, list, doneCount = {}, {}, 0
     for _, id in ipairs(d.ids) do
         local q = quest(id)
         if q and (q.level or 0) > 0 then
             local ok, st, info = pcall(D.State, q, ctx)
-            if ok then
-                -- (26.52.39: one row, naming every wing it has something in.)
-                local names = {}
-                for _, w in ipairs(wingsFor(id, q, d, inLog[id])) do names[#names + 1] = w.name end
-                local fits, fitWords = D.Fits(id)
-                list[#list + 1] = { id = id, name = q.name, level = q.level, state = st, info = info, fits = fits, fitWords = fitWords,
-                    wing = #names > 0 and table.concat(names, ", ") or nil }
-                if st == "done" then doneCount = doneCount + 1 end
-            end
+            if ok then mine[#mine + 1] = { id = id, name = q.name, state = st, info = info } end
         end
+        if breathe then breathe() end
+    end
+    for _, m in ipairs(D.Once(key, mine)) do
+        local id, q = m.id, quest(m.id)
+        -- (26.52.39: one row, naming every wing it has something in.)
+        local names = {}
+        for _, w in ipairs(wingsFor(id, q, d, inLog[id])) do names[#names + 1] = w.name end
+        local fits, fitWords = D.Fits(id)
+        list[#list + 1] = { id = id, name = q.name, level = q.level, state = m.state, info = m.info, fits = fits, fitWords = fitWords,
+            wing = #names > 0 and table.concat(names, ", ") or nil }
+        if m.state == "done" then doneCount = doneCount + 1 end
         if breathe then breathe() end
     end
     local here = ns.nav and ns.nav:PlayerPos()
@@ -2048,13 +2124,14 @@ function D.StepNoteLines(name, runs, nameOf, named)
         end
         return table.concat(list, ", ")
     end
-    local ready, pick, inside, lead, opens, waits, later, done = {}, {}, {}, {}, {}, {}, 0, 0
+    local ready, pick, inside, lead, opens, waits, unknown, later, done = {}, {}, {}, {}, {}, {}, {}, 0, 0
     local seen = {}   -- (26.52.39: a quest over several wings is in several runs, and named once)
     local function put(list, id) if not seen[id] then seen[id] = true; list[#list + 1] = id end end
     for _, run in ipairs(runs) do
         for _, id in ipairs(run.ready or {}) do put(ready, id) end
         for _, id in ipairs(run.pickups or {}) do put(pick, id) end
         for _, id in ipairs(run.inside or {}) do put(inside, id) end
+        for _, id in ipairs(run.unknown or {}) do put(unknown, id) end
         for _, st in ipairs(run.leadIns or {}) do put(lead, st.id) end
         for _, u in ipairs(run.opens or {}) do put(opens, u.id) end
         for _, u in ipairs(run.waits or {}) do put(waits, u.id) end
@@ -2067,6 +2144,7 @@ function D.StepNoteLines(name, runs, nameOf, named)
     if #opens > 0 then out[#out + 1] = string.format("|cffff9933Opens when you hand in a finished one (%d):|r %s", #opens, names(opens)) end
     if #waits > 0 then out[#out + 1] = string.format("|cffff9933Opens after one you're on (%d):|r %s", #waits, names(waits)) end
     if #inside > 0 then out[#out + 1] = string.format("Given inside (%d): %s", #inside, names(inside)) end
+    if #unknown > 0 then out[#out + 1] = string.format("Flow doesn't know who gives %s: %s", #unknown == 1 and "it" or "them", names(unknown)) end
     if #pick == 0 and #lead == 0 and #opens == 0 then
         out[#out + 1] = "|cff66ff66You have every quest for it you can take now.|r"
     else
@@ -2196,7 +2274,10 @@ function D:Claims(id)
     if now ~= claimedFor then
         claimedFor, claimed = now, {}
         for _, run in ipairs(runs) do
-            for _, q in ipairs(run.pickups or {}) do claimed[q] = true end
+            for _, q in ipairs(run.pickups or {}) do
+                claimed[q] = true
+                for _, twin in ipairs(D.TwinsOf(q)) do claimed[twin] = true end
+            end
             local mine = not ns.leanLog.RunWaits(run.key)
             for _, st in ipairs(mine and run.leadIns or {}) do claimed[st.id] = true end
             for _, b in ipairs(mine and run.breadcrumbs or {}) do claimed[b.id] = true end
@@ -2550,7 +2631,7 @@ end
 --   complete(id) -> true when that quest in your log is finished
 function D.WorkInside(run, complete)
     if #(run.pickups or {}) + #(run.leadIns or {}) + #(run.inside or {}) + #(run.followups or {}) + #(run.opens or {})
-        + #(run.waits or {}) > 0 then return true end   -- (26.53.9: or one that opens after a quest you're on)
+        + #(run.waits or {}) + #(run.unknown or {}) > 0 then return true end   -- (26.53.9: or one that opens after a quest you're on)
     for _, id in ipairs(run.ready or {}) do
         if not complete(id) then return true end
     end
@@ -2586,6 +2667,38 @@ function D.AfterRun(rec, key, runOf, done)
 end
 
 -- (26.52.122: whose things lie in your bank or mail is QuestHeld.lua's.)
+-- Where fetching a quest outside the dungeon stands now:
+--   "go" it's a step; "had" in your log or done; "skipped" you skipped that step; "noplace" Flow has no spot for who gives
+--   it; "cant" not to be had now, and why in a few words; "unread" the quest data doesn't answer yet
+function D.FetchState(id)
+    local q = quest(id)
+    if not q then return "unread" end
+    local Q = ns.quests
+    if Q:InLog(id) or Q:IsCompleted(id) then return "had" end
+    if not D.TakeNow(q) then
+        local ok, code, arg = pcall(Q.WhyNot, Q, q)
+        return "cant", ok and Q.WhyText(code, arg, UnitLevel("player"), function(other) return (quest(other) or {}).name end) or nil
+    end
+    if #starterPoints(q) == 0 then return "noplace" end
+    if (ns.db.nav.hidden or {})["pickup:" .. id] then return "skipped" end
+    return "go"
+end
+-- What of a run is still to be fetched outside, its own quests first, then those that open one of them:
+-- { { id, name, giver, zone, state (D.FetchState's, without "had"), why } }
+function D.ToFetch(run)
+    local out = {}
+    local function add(id, lead)
+        local state, why = D.FetchState(id)
+        -- (A later part of a lead-in waits for the part before it: that one is the one to fetch.)
+        if state == "had" or (lead and state == "cant") then return end
+        local i = D.QuestInfo(id)
+        out[#out + 1] = { id = id, name = i.name, giver = i.giver, zone = i.zone, state = state, why = why }
+    end
+    for _, id in ipairs(run and run.pickups or {}) do add(id) end
+    for _, st in ipairs(run and run.leadIns or {}) do add(st.id, true) end
+    return out
+end
+
 -- What the entrance step says when everything outside is done, and with other runs on your route.
 D.READY_LINE = "Everything for it is picked up: you're ready to go in."
 function D.OthersLine(n)
@@ -2678,6 +2791,8 @@ end
 ns:Register("navGoal", "dungeon", {
     collect = function()
         local keys = D:PreparedKeys()
+        -- (26.53.236) Just loaded: no step of a run before its quests are worked out from all there is to read (RouteReady.lua).
+        if not ns.routeReady.RunsRead() then keys = {} end
         local okS, before = pcall(D.SeaPicks, D)
         before = okS and before or {}
         if #keys == 0 and #before == 0 then return nil end
@@ -2710,7 +2825,7 @@ ns:Register("navGoal", "dungeon", {
         for _, key in ipairs(keys) do
         local run = D:Run(key)
         if run and D.OnRouteNow(custom, anyLine, anyLine and F.HasDungeon(key)) then
-        local needed, unplaced = {}, {}
+        local needed, hidden = {}, ns.db.nav.hidden or {}
         -- (One dungeon at a time, LeanLog.lua: a run that waits its turn has its own quests listed as waiting, and its entrance
         -- while any is missing. The ones you were on your way to stay.)
         local first = ns.leanLog.RunWaits(key)
@@ -2718,8 +2833,10 @@ ns:Register("navGoal", "dungeon", {
         local function pickup(id, why, optional, role, other)
             local q = quest(id)
             if not q or ns.quests:InLog(id) then return end
+            -- (One you skipped stays listed as skipped, and isn't waited for: the entrance says it's left out.)
+            local waited = not optional and not hidden["pickup:" .. id]
             if taken[id] then
-                if not optional then needed[#needed + 1] = "pickup:" .. id end
+                if waited then needed[#needed + 1] = "pickup:" .. id end
                 return
             end
             -- Only what you can take now, the way the pickups source checks
@@ -2729,13 +2846,7 @@ ns:Register("navGoal", "dungeon", {
             if not D.TakeNow(q) then return end
             local pts = starterPoints(q)
             local g = starterNPC(q)
-            if #pts == 0 then
-                -- (Questie doesn't place its giver: said on the entrance step)
-                if not optional then
-                    unplaced[#unplaced + 1] = (q.name or "quest") .. (g and g.name and (" from " .. g.name) or "")
-                end
-                return
-            end
+            if #pts == 0 then return end   -- (Questie doesn't place its giver: said on the entrance step, D.ToFetch)
             goals[#goals + 1] = dress({
                 key = "pickup:" .. id, weight = optional and 1.2 or 1.0, optional = optional or nil, level = q.level,
                 npcs = g and g.name and { g.name } or nil, kind = "accept", points = pts,
@@ -2746,27 +2857,29 @@ ns:Register("navGoal", "dungeon", {
                 forRun = { name = run.name, wing = run.wing, dungeon = run.dungeon, role = role, other = other },
             }, id)
             taken[id] = true
-            if not optional then needed[#needed + 1] = "pickup:" .. id end
+            if waited then needed[#needed + 1] = "pickup:" .. id end
         end
         for _, id in ipairs(run.pickups) do pickup(id, "for " .. run.name, nil, "own") end
         for _, st in ipairs(lean and {} or run.leadIns) do pickup(st.id, "unlocks " .. (st.unlocks or "a dungeon quest"), nil, "before", st.unlocks) end
         -- (26.52.39) A finished quest whose hand-in opens one of this run's: handed in before you go in.
         local soft, handIns = {}, {}
+        local function inLogFirst(st)
+            local key2 = st.id .. ":done"
+            if st.inLog and not soft[key2] and not hidden[key2] then soft[key2] = true; needed[#needed + 1] = key2 end
+        end
         for _, u in ipairs(run.opens or {}) do
-            for _, st in ipairs(u.steps) do
-                local key2 = st.id .. ":done"
-                if not soft[key2] then soft[key2] = true; needed[#needed + 1] = key2 end
-            end
+            for _, st in ipairs(u.steps) do inLogFirst(st) end
             handIns[#handIns + 1] = u.name
         end
         -- (26.53.9) One that opens after a quest you're on: that quest's steps first, by its hand-in.
         local after = {}
         for _, u in ipairs(run.waits or {}) do
-            for _, st in ipairs(u.steps) do
-                local key2 = st.id .. ":done"
-                if not soft[key2] then soft[key2] = true; needed[#needed + 1] = key2 end
-            end
+            for _, st in ipairs(u.steps) do inLogFirst(st) end
             after[#after + 1] = tostring(u.name or "one of its quests")
+        end
+        -- (And a longer lead-in you're in the middle of: its next part is there once this one is handed in.)
+        for _, u in ipairs(not lean and run.unlocks or {}) do
+            for _, st in ipairs(u.steps or {}) do inLogFirst(st) end
         end
         -- Breadcrumbs: picked up only on the way, never part of the chain.
         for _, b in ipairs(not lean and run.breadcrumbs or {}) do pickup(b.id, "leads to " .. (b.leadsTo or "a dungeon quest"), true, "crumb", b.leadsTo) end
@@ -2791,17 +2904,19 @@ ns:Register("navGoal", "dungeon", {
         -- (26.52.120) Just came out, and a quest of your log isn't done in there: the step stays, to go back in for it, or on
         -- to the next wing. (Out as a ghost: you're on your way back already.)
         local just = been ~= nil and been.key == run.dungeon and not (been.left and D.QuestsLeft(run, finished) and not ns.dungeonLeft.Ghost())
-        if run.entrance and inside and not currentDungeon() and not just then
+        local fetch, unread = D.ToFetch(run), false
+        for _, f in ipairs(fetch) do if f.state == "unread" then unread = true end end
+        if run.entrance and inside and not currentDungeon() and not just and not unread then
             local details = { run.empty and D.EMPTY_STEP or (run.count or 0) == 0 and D.DONE_STEP
                 or string.format("%d quest%s for this run.", run.count, run.count == 1 and "" or "s") }
-            local picks = #needed
-            for _ in pairs(soft) do picks = picks - 1 end
-            if picks > 0 then details[#details + 1] = string.format("After the %d pickup%s.", picks, picks > 1 and "s" or "") end
+            for _, l in ipairs(ns.dungeonFirst.FetchLines(fetch)) do details[#details + 1] = l .. "." end
+            local unknown = D.UnknownLine(run, D.QuestInfo)
+            if unknown then details[#details + 1] = unknown .. "." end
             if #handIns > 0 then details[#details + 1] = "Hand in what's finished first: it opens " .. table.concat(handIns, ", ") .. "." end
             if #after > 0 then details[#details + 1] = "First what you're on: it opens " .. table.concat(after, ", ") .. "." end
             if #needed == 0 and (run.count or 0) > 0 then details[#details + 1] = D.READY_LINE end
             if #keys > 1 then details[#details + 1] = D.OthersLine(#keys - 1) end
-            for _, u in ipairs(unplaced) do details[#details + 1] = "Not on the map (find the giver yourself): " .. u .. "." end
+
             for _, l in ipairs(ns.dungeonLeft.RouteLines(run.dungeon, run.wing)) do details[#details + 1] = l end
             goals[#goals + 1] = {
                 key = "dungeon:" .. run.key, weight = 0.8, kind = "waypoint", points = { run.entrance },
@@ -2869,8 +2984,9 @@ function D.QuestInfo(id)
     elseif q.Starts and q.Starts.Item and q.Starts.Item[1] then
         info.item = true
     elseif q.Starts and q.Starts.GameObject and q.Starts.GameObject[1] then
-        local o = ns.quests:QuestieGet("GetObject", q.Starts.GameObject[1])
-        info.giver = o and o.name or nil
+        local o = object(q.Starts.GameObject[1])
+        local zone = o and (o.zoneID or next(o.spawns or {}))
+        info.giver, info.zone = o and o.name or nil, zone and ns.quests:ZoneName(zone) or nil
     end
     return info
 end
@@ -2954,6 +3070,7 @@ function D.QuestLines(run, info)
     end
     for _, st in ipairs(run.leadIns or {}) do add("Unlock:", st.id) end
     for _, id in ipairs(run.pickups or {}) do add("Pick up:", id) end
+    for _, id in ipairs(run.unknown or {}) do add("Flow doesn't know who gives it:", id) end
     local atHandIn = {}
     for _, u in ipairs(run.opens or {}) do atHandIn[u.id] = true; add("Opens at a hand-in:", u.id) end
     -- (26.53.9: the quest the lead-ins, or one you're on, are for: it was counted and never named.)
@@ -2983,6 +3100,7 @@ function D.Summary(run, solo, info)
     local nb = #(run.breadcrumbs or {})
     if nb > 0 then parts[#parts + 1] = nb .. " breadcrumb" .. (nb > 1 and "s" or "") .. " on the way" end
     if #run.inside > 0 then parts[#parts + 1] = #run.inside .. " start inside" end
+    if #(run.unknown or {}) > 0 then parts[#parts + 1] = #run.unknown .. " with a giver Flow doesn't know" end
     if #run.followups > 0 then parts[#parts + 1] = #run.followups .. " follow-up" .. (#run.followups > 1 and "s" or "") end
     if #parts > 0 then lines[#lines + 1] = table.concat(parts, ", ") .. "." end
     if run.next > 0 then lines[#lines + 1] = run.next .. " more next run." end
@@ -3012,23 +3130,25 @@ end
 -- 0.35.295: "Just say 3 of 5. If I hover: 3 quests completed, you're on 1,
 -- you're missing 1, there's 5 total." Pure: the numbers.
 --   done: handed in before; on: in your log; missing: still to pick up
---   outside; inside: start inside the dungeon; later: not on this trip; total: all of them.
+--   outside; inside: start inside the dungeon; unknown: Flow doesn't know who gives them, so never "to pick up outside";
+--   later: not on this trip; total: all of them.
 -- (26.53.9: the dungeon's own quests, as Flow Dungeon Map counts them (DW.WholeCounts), so both say the same number. The
 -- other quests that come before one of them were counted in with them, and its own quest wasn't: before.)
+-- Every place that says a run's or a dungeon's numbers goes by this one.
 function D.Counts(run)
     local done = run.done or 0
     local on = #(run.ready or {})
     local missing = #(run.pickups or {}) + #(run.unlocks or {})
     local inside = #(run.inside or {}) + #(run.followups or {})
-    local later = (run.next or 0) + #(run.toolong or {})
+    local unknown, later = #(run.unknown or {}), (run.next or 0) + #(run.toolong or {})
     local before, seen = 0, {}
     for _, u in ipairs(run.unlocks or {}) do
         for _, st in ipairs(u.steps or {}) do
             if not seen[st.id] then seen[st.id] = true; before = before + 1 end
         end
     end
-    return { done = done, on = on, missing = missing, inside = inside, later = later, before = before,
-             total = done + on + missing + inside + later }
+    return { done = done, on = on, missing = missing, inside = inside, unknown = unknown, later = later, before = before,
+             total = done + on + missing + inside + unknown + later }
 end
 -- Pure: "2 other quests come first."
 function D.BeforeText(n) return n == 1 and "1 other quest comes first" or string.format("%d other quests come first", n) end
@@ -3037,19 +3157,36 @@ function D.CountText(run)
     local c = D.Counts(run)
     return string.format("%d of %d", c.done, c.total)
 end
--- Pure: the same in full, one short line each (a heading first).
-function D.CountLines(run)
+-- Pure: "1 more: Flow doesn't know who gives it (The Mad King)"; nil: none. info (optional): D.QuestInfo.
+function D.UnknownLine(run, info)
+    local ids, names = run.unknown or {}, {}
+    if #ids == 0 then return nil end
+    for _, id in ipairs(info and ids or {}) do names[#names + 1] = tostring((info(id) or {}).name) end
+    return string.format("%d more: Flow doesn't know who gives %s%s", #ids, #ids == 1 and "it" or "them",
+        #names > 0 and " (" .. table.concat(names, ", ") .. ")" or "")
+end
+-- Pure: the same in full, one short line each (a heading first). o (optional): { fetch = D.ToFetch's answer, info =
+-- D.QuestInfo, all = Ctrl is held: every quest to fetch on a line of its own }
+function D.CountLines(run, o)
+    o = o or {}
     local c = D.Counts(run)
     local function q(n) return n == 1 and "1 quest" or (n .. " quests") end
     local out = { run.name or "Dungeon run" }
     out[#out + 1] = string.format("- %s completed", q(c.done))
     out[#out + 1] = string.format("- You're on %s", q(c.on))
     out[#out + 1] = string.format("- You're missing %s%s", q(c.missing), c.missing > 0 and " (to pick up outside)" or "")
+    for _, l in ipairs(ns.dungeonFirst.FetchLines(o.fetch, o.all)) do out[#out + 1] = "- " .. l end
     if c.before > 0 then out[#out + 1] = "- " .. D.BeforeText(c.before) end
     if c.inside > 0 then out[#out + 1] = string.format("- %s inside the dungeon", c.inside == 1 and "1 starts" or (c.inside .. " start")) end
+    if c.unknown > 0 then out[#out + 1] = "- " .. D.UnknownLine(run, o.info) end
     if c.later > 0 then out[#out + 1] = string.format("- %d not for this trip", c.later) end
     out[#out + 1] = string.format("- %s in all", q(c.total))
     return out
+end
+
+-- The same for a tooltip now: what to fetch before you go by name and place, all of it with Ctrl held.
+function D.CountTip(run, ctrl)
+    return D.CountLines(run, { fetch = D.ToFetch(run), info = D.QuestInfo, all = ctrl })
 end
 
 -- The dungeon route (0.35.257). "If I enter that mode, it's not clear I'm in
@@ -3070,7 +3207,7 @@ function D:ModeItems()
     local items = { { title = true, text = name } }
     local function grey(text) return { text = "|cff999999" .. text .. "|r", disabled = true } end
     if run then
-        for i, line in ipairs(D.CountLines(run)) do
+        for i, line in ipairs(D.CountTip(run)) do
             if i > 1 then items[#items + 1] = grey(line) end
         end
         items[#items + 1] = grey(D.HaveLine(run))
@@ -3169,6 +3306,7 @@ function D:AskParty(run)
         return out
     end
     local need = names(run.pickups)
+    for _, name in ipairs(names(run.unknown)) do need[#need + 1] = name end
     for _, st in ipairs(run.leadIns or {}) do
         local i = D.QuestInfo(st.id)
         if i and i.name then need[#need + 1] = i.name end
@@ -3203,9 +3341,9 @@ end
 -- Pure: "do I have them all?" for one run.
 function D.HaveLine(run)
     local c = D.Counts(run)
-    local have, get = c.on, c.missing
-    local inside = #(run.inside or {})
+    local have, get, inside = c.on, c.missing, c.inside
     local tail = inside > 0 and string.format(" %d more start%s inside.", inside, inside == 1 and "s" or "") or ""
+    if c.unknown > 0 then tail = tail .. " " .. D.UnknownLine(run) .. "." end
     if get == 0 and have == 0 then return "Nothing to pick up outside." .. tail end
     if get == 0 then return string.format("You have all %d of its quests you can get outside: ready to go.%s", have, tail) end
     return string.format("You have %d of %d: %d still to pick up before you go in%s.%s", have, have + get, get,
@@ -3577,17 +3715,20 @@ local function runRow(run)
     local levels = D.RangeText(run.lo, run.hi) or (DQ and DQ.Levels(run.list))
     local zone = D.ZoneOfRun(run)
     local where = run.where or zone
-    local lines = run.empty and { run.name, "- " .. D.EmptyWhy(run) } or D.CountLines(run)
-    if not run.empty then lines[#lines + 1] = "- about " .. ratioText(run) .. " your questing XP per hour" end
-    if levels then table.insert(lines, 2, "- level " .. levels .. D.FromWords(run.lo and run.levelsFrom)) end
-    if where then table.insert(lines, 2, "- its entrance: " .. where) end
-    local turn = D:IsPrepared(run.key) and ns.leanLog.RunTip(run.key)
-    if turn then lines[#lines + 1] = "- " .. turn end
-    lines[#lines + 1] = D:IsPrepared(run.key) and "On your route. Its menu: its quests, one by one, and how it's on your route."
-        or (run.empty and "Its menu: its entrance and its map." or "Its menu: its quests, one by one, and its map.")
+    local function tip(ctrl)
+        local lines = run.empty and { run.name, "- " .. D.EmptyWhy(run) } or D.CountTip(run, ctrl)
+        if not run.empty then lines[#lines + 1] = "- about " .. ratioText(run) .. " your questing XP per hour" end
+        if levels then table.insert(lines, 2, "- level " .. levels .. D.FromWords(run.lo and run.levelsFrom)) end
+        if where then table.insert(lines, 2, "- its entrance: " .. where) end
+        local turn = D:IsPrepared(run.key) and ns.leanLog.RunTip(run.key)
+        if turn then lines[#lines + 1] = "- " .. turn end
+        lines[#lines + 1] = D:IsPrepared(run.key) and "On your route. Its menu: its quests, one by one, and how it's on your route."
+            or (run.empty and "Its menu: its entrance and its map." or "Its menu: its quests, one by one, and its map.")
+        return lines
+    end
     return {
         text = rowText(run, where, levels),
-        tipLines = lines, zone = zone, empty = run.empty or nil,
+        tipLines = tip(false), ctrlTip = tip, zone = zone, empty = run.empty or nil,
         checked = D:IsPrepared(run.key), state = run.name, opens = true, run = run.key,
         tick = function() D:SetRunMode(run, D:IsPrepared(run.key) and "off" or "with") end,   -- (its box, or Ctrl + click: Menu.Tick)
         refresh = function(it) it.checked, it.text = D:IsPrepared(run.key), rowText(run, where, levels) end,   -- (back here from its menu: its tick as it is now)
@@ -3914,7 +4055,8 @@ local function dirty() D.dirty = true end
 ns:On("PLAYER_XP_UPDATE", onXP)
 ns:On("PLAYER_ENTERING_WORLD", function()
     onXP()
-    ns.startUp.Queue("dungeon quests", "route", function() buildIndex(); finishRun(); onZone() end, 5)
+    -- (With a run on your route it's the route's own business, and its entrance waits for it: RouteReady.lua.)
+    ns.startUp.Queue("dungeon quests", "route", function() buildIndex(); finishRun(); onZone() end, D:Prepared() and 1.5 or 5)
 end)
 ns:On("ZONE_CHANGED_NEW_AREA", function() finishRun(); onZone() end)
 ns:On("QUEST_LOG_UPDATE", dirty)

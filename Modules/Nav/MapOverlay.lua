@@ -3105,7 +3105,7 @@ local function updateList(rest)
         nBlocked > 0 and string.format("  |cffff7070(%d blocked, listed below)|r", nBlocked) or "",
         (ns.nav.zoneNote and ("  |cff888888" .. ns.nav.zoneNote .. "|r") or "")
             .. (lead and ns.focus.State() == "first" and ("  " .. ns.theme:ModeText("custom", "(changed by you)")) or ""))
-    if #plan == 0 and #rare == 0 then title = profsOnly and ns.profFocus.EmptyText() or ns.routeMode.Ask("empty") or "Nothing on this route right now. Try Route: Optimal (above)." end
+    if #plan == 0 and #rare == 0 then title = ns.routeReady.EmptyText() or profsOnly and ns.profFocus.EmptyText() or ns.routeMode.Ask("empty") or "Nothing on this route right now. Try Route: Optimal (above)." end
     -- A dungeon run's steps on another continent (not on the route): where they are.
     local away = awayStops()
     if #plan == 0 and #away > 0 then

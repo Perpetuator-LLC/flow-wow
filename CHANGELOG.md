@@ -1,5 +1,15 @@
 # Changelog
 
+## 26.53.236
+
+Not checked in game yet:
+
+- **A dungeon run on your route takes you to its quests before its entrance, always.** "Enter Gnomeregan" stood first with a quest still to fetch in Orgrimmar. That happened when a tick under "Route includes" (New quests) took the quest off the route: the entrance, which no tick touches, was all that was left. Now whatever shortens your route (a tick, a zone, Auto, Shortest, a custom route, a trip) keeps a run's quests in front of its entrance, and the boat or zeppelin to them too. If one still can't be on the route, the entrance waits and says for which.
+- **No route from half the steps.** Right after a login or a `/reload` the arrow waits until your quest log, the quests you've done and who gives which quest are read, 10 seconds at most, and says what it's reading; the Flow Tracker says "Getting your route ready...". A dungeon's entrance waits until the run's own quests are worked out.
+- **What to fetch is named, with where:** "Before you go: Rig Wars (Nogg, Orgrimmar)", in the dungeon's tooltip in the menus, on its step and in Flow Dungeon Map. Hold Ctrl for all of them. One you skipped, or can't take yet, is left out and said so.
+- **The numbers are right:** a quest you get from a thing inside the dungeon (the Sparklematic in Gnomeregan) counts as starting inside, not "to pick up outside". One quest under several numbers counts once. And one whose giver nobody knows is a line of its own: "1 more: Flow doesn't know who gives it (The Mad King)". The menus, Flow Dungeon Map, Flow Dungeon Quests and `/flow dungeons` all count the same way.
+- The diagnostics say what was read in the first 30 seconds after a load and what led the route ("--- first 30 seconds"), note it as a problem when a dungeon's entrance leads with quests still to get, and log each change under "Route includes".
+
 ## 26.53.235
 
 Not checked in game yet:
