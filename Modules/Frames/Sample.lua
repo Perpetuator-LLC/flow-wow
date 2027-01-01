@@ -91,6 +91,7 @@ function SM.Fill(areas, row, unit)
 end
 function SM.Show(p, areas, row)
     local UF = ns.unitFrames
+    row = SM.Sided(p, row)
     S.Name(p, row.name)
     S.Square(p, { level = row.level or SM.LEVEL, mine = SM.LEVEL, range = SM.RANGE, class = row.class or "normal", mark = row.mark, friend = row.friend })
     local role = ns.style.Colour() == "class" and (row.role or row.you and select(2, UnitClass("player"))) or nil
@@ -106,12 +107,19 @@ function SM.Show(p, areas, row)
     UF.Numbers(p, nil, row.hp[1], row.hp[2], row.state)
     UF.PowerText(p, nil, has.mp[1], has.mp[2])
 end
+-- With "Horde or Alliance" ticked they are players, one of each side beside each other.
+local SIDES = { { name = "Horde player", class = "Horde", role = "SHAMAN", level = 42, power = 0 }, { name = "Alliance player", class = "Alliance", role = "PALADIN", level = 41, power = 0 } }
+function SM.Sided(p, row)
+    if not ns.frameChoices.Spec(p.kind).crest then return row end
+    return setmetatable(SIDES[p.nth == 2 and 2 or 1], { __index = row })
+end
 function SM.Power(p, row) return row.form and ns.frameExtra.Has(p.kind, "mana") and row.form or row end
 function SM.New(parent, kind, i)
     local UF, row = ns.unitFrames, SM.Row(kind, i)
     local h = CreateFrame("Frame", nil, parent)
     h.unit, h.row = false, row
     h.draw = UF.Draw(h, kind, 1, false)
+    h.draw.nth = i
     h.areas = { AR.New(h, true, true), AR.New(h, false, true) }
     h.draw.tell = function(q) UF.Numbers(q, nil, row.hp[1], row.hp[2], row.state); UF.PowerText(q, nil, unpack(SM.Power(q, row).mp)) end
     return h

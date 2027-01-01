@@ -74,9 +74,10 @@ function PG.Kinds() return PG.picked == PG.ALL and { "player", "target" } or { P
 local function samples()
     local on, row, across = {}, {}, 0
     for _, kind in ipairs(PG.Kinds()) do
-        -- (One by itself that has a cast bar: as it is, and casting beside it.)
-        local cast = PG.picked ~= PG.ALL and C.Spec(kind).cast
-        for i = 1, math.max(SM.Many(kind), cast and 2 or 1) do
+        -- (One by itself that has a cast bar: as it is, and casting beside it. With the crests: one of each side.)
+        local alone = PG.picked ~= PG.ALL
+        local cast = alone and C.Spec(kind).cast
+        for i = 1, math.max(SM.Many(kind), alone and (cast or C.Spec(kind).crest) and 2 or 1) do
             local h = sample(kind, i)
             h.draw.always = cast and i == 2 or nil
             fill(h)

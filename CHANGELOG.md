@@ -1,5 +1,11 @@
 # Changelog
 
+## 26.53.251
+
+Not checked in game yet:
+
+- **Horde or Alliance on the unit frames.** Tick it (Flow HUD, Unit frames; Target, Its target, Focus, Focus target) and a small crest of their side stands by a player's name. It's off at first. Animals, the people of a town and anybody whose side the game doesn't tell have none.
+
 ## 26.53.250
 
 From playing with the unit frames. Not checked in game yet:

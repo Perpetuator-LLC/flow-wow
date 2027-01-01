@@ -369,3 +369,50 @@ ns:Register("test", "frames cast: what you chose before stays chosen, and icons 
         t:eq(lower.y, ns.auraArea.ON + 14, "buffs on the frame stand over the cast bar's room")
     end)
 end)
+
+ns:Register("test", "frames crest: Horde or Alliance by a player's name, off at first, on what you target only (26.53.251)", function(t)
+    local Q = ns.plateSquare
+    world(function(w)
+        local side, player = "Horde", true
+        for kind in pairs({ player = 1, party = 1, raid = 1, pet = 1, boss = 1, partypet = 1 }) do t:ok(not C.Used(kind, C.Field("crest")), kind .. ": not asked") end
+        for kind in pairs({ target = 1, targettarget = 1, focus = 1, focustarget = 1 }) do t:ok(C.Used(kind, C.Field("crest")) and C.Get(kind, "crest") == false, kind .. ": off at first") end
+        with(ns.plateOwn, "SideOf", function() return side end, function()
+            with(ns.rotation, "Yes", function() return player end, function()
+                t:eq(UF.SideOf("target"), "Horde", "a player of the Horde")
+                side = "Alliance"; t:eq(UF.SideOf("target"), "Alliance", "of the Alliance")
+                side = "Neutral"; t:eq(UF.SideOf("target"), nil, "of neither")
+                side = nil; t:eq(UF.SideOf("target"), nil, "the game doesn't say")
+                side, player = "Horde", false; t:eq(UF.SideOf("target"), nil, "one of the town: no crest")
+            end)
+        end)
+        UF.Apply()
+        local p = w.frames.target.draw
+        ns.plateSlim.Name(p, "Somebody")
+        local function put(class) ns.plateSlim.Square(p, { level = 40, mine = 40, range = 8, class = class }) end
+        put("normal")
+        local room, numbers = p.name:GetWidth(), p.nums.health:GetWidth()
+        t:ok(not p.square.has.sign, "nothing at first")
+        put("Alliance")
+        t:ok(p.square.has.sign and p.name:GetWidth() < room, "a crest: the name makes room for it")
+        t:near(p.nums.health:GetWidth(), numbers, 0.01, "the numbers don't")
+        t:ok(Q.SIGNS.Horde and Q.SIGNS.Alliance and not Q.RINGS.Horde, "the nameplates' own crests, and no dragon round the picture")
+    end)
+end)
+
+ns:Register("test", "click: Horde or Alliance, on your target's page of Flow Unit Frames: one of each side beside each other (26.53.251)", function(t)
+    local back, PG = ns.tests.HudWas(), ns.framePage
+    world(function()
+        PG.Open("target")
+        local tick = PG.page.lines:Find("crest")
+        t:ok(tick ~= nil, "the tick is there, without More")
+        t:runs("a click on it", tick:GetScript("OnClick"), tick, "LeftButton")
+        local a, b = PG.page.samples.target, PG.page.samples.target2
+        t:ok(C.Get("target", "crest") == true and a:IsShown() and b:IsShown(), "two samples")
+        t:ok(a.draw.put.class == "Horde" and b.draw.put.class == "Alliance" and a.draw.square.has.sign, "one of each side")
+        tick = PG.page.lines:Find("crest")
+        tick:GetScript("OnClick")(tick, "LeftButton")
+        t:ok(a.draw.put.class == "elite", "off: the ogre again")
+    end)
+    ns.editPanes.Close()
+    back()
+end)

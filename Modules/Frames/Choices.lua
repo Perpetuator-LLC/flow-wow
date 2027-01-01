@@ -115,6 +115,8 @@ C.FIELDS = {
     { key = "mana", label = "Mana in a form", full = true, only = { player = true }, class = { DRUID = true }, options = C.ON,
         tip = "A thin line of your mana while you have energy or rage. WoW's own goes while this shows." },
     { key = "level", label = "Level", full = true, more = true, options = C.ON },
+    { key = "crest", label = "Horde or Alliance", only = { target = true, targettarget = true, focus = true, focustarget = true }, options = C.ON, card = "words",
+        tip = "A small crest of their side by a player's name. Nothing for anybody else." },
     { key = "side", label = "Picture at", full = true, more = true, options = { { "left", "Left" }, { "right", "Right" } } },
     { key = "power", label = "Power", full = true, more = true, tip = "Mana, rage or energy.", options = C.ON },
     { key = "cast", label = "Cast bar", only = { player = true, target = true, focus = true, boss = true }, options = C.CASTS, slim = C.CASTS_SLIM },
@@ -127,7 +129,7 @@ function C.Field(key) return fields[key] end
 -- What each has until you choose: for all, and for one kind over that. (You: Flow Buffs has your buffs; what hurts you is big, and off while
 -- Flow Buffs lists it: C.First.)
 C.FIRST = {
-    all = { look = "full", width = 180, high = 20, picture = "none", words = "above", side = "left", numbers = "full", level = true, power = true, cast = "in", range = true, groups = "across", powerText = "none", combo = false, mana = true,
+    all = { look = "full", width = 180, high = 20, picture = "none", words = "above", side = "left", numbers = "full", level = true, power = true, cast = "in", range = true, groups = "across", powerText = "none", combo = false, mana = true, crest = false,
         debuffs = "off", debuffSize = 22, debuffWhich = "all", debuffCount = 8, buffs = "off", buffSize = 22, buffWhich = "all", buffCount = 8 },
     player = { width = 210, high = 26, powerText = "total", picture = "still", debuffs = "top", debuffSize = 30 },
     target = { width = 210, high = 26, powerText = "percent", combo = true, picture = "still", side = "right", debuffs = "top", debuffSize = 30, buffs = "bottom", buffCount = 16 },

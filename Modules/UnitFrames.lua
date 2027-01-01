@@ -392,6 +392,12 @@ function UF.Mark(unit)
     return nil
 end
 
+-- A player's side: "Horde", "Alliance", or nil for anybody else, and where the game won't say.
+function UF.SideOf(unit)
+    if not ns.rotation.Yes(UnitIsPlayer(unit), false) then return nil end
+    local side = ns.plateOwn.SideOf(unit)
+    return (side == "Horde" or side == "Alliance") and side or nil
+end
 local function updateSquare(f)
     local unit, s = f.unit, f.square
     s.level, s.class, s.mark = nil, nil, nil
@@ -400,6 +406,7 @@ local function updateSquare(f)
         s.mine = (ns.plateOwn.Kind("player"))
         s.friend = not (UnitCanAttack and ns.rotation.Yes(UnitCanAttack("player", unit), false))
         s.mark = UF.Mark(unit)
+        s.class = C.Spec(f.kind).crest and UF.SideOf(unit) or s.class
     end
     if not S.Square(f.draw, s) then s.mark = nil; S.Square(f.draw, s) end
     if unit == "target" then S.Notch(f.draw, s.friend == false and there(unit)) end
