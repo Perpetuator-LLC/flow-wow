@@ -247,7 +247,9 @@ ns:Register("test", "craft cap: a craft said to the game goes with what it's for
         ns.craftCap.Begin = function() error("on purpose", 0) end
         local noted
         stand({ ns.problems, "Note", function() noted = true end }, function()
-            t:eq(H.Craft(DISH, 3, { by = "Make", prof = "Cooking" }), true, "an error of Flow's there: the craft is sent all the same")
+            ns.fallBack.OnPurpose(function()
+                t:eq(H.Craft(DISH, 3, { by = "Make", prof = "Cooking" }), true, "an error of Flow's there: the craft is sent all the same")
+            end)
         end)
         t:ok(noted, "and the error is noted")
         begun = {}

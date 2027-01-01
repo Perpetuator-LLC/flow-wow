@@ -1410,6 +1410,8 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
 - **Missed quests**: quests you skipped in zones you've quested in (`/flow missed`).
 
 ### Professions
+- **What a training quest asks for, before you walk to it** (26.53.186, not checked in game yet): the step for Artisan Cooking's quest lists what to bring, what you have and what's in your bank. With
+  "Buy what's missing at the auction house" ticked, what you lack is bought on the way there.
 - **Crafting for skill stops at your training cap** (26.53.185): the run you started with Flow's Make button or Flow Batch ends when the skill can't rise any more, and Flow names the next tier and who
   teaches it. Before you craft it says if that tier can be learned already; at the cap the button is off, with the reason. Dishes for a quest, a writ or an upgrade go on, and so does anything you start yourself.
 - **What this zone has for each gathering profession** (26.52.108, tabs since 26.52.125, not checked in game yet): one row of tabs at the top of the Flow Router,

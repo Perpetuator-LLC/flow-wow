@@ -2492,7 +2492,7 @@ ns.nav.LearnStep = learnStep
 -- (26.52.3) And a profession's own training: its next tier (train:<prof>), recipes you hold the materials for
 -- (learnheld:), a trainer whose list Flow hasn't read (trainerlist:).
 local function profTraining(g)
-    return type(g.key) == "string" and ((g.provider == "errands" and g.key:find("^train:") ~= nil)
+    return type(g.key) == "string" and ((g.provider == "errands" and g.key:find("^train:") ~= nil) or g.provider == "tierbuy"   -- (what its quest asks for: TierItems.lua)
         or (g.provider == "skillplan" and (g.key:find("^train:") or g.key:find("^learnheld:") or g.key:find("^trainerlist:")) ~= nil))
 end
 ns:Register("routeKind", "training", { order = 40, default = true, profMode = true,

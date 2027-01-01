@@ -1,5 +1,13 @@
 # Changelog
 
+## 26.53.186
+
+Not checked in game yet:
+
+- **What a training quest asks for, before you walk to it.** The step that takes the quest for your next tier (Artisan Cooking) now says to bring things, and its tooltip lists them; hold Ctrl to see what you have of each and what lies in your bank. How many is said where the quest's own words have it. This comes from your quest data add-on (Questie), so without one Flow says nothing.
+- With "Buy what's missing at the auction house" ticked for the profession, what you lack is bought on the way there, from a vendor or at the auction house, whichever costs less in all. Skip one, or have too little gold, and the quest's step stays.
+- What you have of those things isn't sold while the quest is ahead of you.
+
 ## 26.53.185
 
 Not checked in game yet:
