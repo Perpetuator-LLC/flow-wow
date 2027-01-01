@@ -546,7 +546,7 @@ function RT.First(goals, first, by, o)
     local ph = RT.Now(o.me)
     if not RT.on then return first, by end
     if ph == "out" then
-        if by == "you picked it" or by == "frozen" or by == "urgent" then return first, by end
+        if by == "you picked it" or by == "frozen" or by == "urgent" or by == "started" then return first, by end
         local back, near
         for _, g in ipairs(goals) do
             if g.key == RT.on.key and ns.nav.AwayCont(g, o.me and o.me.cont) == nil then return g.key, RT.BY end

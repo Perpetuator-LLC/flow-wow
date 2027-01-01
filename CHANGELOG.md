@@ -1,5 +1,16 @@
 # Changelog
 
+## 26.53.200
+
+Not checked in game yet:
+
+- **A quest that starts the moment you accept it now leads your route.** With First Aid's Triage, the patients were dying and the arrow went off to another quest. Now a quest like that (an escort, a fight, people to save) goes first as soon as you take it, until it's done or failed, for half an hour at most. It goes before steps you had put first earlier. Put another step first, or skip it, and Flow follows you.
+- **Its step says what to do.** "Use Triage Bandage on the soldiers, critically injured first", where your quest log only says "15 Patients Saved!". The order is named only when the quest's own text gives one; hold Ctrl for all of it and what the quest asks. This goes for every quest done with something it gives you, when its quest log line names neither the item nor whom to use it on.
+- The item is where it always is: on the step's row in the Flow Tracker, and on your Flow key while your target is one of them. Once the quest has failed, neither offers it any more.
+- **Failed, and its giver is near:** "abandon it and take it again" comes first for a quarter of an hour while you're within 150 yards, and its tooltip says why. Further away it has its usual place. Flow never abandons a quest for you.
+- A quest that has begun isn't held back for your level any more: you're in the middle of it.
+- For reports: the diagnostics now keep what each NPC offered you and when, and say when a quest your route sent you for wasn't among it, with the NPC's own words.
+
 ## 26.53.199
 
 Not checked in game yet:

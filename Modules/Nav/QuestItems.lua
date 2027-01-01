@@ -63,7 +63,8 @@ end
 function QI.Plan(rows, itemFor, max)
     local out, seen = {}, {}
     for i, r in ipairs(rows) do
-        local quest = r.shown and QI.QuestOf(r.key) or nil
+        -- (26.53.200: a failed quest's thing may still be in your bags, and does nothing.)
+        local quest = r.shown and not tostring(r.key):find(":failed$") and QI.QuestOf(r.key) or nil
         local item = quest and itemFor(quest) or nil
         if item and not seen[item] and #out < (max or QI.MAX) then
             seen[item] = true

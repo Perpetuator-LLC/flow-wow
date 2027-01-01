@@ -1963,6 +1963,16 @@ your group (`Modules/Quests/EscortParty.lua`, `ns.escortParty`, 26.53.35) is ans
 quest came is checked (`EP.Check`) and kept for the diagnostics (`EP.Lines`, under "shared quests"). Names go through `EP.Same`: on Forever `UnitName` gives a first and a last name, messages
 "First Last", the combat log "First-Last-Realm". You starting one: `EP.Count` names who isn't on it (`EP.Way`: a way of asking the game is believed only when it knows *you* are on it), and
 `EP.HoldLine` adds to the held page's line who is known not to be able to join. Never written to the party.
+**And once it's taken, it leads** (`Modules/Quests/StartedQuest.lua`, `ns.startedQuest`, 26.53.200). `QUEST_ACCEPTED` asks `SN.Kind` (whatever the setting) and keeps
+`ns.db.nav.started.taken[quest] = { t, over }` for the character; `N:Options` asks `SQ.First` before every other rule and gives `by = "started"`: the quest's own objective step,
+not its hand-in, for `SQ.LEAD_SECS` (30 min: an escort can be lost without the game failing the quest). `over` names what you had put first by then: that gives way, a pick made since
+doesn't. `SQ.Asked` keeps its steps through every cut (`N.PickedIn`), and `SQ.Running` lifts the holds for level, elites and an escort's enemies. A new word for `by` has to be known in
+`B.HOLDS` (Beside), `RT.First` (RoundTrip), `RW.Theme` (RouteWatch: counted with "urgent", kept on purpose), `MK.BY_WORDS` (MarkTip) and `BR.Look`'s `held` (BetterRoute).
+**Failed:** `SQ.Mark` gives `<quest>:failed`, and `pickup:<quest>` once you've abandoned it, `urgentYards` (`SQ.AGAIN_YARDS`) for `SQ.AGAIN_SECS` after it was first seen failed.
+**What to use on whom:** an objective done with the quest's thing carries `goal.useOn = { item, who, words, have, need }` (Goals.lua); `SQ.UseWords` (pure) makes the row when the log's words name
+neither, unless `HowTo.lua` has the data's own instruction; `SQ.Order` takes an order only from the quest's own text (every creature named there, and the sentence of the first says so; English).
+**What an NPC offered** is in the trail of "--- auto accept" at every window (`AT.OfferLines`), with "NOT OFFERED" and the NPC's words for a `pickup:` step of theirs that wasn't there. Why a giver
+holds a quest back (Triage while somebody else is at it?) isn't known: those lines are there to settle it, and the player is told nothing meanwhile.
 
 `Modules/Nav/Crossings.lua` (`ns.crossings`, registry `crossing`): `{ how, faction, a = { name, place, map, x, y }, b = ... }`,
 a zeppelin or boat between two continents. Its `navGoal` gives one step a continent where steps of yours wait

@@ -415,7 +415,7 @@ local function questGoals(db, q, goals, opts)
                 -- Done with a thing the quest gives you (the Kombobulator): you use it on them, not kill them.
                 local toolId = ns.quests.ToolOf(quest)
                 local tool = toolId and call(db, "GetItem", toolId)
-                toolName = tool and tool.name or (toolId and "what the quest gave you") or nil
+                toolName = tool and tool.name or (toolId and (ns.itemName.Of(toolId) or "what the quest gave you")) or nil
                 local deed = ns.questGivers.DeedOf(od, obj.text, quest, targets)   -- (26.53.20)
                 verb = deed == "talk" and "Speak with" or (toolId or deed == "use") and "Use" or "Kill"
                 what = #targets > 0 and ns.quests.OrList(targets) or od.Text
@@ -533,7 +533,8 @@ local function questGoals(db, q, goals, opts)
                 end
                 local grouped = opts.grouped
                 if grouped == nil then grouped = opts.who ~= nil or (IsInGroup ~= nil and IsInGroup()) end
-                if not grouped then
+                -- (26.53.200: nor one that has begun: StartedQuest.lua.)
+                if not grouped and not (not opts.who and ns.startedQuest.Running(q.id)) then
                     if hard and not (mobMax and mobMax - myLevel < ns.quests.HardAbove()) then
                         held = fit and fit.from or (quest.level or 0) - ns.quests.HardAbove() + 1
                     end
@@ -620,6 +621,8 @@ local function questGoals(db, q, goals, opts)
                         inWorld = #holders > 0 or nil,   -- (26.53.5: picked up in the world too: RareDrops.lua)
                         droppers = mobs,   -- (0.35.758: each mob's levels and chance, for its tooltip: DropTip.lua)
                         mobIds = #mobIds > 0 and mobIds or nil,   -- (0.35.802: HeldTip.lua)
+                        -- (26.53.200: what's used on whom, for a step whose words don't say: StartedQuest.lua)
+                        useOn = toolName and verb == "Use" and not opts.who and { item = toolName, who = targets, words = obj.text, have = obj.have, need = obj.need } or nil,
                         kind = isDaily(quest) and "daily" or (verb == "Kill" and "kill") or (verb == "Collect" and "collect") or (talk and "talk") or "use",
                         text = whose .. (dropText or ((elite and "[Elite] " or "") .. (title and (title .. ": ") or "") .. ns.ProgressText(objText))),
                         -- (A single named mob seen at a few places: the arrow says "not here" as it moves on, AreaHop.lua.)
@@ -1765,6 +1768,11 @@ do
         if not ok and opts.unplaced then
             opts.unplaced[#opts.unplaced + 1] = { id = q.id, title = q.title, why = "who calls up its mob couldn't be read: " .. tostring(err) }
         end
+        -- (26.53.200) And what to use on whom, where the quest log's words tell neither (StartedQuest.lua).
+        ok, err = pcall(ns.startedQuest.Apply, goals, from, quest)
+        if not ok and opts.unplaced then
+            opts.unplaced[#opts.unplaced + 1] = { id = q.id, title = q.title, why = "what to use on whom couldn't be read: " .. tostring(err) }
+        end
     end
 end
 ns.quests.QuestGoals = questGoals   -- (Party.lua, tests)
@@ -2087,7 +2095,7 @@ do
                 if WG.Away then pcall(WG.Away, g, q, herePos, time()) end
             end
             -- (0.35.869) An escort waits until you're near what attacked it (EscortFoes.lua).
-            if g.escortQuest and ns.escortFoes then pcall(ns.escortFoes.Hold, g, q.id) end
+            if g.escortQuest and ns.escortFoes and not ns.startedQuest.Running(q.id) then pcall(ns.escortFoes.Hold, g, q.id) end
             -- A quest that only leads here, and what you'd miss by taking this one first (LeadIns.lua).
             if ns.leadIns then
                 local okL, lines = pcall(ns.leadIns.StepLines, q.id)

@@ -24,6 +24,7 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **A quest that starts at once leads your route** (26.53.200, not checked in game yet): take an escort, or people to save, and it goes first until it's done or failed. Its step says what to use on whom ("Use Triage Bandage on the soldiers, critically injured first"), and if it fails beside its giver, taking it again comes first.
 - **Your reputation says what it's good for** (26.53.199, not checked in game yet): point at the reputation strip on Flow Top Bar for how far the next standing is, the quests that raise it, and what its vendors sell that you could use. Hold Ctrl for the lists.
 - **Which zone has better rewards for you** (26.53.197, not checked in game yet): each zone in the Flow Router's Zones list says how many upgrades its quests give, for the specs you keep a set for. Point at it for the best two, with Ctrl for all of them.
 - **A profession at its cap says how to go on** (26.53.196, not checked in game yet): its window and "On your way" in the Flow Router name what to train, who teaches it and where, and "Take me there" puts that first on your route.
@@ -1209,6 +1210,9 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
 - **Quests done in the same place are picked up first**: when a quest you could pick up is done
   where a step of your route is (the same mobs, the same field) and its giver is close, Flow has
   you take it before that step, so one visit does both (`/flow overlap`).
+- **A quest that starts the moment it's accepted leads the route** until it's done or failed (an escort, a fight, people to
+  save), for half an hour at most, unless you put another step first. Where the quest log names neither the item it gave you nor
+  whom it's for, the step does. Failed with its giver within 150 yards: taking it again comes first (26.53.200, not checked in game yet).
 - **Escorts first, the steps along their path on the way**: an escort, or a caravan you travel
   with, comes before the steps of your quests that lie along its path (its NPC's walk in the quest
   data, else from the giver to where it ends), so you do them while you walk with it. A timed one

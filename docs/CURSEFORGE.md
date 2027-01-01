@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **A quest that starts at once leads your route:** take an escort, or people to save, and it goes first until it's done or failed. Its step says what to use on whom, and if it fails beside its giver, taking it again comes first (not checked in game yet).
 - **Your reputation says what it's good for:** point at it on Flow Top Bar for how far the next standing is, the quests that raise it, and what its vendors sell that you could use (not checked in game yet).
 - **Which zone has better rewards for you:** each zone in the Zones list says how many upgrades and recipes its quests give, for the specs you keep a set for (not checked in game yet).
 - **A profession at its cap says how to go on:** its window and "On your way" in the Flow Router name what to train, who teaches it and where, and "Take me there" puts that first on your route (not checked in game yet).

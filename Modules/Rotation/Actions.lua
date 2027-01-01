@@ -1041,10 +1041,10 @@ end
 --   key: the step's key; at: you're standing at it; item: the quest's item
 --   (nil: none); have: how many are in your bags; enemy: a living enemy is
 --   targeted (then the key is for the fight); mounted; on: the setting
--- Not at the quest's turn-in ("758:done"): nothing is used there.
+-- Not at the quest's turn-in ("758:done"), nor where a failed one is taken again: nothing is used there.
 function X.QuestItemNow(key, at, item, have, enemy, mounted, on)
     if on == false or not (at and item) or (have or 0) <= 0 or enemy or mounted then return false end
-    if type(key) ~= "string" or key:find(":done$") then return false end
+    if type(key) ~= "string" or key:find(":done$") or key:find(":failed$") then return false end
     return true
 end
 -- (0.35.832) Pure: is the unit you target one the step has you use its item on? Kodo Roundup's

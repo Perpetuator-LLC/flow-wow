@@ -33,6 +33,7 @@ MK.PIN_WORDS = MAP_PIN or "Map Pin"   -- (the game's own name for its map pin, a
 MK.BY_WORDS = {
     ["you picked it"] = "you picked it",
     urgent = "urgent",
+    started = "first: it has started",
     frozen = "held: you're at it",
     arrived = "held: you got here",
     hearthstone = "held: you used your hearthstone for it",

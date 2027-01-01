@@ -296,8 +296,8 @@ end
 -- What came and what was decided, for the diagnostics ("--- auto accept"): the order the game sends its
 -- quest events in, and each verdict with its reason, so a quest left to you says why.
 -- (26.53.69: 100 lines, not 40: "I even did that already once, left him and came back" was three minutes and one more NPC
--- before the reload, and gone from the save.)
-AT.trail, AT.TRAIL = {}, 100
+-- before the reload, and gone from the save.) (26.53.200: 140, with what each window had in it.)
+AT.trail, AT.TRAIL = {}, 140
 local function trail(text)
     local t = AT.trail
     t[#t + 1] = string.format("%s %.2f %s", date("%H:%M:%S"), GetTime(), text)
@@ -330,6 +330,76 @@ local function logAccept(what) ns:Log("quests", "auto accept: " .. what) end
 local function after(since) return since and string.format("after waiting %.1f s for the route", GetTime() - since) or nil end
 local function note(kind, title, verdict, why)
     trail(kind .. ": " .. tostring(verdict) .. " " .. tostring(title) .. (why and (" (" .. why .. ")") or ""))
+end
+
+-- (26.53.200) What an NPC's window had in it, and what it hadn't: a quest your route sends you here for that isn't offered,
+-- with the NPC's own words, which may say why. "Triage wasn't there at first": the trail had only that a window opened, so
+-- nobody could tell whether the doctor had held it back. What isn't known is never said to you.
+-- Pure: the trail's lines. new, mine: { { id, title } } (an id may be nil); wanted: the route's quests of this NPC, the same
+-- way; says: the window's text
+AT.SAYS = 160   -- letters of it kept
+function AT.OfferLines(new, mine, wanted, says)
+    local function list(quests)
+        local out = {}
+        for i, q in ipairs(quests) do out[i] = tostring(q.title) .. (q.id and string.format(" [%s]", tostring(q.id)) or "") end
+        return #out > 0 and table.concat(out, ", ") or "none"
+    end
+    local out = { "  new quests: " .. list(new) .. "; yours here: " .. list(mine) }
+    for _, w in ipairs(wanted) do
+        local there = false
+        for _, l in ipairs({ new, mine }) do
+            for _, q in ipairs(l) do there = there or (q.id ~= nil and q.id == w.id) or (q.title ~= nil and q.title == w.title) end
+        end
+        if not there then
+            out[#out + 1] = string.format("  NOT OFFERED, though your route sends you here for it: %s [%s]%s", tostring(w.title), tostring(w.id),
+                says and says ~= "" and (": \"" .. (#says > AT.SAYS and (says:sub(1, AT.SAYS) .. "...") or says) .. "\"") or "")
+        end
+    end
+    return out
+end
+-- The quests your route has you take from this NPC, by their name: { { id, title } }.
+function AT.WantedFrom(name, steps)
+    local out = {}
+    for _, g in ipairs(name and steps or {}) do
+        local id = tonumber(tostring(g.key):match("^pickup:(%d+)$"))
+        for _, n in ipairs(id and g.npcs or {}) do
+            if n == name then out[#out + 1] = { id = id, title = g.title } break end
+        end
+    end
+    return out
+end
+local function noteOffer(new, mine, says)
+    local ok, err = pcall(function()
+        says = says and ns.api.Safe(says) or nil
+        local me = type(says) == "string" and ns.api.Safe((UnitName("player"))) or nil
+        if type(says) ~= "string" then says = nil end
+        if says and me then says = says:gsub(me:gsub("%p", "%%%0"), "<you>") end
+        if says then says = says:gsub("%s+", " ") end
+        for _, l in ipairs(AT.OfferLines(new, mine, AT.WantedFrom(ns.visit.Who().name, ns.nav:Goals()), says)) do trail(l) end
+    end)
+    if not ok then trail("  what was offered couldn't be read: " .. tostring(err)) end
+end
+AT._noteOffer = noteOffer   -- (tests)
+-- From the window with several lines. G: C_GossipInfo
+function AT.NoteGossip(G)
+    if not (G and G.GetAvailableQuests and G.GetActiveQuests) then return end
+    local function read(quests)
+        local out = {}
+        for i, q in ipairs(quests or {}) do out[i] = { id = q.questID, title = ns.api.Safe(q.title) } end
+        return out
+    end
+    noteOffer(read(G.GetAvailableQuests()), read(G.GetActiveQuests()), G.GetText and G.GetText() or nil)
+end
+-- From the plain list of quests.
+function AT.NoteGreeting()
+    if not (GetNumAvailableQuests and GetAvailableTitle and GetNumActiveQuests and GetActiveTitle) then return end
+    local new, mine = {}, {}
+    for i = 1, GetNumAvailableQuests() or 0 do
+        local id = GetAvailableQuestInfo and select(5, GetAvailableQuestInfo(i)) or nil
+        new[i] = { id = type(id) == "number" and id > 0 and id or nil, title = ns.api.Safe((GetAvailableTitle(i))) }
+    end
+    for i = 1, GetNumActiveQuests() or 0 do mine[i] = { title = ns.api.Safe((GetActiveTitle(i))) } end
+    noteOffer(new, mine, GetGreetingText and GetGreetingText() or nil)
 end
 
 -- Is the window an offer came in still up? kind: "gossip", "greeting", "detail"; id: the quest on a detail
@@ -729,6 +799,7 @@ end
 ns:On("GOSSIP_SHOW", function()
     AT.Saw("GOSSIP_SHOW")
     local G = C_GossipInfo
+    AT.NoteGossip(G)
     if AT.Paused() then gossipTurnIn(G, true); gossipNew(G, nil, true) return end
     if AT.Enabled() and (gossipTurnIn(G) or gossipCrate(G)) then return end
     if AT.AcceptEnabled() then gossipNew(G) end   -- (26.53.69: with a full log too: the window says that's why)
@@ -757,6 +828,7 @@ end
 -- Quest NPC with a plain list of quests (no gossip): a finished one, else a new one.
 ns:On("QUEST_GREETING", function()
     AT.Saw("QUEST_GREETING")
+    AT.NoteGreeting()
     local hand = AT.Paused()
     if (hand or AT.Enabled()) and GetNumActiveQuests and GetActiveTitle and SelectActiveQuest then
         local list = {}

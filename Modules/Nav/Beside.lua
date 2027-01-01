@@ -463,7 +463,7 @@ end
 -- The route's own plan (Nav.lua): what it asks, and what's kept after it
 -------------------------------------------------------------------------------
 -- First steps nothing goes before: N:Options' words for why a step is first.
-B.HOLDS = { ["you picked it"] = true, frozen = true, urgent = true, arrived = true }
+B.HOLDS = { ["you picked it"] = true, frozen = true, urgent = true, arrived = true, started = true }
 
 -- (26.52.20) A trip known to be under way though its start isn't measured any more: you were on it when you
 -- reloaded, or it leads again after a step on its way. RW.trip0 begins afresh at both, and half way there would look

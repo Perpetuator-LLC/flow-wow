@@ -468,7 +468,7 @@ function RW.Theme(c)
     if type(c) ~= "table" then return "other" end
     local key = tostring(c.newKey or "")
     if c.took == "countdown" then return "countdown" end   -- (0.35.945: whatever went first, the countdown let it)
-    if c.forcedBy == "urgent" then return "urgent" end
+    if c.forcedBy == "urgent" or c.forcedBy == "started" then return "urgent" end   -- (26.53.200: a quest that began: StartedQuest.lua)
     if c.login then return "login" end   -- (0.35.927: whatever took over, it did so across a logout)
     if c.keep == "waits" or c.keep == "after" then return "waits" end
     if c.keep == "cut" then return "cut" end

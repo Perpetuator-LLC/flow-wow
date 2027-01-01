@@ -1083,6 +1083,7 @@ function N.PickedIn(steps, cut)
     local keys, more = ns.picks.Keys(steps), RM.Ask("keys", steps)
     keys = ns.flowPlan.Both(keys, ns.flowPlan.Asked(steps))
     keys = ns.flowPlan.Both(keys, ns.profFocus.Asked(steps))   -- (26.53.191: the quests that teach what professions mode levels)
+    keys = ns.flowPlan.Both(keys, ns.startedQuest.Asked(steps))   -- (26.53.200: a quest that has begun)
     if cut and more and RM.On().whole then for _, g in ipairs(steps) do more[g.key] = 1 end end
     for key in pairs(more or {}) do keys = keys or {}; keys[key] = keys[key] or 1 end
     return keys
@@ -1111,6 +1112,10 @@ function N:Collect(gathered, rest)
     end
     if ns.crossings and ns.crossings.Undo then ns.crossings.Undo(list) end   -- (26.52.39: the last plan's order round a crossing)
     N.allSteps = list   -- (26.52.49: every step there is, before anything is cut)
+    do   -- (26.53.200: failed a moment ago, and its giver near: StartedQuest.lua)
+        local okM, errM = pcall(ns.startedQuest.Mark, list)
+        if not okM then ns:Log("nav", "a failed quest: " .. tostring(errM)) end
+    end
     if ns.rareDrops then
         local okT, errT = pcall(ns.rareDrops.Tag, list)
         if not okT then ns:Log("nav", "rare drops: " .. tostring(errT)) end
@@ -1186,6 +1191,7 @@ function N:Collect(gathered, rest)
     end
     -- (26.53.132) Nor does a mode or a custom route take off a quest you added by name in Flow Plan.
     if not profsOnly then list = ns.flowPlan.Keep(list, whole) end
+    list = PK.Keep(list, whole, ns.startedQuest.Asked(whole))   -- (26.53.200: nor a quest that has begun)
     -- (26.52.101) What you put first stays on whatever route you're on: a mode's, a dungeon run's, your own.
     if PK.Any() then
         if ns.focus.State() == "first" then
@@ -1497,7 +1503,7 @@ function N:Collect(gathered, rest)
     -- (26.53.9) Over the sea for one step, there and back: only that, what's beside it and the way home (RoundTrip.lua).
     if not wholeRoute then
         local okR, cutR = pcall(ns.roundTrip.Cut, shown)
-        if okR then shown = cutR else ns:Log("nav", "round trip: " .. tostring(cutR)) end
+        if okR then shown = PK.Keep(cutR, shown, ns.startedQuest.Asked(shown)) else ns:Log("nav", "round trip: " .. tostring(cutR)) end
         left(ns.roundTrip.STAGE, shown)
     end
     if HI then HI.Done(watch) end
@@ -6103,6 +6109,20 @@ function N:Options(sel, rests)
     -- Just undone (PK.Undo): the step that led before leads again by the usual rules; nothing holds the pick's.
     local back = main and N.keepBack or nil
     local function may(key) return tour == nil or tour[key] == true end   -- (no rule below goes ahead of what you put first)
+    -- (26.53.200) A quest that begins the moment it's accepted: its own step first until it's done or failed, before an
+    -- order made earlier too (StartedQuest.lua). "15 Patients Saved!", and the route went to another quest.
+    if main and not sel.noHold then
+        local okQ, key = pcall(ns.startedQuest.First, goals, picks and picks.top or nil, self:PlayerPos())
+        if not okQ then ns:Log("nav", "a quest that has started: " .. tostring(key))
+        elseif key then
+            if picks and key ~= first then
+                tour = tour or { [first] = true }
+                lead = lead or (first and { [first] = 1 }) or {}
+                tour[key], lead[key] = true, 0
+            end
+            first, by = key, ns.startedQuest.BY
+        end
+    end
     -- (0.35.852) Frozen: the flight map open, talking to the step's NPC, or standing at a flight or
     -- zeppelin step's flight master or tower: the step first now stays, whatever comes up (RouteSettle.lua).
     -- "I clicked the flight master, nearly took the flight, and right then it sent me elsewhere."
@@ -6129,7 +6149,7 @@ function N:Options(sel, rests)
     -- the nearest of them: "It's suggesting that my bags are full so that I go sell one item ... and that I
     -- use my Hearthstone to get there." Further off it's planned where it fits. A step you picked still wins.
     -- (26.53.124: before an order you made in Flow Plan too, which can be the whole route: PlanMoves.lua.)
-    local ordered = picks and queue[1].own and picks.top == queue[1]
+    local ordered = picks and queue[1].own and picks.top == queue[1] and by ~= ns.startedQuest.BY
     if (not first and not picks) or ordered then
         local p = self:PlayerPos()
         local best, bestD
@@ -6192,7 +6212,7 @@ function N:Options(sel, rests)
         if okX then first, by, crossLater, crossHeld = f, b, l, h
         else ns:Log("nav", "crossings: " .. tostring(f)) end
     end
-    local asked = picks and by ~= "urgent" and "you picked it" or by   -- (26.52.17: why it goes first, whether or not a flight step takes its place)
+    local asked = picks and by ~= "urgent" and by ~= ns.startedQuest.BY and "you picked it" or by   -- (26.52.17: why it goes first, whether or not a flight step takes its place)
     local spent = first and N.trip and N.trip.key == first and first or nil
     -- (0.35.807) The flight to that step, when the route flies you there: the walk to the flight master
     -- goes first (FlightStep.lua). Also when nothing else is first but the flight's step was first before.
