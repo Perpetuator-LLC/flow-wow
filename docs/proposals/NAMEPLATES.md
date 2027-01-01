@@ -32,7 +32,7 @@ itself to the pull: two mobs past a full track look the same, and at the start a
 - A cast takes the name's line (the spell, the seconds left) with a line of 2 under it. The other layout, bars tall enough for the words, is the big size (26.53.153): for all, or for elites and bosses.
 - The game's plate is made see-through part by part (alpha only), never hidden: it's still what you click. Read in the game's own UI source; blocked actions are to be watched for in the game.
 - Debuffs are left to the game's own row, as it is.
-- Players and friends keep the game's plates. Special bosses did too until 26.53.147: they have the skull now.
+- Players and friends kept the game's plates until 26.53.188: they have the same look now, or the game's with "Enemies only". Special bosses did too until 26.53.147: they have the skull now.
 - Sizes 4 3 2, dashes and numbers on all enemies are the start (26.53.147); only who chose otherwise has otherwise.
 - Numbers (26.53.101): none, my target or all enemies (the start). Your target's health at the right end of the name's line, its threat outside beside the threat bar, the others' health in percent, a cast's seconds always.
   Health at the left end was drawn too: names then start further in on your target than on the others and jump when you change target.

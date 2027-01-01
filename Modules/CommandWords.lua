@@ -65,7 +65,7 @@ words("audit", { { "reset" }, { "shots", next = ONOFF } })
 words("mark", free("<a note>"))
 
 ---------------------------------------------------------------- Fights and groups
-words("plates", { { "on", "Flow's own nameplates" }, { "off", "the game's" }, { "config", "sizes and looks to choose" },
+words("plates", { { "on", "Flow's own nameplates" }, { "off", "the game's" }, { "everyone", "on every nameplate" }, { "enemies", "on enemies only" }, { "config", "sizes and looks to choose" },
     { "numbers", "what the numbers show", next = { { "none" }, { "target", "your target's" }, { "all", "every enemy's" } } },
     { "sample", quiet = true } })
 words("threat", { ON, OFF, { "config", "sizes and looks to choose" }, { "bar" }, { "badge", "a small number at the side" },

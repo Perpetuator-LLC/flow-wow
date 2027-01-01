@@ -72,7 +72,7 @@ ns:Register("test", "nameplates: the colour, and whose stays the game's (26.53.9
     t:ok(S.Tone(2) == S.HOSTILE and S.Tone(4) == S.NEUTRAL and S.Tone(2, true) == S.TAPPED and S.Tone(nil) == S.HOSTILE, "red, yellow, grey when it's someone else's")
     local function whose(k) k.attack = k.attack ~= false; return (O.Whose(k)) end
     t:ok(whose({}), "enemies: Flow's, the special bosses too (26.53.147)")
-    t:ok(not whose({ attack = false }) and not whose({ player = true }) and not whose({ widget = true }), "friends, players and widgets: the game's")
+    t:ok(not whose({ attack = false }) and not whose({ player = true }) and not whose({ pet = true }) and not whose({ widget = true }), "with Enemies only, friends, players, their pets and widgets: the game's")
 end)
 
 ns:Register("test", "nameplates: which share is written, and a hidden one is never compared (26.53.99)", function(t)
@@ -193,9 +193,9 @@ ns:Register("test", "nameplates: the game's own goes see-through and comes back 
             local back = O.stats.nameBack
             O.Look(plate)
             t:ok(uf.name:GetAlpha() == 0 and O.stats.nameBack == back + 1, "a name the game shows again goes again, and is counted")
-            facts.attack = false
+            facts.attack, db.whose = false, "enemies"
             O.Take("player")
-            t:ok(O.Of(plate) == nil and not f:IsShown(), "a friend now: the game's own")
+            t:ok(O.Of(plate) == nil and not f:IsShown(), "a friend now, and you chose Enemies only: the game's own")
             t:ok(uf.HealthBarsContainer:GetAlpha() == 1 and uf.name:GetAlpha() == 1, "seen again")
             t:near(uf.selectionHighlight:GetAlpha(), 0.25, 0.01, "each as visible as it was")
             facts.attack = true

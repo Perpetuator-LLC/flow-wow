@@ -374,7 +374,8 @@ local function mark(q, index, p)
 end
 -- Flow's (o), as on the map: a ring, a dark gap, a dot, with a dark edge.
 local DOT = { { "edge", 1.16, 0 }, { "ring", 1, 1 }, { "hole", 0.72, 2 }, { "dot", 0.42, 3 } }
-local function dot(d, on, p, color)
+-- soon: for a later step, smaller and fainter.
+local function dot(d, on, p, color, soon)
     if not p then for _, t in pairs(d) do t:Hide() end return end
     for _, part in ipairs(DOT) do
         local key = part[1]
@@ -384,8 +385,9 @@ local function dot(d, on, p, color)
             if key == "edge" then t:SetVertexColor(0, 0, 0, 0.9) elseif key == "hole" then t:SetVertexColor(0.05, 0.05, 0.08, 1) end
             d[key] = t
         end
-        if key == "ring" or key == "dot" then t:SetVertexColor(color[1], color[2], color[3], 1) end
-        t:SetSize(p.size * part[2], p.size * part[2])
+        if key == "ring" or key == "dot" then t:SetVertexColor(color[1], color[2], color[3], soon and 0.6 or 1) end
+        local size = p.size * part[2] * (soon and 0.75 or 1)
+        t:SetSize(size, size)
         at(on, t, p)
         t:Show()
     end
@@ -418,7 +420,7 @@ local function bubble(q, p, size)
 end
 
 -- s: { level, mine (your level), class, friend (not one you fight), range (nil: asked), mark (1 to 8, may be hidden; nil:
--- none), todo ({ kind, label, icon }: what to do with it, or nil), now ("route" or "follow": for your step), framed (its picture's
+-- none), todo ({ kind, label, icon }: what to do with it, or nil), now ("route" or "follow": for your step; "next": one of the steps after it, smaller and fainter), framed (its picture's
 -- frame says its kind), picture (how large its picture is, nil: none shows; whoever draws it puts it at q.plan.picture), over (how
 -- far that frame or ring reaches past it), edge (that ring, p.edge: it takes the level's colour) }.
 -- -> false when the mark can't be drawn by Flow.
@@ -456,7 +458,7 @@ function Q.Put(q, s)
     q.todo:SetShown(has.todo)
     q.count:SetText(label)
     if todo then
-        local c = s.now and Q.NOW or Q.LATER
+        local c = s.now and s.now ~= "next" and Q.NOW or Q.LATER
         local own = Q.TODO[todo.kind]
         -- (A profession's own icon, or the "!" of a quest it starts, in their own colours.)
         q.todo:SetTexture(own or Q.PICTURED[todo.kind] or todo.icon or Q.TODO.item)
@@ -471,8 +473,8 @@ function Q.Put(q, s)
         end
     end
     local color, badge = ns.theme and (s.now == "follow" and ns.theme.waypoint or ns.theme.route) or Q.GOLD, P.badge == "now"
-    dot(q.now, q.right, not badge and P.now, color)
-    dot(q.badge, q.top, badge and P.now, color)
+    dot(q.now, q.right, not badge and P.now, color, s.now == "next")
+    dot(q.badge, q.top, badge and P.now, color, s.now == "next")
 
     local soft = q.look == "soft"
     local there = P.level and text ~= "" and P.level

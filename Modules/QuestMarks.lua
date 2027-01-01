@@ -509,7 +509,7 @@ local function updateUnit(unit)
     local name = tgt and ns.api.Safe(UnitName(unit)) or nil
     local keys = type(name) == "string" and routeKeys[name:lower()] or nil
     local own = ns.plateOwn and ns.plateOwn.Of(plate) or nil
-    if own then ns.plateSlim.Marks(own, ns.questMarks.One(marks, keys, stepDone), tgt ~= "next" and tgt or nil) end
+    if own then ns.plateSlim.Marks(own, ns.questMarks.One(marks, keys, stepDone), tgt) end
     if own or (#marks == 0 and not tgt) then
         if plate.FlowQuestMark then plate.FlowQuestMark:Hide() end
         return

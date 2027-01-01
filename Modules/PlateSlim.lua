@@ -28,6 +28,10 @@
 -- UNIT FRAMES (26.53.148, UnitFrames.lua) are this same drawing, a little larger: S.New(parent, up, { power = true, ... }) has
 -- a line for mana, rage or energy where a plate has its threat, and no room kept for combo points.
 --
+-- WHOSE (26.53.188): an enemy's as above. Somebody you don't fight has no threat, no points, no line for a finishing blow and no
+-- colours for how hard it is, and numbers only as your target (S.Who). One of the town is its level and name alone, in the middle over
+-- its head, until it's hurt or casts (S.Bare); then it's drawn as all the others.
+--
 -- Drawn the same way on the samples (PlateThreatSample.lua) and on the real nameplates (PlateOwn.lua). A number the game
 -- may hide is only ever handed on: to a bar's SetValue, a text's SetText.
 -------------------------------------------------------------------------------
@@ -90,6 +94,8 @@ S.INSET = 3                                      -- a word in a bar, from the ba
 S.WIDTH = 124                                    -- how wide, where the game doesn't say
 S.HOSTILE, S.NEUTRAL, S.TAPPED = { 0.80, 0.14, 0.12 }, { 0.88, 0.76, 0.12 }, { 0.50, 0.50, 0.50 }
 S.AMBER, S.GREY, S.TRACK = C.AMBER, C.GREY, BP.TRACK
+S.FRIENDLY = { 0.30, 0.80, 0.30 }                -- somebody friendly, without a class of their own or with that off
+S.HEAL, S.SHIELD = { 0.20, 0.78, 0.66, 0.85 }, { 0.85, 0.93, 1.00, 0.70 }     -- healing on its way, and what a shield takes
 
 -- Pure: one of a list by its key, else Flow's own choice (list.start, else the first).
 function S.Of(list, key)
@@ -129,6 +135,7 @@ S.PerUnit, S.Px = BP.PerUnit, BP.Px
 -- Where every line stands. y: how far its top is under the top of the health bar (what's above it is below 0); h: how high.
 -- has: { threat, combo, casting, dots, power (a unit frame: the second line is its power, and there's no third) }. between: the
 -- gap's key. out: a table to fill again. -> out
+-- (has.bare: no bars now, only the name's line.)
 function S.Lay(size, k, has, out, between)
     out = out or {}
     local one = S.Px(S.GAP, k)
@@ -145,6 +152,7 @@ function S.Lay(size, k, has, out, between)
     -- (The big size has high lines: without threat the level would hang far under the one bar there is.)
     out.foot = out.health + ((has.threat or not size.words) and gap + out.threat or 0)
     if not has.power and (has.combo or not size.words) then out.foot = out.foot + (has.dots and 2 * one or gap) + out.combo end
+    if has.bare then out.foot = 0 end
     out.side = out.above + out.foot
     out.gap = gap
     return out
@@ -165,6 +173,24 @@ function S.Tone(reaction, tapped)
     if tapped then return S.TAPPED end
     reaction = tonumber(reaction)
     return reaction and reaction >= 4 and S.NEUTRAL or S.HOSTILE
+end
+
+-- The same for anybody: a player has its class's colour, if you have health by class (UI/Style.lua); a friend is green. attack: you may
+-- fight it (false: red would say you can). -> one of the tables above, or a class's own
+local classes = {}
+function S.ClassTone(class)
+    local c = type(class) == "string" and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class] or nil
+    if not c then return nil end
+    local t = classes[class]
+    if not t or t[1] ~= c.r or t[2] ~= c.g or t[3] ~= c.b then t = { c.r, c.g, c.b }; classes[class] = t end
+    return t
+end
+function S.WhoTone(class, reaction, attack)
+    local own = S.ClassTone(class)
+    if own then return own end
+    reaction = tonumber(reaction)
+    if reaction and reaction > 4 then return S.FRIENDLY end
+    return attack and S.Tone(reaction) or S.NEUTRAL
 end
 
 -- The share of threat to write, from what B.Read found. hidden(v): the game hides it. -> the number (it may be hidden) and
@@ -262,6 +288,7 @@ function S.New(parent, up, opts)
     f.casts = false
     f.reach, f.room, f.low, f.framed, f.size, f.big, f.words, f.split, f.notchAt, f.own = 0, 0, false, false, false, false, false, false, false, false
     f.past = 0
+    f.who, f.ally, f.only, f.bare, f.inset, f.tint = false, false, false, false, 0, false
     f.ending, f.bright, f.power = opts.ending or false, opts.bright or false, false
     f.layout = false                              -- (one of its own: Frames/Draw.lua, { Place(f, k), Words(f), Signs(f) }. The rest is the same.)
     if opts.power then
@@ -318,15 +345,67 @@ local function placeRight(f)
     f.past = math.max(signs, f.shares and not f.words and 3 + S.Column("share") or 0)
     if f.far then
         f.far:ClearAllPoints()
-        f.far:SetPoint("LEFT", f, "TOPRIGHT", f.past, -f.lay.health / 2)
+        f.far:SetPoint("LEFT", f, "TOPRIGHT", f.past - f.inset, f.has.bare and f.lay.above / 2 or -f.lay.health / 2)
+    end
+end
+-- What stands at both sides hangs on the ends of the bars, or of the words where there are no bars.
+local function hangSigns(f)
+    local q, foot = f.square, f.lay.foot
+    q:ClearAllPoints(); q.right:ClearAllPoints()
+    if f.low then
+        q:SetPoint("CENTER", f, "TOPLEFT", f.inset, -(foot + 3 + Q.DO / 2))
+        q.right:SetPoint("CENTER", q, "CENTER")
+    else
+        q:SetPoint("CENTER", f, "TOPLEFT", f.inset - S.BESIDE, -foot)
+        q.right:SetPoint("CENTER", f, "TOPRIGHT", S.PAST - f.inset, -foot)
+    end
+end
+-- The level before the name, `left` from the plate's left end.
+local function levelAt(f, left, y)
+    local q = f.square
+    for _, region in ipairs({ q.level, q.skull }) do
+        region:ClearAllPoints()
+        region:SetPoint("BOTTOMLEFT", f, "TOPLEFT", left, y + (region == q.skull and 0 or 0.5))
+    end
+end
+S.WIDER = 1.4                                    -- how wide a name alone may be, of the plate's width, before it's cut
+local edges
+-- A name alone: in the middle, its level before it, and what stands beside it close to its ends. (One the game hides can't be
+-- measured: in the middle of all the room, without a level.)
+local function placeBare(f)
+    local y, q = -f.lay.nameY, f.square
+    local named = A.Safe(f.named)
+    local level = q.look == "name" and (q.text or "") ~= "" and type(named) == "string"
+    local left = level and (q.text == "skull" and 11 or Q.Wide(q.text, S.FONT)) + 2 or 0
+    local wide = type(named) == "string" and math.min(Q.Wide(named, S.FONT) + 2, S.WIDER * f.wide - left) or f.wide
+    local inset = math.floor((f.wide - left - wide) / 2 * f.k + 0.5) / f.k
+    f.what = ""
+    f.nums.health:Hide(); f.nums.percent:Hide(); f.share:Hide(); f.spell:Hide(); f.right:Hide()
+    f.shares = false
+    q.level:SetShown(level or q.look ~= "name"); q.skull:SetShown(level and q.text == "skull")
+    if level then levelAt(f, inset, y) end
+    f.name:Show()
+    f.name:SetJustifyH(type(named) == "string" and "LEFT" or "CENTER")
+    f.name:ClearAllPoints()
+    f.name:SetPoint("BOTTOMLEFT", f, "TOPLEFT", inset + left, y)
+    f.name:SetWidth(wide)
+    if f.inset ~= inset then
+        f.inset = inset
+        hangSigns(f)
+        edges(f)
     end
 end
 -- The words, in the room they have now.
 local function placeWords(f)
     if f.layout then return f.layout.Words(f) end
+    if f.has.bare then return placeBare(f) end
     local y, casting, big, q = -f.lay.nameY, f.has.casting or false, f.words, f.square
     local what, share
-    if f.ending then what, share = f.ending(f, big), false else what, share = S.Words(S.Numbers(), f.target, big, S.Has(f, "written")) end
+    if f.ending then what, share = f.ending(f, big), false else
+        local numbers = S.Numbers()
+        what, share = S.Words(f.ally and numbers == "all" and "mine" or numbers, f.target, big, S.Has(f, "written"))
+        share = share and not f.ally
+    end
     f.what = what
     local above = not big and (what == "percent" and f.nums.percent or what ~= "" and f.nums.health) or what == "split" and f.nums.health or nil
     local wide = what == "split" and "amount" or what == "percent" and f.short and "amount" or what
@@ -340,10 +419,7 @@ local function placeWords(f)
     -- The level before the name, if that's where it goes.
     local left = 0
     if q.look == "name" and (q.text or "") ~= "" then
-        for _, region in ipairs({ q.level, q.skull }) do
-            region:ClearAllPoints()
-            region:SetPoint("BOTTOMLEFT", f, "TOPLEFT", 0, y + (region == q.skull and 0 or 0.5))
-        end
+        levelAt(f, 0, y)
         left = (q.text == "skull" and 11 or Q.Wide(q.text, S.FONT)) + 2
     end
     local room = f.wide - left
@@ -394,13 +470,14 @@ local function placeLeft(f)
     f.reach = reach
     if f.left then
         f.left:ClearAllPoints()
-        f.left:SetPoint("RIGHT", f, "TOPLEFT", -reach, -L.health / 2)
+        f.left:SetPoint("RIGHT", f, "TOPLEFT", f.inset - reach, f.has.bare and L.above / 2 or -L.health / 2)
     end
     if f.room ~= room then
         f.room = room
         if f.moved then f.moved(f) end
     end
 end
+function edges(f) placeLeft(f); placeRight(f) end
 -- What stands at both sides, put again. -> false: a mark Flow can't draw
 local function putSigns(f)
     if f.layout then return f.layout.Signs(f) end
@@ -425,6 +502,15 @@ function S.Place(f)
     f.k = k
     if f.layout then return f.layout.Place(f, k) end
     f.has.dots = S.Look() == "dots"
+    local bare = f.bare and not f.has.casting and true or nil
+    if f.has.bare ~= bare then
+        f.has.bare = bare
+        f.health:SetShown(not bare)
+        if not bare then                         -- (the bars' own ends again)
+            f.inset, f.placedAt = 0, nil
+            f.name:SetJustifyH("LEFT"); f.square.level:Show(); f.square.skull:SetShown(f.square.text == "skull")
+        end
+    end
     local size, between = S.SizeOf(f), S.Has(f, "gap")
     local big = size.words or false
     local split = big and not f.ending and S.Has(f, "written") == "split"
@@ -447,7 +533,8 @@ function S.Place(f)
         else line(f, L.comboY, L.combo, d) end
     end
     -- (Behind all of them: what shows of it is only what's between.)
-    BP.Behind(f.black, f, f.has.casting and L.castY or 0, L.bars, between)
+    BP.Behind(f.black, f, f.has.casting and L.castY or 0, L.bars, bare and "clear" or between)
+    if f.coming then f.coming:SetWidth(f.wide); f.shield:SetWidth(f.wide) end
     if f.notchAt then BP.Notch(f.notch, f.health, f.notchAt, f.wide, L.health, k) end
     local q = f.square
     -- (The signs at the right are in line with the name, over the share of threat; in the big size, where that's in its bar, in line
@@ -455,14 +542,7 @@ function S.Place(f)
     local again = Q.Set(q, L.side, S.Has(f, "level"), f.low, big and L.foot - L.health / 2 or nil)
     if again or f.placedAt ~= L.foot then
         f.placedAt = L.foot
-        q:ClearAllPoints(); q.right:ClearAllPoints()
-        if f.low then
-            q:SetPoint("CENTER", f, "TOPLEFT", 0, -(L.foot + 3 + Q.DO / 2))
-            q.right:SetPoint("CENTER", q, "CENTER")
-        else
-            q:SetPoint("CENTER", f, "TOPLEFT", -S.BESIDE, -L.foot)
-            q.right:SetPoint("CENTER", f, "TOPRIGHT", S.PAST, -L.foot)
-        end
+        hangSigns(f)
         putSigns(f)
     end
     placeWords(f)
@@ -494,10 +574,34 @@ function S.Big(f, on)
     f.big = on
     S.Place(f); S.DashesAgain(f)
 end
+-- (26.53.188) Whose plate it is, before it's placed: nil or "mob", one you fight; "foe", a player you may fight; "friend", a player; "calm",
+-- one of the town, a pet or a totem of your side. A frame goes from one to the next, so all of it is said each time.
+-- only: the game shows a friend by name alone (its own setting).
+S.CALM = { level = "name", picture = "none" }    -- (what one of the town has, whatever you chose: quiet)
+function S.Who(f, who, only)
+    who, only = who ~= "mob" and who or false, only and true or false
+    if f.who == who and f.only == only then return end
+    f.who, f.ally, f.only = who, who == "friend" or who == "calm", only
+    f.own = (only or who == "calm") and S.CALM or false
+    f.bare = false
+    if f.ally then S.Notch(f, false) end
+    S.Tint(f, nil)
+    S.Coming(f)
+    S.Place(f)
+end
+-- Its name alone, as long as it doesn't cast. -> true: it wasn't so before
+function S.Bare(f, on)
+    on = on and true or false
+    if f.bare == on then return end
+    f.bare = on
+    S.Place(f)
+    if not on and f.tell then f.tell(f) end
+    return true
+end
 -- Where a finishing blow starts to work, for your target. share: nil: the one of your own spells. It's a place on the bar: no
 -- health is compared, so it works where the game hides it.
 function S.Notch(f, on, share)
-    share = on and (share or S.NotchShare()) or false
+    share = on and not f.ally and (share or S.NotchShare()) or false
     f.notch:SetShown(share and true or false)
     if f.notchAt == share then return end
     f.notchAt = share
@@ -522,7 +626,11 @@ end
 -------------------------------------------------------------------------------
 -- What it shows
 -------------------------------------------------------------------------------
-function S.Name(f, name) f.name:SetText(name) end         -- (may be hidden: only ever handed on)
+function S.Name(f, name)                                 -- (may be hidden: only ever handed on)
+    f.named = name
+    f.name:SetText(name)
+    if f.has.bare then placeWords(f) end
+end
 -- Its level, kind and raid mark (Q.Put's table; kept, for a change of size). -> false: a mark Flow can't draw
 function S.Square(f, s)
     f.put = s
@@ -553,8 +661,18 @@ function S.Picture(f)
     putSigns(f)
 end
 local function nameColor(f)
-    local c = (f.target or f.bright) and 1 or 0.8
-    f.name:SetTextColor(c, c, c)
+    local c, t = (f.target or f.bright) and 1 or 0.8, f.tint
+    if t then
+        c = c == 1 and 1 or 0.92                        -- (a colour reads darker than white does)
+        f.name:SetTextColor(t[1] * c, t[2] * c, t[3] * c)
+    else f.name:SetTextColor(c, c, c) end
+end
+-- The name in a colour of its own (nil: white, as an enemy's).
+function S.Tint(f, c)
+    c = c or false
+    if f.tint == c then return end
+    f.tint = c
+    nameColor(f)
 end
 -- target: it's your target (its name is white, the others' a little darker; the game itself fades those plates).
 function S.Target(f, target)
@@ -589,8 +707,42 @@ function S.Color(f, c)
     f.health:SetStatusBarColor(c[1], c[2], c[3], 1)
 end
 
+-- Healing on its way, and behind that what a shield takes, from where the health ends: as the game's own friendly nameplates have them. Each
+-- may be hidden: it's only handed to a bar as long as the plate, and what's past the end is cut off. Nothing given: both away.
+local function given(v)
+    if Q.Hidden(v) then return v, true end
+    v = tonumber(v) or 0
+    return v, v > 0
+end
+function S.Coming(f, max, heal, shield)
+    local h, some = given(heal)
+    local s, more = given(shield)
+    if not f.coming then
+        if not (some or more) then return end
+        local clip = CreateFrame("Frame", nil, f.health)
+        clip:SetAllPoints(f.health)
+        clip:SetClipsChildren(true)
+        local from = f.health
+        for _, key in ipairs({ "coming", "shield" }) do
+            local b, c = ns.ui.Bar(clip, { area = "plates" }), key == "coming" and S.HEAL or S.SHIELD
+            local fill = from:GetStatusBarTexture()
+            b:SetPoint("TOPLEFT", fill, "TOPRIGHT")
+            b:SetPoint("BOTTOMLEFT", fill, "BOTTOMRIGHT")
+            b:SetWidth(f.wide)
+            b:SetStatusBarColor(c[1], c[2], c[3], c[4])
+            f[key], from = b, b
+        end
+        f.clip = clip
+    end
+    f.clip:SetShown(some or more)
+    if not (some or more) then return end
+    f.coming:SetMinMaxValues(0, max); f.coming:SetValue(h)
+    f.shield:SetMinMaxValues(0, max); f.shield:SetValue(s)
+end
+
 -- r: what B.Read found and B.Paint has drawn on f.bar, or nil: no threat to show.
 function S.Threat(f, r)
+    if f.ally then r = nil end
     if not r then B.Off(f.bar) end
     set(f, "threat", r ~= nil)
     local v, key

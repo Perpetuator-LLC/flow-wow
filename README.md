@@ -24,6 +24,7 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Flow's nameplates for everyone** (26.53.188, not checked in game yet): friends, other players, the people of a town and pets have the same clean look as your enemies, each with only what fits them. "Enemies only" in `/flow frames` gives the others the game's own back.
 - **Crafting stops at your training cap** (26.53.185, not checked in game yet): when your skill can't rise any more, Flow stops the run you started with its Make button, so no materials are wasted,
   and says what to train next and where. What a quest or an upgrade wants goes on.
 - **Your specs, in your order** (26.53.181, not checked in game yet): only the specs ticked in "Keep set for" under your bags have an icon on gear. Drag the ticks: the first one's upgrade is picked first, and a quest's reward or a loot roll says which spec it's best for and why.
@@ -1590,8 +1591,10 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   At the left (26.53.153, not checked in game yet) the level in the game's own colours for how hard it is for you, a skull for a boss, the game's dragon for an elite or silver star
   for a rare one, and the raid mark. At the right (26.53.161) what a quest of yours wants of it, with your count. Your target's picture right beside the bars, round, still or moving, in a ring of its level's colour or its dragon frame, its level in a bubble at the corner and its raid mark or the (o) on its upper edge, if you choose one.
   The gaps between the bars clear, black or none; a big size with the words in the bars, for all or for elites and bosses; a thin line on your target's health where Execute or
-  Hammer of Wrath starts to work. Your debuffs stay as they are; players and friends keep the game's nameplates. The threat line has a tick of its own.
-  Try them in `/flow frames`; `/flow plates on|off`, or Flow Settings, On your screen.
+  Hammer of Wrath starts to work. Your debuffs stay as they are; the threat line has a tick of its own.
+  Friends, other players, the people of a town and pets have the same look with only what fits them (26.53.188, not checked in game yet): health by class or green, heals on their way and shields, a red name for a player you can fight,
+  a level and a name alone for the people of a town until they're hurt. "Enemies only" gives all of those the game's own back; whether friends have nameplates at all is the game's setting, which Flow leaves alone.
+  Try them in `/flow frames`; `/flow plates on|off|everyone|enemies`, or Flow Settings, On your screen.
 - **How many you have**: every item's tooltip says how many you have, split between your bags
   and your bank.
 - **Your buffs on a player's tooltip**: hover a friendly player and see, for each buff you give
@@ -1903,7 +1906,7 @@ Most have a place to click as well; [docs/FEATURES.md](docs/FEATURES.md) says wh
 - **Auctions and gold:** `/flow auctions`, `/flow trader`, `/flow price <item>`, `/flow ah`,
   `/flow gold`, `/flow market`, `/flow posts`, `/flow book <item>`, `/flow farming`, `/flow trades`, `/flow mail`, `/flow buylog`,
   `/flow exp`, `/flow money`, `/flow materials`.
-- **Fights and groups:** `/flow meter`, `/flow meters`, `/flow deaths`, `/flow threat`, `/flow plates` (`on`, `off`, `config`, `numbers`), `/flow combo`,
+- **Fights and groups:** `/flow meter`, `/flow meters`, `/flow deaths`, `/flow threat`, `/flow plates` (`on`, `off`, `everyone`, `enemies`, `config`, `numbers`), `/flow combo`,
   `/flow speed`, `/flow fights`, `/flow log`, `/flow party`, `/flow invites`.
 - **Your screen:** `/flow edit`, `/flow setup`, `/flow screen fix`, `/flow reveal`, `/flow errorband`,
   `/flow zoom`, `/flow audioreset` (WoW silent after your speakers came back from a sleeping screen

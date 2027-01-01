@@ -1,0 +1,365 @@
+-- Flow - Tests/NameplatesAll.lua: Flow's look on everybody's nameplate (26.53.188): a friend's, another player's, one of the town's, and
+-- the choice whose (Modules/PlateOwn.lua, PlateSlim.lua S.Who). Stands in only for Flow's own functions, never the game's.
+local _, ns = ...
+local S, O, Q = ns.plateSlim, ns.plateOwn, ns.plateSquare
+
+local function with(tbl, over, fn)
+    local was = {}
+    for k in pairs(over) do was[k] = tbl[k] end
+    for k, v in pairs(over) do tbl[k] = v end
+    local ok, err = pcall(fn)
+    for k in pairs(over) do tbl[k] = was[k] end
+    if not ok then error(err, 0) end
+end
+local HID = { "a hidden value" }
+local function hidden(v) return rawequal(v, HID) end
+
+-- A nameplate of the game's, made up: the parts Flow touches, where the game has them.
+local function madeUp()
+    local plate = CreateFrame("Frame", nil, UIParent)
+    plate:SetSize(140, 50)
+    plate.FlowThreatBar, plate.FlowThreat, plate.FlowQuestMark = false, false, false
+    local uf = CreateFrame("Frame", nil, plate)
+    plate.UnitFrame = uf
+    for _, key in ipairs({ "HealthBarsContainer", "CastBarsContainer", "LevelFrame", "AurasFrame", "ClassificationFrame", "RaidTargetFrame" }) do uf[key] = CreateFrame("Frame", nil, uf) end
+    uf.ClassificationFrame:SetPoint("RIGHT", uf.RaidTargetFrame, "LEFT", 0, 0)
+    local list = CreateFrame("Frame", nil, uf.AurasFrame)
+    list:SetPoint("RIGHT", uf.ClassificationFrame, "LEFT", -5, 0)
+    uf.AurasFrame.BuffListFrame = list
+    uf.name = uf:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    return plate, uf
+end
+-- Who stands there: what Flow is told of them.
+local WHO = {
+    mob = { attack = true, name = "Ogre", class = "normal", feels = 2 },
+    foe = { attack = true, player = true, name = "Rogue", token = "ROGUE", feels = 2 },
+    friend = { player = true, name = "Priest", token = "PRIEST", feels = 5 },
+    calm = { name = "Innkeeper", class = "elite", feels = 5 },
+}
+-- Two nameplates, "player" on the first and "pet" on the second. is: { player = one of WHO, pet = one }: change it, then O.Take.
+-- fn(is, first, its frame, second, its frame, db)
+local function stage(fn)
+    local was = ns.db.plateOwn
+    local colour = ns.db.bars and ns.db.bars.colour
+    ns.db.plateOwn = { on = true, size = "432", level = "plain", numbers = "all" }
+    if ns.db.bars then ns.db.bars.colour = nil end
+    local a, ua = madeUp()
+    local b, ub = madeUp()
+    local is, where = { player = WHO.mob, pet = WHO.mob }, { player = a, pet = b }
+    local function of(unit) return is[unit] or WHO.mob end
+    local ok, err = pcall(with, O, { broken = false, stats = O.NewStats(), slipAt = {}, PlateOf = function(unit) return where[unit] end, Facts = of, CastNow = function() return false end,
+        MarkOf = function(unit) return of(unit).mark end, Kind = function(unit) return 20, of(unit).class or "normal" end, NameOf = function(unit) return of(unit).name end,
+        ClassOf = function(unit) return of(unit).token end, Feels = function(unit) return of(unit).feels end, Online = function(unit) return not of(unit).away end,
+        Hurt = function(unit) return of(unit).hurt or false end, Incoming = function(unit) return of(unit).heal, of(unit).shield end,
+        Setting = function(cvar) return of("player")[cvar] end }, function()
+        with(Q, { refused = false }, function()
+            Q.refused, O.stuck = nil, nil
+            fn(is, a, ua, b, ub, ns.db.plateOwn)
+        end)
+        for _, plate in ipairs({ a, b }) do O.Give(plate) end
+    end)
+    ns.db.plateOwn = was
+    if ns.db.bars then ns.db.bars.colour = colour end
+    a:Hide(); b:Hide()
+    O.All()
+    if not ok then error(err, 0) end
+end
+local function but(who, over)
+    local out = {}
+    for k, v in pairs(WHO[who]) do out[k] = v end
+    for k, v in pairs(over) do out[k] = v end
+    return out
+end
+local function seen(uf) return uf.HealthBarsContainer:GetAlpha() == 1 and uf.name:GetAlpha() == 1 and uf.LevelFrame:GetAlpha() == 1 end
+local function through(uf) return uf.HealthBarsContainer:GetAlpha() == 0 and uf.name:GetAlpha() == 0 and uf.LevelFrame:GetAlpha() == 0 end
+local function red(f) local r, g = f.name:GetTextColor(); return r > g + 0.2 end
+
+ns:Register("test", "nameplates: whose Flow draws, with Everyone and with Enemies only (26.53.188)", function(t)
+    local function both(k)
+        local all, why = O.Whose(k, true)
+        local few, other = O.Whose(k, false)
+        return all, few, why, other
+    end
+    for who, k in pairs(WHO) do
+        local all, few, _, why = both(k)
+        t:eq(all, who, "everyone: " .. who)
+        t:ok(few == (who == "mob" and "mob"), "enemies only: " .. who)
+        t:ok(who == "mob" or why, "and the diagnostics say why")
+    end
+    local all, few = both({ attack = true, pet = true })
+    t:ok(all == "mob" and few == false, "an enemy's pet: drawn as an enemy, or the game's as it was")
+    for _, k in ipairs({ { widget = true }, { widget = true, attack = true }, { me = true, player = true }, { thing = true } }) do
+        local is, _, why = both(k)
+        t:ok(is == false and type(why) == "string", "the game's in any case: " .. tostring(why))
+    end
+end)
+
+ns:Register("test", "nameplates: the colours of a friend, another player and one of the town (26.53.188)", function(t)
+    local class = S.ClassTone("PRIEST")
+    local tone, tint = O.Tones("friend", "PRIEST", 5, false, false)
+    t:ok(class == nil or tone == class, "health by class: the class's own")
+    t:eq(tint, nil, "a friend's name: white")
+    t:eq((O.Tones("friend", nil, 5, false, false)), S.FRIENDLY, "green, if you chose that for the unit frames")
+    t:eq((O.Tones("friend", "PRIEST", 5, true, false)), S.TAPPED, "not online: grey")
+    tone, tint = O.Tones("friend", nil, 2, false, false)
+    t:ok(tone == S.NEUTRAL and tint and tint[1] > tint[3], "the other side, and you can't fight: yellow, never red")
+    tone, tint = O.Tones("foe", nil, 2, false, false)
+    t:ok(tone == S.HOSTILE and tint and tint[1] > tint[2] + 0.2, "one you can fight: red, the name too")
+    t:eq(select(2, O.Tones("foe", "PRIEST", 2, false, false)), tint, "and with the class's colour the name still says it")
+    tone, tint = O.Tones("calm", nil, 5, false, true)
+    t:ok(tone == S.FRIENDLY and tint and tint[2] > tint[1], "a name alone has the colour its bar would have")
+    t:eq(select(2, O.Tones("calm", nil, 5, false, false)), nil, "with a bar: white")
+    local r, g, b = ns.unitFrames.ReactionColor(5)
+    t:ok(r == S.FRIENDLY[1] and g == S.FRIENDLY[2] and b == S.FRIENDLY[3], "the unit frames' green is the same one")
+end)
+
+ns:Register("test", "nameplates: a friend's has no threat, no points, no line and no colours for how hard (26.53.188)", function(t)
+    stage(function(is, a, ua)
+        is.player = but("friend", { mark = 3 })
+        O.Take("player")
+        local f = O.Of(a)
+        t:ok(f and f.who == "friend" and through(ua) and f.health:IsShown(), "Flow's, with a health bar")
+        t:ok(f.square.tone == "plain" and f.square.index == 3, "its level in the plain colour, its raid mark there")
+        S.Target(f, false)
+        t:eq(f.what, "", "numbers only as your target")
+        S.Target(f, true)
+        t:ok(f.what == "health" and not f.share:IsShown(), "as your target its health, and no share of threat")
+        S.Notch(f, true, 0.2)
+        t:ok(not f.notch:IsShown(), "no line for a finishing blow")
+        S.Threat(f, { mode = "pull", n = 0, vals = {}, has = {} })
+        t:ok(not f.has.threat, "no threat line")
+        is.player = but("friend", { class = "worldboss" })
+        O._mine[a].ev:GetScript("OnEvent")(O._mine[a].ev, "UNIT_CLASSIFICATION_CHANGED")
+        t:ok(not f.big and f.square.key == nil, "never big, and no dragon")
+    end)
+end)
+
+ns:Register("test", "nameplates: a player you can fight: the name red, no raid mark as in the game's (26.53.188)", function(t)
+    stage(function(is, a)
+        is.player = but("foe", { mark = 8 })
+        O.Take("player")
+        local f = O.Of(a)
+        t:ok(f.who == "foe" and not f.ally and red(f), "the name in red")
+        t:ok(f.square.index == nil and f.square.tone ~= "plain", "no raid mark; its level says how hard")
+        S.Target(f, true)
+        t:ok(red(f) and f.what == "health", "your target: still red, and with its numbers")
+        S.Notch(f, true, 0.2)
+        t:ok(f.notch:IsShown(), "and the line for a finishing blow")
+    end)
+end)
+
+ns:Register("test", "nameplates: one of the town is a level and a name in the middle, and has a bar once it's hurt (26.53.188)", function(t)
+    stage(function(is, a)
+        is.player = but("calm", {})
+        O.Take("player")
+        local f, rec = O.Of(a), O._mine[a]
+        local function hear(event) rec.ev:GetScript("OnEvent")(rec.ev, event) end
+        t:ok(f.has.bare and not f.health:IsShown() and not f.black:IsShown(), "no bar")
+        t:ok(f.square.look == "name" and f.square.text == "20" and f.square.key == nil, "its level before the name, and no dragon")
+        local _, _, _, x = f.name:GetPoint(1)
+        local left = Q.Wide("20", S.FONT) + 2
+        t:near(x - left, f.wide - (x + f.name:GetWidth()), 1.1, "as much room at the left as at the right")
+        S.Marks(f, { kind = "talk" }, "route")
+        local _, _, _, at = f.square.right:GetPoint(1)
+        t:ok(at < 0, "a quest's sign stands beside the name, not where a bar would end")
+        is.player = but("calm", { hurt = true })
+        hear("UNIT_HEALTH")
+        t:ok(not f.has.bare and f.health:IsShown() and f.inset == 0, "hurt: a bar")
+        _, _, _, x = f.name:GetPoint(1)
+        t:near(x, left, 0.01, "and its name at the left, as everybody's")
+        _, _, _, at = f.square.right:GetPoint(1)
+        t:near(at, S.PAST, 0.01, "the sign past the bar")
+        is.player = WHO.calm
+        hear("UNIT_HEALTH")
+        t:ok(f.has.bare and not f.health:IsShown(), "whole again: the name alone")
+        S.Cast(f, { name = "Heal", start = GetTime() * 1000, finish = GetTime() * 1000 + 2000 })
+        t:ok(f.health:IsShown() and f.spell:IsShown() and not f.has.bare, "it casts: drawn whole, for as long as that")
+        S.CastOver(f)
+        t:ok(f.has.bare and not f.spell:IsShown() and f.name:IsShown(), "and the name again")
+        f.named = HID
+        t:runs("a name the game hides", S.Place, f)
+        t:ok(f.inset == 0 and math.abs(f.name:GetWidth() - f.wide) < 0.1, "can't be measured: in the middle of all the room")
+    end)
+end)
+
+ns:Register("test", "nameplates: a friend by name alone, where that's your setting of the game's (26.53.188)", function(t)
+    stage(function(is, a)
+        is.player = but("friend", { [O.NAME_ONLY] = "1", hurt = true })
+        O.Take("player")
+        local f = O.Of(a)
+        t:ok(f.has.bare and not f.health:IsShown() and f.square.text == "", "no bar and no level, hurt or not")
+        O.Give(a)
+        is.player = WHO.friend
+        O.Take("player")
+        t:ok(not f.has.bare and f.health:IsShown() and f.square.text == "20" and f.own == false, "the setting off: both are back")
+    end)
+end)
+
+ns:Register("test", "nameplates: healing on its way to a friend, and a shield, after its health; hidden ones only handed on (26.53.188)", function(t)
+    stage(function(is, a)
+        is.player = but("friend", { heal = 0 })
+        O.Take("player")
+        local f, rec = O.Of(a), O._mine[a]
+        t:eq(f.coming, nil, "none on its way: nothing is made")
+        is.player = but("friend", { heal = 30, shield = 12 })
+        rec.ev:GetScript("OnEvent")(rec.ev, "UNIT_HEAL_PREDICTION")
+        t:ok(f.clip:IsShown() and f.coming:GetValue() > 0 and f.shield:GetValue() > 0, "both there")
+        local got
+        f.coming.SetMinMaxValues, f.shield.SetMinMaxValues = function() end, function() end
+        f.coming.SetValue = function(_, v) got = v end
+        with(Q, { Hidden = hidden }, function() t:runs("a hidden one", S.Coming, f, HID, HID) end)
+        t:ok(hidden(got) and f.clip:IsShown(), "goes to the bar as it is")
+        f.coming.SetValue, f.coming.SetMinMaxValues, f.shield.SetMinMaxValues = nil, nil, nil
+        O.Give(a)
+        is.player = WHO.mob
+        O.Take("player")
+        t:ok(not f.clip:IsShown(), "an enemy on the same nameplate has none")
+    end)
+end)
+
+ns:Register("test", "nameplates: one drawing goes from a friend to an enemy to one of the town and back, right each time (26.53.188)", function(t)
+    stage(function(is, a, ua, _, _, db)
+        db.level = "soft"
+        local f
+        for _, who in ipairs({ "friend", "mob", "calm", "mob", "foe", "calm", "friend", "mob" }) do
+            is.player = WHO[who]
+            O.Take("player")
+            f = O.Of(a)
+            if f then S.Target(f, false) end                 -- (you may have yourself as your target now)
+            local mob, calm = who == "mob", who == "calm"
+            t:ok(f and through(ua) and (f.who or "mob") == who, who .. ": drawn as one")
+            t:ok(f.health:IsShown() == not calm and (f.has.bare or false) == calm, who .. ": its bar")
+            t:eq(f.square.look, calm and "name" or "soft", who .. ": its level where it belongs")
+            t:ok(red(f) == (who == "foe") and (f.tint == false) == (mob or who == "friend"), who .. ": its name's colour")
+            t:ok(f.ally == (who == "friend" or calm) and (mob or calm or f.inset == 0), who .. ": what it may have")
+            local _, _, _, x = f.square:GetPoint(1)
+            t:ok(calm or math.abs(x + S.BESIDE) < 0.01, who .. ": what stands beside it")
+            if mob then t:ok(f.what == "percent" and f.own == false and f.tone == S.HOSTILE, "an enemy: as ever, its health in percent") end
+        end
+    end)
+end)
+
+ns:Register("test", "nameplates: somebody changes sides while the nameplate is up (26.53.188)", function(t)
+    stage(function(is, a, ua, _, _, db)
+        is.player = WHO.friend
+        O.Take("player")
+        local rec = O._mine[a]
+        is.player = WHO.foe
+        rec.ev:GetScript("OnEvent")(rec.ev, "UNIT_FACTION")
+        t:ok(O.Of(a) and O.Of(a).who == "foe", "a duel: an enemy")
+        is.player = WHO.friend
+        rec.ev:GetScript("OnEvent")(rec.ev, "UNIT_FLAGS")
+        t:ok(O.Of(a) and O.Of(a).who == "friend", "over: a friend again")
+        db.whose = "enemies"
+        is.player = WHO.mob
+        rec.ev:GetScript("OnEvent")(rec.ev, "UNIT_FACTION")
+        t:ok(O.Of(a) and not O.Of(a).who, "one of a quest turns on you")
+        is.player = WHO.calm
+        rec.ev:GetScript("OnEvent")(rec.ev, "UNIT_FACTION")
+        t:ok(O.Of(a) == nil and seen(ua), "and back, with Enemies only: the game's own, whole")
+    end)
+end)
+
+ns:Register("test", "nameplates: on a player's the game's flag sign stays, beyond Flow's, and goes back (26.53.188)", function(t)
+    stage(function(is, a, ua)
+        local flag, buffs = ua.ClassificationFrame, ua.AurasFrame.BuffListFrame
+        for _, who in ipairs({ "friend", "foe" }) do
+            is.player = WHO[who]
+            O.Take("player")
+            t:ok(flag:GetAlpha() == 1 and select(2, flag:GetPoint(1)) == O.Of(a).left, who .. ": who carries the flag is still told, clear of the level")
+            t:eq(select(2, buffs:GetPoint(1)), flag, who .. ": the buffs hang on it as ever")
+            O.Give(a)
+            local p, on, to, x = flag:GetPoint(1)
+            t:ok(p == "RIGHT" and on == ua.RaidTargetFrame and to == "LEFT" and math.abs(x) < 0.01, who .. ": back where the game has it")
+        end
+        flag.SetPoint = function() error("not allowed") end
+        is.player = WHO.friend
+        O.Take("player")
+        t:ok(O.Of(a) and O.Of(a).low and O.stuck == nil, "it won't be moved: that one's signs make way, no enemy's")
+        is.player = WHO.mob
+        O.Take("player")
+        t:ok(O.Of(a) and not O.Of(a).low, "the next enemy there has them at its sides")
+        flag.SetPoint = nil
+    end)
+end)
+
+ns:Register("test", "nameplates: something breaks on a friend's, a player's or one of the town's: that one is the game's, whole (26.53.188)", function(t)
+    local function no() error("made up by a self-test", 0) end
+    for _, d in ipairs({ { "friend", "ClassOf" }, { "foe", "Feels" }, { "calm", "Hurt" }, { "friend", "Incoming" } }) do
+        stage(function(is, a, ua, b, ub)
+            is.player, is.pet = WHO[d[1]], WHO.mob
+            O.Take("pet")
+            with(O, { [d[2]] = no }, function() t:runs(d[1] .. ", while it's drawn", O.Take, "player") end)
+            t:ok(O.Of(a) == nil and seen(ua) and ua.ClassificationFrame:GetAlpha() == 1, d[1] .. ": the game's own, whole")
+            t:ok(O.On() and O.Of(b) and through(ub) and O.stats.slips == 1, "counted, and the enemy's stays Flow's")
+            O.Take("player")
+            t:ok(O.Of(a) and through(ua), "the next time it's drawn again")
+            with(O, { NameOf = no }, function() local ev = O._mine[a].ev; t:runs("at an event", ev:GetScript("OnEvent"), ev, "UNIT_NAME_UPDATE") end)
+            t:ok(O.Of(a) == nil and seen(ua), "at an event: the same")
+        end)
+    end
+end)
+
+ns:Register("test", "nameplates: a step after the next has a smaller, fainter (o) on a name too (26.53.188)", function(t)
+    stage(function(is, a)
+        is.player = WHO.calm
+        O.Take("player")
+        local f = O.Of(a)
+        S.Marks(f, nil, "route")
+        local ring = f.square.now.ring
+        local wide, strong = ring:GetWidth(), select(4, ring:GetVertexColor())
+        S.Marks(f, nil, "next")
+        t:ok(ring:IsShown() and ring:GetWidth() < wide and (select(4, ring:GetVertexColor()) or 1) <= (strong or 1), "there, and less than the one for now")
+    end)
+end)
+
+ns:Register("test", "nameplates: Everyone says when the game shows friends none, and with which key (26.53.188)", function(t)
+    local function says(players, npcs, key)
+        return O.FriendsOff(function(cvar) if cvar == "nameplateShowFriendlyPlayers" then return players elseif cvar == "nameplateShowFriendlyNpcs" then return npcs end end, key)
+    end
+    t:eq(says("1", "1", "Shift-V"), nil, "both on: nothing to say")
+    t:eq(says(nil, nil, "Shift-V"), nil, "not known: nothing")
+    t:ok(says("0", "1", "Shift-V"):find("Shift-V", 1, true), "players off: the key")
+    t:ok(says("0", "1", nil):find("options", 1, true), "no key: where else")
+    t:ok(says("1", "0", "Shift-V"):find("options", 1, true) and not says("1", "0", "Shift-V"):find("Shift-V", 1, true), "the towns have no key")
+end)
+
+ns:Register("test", "click: Everyone or Enemies only changes the nameplates at once, and /flow plates the same (26.53.188)", function(t)
+    local X = ns.plateThreat.sample
+    local shown = X.Shown()
+    stage(function(is, a, ua, _, _, db)
+        is.player = WHO.friend
+        local units, had = O._units, O._units.player
+        units.player = true
+        local ok, err = pcall(function()
+            X.Show(true, "plates")
+            local function click(key)
+                for _, c in ipairs(X.frame.ticks) do
+                    if c.tick.key == key then t:runs("a click on " .. key, c:GetScript("OnClick"), c) end
+                end
+                local lit = {}
+                for _, c in ipairs(X.frame.ticks) do if c.tick.radio then lit[c.tick.key] = c:GetChecked() and true or false end end
+                t:ok(lit[key] and not lit[key == "all" and "enemies" or "all"], key .. ": that one is lit, the other isn't")
+            end
+            O.Take("player")
+            t:ok(O.Everyone() and O.Of(a), "nothing chosen: everyone")
+            click("enemies")
+            t:ok(db.whose == "enemies" and O.Of(a) == nil and seen(ua), "Enemies only: a friend's is the game's at once")
+            click("all")
+            t:ok(db.whose == nil and O.Of(a) and through(ua), "Everyone: Flow's again")
+            local say = ns.Print
+            ns.Print = function() end
+            t:runs("/flow plates enemies", ns.commands.plates, "enemies")
+            local few = db.whose
+            t:runs("/flow plates everyone", ns.commands.plates, "everyone")
+            ns.Print = say
+            t:ok(few == "enemies" and db.whose == nil, "typed: the same choice")
+            local has = {}
+            for i, row in ipairs(X.ROWS) do if row.who then has[row.who] = X.frame.plates[i] end end
+            t:ok(has.friend and has.foe and has.calm and has.foe.who == "foe" and red(has.foe), "a sample of each")
+        end)
+        units.player = had
+        X.Show(shown)
+        if not ok then error(err, 0) end
+    end)
+end)

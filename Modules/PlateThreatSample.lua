@@ -70,10 +70,25 @@ X.HP = { { 2010, 2010 }, { 1902, 2010 }, { 1249, 2010 }, { 12345, 45600 }, { 640
     { 1900, 1900 }, { 6800, 6800 }, { 1700, 1850 }, { 5210, 6100 }, { 190000, 200000 }, { 6100, 6100 }, { 4100, 6100 }, { 5900, 6400 },
     { 980, 6100 }, { 3900, 6100 }, { 98000, 200000 } }
 for i, row in ipairs(X.ROWS) do
-    row.hp = X.HP[i]
+    row.hp = row.hp or X.HP[i]
     row.target = row.target or row.dots ~= nil or i == 3 or i == 4 or i == 10
 end
 X.LINES, X.LEFTS = 6, #X.ROWS - 12       -- how many stand under each other, in the first two columns and in the third
+-- (26.53.188) Everybody else, under the first two columns: who (PlateSlim.lua, S.Who), name, class and how the game says they feel about you.
+X.NOTE_H, X.PAIRS = 50, 3                -- the note's room over them, and how many under each other
+X.ELSE = "Everyone else"
+for _, row in ipairs({
+    { who = "friend", name = "Sample friend", class = "PRIEST", hp = { 1180, 2010 }, target = true, heal = 420, says = "A friend, your target: its numbers, and lighter the healing on its way." },
+    { who = "friend", name = "Sample friend", class = "WARRIOR", hp = { 2400, 2400 }, says = "A friend: no threat, no points, no colours for how hard." },
+    { who = "foe", name = "Sample player", class = "ROGUE", level = 42, hp = { 1500, 1920 }, says = "A player you can fight: the name in red." },
+    { who = "calm", name = "Sample innkeeper", hp = { 2100, 2100 }, level = 30, todo = { kind = "talk" }, now = "route", says = "In a town: level and name, here with a quest's sign." },
+    { who = "calm", name = "Sample pet", hp = { 610, 1400 }, says = "A friend's pet or one of a town, hurt: then it has a bar." },
+    { who = "friend", name = "Sample player", class = "PALADIN", feels = 2, hp = { 2200, 2200 }, says = "Of the other side, and you can't fight: a yellow name." },
+}) do
+    row.vals, row.target = {}, row.target or false
+    X.ROWS[#X.ROWS + 1] = row
+end
+X.OTHERS = #X.ROWS - 12 - X.LEFTS
 X.TOP = 1000
 X.CAST_SECS = 3
 X.GRASS = { 0.36, 0.44, 0.24 }
@@ -119,6 +134,8 @@ X.TICKS = {
     { key = "casting", label = "Casting", width = 90, tip = "Shows every sample casting. Amber can be interrupted, grey can't. The spell takes the name's place, with its seconds behind it.",
       get = function() return X.casting end, set = function(on) X.casting = on end },
     { key = "use", label = "Use these nameplates", width = 170, tip = O.TIP, get = function() return O.Chosen() end, set = function(on) O.Set(on) end },
+    { key = "all", label = O.WHOSE[1].label, width = 86, radio = true, tip = function() return O.WhoseTip("all") end, get = O.Everyone, set = function() O.SetWhose("all") end },
+    { key = "enemies", label = O.WHOSE[2].label, width = 116, radio = true, tip = function() return O.WhoseTip("enemies") end, get = function() return not O.Everyone() end, set = function() O.SetWhose("enemies") end },
     { key = "threat", label = "Threat line", width = 120, tip = "The thin line under the health: who has how much threat, in a group and in a fight. Off, the game's own nameplates have none of Flow's either.",
       get = function() return P.On() end, set = function(on) P.Set(on) end },
     { key = "bigger", label = "Bigger for elites and bosses", width = 210, tip = "Elites and bosses in the big size, with the words in their bars, whatever size the rest have.",
@@ -129,6 +146,8 @@ X.TABS_H = 20                -- the two pages' tabs, under the title
 function X.ChoicesAt() return ns.theme.TITLE_H + X.TABS_H + 12 end
 function X.TicksAt() return X.ChoicesAt() + #X.CHOICES * X.CHOICE_H + 2 end
 function X.Top() return X.TicksAt() + X.TICK_H + 6 end                 -- where the samples' headings start
+
+function X.Below() return X.LINES * X.ROW + X.NOTE_H + 24 end           -- and how far under the first row everybody else's first is
 
 -- Pure: a sample as B.Read would have found it.
 function X.Made(row)
@@ -163,7 +182,9 @@ function X.Fill()
         c:Put(c.option[2], c.option[4] or X.CHOICE_W, c.choice.get() == c.option[1], { c.option[2], c.option[3] })
     end
     for _, c in ipairs(f.ticks) do
-        c:Put(c.tick.label, c.tick.width, c.tick.get(), { c.tick.label, c.tick.tip })
+        local tip = c.tick.tip
+        if type(tip) == "function" then tip = tip() end
+        c:Put(c.tick.label, c.tick.width, c.tick.get(), { c.tick.label, tip })
     end
     for i, p in ipairs(f.plates) do
         local row = X.ROWS[i]
@@ -177,6 +198,10 @@ function X.Fill()
         else S.Threat(p, nil) end
         if p.unit and not (p.picture and p.picture.shows) then S.Picture(p) end
         if row.dots then S.Combo(p, row.dots[1], 5, row.dots[2]) end
+        if row.who then
+            local tone, tint = O.Tones(row.who, ns.style.Colour() == "class" and row.class or nil, row.feels or row.who == "foe" and 2 or 5, false, p.bare)
+            S.Color(p, tone); S.Tint(p, tint)
+        end
     end
 end
 
@@ -188,15 +213,20 @@ local function plate(f, i)
     local first = 2 * X.LINES                                -- (the two columns of the threat bar, then the signs')
     local col = row.left and 2 or row.tank and 0 or 1
     local line = row.left and i - first - 1 or (i - 1) % X.LINES
+    local other = row.who and i - first - X.LEFTS - 1 or nil
+    if other then col, line = math.floor(other / X.PAIRS), other % X.PAIRS end
     local p = S.New(f)
     p.index, p.always, p.size, p.own = i, row.always or false, row.size or false, row.own or false
-    S.Big(p, O.IsBig(row.level or X.MINE, row.class))
+    if other then
+        S.Who(p, row.who)
+        S.Bare(p, row.who == "calm" and row.hp[1] == row.hp[2])
+    else S.Big(p, O.IsBig(row.level or X.MINE, row.class)) end
     S.Place(p)
     S.Wide(p, math.max(90, math.min(S.WIDTH, O.Wide())))
-    p.atX, p.atY = 14 + X.ROOM[col + 1] + col * X.COL, X.Top() + 38 + line * X.ROW + (row.drop or 0)
+    p.atX, p.atY = 14 + X.ROOM[col + 1] + col * X.COL, X.Top() + 38 + line * X.ROW + (row.drop or 0) + (other and X.Below() or 0)
     fit(p)
-    S.Name(p, "Sample enemy")
-    S.Square(p, { level = row.level or X.MINE, mine = X.MINE, range = X.RANGE, class = row.class or "normal", mark = row.mark })
+    S.Name(p, row.name or "Sample enemy")
+    S.Square(p, { level = row.level or X.MINE, mine = X.MINE, range = X.RANGE, class = not other and (row.class or "normal") or nil, mark = row.mark, friend = p.ally })
     if row.ground then
         p.ground = f:CreateTexture(nil, "BORDER")
         p.ground:SetColorTexture(X.GRASS[1], X.GRASS[2], X.GRASS[3], 1)
@@ -211,6 +241,7 @@ local function plate(f, i)
     p.tell(p)
     S.Color(p, S.HOSTILE)
     p.health:SetMinMaxValues(0, row.hp[2]); p.health:SetValue(row.hp[1])
+    if row.heal then S.Coming(p, row.hp[2], row.heal) end
     p.says = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")           -- (the window's: the plate may be drawn smaller)
     local past = math.max(34, S.Past(p) + 8)           -- (past the threat in numbers, or the quest signs)
     p.says:SetPoint("LEFT", p, "RIGHT", past, 2)
@@ -240,9 +271,9 @@ local function choiceRows(f, sheet)
     end
     local x = 11
     for _, tick in ipairs(X.TICKS) do
-        local c = ns.ui.Check(sheet, { onClick = function(self) self.tick.set(not self.tick.get()); X.Fill() end })
+        local c = ns.ui.Check(sheet, { radio = tick.radio, onClick = function(self) self.tick.set(not self.tick.get()); X.Fill() end })
         c.tick = tick
-        c:SetPoint("TOPLEFT", x, -X.TicksAt())
+        c:SetPoint("TOPLEFT", x + (tick.radio and 3 or 0), -X.TicksAt() - (tick.radio and 3 or 0))         -- (a round one is smaller)
         x = x + tick.width
         f.ticks[#f.ticks + 1] = c
     end
@@ -286,6 +317,9 @@ local function build()
     f.note:SetWidth(2 * X.COL - 40)
     f.note:SetText(X.NOTE)
     f.note:SetJustifyH("LEFT")
+    f.others = sheet:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    f.others:SetPoint("TOPLEFT", 14, -(X.Top() + X.Below() + 2))
+    f.others:SetText(X.ELSE)
     local function rest()
         X.casting = false
         for _, p in ipairs(f.plates) do                                  -- (nothing left pulsing or running)

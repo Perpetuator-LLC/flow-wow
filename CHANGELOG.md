@@ -1,5 +1,17 @@
 # Changelog
 
+## 26.53.188
+
+Not checked in game yet:
+
+- **Flow's nameplates for everyone.** Until now only enemies had Flow's look. Now friends, other players, the people in a town and pets have it too, each with only what fits them. Nothing changes on the enemies you fight.
+- **Friends:** name, level and health, in their class's colour or green as you chose for the unit frames. Healing on its way to them and shields are drawn after their health. No threat, no combo points; the numbers only on the one you target.
+- **Players you can fight:** the same, with the name in red.
+- **The people of a town:** level and name alone, without a bar, until somebody hurts them. What a quest wants of them stands beside the name as before.
+- **Your choice:** `/flow frames`, page Nameplates, "Everyone" or "Enemies only" beside "Use these nameplates", with a sample of each. Or type `/flow plates everyone` or `/flow plates enemies`. With "Enemies only" all others have the game's own again at once.
+- Whether friends have nameplates at all stays the game's setting, and Flow never changes it. If it's off, pointing at "Everyone" says so, and which key shows them.
+- Nameplates the game doesn't let an add-on touch stay the game's.
+
 ## 26.53.187
 
 - **Taken out again: what a training quest asks for (26.53.186).** Its step is as it was, and nothing is bought ahead for it. Buying ahead is to be one rule for every step of your route, not one for training quests alone. Crafting still stops at your training cap, and Flow still says what to train next and where.

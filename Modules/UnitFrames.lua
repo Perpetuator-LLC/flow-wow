@@ -222,17 +222,14 @@ end
 -- How the unit feels about you (the game's reaction, 1 hostile to 8 exalted) -> r, g, b.
 function UF.ReactionColor(reaction)
     if not finite(reaction) then return 0.7, 0.7, 0.7 end
-    if reaction > 4 then return 0.3, 0.8, 0.3 end
-    local c = S.Tone(reaction)                  -- (an enemy's: the nameplates' own)
+    local c = reaction > 4 and S.FRIENDLY or S.Tone(reaction)                  -- (the nameplates' own)
     return c[1], c[2], c[3]
 end
 
 -- A player is its class's colour; everything else by reaction. -> r, g, b
 function UF.NameColor(isPlayer, class, reaction)
-    if isPlayer and type(class) == "string" then
-        local c = RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
-        if c then return c.r, c.g, c.b end
-    end
+    local c = isPlayer and S.ClassTone(class)
+    if c then return c[1], c[2], c[3] end
     return UF.ReactionColor(reaction)
 end
 

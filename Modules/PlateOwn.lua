@@ -34,8 +34,15 @@
 -- GetWidth, GetRect and the rest). What Flow puts somewhere goes by what it knows itself: its own sizes, and the one point the
 -- game gives the buffs (O.BUFFS_AT). Only a part's alpha and whether it's shown are read.
 --
--- WHOSE: enemies you may attack, bosses too since 26.53.147. Players and their pets, friends, plates the game keeps to itself
--- ("forbidden") and those that are only a widget keep the game's own (O.Whose).
+-- WHOSE (26.53.188; it was only what you may attack, and no players): everybody's the game lets an add-on touch, or only enemies if you
+-- choose that (O.Whose, O.WHOSE). Each is one of four kinds (rec.kind), which PlateSlim.lua draws (S.Who):
+--   mob      what you may attack and isn't a player: as it always was
+--   foe      a player you may attack: health by class or red, the name in red; no raid mark, as the game shows none there
+--   friend   a player you may not: health by class or green, numbers only as your target. By name alone if that's your setting of the game's
+--   calm     the people of a town, pets and totems of your side: level and name alone, and a health bar once they're hurt
+-- It can change while the nameplate is up (a duel, a mind control, PvP switched on): the game says so, and it's given back and drawn anew.
+-- The game keeps: plates it won't let an add-on touch ("forbidden": friends in dungeons), those that are only a widget, your own, and things.
+-- Who shows a nameplate at all is the game's setting, and Flow never changes it.
 --
 -- WORK: events only, each plate's own. A health event hands one number to one bar. The threat line and the points come
 -- with the looks PlateThreat.lua and PlateCombo.lua take anyway.
@@ -76,9 +83,12 @@ local units = {}        -- [unit] = true: every nameplate on the screen
 local mine = {}         -- [plate] = its record, while Flow draws it
 local by = {}           -- [unit] = the same record
 local kept = setmetatable({}, { __mode = "k" })     -- [plate] = its record, kept for the next mob
-O._mine = mine   -- (tests)
-function O.NewStats() return { drawn = 0, left = {}, back = 0, nameBack = 0, casts = 0, castsHidden = 0, noSecs = 0, marks = 0, marksHidden = 0, marksLeft = 0, beside = 0, big = 0, given = 0, gone = 0, dim = 0, slips = 0 } end
+O._mine, O._units = mine, units   -- (tests)
+function O.NewStats() return { drawn = 0, who = {}, left = {}, back = 0, nameBack = 0, casts = 0, castsHidden = 0, noSecs = 0, marks = 0, marksHidden = 0, marksLeft = 0, beside = 0, big = 0, given = 0, gone = 0, dim = 0, slips = 0 } end
 O.stats = O.NewStats()
+O.FORBIDDEN = "the game keeps it to itself (forbidden)"
+-- One more that stays the game's, and why.
+local function stays(why) O.stats.left[why] = (O.stats.left[why] or 0) + 1 end
 O.slipAt = {}            -- when each of the last slips was (O.Slip)
 -- What was drawn and refused is what you met: a self-test starts with none of it, and leaves none (TestAside.lua).
 ns:Register("testAside", "nameplate counts", {
@@ -108,10 +118,35 @@ function O.PlateOf(unit) return C_NamePlate and C_NamePlate.GetNamePlateForUnit(
 local facts = {}
 function O.Facts(unit)
     local Yes = ns.rotation.Yes
-    facts.attack = Yes(UnitCanAttack("player", unit), false)
-    facts.player = Yes(UnitIsPlayer(unit), true) or Yes(UnitPlayerControlled(unit), false)
+    facts.attack, facts.player = Yes(UnitCanAttack("player", unit), false), Yes(UnitIsPlayer(unit), true)
     facts.widget = UnitNameplateShowsWidgetsOnly and Yes(UnitNameplateShowsWidgetsOnly(unit), false) or false
+    facts.pet = facts.attack and not facts.player and Yes(UnitPlayerControlled(unit), false)
+    facts.me = not facts.attack and Yes(UnitIsUnit(unit, "player"), false)
+    facts.thing = not facts.attack and UnitIsGameObject ~= nil and Yes(UnitIsGameObject(unit), false)
     return facts
+end
+-- Its class, for a player; healing on its way to it and what a shield takes (may be hidden); is it hurt (hidden: is it in a fight)?
+function O.ClassOf(unit) local _, class = UnitClass(unit); return A.Safe(class) end
+function O.Incoming(unit)
+    return UnitGetIncomingHeals and UnitGetIncomingHeals(unit), UnitGetTotalAbsorbs and UnitGetTotalAbsorbs(unit)
+end
+function O.Hurt(unit)
+    local cur, max = tonumber(A.Safe(UnitHealth(unit))), tonumber(A.Safe(UnitHealthMax(unit)))
+    if cur and max then return cur > 0 and cur < max end
+    return ns.rotation.Yes(UnitAffectingCombat(unit), false)
+end
+function O.Online(unit) return ns.rotation.Yes(UnitIsConnected(unit), true) end
+function O.Feels(unit) return A.Safe(UnitReaction(unit, "player")) end
+-- One of the game's own settings. Read, never written.
+function O.Setting(cvar) return GetCVar and A.Safe(GetCVar(cvar)) or nil end
+O.NAME_ONLY, O.REALM = "nameplateShowOnlyNameForFriendlyPlayerUnits", "nameplateShowFriendlyRealmName"
+-- Its name as the game's nameplate has it: a player of another realm with that, a friend only if you set that.
+function O.NameOf(unit, kind)
+    if GetUnitName and (kind == "foe" or kind == "friend") then
+        local ok, name = pcall(GetUnitName, unit, kind == "foe" or O.Setting(O.REALM) == "1")
+        if ok and type(name) ~= "nil" then return name end
+    end
+    return (UnitName(unit))
 end
 -- The raid mark it wears: 1 to 8, or nil. May be hidden.
 function O.MarkOf(unit) return GetRaidTargetIndex and (GetRaidTargetIndex(unit)) end
@@ -120,12 +155,22 @@ local LevelOf = UnitEffectiveLevel or UnitLevel
 function O.Kind(unit) return A.Safe((LevelOf(unit))), A.Safe((UnitClassification(unit))) end
 function O.CastNow(unit) return ns.plateCombo.Casting(unit) end
 
--- Pure: does Flow draw it? -> true, or false and whose it stays.
-function O.Whose(k)
-    if not k.attack then return false, "not yours to attack" end
-    if k.player then return false, "players and their pets" end
+-- Whose nameplates Flow draws: the one choice there is about it.
+O.WHOSE = {
+    { key = "all", label = "Everyone", tip = "Flow's look on every nameplate the game lets an add-on touch. Another player's health is in the colour of its class, or green and red: \"Health\" on the page Unit frames. A friend has no threat, no combo points and no colours for how hard it is. The people in a town are a level and a name, with a health bar once they're hurt." },
+    { key = "enemies", label = "Enemies only", tip = "Only the enemies that aren't players, and every other nameplate is the game's own." },
+}
+function O.Everyone() return cfg().whose ~= "enemies" end
+-- Pure: does Flow draw it? all: everybody's, else enemies' only. -> its kind, or false and whose it stays.
+function O.Whose(k, all)
     if k.widget then return false, "only a widget" end
-    return true
+    local mob = k.attack and not k.player
+    if not all and (not mob or k.pet) then return false, "not an enemy's, and you chose Enemies only" end
+    if mob then return "mob" end
+    if k.me then return false, "your own" end
+    if k.thing then return false, "a thing's, nobody's" end
+    if k.player then return k.attack and "foe" or "friend" end
+    return "calm"
 end
 
 -------------------------------------------------------------------------------
@@ -167,9 +212,11 @@ function O.Clear(rec, uf)
     rec.uf, rec.name, rec.theirs = uf, uf.name, false
     holder[uf] = rec
     local dim = false
+    local player = rec.kind == "foe" or rec.kind == "friend"
     for _, key in ipairs(O.PARTS) do
         local part = uf[key]
-        if O.May(part) then
+        -- (Who carries the flag is told there, in a battleground: on a player it stays, and is put beyond the signs.)
+        if O.May(part) and not (player and key == "ClassificationFrame") then
             if hid[part] then dim = true else hid[part] = tonumber(A.Safe(part:GetAlpha())) or 1 end
             rec.parts[#rec.parts + 1] = part
             part:SetAlpha(0)
@@ -209,6 +256,7 @@ end
 -- (26.53.161) So do the two at the right, where the quest signs are now: what holds the enemy (a stun, a sheep), on f.far. The
 -- game gives them their point again whenever it lays a plate out (UpdateControlAnchors), before Flow takes it.
 O.BUFFS_AT = { "RIGHT", "ClassificationFrame", "LEFT", -5, 0 }
+O.FLAG_AT = { "RIGHT", "RaidTargetFrame", "LEFT", 0, 0 }       -- (on a player: that sign, and the buffs hang on it as ever)
 O.HELD_AT = { "LEFT", "HealthBarsContainer", "RIGHT", 5, 0 }
 O.HELD = { "CrowdControlListFrame", "LossOfControlFrame" }
 -- Why the game wouldn't have them moved (nil: it did). Then Flow's own make way: one row under the plate (S.Low).
@@ -237,32 +285,36 @@ local function hold(rec)
 end
 function O.Beside(rec)
     hold(rec)
-    local list = O.Buffs(rec)
+    local list, was = O.Buffs(rec), O.BUFFS_AT
+    if rec.kind == "foe" or rec.kind == "friend" then list, was = rec.uf.ClassificationFrame, O.FLAG_AT end
     if not list then return end                       -- (a client that shows none there)
     if not O.May(list) then error("they're protected", 0) end
-    local to = rec.uf[O.BUFFS_AT[2]]
+    local to = rec.uf[was[2]]
     if type(to) ~= "table" then error("what they hang on isn't where Flow looks", 0) end
-    list:SetPoint(O.BUFFS_AT[1], S.Edge(rec.f, "left"), O.BUFFS_AT[3], -3, 0)
-    rec.beside, rec.besideTo = list, to
+    list:SetPoint(was[1], S.Edge(rec.f, "left"), was[3], -3, 0)
+    rec.beside, rec.besideTo, rec.besideAt = list, to, was
     O.stats.beside = O.stats.beside + 1
 end
 function O.BesideBack(rec)
-    local list, to, held = rec.beside, rec.besideTo, rec.held
-    rec.beside, rec.besideTo, rec.held = nil, nil, nil
+    local list, to, was, held = rec.beside, rec.besideTo, rec.besideAt or O.BUFFS_AT, rec.held
+    rec.beside, rec.besideTo, rec.besideAt, rec.held, rec.stuck = nil, nil, nil, nil, nil
     for it, on in pairs(held or {}) do
         local ok, err = pcall(it.SetPoint, it, O.HELD_AT[1], on, O.HELD_AT[3], O.HELD_AT[4], O.HELD_AT[5])
         if not ok then O.stuck = tostring(err) end
     end
     if not list then return end
-    local ok, err = pcall(list.SetPoint, list, O.BUFFS_AT[1], to, O.BUFFS_AT[3], O.BUFFS_AT[4], O.BUFFS_AT[5])
+    local ok, err = pcall(list.SetPoint, list, was[1], to, was[3], was[4], was[5])
     if not ok then O.stuck = tostring(err) end           -- (then no more are moved)
 end
 -- Where Flow's own stand on this one: at both sides, or under the plate when something of the game's stays there.
-local function aside(rec) S.Low(rec.f, O.stuck ~= nil or rec.theirs) end
+-- (rec.stuck: on this one alone. What can't be moved on a friend's says nothing of an enemy's.)
+local function aside(rec) S.Low(rec.f, O.stuck ~= nil or rec.stuck or rec.theirs) end
 local function beside(rec)
     if not O.stuck and not rec.beside then
         local ok, err = pcall(O.Beside, rec)
-        if not ok then O.stuck = tostring(err) end
+        if not ok then
+            if rec.kind == "mob" then O.stuck = tostring(err) else rec.stuck, O.stats.stuck = true, tostring(err) end
+        end
     end
     aside(rec)
 end
@@ -287,7 +339,43 @@ local function inside()
     return style ~= nil and type(C) == "table" and type(C.NAME_ANCHOR_STYLES) == "table" and style == C.NAME_ANCHOR_STYLES.InsideHealthBar
 end
 
-local function name(rec) S.Name(rec.f, (UnitName(rec.unit))) end
+-- Its colour, by who it is. A player's class may come with its name, later than the plate.
+local soft = setmetatable({}, { __mode = "k" })     -- [a colour] = the same, half way to white: a name's
+local function softly(c)
+    local s = soft[c]
+    if not s then s = { 0.5 + c[1] / 2, 0.5 + c[2] / 2, 0.5 + c[3] / 2 }; soft[c] = s end
+    return s
+end
+-- Pure: the colours of somebody who's no mob. class: a player's, with health by class (else nil); feels: the game's 1 to 8; away: not online;
+-- bare: its name alone. -> its bar's, its name's (nil: white). The name says what no bar says: an enemy, somebody who isn't on your side
+-- and leaves you alone, or, without a bar, the bar's own colour.
+function O.Tones(kind, class, feels, away, bare)
+    local tone = S.WhoTone(class, feels, kind == "foe")
+    if away then tone = S.TAPPED end
+    if kind == "foe" then return tone, softly(S.HOSTILE) end
+    if bare then return tone, softly(tone) end
+    return tone, kind == "friend" and (tonumber(feels) or 5) <= 4 and softly(S.NEUTRAL) or nil
+end
+local function color(rec)
+    local f, unit, kind = rec.f, rec.unit, rec.kind
+    if kind == "mob" then
+        S.Color(f, S.Tone(A.Safe(UnitReaction(unit, "player")), ns.rotation.Yes(UnitIsTapDenied(unit), false)))
+        return
+    end
+    local player = kind ~= "calm"
+    local tone, tint = O.Tones(kind, player and ns.style.Colour() == "class" and O.ClassOf(unit) or nil, O.Feels(unit), player and not O.Online(unit), f.bare)
+    S.Color(f, tone)
+    S.Tint(f, tint)
+end
+local function name(rec)
+    S.Name(rec.f, O.NameOf(rec.unit, rec.kind))
+    if rec.kind ~= "mob" then color(rec) end
+end
+-- Its name alone: one of the town while nothing has hurt it, and a friend where that's your setting of the game's.
+local function quiet(rec)
+    if rec.kind ~= "calm" and not rec.only then return end
+    if S.Bare(rec.f, rec.only or not O.Hurt(rec.unit)) then color(rec) end
+end
 -- At its left: level, sign and raid mark. Which mark it is may be hidden; then whether there is one is told by the game's own,
 -- which is shown or not (see-through as it is).
 -- -> the mark (nil: none), and whether the game has to draw it
@@ -314,7 +402,11 @@ local function square(rec)
     local s, st = rec.square, O.stats
     s.level, s.class = O.Kind(rec.unit)
     s.mine = A.Safe((LevelOf("player")))
-    local index, left = O.Mark(rec)
+    local mob, index, left = rec.kind == "mob", nil, false
+    s.friend = rec.f.ally
+    if not mob then s.class = nil end
+    if rec.only then s.level = nil end
+    if rec.kind ~= "foe" then index, left = O.Mark(rec) end
     local hid = Q.Hidden(index)
     local has = hid or index ~= nil
     s.mark = nil
@@ -325,7 +417,7 @@ local function square(rec)
     end
     theirs(rec, has and left or false)
     aside(rec)
-    S.Big(rec.f, O.IsBig(s.level, s.class))
+    S.Big(rec.f, mob and O.IsBig(s.level, s.class))
     if not has then return end
     st.marks = st.marks + 1
     if hid then st.marksHidden = st.marksHidden + 1 end
@@ -356,14 +448,20 @@ function O.TellWaiting(now)
     if next(waiting) == nil then later:Hide() return end
     for rec in pairs(waiting) do run(rec, O.Tell, now) end
 end
-local function health(rec) rec.f.health:SetValue((UnitHealth(rec.unit))); numbers(rec) end
-local function most(rec) rec.f.health:SetMinMaxValues(0, (UnitHealthMax(rec.unit))); health(rec) end
-local function color(rec)
-    S.Color(rec.f, S.Tone(A.Safe(UnitReaction(rec.unit, "player")), ns.rotation.Yes(UnitIsTapDenied(rec.unit), false)))
+local function health(rec)
+    rec.f.health:SetValue((UnitHealth(rec.unit)))
+    numbers(rec)
+    if rec.kind ~= "mob" then quiet(rec) end
 end
+-- What's on its way to a friend: as the game's own nameplate of it has that.
+local function coming(rec)
+    if rec.f.ally and not rec.only then S.Coming(rec.f, (UnitHealthMax(rec.unit)), O.Incoming(rec.unit)) end
+end
+local function most(rec) rec.f.health:SetMinMaxValues(0, (UnitHealthMax(rec.unit))); health(rec); coming(rec) end
 local function target(rec) S.Target(rec.f, ns.rotation.Yes(UnitIsUnit(rec.unit, "target"), false)) end
 
 local function cast(rec)
+    if rec.only then return end                             -- (the game shows none there either)
     if not S.CastNow(rec.f, rec.cast, rec.unit) then return end
     local st = O.stats
     st.casts = st.casts + 1
@@ -384,6 +482,7 @@ local EVENTS = {
     UNIT_SPELLCAST_INTERRUPTED = cast, UNIT_SPELLCAST_CHANNEL_START = cast, UNIT_SPELLCAST_CHANNEL_UPDATE = cast,
     UNIT_SPELLCAST_CHANNEL_STOP = cast, UNIT_SPELLCAST_INTERRUPTIBLE = cast, UNIT_SPELLCAST_NOT_INTERRUPTIBLE = cast,
 }
+local OTHERS = { UNIT_CONNECTION = color, UNIT_HEAL_PREDICTION = coming, UNIT_ABSORB_AMOUNT_CHANGED = coming }      -- (not for a mob)
 local ALL = { PLAYER_TARGET_CHANGED = target, UPDATE_MOUSEOVER_UNIT = false, RAID_TARGET_UPDATE = square }
 
 -- Flow's own drawing put away, a step at a time: one that fails doesn't keep the others from being done.
@@ -392,6 +491,7 @@ local PUT_AWAY = {
     function(rec) S.CastOver(rec.f) end,
     function(rec) S.Threat(rec.f, nil) end,
     function(rec) S.Combo(rec.f, nil) end,
+    function(rec) S.Coming(rec.f) end,
     function(rec) rec.f.unit = nil; S.Marks(rec.f, nil, nil) end,
     function(rec) if rec.f.picture then S.Picture(rec.f) end end,
     function(rec) rec.f:Hide() end,
@@ -455,6 +555,7 @@ local function heard(rec, event)
     if rec.name then rec.name:SetAlpha(0) end        -- (the game has just coloured it again, or may have)
     local what = EVENTS[event]
     if what == nil then what = ALL[event] end
+    if what == nil then what = OTHERS[event] end
     if what == "again" then O.Take(rec.unit)
     elseif what then what(rec) end
 end
@@ -486,20 +587,21 @@ function O.KindWords(level, class)
 end
 -- rec is in `mine` already: whatever fails from here on, O.Slip gives it back.
 local function draw(rec, uf)
-    local plate, unit = rec.plate, rec.unit
+    local plate, unit, kind = rec.plate, rec.unit, rec.kind
     local ok, why = O.Clear(rec, uf)
     if not ok then                                      -- (nothing was touched)
         mine[plate], by[unit] = nil, nil
-        why = why .. " (" .. O.KindWords(O.Kind(unit)) .. ")"
-        O.stats.left[why] = (O.stats.left[why] or 0) + 1
+        stays(why .. " (" .. O.KindWords(O.Kind(unit)) .. ")")
         return
     end
-    O.stats.drawn = O.stats.drawn + 1
+    O.stats.drawn, O.stats.who[kind] = O.stats.drawn + 1, (O.stats.who[kind] or 0) + 1
     local f = rec.f
     f.wide = wide()
+    rec.only = kind == "friend" and O.Setting(O.NAME_ONLY) == "1"
+    S.Who(f, kind, rec.only)
     S.Place(f)
     hang(rec)
-    if O.IsBig(O.Kind(unit)) and S.Bigger() then O.stats.big = O.stats.big + 1 end
+    if kind == "mob" and O.IsBig(O.Kind(unit)) and S.Bigger() then O.stats.big = O.stats.big + 1 end
     S.CastOver(f)
     f.unit = unit
     name(rec); square(rec); most(rec); color(rec); target(rec)
@@ -507,28 +609,32 @@ local function draw(rec, uf)
     beside(rec)
     for event in pairs(EVENTS) do pcall(rec.ev.RegisterUnitEvent, rec.ev, event, unit) end
     for event in pairs(ALL) do rec.ev:RegisterEvent(event) end
+    if kind ~= "mob" then for event in pairs(OTHERS) do pcall(rec.ev.RegisterUnitEvent, rec.ev, event, unit) end end
     f:Show()
     if O.CastNow(unit) then cast(rec) end
     O.Told(plate, unit)
 end
 -- Draws this unit's plate, or leaves it to the game. Again for one that's drawn: is it still one of Flow's, and its colour.
+-- (It may be somebody else now: no mob, whose colour is all there is to it.)
+local function anew(rec) square(rec); quiet(rec); color(rec) end
 function O.Take(unit)
     local plate = O.PlateOf(unit)
-    if not plate or (plate.IsForbidden and plate:IsForbidden()) then return end
-    local yes, whose = false, nil
-    if O.On() then yes, whose = O.Whose(O.Facts(unit)) end
+    if not plate then return end
+    if plate.IsForbidden and plate:IsForbidden() then stays(O.FORBIDDEN) return end
+    local kind, whose = false, nil
+    if O.On() then kind, whose = O.Whose(O.Facts(unit), O.Everyone()) end
     local rec, uf = mine[plate], plate.UnitFrame
-    if not yes then
-        if whose then O.stats.left[whose] = (O.stats.left[whose] or 0) + 1 end
+    if not kind then
+        if whose then stays(whose) end
         if rec then O.Give(plate); O.Told(plate, unit) end
         return
     end
-    if rec and rec.unit == unit and rec.uf == uf then run(rec, color) return end
+    if rec and rec.unit == unit and rec.uf == uf and rec.kind == kind then run(rec, kind == "mob" and color or anew) return end
     if rec then O.Give(plate) end
     if by[unit] then O.Give(by[unit].plate) end         -- (it was on another nameplate, and Flow wasn't told it left)
     if not O.On() then return end                       -- (a slip too many just now)
     rec = record(plate)
-    rec.unit = unit
+    rec.unit, rec.kind = unit, kind
     mine[plate], by[unit] = rec, rec
     run(rec, draw, uf)
 end
@@ -565,6 +671,21 @@ ns:On("NAME_PLATE_UNIT_REMOVED", function(unit)
     if rec then safely(O.Give, rec.plate) end
 end)
 
+-- (One the game won't even name to an add-on: only counted.)
+ns:On("FORBIDDEN_NAME_PLATE_UNIT_ADDED", function() if O.On() then stays(O.FORBIDDEN) end end)
+-- Somebody changed sides. One that's drawn hears that by itself; here are those that weren't, and everybody when it was you (PvP on).
+ns:On("UNIT_FACTION", function(unit)
+    if not O.On() then return end
+    if unit == "player" then for u in pairs(units) do safely(O.Take, u) end
+    elseif units[unit] and not by[unit] then safely(O.Take, unit) end
+end)
+-- Your setting of the game's: friends by name alone, or with their realm.
+ns:On("CVAR_UPDATE", function(cvar)
+    if (cvar == O.NAME_ONLY or cvar == O.REALM) and O.On() and O.Everyone() then O.All() end
+end)
+-- Health by class or green (UI/Style.lua).
+S.OnChange(function() each(function(rec) if rec.kind ~= "mob" then color(rec) end end) end)
+
 -- On or off for every nameplate on the screen, at once.
 function O.All()
     for plate in pairs(mine) do safely(O.Give, plate) end
@@ -579,12 +700,38 @@ function O.Set(on)
     O.All()
     for _, fn in ipairs(S.heard) do fn() end
 end
+-- key: one of O.WHOSE's.
+function O.SetWhose(key)
+    ns.db.plateOwn.whose = key == "enemies" and key or nil
+    O.All()
+    for _, fn in ipairs(S.heard) do fn() end
+end
+-- Pure-ish: what to say under "Everyone" while the game shows friends no nameplates, or nil. setting(cvar), key: what switches them on.
+function O.FriendsOff(setting, key)
+    local out = {}
+    if setting("nameplateShowFriendlyPlayers") == "0" then
+        out[1] = "Friendly players have no nameplates now: " .. (key and key .. " shows them." or "the game's options show them, under Nameplates.")
+    end
+    if setting("nameplateShowFriendlyNpcs") == "0" then
+        out[#out + 1] = (out[1] and "The people of your towns haven't either: " or "The people of your towns have no nameplates now: ") .. "the game's options, under Nameplates."
+    end
+    return out[1] and table.concat(out, " ") or nil
+end
+function O.FriendKey()
+    local key = GetBindingKey and GetBindingKey("FRIENDNAMEPLATES")
+    return key and (GetBindingText and GetBindingText(key) or key) or nil
+end
+function O.WhoseTip(key)
+    local d = S.Of(O.WHOSE, key)
+    local off = key == "all" and O.FriendsOff(O.Setting, O.FriendKey()) or nil
+    return off and d.tip .. "\n" .. off or d.tip
+end
 
 -------------------------------------------------------------------------------
 -- Settings, /flow plates, diagnostics
 -------------------------------------------------------------------------------
 O.TIP = "Each enemy as a few thin lines on its nameplate: name, health, threat, and your combo points on your target, with your target's health and threat in numbers. While it casts, the spell's name takes the place of its own, with the seconds left. "
-    .. "At its left stands who it is: its level, in the game's colours for how hard it is for you, the game's dragon for an elite or its silver sign for a rare one, and its raid mark. At its right, what a quest of yours wants of it: kill, loot, talk or use, with your count, and Flow's (o) when it's for the step you're on. Your debuffs stay. Players and friends keep the game's nameplates. With another nameplate add-on they stay off until you tick this.\nOff, the game's are back at once, with Flow's threat bar and combo points on them."
+    .. "At its left stands who it is: its level, in the game's colours for how hard it is for you, the game's dragon for an elite or its silver sign for a rare one, and its raid mark. At its right, what a quest of yours wants of it: kill, loot, talk or use, with your count, and Flow's (o) when it's for the step you're on. Your debuffs stay. Friends, other players and the people in a town have the same look with only what fits them, unless you choose Enemies only. With another nameplate add-on they stay off until you tick this.\nOff, the game's are back at once, with Flow's threat bar and combo points on them."
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
         group = "screen", topic = "combat.plates",
@@ -611,6 +758,9 @@ function O.Lines()
     local out = { string.format("Flow's own nameplates: %s; sizes %s, combo points as %s, numbers: %s; %d on screen now, %d drawn this session", O.Chosen() and (O.broken and "on, but off until a reload" or cfg().on and "on, chosen" or "on, as Flow comes") or cfg().on == nil and "off, because of " .. tostring(O.Other()) or "off, chosen",
         S.Size().label .. (S.Bigger() and string.format(", elites and bosses big (%d so far)", st.big) or "") .. ", level " .. S.Level() .. ", gap " .. S.Gap(), S.Look(), S.Numbers() .. " as " .. S.Written(), n, st.drawn) }
     if O.broken then out[#out + 1] = "  why: " .. O.broken end
+    local who, offs = st.who, O.FriendsOff(O.Setting, O.FriendKey())
+    out[#out + 1] = string.format("  whose: %s; enemies %d, enemy players %d, friendly players %d, townsfolk and pets %d%s%s", O.Everyone() and "everyone" or "enemies only", who.mob or 0, who.foe or 0, who.friend or 0, who.calm or 0,
+        offs and ("; " .. offs) or "", st.stuck and ("; on one of them the signs stand under the plate: " .. st.stuck) or "")
     local left = {}
     for why, k in pairs(st.left) do left[#left + 1] = why .. " " .. k end
     table.sort(left)
@@ -641,6 +791,11 @@ ns.commands.plates = function(arg)
         ns:Print("Flow's own nameplates: " .. arg .. (arg == "on" and " (/flow plates off brings the game's back)" or " (the game's are back; /flow plates on for Flow's)"))
         return
     end
+    if arg == "everyone" or arg == "enemies" then
+        O.SetWhose(arg == "enemies" and arg or "all")
+        ns:Print("Flow's own nameplates: " .. (arg == "enemies" and "enemies only (everybody else's are the game's)" or "on everyone") .. (O.On() and "" or ". They're off now: /flow plates on"))
+        return
+    end
     for i, l in ipairs(O.Lines()) do if i == 1 then ns:Print(l) else print(l) end end
-    print("  /flow plates on|off   /flow plates config (the window to choose sizes and looks)   /flow plates numbers none, target or all")
+    print("  /flow plates on|off   /flow plates everyone|enemies (whose)   /flow plates config (the window to choose sizes and looks)   /flow plates numbers none, target or all")
 end
