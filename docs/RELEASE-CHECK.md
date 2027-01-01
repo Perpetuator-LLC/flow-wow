@@ -27,7 +27,11 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.203; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.204; unchecked)
+- [ ] (26.53.204) With a step like "Slagg: ask about Breakfast Omelette, ..." on your route, talk to that trainer and open the lessons. **See:** the recipes' names in the step; the step gone as the window opens, and it stays gone. After a `/reload` the log has one [trainer] line for the window: "opened Cooking trainer Slagg: ... lesson(s) listed, filed Cooking ...; a profession's: ..." with how Flow knew, or "window of Slagg: ... not filed: ..." with why. **(unchecked)**
+- [ ] (26.53.204) The same with another trainer, and close the window at once. **See:** the step is gone all the same; if nothing was read, one line in chat says when it asks again. Then open your class trainer and a riding trainer. **See:** neither takes a profession's step away. **(unchecked)**
+- [ ] (26.53.204) Hold one piece of meat for a yellow recipe and nothing else for it. **See:** no "Cook 1 ..." step and no spices to buy for it; with two pieces it's there. **(unchecked)**
+- [ ] (26.53.204) Turn professions mode on for Cooking, `/reload`. **See:** within a few seconds "Professions mode: Cooking" in violet in the Flow Tracker's title bar with the steps after it, also folded, the bar under the tracker and the line under the arrow. Type `/flow prof focus cooking`: "Professions mode is on already". Then `/reload`: "--- professions mode" says where each of the three was and when the first was on your screen. **(unchecked)**
 - [ ] (26.53.203) With Professions on Flow Top Bar, stand in Hammerfall near Doctor Gregory Victor with First Aid at 225 and Triage not done (or failed), or near any trainer who teaches your next rank. **See:** within a few seconds a small violet dot at the upper right corner of that icon, round, not over the number, no dot on the others. Point at it: "First Aid: retake Triage, Doctor Gregory Victor, 18 yd". Walk about 500 yards off: it's gone, and it doesn't come and go at the edge. **(unchecked)**
 - [ ] (26.53.203) There, with professions mode on for another profession, right-click the icon and click "Take me there". **See:** that step is first, professions mode is still on, the tooltip says "It's first on your route." A left click still opens First Aid's window. Set First Aid to "Not now": the dot goes. **(unchecked)**
 - [ ] (26.53.203) `/reload` there and read "--- top bar" in the diagnostics. **See:** a line "dots (within 400 yd ...)" with each profession, its dot or why it has none. **(unchecked)**
@@ -1550,7 +1554,7 @@ master. Parts 1 to 4 are the ones that must pass.
   "auction visit" lists each search, its answer and each post with its price's age.
 - [ ] (0.35.1052, 0.35.1051) Flow Top Bar on: click the clock. **See:** server time (S), local time (L), both, round
   again; the tooltip names both. `/reload`: the diagnostics' "--- top bar" has a "clock:" line and what the bar found.
-- [ ] (0.35.1049) A profession trainer whose window lists nothing for you, on a "see what you can learn" step. **See:**
+- [ ] (0.35.1049) A profession trainer whose window lists nothing for you, on an "ask about ..." step. **See:**
   the step clears at once and stays gone until your skill rises 25 points or your cap goes up.
 - [ ] (0.35.1043) A druid before the Insect Swarm talent (or any class's talent spell). **See:** it isn't in Flow
   Improvements or on the class trainer step; take the talent: "Train Insect Swarm at your class trainer" shows.

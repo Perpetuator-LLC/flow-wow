@@ -159,7 +159,7 @@ local function record(settled)
     end
     -- Class trainers only (where "go train" errands send you).
     local npc = ns.api.Safe(UnitName("npc"))
-    local isTrade = IsTradeskillTrainer and IsTradeskillTrainer()
+    local isTrade = IsTradeskillTrainer and ns.api.Safe(IsTradeskillTrainer()) or ns.recipeSources.Open() ~= nil
     local _, class = UnitClass("player")
     if #list == 0 then
         if not settled then return end
@@ -250,7 +250,8 @@ function TR.Hides()
 end
 function TR.ReadTier()
     if not GetNumTrainerServices then return end
-    local prof = ns.places and ns.places.TrainerProfession and ns.places.TrainerProfession()
+    -- (26.53.204: one whose title says nothing is a profession's by its lessons, or because Flow knows it: RS.Judge.)
+    local prof = ns.places.TrainerProfession() or ns.recipeSources.Open()
     if not prof then return end
     local rank, max = ns.api.Skill(prof)
     local SP = ns.skillPlan
@@ -299,10 +300,12 @@ end
 
 ns:On("TRAINER_SHOW", function()
     -- Trainer list fills in a moment after the window opens.
-    ns.perf.Later(0.2, function() pcall(listAvailable); pcall(record, true); pcall(TR.ReadTier) end)
+    -- (26.53.204: each guarded, so an error in one is on Flow's problems list and the rest is still read.)
+    local run = ns.recipeSources.Run
+    ns.perf.Later(0.2, function() run(listAvailable); run(record, true); run(TR.ReadTier) end)
 end)
 
-ns:On("TRAINER_UPDATE", function() pcall(record, false); pcall(TR.ReadTier) end)
+ns:On("TRAINER_UPDATE", function() ns.recipeSources.Run(record, false); ns.recipeSources.Run(TR.ReadTier) end)
 
 ns:On("PLAYER_LEVEL_UP", function(level)
     -- (26.52.82) Not "visit your trainer" after every level: how many there are, when Flow has read the trainer's list.

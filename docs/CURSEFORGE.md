@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **A trainer's step goes once you've been there:** it names the recipes to ask about, and it's gone the moment the trainer's window opens (not checked in game yet).
 - **A dot on a profession you can move on right here:** on Flow Top Bar, when its next rank's trainer or quest is close by. Point at it for what and where, right-click to go there first, or ignore it and it goes when you leave (not checked in game yet).
 - **A quest that starts at once leads your route:** take an escort, or people to save, and it goes first until it's done or failed. Its step says what to use on whom, and if it fails beside its giver, taking it again comes first (not checked in game yet).
 - **Your reputation says what it's good for:** point at it on Flow Top Bar for how far the next standing is, the quests that raise it, and what its vendors sell that you could use (not checked in game yet).

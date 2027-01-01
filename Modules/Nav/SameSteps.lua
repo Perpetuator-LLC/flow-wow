@@ -24,7 +24,7 @@ SS.QUIET = {
     ["writs or what they ask for in your bags"] = true,
 }
 -- What's only said to you.
-SS.WORDS = { text = true, details = true, because = true, more = true, trainText = true, awayZone = true, icon = true,
+SS.WORDS = { text = true, details = true, because = true, more = true, trainText = true, trainAsk = true, awayZone = true, icon = true,
     bankWas = true, things = true, dos = true, town = true }   -- (26.53.107: CraftBank.lua's, what it's said by)
 SS.DEEP = 3   -- (lists in lists: a need with its choices)
 

@@ -119,6 +119,7 @@ list to walk through.
 
 ## The route and the arrow
 
+- **26.53.204** The Flow Tracker's title bar names what leads your route ("Professions mode: Cooking", Focus, only one quest), also while it's folded (not checked in game yet). *The Flow Tracker*
 - **26.53.197** Each zone says how many upgrades and recipes its quests give you, the best two in its tooltip, all with Ctrl; they decide between two zones about as good (not checked in game yet). *The Flow Router's Zones list; `/flow where`*
 - **26.53.195** What leads your route is named under the orders in the Flow Router ("Professions mode: Cooking", Focus, only one quest), no order is lit meanwhile, and a click on Shortest, Most XP or Custom route ends it and goes there (not checked in game yet). *The Flow Router, the row under "Route"; the Flow menu, Order*
 - **26.53.167** "On your way" in the Flow Router is a drawer under a bar you click: a light panel round your profession tabs and the steps done in passing, whose arrows point down to your steps; the Flow Tracker has the same panel, fainter (not checked in game yet). *The world map, Flow Router: click "On your way"*
@@ -194,7 +195,7 @@ list to walk through.
 - **26.51.19** Every "Add to my custom route" says so, and with Ctrl held reads "Set as my custom route (clears it first)": Ctrl+click clears your custom route first (not checked in game yet). *Right-click a step (map, Flow Router, Flow Tracker); the step card; Flow Improvements' links; a dungeon's menu; Flow Quest Line; Ctrl+click a Flow Router ^*
 - **26.51.19** Skip a step for 2 levels; it comes back by itself when you reach the level (not checked in game yet). *Right-click a step (map, Flow Router, Flow Tracker, the arrow)*
 - **26.51.8** The ^ on a step puts it first, nothing left over once it's done (since 26.52.101 the route says Custom route meanwhile); Ctrl+click clears the route down to that step (a Custom route of its quest line). *Flow Router: a step's ^; right-click a step in Flow Router or Flow Tracker: Do this first*
-- **0.35.1049** A profession trainer whose window lists nothing clears "see what you can learn" at once, until your skill rises 25 points or your cap goes up; the step names the recipes it means (not checked in game). *Just happens, at the trainer*
+- **0.35.1049** A profession trainer whose window lists nothing clears the "ask about ..." step at once, until your skill rises 25 points or your cap goes up; the step names the recipes it means (not checked in game). *Just happens, at the trainer*
 - **0.35.1043** A spell your class trainer shows red until you take its talent (Insect Swarm, Lacerate) stays out of Flow Improvements and the class trainer step until you take the talent (not checked in game). *Just happens; Flow Talents says it on the talent*
 - **0.35.1036** Get my XP bonuses buys Well Fed food when there's nothing to cook: a vendor who sells it, else the auction house, with its price (not checked in game). *Route menu: Get my XP bonuses*
 - **0.35.1033** On a zeppelin or boat the route is planned once from where it arrives and held ("After you arrive at Undercity"); a flight with no known landing takes the arrow's flight as Flow's guess. *Just happens*
@@ -473,6 +474,8 @@ list to walk through.
 
 ## Professions
 
+- **26.53.204** The step at a profession's trainer names the recipes to ask about and goes the moment the trainer's window opens; crafts too few to give a skill point are no step (not checked in game yet). *Just happens, at the trainer and on your route*
+- **26.53.204** Choosing professions mode when it's on already says so, and how far you are (not checked in game yet). *Right-click a profession: "Focus on ..."; `/flow prof focus cooking`*
 - **26.53.203** A small dot on a profession's icon when its next rank can be learned close by: its trainer, or the quest that teaches it, a failed one too (not checked in game yet). *Flow Top Bar, Professions: point at the icon for what and where; right-click it, "Take me there"*
 - **26.53.196** A profession at its training cap says what to train next, who from and where, or the level it waits for, with "Take me there" to put it first on your route (not checked in game yet). *Flow's box under the profession's window; the Flow Router, "On your way", the profession's tab*
 - **26.53.185** Crafting for skill stops at your training cap, and Flow says what to train next and where; what a quest, a writ or an upgrade wants goes on (not checked in game yet). *Just happens, with Make in the box under a profession window and in Flow Batch*

@@ -2112,6 +2112,8 @@ kinds with `custom = "lines"` are off; the rest by your usual ticks), `N:Collect
 stands (go, train, capped, done, learn, noplan, unsure), `PF.News` what to say in chat, once. Its bar hangs under the
 Flow Tracker (`PF.UpdateBar`), its line under the arrow (`PF.toggle`), its rows are `PF.MenuItems` in the menu's
 Professions section (`Menu.ProfessionItems`, with the usual route's tick and `N.PROF_WAYS`). `PF.OnlyItem(prof)` starts it for one profession from a step's menu.
+(26.53.204) The Flow Tracker's title bar names it too, as any mode that leads (`RT.Title`'s `lead`, from `RM.Lead`). `PF.Watch` runs `PF.PARTS` each on its own, first right
+after the tracker is made (`ns.startUp`), and the diagnostics say what of it was on the screen (`PF.OnScreen`) and when it first was (`PF.NoteSeen`).
 The design and what comes next: `docs/proposals/PROFESSIONS-MODES.md`.
 
 `Modules/Crafting/FishSpots.lua` (`ns.fishSpots`, 26.52.3): the places to fish Flow knows. Spots are learned from your catches
@@ -2173,7 +2175,11 @@ which passes `more` to `K.Need` and sets `i.notKept` for `unusedMaterial`'s reas
 `readwindow:<prof>` (a recipe learned since the window was read has no colour). A profession you haven't learned
 (planned, or "keep for") keeps only what its guide takes. `Modules/Crafting/RecipeSources.lua` reads the
 trainer's list (`RS.Service`: the "skill asked" call answers name then rank; `RS.ListState` read / partial /
-failed; `RS.Row`; `RS.Lines`). `R:MarkKnown` files a trainer-taught recipe by the recipe book (`R.BookProfession`).
+failed; `RS.Row`; `RS.Lines`). (26.53.204) **A visit answers the step, not the read**: `RS.Visit(ev, who, read)` takes the window's events ("show",
+"settled", "update", "close"), `RS.Judge` says whether it's a profession's and how that's known (the game, its title, its lessons, a trainer Flow knows), and
+`RS.Mark` keeps the visit (`ns.db.trainerVisits`, per character) from the moment the window is open, so `SP.AskTrainer` asks no more until `RS.Stale`. Every window is one
+"[trainer]" line in the log, and an error in it is on the problems list (`RS.Run`, for Trainer.lua's reads too). The step's words are `trainAsk` (`RS.AskWords`), its
+trainer's name put before them by `TS.Name`. `H.HeldWorth` is `H.HeldFirst` without what can't be expected to give a skill point, unless `H.Needed`. `R:MarkKnown` files a trainer-taught recipe by the recipe book (`R.BookProfession`).
 
 **Verdicts are decided again a few each frame (0.35.936).** Any bag, gear or skill change forgets every
 verdict (`D:Invalidate`), and a verdict costs about 1 ms, so whatever next asked for all of them paid for

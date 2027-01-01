@@ -370,16 +370,32 @@ end
 -- names: a list, or "all".
 function PF.Start(names)
     local s = state()
+    local all, picks = names == "all", {}
+    if not all then for _, n in ipairs(names) do picks[n] = true end end
     local was = s.on
-    s.on, s.said = true, {}
-    s.all = names == "all"
-    s.picks = {}
-    if not s.all then for _, n in ipairs(names) do s.picks[n] = true end end
-    if not was then
-        ns:Print("Professions mode is on: " .. PF.Words(PF.Statuses(), 4)
-            .. ". Your route is only this, no quests, until you stop it (x stop, under the Flow Tracker).")
+    -- (26.53.204) Asked for what it does already: said, and nothing begins anew. It was silent, which reads as "it was off".
+    local same = was and PF.Same(s, all, picks)
+    if not same then s.on, s.said, s.all, s.picks = true, {}, all, picks end
+    ns:Print(PF.StartWords(was, same, PF.Words(PF.Statuses(), 4), PF.On()))
+    if same then
+        ns:Log("nav", "professions mode: chosen again, it was on already")
+        PF.UpdateBar(); PF.UpdateArrowLine()
+        return
     end
-    changed("started")
+    changed(was and "changed" or "started")
+end
+-- Pure: does it raise these already?
+function PF.Same(s, all, picks)
+    if all or s.all then return all and s.all and true or false end
+    for n in pairs(picks) do if not (s.picks and s.picks[n]) then return false end end
+    for n in pairs(s.picks or {}) do if not picks[n] then return false end end
+    return true
+end
+-- Pure: what you're told when you choose it. was: it was on; same: for just these; on: it leads (else "Only this quest" does)
+function PF.StartWords(was, same, words, on)
+    if not on then return "Professions mode is on, and waits while \"Only this quest\" is your whole route." end
+    return (same and "Professions mode is on already: " or was and "Professions mode now raises: " or "Professions mode is on: ") .. words
+        .. ". Your route is only this, no quests, until you stop it (x stop, under the Flow Tracker)."
 end
 
 -- A profession's tick: off -> it alone is levelled; on -> added or taken out; the last one out stops it.
@@ -409,7 +425,8 @@ end
 function PF.OnlyItem(prof)
     local can = ns.api.Skill(prof) ~= nil or PF.SECONDARY[prof] == true
     return { text = "Focus on " .. prof, stay = true, minor = true, checked = PF.Only(prof), disabled = not can,
-        tip = can and "Your route becomes " .. prof .. " and nothing else, until you stop it."
+        tip = PF.Only(prof) and "It's on already: your route is " .. prof .. " and nothing else. A click stops it."
+            or can and "Your route becomes " .. prof .. " and nothing else, until you stop it."
             or "You haven't learned " .. prof .. " yet: a trainer teaches it first.",
         refresh = function(it) it.checked = PF.Only(prof) end,
         func = function() if PF.Only(prof) then PF.Stop() else PF.Start({ prof }) end end }
@@ -547,20 +564,85 @@ function PF.UpdateArrowLine()
     PF.toggle:Show()
 end
 
+local function news()
+    local s = state()
+    s.said = s.said or {}
+    for _, line in ipairs(PF.News(PF.Statuses(), s.said)) do ns:Print(line) end
+end
 -- The bar's numbers, the route's colour (a self-test may have set the usual one), and what can't go on.
-function PF.Watch()
-    if PF.On() then
-        ns.theme:UpdateRoute()
-        local s = state()
-        s.said = s.said or {}
-        for _, line in ipairs(PF.News(PF.Statuses(), s.said)) do ns:Print(line) end
+-- (26.53.204) Each on its own: an error in one is on Flow's problems list and the others still say the mode is on. It was one
+-- bare pcall round all of it: an error before the bar would have hidden the bar and the arrow's line, and nobody told.
+PF.PARTS = {
+    { "color", function() if PF.On() then ns.theme:UpdateRoute() end end },
+    { "news", function() if PF.On() then news() end end },
+    { "bar", function() PF.UpdateBar() end },
+    { "arrow line", function() PF.UpdateArrowLine() end },
+    { "seen", function() PF.NoteSeen() end },
+}
+function PF.Watch(parts)
+    for _, p in ipairs(parts or PF.PARTS) do
+        local ok, err = ns.perf.Guard(p[2])
+        if not ok then ns.problems.Job("professions mode: " .. p[1], err) end
     end
-    PF.UpdateBar()
-    PF.UpdateArrowLine()
 end
 ns:OnLoad(function()
-    ns.perf.Every(2, "professions mode (every 2 s)", function() pcall(PF.Watch) end, { calm = true, outside = "last" })
+    ns.perf.Every(2, "professions mode (every 2 s)", function() PF.Watch() end, { calm = true, outside = "last" })
 end)
+-- Straight after a login or a /reload, in a fight and a dungeon too: as soon as the tracker it hangs under is made.
+ns:On("PLAYER_ENTERING_WORLD", function(isLogin, isReload)
+    if not (isLogin or isReload) then return end
+    PF.worldAt = GetTime()
+    ns.startUp.Queue("professions mode said", "see", function() PF.Watch() end, 1, { after = "Flow Tracker" })
+end)
+
+-------------------------------------------------------------------------------
+-- What of it is on your screen (26.53.204)
+--
+-- "I thought it was off": it was on, and nothing kept could say whether its bar and its line had been on the screen. So the
+-- diagnostics say it of each, and the log once after a login, when the first of them shows.
+-------------------------------------------------------------------------------
+-- Pure. name; f: { made, shown, visible, alpha, x, y, w, h, cut }; sw, sh: the screen's size -> one line
+function PF.ScreenLine(name, f, sw, sh)
+    if not f.made then return name .. ": not made" end
+    if not f.shown then return name .. ": hidden" end
+    if not f.visible then return name .. ": shown, but what it's on is hidden" end
+    if not (f.x and f.y) then return name .. ": shown, no place" end
+    local off = f.x + f.w <= 0 or f.y + f.h <= 0 or f.x >= sw or f.y >= sh
+    return string.format("%s: on screen at %d, %d, %d x %d%s%s%s%s", name, f.x, f.y, f.w, f.h, f.alpha < 0.99 and string.format(", alpha %.2f", f.alpha) or "",
+        off and ", OFF THE SCREEN" or "", f.cut and ", cut short" or "", f.text and (": \"" .. f.text .. "\"") or "")
+end
+-- f: the frame it's on; text: its words
+local function look(f, text)
+    if not f then return {} end
+    local k = f:GetEffectiveScale() / UIParent:GetEffectiveScale()
+    local x, y = f:GetLeft(), f:GetBottom()
+    return { made = true, shown = f:IsShown(), visible = f:IsVisible(), alpha = f:GetEffectiveAlpha(), x = x and x * k, y = y and y * k,
+        w = f:GetWidth() * k, h = f:GetHeight() * k, cut = text and text.IsTruncated and text:IsTruncated() or false,
+        text = text and (text:GetText() or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") or nil }
+end
+function PF.OnScreen()
+    local tracker = _G.FlowTracker
+    local parts = {
+        { "the Flow Tracker's title", look(tracker and tracker.header, tracker and tracker.header and tracker.header.text) },
+        { "the bar under it", look(PF.bar, PF.bar and PF.bar.text) },
+        { "the line under the arrow", look(PF.toggle, PF.toggle and PF.toggle.text) },
+    }
+    local out, any = {}, false
+    for i, p in ipairs(parts) do
+        out[i] = PF.ScreenLine(p[1], p[2], UIParent:GetWidth(), UIParent:GetHeight())
+        any = any or i > 1 and p[2].visible or false
+    end
+    return out, any
+end
+PF.SEEN_WAIT = 60   -- seconds after a login: none of it on the screen by then is said too
+function PF.NoteSeen()
+    if PF.seen or not (PF.worldAt and PF.On()) then return end
+    local lines, any = PF.OnScreen()
+    local secs = GetTime() - PF.worldAt
+    if not any and secs < PF.SEEN_WAIT then return end
+    PF.seen = string.format("%s %d s after the login or /reload (%s)", any and "first on your screen" or "NOT on your screen", secs, table.concat(lines, "; "))
+    ns:Log("nav", "professions mode: " .. PF.seen)
+end
 
 -------------------------------------------------------------------------------
 -- /flow prof focus <profession>... | all | buy | off, and the diagnostics
@@ -594,5 +676,7 @@ function PF.Lines()
     local out = { string.format("professions mode: on (%s; buy what it needs: %s); the last gathering kept %d of %d step(s)",
         s.all and "all" or "picked", PF.Buying() and "on" or "off", PF.kept or 0, PF.of or 0) }
     for _, e in ipairs(PF.Statuses()) do out[#out + 1] = "  " .. e.status.kind .. ": " .. e.status.text end
+    for _, l in ipairs((PF.OnScreen())) do out[#out + 1] = "  " .. l end
+    out[#out + 1] = "  " .. (PF.seen or "nothing said yet of when it was first on your screen")
     return out
 end

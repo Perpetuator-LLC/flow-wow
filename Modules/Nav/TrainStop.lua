@@ -131,15 +131,17 @@ function TS.Line(at, others)
     local more = #others - TS.OTHERS
     return s .. " Others: " .. table.concat(others, "; ", 1, math.min(#others, TS.OTHERS)) .. (more > 0 and string.format("; and %d more", more) or "") .. "."
 end
--- Says which trainer a step is at: in its words (`before (name)`) and its tooltip. names: those it could be, nearest first
+-- Says which trainer a step is at: in its words (`trainText (name)`; 26.53.204: or `name: trainAsk`, "Slagg: ask about Breakfast
+-- Omelette") and its tooltip. names: those it could be, nearest first
 function TS.Name(g, name)
-    if not (g.trainText and name) or g.trainer == name then return end
+    if not ((g.trainText or g.trainAsk) and name) or g.trainer == name then return end
+    local function form(who) return g.trainAsk and who .. ": " or "(" .. who .. ")" end
     local was = g.trainer
     g.trainer = name
     -- (Other rules add to a step's words, "(High Level Area)": only the name changes.)
     local a, b
-    if was and g.text then a, b = g.text:find("(" .. was .. ")", 1, true) end
-    g.text = a and (g.text:sub(1, a - 1) .. "(" .. name .. ")" .. g.text:sub(b + 1)) or (g.trainText .. " (" .. name .. ")")
+    if was and g.text then a, b = g.text:find(form(was), 1, true) end
+    g.text = a and (g.text:sub(1, a - 1) .. form(name) .. g.text:sub(b + 1)) or g.trainAsk and form(name) .. g.trainAsk or (g.trainText .. " " .. form(name))
     local others = {}
     for _, n in ipairs(g.npcs or {}) do if n ~= name then others[#others + 1] = townOf(n) end end
     g.details = g.details or {}
@@ -151,7 +153,7 @@ end
 -- After each plan: the trainer the route goes to, which needn't be the one nearest you now.
 function TS.AfterPlan(plan)
     for _, s in ipairs(plan or {}) do
-        if s.goal.trainText and s.point and s.point.npc then TS.Name(s.goal, s.point.npc) end
+        if (s.goal.trainText or s.goal.trainAsk) and s.point and s.point.npc then TS.Name(s.goal, s.point.npc) end
     end
 end
 

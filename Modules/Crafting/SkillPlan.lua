@@ -1554,10 +1554,11 @@ end
 -- (0.35.1049) Pure: does the route ask you to talk to a profession trainer to see what you can learn?
 -- Only while recipes you hold the materials for can't be judged (ask) and no trainer's list of that
 -- profession stands (list: HeldMats' ctx.list, nil when none was read or it's out of date). Any read
--- answers it, an empty window too.
-function SP.AskTrainer(ask, list)
-    return (ask or 0) > 0 and list == nil
+-- answers it, an empty window too. (26.53.204) And so does having been there (visited: ctx.visited), read or not.
+function SP.AskTrainer(ask, list, visited)
+    return (ask or 0) > 0 and list == nil and not visited
 end
+SP.ASK_NAMES = 12   -- recipes its tooltip names
 -- Pure: recipe names as HeldMats.NameList takes them.
 function SP.Named(names)
     local out = {}
@@ -2042,7 +2043,8 @@ local function planProfession(prof, t, out, pause)
             end
         end
         pause()
-        local held, endRank = HM.HeldFirst(rank, t.target, cands, function(id) return stock:Avail(id) end, sold)
+        local function wanted(name) return HM.Needed(name, known[name] and known[name].item, known, steps) end
+        local held, endRank = HM.HeldWorth(rank, t.target, cands, function(id) return stock:Avail(id) end, sold, wanted)
         for _, h in ipairs(held) do
             pause()
             local takes, buys = {}, {}
@@ -2125,19 +2127,22 @@ local function planProfession(prof, t, out, pause)
                   text = string.format("%s trainer: learn %s (you hold the materials)", prof, HM.NameList(learn)),
                   details = lines,
                   blockedBy = #tpts == 0 and ("no known " .. prof .. " trainer") or nil })
-        elseif SP.AskTrainer(ask, ctx.list) then
+        elseif SP.AskTrainer(ask, ctx.list, ctx.visited) then
             -- (0.35.1049) The recipes are named, and the step goes the moment the trainer's window is
             -- read, an empty one too (RecipeSources.lua RS.Take): it isn't asked again until your skill
             -- or cap rises (RS.Stale), and a recipe a trainer's whole list didn't have isn't counted
             -- (Facts.lua F.ProfNotTaught).
+            -- (26.53.204) Which ones, in the step: "Slagg: ask about Breakfast Omelette, Skywall Souffle, Venomous Smoothie".
+            local askFor = ns.recipeSources.AskWords(asked)
             add({ key = "trainerlist:" .. prof, kind = "proftrainer", points = tpts, npcs = trainers, held = true,
-                  text = string.format("%s trainer: see what you can learn (you hold materials for %d recipe%s you don't know)", prof, ask, ask == 1 and "" or "s"),
+                  text = prof .. " trainer: " .. askFor, trainAsk = askFor,
                   details = { (ctx.stale and ("Your " .. prof .. " has risen since Flow last read a trainer's list")
                                   or ("Flow hasn't read a " .. prof .. " trainer's list on this character"))
-                              .. ", so it can't say whether you can learn " .. HM.NameList(asked and #asked > 0 and SP.Named(asked) or {}, 4) .. ", or for how much.",
+                              .. ", so it can't say whether you can learn " .. HM.NameList(SP.Named(asked), SP.ASK_NAMES) .. ", or for how much.",
                               "Talk to the trainer: Flow reads the list, even an empty one, then plans what to learn and make, and stops keeping materials for recipes the trainer doesn't teach." },
                   asks = asked,
                   blockedBy = #tpts == 0 and ("no known " .. prof .. " trainer") or nil })
+            if #tpts > 0 then ns.trainStop.Name(out[#out], trainers[1]) end
         end
     end
     pause()
@@ -2181,6 +2186,9 @@ local function planProfession(prof, t, out, pause)
             if sm then watched[sm.from] = true end
             n = math.min(n, math.floor(stock:Avail(id) / s.mats[id]))
         end
+        -- (26.53.204) Too few to expect a point from, and the rest still to gather: made with the rest, not on a trip of their own.
+        if n > 0 and n < planned and known and known[s.recipe] and not s.recipe:find("^Smelt ")
+            and n * chance(prof, s, spans[s] and spans[s][1] or rank) < HM.POINT and not HM.Needed(s.recipe, s.item, known, steps) then n = 0 end
         local takes = {}
         -- (26.53.107) Only what you can use comes out: "Get from your bank: 7 Mageweave Cloth" stood there while the manual
         -- for the bandage was still to be bought. Unless you get the recipe on that same trip, beside the bank.

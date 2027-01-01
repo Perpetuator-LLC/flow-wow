@@ -300,6 +300,41 @@ function H.HeldFirst(rank, target, cands, avail, vendor)
     return out, r
 end
 
+-- (26.53.204) Pure: HeldFirst, without what can't be expected to give a skill point ("Cook 1 Roast Raptor (Cooking 225 to about
+-- 225)", with a trip for its Hot Spices: one yellow craft). Dropped one at a time, the least first: what it took may be another's.
+-- The materials stay kept as they were, so it's back once you hold enough of them for a point.
+--   needed(recipe) -> something else wants what it makes (asked only for those)
+-- -> as HeldFirst, and the recipes dropped
+H.POINT = 1 - 1e-6
+function H.HeldWorth(rank, target, cands, avail, vendor, needed)
+    local list, dropped, keeps = cands or {}, {}, {}
+    while true do
+        local out, after = H.HeldFirst(rank, target, list, avail, vendor)
+        local least
+        for _, e in ipairs(out) do
+            if e.points < H.POINT and (not least or e.points < least.points) then
+                if keeps[e.recipe] == nil then keeps[e.recipe] = needed and needed(e.recipe) and true or false end
+                if not keeps[e.recipe] then least = e end
+            end
+        end
+        if not least then return out, after, dropped end
+        dropped[#dropped + 1] = least.recipe
+        local rest = {}
+        for _, c in ipairs(list) do if c.recipe ~= least.recipe then rest[#rest + 1] = c end end
+        list = rest
+    end
+end
+-- Does something else want what this recipe makes: a quest in your log, a recipe you can still learn from, the levelling guide?
+--   item: what it makes; known: your recipes; steps: the guide's
+function H.Needed(recipe, item, known, steps)
+    if not item then return false end
+    for _, s in ipairs(steps or {}) do if s.recipe ~= recipe and s.mats and s.mats[item] then return true end end
+    for name, r in pairs(known or {}) do
+        if name ~= recipe and type(r) == "table" and (H.CHANCE[r.diff] or 0) > 0 and r.reagents and r.reagents[item] then return true end
+    end
+    return (ns.craftCap.Wanted(recipe, ns.api.ItemInfo(item) or recipe, nil, ns.quests.LogEntries())) > 0
+end
+
 -- Pure: of a profession's recipes, the ones you don't know and hold the materials for.
 --   recipes: { [name] = { item, reagents } } (every recipe of the profession Flow has seen whole)
 --   ctx: as H.Uses
@@ -438,6 +473,7 @@ function H.Ctx(prof, have)
     return {
         prof = prof, rank = rank, known = known,
         list = (not stale) and RS and RS.ListState and RS.ListState(entry) or nil, stale = stale or nil,
+        visited = RS and RS.Visited(prof, rank, max) or nil,   -- (26.53.204: you've been to a trainer since, read or not)
         npc = type(entry) == "table" and entry.npc or nil,
         rows = function(name) return RS and RS.Row and RS.Row(prof, name, lists) or nil end,
         onGuide = function(name) return D and D.GuideOf and D.GuideOf(name) == prof end,
@@ -542,7 +578,8 @@ function H.Lines()
             local learn, ask, wait, asked = H.ToLearn(H.RecipesOf(prof), ctx)
             out[#out + 1] = string.format("    you hold the materials for: %d recipe(s) a trainer teaches now%s, %d taught soon, %d nobody can judge until a trainer's list is read%s%s",
                 #learn, #learn > 0 and (" (" .. H.NameList(learn, 4) .. ")") or "", #wait, ask,
-                #asked > 0 and (" (" .. table.concat(asked, ", ") .. ")") or "", ctx.stale and "; the list read before was asked for again (your skill or cap rose since)" or "")
+                #asked > 0 and (" (" .. table.concat(asked, ", ") .. ")") or "", (ctx.stale and "; the list read before was asked for again (your skill or cap rose since)" or "")
+                .. (ctx.visited and "; you've been to a trainer since, so the route asks no more" or ""))
         end
     end
     -- A profession you keep materials for and haven't learned.

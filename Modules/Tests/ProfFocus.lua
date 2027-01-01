@@ -296,3 +296,61 @@ ns:Register("test", "route: a profession's next tier goes with the Trainers tick
     t:ok(cooking and #asked == 1, "with profession steps off, the one you have is trained")
     t:ok(not mining, "one you only planned isn't: that waits for Profession steps")
 end)
+
+-- (26.53.204) It was on and read as off: "cooking focus" typed again said nothing at all.
+ns:Register("test", "professions mode: choosing what it does already says it's on already, and begins nothing anew", function(t)
+    mode(function(PF, said)
+        local made = 0
+        with(ns.professions, "Changed", function() made = made + 1 end, function()
+            PF.Start({ "Fishing" })
+            t:ok(has(said, "Professions mode is on: Fishing 87/150") and made == 1, "the first time: it's on")
+            PF.Command("focus fishing")
+            t:ok(has(said, "Professions mode is on already: Fishing 87/150"), "again: on already, and how far")
+            t:eq(made, 1, "nothing begins anew")
+            PF.Start({ "Alchemy" })
+            t:ok(has(said, "Professions mode now raises: Alchemy 75/75") and made == 2 and not PF.Picked("Fishing"), "another: it says what it raises now")
+            local it = PF.OnlyItem("Alchemy")
+            t:ok(it.checked and it.tip:find("It's on already", 1, true), "its tick in a menu says so too, and that a click stops it")
+            t:ok(pcall(it.func) and not PF.On() and has(said, "Professions mode is off"), "the click stops it, and says so")
+        end)
+        t:ok(PF.Same({ all = true }, true, {}) and not PF.Same({ all = true, picks = {} }, false, { Fishing = true }), "all is all")
+        t:ok(PF.StartWords(false, false, "x", false):find("waits while", 1, true), "behind \"Only this quest\": it says it waits")
+    end)
+end)
+
+ns:Register("test", "professions mode: the Flow Tracker's title bar says it's on and for what", function(t)
+    local RT = ns.routeTracker
+    mode(function(PF)
+        PF.Start({ "Fishing" })
+        local title = RT.Title("9 steps", false, 0, ns.routeMode.Lead())
+        t:ok(title:find("Professions mode: Fishing", 1, true) and title:find("9 steps", 1, true) and title:find(ns.theme.profPointer.hex, 1, true), "in its colour, with the steps: " .. title)
+        PF.Stop()
+        t:ok(RT.Title("9 steps", false, 0, ns.routeMode.Lead()):find("Professions mode", 1, true) == nil, "off: not there")
+    end)
+end)
+
+ns:Register("test", "professions mode: one part that breaks doesn't keep the bar or the arrow's line from saying it's on", function(t)
+    local PF = ns.profFocus
+    local ran, jobs = 0, {}
+    with(ns.problems, "Job", function(name, err) jobs[#jobs + 1] = name .. ": " .. tostring(err) end, function()
+        PF.Watch({ { "news", function() error("a made-up error", 0) end }, { "bar", function() ran = ran + 1 end } })
+    end)
+    t:eq(ran, 1, "the bar is still drawn")
+    t:ok(#jobs == 1 and jobs[1]:find("news: a made-up error", 1, true), "and the error is on the problems list: " .. tostring(jobs[1]))
+end)
+
+ns:Register("test", "professions mode: the diagnostics say what of it is on the screen", function(t)
+    local PF = ns.profFocus
+    local f = { made = true, shown = true, visible = true, alpha = 1, x = 10, y = 20, w = 200, h = 16, text = "Professions mode" }
+    t:eq(PF.ScreenLine("bar", f, 1000, 800), "bar: on screen at 10, 20, 200 x 16: \"Professions mode\"", "where and what")
+    f.y, f.cut = -40, true
+    t:ok(PF.ScreenLine("bar", f, 1000, 800):find("OFF THE SCREEN, cut short", 1, true), "below the screen, and cut: " .. PF.ScreenLine("bar", f, 1000, 800))
+    f.visible = false
+    t:ok(PF.ScreenLine("bar", f, 1000, 800):find("what it's on is hidden", 1, true), "its parent hidden")
+    t:eq(PF.ScreenLine("bar", {}, 1000, 800), "bar: not made", "never made")
+    mode(function()
+        PF.Start({ "Fishing" })
+        local lines = table.concat(PF.Lines(), "\n")
+        t:ok(lines:find("the bar under it", 1, true) and lines:find("the line under the arrow", 1, true) and lines:find("the Flow Tracker's title", 1, true), "all three in its section")
+    end)
+end)

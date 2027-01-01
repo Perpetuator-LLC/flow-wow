@@ -1,5 +1,16 @@
 # Changelog
 
+## 26.53.204
+
+Not checked in game yet:
+
+- **Talk to a profession's trainer and the step is gone.** "Cooking trainer: see what you can learn" stayed first after you'd been there and learned something. Now the step goes the moment the trainer's window opens, for every profession, even if you close it at once. If Flow can't read what the trainer teaches, it says so once in chat and doesn't send you back until your skill is 25 higher or its cap rises.
+- **Flow knows more trainers for what they are.** It went only by whether the game calls the window a profession's. Now the trainer's title, the lessons, or what Flow knows of that trainer are enough too. Class and riding trainers stay apart.
+- **The step names the recipes to ask about**: "Slagg: ask about Breakfast Omelette, Skywall Souffle, Venomous Smoothie". When there are more than fit, the rest are in its tooltip.
+- **No trip for a craft that gives nothing.** "Cook 1 Roast Raptor (Cooking 225 to about 225)", with spices to buy for it, isn't a step any more. It comes back once you hold enough for a skill point, or when a quest or another recipe wants what it makes.
+- **Professions mode says it's on where you look at the route.** The Flow Tracker's title bar says "Professions mode: Cooking" in violet in place of its own name, also while it's folded. Focus and "Only this quest" do the same. The bar under the tracker and the line under the arrow are there right after you log in or `/reload`.
+- **Choosing professions mode when it's on already says so**: "Professions mode is on already: Cooking 225/300". It said nothing before. Choose another profession and it says what it raises now.
+
 ## 26.53.203
 
 Not checked in game yet:

@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Professions mode says it's on where you look** (26.53.204, not checked in game yet): the Flow Tracker's title bar names it and what it raises, also while it's folded, and choosing it again says it's on already.
+- **A trainer's step goes once you've been there** (26.53.204, not checked in game yet): it names the recipes to ask about, and it's gone the moment the trainer's window opens.
 - **A dot on a profession you can move on right here** (26.53.203, not checked in game yet): a small dot on its icon on Flow Top Bar when its next rank's trainer or quest is close by. Point at it for what and where; right-click, "Take me there", puts it first. Ignore it and it goes when you leave.
 - **A quest that starts at once leads your route** (26.53.200, not checked in game yet): take an escort, or people to save, and it goes first until it's done or failed. Its step says what to use on whom ("Use Triage Bandage on the soldiers, critically injured first"), and if it fails beside its giver, taking it again comes first.
 - **Your reputation says what it's good for** (26.53.199, not checked in game yet): point at the reputation strip on Flow Top Bar for how far the next standing is, the quests that raise it, and what its vendors sell that you could use. Hold Ctrl for the lists.
@@ -1070,7 +1072,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   auctioneer there moves the step on. Right-click a bank, trainer or repair step for "Not here: use another": the next
   one is planned for this session.
 - **A trainer's empty window is an answer** (0.35.1049, not checked in game yet): a profession trainer with nothing to
-  teach you clears "see what you can learn" until your skill rises 25 points or your cap goes up, and the step names the
+  teach you clears the "ask about ..." step until your skill rises 25 points or your cap goes up, and the step names the
   recipes it means. A class spell that needs a talent (Insect Swarm, Lacerate) stays off the class trainer step and Flow
   Improvements until you take the talent (0.35.1043).
 - **The minimap shows what your next step needs**: while it's at a banker, auctioneer, trainer, flight

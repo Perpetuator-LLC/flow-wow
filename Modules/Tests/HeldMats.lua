@@ -7,6 +7,7 @@
 local _, ns = ...
 
 local TURTLE, SPICE, CLAM, HOT, LIZARD, RAT, EGG = 3712, 3713, 5504, 2692, 5470, 5051, 3685
+local with = ns.tests.With
 local function money(c) return c .. "c" end
 local function vendor(id) return id == SPICE or id == HOT end
 local function haveOf(t) return function(id) return t[id] or 0 end end
@@ -248,4 +249,40 @@ ns:Register("test", "recipes: a recipe a trainer just taught is filed under the 
     t:eq(R.BookProfession("Twice", book, {}, { Alchemy = true, ["First Aid"] = true }), nil, "two of yours have one of that name: not guessed")
     t:eq(R.BookProfession("Shared Only", {}, { Cooking = { ["Shared Only"] = {} } }, { Cooking = true }), "Cooking", "the book that came with Flow counts")
     t:eq(R.BookProfession("Nobody's", book, {}, nil), nil, "unknown: nil")
+end)
+
+-- "Cook 1 Roast Raptor (Cooking 225 to about 225)", with a trip for its Hot Spices (26.53.204).
+ns:Register("test", "held materials: a craft that can't be expected to give a point is no step, unless something wants what it makes", function(t)
+    local H = ns.heldMats
+    local MEAT, SPICE, FISH = 910001, 910002, 910003
+    local function run(meat, fish, needed)
+        local have = { [MEAT] = meat, [FISH] = fish }
+        return H.HeldWorth(225, 300, { { recipe = "Raptor", reagents = { [MEAT] = 1, [SPICE] = 1 }, chance = H.CHANCE.medium },
+                                       { recipe = "Fish", reagents = { [FISH] = 1 }, chance = H.CHANCE.easy } },
+            function(id) return have[id] or 0 end, function(id) return id == SPICE end, needed)
+    end
+    local out, rank, dropped = run(1, 0)
+    t:ok(#out == 0 and rank == 225 and dropped[1] == "Raptor", "one yellow craft: 0.6 of a point, not made")
+    out = run(2, 0)
+    t:ok(#out == 1 and out[1].count == 2, "two of them: a point, made")
+    out = run(1, 4)
+    t:eq(#out, 0, "four green ones and one yellow: neither gives a point of its own")
+    out = run(2, 4)
+    t:ok(#out == 1 and out[1].recipe == "Raptor", "the green ones go, the yellow ones stay")
+    out = run(1, 0, function(name) return name == "Raptor" end)
+    t:ok(#out == 1 and out[1].count == 1, "something wants one: made")
+    local guide = { { recipe = "Stew", mats = { [910009] = 2 } } }
+    with(ns.quests, "LogEntries", function() return {} end, function()
+        t:ok(H.Needed("Raptor", 910009, {}, guide), "another recipe of the guide takes it")
+        t:ok(H.Needed("Raptor", 910009, { Stew = { diff = "medium", reagents = { [910009] = 1 } } }, {}), "or one you know that still gives skill")
+        with(ns.api, "ItemInfo", function() return "Flow Test Roast" end, function()
+            t:ok(not H.Needed("Raptor", 910009, { Stew = { diff = "trivial", reagents = { [910009] = 1 } } }, {}), "not a grey one")
+        end)
+    end)
+    local quest = { { title = "Dinner", objectives = { { text = "Flow Test Roast: 0/2", finished = false } } } }
+    with(ns.quests, "LogEntries", function() return quest end, function()
+        with(ns.api, "ItemInfo", function() return "Flow Test Roast" end, function()
+            t:ok(H.Needed("Raptor", 910009, {}, {}), "or a quest in your log asks for it")
+        end)
+    end)
 end)

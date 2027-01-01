@@ -429,6 +429,8 @@ local function build()
     h:SetScript("OnEnter", function(self)
         ns.Tip(self, "ANCHOR_LEFT")
         GameTooltip:AddLine("Flow Tracker", 1, 1, 1)
+        local lead = not RT.groupShown and ns.routeMode.Lead() or nil
+        if lead then GameTooltip:AddLine("Your route: " .. ns.routeMode.LeadText(lead) .. ". The bar under the tracker changes or stops it.", 1, 1, 1, true) end
         GameTooltip:AddLine("Click: open or fold it. Right-click: its menu. Ctrl-drag: move it.", 0.8, 0.8, 0.8, true)
         RT.AddFightNote(GameTooltip, "It moves only out of a fight.")
         local locked = ns.nav and ns.nav.blockedGoals and #ns.nav.blockedGoals or 0
@@ -806,8 +808,10 @@ function RT.AddFightNote(tip, extra)
 end
 
 RT.LOCK = "Interface\\Buttons\\LockButton-Locked-Up"
-function RT.Title(count, busy, nBlocked)
-    return string.format("Flow Tracker  |cff888888%s|r", busy and "updating route..." or tostring(count or "")),
+-- lead (26.53.204): what leads the route (RouteMode.lua RM.Lead), nil for none of them. Its name stands where "Flow Tracker" does, in its
+-- own colour: the bar that says it hangs under the last row, easily missed, and goes unseen when the tracker is folded.
+function RT.Title(count, busy, nBlocked, lead)
+    return string.format("%s  |cff888888%s|r", lead and ns.routeMode.LeadText(lead) or "Flow Tracker", busy and "updating route..." or tostring(count or "")),
         (nBlocked or 0) > 0 and string.format("|T%s:12:12|t|cffff7070%d|r", RT.LOCK, nBlocked) or ""
 end
 function RT:Refresh()
@@ -845,7 +849,7 @@ function RT:Refresh()
     -- (0.35.1016) On a flight the route is planned from where you land (AloftPlan.lua): said so.
     local aloftWords = not group and ns.aloftPlan and ns.aloftPlan.Heading() or nil
     if aloftWords then count = aloftWords .. ": " .. count end
-    local title, lockedText = RT.Title(count, busy, nBlocked)
+    local title, lockedText = RT.Title(count, busy, nBlocked, not group and ns.routeMode.Lead() or nil)
     h.text:SetText(title)
     h.locked:SetText(lockedText)
     if busy ~= h.spinning then
