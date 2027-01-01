@@ -9938,6 +9938,7 @@ end
 function N.GatherNow()
     if ns.Paused() then return "later" end   -- (in a dungeon or a raid: not at all, InsidePause.lua)
     if ns.startUp.Waits("route") then return "later" end   -- (just loaded: it stands in line, StartUp.lua)
+    if ns.routeReady.TooEarly() then return "later" end    -- (26.53.244: it asks itself once your log and the quest data are read)
     local fight = ns.InFight and ns.InFight() or false
     if fight then N.heldSince = N.heldSince or GetTime() end
     local busyNow, since = N.GatherWait(fight, ns.Lite and ns.Lite(), GetTime(), N.liteGatherAt, N.heldSince)

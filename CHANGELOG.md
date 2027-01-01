@@ -1,5 +1,12 @@
 # Changelog
 
+## 26.53.244
+
+Not checked in game yet:
+
+- **The first step should come sooner after a `/reload`.** Flow began to gather your steps and work out the dungeons' quests before your quest log and the quest data were all read, and then did both again. Now it begins when they're read, and after 10 seconds at the latest.
+- The diagnostics say when a route could be made, and why then ("--- first 30 seconds").
+
 ## 26.53.243
 
 For seeing who casts in a big pull, and clicking that one. Not checked in game yet:

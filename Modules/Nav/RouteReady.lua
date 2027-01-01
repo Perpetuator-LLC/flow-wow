@@ -66,17 +66,28 @@ function RR.Look()
     return nil
 end
 
+-- Is it too early to gather steps or work out the dungeons' quests? (26.53.244: both began with half of it read and had to be done
+-- again: the first step came 15 s after a /reload, with your log read at 3.5.) Never for more than RR.MOST seconds.
+function RR.TooEarly()
+    if not RR.world or RR.readAt or GetTime() - RR.world > RR.MOST then return false end
+    return RR.Look() ~= nil
+end
+
+local function over(why)
+    RR.over = true
+    note("a route may be made: " .. why)
+end
 -- Is no route made yet, for lack of what it's made of? -> what's missing, or nil
 function RR.Half()
     if not RR.world or RR.over then return nil end
-    if GetTime() - RR.world > RR.MOST then RR.over = true return nil end
+    if GetTime() - RR.world > RR.MOST then over("it has waited " .. RR.MOST .. " s") return nil end
     local missing = RR.Look()
     if missing then return missing end
     -- (The steps gathered before that are still the half of it; and the quests to pick up are looked through over some frames.)
     local N = ns.nav
     if (N.gatherBegan or 0) < RR.readAt then return "steps" end
     if N.pickupsFrom == nil and GetTime() - RR.world < RR.PICKUPS then return "steps" end
-    RR.over = true
+    over("its steps are gathered")
     return nil
 end
 

@@ -1429,7 +1429,8 @@ yet: [UI.md](UI.md). A new shared part goes in `Modules/UI/`; `tools/lint.ps1` c
   counted as flipping on a flight (`RW.HowCounts`).
 - What a route may be made of after a load (`Modules/Nav/RouteReady.lua`, `ns.routeReady`, 26.53.236): `RR.Half` says what isn't in yet (your
   quest log, the quests done, the quest data, the steps gathered since; `RR.MOST` at most), and until then `choose` makes no plan and FirstWay
-  says it. `RR.RunsRead`: the dungeon runs on your route were worked out from all of it (`D:RunsFrom`); until then the "dungeon" source gives no
+  says it. `RR.TooEarly` (26.53.244): nor are steps gathered (`N.GatherNow`) or the dungeons' runs worked out (`D:Runs`) before the log, the done quests
+  and the quest data are in. `RR.RunsRead`: the dungeon runs on your route were worked out from all of it (`D:RunsFrom`); until then the "dungeon" source gives no
   step for them, however long it takes. `RR.Answer` has each source's last answer (`RR.Failed`). "--- first 30 seconds" in the diagnostics.
 - A dungeon's entrance and its quests (`Modules/Nav/DungeonFirst.lua`, `ns.dungeonFirst`, 26.53.236). A dep that isn't among the steps counts as
   done, so a cut that takes a run's pick-up frees its entrance. **Anything that cuts steps in `N:Collect` is followed by `DF.Bring(now, before)`**

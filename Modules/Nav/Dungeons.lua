@@ -1710,7 +1710,7 @@ function D:Runs()
     if not self:Available() then return nil end
     if indexState == "none" then buildIndex() end
     if indexState ~= "ready" then return nil end
-    if (self.dirty or not runs) and not InCombatLockdown() and GetTime() - lastCompute > 3 then
+    if (self.dirty or not runs) and not InCombatLockdown() and GetTime() - lastCompute > 3 and not ns.routeReady.TooEarly() then
         lastCompute = GetTime()
         if ns.planJob.On() then
             if working[false] then return runs end   -- (still at it; what changed since comes after)

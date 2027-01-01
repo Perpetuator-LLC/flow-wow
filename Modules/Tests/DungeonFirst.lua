@@ -302,6 +302,7 @@ ns:Register("test", "route ready: no route from half the steps, and a run's step
         t:eq(RR.Half(), "log", "your log is late")
         t:ok(not RR.RunsRead(), "the run has no step yet")
         t:eq(RR.EmptyText(), RR.GETTING, "the tracker says it's getting the route ready, not that there's nothing")
+        t:ok(RR.TooEarly() and ns.nav.GatherNow() == "later", "nothing is gathered from half of it")
         RR.sawLog, set.log, set.done, set.total = true, { [900150] = true }, { [900151] = true }, 20
         t:eq(RR.Half(), "log", "the game says 20 quests, and Flow has one: late still")
         set.total = nil
@@ -309,6 +310,7 @@ ns:Register("test", "route ready: no route from half the steps, and a run's step
         t:ok(set.asked == 1 and ns.dungeons.dirty == true, "so they're gathered, and the runs worked out, again")
         set.from = GetTime() - 60
         t:ok(not RR.RunsRead(), "worked out before it was all in: not yet")
+        t:ok(not RR.TooEarly(), "but now they can be")
         set.from = GetTime() + 1
         ns.nav.gatherBegan = GetTime() + 1
         t:eq(RR.Half(), nil, "gathered since: a route")
@@ -317,6 +319,7 @@ ns:Register("test", "route ready: no route from half the steps, and a run's step
         t:ok(RR.Half() == nil and RR.RunsRead(), "over for this load")
     end)
     load(11, { runs = { "flowtest:" } }, function(RR)
+        t:ok(not RR.TooEarly(), "gathered all the same after " .. RR.MOST .. " seconds")
         t:eq(RR.Half(), nil, "after " .. RR.MOST .. " seconds a route is made of what there is")
         t:ok(not RR.RunsRead(), "but never the run's entrance")
     end)
