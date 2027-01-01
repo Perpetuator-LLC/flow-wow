@@ -9,6 +9,7 @@
 --   C.Set(kind, field, value)         a value that is the first one is saved as none
 --   C.Spec(kind) -> all of them in one table, for whoever draws (made again after a change)
 --   C.Reset(kind)
+--   C.Copy(from, kind)                as another one is
 --   C.OnChange(fn(kind))
 --
 -- more: behind "More" on the page (few choices in sight), but not for the kinds in front. only = { kind = true }: this one is for those kinds only.
@@ -24,10 +25,12 @@ C.KINDS = {
     { key = "target", label = "Your target", tab = "Target", units = { "target" } },
     { key = "targettarget", label = "Target's target", tab = "Its target", units = { "targettarget" } },
     { key = "focus", label = "Your focus", tab = "Focus", units = { "focus" } },
-    { key = "focustarget", label = "Focus's target", tab = "Focus's target", units = { "focustarget" }, off = true },
+    { key = "focustarget", label = "Focus's target", tab = "Focus target", units = { "focustarget" }, off = true },
     { key = "pet", label = "Your pet", tab = "Pet", units = { "pet" } },
     { key = "party", label = "Your party", tab = "Party", units = { "party1", "party2", "party3", "party4" } },
+    { key = "partypet", label = "Your party's pets", tab = "Party pets", units = { "partypet1", "partypet2", "partypet3", "partypet4" }, off = true },
     { key = "raid", label = "Your raid", tab = "Raid", units = {}, many = 40 },        -- (the game gives each button its unit: Frames/Raid.lua)
+    { key = "boss", label = "Bosses", tab = "Bosses", units = { "boss1", "boss2", "boss3", "boss4", "boss5" } },
 }
 local byKey, ofUnit = {}, {}
 for _, k in ipairs(C.KINDS) do
@@ -89,9 +92,10 @@ C.FIELDS = {
     { key = "numbers", label = "Health", more = true, options = {
         { "both", "1.24K/2.01K, 62%", "The amount and the share. A small frame has room for the share only." },
         { "percent", "62%" }, { "current", "1.24K" }, { "none", "None" } } },
+    { key = "level", label = "Level", full = true, more = true, options = C.ON },
     { key = "side", label = "Picture at", full = true, more = true, options = { { "left", "Left" }, { "right", "Right" } } },
     { key = "power", label = "Power", full = true, more = true, tip = "Mana, rage or energy.", options = C.ON },
-    { key = "cast", label = "Cast bar", more = true, only = { player = true, target = true, focus = true }, options = C.ON },
+    { key = "cast", label = "Cast bar", more = true, only = { player = true, target = true, focus = true, boss = true }, options = C.ON },
     { key = "range", label = "Fade far away", more = true, only = { party = true, raid = true }, tip = "Fainter while your spells don't reach them.", options = C.ON },
 }
 local fields = {}
@@ -100,7 +104,7 @@ function C.Field(key) return fields[key] end
 
 -- What each has until you choose: for all, and for one kind over that. (You: Flow Buffs has your buffs; what hurts you is big.)
 C.FIRST = {
-    all = { look = "full", width = 180, high = 20, picture = "none", words = "above", side = "left", numbers = "both", power = true, cast = true, range = true, groups = "across",
+    all = { look = "full", width = 180, high = 20, picture = "none", words = "above", side = "left", numbers = "both", level = true, power = true, cast = true, range = true, groups = "across",
         debuffs = "off", debuffSize = 22, debuffWhich = "all", debuffCount = 8, buffs = "off", buffSize = 22, buffWhich = "all", buffCount = 8 },
     player = { width = 210, high = 26, picture = "still", debuffs = "top", debuffSize = 30 },
     target = { width = 210, high = 26, picture = "still", side = "right", debuffs = "top", debuffSize = 30, buffs = "bottom", buffCount = 16 },
@@ -108,9 +112,11 @@ C.FIRST = {
     targettarget = { width = 120, high = 16, words = "in", numbers = "percent" },
     focustarget = { width = 120, high = 16, words = "in", numbers = "percent" },
     pet = { width = 120, high = 16, words = "in", numbers = "percent" },
+    partypet = { width = 90, high = 12, words = "in", numbers = "none", level = false, power = false },
+    boss = { width = 180, high = 20, power = false },
     -- (Somebody in your group: only what you can do something about.)
     party = { width = 150, debuffs = "right", debuffWhich = "remove", debuffSize = 30, debuffCount = 4, buffs = "bottom", buffWhich = "watch", buffSize = 16 },
-    raid = { width = 90, high = 32, words = "in", numbers = "none", power = false, debuffs = "on", debuffWhich = "remove", debuffSize = 22, debuffCount = 1,
+    raid = { width = 90, high = 32, words = "in", numbers = "none", level = false, power = false, debuffs = "on", debuffWhich = "remove", debuffSize = 22, debuffCount = 1,
         buffs = "on", buffWhich = "watch", buffSize = 12 },
 }
 
@@ -190,6 +196,20 @@ function C.Set(kind, key, value)
     own[key] = nil
     if C.First(kind, key) ~= value then own[key] = value end
     if next(own) == nil then look[kind] = nil end
+    C.Changed(kind)
+    return true
+end
+-- All that both have a choice for, as it is on `from` now. What only `kind` has stays as it is; so do its place and its size.
+function C.Copy(from, kind)
+    if from == kind or not (byKey[from] and byKey[kind]) then return false end
+    local own = {}
+    for _, f in ipairs(C.FIELDS) do
+        if not f.only or f.only[kind] then
+            local value = C.Get((not f.only or f.only[from]) and from or kind, f.key)
+            if value ~= C.First(kind, f.key) then own[f.key] = value end
+        end
+    end
+    saved(true)[kind] = next(own) ~= nil and own or nil
     C.Changed(kind)
     return true
 end

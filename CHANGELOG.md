@@ -1,5 +1,16 @@
 # Changelog
 
+## 26.53.176
+
+Not checked in game yet:
+
+- **Copy from.** Made one of Flow's unit frames the way you like it? On another one's page in `/flow frames`, press Copy from and pick it: that frame gets all its choices. Its place and its size stay.
+- **Boss frames.** Up to five, with name, health and a cast bar, in place of the game's own. On with the other frames; "Show this frame" on the Bosses page turns them off.
+- **Your party's pets** can have small frames too. Off until you tick them.
+- **Level: on or off for each frame,** under More. Your raid starts without it, so the names have more room.
+- Flow Edit Mode has made-up bosses and pets to place.
+- A frame you haven't ticked isn't made at all.
+
 ## 26.53.175
 
 Not checked in game yet:

@@ -543,6 +543,7 @@ list to walk through.
 
 ## Fights, meters and nameplates
 
+- **26.53.176** Flow Unit Frames: boss frames, your party's pets, one frame made like another, the level on or off for each (not checked in game yet). *`/flow frames`, Unit frames: Bosses, Party pets, Copy from, More*
 - **26.53.175** Party and raid frames with what you can act on: whether the buffs you give are there or missing, a big icon for what you can remove; raid frames in groups of five (not checked in game yet). *`/flow frames`, Unit frames, Party or Raid*
 - **26.53.174** Flow Unit Frames as full unit frames, for your focus and its target too: higher bars, a round picture, a cast bar, and two areas for buffs and debuffs on each (not checked in game yet). *`/flow frames`, Unit frames: pick one at the top*
 - **26.53.174** One style for nameplates and unit frames: letters, health by class or green, amounts as 1.24K/2.01K or 1.24K, the gap and the bars' look (not checked in game yet). *`/flow frames`, Unit frames, All*

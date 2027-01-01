@@ -15,7 +15,7 @@ local S, Q, C, SM = ns.plateSlim, ns.plateSquare, ns.frameChoices, ns.frameSampl
 local PG = {}
 ns.framePage = PG
 
-PG.W, PG.H = 680, 560
+PG.W, PG.H = 850, 560                  -- (every tab with its name)
 PG.TAB_H = 20
 PG.BOX_Y, PG.BOX_H, PG.BOX_LEAST = 54, 190, 90     -- the sample's box, under the tabs and the ticks; lower while there are many choices under it
 PG.FOOT = 40                             -- the line of buttons at the bottom
@@ -25,7 +25,7 @@ PG.NOTE = "Not checked in game yet. To move and size them: Flow Edit Mode."
 PG.ICONS = { all = "Interface\\Icons\\INV_Misc_Gear_01", player = "Interface\\Icons\\Spell_Holy_PrayerOfHealing02", target = "Interface\\Icons\\Ability_Hunter_SniperShot",
     targettarget = "Interface\\Icons\\Ability_Hunter_MarkedForDeath", focus = "Interface\\Icons\\Ability_Hunter_EagleEye", focustarget = "Interface\\Icons\\Ability_TrackEverything",
     pet = "Interface\\Icons\\Ability_Hunter_BeastCall", party = "Interface\\Icons\\INV_Misc_GroupLooking",
-    raid = "Interface\\Icons\\INV_Misc_GroupNeedMore" }
+    raid = "Interface\\Icons\\INV_Misc_GroupNeedMore", partypet = "Interface\\Icons\\Ability_Hunter_BeastTaming", boss = "Interface\\Icons\\INV_Misc_Head_Dragon_01" }
 PG.picked, PG.more, PG.casting = "player", false, false
 
 -------------------------------------------------------------------------------
@@ -210,10 +210,19 @@ function PG.Fill()
     for i = n + 1, #page.labels do page.labels[i]:Hide() end
     for _, pool in ipairs({ page.radios, page.ticks }) do for i = pool.n + 1, #pool do pool[i]:Hide() end end
     local own = PG.picked ~= PG.ALL
-    page.moreButton:SetShown(own); page.reset:SetShown(own)
+    page.moreButton:SetShown(own); page.reset:SetShown(own); page.copy:SetShown(own)
     page.moreButton:SetText(PG.more and "Less" or "More")
     page.tabs:Choose(PG.picked)
     page.note:SetText(PG.Note())
+end
+-- Which one it can be made like: every other.
+function PG.CopyRows()
+    local kind = PG.picked
+    local rows = { { title = true, text = C.Kind(kind).label .. ": as" } }
+    for _, k in ipairs(C.KINDS) do
+        if k.key ~= kind then rows[#rows + 1] = { kind = "copy", from = k.key, text = k.label, func = function() C.Copy(k.key, kind); PG.Fill() end } end
+    end
+    return rows
 end
 function PG.Pick(kind)
     if kind ~= PG.ALL and not C.Kind(kind) then return end
@@ -228,7 +237,9 @@ function PG.Build(parent)
     page = CreateFrame("Frame", nil, parent)
     PG.page = page
     page.samples, page.radios, page.ticks, page.labels = {}, { n = 0 }, { n = 0 }, {}
-    page.tabs = ns.ui.Tabs(page, { height = PG.TAB_H, tint = function() return ns.theme.muted end, onClick = function(tab) PG.Pick(tab.key) end })
+    page.tabs = ns.ui.Tabs(page, { height = PG.TAB_H, tint = function() return ns.theme.muted end, onClick = function(tab) PG.Pick(tab.key) end,
+        onEnter = function(tab) if page.tabs.level ~= "name" then ns.Tip(tab, "ANCHOR_BOTTOM"); GameTooltip:SetText(tab.item.name); GameTooltip:Show() end end,
+        onLeave = function() GameTooltip:Hide() end })
     page.tabs:SetPoint("TOPLEFT", 12, -2)
     page.tabs:SetSize(PG.W - 24, PG.TAB_H)
     local list = { { key = PG.ALL, name = "All", icon = PG.ICONS.all } }
@@ -249,6 +260,10 @@ function PG.Build(parent)
     page.reset:SetPoint("LEFT", page.moreButton, "RIGHT", 6, 0)
     page.reset:SetScript("OnClick", function() C.Reset(PG.picked); PG.Fill() end)
     ns.TipOnHover(page.reset, { "As it came", "This frame's choices back to Flow's own. Its place stays." })
+    page.copy = ns.theme.PanelButton(page, "Copy from", 90, 20)
+    page.copy:SetPoint("LEFT", page.reset, "RIGHT", 6, 0)
+    page.copy:SetScript("OnClick", function() ns.menu:Open(PG.CopyRows()) end)
+    ns.TipOnHover(page.copy, { "Copy from", "This frame gets all the choices of another one. Its place and size stay." })
     page.note = page:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     page.note:SetPoint("BOTTOMRIGHT", -14, 14)
     page.note:SetText(PG.NOTE)

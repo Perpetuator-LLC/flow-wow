@@ -52,10 +52,10 @@ debuffs and buffs each where they are and how big. Under More: numbers, power, c
 
 Each is a version of its own.
 
-- **a.** The shared style; you, target, target's target, focus, focus's target and pet with the full look; the two areas; the page in
+- **a.** (26.53.174) The shared style; you, target, target's target, focus, focus's target and pet with the full look; the two areas; the page in
   Flow Unit Frames.
-- **b.** Party and raid, with what you can act on. Every class, by the spells it knows.
-- **c.** Copying one frame's choices to another, boss frames, party pets if they're cheap.
+- **b.** (26.53.175) Party and raid, with what you can act on. Every class, by the spells it knows.
+- **c.** (26.53.176) Copying one frame's choices to another, boss frames, party pets (off at first), the level on or off for each.
 
 ## How it's built
 

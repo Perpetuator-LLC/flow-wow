@@ -27,7 +27,10 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.175; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.176; unchecked)
+- [ ] (26.53.176) `/flow frames`, Unit frames: change a few things on Target, then on Focus press Copy from, Your target. **See:** the sample is as your target's at once; what you changed on Target stays. "As it came" puts Focus back. **(unchecked)**
+- [ ] (26.53.176) A boss in a dungeon with the frames on. **See:** Flow's boss frame with its name, health and casts where the game's would be, and no second one; a click targets it; gone after the fight. "Blocked actions" stays empty. **(unchecked)**
+- [ ] (26.53.176) Tick "Show this frame" on Party pets, in a party with a hunter or warlock. **See:** the pet's small frame beside the party's; it goes and comes with the pet, in a fight too. **(unchecked)**
 - [ ] (26.53.175) `/flow frames`, Unit frames, the pages Party and Raid. **See:** a few people side by side, small icons for the buffs your class gives, one with a red edge where it's missing, a grey one with a question mark, a big icon for what you can remove. Change Which, Their size and Groups: the sample follows. **(unchecked)**
 - [ ] (26.53.175) In a party, out of a fight: look at a friend with your buff, then one without, and buff them. **See:** the red edge goes the moment the buff lands, and comes back when it runs out; far away it's a question mark, never red. In a fight the same. Somebody gets a poison, curse, disease or magic debuff you can remove: big on their frame. **(unchecked)**
 - [ ] (26.53.175) In a raid: **See:** Flow's frames in groups of five in place of the game's, no hitch when they come. In a fight somebody joins, leaves or is moved to another group: their frame is right at once, a click targets the right person, and "Blocked actions" stays empty. Leave the raid: the party frames come back. **(unchecked)**

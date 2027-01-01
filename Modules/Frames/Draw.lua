@@ -201,7 +201,11 @@ function OWN.Signs(f)
     s.framed, s.todo, s.now = f.framed or nil, nil, nil
     s.picture, s.over, s.edge = nil, nil, p and p.shows and p.edge or nil
     Q.Set(f.square, FD.SIGNS, "name", false)
+    -- (Without the level: nothing else about it changes, the sign of an elite stays.)
+    local level = s.level
+    if f.spec and f.spec.level == false then s.level = nil end
     local drew = Q.Put(f.square, s)
+    s.level = level
     OWN.Words(f)
     return drew
 end

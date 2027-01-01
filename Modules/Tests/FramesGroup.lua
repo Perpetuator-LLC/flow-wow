@@ -270,3 +270,80 @@ ns:Register("test", "frames: made-up people for every kind", function(t)
         end
     end
 end)
+
+ns:Register("test", "frames: copied from another: what both have a choice for, nothing else", function(t)
+    C.Set("target", "width", 150)
+    C.Set("target", "debuffs", "left")
+    C.Set("party", "range", false)
+    t:ok(C.Copy("target", "party"), "done")
+    t:ok(C.Get("party", "width") == 150 and C.Get("party", "debuffs") == "left" and C.Get("party", "buffWhich") == "all" and C.Get("party", "picture") == "still", "as your target's")
+    t:ok(C.Get("party", "range") == false, "what your target has no choice for stays")
+    t:ok(C.Get("target", "width") == 150 and C.Get("player", "width") == C.FIRST.player.width, "nobody else's changed")
+    C.Copy("raid", "target")
+    t:ok(C.Get("target", "level") == false and ns.db.screen.unitFrameLook.target.groups == nil, "groups are a raid's only")
+    t:ok(not C.Copy("party", "party") and not C.Copy("party", "nobody") and not C.Copy("nobody", "party"), "itself, or one there isn't: nothing")
+    C.Reset("party")
+    t:ok(C.Copy("party", "partypet") and C.Copy("partypet", "party") and ns.db.screen.unitFrameLook.party == nil, "back to its first choices: nothing saved")
+end)
+
+ns:Register("test", "frames: bosses and your party's pets: their units, events and places", function(t)
+    t:ok(C.KindOf("boss5") == "boss" and C.KindOf("partypet4") == "partypet" and C.KindOf("pet") == "pet", "which is which")
+    t:ok(UF.ShowsIn(nil, "boss1") and not UF.ShowsIn(nil, "partypet1"), "bosses at first, the pets only when ticked")
+    local told = {}
+    for _, e in ipairs(UF.EventsFor("partypet3", false)) do told[e[1]] = e[2] end
+    t:ok(told.UNIT_PET == "party3" and told.UNIT_HEALTH == "partypet3", "another pet: told by whose it is")
+    for _, e in ipairs(UF.EventsFor("pet", false)) do told[e[1]] = e[2] end
+    t:eq(told.UNIT_PET, "player", "yours too")
+    t:ok(C.Spec("boss").cast == true and C.Spec("partypet").cast == false, "a boss's casts")
+    local go = UF.StockPlan({ boss = true, partypet = true })
+    t:ok(#go == 1 and go[1] == "BossTargetFrameContainer", "the game's boss frames go for Flow's")
+    t:ok(UF.OFGROUP.party and UF.OFGROUP.partypet and not UF.OFGROUP.pet, "who makes room for a raid's frames")
+end)
+
+ns:Register("test", "frames: without its level a frame has more room for the name, and keeps an elite's sign", function(t)
+    local h = SM.New(UIParent, "boss", 2)
+    local ok, err = pcall(function()
+        SM.Put(h, 1, true)
+        local room = h.draw.name:GetWidth()
+        t:ok(h.draw.square.text == "42" and h.draw.square.has.sign, "level and dragon")
+        C.Set("boss", "level", false)
+        SM.Put(h, 1, true)
+        t:ok(h.draw.square.text == "" and h.draw.square.has.sign and h.draw.name:GetWidth() > room, "no level, the dragon still, a longer name")
+    end)
+    SM.Drop(h)
+    if not ok then error(err, 0) end
+end)
+
+ns:Register("test", "click: Copy from, on the unit frames' page", function(t)
+    local PG, X = ns.framePage, ns.plateThreat.sample
+    local was, tab, picked = X.Shown(), X.tab, PG.picked
+    local ok, err = pcall(with, UF, "Apply", function() end, function()
+        PG.Open("focus")
+        C.Set("target", "width", 240)
+        local rows
+        with(ns.menu, "Open", function(_, list) rows = list end, function() t:runs("Copy from", PG.page.copy:GetScript("OnClick"), PG.page.copy) end)
+        t:eq(rows and #rows, #C.KINDS, "a title, and every frame but this one")
+        for _, r in ipairs(rows or {}) do if r.from == "target" then t:runs("as your target", r.func) end end
+        t:eq(C.Get("focus", "width"), 240, "as wide as your target's")
+        t:near(PG.page.samples.focus:GetWidth(), 240, 0.01, "and the sample shows it")
+        PG.Pick("boss")
+        t:ok(PG.page.samples.boss:IsShown() and PG.page.samples.boss2:IsShown(), "a few bosses")
+        PG.Pick("all")
+        t:ok(not PG.page.copy:IsShown(), "nothing to copy for all")
+    end)
+    PG.picked = picked
+    X.Show(false)
+    X.tab = tab
+    if was then X.Show(true, tab) end
+    if not ok then error(err, 0) end
+end)
+
+ns:Register("test", "frames: a frame is made the first time it's shown, and one that can't be made only once", function(t)
+    local b = C.Kind("partypet")
+    t:ok(b.off and #b.units == 4, "off at first, so never made for most")
+    for _, unit in ipairs(UF.UNITS) do
+        if C.Kind(C.KindOf(unit)).off and not UF.Shows(unit) and not (UF.Enabled() and UF.Built()) then
+            t:eq(_G["FlowUnitFrame_" .. unit], nil, unit .. ": not made while nobody asked for it")
+        end
+    end
+end)

@@ -1,6 +1,6 @@
 -------------------------------------------------------------------------------
 -- Flow - UnitFrames.lua
--- "Flow Unit Frames": you, your target, its target, your focus, its target, your pet and your party as frames of Flow's own, in place
+-- "Flow Unit Frames": you, your target, its target, your focus, its target, your pet, your party, your raid and bosses as frames of Flow's own, in place
 -- of the game's. Off until switched on (Flow Settings, On your screen, or /flow frames on), and not checked in game yet. While it is
 -- off this file makes no frame, listens to no unit event and touches nothing of the game's.
 --
@@ -52,7 +52,7 @@ end
 local LARGE = { wide = 140, k = 1.5, tall = { wide = 190, k = 1.1 } }
 local SMALL = { wide = 84, k = 1.1, tall = { wide = 104, k = 1 } }
 UF.SHAPE = { player = LARGE, target = LARGE, focus = { wide = 124, k = 1.25, tall = { wide = 155, k = 1 } }, targettarget = SMALL, focustarget = SMALL,
-    pet = SMALL, party = { wide = 124, k = 1.25, tall = { wide = 155, k = 1 } }, raid = SMALL }
+    pet = SMALL, party = { wide = 124, k = 1.25, tall = { wide = 155, k = 1 } }, partypet = SMALL, raid = SMALL, boss = { wide = 124, k = 1.25, tall = { wide = 155, k = 1 } } }
 UF.TALL = 1.25          -- from this size on, a slim frame has its words in its bars
 UF.START = { target = 1.3 }     -- how large a slim one is beside the others until you size it yourself
 UF.REACH = 3            -- a click this far above or under a frame is still on it: slim ones are thin
@@ -65,7 +65,9 @@ UF.TEXT_MODES = { "both", "percent", "current", "none" }
 UF.STOCK_OF = { player = { "PlayerFrame" }, target = { "TargetFrame" }, targettarget = { "TargetFrameToT" }, pet = { "PetFrame" },
     focus = { "FocusFrame" }, focustarget = { "FocusFrameToT" },
     party = { "PartyFrame", "CompactPartyFrame", "PartyMemberFrame1", "PartyMemberFrame2", "PartyMemberFrame3", "PartyMemberFrame4" },
-    raid = { "CompactRaidFrameContainer" } }          -- (its strip at the screen's side, with the raid marks and the ready check, stays)
+    raid = { "CompactRaidFrameContainer" },          -- (its strip at the screen's side, with the raid marks and the ready check, stays)
+    partypet = {},                                    -- (the game's party frames have them, and go with those)
+    boss = { "BossTargetFrameContainer" } }
 -- What sits in those and Flow has nothing for yet: it stays (combo points round the target's portrait, totems,
 -- a druid's mana in a form, how happy the pet is).
 UF.EXTRAS = { "ComboFrame", "ComboPointPlayerFrame", "TotemFrame", "AlternatePowerBar", "PetFrameHappiness" }
@@ -82,6 +84,8 @@ UF.RANGE_EVENT = "UNIT_IN_RANGE_UPDATE"
 UF.POWER_EVENTS = { "UNIT_POWER_UPDATE", "UNIT_MAXPOWER", "UNIT_DISPLAYPOWER" }
 -- Whose target each of these is: the game sends nothing for them itself.
 UF.OF = { targettarget = "target", focustarget = "focus" }
+-- In a raid these make room for the raid's frames, once Flow's stand.
+UF.OFGROUP = { party = true, partypet = true }
 -- Where each frame goes at first: { point, x, y } from the screen's centre / corner.
 UF.DEFAULTS = {
     player = { "CENTER", -300, -140 }, target = { "CENTER", 300, -140 },
@@ -90,6 +94,8 @@ UF.DEFAULTS = {
     party1 = { "TOPLEFT", 30, -200 }, party2 = { "TOPLEFT", 30, -262 },
     party3 = { "TOPLEFT", 30, -324 }, party4 = { "TOPLEFT", 30, -386 },
     raid = { "TOPLEFT", 30, -200 },
+    partypet1 = { "TOPLEFT", 330, -214 }, partypet2 = { "TOPLEFT", 330, -276 }, partypet3 = { "TOPLEFT", 330, -338 }, partypet4 = { "TOPLEFT", 330, -400 },
+    boss1 = { "TOPRIGHT", -260, -240 }, boss2 = { "TOPRIGHT", -260, -300 }, boss3 = { "TOPRIGHT", -260, -360 }, boss4 = { "TOPRIGHT", -260, -420 }, boss5 = { "TOPRIGHT", -260, -480 },
 }
 -- Power wears the game's usual colours (what every unit frame uses), so they
 -- are kept here; what is Flow's own (an empty frame) takes its colour from ns.theme.
@@ -188,7 +194,8 @@ function UF.EventsFor(unit, auras, casts, picture, range)
     if casts then for _, ev in ipairs(UF.CAST_EVENTS) do out[#out + 1] = { ev, unit, "cast" } end end
     if picture then for _, ev in ipairs(UF.PICTURE_EVENTS) do out[#out + 1] = { ev, unit, "picture" } end end
     if range then out[#out + 1] = { UF.RANGE_EVENT, unit, "range" } end
-    if unit == "pet" then out[#out + 1] = { "UNIT_PET", "player", "all" } end
+    local whose = unit == "pet" and "player" or unit:match("^partypet(%d)$")
+    if whose then out[#out + 1] = { "UNIT_PET", whose == "player" and whose or "party" .. whose, "all" } end
     return out
 end
 
@@ -552,6 +559,7 @@ local function build(unit)
     f:SetClampedToScreen(true)
     f:SetMovable(true)
     f:SetAttribute("unit", unit)
+    f.many = tonumber(unit:match("^%a+(%d)$")) or false      -- (the how-manieth of its kind)
     UF.Furnish(f, C.KindOf(unit), unit)
     f:Hide()
     return f
@@ -662,6 +670,28 @@ local function watch(f, how)
     end
 end
 
+-- Its handle in either edit mode: what a frame (or all of a raid's) is moved and sized by.
+local function handle(unit, f)
+    if not ns.MoveHandle then return end
+    movers[unit] = ns:MoveHandle(f, { name = "Flow Unit Frames: " .. UF.Label(unit), edit = true, pane = "unitframes",
+        editAlso = function() return ns.editMode ~= nil and ns.editMode.active == true end,
+        off = function() return UF.Locked() end,
+        menu = function() return UF.OpenMenu(unit) end,
+        onDone = function() UF.Sized(unit) end,
+        save = function() return savedFor(unit, true) end })
+end
+-- One unit's button, made the first time it's shown. One that can't be made isn't tried again until the next /reload.
+local tried = {}
+local function frameOf(unit, show)
+    if show and not tried[unit] then
+        tried[unit] = true
+        local f = build(unit)
+        frames[unit] = f
+        handle(unit, f)
+    end
+    return frames[unit]
+end
+
 -- Everything that follows the switches: made on first use, placed, shown or put away. Waits out a fight.
 -- noEdit: a fight is starting (the last moment a secure frame may change): no frame stands to be moved.
 function UF.Apply(noEdit)
@@ -670,20 +700,6 @@ function UF.Apply(noEdit)
     if not ns.db then return end
     local on = UF.Enabled()
     if on and not built then
-        local function handle(unit, f)
-            if not ns.MoveHandle then return end
-            movers[unit] = ns:MoveHandle(f, { name = "Flow Unit Frames: " .. UF.Label(unit), edit = true, pane = "unitframes",
-                    editAlso = function() return ns.editMode ~= nil and ns.editMode.active == true end,
-                    off = function() return UF.Locked() end,
-                    menu = function() return UF.OpenMenu(unit) end,
-                    onDone = function() UF.Sized(unit) end,
-                    save = function() return savedFor(unit, true) end })
-        end
-        for _, unit in ipairs(UF.UNITS) do guarded(unit, function()
-            local f = build(unit)
-            frames[unit] = f
-            handle(unit, f)
-        end) end
         guarded("raid", function() handle("raid", ns.raidFrames.Base()) end)
         built = true
     end
@@ -696,16 +712,16 @@ function UF.Apply(noEdit)
         -- (The raid first: once its frames are made, your party is among them while you're in one.)
         guarded("raid", function() stands.raid = ns.raidFrames.Apply(on and UF.Shows("raid"), editing) or nil end)
         for _, unit in ipairs(UF.UNITS) do guarded(unit, function()
-            local f = frames[unit]
-            if not f then return end
             local show = on and UF.Shows(unit)   -- (a kind you switched off stands nowhere, edit mode too)
+            local f = frameOf(unit, show)
+            if not f then return end
             if show then place(unit, f) end
             listen(f, show)
             if show then
-                watch(f, editing and "stands" or f.kind == "party" and stands.raid and UF.PARTY:format(unit) or "unit")
+                watch(f, editing and "stands" or UF.OFGROUP[f.kind] and stands.raid and UF.PARTY:format(unit) or "unit")
                 stands[C.KindOf(unit)] = true
                 draw(f)
-                if editing and f.kind == "party" and not there(unit) then ns.frameSample.Show(f.draw, f.areas, ns.frameSample.Row("party", tonumber(unit:match("%d+")))) end
+                if editing and f.many and not there(unit) then ns.frameSample.Show(f.draw, f.areas, ns.frameSample.Row(f.kind, f.many)) end
             else watch(f, "gone") end
         end) end
         if on then
@@ -877,6 +893,10 @@ ns:On("PLAYER_FOCUS_CHANGED", function()
     refreshUnit("focus"); refreshUnit("focustarget")
 end)
 ns:On("GROUP_ROSTER_UPDATE", refreshAll)
+-- A boss fight: who is which boss is told once they're there, in the fight. (The frames come by themselves.)
+ns:On("INSTANCE_ENCOUNTER_ENGAGE_UNIT", function()
+    for _, unit in ipairs(C.Kind("boss").units) do refreshUnit(unit) end
+end)
 ns:On("RAID_TARGET_UPDATE", function()
     if not built or not UF.Enabled() then return end
     for _, f in pairs(frames) do if f:IsVisible() then updateSquare(f) end end
@@ -914,7 +934,7 @@ ns:On("PLAYER_REGEN_DISABLED", function() if built and UF.editing then UF.Apply(
 -------------------------------------------------------------------------------
 -- /flow frames and Flow Settings
 -------------------------------------------------------------------------------
-UF.HELP = "/flow frames config (samples and choices) | on | off | reset | menu | lock | unlock | show|hide <player|target|targettarget|focus|focustarget|pet|party|raid> | scale <0.5-2> | text <both|percent|current|none> | game hide|show. "
+UF.HELP = "/flow frames config (samples and choices) | on | off | reset | menu | lock | unlock | show|hide <player|target|targettarget|focus|focustarget|pet|party|partypet|raid|boss> | scale <0.5-2> | text <both|percent|current|none> | game hide|show. "
     .. "To move one: Flow Edit Mode, then drag its handle (mouse wheel: its size; right-click: its options)."
 ns.commands.frames = function(arg)
     arg = (arg or ""):lower()

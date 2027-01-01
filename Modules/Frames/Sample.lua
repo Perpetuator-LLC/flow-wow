@@ -30,6 +30,15 @@ SM.PEOPLE = {
     focus = { name = "Dark Caster", level = 41, hp = { 1500, 1920 }, mp = { 900, 1400 }, power = 0, reaction = 2 },
     focustarget = { name = "Its target", hp = { 980, 2010 }, mp = { 620, 1200 }, power = 0, reaction = 5, friend = true },
     pet = { name = "Your pet", level = 39, hp = { 890, 1420 }, mp = { 80, 100 }, power = 3, reaction = 5, friend = true },
+    partypet = {
+        { name = "Wolf", level = 40, hp = { 900, 1300 }, mp = { 80, 100 }, power = 2, reaction = 5, friend = true },
+        { name = "Imp", level = 41, hp = { 620, 620 }, mp = { 700, 900 }, power = 0, reaction = 5, friend = true },
+    },
+    boss = {
+        { name = "Boss", level = -1, class = "worldboss", mark = 8, hp = { 41200, 60000 }, mp = { 100, 100 }, power = 1, reaction = 2 },
+        { name = "Its guard", level = 42, class = "elite", hp = { 4100, 8200 }, mp = { 100, 100 }, power = 1, reaction = 2 },
+        { name = "Its healer", level = 42, class = "elite", hp = { 5200, 5200 }, mp = { 2100, 3000 }, power = 0, reaction = 2 },
+    },
     party = { GROUP[2], GROUP[1], GROUP[3], GROUP[4] },
     raid = GROUP,
 }
