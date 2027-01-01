@@ -14,6 +14,8 @@
 --   ns:Register("infoBarItem", "gold", {
 --       name = "Gold", short = nil, icon = "Interface\\Icons\\...", order = 10,
 --       side = "right" (optional: where it sits at first), class = "HUNTER" (optional),
+--       edge = 3 (optional: how strongly it's drawn to the bar's right end when it stands on the right: the clock 3, the zone 2),
+--       beside = "location" (optional: with no side chosen for it, it stands on that item's),
 --       alias = { "money" } (other words for it in /flow infobar),
 --       events = { "PLAYER_MONEY" }, timed = true (read again every second),
 --       ask = fn, askEvery = 15 (something to request now and then, while chosen),
@@ -23,7 +25,9 @@
 --       extra = function(v, ctx) return { "more tip lines" } end,
 --       aside = function(v, ctx) return "+2.4g" end,       -- a second value after it, smaller and muted (nil: none)
 --       tip = function(v, ctx) return { heading, lines... } end,   -- instead of title, detail and extra
---       hover = function(ctx) ... end })                  -- as its tip opens: put in ctx what only the tip needs
+--       hover = function(ctx) ... end,                    -- as its tip opens: put in ctx what only the tip needs
+--       click = function(button, part) ... end, clickTip = "Click: ..." (or a function giving it: what a click does just now),
+--       arm = function(button) ... end })                 -- the mouse came onto it: lay a secure button over it (the zone)
 -- An item that is several things side by side (your professions, InfoBarProfs.lua) has `parts` too:
 --       parts = function(v, ctx) return { { key = "Fishing", icon = path, text = "123", aside = "+8", label = "Fishing",
 --           dot = a colour of ns.theme (nil: none; a small dot on the corner of its icon) } } end
@@ -180,6 +184,7 @@ function IB.Side(id, sides)
     local s = type(sides) == "table" and sides[id]
     if s == "left" or s == "right" then return s end
     local def = item(id)
+    if def and def.beside then return IB.Side(def.beside, sides) end
     return def and def.side == "right" and "right" or "left"
 end
 
@@ -211,6 +216,25 @@ function IB.Detail(id, v, ctx)
 end
 
 IB.CLICK = "Click: this item's options"
+local function clickLine(def, v, c)
+    local s = def.clickTip
+    if type(s) == "function" then
+        local ok, own = pcall(s, v, c)
+        s = ok and own or nil
+    end
+    return type(s) == "string" and s or IB.CLICK
+end
+-- Pure: a tip's line without the words its title says already: "Gold: 21.8g" under "Gold" is "21.8g". Names: whatever
+-- the line may start with (nil ones are passed over). (26.53.208: "it says location and then location Arathi Highlands".)
+function IB.NotTwice(line, ...)
+    for i = 1, select("#", ...) do
+        local name = select(i, ...)
+        if type(name) == "string" and line:sub(1, #name + 2) == name .. ": " then
+            return (line:sub(#name + 3):gsub("^%l", string.upper))
+        end
+    end
+    return line
+end
 
 -- An item's whole tip: { title, lines... }, the click line last.
 function IB.ItemTip(id, v, ctx)
@@ -220,7 +244,7 @@ function IB.ItemTip(id, v, ctx)
     if type(def.tip) == "function" then
         local ok, own = pcall(def.tip, v, ctx)
         if ok and type(own) == "table" and #own > 0 then
-            own[#own + 1] = type(def.clickTip) == "string" and def.clickTip or IB.CLICK
+            own[#own + 1] = clickLine(def, v, ctx)
             return own
         end
     end
@@ -229,14 +253,14 @@ function IB.ItemTip(id, v, ctx)
         local ok, s = pcall(def.title, v, ctx)
         if ok and type(s) == "string" then head = s end
     end
-    local lines = { head, IB.Detail(id, v, ctx) }
+    local lines = { head, IB.NotTwice(IB.Detail(id, v, ctx), head, nameOf(id), def.short) }
     if type(def.extra) == "function" then
         local ok, more = pcall(def.extra, v, ctx)
         if ok and type(more) == "table" then
             for _, s in ipairs(more) do if type(s) == "string" then lines[#lines + 1] = s end end
         end
     end
-    lines[#lines + 1] = type(def.clickTip) == "string" and def.clickTip or IB.CLICK
+    lines[#lines + 1] = clickLine(def, v, ctx)
     return lines
 end
 
@@ -279,7 +303,7 @@ function IB.GameHasIcon(path)
 end
 function IB.IconOf(icon) return IB.PickIcon(icon, IB.GameHasIcon) end
 
--- One tile per chosen item, in order: { id, icon, label, text, available, side }.
+-- One tile per chosen item, in order: { id, icon, label, text, available, side, edge }.
 -- One that can't be read keeps its tile and says "n/a", so nothing goes missing silently;
 -- a word that is no item (one that failed to register) is left out.
 function IB.Tiles(ids, values, sides, ctx)
@@ -294,7 +318,7 @@ function IB.Tiles(ids, values, sides, ctx)
         end
         for _, p in ipairs(parts or NONE) do
             out[#out + 1] = { id = id, part = p.key, icon = IB.IconOf(p.icon), label = p.label or p.key, available = p.text ~= nil,
-                text = p.text or IB.NOT_AVAILABLE, aside = p.text and p.aside or nil, dot = p.dot, side = IB.Side(id, sides) }
+                text = p.text or IB.NOT_AVAILABLE, aside = p.text and p.aside or nil, dot = p.dot, side = IB.Side(id, sides), edge = def.edge }
         end
         if def and not parts then
             local s = IB.Text(id, values[id], ctx)
@@ -310,7 +334,7 @@ function IB.Tiles(ids, values, sides, ctx)
                 aside = okA and str(a) or nil
             end
             out[#out + 1] = { id = id, icon = icon, label = def.short or nameOf(id), available = s ~= nil,
-                text = s or IB.NOT_AVAILABLE, aside = aside, side = IB.Side(id, sides) }
+                text = s or IB.NOT_AVAILABLE, aside = aside, side = IB.Side(id, sides), edge = def.edge }
         end
     end
     return out
@@ -350,20 +374,28 @@ function IB.ItemWidth(textWidth, icon, asideWidth)
 end
 
 -- Pure: where each item goes in a bar `barW` wide.
---   items: { { w = width, side = "left"|"right" }, ... } in the chosen order.
+--   items: { { w = width, side = "left"|"right", edge = its pull to the right end (nil: none) }, ... } in the chosen order.
 --   -> spots (x of each item's left edge, or false when it doesn't fit), seps (x of each separator),
 --      used (the width the items take; a free bar is sized to it).
--- Left items run from the left edge, right items end at the right edge (in the
--- chosen order, so it reads left to right); a separator stands halfway in each
--- gap. A left item that would run into the right ones is dropped (false), never
--- drawn over them.
+-- Left items run from the left edge, right items end at the right edge; a separator
+-- stands halfway in each gap. Both in the chosen order, but on the right one with a pull
+-- stands nearer the end the stronger it is (26.53.208: "we're used to having the clock in
+-- that very top right corner", the zone just beside it). What there is no room for is
+-- dropped (false), never drawn over another: the left ones first, the last chosen first,
+-- one with a pull only after all the others, the strongest never.
 function IB.Layout(items, barW, pad)
-    pad = pad or IB.PAD
+    pad, items = pad or IB.PAD, items or NONE
     local spots, seps = {}, {}
-    local lefts, rights = {}, {}
-    for i, it in ipairs(items or {}) do
+    local lefts, rights, rank = {}, {}, {}
+    for i, it in ipairs(items) do
         if it.side == "right" then rights[#rights + 1] = i else lefts[#lefts + 1] = i end
+        rank[i] = i
     end
+    local function pull(i) return tonumber(items[i].edge) or 0 end
+    table.sort(rights, function(a, b)
+        if pull(a) ~= pull(b) then return pull(a) < pull(b) end
+        return a < b
+    end)
     local function sumW(list)
         local s = 0
         for k, i in ipairs(list) do s = s + items[i].w + (k > 1 and 2 * pad or 0) end
@@ -371,7 +403,25 @@ function IB.Layout(items, barW, pad)
     end
     local used = pad + sumW(lefts) + sumW(rights) + pad + ((#lefts > 0 and #rights > 0) and 2 * pad or 0)
     barW = finite(barW) and barW or used
-    -- Right side, from the right edge inward, kept in the chosen order.
+    if used > barW then
+        table.sort(rank, function(a, b)
+            if pull(a) ~= pull(b) then return pull(a) > pull(b) end
+            local ra, rb = items[a].side == "right", items[b].side == "right"
+            if ra ~= rb then return ra end
+            return a < b
+        end)
+        local w = 0   -- (each item with a gap after it, but for the last: the two ends)
+        for n, i in ipairs(rank) do
+            if n == 1 or w + items[i].w + 2 * pad <= barW then w = w + items[i].w + 2 * pad else spots[i] = false end
+        end
+        local function kept(list)
+            local out = {}
+            for _, i in ipairs(list) do if spots[i] == nil then out[#out + 1] = i end end
+            return out
+        end
+        lefts, rights = kept(lefts), kept(rights)
+    end
+    -- Right side, from the right edge inward.
     local x = barW - pad - sumW(rights)
     local rightStart = x
     for k, i in ipairs(rights) do
@@ -380,17 +430,12 @@ function IB.Layout(items, barW, pad)
         x = x + items[i].w + 2 * pad
     end
     x = pad
-    local stop = (#rights > 0) and (rightStart - 2 * pad) or (barW - pad)
     for k, i in ipairs(lefts) do
-        if x + items[i].w > stop then
-            spots[i] = false
-        else
-            if k > 1 then seps[#seps + 1] = x - pad end
-            spots[i] = x
-            x = x + items[i].w + 2 * pad
-        end
+        if k > 1 then seps[#seps + 1] = x - pad end
+        spots[i] = x
+        x = x + items[i].w + 2 * pad
     end
-    if #lefts > 0 and #rights > 0 and spots[lefts[1]] then seps[#seps + 1] = rightStart - pad end
+    if #lefts > 0 and #rights > 0 then seps[#seps + 1] = rightStart - pad end
     return spots, seps, used
 end
 
@@ -630,7 +675,7 @@ reg("rep", { name = "Reputation", icon = "Interface\\Icons\\INV_Banner_01", orde
     end,
     hover = function() end })   -- (written again when Ctrl changes)
 
-reg("location", { name = "Location", icon = "Interface\\Icons\\INV_Misc_Map_01", order = 60, alias = { "zone" },
+reg("location", { name = "Location", icon = "Interface\\Icons\\INV_Misc_Map_01", order = 60, side = "right", edge = 2, alias = { "zone" },
     events = { "ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "ZONE_CHANGED_NEW_AREA" }, timed = true,
     read = function()
         if not GetZoneText then return nil end
@@ -659,25 +704,46 @@ reg("location", { name = "Location", icon = "Interface\\Icons\\INV_Misc_Map_01",
         if not zone then return nil end
         return "Location: " .. zone .. ((sub and sub ~= zone) and (", " .. sub) or "")
     end,
-    extra = function(v)
-        if type(v) ~= "table" then return {} end
-        local c = IB.Coords(v.x, v.y)
-        return { c and ("Coordinates: " .. c) or "Coordinates: not available here" }
+    -- (26.53.208) Its tip: the zone in gold, the place in it, the coordinates.
+    tip = function(v)
+        local zone, sub = str(tbl(v).zone), str(tbl(v).sub)
+        if not zone then return nil end
+        local out = { zone }
+        if sub and sub ~= zone then out[2] = sub end
+        out[#out + 1] = "Coordinates: " .. (IB.Coords(v.x, v.y) or "not available here")
+        return out
     end,
     -- (0.35.1014) With the minimap in the bar: a magnifier before the zone, and a click pops the minimap out
-    -- under it (IB.ToggleMinimap). Otherwise a click is the item's options, as before.
+    -- under it (IB.ToggleMinimap). (26.53.208) "I figure if I click that, it would open the map": the click, or Ctrl + click
+    -- with the minimap in the bar, goes to the game's own zone button through the secure one IB.ArmZone lays over this.
+    -- Only what that one can't do comes here: a click in a fight, or in a game without that button.
     click = function()
-        if IB.MinimapMode() == "popup" then IB.ToggleMinimap() return end
-        return "menu"
+        if IB.MinimapMode() == "popup" and not ns.hands.Ctrl() then IB.ToggleMinimap() return end
+        IB.SayMapKey()
     end,
-    clickTip = "Click: the minimap (with Minimap: in the bar); right-click: this item's options" })
+    arm = function(btn) return IB.ArmZone(btn) end,
+    clickTip = function() return IB.ZoneTip(IB.MinimapMode() == "popup", InCombatLockdown(), ns.mapOpen.MapKey()) end,
+    lines = function() return { ns.mapOpen.ToggleLine() } end })
 IB.GLASS = "|TInterface\\Common\\UI-Searchbox-Icon:0|t "
+-- Pure: what a click on the zone does, for its tip. popup: the minimap is in the bar; key: your key for the map (nil: none).
+function IB.ZoneTip(popup, fight, key)
+    local map = (popup and "Ctrl + click" or "Click") .. ": the world map, again to close it"
+    if fight then map = key and ("World map in a fight: press " .. key) or "World map: not from here in a fight" end
+    return (popup and "Click: the minimap. " or "") .. map .. ". Right-click: this item's options"
+end
+-- Pure: said when a click on the zone couldn't open or close the map.
+function IB.MapWords(fight, key)
+    if key then return "press " .. key .. " for the world map (" .. (fight and "a click here can't open it in a fight)." or "the click here didn't reach it).") end
+    return (fight and "in a fight a click here can't open the world map" or "the click here didn't reach the world map")
+        .. ", and it has no key: set one in the game's Key Bindings."
+end
+function IB.SayMapKey() ns:Print(IB.NAME .. ": " .. IB.MapWords(InCombatLockdown(), ns.mapOpen.MapKey())) end
 
 -- Coordinates (0.35.1017), an item of their own (the location item then shows just the zone). A click puts
 -- "Zone (45.2, 63.1)" in the chat box to send; Shift-click shows it in Flow Copy to copy (Titan Panel's and
 -- ElvUI's coordinates do the same). The first time it goes on the bar, Flow says which of your add-ons also
 -- shows coordinates on the map, so you can turn those off there.
-reg("coords", { name = "Coordinates", short = "Coords", icon = "Interface\\Icons\\INV_Misc_Spyglass_03", order = 61,
+reg("coords", { name = "Coordinates", short = "Coords", icon = "Interface\\Icons\\INV_Misc_Spyglass_03", order = 61, edge = 1, beside = "location",
     alias = { "coordinates", "xy" }, timed = true,
     read = function()
         local def = item("location")
@@ -1091,7 +1157,7 @@ function IB.ClockText(v, quiet)
     end
     return s and tag(s, "S")
 end
-reg("clock", { name = "Clock", icon = "Interface\\Icons\\INV_Misc_PocketWatch_01", order = 140, side = "right", alias = { "time" },
+reg("clock", { name = "Clock", icon = "Interface\\Icons\\INV_Misc_PocketWatch_01", order = 140, side = "right", edge = 3, alias = { "time" },
     timed = true,
     read = function()
         local t = date("*t")
@@ -1182,6 +1248,9 @@ ns:On("MODIFIER_STATE_CHANGED", function(key)
     end
 end)
 
+-- The free bar dragged by one of its items: the same as by the bar itself (a docked or locked one stays).
+function IB.DragBar(on) bar:GetScript(on and "OnDragStart" or "OnDragStop")(bar) end
+
 local function itemAt(i)
     local it = items[i]
     if it then return it end
@@ -1206,8 +1275,13 @@ local function itemAt(i)
     it.aside = it:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     it.aside:SetPoint("LEFT", it.text, "RIGHT", IB.GAP, 0)
     it.aside:SetJustifyH("LEFT")
-    it:SetScript("OnEnter", function(self) pcall(showTip, self) end)
-    it:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    it:SetScript("OnEnter", function(self)
+        self.over = true
+        pcall(showTip, self)
+        local def = item(self.id)
+        if def and def.arm then pcall(def.arm, self) end
+    end)
+    it:SetScript("OnLeave", function(self) self.over = nil; GameTooltip:Hide() end)
     -- Either button: this item's options. (No click opens one of the game's UI panels: an add-on
     -- that shows one taints it.) An item with its own `click` (the bags: bag windows aren't UI
     -- panels) takes the left button for that; the right one still gives its options.
@@ -1217,8 +1291,8 @@ local function itemAt(i)
     end)
     -- Drag the free bar by its items too.
     it:RegisterForDrag("LeftButton")
-    it:SetScript("OnDragStart", function() bar:GetScript("OnDragStart")(bar) end)
-    it:SetScript("OnDragStop", function() bar:GetScript("OnDragStop")(bar) end)
+    it:SetScript("OnDragStart", function() IB.DragBar(true) end)
+    it:SetScript("OnDragStop", function() IB.DragBar(false) end)
     items[i] = it
     return it
 end
@@ -1257,7 +1331,7 @@ render = function()
         it.aside:SetText(tile.aside or "")
         it.aside:SetTextColor(muted[1], muted[2], muted[3], 1)
         it.aside:SetShown(tile.aside ~= nil)
-        specs[i] = { w = IB.ItemWidth(it.text:GetStringWidth(), nil, tile.aside and it.aside:GetStringWidth()), side = tile.side }
+        specs[i] = { w = IB.ItemWidth(it.text:GetStringWidth(), nil, tile.aside and it.aside:GetStringWidth()), side = tile.side, edge = tile.edge }
     end
     local h = barHeight()
     local _, _, used = IB.Layout(specs, nil)
@@ -1922,6 +1996,7 @@ function IB.PutAway()
         bar:UnregisterAllEvents()
         bar:Hide()
         if bar.prog then bar.prog:UnregisterAllEvents() end
+        pcall(IB.FollowArmed)
     end
 end
 -- Everything follows the saved choices: shown or not, which items, the look.
@@ -2821,10 +2896,33 @@ local hearthWait = CreateFrame("Frame")
 hearthWait:RegisterEvent("PLAYER_REGEN_ENABLED")
 hearthWait:SetScript("OnEvent", function() hearthAt = nil; pcall(IB.PlaceHearth) end)
 
--- Everything that follows the items' places: the bag strip, the hearth button.
+-- (26.53.208) The zone and the world map. Flow never opens the map itself (it would block the map's buttons in a later fight):
+-- while the mouse is on the item, a secure button lies over it and passes the click to the game's own zone button
+-- (Nav/MapOpen.lua). Every other click, the tip and dragging a free bar stay the item's. -> armed?
+function IB.ArmZone(btn)
+    local free = dock() == "free" and not saved().infoBarLocked
+    return ns.mapOpen.Arm(btn, "map", nil, nil, nil, nil, nil, {
+        closes = true, ctrl = IB.MinimapMode() == "popup", failed = IB.SayMapKey,
+        click = function(button) GameTooltip:Hide(); IB.ClickItem(btn.id, button, btn.part) end,
+        enter = function() showTip(btn) end, leave = function() GameTooltip:Hide() end,
+        drag = free and { start = function() IB.DragBar(true) end, stop = function() IB.DragBar(false) end } or nil })
+end
+-- The secure button follows its item: placed again where the item is now (its words grew, a fight ended with the mouse on it),
+-- gone with it.
+function IB.FollowArmed()
+    local O = ns.mapOpen
+    for _, b in ipairs(items) do
+        local def, armed = item(b.id), O.ArmedOn(b)
+        local can = def and def.arm and bar:IsShown() and b:IsShown()
+        if armed and not can then O.Disarm() elseif can and (armed or b.over) then def.arm(b) end
+    end
+end
+
+-- Everything that follows the items' places: the bag strip, the hearth button, the zone's.
 function IB.AfterLayout()
     pcall(IB.DrawBagSlots)
     pcall(IB.PlaceHearth)
+    pcall(IB.FollowArmed)
 end
 
 -- Friends online: who, for the tooltip. -> { "Name (35 Druid), Ashenvale", ... }

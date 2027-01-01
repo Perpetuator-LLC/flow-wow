@@ -24,6 +24,14 @@
 --
 --   ns.mapOpen.Arm(link, "map" | "log", before, after, questID, stepMap) -> armed?
 --   ns.mapOpen.Disarm()
+--
+-- (26.53.208) Something with clicks, a tooltip and a drag of its own (Flow Top Bar's zone) hands in opts, the eighth argument:
+--   closes = true        armed with the map open too: there the same click closes it
+--   ctrl = true          the map is Ctrl + the left button (else the left button)
+--   click(button)        every other click
+--   failed()             the click went to the game's button and the map stayed as it was
+--   enter(), leave()     the mouse on the secure button, and off it
+--   drag = { start, stop }   dragging it (nil: it can't be)
 
 local _, ns = ...
 local O = {}
@@ -47,6 +55,22 @@ end
 -- close it), and only with a button of the game's to pass the click to.
 function O.CanArm(inCombat, windowOpen, target)
     return (not inCombat and not windowOpen and target ~= nil) and true or false
+end
+
+-- Is the world map up? Only reads (and the tests stand in for it, never for the map).
+function O.MapShown() return WorldMapFrame and WorldMapFrame:IsShown() and true or false end
+-- Your key for the world map, as the game writes it, or nil.
+function O.MapKey()
+    local key = GetBindingKey and GetBindingKey("TOGGLEWORLDMAP")
+    return key and ((GetBindingText and GetBindingText(key, "KEY_", true)) or key) or nil
+end
+-- Pure: is this click on a link with opts the map's?
+function O.IsMapClick(button, ctrl, opts) return button == "LeftButton" and (ctrl or not opts.ctrl) and true or false end
+-- The diagnostics' line for those links.
+function O.ToggleLine()
+    local t = O.toggled
+    if not t then return "zone: no click passed to the game's zone button this session" end
+    return string.format("zone: %d click(s) passed to %s, the map stayed as it was %d time(s)", t.passed, tostring(t.path), t.failed)
 end
 
 -- Pure: where the button goes, in the screen's own units: the link's place
@@ -285,6 +309,7 @@ function O.Disarm(keepPress)
         overlay.pressed, overlay.wasShown = nil, nil
         overlay.link, overlay.before, overlay.after = nil, nil, nil
         overlay.kind, overlay.questArg, overlay.stepMap, overlay.navName, overlay.follow = nil, nil, nil, nil, nil
+        overlay.opts = nil
     end
 end
 
@@ -385,12 +410,35 @@ local function ctrlHeld() return ns.nav and ns.nav.CtrlHeld and ns.nav.CtrlHeld(
 
 -- What the secure button answers to. "map": any click, on the game's own choice of press or release.
 -- "log": Ctrl + left only, each half pointed as it comes.
-local function answerTo(b, kind)
+-- opts: the left button, with Ctrl or whatever is held, always on the release (a press may be the start of a drag).
+local function answerTo(b, kind, opts)
     local log = kind == "log"
-    b:SetAttribute("type", not log and "click" or nil)
-    b:SetAttribute("ctrl-type1", log and "click" or nil)
+    b:SetAttribute("type", not log and not opts and "click" or nil)
+    b:SetAttribute("ctrl-type1", (log or opts and opts.ctrl) and "click" or nil)
+    b:SetAttribute("*type1", opts and not opts.ctrl and "click" or nil)
     b:SetAttribute("type1", nil)
-    b:SetAttribute("useOnKeyDown", nil)
+    local onPress
+    if opts then onPress = false end
+    b:SetAttribute("useOnKeyDown", onPress)
+end
+-- After a click on a link with opts. It stays armed: the next one closes the map again.
+local function optsPost(self, button, down)
+    local o = self.opts
+    if down or self.dragged or not (button == "LeftButton" or button == "RightButton") then return end
+    if not O.IsMapClick(button, ns.hands.Ctrl(), o) then
+        O.Disarm()   -- (first: what its own click opens may lie under it)
+        if o.click then pcall(o.click, button) end
+        return
+    end
+    if o.leave then pcall(o.leave) end
+    local t = O.toggled or { passed = 0, failed = 0 }
+    O.toggled = t
+    t.passed, t.path = t.passed + 1, self.path
+    if O.MapShown() == self.wasOpen then
+        t.failed = t.failed + 1
+        ns:Log("buttons", "a click on the zone passed to " .. tostring(self.path) .. ": the map stayed " .. (self.wasOpen and "open" or "closed"))
+        if o.failed then pcall(o.failed) end
+    end
 end
 -- Points one half of a Ctrl+click at the game's button for it. (Out of a fight only.)
 local function pointHalf(self, half)
@@ -471,23 +519,49 @@ local function build()
     b:RegisterForClicks("AnyDown", "AnyUp")
     b:Hide()
     b:SetScript("OnEnter", function(self)
+        if self.opts then
+            if self.opts.enter and not self.dragging then pcall(self.opts.enter) end
+            return
+        end
         look(self.link, true)
         if self.kind == "log" and self.link and self.link.Tip then pcall(self.link.Tip, self) end
     end)
     b:SetScript("OnLeave", function(self)
+        if self.opts then
+            if self.opts.leave then pcall(self.opts.leave) end
+            if not self.dragging then O.Disarm() end   -- (what's dragged moves from under it; it has to hear the end of the drag)
+            return
+        end
         look(self.link, false)
         if GameTooltip:IsOwned(self) then GameTooltip:Hide() end
         O.Disarm()
+    end)
+    b:SetScript("OnDragStart", function(self)
+        local d = self.opts and self.opts.drag
+        if not d or InCombatLockdown() then return end
+        self.dragging, self.dragged = d, true
+        self:SetAttribute("*type1", nil); self:SetAttribute("ctrl-type1", nil)   -- (letting go is no click)
+        if self.opts.leave then pcall(self.opts.leave) end
+        pcall(d.start)
+    end)
+    b:SetScript("OnDragStop", function(self) if self.dragging then O.Disarm() end end)
+    -- (However the drag ends, a fight starting too: what's dragged is let go.)
+    b:SetScript("OnHide", function(self)
+        local d = self.dragging
+        self.dragging = nil
+        if d then pcall(d.stop) end
     end)
     -- Flow's part: before the game opens its window (each click event), and
     -- once after (on the release, when the window has opened either way).
     b:SetScript("PreClick", function(self, button, down)
         if InCombatLockdown() then return end
+        if self.opts then self.wasOpen = O.MapShown() return end
         if self.kind == "log" then return logPre(self, button, down) end
         if down and self.navName then self.zoneBefore = mapZone() end
         if down and self.before then pcall(self.before) end
     end)
     b:SetScript("PostClick", function(self, button, down)
+        if self.opts then return optsPost(self, button, down) end
         if self.kind == "log" then return logPost(self, button, down) end
         if down then return end
         local after, link = self.after, self.link
@@ -536,10 +610,12 @@ end
 -- stepMap (the "map" link): with the map already open on a zone the step
 -- isn't in, the click goes to the map's own bar (O.NavTarget).
 -- follow: this is the second click made ready after the first.
-function O.Arm(link, kind, before, after, questID, stepMap, follow)
+-- opts: a link with clicks of its own (at the top of this file).
+function O.Arm(link, kind, before, after, questID, stepMap, follow, opts)
+    if overlay and overlay.dragging then return false end
     local fight = InCombatLockdown() and true or false
     local target, path = O.Target(kind)
-    local open = WorldMapFrame and WorldMapFrame:IsShown() and true or false
+    local open = O.MapShown()
     local navName
     if kind == "log" then
         O.whyNot = nil
@@ -554,7 +630,7 @@ function O.Arm(link, kind, before, after, questID, stepMap, follow)
             if not (okN and b) then return false end   -- (the map shows the step already, or has no such bar)
             target, path, open, navName = b, "the map's own bar: " .. tostring(name), false, name
         end
-        if not O.CanArm(fight, open, target) then return false end
+        if not O.CanArm(fight, open and not (opts and opts.closes), target) then return false end
     end
     local s = link:GetEffectiveScale() / UIParent:GetEffectiveScale()
     local x, y, w, h = O.Rect(link:GetLeft(), link:GetBottom(), link:GetWidth(), link:GetHeight(), s)
@@ -563,7 +639,9 @@ function O.Arm(link, kind, before, after, questID, stepMap, follow)
     overlay:ClearAllPoints()
     overlay:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", x, y)
     overlay:SetSize(w, h)
-    answerTo(overlay, kind)
+    answerTo(overlay, kind, opts)
+    if opts and opts.drag then overlay:RegisterForDrag("LeftButton") else overlay:RegisterForDrag() end
+    overlay.opts, overlay.path, overlay.dragged = opts, path, nil
     overlay:SetAttribute("clickbutton", kind ~= "log" and target or nil)
     overlay.pressed, overlay.wasShown, overlay.zoneBefore = nil, nil, nil
     overlay.link, overlay.before, overlay.after = link, before, after

@@ -24,6 +24,7 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **The clock in the corner, the zone beside it** (26.53.208, not checked in game yet): on Flow Top Bar, whatever order you ticked its items in. Click the zone for the world map, again to close it.
 - **Hide the game's own, each by its own tick** (26.53.207, not checked in game yet): its unit frames, its party and raid frames, its buffs and its debuffs, each only while Flow shows the same. Debuffs you get in a fight now show in Flow Buffs at once. And "Edit Flow's frames" is in the menu of a right-click on anybody's frame.
 - **See your unit frames while you place them** (26.53.205, not checked in game yet): in Flow Edit Mode each is drawn as it will look, with its name on it, full of buffs or casting if you tick it. Click one for its choices, on the same page `/flow frames` has.
 - **Professions mode says it's on where you look** (26.53.204, not checked in game yet): the Flow Tracker's title bar names it and what it raises, also while it's folded, and choosing it again says it's on already.
@@ -1795,6 +1796,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   Right-click any item for its own options: the bags' slots strip (drag bags on and off) and "Hide the game's bag bar", which hearth to use, when durability warns; click the hearthstone's icon to use it, Friends online for the friends list; durability's tooltip lists each item and a repair estimate (26.51.5).
   Click the calendar for the game's calendar, Guild online for the guild window; "Other add-ons' minimap buttons" gathers only real ones, by name and icon (26.51.3).
   Beside your gold stands about what the things Flow would sell now bring; hold Ctrl over it for the dearest and the prices' age, click it for Flow Auctions, right-click it to turn that off (26.53.60, not checked in game yet).
+  On the right the clock stands outermost, then the zone, then the coordinates; click the zone for the world map, again to close it (Ctrl + click with the minimap in the bar; 26.53.208, not checked in game yet).
   Its clock shows server time, local time or both, marked S or L; click it for the next (0.35.1052). Click its free-slots item to open every bag (Shift: the keyring); "Fold the game's bag buttons into one" folds the
   game's bag and keyring buttons into it (0.35.1003).
 - **Flow Buffs** (0.35.974; off until you tick "List my buffs and their time left" or type `/flow buffs on`; not

@@ -1,5 +1,14 @@
 # Changelog
 
+## 26.53.208
+
+Not checked in game yet:
+
+- **On Flow Top Bar the clock stands in the right corner, and the zone right beside it.** Then the coordinates, if you have them on, then the rest in the order you ticked them. It's the same at the bottom of the screen and on a bar you placed yourself. What you put on the left stays there. If you never chose a side for the zone, it's now on the right, and the coordinates go where the zone is.
+- **Too little room? The clock is the last thing to go.** The items on the left make way first, as before, and now the ones on the right do too, where they ran off the other end.
+- **Click the zone for the world map, click again to close it.** With the minimap in the bar a click still pops the minimap out, and Ctrl + click is the map. In a fight the game doesn't allow it, so Flow names your key for the map. Right-click has the item's options, as before.
+- **Tooltips on the bar don't say their title twice.** The zone's has the zone as its title, the place in it under that, then the coordinates, where it said "Location" and then "Location: Arathi Highlands, Hammerfall". "Gold: 21g 80s" under "Gold" is now just the amount, and so on for the others.
+
 ## 26.53.207
 
 Not checked in game yet:

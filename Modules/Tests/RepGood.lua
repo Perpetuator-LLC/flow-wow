@@ -299,7 +299,7 @@ ns:Register("test", "click: the strip's tooltip and the Reputation item's say th
         both("in short", "nothing held")
         with(ns.hands, "stand", { ctrl = true }, function() both("all of it", "Ctrl") end)
     end)
-    t:ok(table.concat(IB.ItemTip("rep", false, {}), "|"):find("no faction watched", 1, true), "none watched: said as before")
+    t:ok(table.concat(IB.ItemTip("rep", false, {}), "|"):find("No faction watched", 1, true), "none watched: said")
     t:eq(IB.RepFromData({ name = "Gelkis Clan Centaur", factionID = GELKIS, reaction = 5 }, labelOf).id, GELKIS, "the faction's number is read")
     if InCombatLockdown() then return end
     local row
