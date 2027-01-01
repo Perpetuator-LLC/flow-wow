@@ -1,5 +1,14 @@
 # Changelog
 
+## 26.53.196
+
+Not checked in game yet:
+
+- **A profession at its cap says how to go on, and takes you there.** Flow's box on its window says what to train, who teaches it and where: "Next: Artisan First Aid, a quest from ... in ...". The button **Take me there** puts that step at the top of your route, and everything else stays after it. This works for gathering professions too, which had no such box.
+- **If it can't be learned yet, the box says what it waits for**: "Artisan Cooking, at level 35".
+- **"On your way" in the Flow Router has First Aid, Cooking and the crafts too** while they're at their cap and the next rank can be learned now: a tab with the same line and the same click. Until now that row only had professions that gather. One you set to "Not now" gets no tab.
+- It only goes to the top of your route when you click.
+
 ## 26.53.195
 
 Not checked in game yet:

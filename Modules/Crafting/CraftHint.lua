@@ -389,6 +389,14 @@ local function build()
             ns:Print("Couldn't find " .. g.recipe .. " in this profession window.")
         end
     end)
+    -- (26.53.196) At the training cap: the way to the next rank (CraftCap.lua CC.Way). With nothing to make it stands where Make does.
+    panel.goBtn = ns.theme.PanelButton(goal, ns.craftCap.GO, 88, 24)
+    panel.goBtn:SetScript("OnClick", function()
+        if panel.way then ns.craftCap.Take(panel.way.prof); H:Refresh() end
+    end)
+    ns.TipOnHover(panel.goBtn, function() return panel.way and ns.craftCap.WayTip(panel.way) or {} end)
+    if panel.goBtn.SetMotionScriptsWhileDisabled then panel.goBtn:SetMotionScriptsWhileDisabled(true) end
+    panel.goBtn:Hide()
     -- (0.35.720) What you aim for: keep pace, use what you carry, push to the cap (CraftAim.lua).
     panel.aimBtn = CreateFrame("Button", nil, goal)
     panel.aimBtn:SetSize(GOAL_WIDTH - 16, 14)
@@ -501,6 +509,16 @@ local function layoutGoal(matLines)
     panel.mats:SetText(table.concat(matLines, "\n"))
     local h = 7 + panel.text:GetStringHeight() + 3 + panel.sub:GetStringHeight() + 4
     if #matLines > 0 then h = h + panel.mats:GetStringHeight() + 4 end
+    if panel.goBtn:IsShown() then
+        panel.goBtn:ClearAllPoints()
+        if panel.btn:IsShown() then
+            panel.goBtn:SetPoint("TOPLEFT", goal, "TOPLEFT", 8, -h)
+            h = h + 28
+        else
+            panel.goBtn:SetPoint("TOPRIGHT", -6, -6)
+            h = math.max(h, 36)
+        end
+    end
     if panel.aimBtn and panel.aimBtn:IsShown() then
         panel.aimBtn:ClearAllPoints()
         panel.aimBtn:SetPoint("TOPLEFT", goal, "TOPLEFT", 8, -(h + 2))
@@ -580,7 +598,7 @@ end
 
 function H:Refresh()
     onPlan()
-    local prof, frame = openProfession()
+    local prof, frame = H.OpenProfession()
     local stops = prof and H.CraftStops(prof) or {}
     local N = ns.nav or {}
     local g = H.Pick(stops, N.profChoice, N.profPlan, N.plan)
@@ -604,6 +622,9 @@ function H:Refresh()
     local past = (prof and not waiting and (not g or reachedStep) and ns.craftAim)
         and select(2, pcall(ns.craftAim.View, prof, known, itemName)) or nil
     if type(past) ~= "table" then past = nil end
+    -- (26.53.196) At the cap, whichever profession it is: one that gathers has nothing else in this box.
+    local way = frame and prof and ns.craftCap.Way(prof) or nil
+    if way and not (g or waiting or past) then past = ns.craftCap.Box(way, rankNow, capNow) end
     if not (frame and (g or waiting or past or #upLines > 0 or #cheap > 0 or #nowRows > 0)) then
         hideAll()
         return
@@ -611,6 +632,7 @@ function H:Refresh()
     if not panel then build() end
     panel.goal = g
     panel.prof = prof
+    panel.way = way
     panel.makeNow, panel.off = 0, nil
     panel:ClearAllPoints()
     panel:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 0, -2)
@@ -674,6 +696,14 @@ function H:Refresh()
         panel.btn:SetEnabled(now > 0)
     end
     -- (26.53.185) The next tier can be learned already: said before the materials go into points that stop at the cap.
+    if way and not (past and not past.recipe) then table.insert(matLines, 1, GOLD .. "Next: " .. way.words .. ".|r") end
+    panel.btn:SetShown(not (way and past and not past.recipe))
+    panel.goBtn:SetShown(way ~= nil and way.ready)
+    if way then
+        local leads = ns.craftCap.Leads(way)
+        panel.goBtn:SetText(leads and ns.craftCap.ON or ns.craftCap.GO)
+        panel.goBtn:SetEnabled(not (leads or way.no))
+    end
     local doing = waiting or past and past.recipe and { past = true } or not past and g or nil
     if doing and (doing == waiting or ns.craftCap.Purpose({ goal = doing })) then
         local soon = ns.craftCap.SoonWords(prof, doing.target)

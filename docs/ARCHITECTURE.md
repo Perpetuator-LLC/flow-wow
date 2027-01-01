@@ -2837,6 +2837,10 @@ can't be opened by an add-on then (`Settings.OpenToCategory` runs the protected 
 - **What the key asks of your bags all the time is kept until they move** (26.53.89): `CR.ForKey()` (`Crates.lua`; worked out over frames, never in a fight or a dungeon, the last list standing meanwhile) and `BR.OpensNow()` (`BagRoom.lua`).
 - **What a recipe is short of** is `SP.Stock` (bags, bank, bars from ore), also for Flow Batch's "Almost"
   (`Modules/Crafting/Shortfall.lua`, `S.Short`) and the "Used in" tooltip lines (`S.TipLines`, off).
+- **At the cap, how to go on** (26.53.196, the same file): `CC.Way(prof)` is the one answer (words, the step, its place, why a click can't go there; nil below the cap
+  and after the last rank), used by the box on the profession's window (`CraftHint.lua`, `panel.goBtn`; `CC.Box` for one that gathers) and by "On your way" (`ProfDrawer.lua`: `CC.Ready` adds
+  a tab for a capped profession with no `zoneGather`, `PD.Train` the line in any capped one's drawer). `CC.Take` puts the step first through `N.CustomAdd`; `CC.Asked` makes the errands
+  offer `train:<prof>` for it whatever the plan, the ticks or professions mode say. Nothing but that click adds it. While self-tests run `CC.Ready` and `PD.Train` are empty unless `CC.testing`.
 - **Crafting stops at the training cap** (26.53.185) is `Modules/Crafting/CraftCap.lua` (`ns.craftCap`). `H.Craft(recipe, n, info)` with what the run is for (`{ by, prof, goal, asked }`) starts one (`CC.Begin`);
   `CC.Purpose` says whether it's for skill, `CC.Wanted` how many a quest or another step wants of it, `CC.Act` what happens at the limit (`CC.Limit`: the cap, or the plan's target): stop, ask, go on, only say. The stop is
   `C_TradeSkillUI.StopRecipeRepeat` (in the client, not in Blizzard's documentation), asked once and judged by what follows: `crafting.stop` keeps "works", "no", "blocked" or "error" for this build of the game, and while it can't be counted on

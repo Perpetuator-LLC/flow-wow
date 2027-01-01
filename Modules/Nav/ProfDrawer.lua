@@ -55,7 +55,25 @@ end
 function PD.Forget() st.open, st.over, st.last, st.warm, st.gen = nil, nil, nil, nil, st.gen + 1 end
 local function pinned() return ns.db.nav.profPinned or nil end
 -- The professions with a tab now ({} when they're off).
-function PD.Mine() return PD.On() and ns.zoneGather.Now() or {} end
+-- (26.53.196) After those that gather: one at its training cap whose next rank can be learned now (CraftCap.lua CC.Ready).
+function PD.Mine()
+    if not PD.On() then return {} end
+    local here, more = ns.zoneGather.Now(), ns.craftCap.Ready()
+    if #more == 0 then return here end
+    local out = {}
+    for _, m in ipairs(here) do out[#out + 1] = m end
+    for _, m in ipairs(more) do out[#out + 1] = m end
+    return out
+end
+-- How a profession at its cap goes on, or nil (CC.Way).
+function PD.Train(m)
+    if not PD.Capped(m) or ns.tests and ns.tests.running and not ns.craftCap.testing then return nil end
+    return ns.craftCap.Way(m.prof)
+end
+-- Its place, as a plan entry; nil: none known, or it's done where you stand (a book in your bags).
+function PD.TrainStop(w)
+    return w and w.goal and w.spot and { goal = w.goal, point = w.spot } or nil
+end
 local function mineOf(prof)
     for _, m in ipairs(PD.Mine()) do if m.prof == prof then return m end end
     return nil
@@ -111,6 +129,7 @@ end
 -- The drawer's first line: "Herbalism 207/225: Liferoot, Goldthorn, Fadeleaf", nearest first; and the yards to the
 -- nearest (nil: none).
 function PD.RowWords(m)
+    if m.train then return rankText(m), nil end   -- (what to train stands under it)
     if m.note then return rankText(m) .. ": " .. (m.about and m.about.brief or m.note), nil end
     local up, rest = own(m)
     local list = #up > 0 and up or rest
@@ -161,7 +180,7 @@ function PD.Tabs()
     end
     for _, m in ipairs(PD.Mine()) do
         out[#out + 1] = { key = m.prof, icon = ns.disposition.PROF_ICON[m.prof], name = m.prof, number = not m.unsure and m.rank or nil,
-                          dim = #m.kinds == 0 and not m.more }
+                          dim = #m.kinds == 0 and not m.more and not m.train }
     end
     return out
 end
@@ -261,10 +280,18 @@ local function light(key)
     row.about = key
     if row:Target() then M.HoverProf(row) return end
     local m = mineOf(key)
-    M.HoverStop(m and PD.ProfStop(m) or nil, m and m.prof, m and PD.Nowhere(m))
+    M.HoverStop(m and (m.train and PD.TrainStop(PD.Train(m)) or PD.ProfStop(m)) or nil, m and m.prof, m and PD.Nowhere(m))
 end
 local function lightKind(line)
     local k = line.kind
+    if line.train then
+        local stop = PD.TrainStop(line.train)
+        if stop then ns.mapOverlay.HoverStop(stop, line.train.prof) end
+        ns.Tip(line, "ANCHOR_RIGHT")
+        for i, l in ipairs(ns.craftCap.WayTip(line.train)) do GameTooltip:AddLine(l, 1, 1, i == 1 and 1 or 0.8, true) end
+        GameTooltip:Show()
+        return
+    end
     if line.step or line.rest then
         if line.step then light(PD.STEP); PD.TipOfCustom(line) return end
         ns.Tip(line, "ANCHOR_RIGHT")
@@ -396,10 +423,14 @@ function PD.Collapse()
     PD.Again()
 end
 function PD.ClickKind(line, button)
+    if line.train and button ~= "RightButton" then
+        if not line.train.no and not ns.craftCap.Leads(line.train) then GameTooltip:Hide(); ns.craftCap.Take(line.train.prof); PD.Again() end
+        return
+    end
     if button == "RightButton" then
         local at = line.step or line.kind and PD.KindStop(line.kind)
         ns.nav.OpenProfMenu(at and { goal = at.goal, point = at.point, prof = line.kind and line.kind.prof, owner = line }
-            or line.kind and { prof = line.kind.prof } or nil)
+            or line.kind and { prof = line.kind.prof } or line.train and ns.stepMenu.Tab(line.train.prof, line) or nil)
         return
     end
     if line.step then
@@ -570,27 +601,41 @@ end
 local function lineAt(d, i, top, text, right)
     local w = d.lines[i] or makeKind(d)
     d.lines[i] = w
-    w.kind, w.rest, w.step = nil, nil, nil
+    w.kind, w.rest, w.step, w.train = nil, nil, nil, nil
     ns.ui.Across(w, -top, 0)
     ns.ui.Say(w.text, text); ns.ui.Say(w.leg, right or "")
     w:Show()
     return w
 end
 -- A profession's contents, a step's. -> how many lines, how tall
-local function fillKinds(d, m, room, keep)
+local function fillKinds(d, m, list, room, keep)
     local head, far = PD.RowWords(m)
     ns.ui.Say(d.head, head)
     ns.ui.Say(d.leg, far and string.format("%d yd", math.floor(far + 0.5)) or "")
-    d.body:Hide()
-    local n, more = PD.Fit(#m.kinds, room, keep)
-    for i = 1, n do lineAt(d, i, i * H, PD.KindWords(m.kinds[i], PD.Capped(m))).kind = m.kinds[i] end
+    -- (26.53.196) At its cap: what to train, who from and where, and the line that takes you there; then what's here.
+    local way, used, down = PD.Train(m), 0, 0
+    if way then
+        d.body:SetWidth(list:GetWidth() - 16 - 20)
+        d.body:SetHeight(0)
+        d.body:SetText("Next: " .. way.words .. ".")
+        down = (d.body:GetStringHeight() or 0) + 4
+        d.body:Show()
+        if way.ready then
+            used = 1
+            local leads = ns.craftCap.Leads(way)
+            lineAt(d, 1, H + down, string.format("|cff%s%s|r", (leads or way.no) and ns.theme.muted.hex or "ffd200", leads and ns.craftCap.ON or ns.craftCap.GO)).train = way
+        end
+    else d.body:Hide() end
+    local n, more = PD.Fit(#m.kinds, room - used - math.ceil(down / H), keep)
+    for i = 1, n do lineAt(d, used + i, down + (used + i) * H, PD.KindWords(m.kinds[i], PD.Capped(m))).kind = m.kinds[i] end
+    n = n + used
     if more > 0 then
-        local w = lineAt(d, n + 1, (n + 1) * H, string.format("|cff%sand %d more|r", ns.theme.muted.hex, more))
+        local w = lineAt(d, n + 1, down + (n + 1) * H, string.format("|cff%sand %d more|r", ns.theme.muted.hex, more))
         w.rest = {}
-        for i = n + 1, #m.kinds do w.rest[#w.rest + 1] = m.kinds[i] end
+        for i = n - used + 1, #m.kinds do w.rest[#w.rest + 1] = m.kinds[i] end
         n = n + 1
     end
-    return n, (n + 1) * H + 4
+    return n, down + (n + 1) * H + 4
 end
 local function fillStep(d, T, list, room, keep)
     local head, body = PD.StepWords(T)
@@ -625,8 +670,8 @@ function PD.FillDrawer(list, room)
     d.foot:SetColorTexture(c[1], c[2], c[3], 0.8)
     local keep = key == pinned()
     local n, tall
-    if T then n, tall = fillStep(d, T, list, room, keep) else n, tall = fillKinds(d, m, room, keep) end
-    for i = n + 1, #d.lines do local w = d.lines[i]; w.kind, w.rest, w.step = nil, nil, nil; w:Hide() end
+    if T then n, tall = fillStep(d, T, list, room, keep) else n, tall = fillKinds(d, m, list, room, keep) end
+    for i = n + 1, #d.lines do local w = d.lines[i]; w.kind, w.rest, w.step, w.train = nil, nil, nil, nil; w:Hide() end
     if keep then st.tall = tall
     elseif not PD.Has(pinned()) then st.tall = nil end
     d:SetHeight(math.max(tall, st.tall or 0))

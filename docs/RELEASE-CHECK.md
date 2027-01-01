@@ -27,7 +27,9 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.195; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.196; unchecked)
+- [ ] (26.53.196) With First Aid, Cooking or Fishing at 225 of 225 and its quest not done, click it on Flow Top Bar. **See:** Flow's box under the window says "Next: Artisan ..., a quest from ... in ..." with a button "Take me there", and no dead "Make 0" beside it. Click it: the step is first in the Flow Router and the arrow goes there; the button says "On your route". Try it once with professions mode on for another profession: it goes first there too. **(unchecked)**
+- [ ] (26.53.196) The same profession in the Flow Router, "On your way". **See:** it has a tab; its drawer has the line and "Take me there" under it, nothing overlaps, and pointing at it lights the place on the map. Open a gathering profession's window at its cap: the same box. One below its cap, or at 300: no button. **(unchecked)**
 - [ ] (26.53.195) Start professions mode on Cooking and open the Flow Router. **See:** Shortest, Most XP and Custom route are all unlit, "Professions mode: Cooking" stands under them in violet, and nothing under it overlaps. Click the line: its menu. Click Most XP: one chat line says the mode ended, Most XP is lit, the steps are your usual ones. **(unchecked)**
 - [ ] (26.53.195) The same with Focus on, with "Only this quest", and with a custom route waiting behind professions mode (click Custom route: its steps are back). Then the Flow menu, Order: the mode is the one ticked. **See:** the same names and the same clicks. **(unchecked)**
 - [ ] (26.53.194) With a quest to pick up on the route that asks for things you can buy (Clamlette Surprise), buy them yourself at the auction house and take them out of the mailbox. **See:** their tooltips say "for Clamlette Surprise, which you're about to take (Flow keeps 12)"; Flow Banker doesn't list them, no button offers the cheese to eat, Flow Batch doesn't count the eggs. **(unchecked)**

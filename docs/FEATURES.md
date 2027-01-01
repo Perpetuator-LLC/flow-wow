@@ -469,6 +469,7 @@ list to walk through.
 
 ## Professions
 
+- **26.53.196** A profession at its training cap says what to train next, who from and where, or the level it waits for, with "Take me there" to put it first on your route (not checked in game yet). *Flow's box under the profession's window; the Flow Router, "On your way", the profession's tab*
 - **26.53.185** Crafting for skill stops at your training cap, and Flow says what to train next and where; what a quest, a writ or an upgrade wants goes on (not checked in game yet). *Just happens, with Make in the box under a profession window and in Flow Batch*
 - **26.53.172** Fishing has an aim as the crafts do: "Keep up with the water", "Keep pace with my level", "Push to the cap" or "Not now", beside the tick for its fish; fishing for it is on your way, never before your quests (not checked in game yet). *Right-click the Fishing tab; Flow Professions, the button beside Fishing; `/flow profchoice fishing pace`*
 - **26.53.158** The bar for a whole batch, under your cast bar, fills evenly from the first to the last, with the count and the time left (not checked in game yet). *Make two or more of something*

@@ -192,8 +192,9 @@ function CA.Past(v)
     else out.title = string.format("%s %d: your level's skill is %d", prof, rank, pace) end
     if cap and rank >= cap then
         -- (26.53.185: what to train next, and where: CraftCap.lua)
-        out.sub = string.format("At your training cap (%d): more gives no points. ", cap)
-            .. (v.next and string.format("Next: %s.", v.next) or "Train for more before it can climb.")
+        -- (26.53.196: that on a line of its own, the whole width of the box, with "Take me there" over it)
+        out.sub = string.format("At your training cap (%d): more gives no points.", cap) .. (v.next and "" or " Train for more before it can climb.")
+        if v.next then out.lines[1] = string.format("Next: %s.", v.next) end
         return out
     end
     local b = v.best

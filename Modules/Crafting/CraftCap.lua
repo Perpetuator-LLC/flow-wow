@@ -15,6 +15,9 @@
 --     Well Fed, a number you typed), and so does any run you started with the game's own button. Flow only says it.
 --   * The words name what's next: "Artisan Cooking, a quest from Dirge Quikcleave in Gadgetzan" (CC.Next, by SP.TierGoal).
 --   * Before you craft: a tier you can learn below the cap already is said in the box (CC.SoonWords).
+--   * At the cap (26.53.196) the same words stand with a "Take me there": in the box on that profession's window, whichever it is,
+--     and under "On your way" in the Flow Router (CC.Way, CC.Take). It's your click that puts the training on the route: nothing
+--     here adds it by itself.
 --   * Each run is kept (ns.db.crafting.runs, this character's, the last CC.KEEP), in the diagnostics under "skills".
 --
 -- How a run is stopped. C_TradeSkillUI.StopRecipeRepeat stands among this client's own function names (looked up in the game's
@@ -149,7 +152,7 @@ function CC.NextWords(v)
     local name = tier.name .. " " .. v.prof
     if not tier.ready then
         if tier.wait then return name .. ", but " .. tier.wait end
-        if (v.level or 0) < (tier.level or 0) then return string.format("%s, from level %d on", name, tier.level) end
+        if (v.level or 0) < (tier.level or 0) then return string.format("%s, at level %d", name, tier.level) end
         return string.format("%s, at %s %d", name, v.prof, tier.skill)
     end
     local by = (v.who and ((" from " .. v.who) .. (v.where and (" in " .. v.where) or ""))) or ""
@@ -199,7 +202,7 @@ local function spotOf(points)
 end
 local function questTitle(tier)
     for _, q in ipairs(ns.quests.LogEntries() or {}) do
-        for _, id in ipairs(tier.quests or {}) do if q.id == id then return q.title end end
+        for _, id in ipairs(tier.quests or {}) do if q.id == id then return q.title, id end end
     end
 end
 -- -> the words (nil: nothing to say), the tier
@@ -215,19 +218,137 @@ function CC.Next(prof)
     local v = { prof = prof, cap = cap, level = level, tier = tier }
     if tier and tier.ready then
         v.goal = SP.TierGoal(prof, level)
-        v.quest = tier.how == "quest" and questTitle(tier) or nil
+        if tier.how == "quest" then v.quest, v.questId = questTitle(tier) end
         v.book = tier.book and SP.ItemName(tier.book) or nil
         if v.goal then
             local pt = not v.goal.useItem and spotOf(v.goal.points) or nil
+            v.spot = pt
             v.who = pt and pt.npc or (v.goal.npcs or {})[1]
             v.where = pt and v.who and ns.craftFirst.TownAt(pt) or nil
             v.cost = tier.how == "trainer" and (v.goal.cost or 0) > 0 and ns.Money(v.goal.cost) or nil
         end
     end
     local words = CC.NextWords(v)
-    CC.nexts[prof] = { id = id, at = GetTime(), words = words }
+    CC.nexts[prof] = { id = id, at = GetTime(), words = words, v = v }
     return words, tier
 end
+
+-------------------------------------------------------------------------------
+-- At the cap: how to go on, and the way there (26.53.196)
+--
+-- "First Aid is at 225 of 225": the Top Bar showed it orange, its window said nothing of how to go on, and the Flow Router's
+-- "On your way" had Herbalism, Skinning and Fishing but not First Aid, since it lists what the zone has to gather.
+-------------------------------------------------------------------------------
+CC.GO = "Take me there"
+CC.ON = "On your route"
+CC.READY = 5      -- seconds the list of professions at their cap is kept
+-- Something changed that the words go by: they're put together again.
+function CC.Forget() wipe(CC.nexts) CC.ready = nil end
+-- Pure: why a click can't take you there, or nil. w: { tier, goal, questId }; money: copper you have (nil: not known)
+function CC.CantGo(w, money)
+    local goal = w.goal
+    if not w.tier.ready then return "It can't be learned yet." end
+    if w.questId then return nil end
+    if not goal then return "You've done its quest already." end
+    if goal.blockedBy then return goal.blockedBy .. "." end
+    if money and (goal.cost or 0) > money then return string.format("It costs %s, and you have %s.", ns.Money(goal.cost), ns.Money(money)) end
+    return nil
+end
+-- A profession at its training cap with a rank after it, or nil: none, or the game doesn't say its level.
+-- -> { prof, words ("Artisan First Aid, a quest from ... in ..."), ready = it can be learned now, goal = its step, spot = where,
+--      questId, quest = it's in your log already, no = why a click can't take you there }
+function CC.Way(prof)
+    local rank, cap, unsure = A.Skill(prof)
+    if not rank or unsure or not cap or cap == 0 or rank < cap then return nil end
+    local words, tier = CC.Next(prof)
+    if not (words and tier) then return nil end
+    local v = CC.nexts[prof] and CC.nexts[prof].v or {}
+    local w = { prof = prof, words = words, ready = tier.ready and true or false, tier = tier, goal = v.goal, spot = v.spot, questId = v.questId, quest = v.quest }
+    w.no = CC.CantGo(w, GetMoney and A.Safe(GetMoney()) or nil)
+    return w
+end
+-- Did you put it first already?
+function CC.Leads(w)
+    local top = ns.picks.List()[1]
+    if not top then return false end
+    if w.questId then return top.quest == w.questId end
+    return w.goal ~= nil and top.key == w.goal.key
+end
+-- Its step goes to the top of your route, the way every "Add to my custom route" does (Ctrl: it's all of it); a quest for it that's
+-- in your log goes there with its own steps. -> did it
+function CC.Take(prof)
+    local w = CC.Way(prof)
+    if not w then return false end
+    if w.no then ns:Print(string.format("%s. %s", w.words, w.no)) return false end
+    local N = ns.nav
+    if w.questId then
+        N.CustomAdd(N.CtrlHeld(), function()
+            ns.focus.AddQuest(w.questId, w.quest)
+            ns:Print(N.AddedWords(w.quest))
+        end, w.quest)
+    else
+        local step = w.goal
+        for _, g in ipairs(N:Goals() or {}) do if g.key == step.key then step = g break end end
+        if ns.db.nav.hidden and ns.db.nav.hidden[step.key] then N:Unhide(step.key) end   -- (skipped before: you want it now)
+        N.CustomAdd(N.CtrlHeld(), function() return N.CustomStep(step) end, step.text or step.title)
+    end
+    CC.ready = nil
+    return true
+end
+-- The button's and the line's tooltip.
+function CC.WayTip(w)
+    local out = { "Next: " .. w.words .. "." }
+    if w.no then out[2] = w.no
+    elseif CC.Leads(w) then out[2] = "It's first on your route."
+    else out[2] = ns.nav.CustomAddTip() end
+    return out
+end
+-- Was this profession's training asked for by a click? Then it's a step whatever your plan, ticks and professions mode say
+-- (Nav/Goals.lua, SkillPlan.lua).
+function CC.Asked(prof)
+    local key = "train:" .. prof
+    if ns.picks.Has({ key = key }) then return true end
+    for _, line in ipairs(ns.focus.Custom() and ns.db.nav.focus or {}) do if line.key == key then return true end end
+    return false
+end
+-- Pure but for asked: the professions whose training is a step: your plan's, and those asked for. plan isn't changed.
+function CC.WithAsked(plan, mine, asked)
+    local out, has
+    for _, p in ipairs(mine) do
+        if not p.other and (asked or CC.Asked)(p.name) then
+            if not out then
+                out, has = {}, {}
+                for i, x in ipairs(plan) do out[i] = x; has[x.name] = true end
+            end
+            if not has[p.name] then out[#out + 1] = { name = p.name } end
+        end
+    end
+    return out or plan
+end
+-- The professions at their cap whose next rank can be learned now and that have no tab of their own in the Flow Router (those that
+-- gather do: ZoneGather.lua), but for the ones you said "Not now" to. -> { { prof, rank, max, kinds = {}, train, note } }
+function CC.Ready()
+    if ns.tests and ns.tests.running and not CC.testing then return {} end
+    local r = CC.ready
+    if r and GetTime() - r.at < CC.READY then return r.list end
+    local list = {}
+    for _, p in ipairs(A.Professions()) do
+        if not p.other and not p.unsure and (p.max or 0) > 0 and p.rank >= p.max and not ns:Get("zoneGather", p.name)
+            and ns.profChoice.Mine(p.name) ~= ns.profChoice.NOTNOW then
+            local w = CC.Way(p.name)
+            if w and w.ready then list[#list + 1] = { prof = p.name, rank = p.rank, max = p.max, kinds = {}, train = true, note = w.words } end
+        end
+    end
+    CC.ready = { at = GetTime(), list = list }
+    return list
+end
+-- The box on a profession's window with nothing in it to make: at its cap, that and no more. (One that crafts: CraftAim.lua CA.Past.)
+function CC.Box(w, rank, cap)
+    return { title = string.format("%s %d of %d", w.prof, rank, cap), sub = string.format("At your training cap (%d): more gives no points.", cap),
+        lines = { "Next: " .. w.words .. "." } }
+end
+for _, ev in ipairs({ "QUEST_ACCEPTED", "QUEST_REMOVED", "QUEST_TURNED_IN", "PLAYER_LEVEL_UP", "SKILL_LINES_CHANGED", "TRAINER_CLOSED" }) do ns:On(ev, CC.Forget) end
+
 -- The line in the box before you craft for skill (nil: nothing to learn yet, or what's made ends below the cap).
 function CC.SoonWords(prof, target)
     local rank, cap, unsure = A.Skill(prof)
@@ -485,4 +606,5 @@ function CC.Lines()
 end
 
 ns:Register("testAside", "craft run", { of = function() return CC end, none = { "run", "live", "sending", "craftAt", "gainAt" }, empty = { "seen", "announced", "nexts" } })
+ns:Register("testAside", "professions at their cap", { of = function() return CC end, none = { "ready", "testing" } })
 ns:Register("testAside", "craft runs kept", { of = function() return ns.db and ns.db.crafting end, none = { "stop" }, empty = { "runs" } })

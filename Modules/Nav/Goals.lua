@@ -2197,7 +2197,8 @@ local function errandSteps(pause)
     -- professions planned here so there's one "train:" step each.
     local SP = ns.skillPlan
     local level = UnitLevel("player")
-    for _, p in ipairs((includeProfs or includeTraining) and ns:ActiveProfessionPlan() or {}) do
+    -- (26.53.196: and one you clicked "Take me there" for, whatever your plan and ticks say: CraftCap.lua.)
+    for _, p in ipairs(ns.craftCap.WithAsked((includeProfs or includeTraining) and ns:ActiveProfessionPlan() or {}, A.Professions())) do
         local rank = A.Skill(p.name)
         if not rank and includeProfs then
             for _, npc in ipairs(ns.places:TrainersFor(p.name)) do wanted[#wanted + 1] = npc end

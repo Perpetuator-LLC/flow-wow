@@ -102,7 +102,7 @@ ns:Register("test", "craft cap: what to train next is said by trainer, quest and
     t:eq(W({ prof = "Tailoring", cap = 75, level = 12, tier = { name = "Journeyman", how = "trainer", ready = true }, goal = {}, who = "Somebody", where = "Sometown", cost = "5s" }),
         "Journeyman Tailoring from Somebody in Sometown for 5s", "a trainer, with its price")
     t:eq(W({ prof = "Tailoring", cap = 75, level = 12, tier = { name = "Journeyman", how = "trainer", ready = true } }), "Journeyman Tailoring, at a trainer", "nobody known for it")
-    t:eq(W({ prof = "Cooking", cap = 225, level = 30, tier = { name = "Artisan", how = "quest", level = 35, skill = 225 } }), "Artisan Cooking, from level 35 on", "too low yet")
+    t:eq(W({ prof = "Cooking", cap = 225, level = 30, tier = { name = "Artisan", how = "quest", level = 35, skill = 225 } }), "Artisan Cooking, at level 35", "too low yet")
     t:ok(W({ prof = "Cooking", cap = 300 }):find("as high as it goes", 1, true), "nothing after the last")
     local chat, screen = ns.craftCap.Words("Cooking", 225, "stop", "Artisan Cooking", nil)
     t:eq(chat, "Flow: Cooking is 225, its training cap. Flow stops the crafting. Next: Artisan Cooking.", "one message: that it stops, and what's next")
@@ -305,7 +305,8 @@ ns:Register("test", "craft cap: at the cap the goal box says so and what's next"
     local v = ns.craftAim.Past({ prof = "Cooking", rank = 225, cap = 225, pace = 215, aim = "pace", next = "Artisan Cooking, a quest from Somebody",
         best = { recipe = DISH, count = 9, chance = 1, diff = "optimal" } })
     t:eq(v.recipe, nil, "nothing to make")
-    t:eq(v.sub, "At your training cap (225): more gives no points. Next: Artisan Cooking, a quest from Somebody.", "why, and what to do")
+    t:eq(v.sub, "At your training cap (225): more gives no points.", "why")
+    t:eq(v.lines[1], "Next: Artisan Cooking, a quest from Somebody.", "and what to do")
     stand({ ns.api, "Skill", function() return 210, 225 end, ns.craftCap, "Next", function() return "Artisan Cooking", { ready = true } end }, function()
         t:eq(ns.craftCap.SoonWords("Cooking", 225), "You can learn Artisan Cooking already. Until then Cooking stops at 225.", "before you craft")
         t:eq(ns.craftCap.SoonWords("Cooking", 212), nil, "what's made ends below the cap: not said")

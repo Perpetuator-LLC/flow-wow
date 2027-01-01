@@ -1795,7 +1795,7 @@ local function planProfession(prof, t, out, pause)
     -- crafting or buying for the points above it), and put the next tier on
     -- the route. Once you've trained it the plan goes on from there.
     if max and max > 0 and t.target > max then
-        local planned = false
+        local planned = ns.craftCap.Asked(prof)   -- (26.53.196: asked for by a click: the errands have it)
         if ns.nav:Includes("professions") then   -- (the route menu's Professions tick)
             for _, p in ipairs(ns:ActiveProfessionPlan() or {}) do if p.name == prof then planned = true end end
         end
