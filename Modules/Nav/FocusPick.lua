@@ -177,7 +177,10 @@ end
 -- c = { zones = { [zone] = true } (being worked), area (the zone you're finishing), low (your Low-level quests tick: one far below you
 --   is a quest like any other in those two, and nowhere else) }
 -- -> "zone" | "area" | "need" | "city" | "way" (only when it's on the way) | "other", or nil and why not:
---    "run", "low", "sea", "zone"
+--    "run", "low", "sea", "zone", "come"
+-- (26.53.314) s.come: for the dungeon Auto has in mind (AutoDungeons.lua): "own", one of its quests: taken where you are or in a city
+-- here ("come"), and done with the run; "before": one that opens one of those: a quest like any other, and in the zone worked or the
+-- area it counts though it's far below you. s.takes: there's room for one more. Never worth a trip: a weaker reason than the others.
 function FK.Judge(s, c)
     if s.battleground then return "other" end   -- (its own tick decides)
     local here = s.zone ~= nil and (c.zones[s.zone] and "zone" or (s.zone == c.area and "area")) or nil
@@ -190,10 +193,16 @@ function FK.Judge(s, c)
         if s.cont ~= nil and s.myCont ~= nil and s.cont ~= s.myCont then return nil, "sea" end
         return "way"
     end
+    if s.come == "own" then
+        local sea = s.cont ~= nil and s.myCont ~= nil and s.cont ~= s.myCont
+        if s.pickup and s.takes and (here or s.city and not sea) then return "come" end
+        return nil, "come"
+    end
     if s.unpicked then return nil, "run" end
     if s.purpose and s.purpose.code ~= "xp" then return "need" end
     if FK.Low(s.level, s.mine, s.pickup) then
         if s.purpose and here then return "need" end
+        if s.come and here and (s.takes or not s.pickup) then return "come" end
         if not (c.low and (here == "zone" or here and not s.pickup)) then return nil, "low" end
     end
     if s.pickup then

@@ -294,7 +294,7 @@ function LL.Next()
     end
     return s.next
 end
--- What chooses the dungeons in place of rule 2, in words, or nil. (Auto goes by the ones you ticked.)
+-- What chooses the dungeons in place of rule 2, in words, or nil. (Auto goes by the ones you ticked, or by the one you said yes to while it manages dungeons: AutoDungeons.lua.)
 function LL.OwnRuns()
     if ns.routeMode.Ask("runs") then return tostring(ns.routeMode.On().word) end
     if ns.focus.Active() then return "your custom route" end

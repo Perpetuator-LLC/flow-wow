@@ -1941,6 +1941,9 @@ function N.CityRiders(list, isCity, zoneOf, mine, leadsTo, nameOf)
                 g.cityInto = tostring(nameOf and nameOf(into) or into)
                 N.TagRule(g, "leads to " .. g.cityInto)
                 kept[#kept + 1] = g
+            elseif g.comeFor and (reason[z] or g.comeHere) then   -- (26.53.314: for the dungeon Auto has in mind, AutoDungeons.lua)
+                g.cityAlong = true
+                kept[#kept + 1] = g
             elseif ((kind == "chain" and into) or kind == "profession") and reason[z] then
                 g.cityInto, g.cityAlong = into and tostring(nameOf and nameOf(into) or into) or nil, true
                 N.TagRule(g, "while you're here")

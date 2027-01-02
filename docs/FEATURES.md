@@ -124,6 +124,7 @@ list to walk through.
 
 ## The route and the arrow
 
+- **26.53.314** "Let Auto manage dungeons": Auto has one dungeon in mind, takes its quests where you are anyway and asks once when it's worth going; a yes goes first on your route and ends back in your zone (not checked in game yet). *With Auto on: the Flow menu, Dungeons, its top row; "Take me there" and "Not now" under the Flow Tracker; right-click a dungeon's row takes "Not now" back; "Skip" in Auto's menu*
 - **26.53.310** "Let Auto manage zones": one tick while Auto is on. Ticked, the zones are dimmed; a click on one ticks it and takes the top tick off, and your ticks are kept when you tick it again (not checked in game yet). *With Auto on: the Flow menu, Zones, its top row; click the Auto line, "Choose zones"; `/flow zones none`, `/flow zones on <zone>`; "Turn Auto off" at the end of Zones*
 - **26.53.306** Auto goes by your Low-level quests tick: those in the zone it works are taken and done before it moves on; with the tick off, the line at the quest giver says so and a click ticks it (not checked in game yet). *The Flow menu, Route, Low-level quests*
 - **26.53.299** A quest you died at to an elite waits only after two deaths where you're high enough, says so once with "Keep it on my route", and is back when you go back and fight (not checked in game yet). *The line in chat; right-click the quest in Flow Quest Log or the Flow Router*

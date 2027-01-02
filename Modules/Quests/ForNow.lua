@@ -189,7 +189,7 @@ local function asks(id)
     local N = ns.nav
     local level = FN.Level()
     return { level = level, floor = not N:Includes("lowQuests") and level - (N.LOW_QUEST_BELOW or 4) or nil, on = N.ZoneOn,
-        unpicked = function() return ns.dungeons:Unpicked(id) ~= nil end }
+        unpicked = function() return ns.autoDungeons.Unpicked(id) ~= nil end }
 end
 -- -> nil (you never dropped it for now, or it's time), or what it waits for and the words
 function FN.Waiting(id)
@@ -284,12 +284,12 @@ end
 -- -> { { id, title, level, ok, tick (starts ticked), w = FN.Why's, words, no = why it's kept, lost, giver, giverZone, zones, zoneName,
 --      items } }: those that may be dropped first
 function FN.Now(rows, rest)
-    local N, D, out = ns.nav, ns.dungeons, {}
+    local N, out = ns.nav, {}
     rows = rows or ns.questReview.Rows(rest)
     local level, by = FN.Level(), nil
     local function yours(zone) return N.ZoneOn(zone) or N.ZoneTicked(zone) end   -- (26.53.216: one Auto comes to later is yours too)
     for _, r in ipairs(rows) do
-        local un = r.dungeon and D:Unpicked(r.id) or nil
+        local un = r.dungeon and ns.autoDungeons.Unpicked(r.id) or nil
         local off = FN.ZonesOff(r.zones, yours)
         local w = FN.Why(r, { level = level, unpicked = un ~= nil and not un.reading, zonesOff = off })
         if w then

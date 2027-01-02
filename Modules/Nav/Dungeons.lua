@@ -1570,7 +1570,10 @@ end
 -- low: the lower level dungeons instead (none of whose quests is in your log:
 -- those are in the usual list), with every quest counted whatever its level.
 -- rest (26.53.55): may stop here for the next frame (runSpread); nil: in one go.
-local function compute(low, rest)
+-- ahead (26.53.314): those above you that start up to D.AHEAD levels up, for the quests of a run to come (AutoDungeons.lua): each
+-- quest you can have already counts, whatever the dungeon's levels say.
+D.AHEAD = 4
+local function compute(low, rest, ahead)
     rest = rest or function() end
     local level = UnitLevel("player")
     local Q = ns.quests
@@ -1591,12 +1594,20 @@ local function compute(low, rest)
             for _, id in ipairs(d.ids) do if ctx.log[id] then relevant = true break end end
         end
         if low then relevant = #d.ids > 0 and band == "low" and not relevant end
+        if ahead then relevant = #d.ids > 0 and band == "high" and dlo ~= nil and dlo <= level + D.AHEAD end
         if relevant then
             relevantTops[top] = d
             ctx.maxSteps = D:LongLeadIns(top) and D.LONG_STEPS or D.MAX_STEPS
             ctx.inside = function(q) return startsInside(q, d) end
             ctx.atEntrance = function(q) return giverAtEntrance(q, d) end
             ctx.handIn = handIn(d)
+            if ahead then
+                ctx.fits = function(id)
+                    local ok = D.Fits(id)
+                    if ok == false and dungeonOfId[id] == top then return true end
+                    return ok
+                end
+            end
             d.takers = nil
             local mine = {}
             for _, id in ipairs(d.ids) do
@@ -1611,6 +1622,7 @@ local function compute(low, rest)
                 rest()
                 local q = quest(m.id)
                 local fits, fitWords = D.Fits(m.id)
+                if ahead and fits == false then fits = true end
                 for _, e in ipairs(D.WingEntries({ id = m.id, name = q.name, level = q.level, dungeon = top, fits = fits, fitWords = fitWords,
                     dungeonName = d.name, state = m.state, info = m.info, low = band == "low" or nil }, wingsFor(m.id, q, d, inLog[m.id]))) do
                     entries[#entries + 1] = e
@@ -1660,7 +1672,7 @@ local function compute(low, rest)
     for _, run in ipairs(out) do all[#all + 1] = run end
     for _, run in ipairs(finished) do all[#all + 1] = run end
     for _, run in ipairs(empty) do all[#all + 1] = run end
-    for _, run in ipairs(all) do run.low = low or nil end
+    for _, run in ipairs(all) do run.low, run.ahead = low or nil, ahead end
     local rate, estimated = D.QuestingRate()
     local here = ns.nav and ns.nav:PlayerPos()
     local from = here and { cont = here.cont, wx = here.wx, wy = here.wy }
@@ -1690,6 +1702,7 @@ local function compute(low, rest)
         run.estimatedRate = estimated
     end
     table.sort(out, function(a, b) return (a.worth.ratio or 0) > (b.worth.ratio or 0) end)
+    if ahead then return out end
     if low then D.lowFinished, D.lowEmpty = finished, empty else D.finished, D.empty = finished, empty end
     return out
 end
@@ -1701,20 +1714,35 @@ local timedCompute = (ns.perf and ns.perf.Wrap) and ns.perf.Wrap("dungeon runs",
 -- meanwhile; when it's whole, a run you've ticked has its steps gathered again.
 D.SPREAD_MS = 3
 local working = {}   -- { [low] = its handle }
-local function runSpread(low, done)
-    if working[low] then return end
-    working[low] = ns.perf.Spread("dungeon runs", function(breathe) return compute(low, breathe) end, function(ok, r)
-        working[low] = nil
+local function runSpread(low, done, ahead)
+    local which = ahead and "ahead" or low
+    if working[which] then return end
+    working[which] = ns.perf.Spread("dungeon runs", function(breathe) return compute(low, breathe, ahead) end, function(ok, r)
+        working[which] = nil
         if ok then done(r)
         else
-            if not low then D.dirty = true end
-            ns:Log("quests", (low and "lower level " or "") .. "dungeon runs failed: " .. tostring(r))
+            if not which then D.dirty = true end
+            ns:Log("quests", (ahead and "higher level " or low and "lower level " or "") .. "dungeon runs failed: " .. tostring(r))
         end
     end, function(_, go)
         local function look() if InCombatLockdown() then ns.perf.Later(1, look) else go() end end
         ns.perf.Later(0, look)
     end)
-    working[low].ms = D.SPREAD_MS
+    working[which].ms = D.SPREAD_MS
+end
+
+-- (26.53.314) The dungeons you grow into next (compute's ahead), or nil while they're read. Read over frames only, and again once
+-- a minute at most: nothing but Auto's choice asks (AutoDungeons.lua). D.ahead is the last list, D.aheadGen counts them.
+D.AHEAD_EVERY = 60
+function D:Ahead()
+    if not self:Runs() then return nil end
+    local level, now = UnitLevel("player"), GetTime()
+    if D.aheadFor ~= level then D.ahead = nil end
+    if (not D.ahead or D.aheadOf ~= D.gen and now - (D.aheadAt or 0) > D.AHEAD_EVERY) and not InCombatLockdown() then
+        local gen = D.gen
+        runSpread(false, function(r) D.ahead, D.aheadFor, D.aheadOf, D.aheadAt, D.aheadGen = r, level, gen, now, (D.aheadGen or 0) + 1 end, true)
+    end
+    return D.ahead
 end
 
 -- The runs at your level (best first), or nil while Questie's data is read.
@@ -1792,6 +1820,7 @@ function D:Run(key)
     -- (0.35.929: a dungeon or wing with no quest for you, at your level or below it.)
     for _, run in ipairs(D.empty or {}) do if run.key == key then return run end end
     for _, run in ipairs(D.lowEmpty or {}) do if run.key == key then return run end end
+    for _, run in ipairs(D.ahead or {}) do if run.key == key then return run end end
 end
 
 -- Every run at your level: those with quests (best first), then the ones
@@ -1986,6 +2015,12 @@ end
 -- prepared. Every reader asks here; only what you prepare by hand writes nav.dungeonRun.
 function D.RunRec() return ns.routeMode.Ask("runs") or ns.db.nav.dungeonRun end
 function D:Prepared() local rec = D.RunRec() return rec and rec.key end
+-- (26.53.314) The run the dungeon key and the minimap's button are about: one on your route, else the best (Auto: the one it has in mind).
+function D:KeyRun()
+    if ns.autoDungeons.On() then return ns.autoDungeons.KeyRun() end
+    local key = self:Prepared()
+    return key and self:Run(key) or self:Best()
+end
 
 -- Several runs at once (0.35.476). "Just like we have the zones, I think
 -- dungeons should be selectable. It seems like you can only have one or the
@@ -2064,8 +2099,8 @@ function D:Prepare(key, more)
         if ns.nav and ns.nav.Ticked then ns.nav.Ticked("a dungeon run") end
         D.TicksChanged()
     end
+    ns.routeMode.Ask("setRun", key, true)   -- (first: whether you had ticked it is known to it)
     ns.db.nav.dungeonRun = D.WithRun(ns.db.nav.dungeonRun, key, run.dungeon, run.name)
-    ns.routeMode.Ask("setRun", key, true)
     D.GoIn(key, D.NothingLeft(run))
     if D.NothingLeft(run) then
         ns:Print(string.format("%s: %s; the route takes you to its entrance%s.", run.name,
@@ -2091,10 +2126,10 @@ function D:Prepare(key, more)
 end
 
 function D:Cancel()
+    local keys = self:PreparedKeys()
     ns.db.nav.dungeonRun, ns.db.nav.dungeonGo = {}, nil
     ns.db.nav.dungeonOnly = nil
-    local mode = ns.routeMode.On()
-    if mode and mode.runs then ns:Print("Your own dungeon runs are cleared. " .. tostring(mode.word):gsub("^%l", string.upper) .. " keeps its runs: untick them there.") end
+    for _, key in ipairs(keys) do ns.routeMode.Ask("setRun", key, false) end
     if ns.nav and ns.nav.Ticked then ns.nav.Ticked("a dungeon run") end
     D.TicksChanged()
 end
@@ -3704,18 +3739,29 @@ local function runRow(run)
         if where then table.insert(lines, 2, "- its entrance: " .. where) end
         local turn = D:IsPrepared(run.key) and ns.leanLog.RunTip(run.key)
         if turn then lines[#lines + 1] = "- " .. turn end
+        local auto = ns.autoDungeons.RowTip(run)
+        if auto then lines[#lines + 1] = auto return lines end
         lines[#lines + 1] = D:IsPrepared(run.key) and "On your route. Its menu: its quests, one by one, and how it's on your route."
             or (run.empty and "Its menu: its entrance and its map." or "Its menu: its quests, one by one, and its map.")
         return lines
     end
-    return {
-        text = rowText(run, where, levels),
-        tipLines = tip(false), ctrlTip = tip, zone = zone, empty = run.empty or nil,
-        checked = D:IsPrepared(run.key), state = run.name, opens = true, run = run.key,
-        tick = function() D:SetRunMode(run, D:IsPrepared(run.key) and "off" or "with") end,   -- (its box, or Ctrl + click: Menu.Tick)
-        refresh = function(it) it.checked, it.text = D:IsPrepared(run.key), rowText(run, where, levels) end,   -- (back here from its menu: its tick as it is now)
-        func = function() C_Timer.After(0.05, function() runMenu(run) end) end,
+    local row = {
+        ctrlTip = tip, zone = zone, empty = run.empty or nil, state = run.name, run = run.key,
+        refresh = function(it)   -- (back here from its menu: its tick as it is now)
+            it.checked, it.tipLines = D:IsPrepared(run.key), tip(false)
+            ns.autoDungeons.Row(it, run, rowText(run, where, levels))   -- (dimmed while Auto picks the dungeon)
+        end,
     }
+    row.tick = function()   -- (its box, or Ctrl + click: Menu.Tick)
+        if row.dim then return ns.autoDungeons.TakeOver(run) end
+        D:SetRunMode(run, D:IsPrepared(run.key) and "off" or "with")
+    end
+    row.func = function()
+        if row.dim then return ns.autoDungeons.TakeOver(run) end
+        C_Timer.After(0.05, function() runMenu(run) end)
+    end
+    row.refresh(row)
+    return row
 end
 D._runRow = runRow   -- (tests)
 
@@ -3829,6 +3875,8 @@ end
 function D:MenuItems()
     if not self:Available() then return {} end
     local items = { { sep = true }, { title = true, text = "Dungeons", backText = "All dungeons" } }
+    local AD = ns.autoDungeons
+    items[3] = ns.menu.AutoTick(AD.DUNGEONS)   -- (26.53.314: while Auto leads)
     -- (26.52.73) First what isn't a dungeon: the windows and the tick, then a rule. "It has a flow dungeon map, a flow
     -- dungeon quest way down at the bottom. I think those should be at the top with the suggest dungeons, and then the
     -- horizontal [rule] should be below them." (They stood after every dungeon from 0.35.495.)
@@ -3854,6 +3902,9 @@ function D:MenuItems()
         -- (0.35.929: every one. It stopped at 6: "I just don't see Scarlet Monastery in my
         -- list at all", with 10 at their level. Then each dungeon and wing at your level
         -- with no quest for you, which used to vanish: it says so, and still opens.)
+        local mind = AD.Picks() and AD.State().mind
+        local grow = mind and mind.ahead and self:Run(mind.key)   -- (still above you, so it isn't in the list)
+        if grow and grow.ahead then items[#items + 1] = runRow(grow) end
         for _, run in ipairs(list) do
             -- (a tick on every run that's on your route, several at once since 0.35.476; state: what the folded Dungeons
             -- row says; opens: an arrow, it opens the run's menu.)
@@ -3870,8 +3921,12 @@ function D:MenuItems()
             row.refresh(row)
             items[#items + 1] = row
         end
-        items[#items + 1] = self:KeepItem()
-        items[#items + 1] = self:ClearItem()
+        for _, it in ipairs({ self:KeepItem(), self:ClearItem() }) do   -- (about your ticks: not while Auto picks)
+            local now = it.refresh
+            it.refresh = function(row) now(row); row.gone = AD.Picks() or nil end
+            it.refresh(it)
+            items[#items + 1] = it
+        end
     end
     -- (0.35.492) The dungeons below your level, in a menu of their own.
     if list then
@@ -3902,7 +3957,8 @@ do
         -- (On a custom route the key only shows for a run you added to it: Focus.lua.)
         local F = ns.focus
         if F and F.KeyShows and not F.KeyShows(true, F.Active(), key ~= nil and F.HasDungeon(key)) then return nil end
-        local run = key and D:Run(key) or D:Best()
+        if ns.autoDungeons.Asking() then return nil end   -- (the line under the Flow Tracker asks: nobody is asked twice)
+        local run = D:KeyRun()
         if not run then return nil end
         local solo = not ns.party:InGroup()
         local T = ns.theme
@@ -3915,6 +3971,7 @@ do
         return statusCache
     end
     D.KeyStatus = status
+    function D.KeyAgain() statusAt = 0 end   -- (looked at again at once)
     D.KEY_FOOT = "To take the key away: the Flow menu, Dungeons, untick \"" .. D.KEY_TEXT .. "\"."
 
     local badge
@@ -4013,8 +4070,7 @@ local function finishRun()
     local minutes = (inn.left - inn.t) / 60
     times[inn.key] = D.LearnTime(times[inn.key], minutes)
     -- (While a route mode is on its runs were the ones in force: yours waits as it is.)
-    local mode = ns.routeMode.On()
-    if ns.db.nav.dungeonRun and not (mode and mode.runs) then
+    if ns.db.nav.dungeonRun and ns.routeMode.Ask("runs") == nil then
         local finished = ns.questHeld.Finished()
         ns.db.nav.dungeonRun = D.AfterRun(ns.db.nav.dungeonRun, inn.key, function(k) return D:Run(k) end, function(run)
             if not run then return true end

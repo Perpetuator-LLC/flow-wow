@@ -1,8 +1,8 @@
 # Auto: Flow picks what's worth doing, and says why
 
 Built 2026-12-27 (26.52.85) as "Focus", called Auto since 26.53.228, not checked in game yet. The aim is an autopilot through the whole
-game with simple ways to take control. What's here is step 1, the zones and quests; professions (step 2) and dungeons (step 3) are
-proposals at the end, not built. The player, level 38: "I want Flow to just tell me what is the
+game with simple ways to take control. What's here first is step 1, the zones and quests. Dungeons (step 3) are
+built since 26.53.314 and told at the end; professions (step 2) are a proposal, not built. The player, level 38: "I want Flow to just tell me what is the
 optimal thing for me to go do", with low quests cleaned up, except those the dungeons, professions and class quests need
 ("it's because, you need this for this"), and a route that finishes a place before it leaves.
 
@@ -143,28 +143,30 @@ this already: `CC.Way` is the one answer to what, from whom and whether you can,
 1. Every profession you have, or only those with an aim set ("Keep pace with my level")? Proposed: all you have but the ones you said "Not now" to.
 2. Cooking and fishing while you level: leave them to professions mode? Proposed: yes.
 
-## Step 3, proposed: dungeons, suggested and never started
+## Step 3: dungeons, suggested and never started
 
-Not built. Nothing here happens without your yes: a dungeon needs four other people and an hour.
+Built in 26.53.314 (`Modules/Nav/AutoDungeons.lua`), not checked in game yet. Nothing here happens without your yes: a dungeon needs a group and about an hour.
 
-**What you'd see.** While you work a zone, quests for a dungeon near your level are picked up when their giver is close, each saying "for Scarlet Monastery, at level 36".
-When you're at its level and have enough of them, one line: "Scarlet Monastery is worth doing now: 5 quests, about 1.4 times your questing XP", with **Take me there**
-and **Not now**. Yes ticks the run as if you had (`D:Prepare`); Auto takes you to what's missing and the entrance, and goes back to your zone after it.
+**Who picks.** While Auto is on the Dungeons section of the Flow menu has the same tick at its top as Zones: **Let Auto manage dungeons**. Ticked, the rows are dimmed and the
+one Auto has in mind is marked. A click on a dimmed row takes the tick off and puts that run on the route; Auto stays on. Your own ticks are kept either way. Until you've
+said anything it's ticked when you have no dungeon ticked, and not ticked when you do. With Auto off everything about dungeons is as it was.
 
-**What it needs**
+**Which.** One at a time: the run worth going to now (3 quests or more, 1.25 times your questing XP an hour, `D:Best`'s rule), else the best at your level, else the next one
+you grow into, up to 4 levels above you. It's kept until it's done, refused or outgrown. While nothing has been taken for it, one that's worth going to now comes before it.
 
-- Which run: `D:Best` names the one worth doing (3 quests or more and 1.25 times your questing XP an hour). For "take them while near" it has to look ahead, at runs up to
-  4 or so levels above you.
-- Their quests let through: `FK.Judge` keeps those of a run you ticked. It needs a weaker reason, "a run to come", that counts only where you are and is never worth a trip.
-- Room in the quest log: those quests may wait for levels, and the log holds only what's being worked on (`LeanLog.lua`). Proposed: at most 5, for one dungeon.
-- One place to ask: the gold key above the Flow Tracker suggests runs today. In Auto the line takes its place, so nobody is asked twice.
-- "Not now" holds for that dungeon until you've gained two levels; "Never suggest dungeons" is the key's own tick.
-- The quests that lead to it (`run.leadIns`) come first, and only when they end before the run.
+**Its quests.** Taken only where you are anyway: in the zone being worked, where you're finishing up, in a city you're in for something else. Never a trip for one. At most 5 in the
+log, none while the log is nearly full, and those that open another of its quests first. Each says "(for Zul'Farrak)".
 
-**To decide**
+**Asking.** One line under the Flow Tracker: "Scarlet Monastery is worth doing now: 5 quests, about 1.4 times your questing XP.", with **Take me there** and **Not now**. Not in chat,
+not in a fight or an instance, not in a group that's on something else. The gold key stays away while the line is up, and shows the same run otherwise. With the tracker hidden the key
+is all there is.
 
-1. Is asking once, in the Flow Tracker's line, right, or should it also be said in chat? Proposed: the line only.
-2. After the run: back to the zone you left, or weigh the zones anew? Proposed: back, as with every step Auto began.
-3. Finding a group: Flow opens the game's group finder on your click and no more.
+**Yes** is the same as a click on the run anywhere (the key, the minimap's button, Flow Dungeon Map, its box in the menu). Every step of it comes first, what opens its quests and the way
+there too. No zone is weighed meanwhile, so afterwards Auto goes on in the zone you left. It's over when you've been in and nothing of it is unfinished, ten minutes after you came out and your group
+is gone (what's left stays in your log), when nothing is left to do for it, or when you outgrew it before going. "Skip" in Auto's menu ends it too.
 
-Step 2 is the smaller and uses what's there; step 3 touches the quest log's rule and is better after it.
+**Not now** holds for that dungeon until two levels later, and no other dungeon is asked about before your next level. A right-click on its row takes it back.
+
+**Left out.** Finding a group: Flow opens the game's group finder on your click and no more.
+
+Step 2 is still to build.

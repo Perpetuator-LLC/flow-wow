@@ -9,8 +9,8 @@
 --   ns:Register("routeMode", key, {
 --     order = 10,                   -- the lowest that's on is the one asked
 --     on = fn() -> bool,            -- asked often: keep it cheap
---     zones = fn() -> { [zone] = true },  runs = fn() -> a run record (D.WithRun's),
---     setRun = fn(key, on),         -- you ticked a run by hand: yours is changed already
+--     zones = fn() -> { [zone] = true },  runs = fn() -> a run record (D.WithRun's); nil: yours count,
+--     setRun = fn(key, on),         -- you put a run on your route or took it off, wherever you clicked (on: before yours is changed)
 --     -- (26.53.216) A mode with zones of its own to tick: while it's on, every zone tick is one of these and yours aren't touched.
 --     picks = fn() -> { [zone] = any },  setZone = fn(zone, on),  setZones = fn({ [zone] = true }),
 --     doneZones = fn() -> { [zone] = true },  zoneLine = fn() -> who chooses the zone, in words,
@@ -371,6 +371,7 @@ end
 function RM.Update()
     ns.orderRow.Paint()
     RM.UpdateBar()
+    ns.autoDungeons.Paint()   -- (Auto's question, in a line under it)
     RM.UpdateArrowLine()
 end
 ns:OnLoad(function()

@@ -1022,6 +1022,16 @@ old name, so who had it on has it on. Every name a player reads is `FM.NAME` and
   says which quests are there only for that tick: with the log nearly full LeanLog.lua holds those (`LL.LOW_WORDS`), and LogRoom.lua gives them the last slots (tier 5); one held so is off
   `FM.left`. `FM.Took` (`ns.db.focusMode.low`): taken while the tick was on, so neither `FM.Parked` nor Flow Quest Log calls it one to drop. `FM.Refuses` answers "low" when the tick
   would change it, and `OR.Reason` says that with its click.
+- **Dungeons** (26.53.314): `Modules/Nav/AutoDungeons.lua` (`ns.autoDungeons`, saved in `ns.db.focusMode.dungeons`). `AD.Wants()` is the one answer to "who picks the dungeon": what the
+  player said, else Auto unless a run is ticked. The tick is `AD.DUNGEONS` (`Menu.AutoTick`, `Menu.AutoDim`), as `FM.ZONES` for the zones. The mode's `runs` is `AD.Rec()`: nil while the
+  player picks (theirs count), else the run they said yes to, or none; `ns.db.nav.dungeonRun` is written only by a yes and the end of that run. `setRun` is told of every click on a run,
+  wherever it is: the one in mind is a yes, any other makes the choice theirs.
+  - `AD.Pick` (pure) is the dungeon in mind; `AD.Look` asks it when the runs, the level or a "Not now" changed. `D:Ahead()` has the dungeons up to `D.AHEAD` levels above, read only when nothing
+    at the level will do. Nothing of this runs in an instance.
+  - Its quests: `AD.Role(id)` is "own" or "before" (it opens one of them); `FK.Judge` lets those through as "come", only where the player is or in a city they're in for something else (`N.CityRiders`);
+    `AD.Cut` keeps to `AD.ROOM`. Ask `AD.Unpicked(id)`, not `D:Unpicked`, for "is this quest for a dungeon nobody picked?"; the weighing of zones goes on asking `D:Unpicked`, so no zone is chosen for them.
+  - The question is a line hung under the Flow Tracker (`AD.ToAsk`, `AD.Paint`); the dungeon key stays away while it's up (`AD.Asking`), and shows `D:KeyRun()` else.
+  - An accepted run: `AD.Split` (pure) puts every step of it before all others through `FM.Area`; `FM.Tick` judges no zone meanwhile, so the zone is as it was. `AD.IsOver` (pure) says when it ends.
 - A `routeKind`'s `autoTip` is its tip while Auto leads, for a tick Auto decides part of itself (`N.KindTip`).
 - `N.ZonesFirstOn()` answers for the mode, `N.ZonesFirstSet()` is the player's own tick: menus and settings show and change that one.
 

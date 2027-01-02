@@ -477,7 +477,7 @@ function ZQ.Row(ent, c, src)
     local f = c.facts[id]
     i.inLog = Q:InLog(id) or f ~= nil
     i.dungeon = ns.dungeons and ns.dungeons.Of and ns.dungeons.Of(id) or nil
-    local off = i.dungeon and ns.dungeons.Unpicked and ns.dungeons:Unpicked(id)
+    local off = i.dungeon and ns.autoDungeons.Unpicked(id)
     i.unpicked = off and off.words or nil
     i.fit = i.dungeon and ns.dungeons.Fit and ns.dungeons.Fit(id) or nil
     local more

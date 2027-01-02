@@ -1,5 +1,16 @@
 # Changelog
 
+## 26.53.314
+
+Not checked in game yet:
+
+- **Auto picks the dungeon too, and asks before it goes.** With Auto on, the Dungeons part of the Flow menu has a tick at its top, "Let Auto manage dungeons", as Zones has. Ticked, the dungeons are grey and the one Auto has in mind is marked.
+- **It takes that dungeon's quests from givers you come past**, each marked "(for Zul'Farrak)": never a trip for one, at most 5 in your log, and none while your log is nearly full. Quests that open another one of them come first. It looks up to 4 levels ahead.
+- **When the run is worth it, one line under the Flow Tracker asks: "Take me there" or "Not now".** Not in a fight, not in a dungeon, not in a group that's on something else. The gold key stays away while it asks.
+- "Take me there" puts the run's quests and its entrance before everything else until it's over; then Auto goes back to the zone you left. "Skip" in Auto's menu ends it.
+- "Not now" holds for that dungeon until you're two levels higher, and no other is asked about before your next level. Right-click its row in the menu to take it back.
+- **Click a grey dungeon and the choice is yours**: it goes on your route, the top tick comes off, and Auto stays on. Dungeons you had ticked before count as they did, so for you the top tick starts off. With Auto off nothing about dungeons changes.
+
 ## 26.53.313
 
 Not checked in game yet:

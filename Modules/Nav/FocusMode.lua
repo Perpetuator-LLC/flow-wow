@@ -27,6 +27,8 @@
 -- One thing leads at a time, the last you asked for: ticking Auto stops professions mode and puts the
 -- custom route aside; starting either of those puts Auto aside, and it goes on when they end.
 --
+-- (26.53.314) The dungeon, its quests and the question "Take me there?": AutoDungeons.lua (ns.autoDungeons, loaded after this one).
+--
 -- (Focus.lua is the custom route, ns.focus: an older name. This is ns.focusMode.)
 --
 -- ns.db.focusMode = { on, n (goes up with each choice of yours), zones = { { zone, name, why, at, now } } being worked,
@@ -34,7 +36,7 @@
 --   kept = { [zone] = name } the ones you had ticked when you let Flow pick, for when you choose yours again (nil: none),
 --   skip = { [zone] = name } (you said no), stuck = { [zone] = { level, done } } (nothing could be done there at that level),
 --   low = { [quest] = true } (far below you, taken while that tick was on: not one to drop),
---   area = zone (the one you're finishing), custom (your custom route leads), pick (its first step, put away meanwhile), log = { line }, weighed = { line } }
+--   dungeons = AutoDungeons.lua's, area = zone (the one you're finishing), custom (your custom route leads), pick (its first step, put away meanwhile), log = { line }, weighed = { line } }
 -------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -147,6 +149,7 @@ local function note(words)
     while #s.log > FM.LOG do table.remove(s.log, 1) end
     ns:Log("auto", words)
 end
+FM.Note = note   -- (AutoDungeons.lua writes in the same list)
 
 -- The route changed hands, or its zones did: everything that kept an answer looks again.
 function FM.Changed(why)
@@ -226,9 +229,11 @@ local function judge(g, id, c, ready)
     local pickup, level = tostring(g.key):find("^pickup:") ~= nil, tonumber(g.level)
     -- (What it's for is only asked when that decides: a zone has a hundred quests to pick up.)
     local plain = (pickup and c.zones[zone] and not FK.Low(level, c.level, true))
+    local come = ns.autoDungeons.Role(id)
     local s = { pickup = pickup, finished = (g.finished or ready) and true or false, level = level, mine = c.level,
         zone = zone, city = N.IsCity(zone), cont = cont, myCont = c.myCont, purpose = not plain and QP.For(id) or nil,
-        unpicked = not g.finished and D:Unpicked(id) and true or nil,
+        come = come, takes = come and ns.autoDungeons.Takes(id) or nil,
+        unpicked = come ~= "own" and not g.finished and D:Unpicked(id) and true or nil,
         battleground = ns.quests.GoalIsBattleground(g) and true or nil }
     if not s.purpose and (g.classQuest or g.questKind == "class") then s.purpose = { code = "class", ahead = 0 } end
     if not s.purpose and g.boon then s.purpose = { code = "boon", what = "XP bonus", ahead = 0 } end
@@ -344,6 +349,7 @@ function FM.Filter(list)
             end
         end
     end
+    ns.autoDungeons.Cut(list, how, aside)   -- (for the dungeon in mind: no more than there's room for)
     for _, g in ipairs(waiting) do
         local id = questOf(g.key)
         local q = quests[id]
@@ -445,7 +451,7 @@ function FM.Filter(list)
 end
 
 -- Does this step stay whatever zones count? (Nav.lua N:Collect: a quest to pick up outside them is dropped.)
-function FM.Keeps(g) return FM.how[g.key] == "need" end
+function FM.Keeps(g) return FM.how[g.key] == "need" or FM.how[g.key] == "come" end
 
 -- (26.53.299) A quest held for its elites, its level or your death there (Goals.lua, EliteAreas.lua, EliteDeaths.lua) is settled
 -- after FM.Filter: it was counted as one to do, so "2 quests at your level" stood there with nothing of them on the route, and
@@ -527,12 +533,16 @@ end
 -- N:Options' cut: what's here comes before everything elsewhere (FK.Split). near: yards that count as right beside you.
 function FM.Area(goals, me, near)
     local N, area = ns.nav, FM.AreaZone()
-    local here, away, n = FK.Split(goals, area, N.ZoneOf, questOf, function(g)
+    local function beside(g)
         for _, pt in ipairs(g.points or {}) do
             if me and pt.wx and pt.cont == me.cont and (pt.wx - me.wx) ^ 2 + (pt.wy - me.wy) ^ 2 < near * near then return true end
         end
         return false
-    end)
+    end
+    -- (26.53.314) A run you said yes to comes before the area and the zone, until it's over: a promise like a pick.
+    local run = ns.autoDungeons.Area(goals, me, beside)
+    if run then FM.split = nil return run end
+    local here, away, n = FK.Split(goals, area, N.ZoneOf, questOf, beside)
     FM.split = here and { zone = area, n = n } or nil
     if here and not next(away) then here, away = nil, nil end
     local r = { here = here, away = away, words = "after this area" }
@@ -541,6 +551,7 @@ function FM.Area(goals, me, near)
 end
 -- Is a step part of the area being finished? A crossing never leaves one of those behind (WholeWay.lua).
 function FM.Stays(g)
+    if ns.autoDungeons.holds and ns.autoDungeons.Going() then return ns.autoDungeons.Holds(g) end
     local area = FM.AreaZone()
     if not (area and questOf(g.key)) or g.optional then return false end
     for _, pt in ipairs(g.points or {}) do if pt.map and ns.nav.ZoneOf(pt.map) == area then return true end end
@@ -841,6 +852,7 @@ function FM.Tick()
     end
     if FM.wants then return FM.Choose(FM.wants.why, FM.wants.left) end
     if not FM.Leads() or FM.Settle(now) then return end
+    ns.autoDungeons.Tick()
     local N = ns.nav
     local me = N:PlayerPos()
     if not FM.OnTaxi() then
@@ -853,6 +865,7 @@ function FM.Tick()
         s.area = FM.area.zone
         if FM.AreaZone() ~= was then N.RequestCollect("Auto: you're in " .. tostring(N.ZoneNameOf(FM.area.zone))) end
     end
+    if ns.autoDungeons.holds and ns.autoDungeons.Going() then FM.none = {} return end   -- (on your way to a dungeon: the zone you left waits as it is)
     if FM.counting then return end   -- (the steps are being gathered: not counted yet)
     FM.none = FM.none or {}
     local W = ns.whereNext
@@ -1095,6 +1108,8 @@ function FM.Title()
     local z = s.zones and s.zones[1]
     if not z then return FM.NAME end
     if FM.wants then return FM.NAME .. ": " .. FM.wants.why .. ", looking for the next zone" end
+    local run = ns.autoDungeons.holds and ns.autoDungeons.Going()
+    if run then return string.format("%s: %s first, then %s", FM.NAME, tostring(run.name), FM.Names()) end
     if FM.split and not FM.Zones()[FM.split.zone] then
         return string.format("%s: %s first (%s), then %s", FM.NAME, tostring(ns.nav.ZoneNameOf(FM.split.zone)), plural(FM.split.n, "quest", "quests"), FM.Names())
     end
@@ -1128,6 +1143,8 @@ function FM.NowWords()
 end
 function FM.PickLine() return (FM.Mine() and FM.YOURS or FM.MANAGES) .. ": " .. (FM.NowWords()) end
 function FM.Short()
+    local run = ns.autoDungeons.holds and ns.autoDungeons.Going()
+    if run then return FM.NAME .. ": " .. tostring(run.name) .. " first" end
     if FM.split and not FM.Zones()[FM.split.zone] then return FM.NAME .. ": " .. tostring(ns.nav.ZoneNameOf(FM.split.zone)) .. " first" end
     return FM.NAME .. ": " .. FM.Names(1)
 end
@@ -1143,6 +1160,10 @@ function FM.Why(g)
         return string.format("%s is %s: %s.", tostring(N.ZoneNameOf(zone)), FM.Picks()[zone] and "one of the zones you ticked" or "the zone " .. FM.NAME .. " picked", tostring((S().zones[1] or {}).why))
     end
     if how == "area" then return string.format("You're in %s, and %s finishes what you can do here before you leave.", tostring(N.ZoneNameOf(FM.AreaZone())), FM.NAME) end
+    if how == "come" then
+        local mind = ns.autoDungeons.State().mind
+        return string.format("It's for %s, the dungeon %s has in mind, and who gives it is where you are.", tostring(mind and mind.name or "a dungeon"), FM.NAME)
+    end
     if how == "way" then return string.format("It's handed in when your way goes past it: %s makes no trip for it.", FM.NAME) end
     if how == "errand" then return string.format("It's close to your way: %s makes no trip for an errand.", FM.NAME) end
     return nil
@@ -1157,8 +1178,11 @@ function FM.Parked(id)
     local where = a.zone and tostring(ns.nav.ZoneNameOf(a.zone))
     local cont = ns.crossings.NAMES[a.cont]
     if a.finished then return cont and ("handed in when you're next in " .. cont) or "handed in when you're next there" end
-    if a.why == "run" then return "parked: for a dungeon you haven't ticked" end
+    local AD = ns.autoDungeons
+    if a.why == "come" then return string.format("parked: for %s, the dungeon %s has in mind", tostring((AD.State().mind or {}).name), FM.NAME) end
+    if a.why == "run" then return AD.On() and string.format("parked: for a dungeon %s doesn't have in mind now", FM.NAME) or "parked: for a dungeon you haven't ticked" end
     if a.why == "low" then
+        if AD.Role(id) then return string.format("parked: it opens a quest for %s", tostring((AD.State().mind or {}).name)) end
         if a.purpose then return string.format("parked: %s, and %s is on %s", QP.Short(a.purpose), FM.NAME, on) end
         if FM.Took(id) then return string.format("parked: low-level%s, and %s is on %s", where and (", in " .. where) or "", FM.NAME, on) end
         return string.format("level %s, %d levels under you, and nothing needs it", tostring(a.level), (FM.Level()) - (a.level or 0)), true
@@ -1171,9 +1195,15 @@ function FM.riding(id) return FM.how[id .. ":done"] == "way" end
 -- tick that would change it. (A zone counts by who gives the quest too: a delivery may be filed under where it goes.)
 FM.LOW_OFF = "it's low-level for you, and Low-level quests is off"
 function FM.Refuses(id)
-    local src, ZQ = ns.quests:Source(), ns.zoneQuests
+    local src, ZQ, AD = ns.quests:Source(), ns.zoneQuests, ns.autoDungeons
     local q = src and src.get and src.get(id)
     if type(q) == "table" then
+        if AD.Role(id) then   -- (for the dungeon in mind: taken from a giver where you are)
+            if not AD.Takes(id) then return AD.Role(id) == "own" and AD.NotNow(id) or nil end
+            local ui = q.starter and ZQ.UiOf(q.starter.zoneId or 0)
+            local zone = ui and ns.nav.ZoneOf(ui)
+            if zone and (FM.Zones()[zone] or zone == FM.AreaZone() or zone == FM.Here() or ns.nav.IsCity(zone)) then return nil end
+        end
         for _, area in ipairs({ q.zoneId or 0, q.starter and q.starter.zoneId or 0 }) do
             local ui = area > 0 and ZQ.UiOf(area)
             if ui and FM.Zones()[ns.nav.ZoneOf(ui)] then
@@ -1197,6 +1227,8 @@ function FM.Tip()
     out[#out + 1] = (FM.Mine() and FM.YOURS or FM.MANAGES) .. (after[1] and ". After this: " .. table.concat(after, ", ") or "") .. "."
     if FM.split then out[#out + 1] = string.format("In %s now: the route doesn't leave while there's something to do here.", tostring(ns.nav.ZoneNameOf(FM.split.zone))) end
     for _, l in ipairs(FM.HeldLines()) do out[#out + 1] = l.text .. "." end
+    local dungeon = ns.autoDungeons.Line()
+    if dungeon then out[#out + 1] = dungeon .. "." end
     local parked, drop = FM.Counts()
     if parked + drop > 0 then
         out[#out + 1] = string.format("In your quest log: %d parked%s. Flow Quest Log says why.", parked, drop > 0 and string.format(", %d nothing needs", drop) or "")
@@ -1309,9 +1341,16 @@ function FM.MenuItems()
         items[#items + 1] = it
     end
     local lines = FM.NowLines()
-    for _, l in ipairs(lines) do add(l.text, nil, l.tip, { label = true, now = true }) end
+    local AD, run = ns.autoDungeons, ns.autoDungeons.Going()
+    if run then add("Now: " .. AD.Line(), nil, "Its quests, then its entrance. " .. FM.Names() .. " goes on afterwards.", { label = true, dungeonLine = true }) end
+    for _, l in ipairs(lines) do add(run and l.text:gsub("^Now: ", "Then: ", 1) or l.text, nil, l.tip, { label = true, now = true }) end
+    if not run and FM.On() and AD.Line() then add(AD.Line(), nil, tostring(AD.State().mind.why) .. ". " .. FM.NAME .. " asks you when it's worth going.", { label = true, dungeonLine = true }) end
     for _, l in ipairs(FM.On() and FM.HeldLines() or {}) do add(l.text, nil, l.tip, { label = true, heldZone = l.zone }) end
     items[#items + 1] = { rule = true }
+    if run then
+        add("Skip " .. tostring(run.name), function() AD.Refuse(run) end, string.format("Its quests wait, none is dropped, and %s goes on with %s. It isn't asked about again until level %d.",
+            FM.NAME, FM.Names(), FM.Level() + AD.AGAIN), { skipRun = run.key })
+    end
     for _, l in ipairs(lines) do
         if l.zone then
             local function words(it)
@@ -1340,6 +1379,8 @@ function FM.MenuItems()
         if not items[#items].rule then items[#items + 1] = { rule = true } end
         add("Choose zones", function() C_Timer.After(0.05, function() ns.menu:Open(FM.ZoneItems()) end) end,
             "Let " .. FM.NAME .. " manage zones, or tick the ones it stays in.", { opens = true })
+        add("Choose dungeons", function() C_Timer.After(0.05, function() ns.menu:Open(ns.dungeons:MenuItems()) end) end,
+            "Let " .. FM.NAME .. " manage dungeons, or tick the ones you want.", { opens = true })
         add("What's parked, and why", function() ns.questHere.ShowAll() end,
             "Flow Quest Log: every quest you have, with why it waits or that nothing needs it.")
     end
@@ -1378,6 +1419,7 @@ ns:Register("routeMode", "focus", {
     filter = safely(function(list) return FM.Filter(list) end, function(list) return list end),
     objective = "auto", start = function() FM.Start() end, started = function() return S().on == true end, lit = FM.Lit, choosing = FM.Choosing,
     ended = FM.NAME .. " is off, and your own zones are back.", color = function() return ns.theme:ModeColor("auto") end,
+    runs = safely(function() return ns.autoDungeons.Rec() end), setRun = function(key, on) ns.autoDungeons.SetRun(key, on) end,
     yourTicks = true, zonesFirst = true, yourRuns = true, whyHow = "click " .. FM.NAME .. " under the Flow Tracker",
     area = safely(function(...) return FM.Area(...) end), stays = FM.Stays, keeps = FM.Keeps, parked = FM.Parked, took = FM.Took,
     lowLast = function(id, level) return FM.TakesLow() and FM.LowOne(id, level) end, customAdded = FM.CustomAdded,
@@ -1423,6 +1465,7 @@ function FM.Lines()
             add("steps: %d of %d kept (%s)", FM.kept, FM.of, table.concat(parts, ", "))
         end
     end
+    if s.on then for _, l in ipairs(ns.autoDungeons.Lines()) do out[#out + 1] = l end end
     if s.weighed and #s.weighed > 0 then
         out[#out + 1] = "  zones weighed at the last choice, the best first:"
         for _, l in ipairs(s.weighed) do out[#out + 1] = "    " .. l end

@@ -24,6 +24,7 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Auto picks the dungeon, and asks you first** (26.53.314, not checked in game yet): with Auto on, it has one dungeon in mind, takes its quests from givers you come past, and when it's worth going asks under the Flow Tracker: "Take me there" or "Not now". Yes puts it first on your route, and afterwards Auto goes back to your zone. Rather choose yourself? Click any dungeon in the Dungeons menu: "Let Auto manage dungeons" comes off and Auto stays on.
 - **Your walked paths as roads** (26.53.312, not checked in game yet): "Made clean (roads)" turns the tracks you walked side by side into one road each. It works while you play and says how far it is; until then, and wherever there is no road, your paths stay on the map. Every tick for the world map is in the Flow menu's Map too.
 - **"Let Auto manage zones"** (26.53.310, not checked in game yet): one tick at the top of the Zones menu while Auto is on. Ticked, the zones are dimmed; click one and it's ticked, the top tick comes off, and Auto stays in the zones you tick. Tick it again and Auto manages them; your ticks are kept for next time.
 - **What a dungeon run asks of you, at a glance** (26.53.308, not checked in game yet): point at the gold key above the Flow Tracker, or at the Dungeons button on the minimap: which dungeon and why, how long it takes, what to get first and where; every quest with Ctrl. Click it onto your route, or off again; Ctrl + click opens its map.
@@ -888,6 +889,9 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   area while there's something to do in it. A quest far below you is skipped unless your class, a dungeon you ticked, an XP bonus, a
   profession or a quest at your level needs it; the step says which. With Low-level quests ticked (the Flow menu, Route; 26.53.306) those in the zone it
   works are done too, before it moves on, and wait first when your quest log is nearly full. Hand-ins and errands elsewhere are done when they're on the way.
+  It manages dungeons too (26.53.314, not checked in game yet; "Let Auto manage dungeons", at the top of the Flow menu's Dungeons): one in mind at a time, at most 5 of its quests taken where you
+  are anyway, never a trip for one. When it's worth going it asks once, under the Flow Tracker; nothing of a dungeon is on your route without your yes. "Not now" holds for two levels, and a right-click on
+  its row takes that back. With dungeons of your own ticked you choose, until you tick that row.
   Flow Quest Log says what's parked and why, and what nothing needs. Click its line for other zones or to turn it
   off; your own zones, runs and custom route are never changed. The Flow menu, Order or Zones; Auto in the Flow Router; `/flow auto`.
 - **Flow Planner**: your route as a few stops, a place each, in the route's own order, with why each comes there and what isn't on it. Move a stop or a step, skip it, bring it back, undo:

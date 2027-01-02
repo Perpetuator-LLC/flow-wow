@@ -27,7 +27,14 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.313; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.314; unchecked)
+
+- [ ] (26.53.314) Auto on, dungeons of yours ticked: open the Flow menu, Dungeons. **See:** "Let Auto manage dungeons" at the top, not ticked, and your ticks as before. Tick it. **See:** the menu stays, every dungeon is grey but one, which says "in mind"; your runs are off the route, and the folded Dungeons row says "Auto". `/reload`. **See:** the same. **(unchecked)**
+- [ ] (26.53.314) Go on in your zone. **See:** a giver there with a quest for that dungeon is a step, with "(for <dungeon>)"; none in another zone, and no trip to a city for one. In Flow Quest Log its others say they are for the dungeon Auto has in mind. `/flow diag` after a `/reload`, under "auto": which dungeon, why, and what was taken for it. **(unchecked)**
+- [ ] (26.53.314) When a dungeon is worth going to, outside and out of a fight. **See:** one line under the Flow Tracker with "Take me there" and "Not now", nothing in chat, and no gold key while it's up; pointing at it shows the key's tooltip without its clicks. It doesn't hide the tracker's title or the line over it. **(unchecked)**
+- [ ] (26.53.314) "Not now". **See:** the line is gone and no other comes at this level; the dungeon's row says "not now, until level N". Right-click that row. **See:** the words are gone, and it may ask again. **(unchecked)**
+- [ ] (26.53.314) "Take me there". **See:** the run's quests, then its entrance come before everything else; the title says "Auto: <dungeon> first, then <zone>"; the arrow keeps to it through a `/reload` and a flight. Do the run and come out. **See:** "Auto: <dungeon> is done. Back to <zone>." in chat once, and the zone's steps again. Once more with "Skip <dungeon>" in Auto's menu before you go in. **(unchecked)**
+- [ ] (26.53.314) Click a grey dungeon in the menu. **See:** it's ticked and on your route, the top tick is off, no row is grey, Auto is still on. Turn Auto off. **See:** the Dungeons menu as it always was, with your ticks. **(unchecked)**
 
 - [ ] (26.53.313) A druid in Cat Form, buttons 1 and 2 on Fight, no press of your own. `/reload`. **See:** button 1: Shift Rake, Alt Faerie Fire, Ctrl Dash, Ctrl + Shift Feral Charge (Cat); button 2: Shift Rip, Alt Shred, Ctrl Cower, Ctrl + Shift War Stomp; the small icons still Shift, Ctrl, Alt, Ctrl + Shift in that order. `/reload` again, and again after a fight. **See:** the same, never back. **(unchecked)**
 - [ ] (26.53.313) Target a mob as a cat. Press Alt with button 1's key, then Ctrl. **See:** Faerie Fire on the mob, then Dash. Open from Prowl: only the key is another (Ravage). Change to Bear Form in the fight. **See:** Alt Moonfire or a debuff, Ctrl Challenging Roar (button 1); button 2's Alt Bash, Ctrl Feral Charge; back as a cat, the cat's again. **(unchecked)**

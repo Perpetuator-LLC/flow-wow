@@ -227,7 +227,7 @@ function L.IsStep(id)
     if (ns.db.nav.hidden or {})["pickup:" .. id] then return false, "you skipped it" end
     if ns.routeMode and ns.routeMode.Ask("refuses", id) then return false, ns.focusMode.NAME .. " leaves it out" end
     if ns.repeatables and ns.repeatables.Is(q.raw) then return false, "a repeatable hand-in" end
-    if ns.dungeons and ns.dungeons.Unpicked and ns.dungeons:Unpicked(id) then return false, "for a dungeon that isn't one of your runs" end
+    if ns.autoDungeons.Unpicked(id) then return false, "for a dungeon that isn't one of your runs" end
     local level = UnitLevel("player")
     if not Q.LevelFits(id, q.level, level) then return false, "above your level" end
     if (q.level or 0) < level - N.LOW_QUEST_BELOW and not N:Includes("lowQuests") then return false, "low level for you" end

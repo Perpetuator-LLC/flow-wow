@@ -1946,7 +1946,7 @@ function ns.quests.PickupRules(just)
     -- you haven't picked isn't a step at all (Dungeons.lua, D:Unpicked).
     function R.dungeonsOwn(q)
         local D = ns.dungeons
-        return D and (D:Claims(q.id) or D:Unpicked(q.id) ~= nil) or false
+        return D and (D:Claims(q.id) or ns.autoDungeons.Unpicked(q.id) ~= nil) or false
     end
     -- (0.35.939) The next part of a chain you're doing is offered though it's low level for you
     -- (QuestData.lua Q.ContinuesChain: a part before it is in your log, or handed in these last days).
@@ -1966,6 +1966,7 @@ function ns.quests.PickupRules(just)
         if R.boonOf(q) and R.within(q) then return true end
         if ns.flowPlan.Wants(q.id) then return true end   -- (26.52.52: added by name in Flow Planner)
         if ns.forNow.Due(q.id) then return true end       -- (dropped for now, and it's time: ForNow.lua)
+        if ns.autoDungeons.Takes(q.id) then return true end   -- (26.53.314: for the dungeon Auto has in mind, where you are: FocusPick.lua cuts the rest)
         if not (new or low) then return false, "\"New quests\" isn't ticked" end
         if not ((q.level or 0) >= R.floor or R.continues(q)) then return false, "low level for you" end
         if not (R.within(q) or ahead) then return false, "above your level" end
@@ -2080,7 +2081,7 @@ do
             local D = ns.dungeons
             local fit = D and D.Fit and D.Fit(q.id)
             if fit then
-                g.dungeonFit = fit.ok or nil   -- (not weighed as one above you: XpValue.lua)
+                g.dungeonFit = (fit.ok or ns.autoDungeons.Takes(q.id)) or nil   -- (not weighed as one above you: XpValue.lua)
                 g.details[2] = nil
                 for _, l in ipairs(D.PickupLines(q.id)) do g.details[#g.details + 1] = l end
             end

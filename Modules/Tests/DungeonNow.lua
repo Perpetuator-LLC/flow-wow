@@ -171,7 +171,7 @@ ns:Register("test", "click: the Dungeons section starts with the two windows and
     with(D, "Runs", function() return { } end, function()
     with(D, "empty", { run }, function()
     with(D, "PreparedKeys", function() return {} end, function()
-        local items = D:MenuItems()
+        local items = ns.menu.Here(D:MenuItems())   -- (Auto's tick is over them only while it leads)
         t:ok(items[2].title and items[3].map and items[4].dungeonWindow and items[5].text == D.KEY_TEXT, "Flow Dungeon Map, Flow Dungeon Quests, the dungeon key's tick")
         t:ok(items[6].rule and not items[6].sep, "then a line that doesn't end the section")
         t:eq(items[7].run, run.key, "then the dungeons")

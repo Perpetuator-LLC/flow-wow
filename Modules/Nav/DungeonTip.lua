@@ -14,7 +14,7 @@
 --   ------ its quests, by what you do and where; each with its level and its giver while Ctrl is held
 --
 -- DT.Rows makes it, without a frame: { { text, r, g, b } | { rule = true } }. DT.Over shows it, DT.Click does the clicks,
--- and DT.Lines gives it to a menu as lines. What is shown (st): { run }, { inside = a dungeon's name } or { why = lines }.
+-- and DT.Lines gives it to a menu as lines. What is shown (st): { run, clicks = false: without what a click does }, { inside = a dungeon's name } or { why = lines }.
 -------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -283,10 +283,9 @@ function DT.State()
     if inside then return { inside = inside } end
     local questie = D:Available() and true or false
     local runs = questie and D:Runs() or nil
-    local key = D:Prepared()
-    local run = runs and (key and D:Run(key) or D:Best()) or nil
+    local run = runs and D:KeyRun() or nil
     if run then return { run = run } end
-    return { why = DT.WhyNone({ questie = questie, reading = not runs, runs = runs }) }
+    return { why = runs and ns.autoDungeons.WhyNone() or DT.WhyNone({ questie = questie, reading = not runs, runs = runs }) }
 end
 
 -- The same as a menu's lines (the first gold, the rest white unless they have a colour of their own).
@@ -314,7 +313,7 @@ local over   -- { owner, st, anchor, foot }: the tooltip on screen
 function DT.Over(owner, st, anchor, foot)
     over = { owner = owner, st = st, anchor = anchor, foot = foot }
     ns.Tip(owner, anchor)
-    ns.buttonTip.Write(GameTooltip, DT.Rows(st, DT.Now(st, nil, foot)))
+    ns.buttonTip.Write(GameTooltip, DT.Rows(st, DT.Now(st, st.clicks, foot)))
     GameTooltip:Show()
     ns.stepTip.Keep(owner, DT.Again)
 end

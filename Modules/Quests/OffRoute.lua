@@ -245,7 +245,7 @@ function OR.Facts(id, offer)
     local custom = ns.focus and ns.focus.Active and ns.focus.Active() or false
     local line = custom and ns.focus.Sets()[id] and true or false
     f.custom = custom and not line and not planned
-    f.chosen = planned or line or ns.forNow.Due(id)
+    f.chosen = planned or line or ns.forNow.Due(id) or f.mode == nil and ns.autoDungeons.Takes(id)
     f.forNow = not (planned or line) and ns.forNow.WaitWords(id) or nil
     local skipped = TS.Find(N.hiddenGoals, id)
     if skipped then f.key = skipped.key end   -- (the step that takes it may be called after something else: that one is brought back)
@@ -256,7 +256,7 @@ function OR.Facts(id, offer)
     local held = TS.Find(N.blockedGoals, id)
     f.held = held and not held.leanHeld and not (f.here and refuted(held)) and (held.blockedBy or "it waits") or nil
     f.fit = D and D.Fit(id) or nil
-    f.unpicked = D and D:Unpicked(id) or nil
+    f.unpicked = D and ns.autoDungeons.Unpicked(id) or nil
     f.newOn, f.lowOn = N:Includes("newQuests") and true or false, N:Includes("lowQuests") and true or false
     -- The quest itself, by the rules its step would be made with.
     local kind = raw and N.QuestKind(raw) or ""
