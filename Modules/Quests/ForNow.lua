@@ -58,7 +58,7 @@ function FN.Why(r, o)
     if r.complete or r.parked or r.had or r.deliver or r.onRoute or r.battleground then return nil end
     if r.dungeon then return o.unpicked and { why = "dungeon", dungeon = r.dungeon } or nil end
     if r.heldAt and r.tough and r.heldAt > (o.level or 0) then
-        return { why = (r.heldWhy == "elite" or r.heldWhy == "elites") and "group" or "level", till = r.heldAt }
+        return { why = (r.heldWhy == "elite" or r.heldWhy == "elites" or r.heldWhy == "died") and "group" or "level", till = r.heldAt }
     end
     if o.zonesOff and not (r.place and r.place.unknown) then return { why = "zone" } end
     return nil

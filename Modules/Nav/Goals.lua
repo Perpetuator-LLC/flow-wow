@@ -1109,7 +1109,7 @@ function ns.quests.HoldTogether(goals, from, keyPrefix)
     for k = from or 1, #goals do
         local g = goals[k]
         if mine(g) and not g.heldAt and not g.blockedBy then
-            g.heldAt, g.heldWhy = at, by.heldWhy
+            g.heldAt, g.heldWhy, g.heldTo = at, by.heldWhy, by.heldTo
             g.blockedBy = string.format("the quest waits for %s (%s), so this waits too: back on the route at level %d (or in a group)",
                 tostring(by.target or "another objective"), tostring(by.blockedBy):match("^([^:]+)") or "held", at)
             g.blockedShort = "at level " .. at

@@ -659,7 +659,12 @@ their own (`EA.Counts`: things, places, people, pickups, hand-ins) by who lives 
 - **On the route**: `N:Collect` calls `EA.Apply(list)` before `N.ResolveNeeds`. `EA.Dress` works on a copy: " (elites)", `goal.amongElites`, its tooltip lines; alone and with `Q.HoldHard()` also
   `heldAt`, `heldWhy = "elites"`, `blockedBy`, so what depends on it says why. `goal.canPick`: its menu entry isn't grey, and a picked step (`EA.Picked`) isn't held. A step you've
   been on for `EA.STAY_SECS` and stand at (`EA.STAY_YARDS`) isn't taken away.
-- **Deaths**: `EA.Died` (from Engine.lua's death record) keeps `nav.eliteDeaths[step]` per character; held until you're a level above the one you died at.
+- **Deaths** (`Modules/Nav/EliteDeaths.lua`, `ns.eliteDeaths`, 26.53.299): `ED.Died` (from Engine.lua's death record) keeps `nav.eliteDeaths[step]` per character. `ED.Holds` is the rule, asked
+  each time the steps are gathered, so a saved death is judged by today's: at the level you died at, `ED.TWICE` deaths within `ED.SITTING` where you're `Q.ELITE_SOLO_ABOVE` above its
+  highest mob (`ED.Top`), one below that. `heldWhy = "died"`, `heldTo` the words; the whole quest waits (`Q.HoldTogether`).
+  What ends it for the quest at that level (`ED.Lift`, the record's `kept`): fighting its mobs there (`ED.Watch`, once a second), its count going up (`ED.Begin`; not in a group, nor by the fight you died in), a pick, or
+  "Keep it on my route" (`ED.MenuItem` in StepMenu.lua, the link in chat). `ED.Tell` says it once. A hold that takes the step you were at is a broken promise of theme `held`
+  (`N.NoteFirst`'s `old.held`); a death's is counted but isn't on the problems list. Tests: `Modules/Tests/EliteDeaths.lua`.
 - `EA.Look`, once a second, says "Elites ahead" (`EA.WarnNow`). "--- elite areas" in the diagnostics, "route: elites round your steps" in `/flow perf`. Tests: `Modules/Tests/EliteAreas.lua`.
 
 Steps that stand together (within `P.RUN_YARDS`) also move together when the planner polishes an order (`moveRun`).
@@ -992,6 +997,8 @@ old name, so who had it on has it on. Every name a player reads is `FM.NAME` and
 - `Modules/Nav/FocusMode.lua` (`ns.focusMode`, saved per character in `ns.db.focusMode`) is the route mode. `FM.Filter` cuts, on copies: a source's own
   step is never changed. `FM.Tick` (every 2 s) follows the area and asks whether a zone is done; `FM.Choose` weighs the zones under `N.Sliced`.
   `FM.Lines` is the diagnostics' "auto" section.
+- What's held for elites, its level or a death is settled after `FM.Filter`, so the mode's `last` word (`FM.Held`, 26.53.299) takes those quests off `FM.left` and keeps them in `FM.held`, by zone, for
+  `FM.HeldLines` and the title. Until then `FM.counting` is set and `FM.Tick` asks nothing. A zone with only those left is done; `FM.Reopen` undoes that when the player takes one back.
 - `N.ZonesFirstOn()` answers for the mode, `N.ZonesFirstSet()` is the player's own tick: menus and settings show and change that one.
 
 ### Aboard a boat or zeppelin

@@ -256,6 +256,7 @@ by its 5-second countdown, a setting doing what it says: counted, not a problem)
    a step done where you stand (a cast, `goal.anywhere`) is never arrived at (`RW.InPlace`), and a mode or an order switched on and off gives back the step that led before it (`Modules/Nav/ModeBack.lua`, 26.53.157).
    Theme `pass`: a later part of the plan put another step first (`P.led`, `P.PASSES`): that part's own "are you on your way to it?" is the rule to look at.
    Theme `gone`: the step wasn't there any more, and the record says why; its source has to keep it, not the planner.
+   Theme `held` (26.53.299): a hold took the step you were at: a death there (said in chat, `EliteDeaths.lua`), its elites or its level. The record has its words; look at whether that rule asks "are you at it already?".
 2. Theme `other` means the record can't tell the cause: add what would tell it (a field in
    `RW.CheckPromise`, a line in the log), the same change, so the next one is sorted.
 3. A theme that keeps growing after a fix means the fix was too narrow: look at all its records together.

@@ -248,7 +248,8 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 - **Build sets keeps your sets apart** (26.53.1, not checked in game yet): each spec's own set goes on before it's saved, nothing is saved when a
   piece is missing, and a set's right-click menu has "Back to how it was before ...".
 - **Warns about places full of elites** (26.52.127, not checked in game yet): a step in the middle of elites waits while you're alone, and
-  says "(elites)" and warns you on the way when you go. A step you died at to an elite isn't sent again at that level.
+  says "(elites)" and warns you on the way when you go. A quest you keep dying at waits a level, says so, and
+  is back when you go back and fight (26.53.299).
 - **A gear set's click takes every upgrade** (26.52.126, not checked in game yet): both better rings and trinkets go on at once, and what
   stays in your bags is named with why, with "sell it or wear it" to click. A yellow arrow marks an upgrade that waits.
 - **Your professions in one row** (26.52.125, not checked in game yet): the top of the Flow Router has a tab for your profession step and one for each gathering
@@ -1085,7 +1086,9 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   one, is held off the route (listed, locked) until you can do it or you're in a group.
 - **Steps among elites** (26.52.127, not checked in game yet): a step to pick something up, use something or talk to somebody where at least half
   the hostile mobs within 60 yards are elite waits the same way, with their names and levels. Right-click it, "Do this first", to go anyway: then
-  "Elites ahead" comes once on the way. A step you died at to an elite says so and waits until your next level.
+  "Elites ahead" comes once on the way. A step you died at to an elite waits until your next level: after two deaths
+  where you're three levels above its mobs, after one below that (26.53.299). Chat says so once, with "Keep it on my route" to click; going back and
+  fighting there does the same.
 - **Quest levels beside steps** follow the game's own map filter (Show quest levels, Quest difficulty
   color): red and orange above you, yellow full XP, green easy, olive when the XP drops, grey for none.
 - **Quests** (was Quest levels): in the Flow menu, how far above you a quest may be (your level, +1, +2 as it comes, +3,

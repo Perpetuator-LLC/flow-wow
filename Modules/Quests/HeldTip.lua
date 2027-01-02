@@ -54,6 +54,9 @@ function HT.Line(g, mobLevel, myLevel)
     local lv = (type(mobLevel) == "number" and mobLevel > 0) and mobLevel or dataLevel(g)
     local you = type(myLevel) == "number" and string.format(", you're %d", myLevel) or ""
     local why
+    if g.heldTo then   -- (26.53.299: EliteDeaths.lua, which takes your going back as the answer)
+        return string.format("Flow isn't recommending this now: %s. Back on your route at level %d, in a group, or when you fight it here again.", g.heldTo, g.heldAt)
+    end
     if g.elite then
         why = (lv and string.format("level %d elite", lv) or "an elite") .. you
     elseif g.hard and type(g.level) == "number" then

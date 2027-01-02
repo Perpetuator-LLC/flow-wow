@@ -1,5 +1,15 @@
 # Changelog
 
+## 26.53.299
+
+Not checked in game yet:
+
+- **One death doesn't take a quest off your route any more.** You died once to an elite in the middle of Call to Arms, at a level where its ogres are fine alone, went straight back and were winning; Flow had put the whole quest away until your next level and led you elsewhere, without a word. Now, where you're three levels above the mobs or more, it takes two deaths at the same place and level within about four hours. Below that one death is enough, as before.
+- **Going back is your answer.** Fight its mobs there, get one more of what the quest counts, or put it first, and the whole quest is on your route again. At that level it then stays, whatever happens.
+- **It's said when a quest has to wait for that**, once, in chat: until which level, how often you died there and to what, with "Keep it on my route" to click. The same is in its right-click menu in Flow Quest Log and the Flow Router, which say the reason too.
+- A quest put away by the old rule is back at your next `/reload`.
+- **Auto doesn't count a quest that's only waiting.** It said "2 quests at your level" with neither on the route, and the zone could never be done. Now it says "1 quest waits: too hard alone" in its menu, and in chat when it goes on to the next zone. Take one back, and Auto may return to that zone for it.
+
 ## 26.53.298
 
 Not checked in game yet:

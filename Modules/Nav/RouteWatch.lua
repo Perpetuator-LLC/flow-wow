@@ -429,8 +429,9 @@ RW.AT_TRAVEL = 150   -- yards from a travel step's spot
 function RW.Broken(c)
     if type(c) ~= "table" or not c.onRoute or c.picked or c.onTheWay then return false end
     -- (0.35.927: c.login: the step first when you logged out, a promise however far you'd gone: LoginPromise.lua.)
-    return RW.Went(c) or c.login and true or false
+    return RW.Went(c) or (c.login or c.taken) and true or false
 end
+RW.AT_HELD = 100   -- yards from a step: you were at it
 -- Pure: have you gone for a step? c: { progress, elapsed, atTravel } (TravelPromise.lua asks too)
 function RW.Went(c)
     return (c.progress or 0) >= RW.PROMISE_YARDS or ((c.elapsed or 0) >= RW.PROMISE_SECS and (c.progress or 0) > 50) or c.atTravel and true or false
@@ -446,6 +447,7 @@ RW.THEMES = {
     travel = "a flight or zeppelin you went for lost the step it was for",
     waits = "the step was made to wait for another (an escort, a pickup or a hand-in put before it)",   -- (0.35.863)
     cut = "the step fell out of the steps planned (the cut to the nearest)",                -- (0.35.863)
+    held = "the step you were at was taken off the route by a hold: a death there, its elites or its level (the record says which)",   -- (26.53.299)
     gone = "the step itself wasn't there any more: what makes it had let it go (the record says why)",   -- (26.53.72)
     pass = "a later part of the plan put another step first, after the keep-first rule (the record says which)",   -- (26.53.97)
     login = "the step first when you logged out (or reloaded) wasn't first after it",       -- (0.35.927)
@@ -469,6 +471,7 @@ function RW.Theme(c)
     if type(c) ~= "table" then return "other" end
     local key = tostring(c.newKey or "")
     if c.took == "countdown" then return "countdown" end   -- (0.35.945: whatever went first, the countdown let it)
+    if c.held then return "held" end
     if c.forcedBy == "urgent" or c.forcedBy == "started" then return "urgent" end   -- (26.53.200: a quest that began: StartedQuest.lua)
     if c.login then return "login" end   -- (0.35.927: whatever took over, it did so across a logout)
     if c.keep == "waits" or c.keep == "after" then return "waits" end
@@ -537,11 +540,13 @@ function RW.CheckPromise(old, new, e)
     if not (old and start and start.key == old.key and old.yards and old.yards >= 0 and start.yards) then return nil end
     local wayTo = ns.nav and ns.nav.Goals and RW.WayTo(ns.nav:Goals(), new.key, old.key)
     -- (0.35.852) A travel step's promise is the trip: a step near the flight master isn't "on the way" to it.
-    local c = { progress = start.yards - old.yards, elapsed = (e.t or 0) - (start.t or 0), onRoute = old.onRoute,
+    local c = { progress = start.yards - old.yards, elapsed = (e.t or 0) - (start.t or 0), onRoute = old.onRoute or old.held ~= nil,
+                -- (26.53.299) Held while you were at it: broken however near you started. A death there is always that.
+                taken = old.held and (old.held.why == "died" or old.yards <= RW.AT_HELD) or nil,
                 -- (26.52.95) One done on the way to the fixed steps isn't turned from: it goes on as you walk (Spread.lua).
-                onTheWay = wayTo or (ns.spread and ns.spread.IsAlong(old.key)) or RW.PutOff(ns.planner and ns.planner.beside, old.key, new.key)
+                onTheWay = not old.held and (wayTo or (ns.spread and ns.spread.IsAlong(old.key)) or RW.PutOff(ns.planner and ns.planner.beside, old.key, new.key)
                     or (ns.roundTrip and ns.roundTrip.PutOff(old.key, new.key))   -- (26.53.15: a town's steps before the way home)
-                    or (old.leads ~= nil and new.key == old.leads) or (not old.travel and not RW.Leaves(new.key) and RW.OnTheWay(new.yards, old.newToOld, old.yards)),
+                    or (old.leads ~= nil and new.key == old.leads) or (not old.travel and not RW.Leaves(new.key) and RW.OnTheWay(new.yards, old.newToOld, old.yards))),
                 -- (0.35.945: Take it, clicked on the quicker-way bar, is your pick too.)
                 picked = e.why == "you picked it" or e.forcedBy == "you picked it" or e.took == "click" or RW.ChoiceChanged(start),
                 atTravel = old.travel and old.yards <= RW.AT_TRAVEL or nil, login = old.login }
@@ -555,10 +560,11 @@ function RW.CheckPromise(old, new, e)
     local steadyWon = steady and steady.newKey == new.key and not steady.kept and not (kw and kw.code ~= "weighed")
     local theme = RW.Theme({ newKey = new.key, newText = new.text, added = e.added, forcedBy = e.forcedBy or e.why,
                              led = PL and PL.led and PL.led.from == old.key and PL.led.by or nil,
-                             oldAway = old.away, steadyWon = steadyWon, travel = old.travel, keep = kw and kw.code, login = old.login,
+                             oldAway = old.away, steadyWon = steadyWon, travel = old.travel, held = old.held ~= nil, keep = kw and kw.code, login = old.login,
                              took = e.took })
     local more = {}
     if e.took == "countdown" then more[#more + 1] = "a quicker way, taken by the countdown (nobody clicked)" end
+    if old.held then more[#more + 1] = "held: " .. tostring(old.held.words) end
     if old.login then more[#more + 1] = "first at logout" .. (old.loginWhy and (" (held: " .. tostring(old.loginWhy) .. ")") or "") end
     if old.travel then more[#more + 1] = string.format("you were %d yd from it", math.floor(old.yards + 0.5)) end
     -- (26.53.97) Whatever it answered: "first" and "weighed" said nothing here, and a broken promise of theme "other" was bare.
@@ -577,7 +583,8 @@ function RW.CheckPromise(old, new, e)
     if steadyWon and not kw and PL.SteadyWords then more[#more + 1] = PL.SteadyWords(steady) end
     if e.added and #e.added > 0 then more[#more + 1] = "came in: " .. table.concat(e.added, "; ", 1, math.min(3, #e.added)) end
     local p = { t = e.t, theme = theme, fromText = old.text, toText = new.text, progress = c.progress, elapsed = c.elapsed,
-                left = old.yards, zone = e.zone, more = #more > 0 and table.concat(more, " | ") or nil }
+                left = old.yards, zone = e.zone, more = #more > 0 and table.concat(more, " | ") or nil,
+                said = old.held and old.held.why == "died" or nil }   -- (told in chat with the way back: counted, not a problem)
     return RW.NotePromise(p)
 end
 -- Keeps one: this session's list, the saved record, the log and the problems list. p: RW.PromiseLine's
@@ -591,7 +598,7 @@ function RW.NotePromise(p)
     end
     ns:Log("nav", "broken promise: " .. RW.PromiseLine(p))
     -- (0.35.945: the countdown's is counted and logged, not a problem: it's a setting doing what it says.)
-    if theme ~= "countdown" and ns.problems and ns.problems.Note then
+    if theme ~= "countdown" and not p.said and ns.problems and ns.problems.Note then
         ns.problems.Note("route", "broken promise", "the route turned away from a step you'd travelled toward: " .. tostring(RW.THEMES[theme] or theme))
     end
     return p

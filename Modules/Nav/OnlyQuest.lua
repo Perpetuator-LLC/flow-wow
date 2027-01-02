@@ -100,7 +100,7 @@ function OQ.Released(g)
     if not (g.heldAt and g.blockedBy) then return g end
     local c = {}
     for k, v in pairs(g) do c[k] = v end
-    c.heldAt, c.heldWhy, c.heldWith, c.blockedBy, c.blockedShort = nil, nil, nil, nil, nil
+    c.heldAt, c.heldWhy, c.heldWith, c.heldTo, c.blockedBy, c.blockedShort = nil, nil, nil, nil, nil, nil
     c.details = { OQ.HARD }
     for _, l in ipairs(g.details or {}) do if not tostring(l):find("Held off the route", 1, true) then c.details[#c.details + 1] = l end end
     return c

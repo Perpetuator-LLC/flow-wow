@@ -49,7 +49,7 @@ FM.AGAIN = 300        -- seconds before it looks again when no zone had anything
 FM.LOG = 14
 FM.PICK_SECS = 1.5    -- seconds after your last tick before it chooses: several ticks move the route once
 FM.gen = 0            -- gatherings it has cut
-FM.how, FM.aside, FM.left, FM.waits = {}, {}, {}, {}
+FM.how, FM.aside, FM.left, FM.waits, FM.held, FM.ids = {}, {}, {}, {}, {}, {}
 
 ns:OnLoad(function(saved) saved.focusMode = saved.focusMode or {} end)
 ns:PerCharacter("focusMode")
@@ -380,7 +380,8 @@ function FM.Filter(list)
     end)
     kept = FM.DropWaiting(kept, list, c.pick)
     -- What's left to do in each zone, for "is it done?" and the title.
-    local left, counted, on = {}, {}, {}
+    local left, on = {}, {}
+    local counted = {}   -- { [zone] = { [quest] = true } }: the ones counted (FM.Held)
     for _, g in ipairs(kept) do on[g.key] = g end
     for _, g in ipairs(kept) do
         local id = questOf(g.key)
@@ -390,8 +391,9 @@ function FM.Filter(list)
             for _, dep in ipairs(g.deps or {}) do
                 if on[dep] and placeOf(on[dep], c) ~= zone then elsewhere = true end
             end
-            if zone and not elsewhere and not counted[zone .. ":" .. id] then
-                counted[zone .. ":" .. id] = true
+            if zone and not elsewhere and not (counted[zone] and counted[zone][id]) then
+                counted[zone] = counted[zone] or {}
+                counted[zone][id] = true
                 left[zone] = (left[zone] or 0) + 1
             end
         end
@@ -403,12 +405,76 @@ function FM.Filter(list)
         for _ in pairs(ids) do waits[zone] = waits[zone] + 1 end
     end
     FM.how, FM.aside, FM.left, FM.waits = how, aside, left, waits
+    FM.ids, FM.counting = counted, true   -- (until FM.Held: some of them may turn out to be held)
     FM.kept, FM.of, FM.gen = #kept, #list, FM.gen + 1
     return kept
 end
 
 -- Does this step stay whatever zones count? (Nav.lua N:Collect: a quest to pick up outside them is dropped.)
 function FM.Keeps(g) return FM.how[g.key] == "need" end
+
+-- (26.53.299) A quest held for its elites, its level or your death there (Goals.lua, EliteAreas.lua, EliteDeaths.lua) is settled
+-- after FM.Filter: it was counted as one to do, so "2 quests at your level" stood there with nothing of them on the route, and
+-- the zone was never done. The mode's last word on the route takes them off the count, and keeps them to be said:
+-- FM.held = { [zone] = { n, names = { "Call to Arms (you died here twice to ...)" } } }.
+FM.HARD = { elite = true, elites = true, level = true, died = true }
+-- Pure: { [quest] = its held step }: quests with a step held for being too hard alone, and no objective on the route
+function FM.HardOnes(shown, blocked)
+    local out = {}
+    for _, g in ipairs(blocked or {}) do
+        local id = g.heldAt and FM.HARD[g.heldWhy or ""] and not g.key:find("^pickup:") and questOf(g.key)
+        if id and (not out[id] or g.heldWhy == "died" and out[id].heldWith) then out[id] = g end
+    end
+    for _, g in ipairs(next(out) and shown or {}) do
+        local id = questOf(g.key)
+        if id and out[id] and not g.key:find(":done$") then out[id] = nil end
+    end
+    return out
+end
+function FM.Held(shown, blocked)
+    local held, c = {}, context()
+    for id, g in pairs(FM.HardOnes(shown, blocked)) do
+        for zone, ids in pairs(FM.ids) do
+            if ids[id] then ids[id] = nil; FM.left[zone] = math.max(0, (FM.left[zone] or 0) - 1) end
+        end
+        local zone = ns.quests:InLog(id) and FM.how[g.key] and FM.how[g.key] ~= "way" and placeOf(g, c)
+        if zone then
+            local h = held[zone] or { n = 0, names = {} }
+            held[zone] = h
+            h.n, h.names[h.n + 1] = h.n + 1, string.format("%s (%s)", tostring(g.title or g.text or id), g.heldTo or "level " .. g.heldAt)
+        end
+    end
+    for _, h in pairs(held) do table.sort(h.names) end
+    FM.held, FM.counting = held, nil
+    return shown
+end
+-- "1 quest waits: too hard alone", or nil
+function FM.HeldWords(zone)
+    local h = FM.held[zone or 0]
+    return h and (h.n == 1 and "1 quest waits: too hard alone" or h.n .. " quests wait: too hard alone") or nil
+end
+-- The lines about them: each zone being worked, and the one you're in. -> { { text, tip } }
+function FM.HeldLines()
+    local out, seen, area = {}, {}, FM.AreaZone()
+    local function add(zone, name)
+        local words = not seen[zone] and FM.HeldWords(zone)
+        seen[zone] = true
+        if words then
+            out[#out + 1] = { zone = zone, text = name .. ": " .. words,
+                tip = table.concat(FM.held[zone].names, "; ") .. ". Back on the route at a higher level or in a group. To do one now, right-click it in Flow Quest Log." }
+        end
+    end
+    for _, z in ipairs(S().zones or {}) do add(z.zone, tostring(z.name)) end
+    if area then add(area, tostring(ns.nav.ZoneNameOf(area))) end
+    return out
+end
+-- You've taken one back (EliteDeaths.lua): its zone isn't done after all.
+function FM.Reopen(zone)
+    local stuck = S().stuck
+    if not (zone and stuck and stuck[zone]) then return false end
+    stuck[zone] = nil
+    return true
+end
 
 -- N:Options' cut: what's here comes before everything elsewhere (FK.Split). near: yards that count as right beside you.
 function FM.Area(goals, me, near)
@@ -470,7 +536,7 @@ function FM.Tally(pause)
         end
     end
     -- Your quest log: each quest where it's done, or where it's handed in once it's finished.
-    local seen, work = {}, {}
+    local seen, work, hard = {}, {}, FM.HardOnes(nil, N.blockedGoals)   -- (one that's held is no reason to go there)
     for _, g in ipairs(N.allSteps or {}) do
         local id = questOf(g.key)
         if id and Q:InLog(id) and not g.key:find("^pickup:") and not g.key:find(":done$") then work[id] = true end
@@ -479,6 +545,7 @@ function FM.Tally(pause)
         local id = questOf(g.key)
         local hand = g.finished and true or false
         if id and Q:InLog(id) and not seen[id] and not g.key:find("^pickup:") and not g.blockedBy and not g.optional
+            and (hand or not (hard[id] or ns.eliteDeaths.Waits(g.key)))
             and (hand or (not (g.key:find(":done$") and work[id]) and not (D.Of(id)) and not ns.quests.GoalIsBattleground(g))) then
             local z = at(N.GoalZone(g))
             local p = z and QP.For(id)
@@ -738,6 +805,7 @@ function FM.Tick()
         s.area = FM.area.zone
         if FM.AreaZone() ~= was then N.RequestCollect("Auto: you're in " .. tostring(N.ZoneNameOf(FM.area.zone))) end
     end
+    if FM.counting then return end   -- (the steps are being gathered: not counted yet)
     FM.none = FM.none or {}
     local W = ns.whereNext
     if W.scanning or W.recounting or W.forLevel ~= FM.Level() then W.ByZone() return end
@@ -756,7 +824,8 @@ function FM.Tick()
             FM.none[z.zone], FM.full = nil, nil
             s.stuck = s.stuck or {}
             s.stuck[z.zone] = { level = FM.Level(), done = verdict == "done" or nil }
-            return FM.Leave(z.zone, verdict == "done" and (z.name .. " is done for now") or ("nothing in " .. z.name .. " can be done now"), "a zone done")
+            local held = FM.HeldWords(z.zone)   -- (said here, once: it goes on without them)
+            return FM.Leave(z.zone, verdict == "done" and (z.name .. " is done for now" .. (held and " (" .. held .. ")" or "")) or ("nothing in " .. z.name .. " can be done now"), "a zone done")
         elseif FM.none[z.zone] and now - (FM.asked or 0) >= 3 then
             FM.asked = now
             if W.stale then W.Recount() end
@@ -946,9 +1015,11 @@ function FM.Title()
     end
     local n = 0
     for _, e in ipairs(s.zones) do n = n + (FM.left[e.zone] or 0) end
+    local held
+    for _, e in ipairs(n == 0 and s.zones or {}) do held = held or FM.HeldWords(e.zone) end
     if n == 0 then n = z.now or 0 end
     local after = #FM.After()
-    return string.format("%s: %s, %s at your level%s", FM.NAME, FM.Names(), plural(n, "quest", "quests"), after > 0 and (", then " .. plural(after, "more zone", "more zones")) or "")
+    return string.format("%s: %s, %s%s", FM.NAME, FM.Names(), held or plural(n, "quest", "quests") .. " at your level", after > 0 and (", then " .. plural(after, "more zone", "more zones")) or "")
 end
 -- The zones you ticked that come after the ones being worked, by name.
 function FM.After()
@@ -1030,6 +1101,7 @@ function FM.Tip()
     local after = FM.After()
     if after[1] then out[#out + 1] = "Your other zones, after that: " .. table.concat(after, ", ") .. "." end
     if FM.split then out[#out + 1] = string.format("In %s now: the route doesn't leave while there's something to do here.", tostring(ns.nav.ZoneNameOf(FM.split.zone))) end
+    for _, l in ipairs(FM.HeldLines()) do out[#out + 1] = l.text .. "." end
     local parked, drop = FM.Counts()
     if parked + drop > 0 then
         out[#out + 1] = string.format("In your quest log: %d parked%s. Flow Quest Log says why.", parked, drop > 0 and string.format(", %d nothing needs", drop) or "")
@@ -1117,6 +1189,7 @@ function FM.MenuItems()
     end
     local lines = FM.NowLines()
     for _, l in ipairs(lines) do add(l.text, nil, l.tip, { label = true, now = true }) end
+    for _, l in ipairs(FM.On() and FM.HeldLines() or {}) do add(l.text, nil, l.tip, { label = true, heldZone = l.zone }) end
     items[#items + 1] = { rule = true }
     for _, l in ipairs(lines) do
         if l.zone then
@@ -1189,6 +1262,7 @@ ns:Register("routeMode", "focus", {
     setZone = FM.SetPick, setZones = FM.SetPicks, picks = FM.Picks, doneZones = FM.DoneZones, zoneLine = FM.PickLine,
     aside = function() if type(FM.all) == "table" then return FM.all, FM.NAME end end,
     asideBy = function(words) if words == FM.NAME then return FM.NAME, "turn it off" end end,
+    last = safely(function(shown, blocked) return FM.Held(shown, blocked) end, function(shown) return shown end),
     title = FM.Title, short = FM.Short, empty = FM.Empty, refuses = FM.Refuses, why = FM.Why, menu = FM.MenuItems, tip = FM.Tip,
     stop = FM.Stop, row = true,
     idle = FM.Waits, choice = function() return "focus" .. tostring(S().n or 0) end,

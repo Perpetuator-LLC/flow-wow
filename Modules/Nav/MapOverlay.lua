@@ -2868,6 +2868,7 @@ function M.FoldOf(goal)
     local why = type(goal) == "table" and goal.blockedBy
     if type(why) ~= "string" then return nil end
     if goal.leanHeld then return "lean" end
+    if goal.heldWhy == "died" and not goal.heldWith then return nil end   -- (26.53.299: a click takes it back, EliteDeaths.lua)
     for _, f in ipairs(M.FOLDS) do
         for _, pat in ipairs(f.match) do if why:find(pat) then return f.kind end end
     end

@@ -95,6 +95,7 @@ function SM.Items(g, o)
     local items = { { title = true, text = o.title or ns.craftFirst.Text(g) or "This step" } }
     local function add(it) if it then items[#items + 1] = it end end
     if not o.left then add(SM.OpenItem(o.open or function() N:OpenStop(g, o.owner) end, id, g.title)) end
+    add(ns.eliteDeaths.MenuItem(g.key))   -- (26.53.299: it waits because you died there: the one click that takes it back)
     -- (26.53.125) That quest and nothing else (OnlyQuest.lua), one that waits too: the click says for what.
     add(ns.onlyQuest.StepItem(g, o.after))
     -- (A step across the sea can't be walked to, but its zeppelin or boat can: Crossings.lua.)

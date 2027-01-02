@@ -17,7 +17,7 @@
 --   * a step with several spots goes by its easiest one; alone, its spots among elites are left out.
 -- Such a step follows "Hold hard and elite quests while solo", by the kill steps' own rule: held until you're
 -- ns.quests.ELITE_SOLO_ABOVE levels above them. In a group, with that off, or picked by you, it stays on the route and
--- Flow says "Elites ahead" once on the way there. A step you died at to an elite is held at that level too.
+-- Flow says "Elites ahead" once on the way there. A step you died at to an elite: EliteDeaths.lua.
 --
 -- Heights aren't known: a giver on the hill over a cave of elites reads as among them. A dungeon's own doorstep
 -- (EA.DOOR) is left alone for that and because you go there with a group.
@@ -47,7 +47,6 @@ EA.KEEP = 60        -- spots among elites kept over a reload
 EA.STAY_SECS = 60   -- on your route this long, and you're at it: it stays
 EA.STAY_YARDS = 100
 EA.DIED_AMONG, EA.DIED_NEAR = 200, 100   -- yards from the step's spot: you died "there"
-EA.DEATHS = 40      -- deaths kept
 EA.MET = 150        -- mobs kept that the quest data doesn't have, or has with another rank
 
 local dist = ns.api.Dist
@@ -138,7 +137,7 @@ function EA.SoloAt(v) return (v.top or 0) + ns.quests.ELITE_SOLO_ABOVE end
 -- Why a held step waits. v: the verdict (nil: only a death); d: the death there (nil: none); at: the level; cap: the highest there is.
 function EA.HeldText(v, d, at, cap)
     local why
-    if d then why = string.format("you died here to %s", EA.Killer(d))
+    if d then why = ns.eliteDeaths.Words(d)
     else why = string.format("among elites (%s, %s), hard alone", tostring(v.kinds[1].name), EA.Levels(v.kinds[1])) end
     if cap and at > cap then return why .. ": back on the route in a group", "in a group" end
     return string.format("%s: back on the route at level %d (or in a group)", why, at), "at level " .. at
@@ -421,11 +420,11 @@ end })
 
 -- Pure: one step with what's known of its place. -> the step to use (a copy when anything changes: a source may hand
 -- back the same step next time), whether it's held. s: EA.Step's; d: your death there (or nil);
--- o = { level, hold (the setting), group, picked, stay (you're at it already), door (a dungeon's), cap }
+-- o = { level, hold (the setting), group, picked, kept (you went back after a death there: EliteDeaths.lua), stay (you're at it already), door (a dungeon's), cap }
 function EA.Dress(g, s, d, o)
     local v = s.state == "among" and s.v or nil
     if v and o.level >= EA.SoloAt(v) then v = nil end
-    local alone = o.hold and not o.group and not o.picked and not o.door
+    local alone = o.hold and not o.group and not o.picked and not o.door and not o.kept
     local some = {}
     if s.state == "some" and alone then
         for i, b in pairs(s.bad) do if o.level < EA.SoloAt(b) then some[i] = b end end
@@ -450,12 +449,12 @@ function EA.Dress(g, s, d, o)
         c.weight = (g.weight or 1) * 1.6   -- (planned later, as a kill step's elites are)
         details[#details + 1] = string.format("Among elites: %s. Hard alone at your level.", EA.Names(v.kinds, 4))
     end
-    if d then details[#details + 1] = string.format("You died here to %s, at level %s.", EA.Killer(d), tostring(d.me)) end
-    -- (A death holds it at the level you died at; the place itself, until you're above its mobs.)
-    local again = d and o.level <= (tonumber(d.me) or 0)
+    if d then details[#details + 1] = string.format("You died here%s to %s, at level %s.", ns.eliteDeaths.Times(d), EA.Killer(d), tostring(d.me)) end
+    -- (A death holds it at the level you died at, when it does: ED.Holds; the place itself, until you're above its mobs.)
+    local again = ns.eliteDeaths.Holds(d, o.level)
     if alone and (again or (v and not o.stay)) then
         local at = max(v and EA.SoloAt(v) or 0, again and d.me + 1 or 0)
-        c.heldAt, c.heldWhy = at, "elites"
+        c.heldAt, c.heldWhy, c.heldTo = at, again and "died" or "elites", again and ns.eliteDeaths.Words(d) or nil
         c.canPick = true   -- (its menu's "Add to my custom route" isn't grey: Nav.lua N.CustomStepItem)
         c.blockedBy, c.blockedShort = EA.HeldText(v, again and d or nil, at, o.cap)
         details[#details + 1] = "Held off the route while you're alone (setting: Hold hard and elite quests while solo). Your call: put it first and it stays, and it counts if you do it."
@@ -464,7 +463,7 @@ function EA.Dress(g, s, d, o)
     return c, false
 end
 
-local function yardsTo(g, p)
+function EA.YardsTo(g, p)
     local best
     for _, pt in ipairs(p and g.points or {}) do
         if pt.wx and pt.cont == p.cont then
@@ -474,18 +473,21 @@ local function yardsTo(g, p)
     end
     return best
 end
+local yardsTo = EA.YardsTo
 
+function EA.InGroup() return IsInGroup ~= nil and IsInGroup() and true or false end
 local function apply(list)
     local N, now, p = ns.nav, GetTime(), ns.nav:PlayerPos()
     local deaths = ns.db.nav.eliteDeaths or {}
-    local level = UnitLevel("player")
+    local level = ns.eliteDeaths.Level()
     local doors = {}
     for _, g in ipairs(list) do
         if type(g.key) == "string" and g.key:find("^dungeon:") and g.points then doors[#doors + 1] = g.points[1] end
     end
-    local o = { level = level, hold = ns.quests.HoldHard(), group = IsInGroup ~= nil and IsInGroup() or false,
+    local o = { level = level, hold = ns.quests.HoldHard(), group = EA.InGroup(),
                 cap = GetMaxPlayerLevel and ns.api.Safe(GetMaxPlayerLevel()) or 60 }
     local picked = EA.Picked(list)
+    local kept = ns.eliteDeaths.Begin({ level = level, alone = o.hold and not o.group, picked = picked })
     local counted, judged, held, yours = 0, {}, {}, {}
     for i, g in ipairs(list) do
         local mine, d = EA.Counts(g), type(g.key) == "string" and deaths[g.key] or nil
@@ -512,7 +514,7 @@ local function apply(list)
             local s = EA.Step(facts, tonumber(g.level))
             if #facts == 0 then s.state = "clear" end
             local pt = g.points and g.points[1]
-            o.picked, o.door, o.stay = picked[g.key] or false, false, false
+            o.picked, o.door, o.stay, o.kept = picked[g.key] or false, false, false, kept[ns.eliteDeaths.Whose(g.key)] or false
             for _, e in ipairs(doors) do
                 if pt and pt.wx and e.wx and e.cont == pt.cont and dist(e.wx, e.wy, pt.wx, pt.wy) <= EA.DOOR then o.door = true end
             end
@@ -531,16 +533,17 @@ local function apply(list)
                 onRoute[g.key] = nil
                 local quest = g.key:match("^(%d+:)")
                 if quest then held[quest] = true end
+                if g.heldWhy == "died" then ns.eliteDeaths.Tell(g, d, o.cap) end
             else
                 onRoute[g.key] = onRoute[g.key] or now
-                local quest = (o.picked or o.stay) and g.key:match("^(%d+:)")
+                local quest = (o.picked or o.stay or o.kept) and g.key:match("^(%d+:)")
                 if quest then yours[quest] = true end
             end
             judged[#judged + 1] = { key = g.key, text = was.text, s = s, held = isHeld and g.heldAt or nil, danger = g.amongElites ~= nil,
-                picked = o.picked, door = o.door, stay = o.stay, died = d }
+                picked = o.picked, door = o.door, stay = o.stay, kept = o.kept, died = d }
         end
     end
-    -- (A quest with a held objective waits whole, as for a kill step: Goals.lua. Not when you picked one of its steps.)
+    -- (A quest with a held objective waits whole, as for a kill step: Goals.lua. Not when you picked one of its steps, or went back to it.)
     for quest in pairs(held) do if not yours[quest] then ns.quests.HoldTogether(list, 1, quest) end end
     EA.judged = judged
     if next(EA.waiting) then EA.Start() end
@@ -586,30 +589,8 @@ function EA._Forget() said = nil end   -- (tests)
 ns.perf.Every(1, "elites ahead (1/s)", EA.Look, { outside = true })
 
 -------------------------------------------------------------------------------
--- What you met there yourself, and where you died
+-- What you met there yourself
 -------------------------------------------------------------------------------
-
--- You died (Engine.lua). enemy: { name, level, class }: what you were fighting.
-function EA.Died(enemy, level)
-    local class = enemy and enemy.class
-    if not (class == "elite" or class == "rareelite" or class == "worldboss") then return nil end
-    if select(2, ns.inside.Where()) ~= "none" then return nil end
-    local N = ns.nav
-    local p = N:PlayerPos()
-    local steps = {}
-    for i, s in ipairs(N.plan or {}) do
-        if i > 10 then break end
-        steps[i] = { key = s.goal.key, yards = yardsTo(s.goal, p), among = s.goal.amongElites ~= nil }
-    end
-    local key = EA.DiedAt(steps)
-    if not key then return nil end
-    ns.db.nav.eliteDeaths = ns.db.nav.eliteDeaths or {}
-    ns.db.nav.eliteDeaths[key] = { name = enemy.name or "an elite", mob = enemy.level, me = level, at = time() }
-    EA.Trim(ns.db.nav.eliteDeaths, EA.DEATHS)
-    ns:Log("nav", string.format("died to an elite at a step: %s to %s, level %s", key, tostring(enemy.name), tostring(level)))
-    N.RequestCollect("you died to an elite at a step")
-    return key
-end
 
 -- Pure: keeps a mob met. store: [npc id] = { name, min, max, elite, new, spots, at }; m = { id, name, level, elite, new
 -- (the quest data doesn't have it), map, x, y }; near(a, b) -> is that the same place? -> true when it says something new
@@ -665,8 +646,6 @@ end
 ns:On("NAME_PLATE_UNIT_ADDED", function(unit) pcall(see, unit) end)
 ns:On("PLAYER_TARGET_CHANGED", function() pcall(see, "target") end)
 
-ns:PerCharacter("nav.eliteDeaths")
-
 -------------------------------------------------------------------------------
 -- The diagnostics' "elite areas"
 -------------------------------------------------------------------------------
@@ -678,9 +657,9 @@ function EA.Line(j)
     local verdict = s.state == "unknown" and "not counted yet" or s.state == "clear" and "clear"
         or s.state == "some" and string.format("%d of its spots among elites", s.nBad) or "AMONG ELITES"
     if j.held then verdict = verdict .. ", held until level " .. j.held
-    elseif j.danger then verdict = verdict .. ", on the route" .. (j.picked and " (you picked it)" or j.door and " (a dungeon's doorstep)" or j.stay and " (you're at it)" or "")
+    elseif j.danger then verdict = verdict .. ", on the route" .. (j.picked and " (you picked it)" or j.door and " (a dungeon's doorstep)" or j.stay and " (you're at it)" or j.kept and " (you went back to it)" or "")
     elseif s.state == "among" then verdict = verdict .. ", but you're far enough above them" end
-    if j.died then verdict = verdict .. string.format("; you died here to %s at level %s", EA.Killer(j.died), tostring(j.died.me)) end
+    if j.died then verdict = verdict .. string.format("; you died here%s to %s at level %s", ns.eliteDeaths.Times(j.died), EA.Killer(j.died), tostring(j.died.me)) end
     return string.format("  %s [%s]: %d of %d hostile round it elite%s: %s", tostring(j.text), j.key, v and v.elite or 0, v and v.all or 0,
         #what > 0 and (" (" .. table.concat(what, ", ") .. ")") or "", verdict)
 end
@@ -700,6 +679,7 @@ function EA.Lines()
         elseif #out < 45 then out[#out + 1] = EA.Line(j) end
     end
     out[#out + 1] = string.format("  no elite near: %d other step(s)", clear)
+    for _, l in ipairs(ns.eliteDeaths.Lines()) do if #out < 50 then out[#out + 1] = l end end
     for id, m in pairs(met()) do
         if #out < 55 then out[#out + 1] = string.format("  met: %s (%s) %s%s, %d place(s)", tostring(m.name), tostring(id), EA.Levels(m),
             m.elite and " elite" or "", #(m.spots or {})) end

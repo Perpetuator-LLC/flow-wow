@@ -92,7 +92,7 @@ end
 function QR.LogFull(free, max) return ns.leanLog.Nearly(free, max) end
 -- (26.52.13) Pure: why a quest above you waits, said as it is: "elite, too hard to solo until level 43 (or in a
 -- group)", and in a few words ("elite, until level 43"). "on its own, level 40 (you're 36): you can take it
--- again" was no reason to drop The Corrupter. i.heldWhy: "elite" | "level" (Goals.lua) | "elites" (Nav/EliteAreas.lua).
+-- again" was no reason to drop The Corrupter. i.heldWhy: "elite" | "level" (Goals.lua) | "elites" (Nav/EliteAreas.lua) | "died" (i.heldTo: to what).
 function QR.HeldWords(i)
     if i.heldAt then
         if i.heldWhy == "elite" then
@@ -100,6 +100,9 @@ function QR.HeldWords(i)
         end
         if i.heldWhy == "elites" then   -- (26.52.127: EliteAreas.lua)
             return string.format("among elites, hard alone until level %d (or in a group)", i.heldAt), string.format("among elites, until level %d", i.heldAt)
+        end
+        if i.heldWhy == "died" then   -- (26.53.299: EliteDeaths.lua)
+            return string.format("%s: it waits until level %d (or a group); right-click it to keep it", i.heldTo or "you died here", i.heldAt), string.format("you died here, until level %d", i.heldAt)
         end
         return string.format("%stoo hard until level %d (or in a group)", i.level and string.format("level %d, ", i.level) or "", i.heldAt),
             string.format("too hard until level %d", i.heldAt)
@@ -330,7 +333,7 @@ function QR.Facts(rest)
                     at = plan and plan.at, blocked = (isBlocked or g.blockedBy) and true or nil,
                     hand = (g.finished or tostring(g.key):find(":done$")) and true or nil }
                 if isBlocked or (aside and g.blockedBy) then
-                    if g.heldAt and (not f.heldAt or g.heldAt > f.heldAt) then f.heldAt, f.heldWhy = g.heldAt, g.heldWhy end
+                    if g.heldAt and (not f.heldAt or g.heldAt > f.heldAt) then f.heldAt, f.heldWhy, f.heldTo = g.heldAt, g.heldWhy, g.heldTo end
                     f.held = f.held or (N.ShortBlocked and N.ShortBlocked(g, 60)) or g.blockedShort
                 end
                 if ns.quests.GoalIsBattleground and ns.quests.GoalIsBattleground(g) then f.battleground = true end
@@ -514,7 +517,7 @@ function QR.Rows(rest)
             parked = f.parked, had = f.had, placed = f.placed, steps = f.steps, dungeon = f.dungeon, battleground = f.battleground,
             deliver = f.deliver, tough = f.tough, aside = f.aside, handTo = f.handTo, handZone = f.handZone, onRoute = f.onRoute, myCont = f.myCont,
             purpose = f.purpose, modeWhy = f.modeWhy, short = short, stand = f.stand, standWhy = f.standWhy, over = f.over,   -- (26.52.13)
-            heldAt = f.heldAt, heldWhy = f.heldWhy, nextRun = f.nextRun, gone = f.gone }   -- (ForNow.lua)
+            heldAt = f.heldAt, heldWhy = f.heldWhy, heldTo = f.heldTo, nextRun = f.nextRun, gone = f.gone }   -- (ForNow.lua)
     end
     return QR.Sort(rows)
 end

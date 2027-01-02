@@ -144,7 +144,7 @@ end)
 -- fn(state, said, nav) with an Auto of the test's own that may lead, and made-up choices of yours. Nothing is gathered
 -- or printed; everything is put back, also after an error.
 local KEPT = { "zonesOn", "dungeonRun", "selectedKey", "sorter", "baseSorter", "focus", "zonesFirst", "hidden" }
-local MODS = { "all", "how", "aside", "left", "kept", "of", "gen", "area", "split", "none", "wants", "choosing", "weighed", "looking", "nothing", "noData", "ranked", "lookedAt", "loadedAt", "lookedLevel", "waits", "batch", "ranOut", "asked", "full" }
+local MODS = { "all", "how", "aside", "left", "kept", "of", "gen", "area", "split", "none", "wants", "choosing", "weighed", "looking", "nothing", "noData", "ranked", "lookedAt", "loadedAt", "lookedLevel", "waits", "batch", "ranOut", "asked", "full", "held", "ids", "counting" }
 local function lead(fn)
     local N, nav = ns.nav, ns.db.nav
     local was, mods, said = {}, {}, {}
@@ -157,6 +157,7 @@ local function lead(fn)
     nav.zonesOn, nav.sorter, nav.baseSorter, nav.focus, nav.selectedKey, nav.zonesFirst, nav.hidden = { [1413] = true }, "distance", "distance", {}, nil, false, {}
     N.selection, FM.testing, FM.noData, FM.wants, FM.choosing, FM.all = nil, true, nil, nil, nil, nil
     FM.weighed, FM.looking = nil, nil
+    FM.held, FM.ids, FM.counting = {}, {}, nil
     FM.how, FM.aside, FM.left, FM.waits, FM.area, FM.split, FM.none, FM.batch, FM.ranOut, FM.ranked = {}, {}, {}, {}, nil, nil, {}, nil, nil, nil
     local ok, err = pcall(function()
         with(N, "RequestCollect", function() end, function()

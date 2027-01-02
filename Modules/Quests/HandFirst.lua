@@ -400,7 +400,7 @@ function HF.Steps(goals, from, q, all, by, points)
         goal.blockedShort = #lacking == 1 and "needs " .. lacking[1] or string.format("needs %d things first", #lacking)
     elseif kill.heldAt then
         -- (Too hard for now: nothing to call it up for.)
-        goal.heldAt, goal.heldWhy, goal.heldWith = kill.heldAt, kill.heldWhy, kill.target
+        goal.heldAt, goal.heldWhy, goal.heldWith, goal.heldTo = kill.heldAt, kill.heldWhy, kill.target, kill.heldTo
         goal.blockedBy = string.format("it calls up %s, and that waits: back on the route at level %d (or in a group)", calls, kill.heldAt)
         goal.blockedShort = kill.blockedShort
     end

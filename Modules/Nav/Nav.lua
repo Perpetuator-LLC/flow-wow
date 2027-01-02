@@ -5386,6 +5386,16 @@ function N.NoteFirst(result, p)
                 end
             end
         end
+        -- (26.53.299) Still to do, but a hold took it (a death there, its elites, its level): a broken promise of its own kind.
+        if not old.onRoute then
+            for _, g in ipairs(N.blockedGoals or {}) do
+                if g.key == lastFirst.key and g.heldAt then
+                    old.held = { why = g.heldWhy, words = g.heldTo or g.blockedBy }
+                    if lastFirst.wx and lastFirst.cont == p.cont then old.yards = dist(p.wx, p.wy, lastFirst.wx, lastFirst.wy) end
+                    break
+                end
+            end
+        end
         old.yards = old.yards or -1
     end
     local held = N.trip and N.trip.key == s.goal.key and N.trip.why or nil

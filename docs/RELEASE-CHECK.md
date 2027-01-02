@@ -27,7 +27,13 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.298; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.299; unchecked)
+
+- [ ] (26.53.299) The character that died to a Boulderfist Shaman: `/reload`. **See:** Call to Arms is on the route again, in the Flow Tracker too, and its ogres have Flow's (o) beside the quest's sign. **(unchecked)**
+- [ ] (26.53.299) Alone, die twice at the same step to an elite three levels below you or more. **See:** nothing changes after the first; after the second one chat line, "... waits until level ...: you died there twice to ...",
+  with "Keep it on my route". Right-click the quest in Flow Quest Log: the same entry, and its reason in the list. Don't click it: go back and fight one of its mobs. **See:** within a second or two "... is on your route again".
+  Once more with the click in chat. **(unchecked)**
+- [ ] (26.53.299) In Auto, with such a quest waiting: open Auto's menu. **See:** "<zone>: 1 quest waits: too hard alone", the quest's name when you point at it, and the number in Auto's line doesn't count it. **(unchecked)**
 
 - [ ] (26.53.298) In Auto, with the arrow's line (mouse on the arrow) saying "<zone> first", click the line. **See:** "Now: finishing <zone> (n quests)", "Next: <other zone>", and a Skip for each. Skip the first. **See:**
   one line in chat, and the route leaves for the other; "Bring back" undoes it. Skip the second. **See:** the first is still being finished, and chat names another zone to go to after it. **(unchecked)**
