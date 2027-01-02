@@ -205,7 +205,7 @@ ns:Register("test", "click: Flow Top Bar's Look item: a shut eye when off, who a
     local okR, rows = pcall(IB.ItemRows, "look")
     local text = ""
     if okR then for _, r in ipairs(rows) do text = text .. "|" .. tostring(r.text) end end
-    t:ok(text:find("Set up Flow Look...", 1, true) and text:find("The mob your step names", 1, true), "its own right-click rows: " .. text)
+    t:ok(text:find("Set up Flow Look...", 1, true) and text:find(ns.lookEye.AUTO_WORDS, 1, true), "its own right-click rows: " .. text)
     local setup
     for _, r in ipairs(okR and rows or {}) do if r.text == "Set up Flow Look..." then setup = r end end
     opened = false

@@ -24,6 +24,7 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Flow Look follows your steps** (26.53.304, not checked in game yet): click the eye on the Flow Tracker's title bar and Auto is on: the mobs of the steps where you are come and go by themselves, and one key targets them. Names you typed and eyes you clicked stay, and come first; an eye you click off stays off until its step is done
 - **Which enemy is safe to hit** (26.53.300, not checked in game yet): on each enemy's nameplate a gray band grows with the tank's threat, and your own line runs inside it. The longest gray with the most bare gray in front of your line is the safest; where your line reaches the end, the enemy turns on you. While you tank, your line is the length, and the shortest needs you next. `/flow hud nameplates` shows the race.
 - **The Flow menu at a glance** (26.53.297, not checked in game yet): short names, everything you can show or hide in one place (Show), and Windows that only opens windows. The line under the arrow comes up when you point at it, and is always there only when something special leads. Auto's menu says what it's doing, which zone comes next if you skip this one, and brings a skipped one back
 - **Your buttons show what's of use where you are** (26.53.296, not checked in game yet): the button with Flow Look's key comes up when a mob it looks for is in sight or near, not a thousand yards off; its key works all the same. And a buff of yours that's off is on its key while you ride, too: a press casts it
@@ -177,8 +178,8 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
   Point at it for how much is the auction house's and how much a vendor's, this session, an hour of farming, and what riding still needs; click it to sell.
 - **Flow Look looks for every mob that counts for a step** (26.53.63, not checked in game yet): all eleven kinds that drop a quest's thing are watched, not the first four. Its key looks for the nearest and
   quickest by their whole names and for the others by the word they share; one that shares it but doesn't count is never tagged that way. The step's words name the quickest for you first.
-- **Flow Look for everything around you, and "too far" said** (26.53.59, not checked in game yet): the eye on the Flow Tracker's title bar turns on every mob to kill or
-  loot for the steps it shows where you are, and all off again. When Flow Look's key finds one your tag spell can't reach, it says so large on the
+- **Flow Look for everything around you, and "too far" said** (26.53.59, not checked in game yet): the eye on the Flow Tracker's title bar is for every mob to kill or
+  loot of the steps it shows where you are (since 26.53.304 it keeps up with them). When Flow Look's key finds one your tag spell can't reach, it says so large on the
   screen, with a sound, and puts an orange circle over its head (which mark, or none, is yours to pick), so you see where it stands.
 - **No more short freezes** (26.53.55, 26.53.66 and 26.53.68, not checked in game yet): your route, Flow Improvements and the rest are worked out a few thousandths of a second at a time, and take turns, so a hand-in, a loot, a vendor or the map doesn't stop the game. The route you see stays until the new one is whole, and what you ask for yourself goes first.
 - **Your buttons first, also in a fight** (26.53.54, not checked in game yet): after a login or a `/reload` the Flow buttons, their keys and the spells of each form come up in the first frame, as they were, in the middle of a fight too when the game allows it.
@@ -1358,9 +1359,11 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   spell on it, in a fight too (26.52.99, not checked in game yet: someone else's is left alone out of a fight, and since 26.53.282 it never casts on anyone it isn't looking for, and a press that casts nothing says why; one too far away is said, and marked by the macro, 26.53.59). Its key shows beside it; Ctrl over it says more; Ctrl + drag moves it. `/flow look off` puts it away.
   **Ctrl with its key only targets and marks** (26.53.278, not checked in game yet): nothing is cast, so stealth holds; near or far, in a group too. With Ctrl in the key
   itself it is Shift, then Alt. Flow Top Bar and the button say "(mark only)" while you hold it, and the Flow Look window what each press does.
-  **The mob your step names** (off until you tick it, in its right-click menu): when the
-  step you're heading to is killing one named mob, Flow Look watches for it by its whole name, quietly, whenever you've
-  typed no name of your own. From YourBIMpossible's pull request 48 (its target button for a named kill).
+  **Auto: follow my steps** (26.53.304, not checked in game yet; off until you switch it on: the eye on the Flow Tracker's title bar, or the tick in Flow Look's
+  menu and window): Flow Look looks for the mobs to kill or loot of the steps you're shown where you are, and whoever your next step sends you to, and keeps that up to
+  date. What you typed, picked or clicked stays beside them and comes first. An eye you click off stays off until its step is done. "What it looks for" in its menu
+  says which are yours and which Auto's, and takes one out with a click. None in a dungeon or a battleground. It began as YourBIMpossible's pull request 48 (a target
+  button for a named kill, "The mob your step names"), which a button 3 or 4 with the job "Flow Look's key" still does with Auto off.
   **The eye on the Flow Tracker** (26.52.93, not checked in game yet): a step for a mob, or someone you go to (since 26.53.278 also to buy,
   train, fly or talk), has an eye at its row's end. Click: Flow Look watches for it until the step is done; click again: off. The eyes are
   switches (26.52.100): several can be on, Ctrl + click is only that one, a right click has every mob of its quest; names you

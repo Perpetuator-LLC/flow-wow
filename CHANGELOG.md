@@ -1,5 +1,18 @@
 # Changelog
 
+## 26.53.304
+
+Not checked in game yet:
+
+- **Flow Look has an Auto.** With it on, what Flow Look looks for follows your steps by itself: a step that comes up in the Flow Tracker where you are adds its mobs, and when it's done, skipped or off the list they go again. Whoever your next step sends you to is in it too. Off until you switch it on.
+- **One click on the eye in the Flow Tracker's title bar** turns it on or off; bright means on. It used to turn on the mobs that were there at that moment, and you had to click again for the next ones. The same switch is "Auto: follow my steps" in Flow Look's right-click menu and in its window.
+- **What's yours stays, and comes first**: names you typed or picked, and eyes you clicked on. Switching Auto off takes out only what it added.
+- **An eye you click off stays off** until its step is done, or until you click it on again. Ctrl + click on a step's eye is still "only this one": Auto goes off for it, and one click on the title bar's eye brings everything back.
+- Flow Look's menu has "What it looks for": each name with "yours", "Auto" or "off", and a click takes it out or brings it back.
+- It's quiet: nothing in chat for what comes and goes, and a sound only for a named mob, as the eyes do it. In a fight it waits for the end. In a dungeon, a battleground or a raid Auto's names are out until you leave; an eye you click there works as ever.
+- **"The mob your step names" is part of Auto now.** If you had it ticked, Auto is on. A button 3 or 4 with the job "Flow Look's key" still targets that mob with Auto off.
+- A name you typed in part ("shadowstalker") stays a part when an eye is on beside it, and the eye's mob is still matched by its whole name.
+
 ## 26.53.303
 
 Not checked in game yet:

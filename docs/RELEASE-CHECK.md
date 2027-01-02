@@ -27,7 +27,12 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.303; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.304; unchecked)
+
+- [ ] (26.53.304) Two or more steps to kill something near you. Click the eye on the Flow Tracker's title bar. **See:** it lights up, and so do the eyes of those steps; nothing in chat. Finish one, walk to the next place, skip one. **See:** a few seconds later its eye is out and the new ones are lit, and Flow Look's key targets the new mob. Your button comes up only where one is near or in sight. **(unchecked)**
+- [ ] (26.53.304) Click one lit eye off. **See:** it stays off while you go on, and its tooltip says why; click it on again: lit. Then Ctrl + click another: only that one, the title bar's eye is out. Click the title bar's eye: all back. **(unchecked)**
+- [ ] (26.53.304) `/flow look`, type a name of your own, Look, with Auto on. Right-click Flow Look, "What it looks for". **See:** your name with "(yours)", your steps' with "(Auto)"; a click on one of Auto's puts its eye out. In the window your name alone is in the box, Auto's are under it. Untick Auto: only yours is left. **(unchecked)**
+- [ ] (26.53.304) With Auto on, fight where a step is done or comes up in the middle. **See:** no "blocked" message; the key has the new mob a second or two after the fight. Then a dungeon: Auto's names are gone in there, and your key does what it always did; outside they're back. `/reload`: as it was. "--- look" in the diagnostics names each, "Auto's" or "yours", and the last changes. **(unchecked)**
 
 - [ ] (26.53.303) Make eight or more of something, and once thirty. **See:** at the bar's right end "24s left" ("1m 30s left"), going down evenly, the same between two, never up; the name and "3/8" whole beside it. One alone: "2.1s", no word. Then `/reload` and read "--- cast bar": "last batch" says how many, how long one took, and "time left on Flow Cast Bar: first ..., last ...". **(unchecked)**
 - [ ] (26.53.303) The same in a dungeon. **See:** the time from the first one on; "--- cast bar" says by whose word ("what its spell says", or "by Flow's clock": then it came with the second). **(unchecked)**
@@ -727,7 +732,7 @@ master. Parts 1 to 4 are the ones that must pass.
 - [ ] (26.53.60) With Flow Top Bar and its Gold item on and things to sell in your bags, look at your gold. **See:** a small grey "+2.4g" beside it, a second or two after login. Point at it. **See:** about how much for the auction house and a vendor, together,
   this session; hold Ctrl. **See:** the dearest things and how old the prices are. Loot something and sell something at a vendor. **See:** the number follows; in a fight it waits. Click the gold, twice. **See:** Flow Auctions on Sell, then closed.
   Right-click it and untick "What your bags would bring". **See:** the gold alone. The route's auction house step names the same amount as "auction house" in the tooltip. **(unchecked)**
-- [ ] (26.53.59) With two or more steps to kill or loot in your Flow Tracker click the eye on its title bar. **See:** the eye of every such row is lit; the tooltip says which ones are found only by nameplate. Click again: all off, a name you typed is back. **(unchecked)**
+- [ ] (26.53.59) With two or more steps to kill or loot in your Flow Tracker click the eye on its title bar (Auto since 26.53.304). **See:** the eye of every such row near you is lit; the tooltip says which ones are found only by nameplate. Click again: all off. **(unchecked)**
 - [ ] (26.53.59) With Flow Look's key press at a mob you see but can't reach with your tag spell. **See:** "Panther: too far" above the middle of the screen, once, with a ping. Press again. **See:** an orange circle over its head, and a third press leaves it there. Then `/reload`:
   "--- look" says how many marks were asked for and how many mobs had it. **(unchecked)**
 - [ ] (26.53.59) Run into reach and press. **See:** the spell goes off, nothing about too far. In a group, press at one too far. **See:** the words, no mark. **(unchecked)**
@@ -1764,7 +1769,7 @@ master. Parts 1 to 4 are the ones that must pass.
   one's nameplate showed, out of a fight, spam its key. **See:** it targets one (before, nothing in 21 presses).
 - [ ] (26.51.11) Right-click Flow Top Bar, tick Look. **See:** a shut eye and "Off" while Flow Look looks for nothing;
   once it looks, an eye and "<who> · F12". Click it. **See:** the Flow Look window. Right-click it. **See:** "Set up
-  Flow Look...", "The mob your step names" and the bar's own rows.
+  Flow Look...", "Auto: follow my steps" and the bar's own rows.
 - [ ] (26.51.10) With a Waylaid Crate in your bags and "You're Hired!" in the log, `/reload` twice, then hold Ctrl over
   the crate. **See:** the Flow Seller block reads "Fill it for You're Hired!: one of your cheapest crates for it. It
   sells for about ... empty ...; filling it with 10 Bruiseweed (...)", with a price for each part. Hand in the quest's

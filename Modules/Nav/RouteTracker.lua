@@ -265,18 +265,34 @@ function RT.Rows(plan, idx, nRows, groups, open)
     end
     return out, math.min(ROWS, #out + math.max(0, spare))
 end
--- (26.53.59) The steps the tracker has for where you are, for the eye on its title bar (LookEye.lua): those round you and your
+-- (26.53.59) The steps the tracker has for where you are, for Flow Look's Auto (LookAuto.lua): those round you and your
 -- next step (N.IsHere), an area's kills all of them, and what's done on your way, also behind "and 4 more". Not one listed
--- for later, somewhere else. idx: RT.RowIndexes'; here: they're all "here" already -> { goals }
-function RT.AreaGoals(plan, idx, fold, here, p)
+-- for later, somewhere else. idx: RT.RowIndexes'; here: they're all "here" already; stay: { [step's key] = true }, those it has
+-- already: they count until you're RT.AREA_GO yards off, so walking along the edge doesn't put them in and out -> { goals }
+RT.AREA_GO = (ns.nav.HERE_YARDS or 150) + 50
+local function isHere(plan, i, p, stay)
+    local g = plan[i] and plan[i].goal
+    return ns.nav.IsHere(plan, i, p, stay and g and stay[g.key] and RT.AREA_GO or nil)
+end
+function RT.AreaGoals(plan, idx, fold, here, p, stay)
     local out = {}
     for _, i in ipairs(idx) do
-        if here or ns.nav.IsHere(plan, i, p) then
+        if here or isHere(plan, i, p, stay) then
             for _, g in ipairs(fold and fold.members[i] or { plan[i].goal }) do out[#out + 1] = g end
         end
     end
     for _, w in ipairs(ns.onYourWay.List(plan)) do out[#out + 1] = w.goal end
     return out
+end
+-- The same as it is now, whether the tracker is open, folded or hidden.
+function RT.AreaNow(plan, stay)
+    local p, here, fold = ns.nav:PlayerPos(), RT.Here(), ns.areas and ns.areas.FoldOf(plan) or nil
+    local at
+    if here then
+        at = {}
+        for i in ipairs(plan) do if isHere(plan, i, p, stay) then at[#at + 1] = i end end
+    end
+    return RT.AreaGoals(plan, (RT.RowIndexes(plan, fold, here, ns.nav:StopsShown(), ns.areas and ns.areas.Lead(plan) or 1, at)), fold, here, p, stay)
 end
 -- The row for the rest of them: its words, its tooltip and its click (RT.ClickEntry).
 RT.waysOpen = false
@@ -766,7 +782,7 @@ function RT.TitleParts(h)
     -- (0.35.928) A group's own button, before the lock: inside a dungeon, Flow Dungeon Map (DungeonTracker.lua).
     h.groupBtn = RT.MakeButton(h, 16)
     h.groupBtn:SetPoint("RIGHT", h.locked, "LEFT", -4, 0)
-    -- (26.53.59) Flow Look for every mob of the steps here, at once (LookEye.lua). In a dungeon the group's button is there instead.
+    -- (26.53.304) Flow Look's Auto, on or off (LookAuto.lua). In a dungeon the group's button is there instead.
     h.eye = RT.MakeButton(h, 16)
     h.eye:SetPoint("RIGHT", h.locked, "LEFT", -4, 0)
     -- The title ("Flow Tracker  3 here, 30 steps") stops short of them (RT.LayoutTitle):
@@ -775,11 +791,11 @@ function RT.TitleParts(h)
     h.text:SetJustifyH("LEFT")
     h.text:SetWordWrap(false)
 end
--- Which button stands before the lock: the group's (button: its definition), else the eye for the steps here (area: RT.AreaGoals'),
+-- Which button stands before the lock: the group's (button: its definition), else Flow Look's eye (its Auto),
 -- never both, as they have the same place; and the title stops at it, or at the lock with neither. -> what the title stops at
-function RT.LayoutTitle(h, button, area)
+function RT.LayoutTitle(h, button)
     local gb = RT.SetButton(h.groupBtn, button)
-    local ok, eye = pcall(function() return ns.lookEye.LayoutAll(h.eye, not gb and area and ns.lookEye.AreaSpecs(area) or nil) end)
+    local ok, eye = pcall(function() return ns.lookEye.LayoutAll(h.eye, not gb) end)
     if not ok then RT.SetButton(h.eye, nil) end
     local at = gb and h.groupBtn or ok and eye and h.eye or h.locked
     h.text:SetPoint("RIGHT", at, "LEFT", -4, 0)
@@ -881,7 +897,6 @@ function RT:Refresh()
     ns.ui.FoldSign(h.pm, not open)
     frame.body:SetShown(open)
     local shown, nWays = 0, 0
-    local area   -- (the steps here: the title bar's eye)
     if open and group then
         for i = 1, ROWS do
             local r, e = frame.rows[i], group[i]
@@ -906,7 +921,6 @@ function RT:Refresh()
         local here = RT.Here()
         local idx, nRows = RT.RowIndexes(plan, fold, here, ns.nav:StopsShown(), ns.areas and ns.areas.Lead(plan) or 1,
             here and ns.nav.HereStops(plan, ns.nav:PlayerPos()) or nil)
-        area = RT.AreaGoals(plan, idx, fold, here, ns.nav:PlayerPos())
         local rows
         rows, nRows = RT.Rows(plan, idx, nRows, rareHere, RT.waysOpen)
         -- The locked ones stand with the steps, over what's done on the way.
@@ -980,7 +994,7 @@ function RT:Refresh()
         local okE, res = pcall(ns.lookEye.Layout, frame.rows, open and not group, items)
         if okE and type(res) == "table" then eyes = res end
     end
-    RT.LayoutTitle(h, groupDef and groupDef.button or nil, area)
+    RT.LayoutTitle(h, groupDef and groupDef.button or nil)
     for i = 1, ROWS do
         local r = frame.rows[i]
         -- (A group row's button, 0.35.928: the text stops short of it, as of a quest's item.)

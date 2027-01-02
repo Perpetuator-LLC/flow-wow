@@ -166,12 +166,14 @@ list to walk through.
 - **26.53.20** "Speak with ..." is a step to talk to someone, and healing, taming or waiting is one to do, not a mob to kill or an elite to wait for (not checked in game yet). *Just happens*
 - **26.53.17** A quest that asks you to learn something (riding, a spell, a recipe) is a trainer's step with its price: it and the hand-in wait until you can pay, as one step with "Learn riding" (not checked in game yet). *Just happens*
 - **26.53.15** On a trip there and back, steps in the town you're in or a short walk away come before the way home (not checked in game yet). *Just happens; point at the step for why*
+- **26.53.304** Flow Look's Auto: what it looks for follows the steps the Flow Tracker shows where you are; names you typed or picked and eyes you clicked stay and come first; an eye turned off stays off until its step is done (not checked in game yet). *Flow Tracker, the eye on its title bar; or right-click Flow Look, "Auto: follow my steps"*
+- **26.53.304** What Flow Look looks for, as a list that says "yours", "Auto" or "off"; a click takes one out or brings it back (not checked in game yet). *Right-click Flow Look, "What it looks for"; also in its window, Pick...*
 - **26.53.282** Flow Look's key never casts on, nor marks, anyone it isn't looking for, out of a fight or in one (not checked in game yet). *Just happens; "--- look" in the diagnostics has the last 20 presses*
 - **26.53.278** Ctrl with Flow Look's key only targets and marks, never casts, so stealth holds; Flow Top Bar and its button say "(mark only)" while you hold it (not checked in game yet). *Ctrl + Flow Look's key; `/flow look` says what each press does*
 - **26.53.278** The eye also beside steps to buy, train, fly or talk: Flow Look's key targets that person and puts a star over them, until the step is done (not checked in game yet). *Flow Tracker, the eye*
 - **26.53.63** The eye on a step watches every mob that counts for it, however many; Flow Look's key looks for those in sight, then the nearest and the quickest for you by whole name, and the others by the word they share, never tagging one that doesn't count that way (not checked in game yet). *Flow Tracker, the eye; point at it for how many the key finds*
 - **26.53.63** A step's words and "from ..." in its tooltip and its area's name the quickest mobs for you first, in the order of "quickest first", changed only when another is clearly better (not checked in game yet). *Just happens*
-- **26.53.59** One eye on the Flow Tracker's title bar turns on every mob to kill or loot for the steps it shows where you are, or all off; the nearest steps' names go into Flow Look's macro first, others as you walk (not checked in game yet). *Flow Tracker, the eye on its title bar*
+- **26.53.59** One eye on the Flow Tracker's title bar for every mob to kill or loot of the steps it shows where you are (since 26.53.304 it's Auto and keeps up with them); the nearest steps' names go into Flow Look's macro first, others as you walk (not checked in game yet). *Flow Tracker, the eye on its title bar*
 - **26.53.59** Flow Look's key found a mob too far away: said large on the screen with a sound, once a mob, and a raid mark over it, the orange circle unless you pick another or none; none in a group unless ticked (not checked in game yet). *Right-click Flow Look's button, "Mark one that's too far away"*
 - **26.53.5** Quest things that drop rarely from nearly every mob around are one step on the way, and one step to buy them when they're cheap against what the quests pay (not checked in game yet). In the Flow Tracker and the Flow Router; click it for what's missing. The Flow Tracker lists three things on the way at most; click "and 4 more on the way" for the rest. From 26.53.6 also right after a login, and a page on its own is never bought for more than its quest pays.
 - **26.53.9** Class training across the sea that's worth it is a trip there and back on the route: the cast, zeppelin or boat, the trainer, the way home, then your steps here; a spell you've never had says "new" (not checked in game yet). *Just happens; `/flow training` says where it is on the route, or why not*
@@ -250,7 +252,7 @@ list to walk through.
 - **0.35.779** Quests are accepted only in your zones; your own quests still get done in a zone you didn't tick. *Flow Router, Route, Zones; `/flow zones`*
 - **0.35.768** Zeppelins and boats are steps and ways to travel; the step you rode one for stays first when you land. *The route menu: "Crossing to another continent"*
 - **0.35.763** The arrow no longer swaps your next step for a far one that saves a few yards. *Just happens*
-- **0.35.741** Flow Look: a button and key that target and tag a named mob; it can watch for the mob your step names. *`/flow look [name]`, `/flow look key <key>`, `/flow look off`*
+- **0.35.741** Flow Look: a button and key that target and tag a named mob; it can watch for the mob your step names (part of Auto since 26.53.304). *`/flow look [name]`, `/flow look key <key>`, `/flow look off`*
 - **0.35.710** A faint arrow of its own for profession steps. *`/flow nav profarrow on|off`*
 - **0.35.636** "A quicker way": an offer under the Flow Tracker while a step is held first (Show, Take it, Keep mine), asked once. *The Flow menu, Planner*
 - **0.35.446** The game's own map pin on your next step. *`/flow gamepin on|off`*
@@ -895,4 +897,4 @@ Found while indexing; nothing was changed. For the maintainer to decide.
   in an area together" and "Lead me from group to group in a quest's area" each order nearby
   steps by a rule of their own.
 - **Flow Look and the "target button for a named kill"** were two (pull request 48) and are one
-  since 0.35.854; listed here because the setting's name still reads like a second feature.
+  since 0.35.854; since 26.53.304 that setting is part of Flow Look's Auto, and only the job "Flow Look's key" has it without.

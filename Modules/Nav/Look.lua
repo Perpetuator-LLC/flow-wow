@@ -54,13 +54,17 @@ function L.Parse(text)
     return out
 end
 -- The watched name a unit's name matches (a part of it, ignoring case), or nil.
--- (0.35.746) exact: the whole name only (any case), as the right-click menu's tick asks.
+-- (0.35.746) exact: the whole name only (any case), as the right-click menu's tick asks. (26.53.304) Or the names it goes for,
+-- as { [lower case] = true }: the eyes' and Auto's are whole names, beside a part of one you typed (LookEye.lua E.Whole).
 function L.Match(unitName, names, exact)
     if type(unitName) ~= "string" or unitName == "" then return nil end
     local low = unitName:lower()
+    local some = type(exact) == "table" and exact or nil
     for _, n in ipairs(names or {}) do
         local want = n:lower()
-        if (exact and low == want) or (not exact and low:find(want, 1, true)) then return n end
+        local whole = exact
+        if some then whole = some[want] end
+        if (whole and low == want) or (not whole and low:find(want, 1, true)) then return n end
     end
     return nil
 end
@@ -87,9 +91,11 @@ end
 -- "When the step you're heading to is killing one named mob, a button targets it." Pull request 48 built
 -- that as a second button (Rotation/TargetButton.lua) aimed at the mob's nameplate; Flow Look learned in
 -- 0.35.748 that the game ignores an add-on's button aimed that way (166 presses, none targeted), and it
--- targets through a macro of yours instead. So the two are one now: with "Flow Look watches for the mob
--- your step names" on, Flow Look looks for that mob, by its whole name, whenever you've typed no name of
--- your own (yours always come first), and its key targets and tags it as it does any name.
+-- targets through a macro of yours instead. So the two are one now: Flow Look looks for that mob, by its whole name, whenever
+-- you've typed no name of your own (yours always come first), and its key targets and tags it as it does any name.
+-- (26.53.304) Auto (LookAuto.lua) is that and more: every mob of the steps you're shown, beside your own names. So the tick "the mob
+-- your step names" is Auto now. What's left here is for one case only, a button 3 or 4 with the job "Flow Look's key" while Auto
+-- is off: its tip says the key targets the mob your step names, and Auto is off until you turn it on.
 -- The reading is the pull request's: a kill step of your own route whose objective names exactly ONE npc
 -- in the quest data and asks for exactly one, none killed yet. A kill-count step never qualifies, and a
 -- step with no count in the data isn't guessed.
@@ -241,8 +247,7 @@ function L.StepNow()
     end
     return stepKept
 end
--- Is "Flow Look watches for the mob your step names" on (this character's)?
-function L.StepOn() local d = db(); return d ~= nil and d.step == true end
+
 -- (The job "Flow Look's key", Rotation/Buttons.lua) The button 3 or 4 with that job ticked and a key of its
 -- own, or nil. Its key runs this macro and it stands in for the small button. One place decides which
 -- button that is (J.LookHost): until the button has a key nothing changes here.
@@ -252,9 +257,14 @@ function L.Host()
     local ok, b = pcall(J.LookHost)
     return ok and b or nil
 end
--- Does Flow Look watch for the step's mob? Its own switch, or a button having the job (you
--- chose it there: it works without a second tick in Flow Look's menu).
-function L.StepWatched() return L.StepOn() or L.Host() ~= nil end
+-- Does Flow Look watch for the step's one mob by itself? A button having the job does (you chose it there), but for one whose
+-- eye you turned off.
+function L.StepWatched()
+    if L.Host() == nil then return false end
+    local off = (db() or {}).autoOff
+    local spec = type(off) == "table" and next(off) ~= nil and L.StepNow() or nil
+    return not (spec and spec.quest and off[spec.quest .. ":" .. tostring(spec.objective)])
+end
 -- The keys of the host button that run the macro (its two plain keys; its Shift/Ctrl/Alt presses stay
 -- the button's own). Pure when host and keyOf are given. -> { key }
 function L.HostKeys(host, keyOf)
@@ -290,10 +300,10 @@ function L.KeyPlan(own, hostKeys, hasNames, macroOk, lent)
     return out, #parts > 0 and table.concat(parts, ",") or nil
 end
 -- Pure: what Flow Look watches. d: its saved data; stepName: the step's one mob (nil: none, or off).
--- -> names, exact, fromStep. What you typed always comes first; the step's mob is matched whole.
+-- -> names, exact (L.Match's), fromStep. What you typed always comes first; the step's mob is matched whole.
 function L.Watching(d, stepName)
     d = d or {}
-    if #(d.names or {}) > 0 then return d.names, d.exact, false end
+    if #(d.names or {}) > 0 then return d.names, ns.lookEye.Whole(d), false end
     if type(stepName) == "string" and stepName ~= "" then return { stepName }, true, true end
     return {}, d.exact, false
 end
@@ -1179,10 +1189,12 @@ function L.Apply()
     local raw = L.PickMob(cands, L.fightBegins and other, nil, L.lastPick and (L.lastPick.unit or L.lastPick.first or L.lastPick.try))
     local pick = L.PlateOff(raw, L.PlatesOn())
     -- (26.52.103) Where what it looks for was set (kept over a reload), and whether the key is yours in here.
+    -- (26.53.304) Auto's come by themselves, as the step's own mob does: they set nothing.
     local place = L.Place()
     if d then
-        d.begun = L.BegunAt(d.lookedFor, d.begun, names, fromStep, place)
-        d.lookedFor = (not fromStep) and table.concat(names, ",") or L.watched
+        local mine = fromStep and names or ns.lookEye.NotAuto(names)
+        d.begun = L.BegunAt(d.lookedFor, d.begun, mine, fromStep or #mine == 0, place)
+        d.lookedFor = (not fromStep) and table.concat(mine, ",") or L.watched
     end
     L.keyRests = L.Rests(d and d.begun, place, L.InSight(cands)) or nil
     L.lastPick = pick
@@ -1349,22 +1361,19 @@ function L.MenuItems(d, more)
     -- (0.35.753) "When I right click, it says look for Sparkle. It's not clear that clicking that is going to
     -- let me edit it." It says what it does, and what it looks for now.
     items[#items + 1] = { text = #names > 0 and ("Change what to look for (now: " .. L.Few(names, 3) .. ")...") or "Set what to look for...", func = function() L.OpenAsk() end }
-    items[#items + 1] = { text = "Exact name only", checked = d.exact == true, func = function()
+    items[#items + 1] = ns.lookEye.AutoRow()
+    items[#items + 1] = { text = "Exact name only", checked = ns.lookEye.Exact(d) == true, func = function()
         local dd = db()
-        if dd then dd.exact = not dd.exact or nil end
+        if dd then ns.lookEye.SetExact(dd, not ns.lookEye.Exact(dd) or nil) end
         L.SafeApply()
     end }
-    -- (0.35.854) The mob your step names, when you've typed none (pull request 48's target button).
-    -- (A button with the job "Flow Look's key" watches it too, whatever this tick says: the row says so.)
-    local host = L.Host()
-    items[#items + 1] = { text = "The mob your step names" .. (host and string.format(" (on: button %d has Flow Look's key)", host) or ""),
-        same = "Flow Look watches for the mob your step names", checked = d.step == true or host ~= nil, func = function() L.SetStep(not L.StepOn()) end }
     local key = L.KeyText(L.KeyNow(d))
     items[#items + 1] = { text = "Key: " .. (key ~= "" and key or "none") .. " (set it...)", func = function() L.OpenAsk(true) end }
     items[#items + 1] = { text = "Set up its macro and key (Flow Look)...", func = function() L.OpenAsk() end }
     if #names > 0 then items[#items + 1] = { text = "Stop looking", func = function() ns.commands.look("stop") end } end
     items[#items + 1] = { text = "Put Flow Look away", func = function() ns.commands.look("off") end }
 
+    for _, it in ipairs(ns.lookEye.ListRows(d)) do items[#items + 1] = it end   -- (26.53.304: who set each, and out with a click; a pop-out too)
     for _, it in ipairs(L.MarkRows()) do items[#items + 1] = it end   -- (its title makes it a pop-out)
     return items
 end
@@ -1535,15 +1544,18 @@ ns.commands.look = function(arg)
     -- (26.52.93) What the Flow Tracker's eye set (LookEye.lua) ends with any of these; "stop" puts your own names back.
     local eye = ns.lookEye
     local wasEye = eye and what ~= "key" and what ~= "list" and eye.Drop("/flow look " .. what) or false
+    -- (26.53.304) Both stop Auto too, or it would be looking again a moment later.
+    local wasAuto = d.auto and (what == "off" or what == "stop") or false
+    if wasAuto then d.auto = nil; eye.Note("Auto off: /flow look " .. what) end
     if what == "off" then
-        d.names, d.shown, d.step = {}, nil, nil
-        ns:Print("Flow Look: put away, and it no longer watches for the mob your step names. /flow look brings it back.")
+        d.names, d.shown = {}, nil
+        ns:Print("Flow Look: put away" .. (wasAuto and ", and Auto is off" or "") .. ". /flow look brings it back.")
     elseif what == "stop" and wasEye and #(d.names or {}) > 0 then
-        ns:Print("Flow Look: looking for your own names again: " .. table.concat(d.names, ", ") .. ".")
+        ns:Print("Flow Look: " .. (wasAuto and "Auto is off. " or "") .. "Looking for your own names again: " .. table.concat(d.names, ", ") .. ".")
         L.Rescan()
     elseif what == "stop" then
         d.names = {}
-        ns:Print("Flow Look: looking for nothing now. Right-click it to look for a name.")
+        ns:Print("Flow Look: " .. (wasAuto and "Auto is off, and it's " or "") .. "looking for nothing now. Right-click it to look for a name.")
     elseif what == "key" then
         L.SetKey(v)
         local note = L.KeyNote()
@@ -1551,6 +1563,7 @@ ns.commands.look = function(arg)
     elseif what == "watch" then
         if eye then eye.Typed(v) end
         d.names, d.shown = v, true
+        if eye then eye.AutoSoon(0) end   -- (Auto's come beside them again)
         ns:Print("Flow Look: looking for " .. table.concat(v, ", ") .. ". A sound when one shows; its button targets it" .. (L.KeyNow() and (", or press " .. L.KeyNow()) or "") .. ".")
         L.Rescan()
     else
@@ -1574,7 +1587,7 @@ function L.Lines()
     out[#out + 1] = string.format("  button presses %d, %d of them while it was in view (seen in the last %d s); targeted by name after a press %d; had a skull (yours: Flow can't set one) %d",
         s.presses, s.inView or 0, L.ALERT_AGAIN, s.targeted, s.marked)
     local spec = L.StepNow()
-    out[#out + 1] = string.format("  the mob your step names: %s; this step names %s%s", L.StepWatched() and "watched" or "not watched",
+    out[#out + 1] = string.format("  the mob your step names (a button's job, while Auto is off): %s; this step names %s%s", L.StepWatched() and "watched" or "not watched",
         (spec and spec.name or "none") .. (spec and spec.picked and " (from the quest you selected)" or ""), (spec and #(d.names or {}) > 0) and " (your own names come first)" or "")
     local where = L.NearLine()
     if where then out[#out + 1] = "  how near: " .. where end
@@ -1604,27 +1617,14 @@ ns:Register("help", "look", { order = 58, title = "Flow Look (watch for a name)"
     "/flow look: opens the Flow Look window: the mob (a part of its name is enough, or Pick: your step's, your target, ones seen), the spell, the key, and two steps: make its macro, put the key on it.",
     "Right-click its button: look for a name (Exact name only; Up brings back names you looked for), its key, the set-up, stop.",
     "When it shows (its nameplate, or the game's rare mark): a sound, a line in chat, and the arrow points at it.",
-    "The eye beside a step's mobs on the Flow Tracker sets it with a click; a click again stops; several can be on at once, Ctrl + click is only that one. The eye on its title bar does every mob to kill or loot in your area.",
+    "The eye beside a step's mobs on the Flow Tracker sets it with a click; a click again stops; several can be on at once, Ctrl + click is only that one.",
+    "The eye on its title bar is Auto: it looks for the mobs of the steps you're shown, beside your own names, and keeps that up to date. An eye you turn off stays off until its step is done.",
     "One that's too far away: it says so on the screen, and out of a fight the key puts a mark over its head (right-click Flow Look's button: which mark, or none).",
     "Spam its key: it targets the name and casts your tag spell on it, and never on anyone else; in a fight it leaves the enemy you have alone. When a press cast nothing, the words under its button say why. Ctrl + drag moves it. /flow look off puts it away.",
     "Ctrl + its key only targets and marks, and casts nothing: for when you're in stealth. (Shift, when the key has Ctrl in it. The window says when something else has that key.)",
 } })
 
--- (0.35.854) Turns watching for the mob your step names on or off (this character's).
-function L.SetStep(on)
-    local d = db()
-    if not d then return end
-    d.step = on and true or nil
-    L.StepDirty()
-    build()
-    L.SafeApply()
-    if on then pcall(vignettes); pcall(L.ScanPlates) end
-    -- (Turned off while a button has the job "Flow Look's key": it still watches, and says where to stop it.)
-    local host = L.Host()
-    if not on and host then
-        ns:Print(string.format("Flow Look still watches for the mob your step names: button %d has the job \"Flow Look's key\". Untick it in that button's right-click menu to stop.", host))
-    end
-end
+
 -- (0.35.854) A new step, or its mob killed: Flow Look changes what it watches, out of a fight (a fight's
 -- end picks it up: PLAYER_REGEN_ENABLED). Looked at once a second, only while it's on.
 function L.StepTick()
@@ -1640,15 +1640,22 @@ end
 ns:On("QUEST_LOG_UPDATE", function() L.StepDirty() end)
 ns:On("SUPER_TRACKING_CHANGED", function() L.StepDirty() end)   -- (you picked another quest in the game or the tracker)
 
+-- Pure: an older version's tick for the step's mob becomes Auto, once.
+function L.StepToAuto(d)
+    if not d or d.step == nil then return end
+    if d.step == true then d.auto = true end
+    d.step = nil
+end
 ns:OnLoad(function()
     -- (0.35.854) Pull request 48's own tick, "Target button for a named kill" (0.35.850), before the two
     -- became one: carried over to this character.
-    local old = ns.db and ns.db.targetButton
+    local old, d = ns.db and ns.db.targetButton, db()
     if type(old) == "table" then
-        local d = db()
         if old.enabled == true and d then d.step = true end
         ns.db.targetButton = nil
     end
+    -- (26.53.304) "The mob your step names" is part of Auto now: whoever had it ticked has Auto on.
+    L.StepToAuto(d)
     build()
     if C_Timer and C_Timer.After then C_Timer.After(2, function() L.SafeApply() end) end
     ns.perf.NewTicker(1, function() pcall(L.StepTick) end)
@@ -1658,17 +1665,15 @@ end)
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
         group = "route", topic = "combat",
-        label = "Flow Look watches for the mob your step names",
-        note = "(its key targets and tags it)",
-        tip = "When the step you're heading to is killing one named mob (the quest names one creature and asks "
-            .. "for exactly that one), Flow Look looks for it by its whole name, as if you'd typed it: its button "
-            .. "under the arrow, and its key, target it and then tag it from range. A name you type yourself "
-            .. "(/flow look Name, or right-click it) always comes first. Quiet: no sound or chat line for it, as "
-            .. "the route already takes you there. Kill-count steps never count. This character's; off: as before. "
-            .. "Also on, whatever you set here, while one of buttons 3 and 4 has the job \"Flow Look's key\" and a key.",
-        -- (Reads on while a button's job has it on: the tick says what Flow Look does.)
-        get = function() return L.StepWatched() end,
-        set = function(on) L.SetStep(on) end,
+        label = "Flow Look follows my steps (Auto)",
+        note = "(its key targets and tags their mobs)",
+        tip = "Flow Look looks for the mobs to kill or loot of the steps the Flow Tracker shows where you are, and for whoever your next step "
+            .. "sends you to. They come and go with your steps. Names you typed or picked, and eyes you clicked on, stay, and come first. "
+            .. "An eye you turn off stays off until its step is done. A sound only for a named mob. None in a dungeon or a battleground. "
+            .. "The eye on the Flow Tracker's title bar is the same switch. This character's. "
+            .. "(Off, a button 3 or 4 with the job \"Flow Look's key\" still targets the one mob your step names.)",
+        get = function() return (db() or {}).auto == true end,
+        set = function(on) ns.lookEye.SetAuto(on) end,
     })
 end
 

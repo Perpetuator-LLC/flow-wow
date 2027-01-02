@@ -3649,31 +3649,8 @@ ns:Register("test", "Flow Look: the mob your step names: which steps qualify, an
     t:ok(_G.FlowTargetButton == nil, "no second button: Flow Look is the one")
 end)
 
-ns:Register("test", "click: Flow Look's step tick in Flow Settings and its menu, and the step read at most once a second", function(t)
+ns:Register("test", "Flow Look: the step's mob is read at most once a second", function(t)
     local L = ns.look
-    local def
-    for _, d in ipairs(ns.settings.extraChecks) do if d.label == "Flow Look watches for the mob your step names" then def = d end end
-    t:ok(def ~= nil, "a tick in Flow Settings")
-    t:eq(def and def.group, "route", "filed under Finding your way by use")
-    t:eq(def and ns.settings.PlaceOf(def, "subject"), "combat", "and Combat and Class by subject")
-    local d = ns.db.look
-    local was = d and d.step
-    if def and d and not InCombatLockdown() then
-        -- (No button with the job "Flow Look's key" for the test: with one the tick reads on whatever it's
-        -- set to, Tests/TargetJob.lua. Flow's own reader stood in for, and put back.)
-        local hostWas = L.Host
-        L.Host = function() return nil end
-        local okOn = pcall(def.set, true)
-        t:ok(okOn and def.get() == true, "click: on")
-        local item
-        for _, it in ipairs(L.MenuItems(d)) do if it.text == "The mob your step names" then item = it end end
-        t:ok(item ~= nil and item.checked == true, "its right-click menu shows it ticked")
-        local okM = item and pcall(item.func)
-        t:ok(okM and def.get() == false, "click in the menu: off")
-        d.step = was
-        L.Host = hostWas
-        pcall(L.SafeApply)
-    end
     -- The step is read again only when it changes, or after L.STEP_SECS.
     local N = ns.nav
     local savedPlan = N.plan
@@ -9218,7 +9195,7 @@ ns:Register("test", "settings: options are grouped by when you use them; WoW's o
     t:ok(inGroup("Flow buttons on WoW's windows", "screen"), "Flow's buttons on WoW's windows: On your screen")
     t:ok(not inGroup("Finish each zone before leaving it", "route"), "finishing a zone: in the Flow menu (26.53.210)")
     t:eq(S.Home({ label = "Self button beside Flow's icon" }), "buttons", "the self button: on Flow Buttons")
-    t:eq(S.Home({ label = "Flow Look watches for the mob your step names" }), "look", "Flow Look's step tick: on Flow Look")
+    t:eq(S.Home({ label = ns.lookEye.AUTO_LABEL }), "look", "Flow Look's Auto: on Flow Look")
     with(S, "extraChecks", { { label = "x", group = "nowhere" }, { label = "y" } }, function()
         t:eq(#S.ExtrasFor("more", "use"), 2, "a tick with no group, or one Flow doesn't know: under More")
         t:eq(#S.ExtrasFor("route", "use"), 0, "and nowhere else")

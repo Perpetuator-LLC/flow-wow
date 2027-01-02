@@ -236,7 +236,7 @@ Three rows came after this list was made (26.53.207, "Hide the game's own party 
 | Flow Improvements: the ! button and its list in chat | On their windows, Flow Improvements | Stays | Show; also Flow Improvements: right-click the ! button | what's off can't be right-clicked |
 | Mark one that's too far away | On their windows, Flow Look | Goes | Flow Look: right-click its eye or its window's title bar, Mark one that's too far away | about Flow Look |
 | In a group too | On their windows, Flow Look | Goes | Flow Look: right-click its eye or its window's title bar, Mark one that's too far away | about Flow Look |
-| Flow Look watches for the mob your step names | On their windows, Flow Look | Goes | Flow Look: right-click its eye or its window's title bar | about Flow Look |
+| Flow Look watches for the mob your step names (since 26.53.304: Flow Look follows my steps (Auto)) | On their windows, Flow Look | Goes | Flow Look: right-click its eye or its window's title bar | about Flow Look |
 | Flow Look targets the mob it picked by its nameplate | On their windows, Flow Look | Moves | Flow Look: right-click its eye or its window's title bar | about Flow Look |
 | The button with "Out in the world" does Flow Look too | On their windows, Flow Look | Moves | Flow Look: right-click its eye or its window's title bar | about Flow Look |
 | Library books: a step to turn them in | On their windows, Flow Banker | Moves | Flow Banker: right-click its title bar, or its cog | about your bags and the bank |

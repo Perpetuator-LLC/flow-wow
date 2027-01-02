@@ -245,21 +245,10 @@ ns:Register("test", "click: Flow Look's key ticked in a button's menu, Flow Look
         end)
     end)
     t:ok(ns.db[key] ~= base, "the player's own set-up is back")
-    -- "Flow Look watches for the mob your step names" reads on while a button's job has it on.
-    local def
-    for _, d in ipairs(ns.settings.extraChecks) do if d.label == "Flow Look watches for the mob your step names" then def = d end end
-    local d = ns.db.look
-    if def and d then
-        with(d, "step", nil, function()
-            with(L, "Host", function() return 4 end, function()
-                t:eq(def.get(), true, "a button has the job: the tick reads on")
-                local row = find(L.MenuItems(d), "^The mob your step names")
-                t:ok(row and row.checked == true and row.text:find("button 4", 1, true) ~= nil, "Flow Look's menu shows it on, and says which button")
-            end)
-            with(L, "Host", function() return nil end, function()
-                t:eq(def.get(), false, "no button has it, and the tick is off: off")
-            end)
-        end)
-        t:ok(def.tip:find("Flow Look's key", 1, true) ~= nil, "and its tip says a button's job turns it on")
+    -- (26.53.304) Its mob is the button's own, whatever Auto is set to, and Auto's tip says so (Tests/LookAuto.lua has the rest).
+    with(L, "Host", function() return 4 end, function() t:eq(L.StepWatched(), true, "a button has the job: the mob your step names is watched") end)
+    with(L, "Host", function() return nil end, function() t:eq(L.StepWatched(), false, "no button has it: not") end)
+    for _, d in ipairs(ns.settings.extraChecks) do
+        if d.label == ns.lookEye.AUTO_LABEL then t:ok(d.tip:find("Flow Look's key", 1, true) ~= nil, "Auto's tip says what the button's job does without it") end
     end
 end)

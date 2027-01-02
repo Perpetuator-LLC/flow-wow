@@ -78,7 +78,7 @@ function L.LearnFull(full, part, seen)
     full[key] = list
     return true
 end
--- The macro's mobs: names (what Flow Look watches), exact (whole names only), fromStep (the step's mob, a
+-- The macro's mobs: names (what Flow Look watches), exact (whole names only, or which: L.Match's), fromStep (the step's mob, a
 -- whole name), full (the whole names seen). -> entries { { name, whole } }, parts not seen yet { name }
 function L.MacroEntries(names, exact, fromStep, full)
     local out, unseen, have = {}, {}, {}
@@ -90,7 +90,9 @@ function L.MacroEntries(names, exact, fromStep, full)
     end
     for _, n in ipairs(names or {}) do
         if type(n) == "string" and n ~= "" then
-            if exact or fromStep then add(n, true)
+            local all = exact
+            if type(exact) == "table" then all = exact[n:lower()] end
+            if all or fromStep then add(n, true)
             else
                 local seen = type(full) == "table" and full[n:lower()] or nil
                 if seen and #seen > 0 then
@@ -307,19 +309,24 @@ function L.Form(f)
     return { names = L.Parse(f.box:GetText()), exact = f.exact:GetChecked() and true or nil,
              key = f.key, spell = f.spell }
 end
--- What the form would look for, and the lines. -> body, info, names, fromStep
+-- What the form would look for (26.53.304: and Auto's beside it), and the lines. -> body, info, names, fromStep
 local function formWant(form)
     local spec = L.StepWatched() and L.StepNow() or nil
-    local names, exact, fromStep = L.Watching({ names = form.names, exact = form.exact }, spec and spec.name)
+    local all, whole = ns.lookEye.WithAuto(form.names, form.exact)
+    local names, exact, fromStep = L.Watching({ names = all, exact = whole }, spec and spec.name)
     local body, info = L.SetupWant(names, exact, fromStep, L.AutoSpell(), form.spell)
     return body, info, names, fromStep
 end
--- Puts what it looks for in the box, and keeps it (f.was): what differs from it later is typed by you.
-function L.FillNames(f, d)
+-- Puts what it looks for in the box, and keeps it (f.was): what differs from it later is typed by you. Not Auto's (LookAuto.lua):
+-- they'd be yours once saved. keep: the same as were put there: what you're typing stays.
+function L.FillNames(f, d, keep)
+    local names, exact = ns.lookEye.Box(d)
+    if keep and f.was and table.concat(names, ", ") == table.concat(f.was, ", ") then return false end
     f.was = {}
-    for i, n in ipairs(d.names or {}) do f.was[i] = n end
+    for i, n in ipairs(names) do f.was[i] = n end
     ns.ui.Put(f.box, table.concat(f.was, ", "))
-    f.exact:SetChecked(d.exact == true)
+    f.exact:SetChecked(exact == true)
+    return true
 end
 -- Saves the form (what Flow Look looks for, its key and spell), and sets the button and the macro.
 function L.SaveForm(f)
@@ -333,7 +340,7 @@ function L.SaveForm(f)
     d.key, d.spell = form.key, form.spell
     d.shown = true
     if #d.names > 0 then
-        if eye then eye.Remember(d, d) else d.history = L.AddHistory(d.history, table.concat(d.names, ", ")) end
+        if eye then eye.Remember(d, { names = form.names }) else d.history = L.AddHistory(d.history, table.concat(d.names, ", ")) end
         if L._Vignettes then pcall(L._Vignettes) end
         pcall(L.ScanPlates)
     end
@@ -369,12 +376,17 @@ function L.RefreshSetup(f)
     local kept = L.IsKept(select(2, L.MacroNow()), info.entries or {}, info.spell)
     local left = kept and L.macroDropped or info.dropped or {}
     -- The mob line: the whole names going into the macro, the parts not seen yet, the step's mob.
-    local parts = {}
-    for _, e in ipairs(info.entries or {}) do parts[#parts + 1] = e.name end
+    local parts, autos, isAuto = {}, {}, {}
+    for _, n in ipairs(ns.lookEye.Union(ns.lookEye.Autos())) do isAuto[n:lower()] = L.Match(n, form.names, true) == nil or nil end
+    for _, e in ipairs(info.entries or {}) do
+        local to = isAuto[e.name:lower()] and autos or parts
+        to[#to + 1] = e.name
+    end
     local mob
-    if #parts == 0 then mob = "Nothing to look for: type a name or Pick one."
+    if #parts + #autos == 0 then mob = ns.lookEye.AutoOn() and "Auto has nobody here now. Type a name or Pick one for more." or "Nothing to look for: type a name or Pick one."
     else
-        mob = "In the macro: " .. L.Few(parts, 6) .. (fromStep and " (your step's mob)" or "")
+        mob = (#parts > 0 and "In the macro: " .. L.Few(parts, 6) .. (fromStep and " (your step's mob)" or "") .. (#autos > 0 and ". " or "") or "")
+            .. (#autos > 0 and "Auto: " .. L.Few(autos, 4) or "")
         if #(info.unseen or {}) > 0 then
             mob = mob .. ". Not seen yet: " .. table.concat(info.unseen, ", ") .. " (a part of a name: Flow puts in the whole name once it sees one, between fights)"
         end
@@ -382,6 +394,7 @@ function L.RefreshSetup(f)
         if #left > 0 then mob = mob .. ". Too long for one macro: left out " .. L.Few(left, 4) .. ", until one is in sight" end
     end
     f.mobNote:SetText(mob)
+    f.auto:Put(ns.lookEye.AUTO_WORDS, 200, ns.lookEye.AutoOn(), { ns.lookEye.AUTO_WORDS, ns.lookEye.AUTO_TIP .. " They're never in the box above: Pick... lists them." })
     f.spellBtn:SetText(form.spell or ("Flow picks (now: " .. tostring(L.AutoSpell() or "none") .. ")"))
     local have, perChar = macroFor(body, info)
     paintStep(f.step1, L.MacroStep(body, have, perChar, combat))
@@ -425,6 +438,7 @@ function L.MobRows(f)
     local hist = d.history or {}
     for i = #hist, math.max(1, #hist - 4), -1 do rows[#rows + 1] = { text = "Before: " .. hist[i], func = pick(hist[i], false) } end
     if #rows == 1 then rows[#rows + 1] = { text = "Nothing to pick yet: type a name", disabled = true } end
+    for _, it in ipairs(ns.lookEye.ListRows(d)) do rows[#rows + 1] = it end
     return rows
 end
 -- The menu of spells: Flow's pick, or a tag spell you know (your pull spell among them).
@@ -558,6 +572,9 @@ local function build()
     exactText:SetText("Exact name only")
     exact:SetScript("OnClick", refresh)
     f.exact = exact
+    -- (26.53.304) The same switch as the eye on the Flow Tracker's title bar; done at once, as the key is.
+    f.auto = ns.ui.Check(f, { onClick = function() ns.lookEye.ToggleAuto(); refresh() end })
+    f.auto:SetPoint("TOPLEFT", 190, -72)
     f.mobNote = label("", 14, -96, "GameFontDisableSmall")
     f.mobNote:SetWidth(372); f.mobNote:SetWordWrap(true)
     -- The spell.
@@ -645,7 +662,7 @@ local function build()
         L.SaveForm(f)
         local d = db() or {}
         if #(d.names or {}) > 0 then
-            say("looking for " .. table.concat(d.names, ", ") .. (d.exact and " (exact)" or "") .. (d.key and (": " .. L.KeyWords(d.key) .. " presses it") or "") .. ".")
+            say("looking for " .. L.Few(d.names, 6) .. (ns.lookEye.Exact(d) and " (exact)" or "") .. (d.key and (": " .. L.KeyWords(d.key) .. " presses it") or "") .. ".")
         end
         f:Hide()
     end)
@@ -681,8 +698,7 @@ end
 -- (26.52.93) What it looks for was set elsewhere (the Flow Tracker's eye): the open window shows it.
 function L.RefillNames()
     if not (win and win:IsShown()) then return false end
-    local d = db() or {}
-    L.FillNames(win, d)
+    L.FillNames(win, db() or {}, true)
     L.RefreshSetup(win)
     return true
 end
@@ -784,6 +800,6 @@ ns:Register("infoBarItem", "look", { name = "Flow Look", short = "Look", icon = 
             return { text = "Stop looking", func = function() ns.commands.look("stop") end }
         end,
         function()
-            return { text = "The mob your step names", checked = L.StepWatched(), func = function() L.SetStep(not L.StepOn()) end }
+            return ns.lookEye.AutoRow()
         end,
     } })

@@ -47,45 +47,6 @@ ns:Register("test", "look eye: your area is the steps round you, all of an area'
     t:ok(#s == 2 and s[1].key == "1:1" and s[2].key == "2:1", "mobs only, each step once; nobody you go to talk to")
 end)
 
-ns:Register("test", "click: the eye on the Flow Tracker's title bar turns on every mob here, and all off again", function(t)
-    local E, L, RT = ns.lookEye, ns.look, ns.routeTracker
-    local host = CreateFrame("Frame", nil, UIParent)
-    host:SetSize(200, 20)
-    local b = RT.MakeButton(host, 16)
-    local list = E.AreaSpecs({ kill(1, "Panther"), kill(2, "Raptor"), kill(3, "Bloodscalp Scout") })
-    look({ key = "F12", names = { "Princess" }, all = list }, function(d)
-        t:ok(not E.LayoutAll(b, { list[1] }) and not b:IsShown(), "one step: its row's own eye will do")
-        t:ok(not E.LayoutAll(b, nil), "no list (a dungeon's group, folded): none")
-        t:ok(E.LayoutAll(b, list) and b:IsShown() and not b.lit, "three steps: an eye, shut")
-        E.Click({ list[2] })
-        E.LayoutAll(b, list)
-        t:ok(not b.lit and E.CountOn(list) == 1, "one of them on: still shut")
-        local click = b:GetScript("OnClick")
-        t:runs("clicked", click, b, "LeftButton")
-        E.LayoutAll(b, list)
-        t:ok(b.lit and E.CountOn(list) == 3, "all on: " .. E.Join(d.names))
-        t:runs("its tooltip", b.def.tip)
-        t:runs("one row's own eye", E.Click, { list[1] })
-        t:eq(E.CountOn(list), 2, "a single eye works as before")
-        click(b, "LeftButton")
-        t:eq(E.CountOn(list), 3, "a click: that one again")
-        click(b, "LeftButton")
-        t:eq(E.CountOn(list), 0, "all on already: all off")
-        t:eq(E.Join(d.names), "Princess", "and your own name is back")
-        d.names = { "Panther" }   -- (one you typed, the others by their eyes)
-        click(b, "LeftButton")
-        t:eq(E.CountOn(list), 3, "with one of yours among them")
-        click(b, "LeftButton")
-        t:eq(E.CountOn(list), 0, "all off too: " .. E.Join(d.names))
-        local menus = 0
-        with(L, "Menu", function() menus = menus + 1 end, function() click(b, "RightButton") end)
-        t:eq(menus, 1, "a right click: Flow Look's menu")
-        d.noEyes = true
-        t:ok(not E.LayoutAll(b, list) and not b:IsShown(), "the eyes switched off: this one too")
-    end)
-    host:Hide()
-end)
-
 ns:Register("test", "tracker: the title stops at the eye, the group's button or the locked count, whichever is there, and a long one is cut", function(t)
     local RT = ns.routeTracker
     local h = CreateFrame("Button", nil, UIParent)
@@ -103,22 +64,20 @@ ns:Register("test", "tracker: the title stops at the eye, the group's button or 
             if at == "RIGHT" then return rel end
         end
     end
-    local area, button = { kill(1, "Panther"), kill(2, "Raptor") }, { icon = 134269, tip = { "Map" } }
+    local button = { icon = 134269, tip = { "Map" } }
     look({ key = "F12" }, function(d)
-        for _, c in ipairs({ { "neither: the locked count", nil, nil, h.locked }, { "steps here: the eye", nil, area, h.eye }, { "a dungeon: its button", button, nil, h.groupBtn },
-            { "both asked for: the group's button only", button, area, h.groupBtn }, { "the eye again", nil, area, h.eye }, { "one step here: no eye", nil, { area[1] }, h.locked },
-            { "gone again", nil, nil, h.locked } }) do
-            local what, at = c[1], RT.LayoutTitle(h, c[2], c[3])
-            t:ok(at == c[4] and stopsAt(h.text) == c[4], what .. ": the title stops there")
-            t:eq(h.eye:IsShown(), c[4] == h.eye, what .. ": the eye")
-            t:eq(h.groupBtn:IsShown(), c[4] == h.groupBtn, what .. ": the group's button")
+        for _, c in ipairs({ { "Flow Look's eye", nil, h.eye }, { "a dungeon: its button, never both", button, h.groupBtn }, { "the eye again", nil, h.eye },
+            { "the eyes switched off: the locked count", nil, h.locked, true } }) do
+            d.noEyes = c[4]
+            local what, at = c[1], RT.LayoutTitle(h, c[2])
+            t:ok(at == c[3] and stopsAt(h.text) == c[3], what .. ": the title stops there")
+            t:eq(h.eye:IsShown(), c[3] == h.eye, what .. ": the eye")
+            t:eq(h.groupBtn:IsShown(), c[3] == h.groupBtn, what .. ": the group's button")
             t:ok(at == h.locked or stopsAt(at) == h.locked, what .. ": the button before the lock")
             t:ok(stopsAt(h.locked) == h.pm, what .. ": the lock before the +/- button")
             local r, l = h.text:GetRight(), at:GetLeft()
             t:ok(not (r and l) or r <= l, what .. ": a long title ends before it")
         end
-        d.noEyes = true
-        t:ok(RT.LayoutTitle(h, nil, area) == h.locked and not h.eye:IsShown(), "the eyes switched off: the locked count")
     end)
     h:Hide()
 end)
@@ -126,14 +85,11 @@ end)
 ns:Register("test", "look eye: the title bar's tooltip says which ones only a nameplate finds", function(t)
     local E = ns.lookEye
     local names = { "Panther", "Raptor", "Scout", "Warrior", "Hunter", "Mystic" }
-    local function tip(o) o.names, o.steps = o.names or names, o.steps or 6; return table.concat(E.AreaTip(o), "\n") end
-    local s = tip({ on = 0, key = "F" })
-    t:ok(s:find("Click: all on", 1, true) and s:find("room for a few names", 1, true) and s:find("only once you see their nameplate", 1, true), "off, six names: what to expect: " .. s)
-    s = tip({ on = 6, key = "F", find = E.FindLine(names, { noRoom = { "Hunter", "Mystic" } }) })
-    t:ok(s:find("All on. Click: all off", 1, true) and s:find("the key finds 4 of them, the others once you see their nameplate, out of a fight: Hunter, Mystic.", 1, true), "on: which ones: " .. s)
-    s = tip({ on = 2, names = { "Panther", "Raptor" }, steps = 2 })
+    local function tip(o) o.on, o.names, o.yours, o.off = true, o.names or names, {}, {}; return table.concat(E.AutoTip(o), "\n") end
+    local s = tip({ key = "F", find = E.FindLine(names, { noRoom = { "Hunter", "Mystic" } }) })
+    t:ok(s:find("the key finds 4 of them, the others once you see their nameplate, out of a fight: Hunter, Mystic.", 1, true) and s:find("room for a few names", 1, true), "which ones: " .. s)
+    s = tip({ names = { "Panther", "Raptor" } })
     t:ok(not s:find("nameplate,", 1, true) and s:find("Right-click: set one", 1, true), "they all fit: nothing about it; no key: said")
-    t:ok(tip({ on = 3, key = "F" }):find("3 of 6 on. Click: the rest too", 1, true) ~= nil, "some on")
     t:eq(ns.look.Few(names, 3), "Panther, Raptor, Scout and 3 more", "a long list in few words")
     t:eq(ns.look.Few({ "A", "B" }, 1), "A, B", "one more isn't worth saying")
 end)

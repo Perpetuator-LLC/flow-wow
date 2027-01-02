@@ -167,7 +167,7 @@ home("minimap", "The frame", { "Minimap frame" })
 home("infobar", nil, { "Flow Top Bar", "Fold the game's bag buttons", "Hide the game's XP and reputation" })
 
 -- Windows.
-home("look", nil, { "Flow Look watches", "Flow Look targets", "The button with \"Out in the world\" does Flow Look" })
+home("look", nil, { "Flow Look follows", "Flow Look targets", "The button with \"Out in the world\" does Flow Look" })
 home("banker", nil, { "Gear set icons on your bags", "\"Keep set for\" ticks", "A clear quality border", "Library books" })
 home("banker", "Your gear", { "Gear sets keep up", "Ask before wearing an upgrade" })
 home("banker", "Making room", { "Offer to destroy a grey", "Fill every Waylaid Crate" })

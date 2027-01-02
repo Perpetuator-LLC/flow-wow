@@ -14,9 +14,9 @@
 --                eyeball so I could click that and target those mobs". Those are watched without a sound: there's
 --                always another one, and a sound for each would be noise. The key is what they're for.
 --   Its look     Flow Look's own eye, bright while Flow Look looks for that mob, however that was set; else faded.
---   All at once  (26.53.59) one eye on the tracker's title bar for every mob to kill or loot of the steps here (RT.AreaGoals): on, and
---                off again once all are on. "I think we were looking at having a button that I could just use and it would ... set up my
---                look for all of the things that are currently in my flow tracker ... in this area".
+--   All at once  (26.53.59) the eye on the tracker's title bar. "I think we were looking at having a button that I could just use and it
+--                would ... set up my look for all of the things that are currently in my flow tracker ... in this area". It was one
+--                click for the mobs here as they were then; since 26.53.304 it's Auto, which keeps up with them (LookAuto.lua).
 --   Every mob    (26.53.63) all that count for the step are watched, however many (it was the first four: "it only adds warriors not
 --                scavengers and others that can be killed for the necklaces"). A macro holds 255 characters: one in sight goes in
 --                first, then the nearest, then the quickest for you (E.Order), others by the word they share (LookWords.lua).
@@ -51,7 +51,7 @@ E.GONE_SECS = 6       -- a quest out of the log this long has left it (the log i
 E.LOGIN_SECS = 30     -- and an empty log is only believed this long after loading
 E.ROOM = 18           -- room for the eye at a row's right end
 E.SIZE = 16
-E.KEEP_EVENTS = 12
+E.KEEP_EVENTS = 20
 E.WALKED = 25         -- yards you go before the nearest steps are worked out again
 E.KEEP_EYED = 200     -- names an eye set, remembered as such
 
@@ -142,14 +142,14 @@ function E.Spec(goal, o)
     return { key = goal.key, step = step, names = names, common = common or nil, friendly = friendly }
 end
 -- Pure: is a mob in view no news? Yes when only steps for common mobs look for it, not a named one's or your own name.
--- track: E.Track()'s.
+-- (26.53.304) Nor someone Auto looks for to talk to: the route takes you there, and you asked for no sound. track: E.Track()'s.
 function E.Quiet(track, name)
     if not track then return false end
     if track.keepOwn and L.Match(name, (track.own or {}).names or {}, (track.own or {}).exact) then return false end
     local common = false
     for _, e in ipairs(track.list or {}) do
         if L.Match(name, e.names or {}, true) then
-            if not e.common then return false end
+            if not (e.common or e.auto and e.friendly) then return false end
             common = true
         end
     end
@@ -174,20 +174,54 @@ end
 -- The names a row's steps look for.
 function E.NamesOf(specs) return E.Union(specs) end
 -- Does Flow Look look for a row's mobs now? specs: its steps; names, exact, fromStep: L.Names(); track: what the eyes set.
--- -> "eye" (an eye set it), "own" (you typed it), "step" (the mob your step names, its own setting), nil (no)
+-- -> "eye" (an eye set it), "auto" (Auto did, LookAuto.lua), "own" (you typed it), "step" (the mob your step names), nil (no)
 function E.State(specs, names, exact, fromStep, track)
     local mine = E.NamesOf(specs)
     if #mine == 0 or #(names or {}) == 0 then return nil end
-    local set = {}   -- (whole names: a step may have a dozen, and every row asks)
-    for _, n in ipairs(exact and names or {}) do set[n:lower()] = true end
+    local set, parts = {}, {}   -- (whole names: a step may have a dozen, and every row asks)
+    for _, n in ipairs(names) do
+        local low = n:lower()
+        if exact == true or type(exact) == "table" and exact[low] then set[low] = true else parts[#parts + 1] = n end
+    end
     for _, n in ipairs(mine) do
-        if exact and not set[n:lower()] or not exact and not L.Match(n, names) then return nil end
+        if not set[n:lower()] and not L.Match(n, parts) then return nil end
     end
     if fromStep then return "step" end
-    if track then
-        for _, n in ipairs(mine) do if L.Match(n, E.Union(track.list), true) then return "eye" end end
+    local how
+    for _, e in ipairs(track and track.list or {}) do
+        for _, n in ipairs(how ~= "eye" and mine or {}) do
+            if L.Match(n, e.names, true) then how = not e.auto and "eye" or how or "auto" end
+        end
     end
-    return "own"
+    return how or "own"
+end
+-- Is that "on", for what a click does? (The mob your step names, for a button's job, is on quietly: a click gives it an eye.)
+function E.Lit(state) return state == "eye" or state == "auto" or state == "own" end
+-- Pure: which of the names go for a whole one (L.Match's exact): those of a step always do; of yours, "Exact name only" says it.
+-- d: the saved settings. -> true, false, nil, or { [lower case] = true }
+local wholeOf, wholeIs
+function E.Whole(d)
+    local tr = d.track
+    if d.exact or type(tr) ~= "table" then return d.exact end
+    if wholeOf ~= tr then   -- (E.Write makes a new one each time)
+        wholeOf, wholeIs = tr, {}
+        for _, n in ipairs(E.Union(tr.list)) do wholeIs[n:lower()] = true end
+    end
+    return wholeIs
+end
+-- "Exact name only" as it stands for your own names, and set. (With none of them looked for, the eyes' names have it on.)
+local function ownTick(d)
+    local tr = type(d.track) == "table" and d.track or nil
+    return tr and (tr.keepOwn or #E.Autos(d) > 0) and tr.own or nil
+end
+function E.Exact(d)
+    return (ownTick(d) or d).exact
+end
+function E.SetExact(d, on)
+    on = on or nil
+    local own = ownTick(d)
+    if own then own.exact = on end
+    if not own or d.track.keepOwn then d.exact = on end
 end
 -- The steps left when a row's are taken out: by step, and any other step for the same mobs (its eye is lit too).
 function E.Without(list, specs)
@@ -210,7 +244,7 @@ function E.Next(list, specs, state, only, keepOwn)
         return out, nil, "only"
     end
     if state == "own" then return list or {}, keepOwn, "unown" end
-    if state == "eye" then return E.Without(list, specs), keepOwn, "stop" end
+    if state == "eye" or state == "auto" then return E.Without(list, specs), keepOwn, "stop" end
     for _, e in ipairs(E.Without(list, specs)) do out[#out + 1] = e end
     local more = #out > 0
     for _, s in ipairs(specs or {}) do out[#out + 1] = s end
@@ -368,7 +402,7 @@ function E.TakeNames(names, exact, was)
     if not d then return end
     local tr = E.Track()
     if E.Join(names) == E.Join(was) then   -- (left as they were: only its key, spell or tick was changed)
-        d.exact = exact
+        E.SetExact(d, exact)
         return
     end
     local put, new, typed = {}, {}, {}
@@ -379,10 +413,11 @@ function E.TakeNames(names, exact, was)
     local list = {}
     for _, e in ipairs(tr and tr.list or {}) do
         local left = {}
-        for _, n in ipairs(e.names) do
+        for _, n in ipairs(e.auto and {} or e.names) do
             if E.EyedOf(d.eyed, n) and L.Match(n, names, true) then left[#left + 1] = n end
         end
-        if #left > 0 then
+        if e.auto then list[#list + 1] = e   -- (Auto's are never in the box)
+        elseif #left > 0 then
             local c = {}
             for k, v in pairs(e) do c[k] = v end
             c.names = left
@@ -468,8 +503,13 @@ function E.Apply(fight)
     if ns.routeTracker and ns.routeTracker.Refresh then pcall(ns.routeTracker.Refresh, ns.routeTracker) end
     if ns.infoBar and ns.infoBar.Tick then pcall(ns.infoBar.Tick, GetTime()) end
 end
--- What it looks for, from the eyes' steps and yours.
+-- What it looks for, from the eyes' steps and yours. (Yours first, then the eyes', then Auto's.)
 function E.Write(d, list, own, keepOwn)
+    local hand, auto = E.Split(list)
+    if #auto > 0 then
+        for _, e in ipairs(auto) do hand[#hand + 1] = e end
+        list = hand
+    end
     d.names = E.Union(list, keepOwn and own.names or nil)
     d.track = { list = list, own = own, keepOwn = keepOwn or nil, wrote = E.Join(d.names) }
 end
@@ -480,6 +520,7 @@ function E.Set(list, keepOwn)
     local tr = E.Track()
     -- (No eye on until now: what it looks for is yours, but for a name an eye set before.)
     local own = tr and tr.own or { names = E.Yours(d.names, d.eyed), exact = d.exact }
+    if d.auto then keepOwn = #(own.names or {}) > 0 end   -- (26.53.304: with Auto on yours are never put aside)
     if #list == 0 then
         d.track, d.names, d.exact = nil, own.names or {}, own.exact
     else
@@ -493,6 +534,7 @@ end
 function E.Click(rowSpecs, only)
     local d = db()
     if not (d and rowSpecs and #rowSpecs > 0) then return nil end
+    if d.auto then return E.AutoClick(rowSpecs, only) end   -- (LookAuto.lua)
     local tr = E.Track()
     local names, exact, fromStep = L.Names()
     local state = E.State(rowSpecs, names, exact, fromStep, tr)
@@ -530,19 +572,21 @@ function E.Click(rowSpecs, only)
     end
     E.Note((did == "stop" and "stopped: " or did == "add" and "added: " or did == "only" and "only: " or "set: ") .. who .. " (" .. rowSpecs[1].key .. ")")
     E.Set(E.Kept(list), keepOwn)
-    -- (No key yet: said once a session, and nothing opens by itself.)
-    if did ~= "stop" and not E.saidKey and not E.HasKey() then
-        E.saidKey = true
-        ns:Print("Flow Look: watching for " .. L.Few(E.NamesOf(rowSpecs), 4) .. ". No key targets it yet: /flow look sets one up.")
-    end
+    if did ~= "stop" then E.SayKey(E.NamesOf(rowSpecs)) end
     return did
+end
+-- (No key yet: said once a session, and nothing opens by itself.)
+function E.SayKey(names)
+    if #names == 0 or E.saidKey or E.HasKey() then return end
+    E.saidKey = true
+    ns:Print("Flow Look: watching for " .. L.Few(names, 4) .. ". No key targets it yet: /flow look sets one up.")
 end
 -- The list as it's saved: only what's needed of each step.
 function E.Kept(list)
     local out = {}
     for _, e in ipairs(list) do
         out[#out + 1] = { key = e.key, step = e.step, names = e.names, text = e.text, common = e.common, friendly = e.friendly,
-            cut = e.cut, at = e.at or date("%H:%M:%S") }
+            cut = e.cut, auto = e.auto, only = e.only, at = e.at or date("%H:%M:%S") }
     end
     return out
 end
@@ -553,7 +597,7 @@ function E.Renewed(list, specOf)
     local out, changed = {}, {}
     for i, e in ipairs(list or {}) do
         out[i] = e
-        local s = not e.cut and specOf(e.key) or nil
+        local s = not (e.cut or e.auto) and specOf(e.key) or nil   -- (Auto looks after its own)
         if s and #(s.names or {}) > 0 then
             local had, same = {}, #s.names == #(e.names or {})
             for _, n in ipairs(e.names or {}) do had[n] = true end
@@ -598,7 +642,7 @@ function E.ClickAll(list)
     local tr = E.Track()
     for _, s in ipairs(list) do
         local how = E.State({ s }, names, exact, fromStep, tr)
-        local to = how == "eye" and eyes or how == "own" and own or off
+        local to = (how == "eye" or how == "auto") and eyes or how == "own" and own or off
         to[#to + 1] = s
     end
     if #off > 0 then return E.Click(off) end
@@ -616,40 +660,38 @@ function E.AreaSpecs(goals)
     end
     return out
 end
--- How many of these steps are on, by an eye or a name of yours.
-function E.CountOn(list)
-    local names, exact, fromStep = L.Names()
-    local tr, n = E.Track(), 0
-    for _, s in ipairs(list) do
-        local how = E.State({ s }, names, exact, fromStep, tr)
-        if how == "eye" or how == "own" then n = n + 1 end
-    end
-    return n
-end
+
 
 -------------------------------------------------------------------------------
 -- The nearest first (26.53.59): the macro has room for three or four names
 -------------------------------------------------------------------------------
 -- Pure: the macro's names in the order they go in. entries: L.MacroEntries'; yards: { [name, lower case] = its step's nearest
--- spot }; mine: { [name, lower case] = true }, the names an eye set. Yours stay first, as you typed them; then
--- (26.53.63) those in sight by their nameplate (sight: { [name, lower case] = true }); then by how near the mob's own nearest
+-- spot }; mine: { [name, lower case] = true }, the names an eye set ("auto": Auto did). Yours stay first, as you typed them; then
+-- (26.53.304, with Auto) those of the eyes you clicked; then
+-- (26.53.63) those in sight by their nameplate (sight: { [name, lower case] = true }); then the first step's (lead: the same; only
+-- with Auto); then by how near the mob's own nearest
 -- spot is, in steps of E.HERE yards (own: { [name, lower case] = yards }; not known: its step's), so of all those around you
 -- the nearest step's go first, and in a step the quickest for you (quick: { [name, lower case] = place }, KillFirst.lua). One
 -- with no place known comes last.
-function E.Order(entries, yards, mine, own, quick, sight)
+function E.Order(entries, yards, mine, own, quick, sight, lead)
     local rank, out = {}, {}
-    own, quick, sight = own or {}, quick or {}, sight or {}
+    own, quick, sight, lead = own or {}, quick or {}, sight or {}, lead or {}
+    local auto = false
+    for _, how in pairs(mine) do auto = auto or how == "auto" end
     for i, e in ipairs(entries) do
         local low = e.name:lower()
-        local at = own[low] or yards[low]
-        local band = not mine[low] and -2 or sight[low] and -1 or at and math.floor(at / E.HERE) or math.huge
-        rank[e] = { band, band == -2 and 0 or yards[low] or math.huge, band == -2 and 0 or quick[low] or math.huge, i }
         out[i] = e
+        if not mine[low] then rank[e] = { 0, 0, 0, 0, i }
+        else
+            local at = own[low] or yards[low]
+            local band = sight[low] and -2 or lead[low] and -1 or at and math.floor(at / E.HERE) or math.huge
+            rank[e] = { (auto and mine[low] ~= "auto") and 1 or 2, band, yards[low] or math.huge, quick[low] or math.huge, i }
+        end
     end
     table.sort(out, function(a, b)
         local x, y = rank[a], rank[b]
-        for i = 1, 3 do if x[i] ~= y[i] then return x[i] < y[i] end end
-        return x[4] < y[4]
+        for i = 1, 4 do if x[i] ~= y[i] then return x[i] < y[i] end end
+        return x[5] < y[5]
     end)
     return out
 end
@@ -706,16 +748,16 @@ function E.YardsOf(list, goalOf, p)
         end
         for _, n in ipairs(e.names or {}) do
             local low = n:lower()
-            mine[low] = true
+            mine[low] = mine[low] ~= true and e.auto and "auto" or true   -- (an eye of yours for the same one: yours)
             if best and best < (yards[low] or math.huge) then yards[low] = best end
         end
     end
     return yards, mine
 end
-E.near = nil   -- { wrote, p, yards, mine, own, quick }: worked out for these names, standing there
--- Pure: is it still good? wrote: the eyes' names now; p: where you are (nil: not known)
-function E.NearGood(near, wrote, p)
-    if not near or near.wrote ~= wrote then return false end
+E.near = nil   -- { wrote, lead, p, yards, mine, own, quick }: worked out for these names, standing there
+-- Pure: is it still good? wrote: the eyes' names now; p: where you are (nil: not known); lead: the first step's key (Auto: its go first)
+function E.NearGood(near, wrote, p, lead)
+    if not near or near.wrote ~= wrote or near.lead ~= lead then return false end
     if not p then return true end
     return near.p ~= nil and near.p.cont == p.cont and A.Dist(near.p.wx, near.p.wy, p.wx, p.wy) < E.WALKED
 end
@@ -724,18 +766,21 @@ function E.NearFirst(entries)
     local tr = #entries > 1 and E.Track()
     if not tr then return entries end
     local p = ns.nav:PlayerPos()
-    if not E.NearGood(E.near, tr.wrote, p) then
+    local lead = E.AutoLead()
+    if not E.NearGood(E.near, tr.wrote, p, lead and lead.key) then
         local goalOf = {}
         for _, list in ipairs({ ns.nav:Goals() or {}, ns.nav.alongGoals or {} }) do
             for _, g in ipairs(list) do if g.key then goalOf[g.key] = g end end
         end
         local yards, mine = E.YardsOf(tr.list, goalOf, p)
         local ok, own, quick = pcall(mobsOf, tr.list, goalOf, p)
-        E.near = { wrote = tr.wrote, p = p, yards = yards, mine = mine, own = ok and own or nil, quick = ok and quick or nil }
+        E.near = { wrote = tr.wrote, lead = lead and lead.key, p = p, yards = yards, mine = mine, own = ok and own or nil, quick = ok and quick or nil }
     end
     local near = E.near
     for _, e in ipairs(entries) do e.eye = near.mine[e.name:lower()] end   -- (LookWords.lua: only theirs)
-    return E.Order(entries, near.yards, near.mine, near.own, near.quick, inSight())
+    local first = {}
+    for _, n in ipairs(lead and lead.names or {}) do first[n:lower()] = true end
+    return E.Order(entries, near.yards, near.mine, near.own, near.quick, inSight(), first)
 end
 -- You've gone on, and not all of them are in by their whole name: others may be the nearest now; or a word that had to stay out
 -- may go in again (LookWords.lua). fight: the tests say it. -> true: asked for the macro
@@ -744,8 +789,8 @@ function E.WalkTick(fight)
     if fight then return false end
     if L.RestOver(GetTime()) then L.Ask() return true end
     if #(L.macroDropped or {}) == 0 and #(L.macroWords or {}) == 0 then return false end
-    local tr = E.Track()
-    if not tr or E.NearGood(E.near, tr.wrote, ns.nav:PlayerPos()) then return false end
+    local tr, lead = E.Track(), E.AutoLead()
+    if not tr or E.NearGood(E.near, tr.wrote, ns.nav:PlayerPos(), lead and lead.key) then return false end
     L.Ask()
     return true
 end
@@ -753,8 +798,7 @@ end
 -- Is a step's eye on, by an eye or a name of yours?
 function E.IsOn(s)
     local names, exact, fromStep = L.Names()
-    local how = E.State({ s }, names, exact, fromStep, E.Track())
-    return how == "eye" or how == "own"
+    return E.Lit(E.State({ s }, names, exact, fromStep, E.Track()))
 end
 -- Is there a key that runs Flow Look: its own, or that of the button with the job, or with "Out in the world"?
 function E.HasKey()
@@ -783,6 +827,7 @@ function E.IsMob(name)
     return false
 end
 
+-- (E.Ended's word for a step: LookAuto.lua asks it too.)
 local game = {
     onRoute = function(key)
         local goals = ns.nav and ns.nav:Goals()
@@ -802,6 +847,7 @@ local game = {
         return type(o) == "table" and A.Safe(o.finished) == true
     end,
 }
+E.game = game
 -- (26.52.102) A name an eye set that still stands among yours goes when its step is over. -> how many went
 function E.Weed(g, ready)
     local d = db()
@@ -847,15 +893,20 @@ function E.Check(g, now, ready)
     return #ended
 end
 local loadedAt
+-- Can the quest log be believed? (It's empty for a moment at login.) -> yes?, is there any quest in it?
+function E.LogReady(now)
+    loadedAt = loadedAt or now
+    local any = ns.quests ~= nil and next(ns.quests:LogIds()) ~= nil
+    return any or now - loadedAt > E.LOGIN_SECS, any
+end
 function E.Tick()
     local d = db()
     if not d or (d.eyedSince and not d.track and #(d.eyed or {}) == 0) then return end
     local now = GetTime()
-    loadedAt = loadedAt or now
-    local any = ns.quests and next(ns.quests:LogIds()) ~= nil
+    local ready, any = E.LogReady(now)
     if any and not d.eyedSince then E.FindOld(d, ns.questMarks.KillOf, E.All()) end
     E.Renew()
-    E.Check(game, now, any or now - loadedAt > E.LOGIN_SECS)
+    E.Check(game, now, ready)
 end
 
 -------------------------------------------------------------------------------
@@ -876,12 +927,19 @@ function E.FindLine(names, o)
     else s = string.format("Watches %d; the key finds %d of them, the others once you see their nameplate, out of a fight: %s", n, n - #out, L.Few(out, 4)) end
     return s .. "." .. (word and string.format(" Some by \"%s\" alone, out of a fight: that press only targets, the next one tags.", word) or "")
 end
--- Pure: the tooltip. v: { who, state, on = { every name looked for now }, own = { names } (put aside), key, keyNote, fight,
+-- Pure: the tooltip. v: { who, state, auto (it's on), off (you turned this one off while it was), on = { every name looked for now },
+-- own = { names } (put aside), key, keyNote, fight,
 -- platesOff (friendly: ns.friendPlates.Off's words), friendly, common (ordinary mobs: no sound), find = E.FindLine's }
 function E.TipLines(v)
     local out = { "Flow Look: " .. v.who }
     local on = v.on or {}
-    if v.state == "eye" or v.state == "own" then
+    if v.state == "auto" then
+        out[#out + 1] = (v.friendly and "On by Auto, while your route sends you to them next: Flow Look's key targets them and puts a star over their head. Nothing is cast."
+            or "On by Auto, while this step is on your list and you're near it." .. (v.common and " No sound." or " A sound when it shows."))
+            .. " Click: off, until this step is done."
+    elseif v.off and not v.state then
+        out[#out + 1] = "Off: you turned it off. Auto leaves it alone until this step is done. Click: on again."
+    elseif E.Lit(v.state) then
         out[#out + 1] = v.friendly and "On, until this step is done: Flow Look's key targets them and puts a star over their head. Nothing is cast. Click: off."
             or v.common and "On, until this step is done. No sound: there's always another one. Click: off."
             or "On, until this step is done: a sound when it shows, and it keeps watching while you wait for it to come back. Click: off."
@@ -893,7 +951,8 @@ function E.TipLines(v)
         out[#out + 1] = v.common and "Off. Click: on, so Flow Look's key targets one."
             or "Off. Click: on, with a sound when it shows."
     end
-    out[#out + 1] = "A click leaves the other eyes as they are. Ctrl + click: only this one."
+    out[#out + 1] = "A click leaves the other eyes as they are. Ctrl + click: only this one"
+        .. (v.auto and ", and Auto goes off. The eye on the title bar turns it on again." or ".")
     if #on > 0 then out[#out + 1] = "On now: " .. L.Few(on, 8) .. "." end
     if #on > 1 then
         out[#out + 1] = "One press, one mob: one nobody has tagged, the nearest as far as the game tells Flow. In a fight: in the order it had as the fight began."
@@ -920,9 +979,11 @@ function E.Tip(rowSpecs)
     local off
     if friendly then off = ns.friendPlates.Off("people") else off = GetCVar ~= nil and A.Safe(GetCVar("nameplateShowEnemies")) == "0" end
     local mine, state = E.NamesOf(rowSpecs), E.State(rowSpecs, names, exact, fromStep, tr)
+    local byHand, d = false, db() or {}
+    for _, s in ipairs(rowSpecs) do byHand = byHand or d.auto == true and (d.autoOff or {})[s.key] ~= nil end
     return E.TipLines({ who = L.Few(mine, 12), state = state, on = names, find = state and E.FindLine(mine, L.InMacro()) or nil,
         own = tr and not tr.keepOwn and tr.own and tr.own.names or nil, key = key and L.KeyText(key) or nil, keyNote = L.KeyNote(),
-        fight = InCombatLockdown() and true or false, platesOff = off, friendly = friendly, common = common })
+        fight = InCombatLockdown() and true or false, platesOff = off, friendly = friendly, common = common, auto = d.auto, off = byHand })
 end
 -- The eye's button of a row (RouteTracker.lua's plain button), its tooltip said again after a click.
 local function click(rowSpecs)
@@ -959,50 +1020,6 @@ function E.Layout(rows, visible, items)
         end
     end
     return out
-end
--- Pure: the tooltip of the title bar's eye. v: { names (the mobs of the steps here), steps, on (how many are on), key, find
--- (E.FindLine's), fight, platesOff }
-function E.AreaTip(v)
-    local out = { "Flow Look: every mob to kill or loot here" }
-    out[2] = string.format("%d steps in this area: %s.", v.steps, L.Few(v.names, 12))
-    out[3] = v.on >= v.steps and "All on. Click: all off."
-        or v.on > 0 and string.format("%d of %d on. Click: the rest too.", v.on, v.steps)
-        or "Click: all on. Each goes off by itself when its step is done."
-    if v.on > 0 and v.find then
-        out[#out + 1] = v.find .. " Its macro has room for a few names: the nearest and quickest are in it, and they change as you walk."
-    elseif v.on < v.steps and #v.names > 4 then
-        out[#out + 1] = "All are watched. The key's macro has room for a few names: the nearest and quickest are in it, and they change as you walk. "
-            .. "The others are found only once you see their nameplate, out of a fight."
-    end
-    out[#out + 1] = v.key and (v.key .. " targets one nobody has tagged, the nearest as far as the game tells Flow.")
-        or "No key targets them yet. Right-click: set one."
-    if v.platesOff then out[#out + 1] = "Enemy nameplates are off (V): Flow sees them only with those on." end
-    if v.fight then out[#out + 1] = "In a fight: the watching changes now, the key's macro as the fight ends." end
-    out[#out + 1] = "Ctrl + click: only these. Right-click: Flow Look's menu."
-    return out
-end
--- The eye on the Flow Tracker's title bar. b: its button (RT.MakeButton); list: E.AreaSpecs', or nil. With one step only
--- there's none: its row has its own. -> is it there?
-function E.LayoutAll(b, list)
-    local RT = ns.routeTracker
-    if not (list and #list > 1 and E.On()) then return RT.SetButton(b, nil) end
-    RT.SetButton(b, { icon = L.EYE_OPEN,
-        tip = function()
-            local names, on, key = E.NamesOf(list), E.CountOn(list), L.AnyKey()
-            return E.AreaTip({ names = names, steps = #list, on = on, key = key and L.KeyText(key) or nil,
-                find = on > 0 and E.FindLine(names, L.InMacro()) or nil, fight = InCombatLockdown() and true or false,
-                platesOff = GetCVar ~= nil and A.Safe(GetCVar("nameplateShowEnemies")) == "0" })
-        end,
-        click = function(button, mb)
-            if mb == "RightButton" then L.Menu() return end
-            if ns.hands.Ctrl() then E.Click(list, true) else E.ClickAll(list) end
-            local enter = button:GetScript("OnEnter")
-            if enter and button:IsVisible() and button:IsMouseOver() then enter(button) end
-        end })
-    b.lit = E.CountOn(list) == #list
-    b.icon:SetDesaturated(not b.lit)
-    b.icon:SetAlpha(b.lit and 1 or 0.4)
-    return true
 end
 -- Every mob of a quest, on or off with one click: a menu's row for each quest of a row with more than one step for mobs.
 -- all: E.All()'s (the tests pass their own). -> menu entries
@@ -1046,14 +1063,15 @@ function E.Lines()
     local out = {}
     if not tr then out[1] = "  set from the Flow Tracker's eyes: nothing" .. (E.On() and "" or " (the eyes are off)")
     else
-        out[1] = string.format("  set from the Flow Tracker's eyes: %s; your own names put aside: %s%s%s", tr.wrote,
+        out[1] = string.format("  set from the Flow Tracker's eyes: %s; your own names%s: %s%s%s", tr.wrote, tr.keepOwn and "" or " put aside",
             #((tr.own or {}).names or {}) > 0 and E.Join(tr.own.names) or "none", tr.keepOwn and " (watched too)" or "",
             E.waits and "; the macro waits for the fight's end" or "")
         for _, e in ipairs(tr.list) do
-            out[#out + 1] = string.format("    %s for [%s] %s, since %s: %s", E.Join(e.names), tostring(e.key), tostring(e.text or "?"),
+            out[#out + 1] = string.format("    %s%s for [%s] %s, since %s: %s", e.auto and "Auto's: " or "yours: ", E.Join(e.names), tostring(e.key), tostring(e.text or "?"),
                 tostring(e.at or "?"), E.Ended(e.step, game) or "still to do")
         end
     end
+    for _, l in ipairs(E.AutoLines()) do out[#out + 1] = l end
     local eyed = {}
     for i, e in ipairs((db() or {}).eyed or {}) do eyed[i] = e.name .. " (" .. tostring(e.key) .. ")" end
     out[#out + 1] = "  names an eye set, never kept as yours: " .. (#eyed > 0 and E.Join(eyed) or "none")
@@ -1073,7 +1091,7 @@ if ns.settings and ns.settings.AddCheck then
         note = "(a click: Flow Look looks for them)",
         tip = "On a step for a mob, or someone you go to: click the eye and Flow Look looks for it: its key targets it, "
             .. "and a sound says when a named one shows. Click again: off. Several can be on at once; Ctrl + click: only that one. "
-            .. "The eye on its title bar does every mob to kill or loot in your area at once. "
+            .. "The eye on its title bar is Auto: on, the eyes follow your steps by themselves. "
             .. "Off: no eyes; the step's right-click menu still has it.",
         get = function() return E.On() end,
         set = function(on)

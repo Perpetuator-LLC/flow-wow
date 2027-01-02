@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **Flow Look follows your steps:** one click on the eye in the Flow Tracker's title bar, and the mobs of the steps where you are come and go by themselves: one key targets them, nothing to type. Names you set yourself stay, and come first (not checked in game yet).
 - **Which enemy is safe to hit:** under each enemy's health a gray band grows with the tank's threat, and your own line runs inside it. Hit the one with the most bare gray in front of your line; where the line reaches the end, the enemy turns on you. While you tank, the shortest line needs you next (not checked in game yet).
 - **The Flow menu at a glance:** short names, everything you can show or hide in one place (Show), and Windows that only opens windows. The line under the arrow is there only when you point at it, unless something special leads; Auto's menu says which zone comes next if you skip this one (not checked in game yet).
 - **Your buttons show what's of use where you are:** the button that targets your mob comes up when one is in sight or near, and a missing buff is on its key while you ride, too (not checked in game yet).
@@ -111,7 +112,7 @@ each marked "not checked in game yet": reports are very welcome.
 - **Too low to fish here?** Flow says what gets you there now: a food or a lure in your bags, or one sold nearby, with how much it gives and for how long. The fishing button offers the food before your first cast (not checked in game yet).
 - **Your bags' worth beside your gold:** Flow Top Bar shows about what the things Flow would sell now bring, at the auction house or a vendor; point at it for the rest, click it to sell (not checked in game yet).
 - **Flow Look looks for every mob that counts:** eleven kinds drop your quest's thing? One click watches them all, and one key targets them, the nearest and quickest first (not checked in game yet).
-- **Flow Look for everything around you:** one click on the eye in the Flow Tracker's title bar, and one key targets the mobs of all the steps where you are. Is one too far away for your spell? It says so on the screen and puts a mark over its head (not checked in game yet).
+- **Too far away for your spell?** Flow Look says so on the screen and puts a mark over its head (not checked in game yet).
 - **No more short freezes:** your route, Flow Improvements and the rest are worked out a few thousandths of a second at a time and take turns, also at a vendor, after a loot and on the map, and the route you see stays until the new one is whole (not checked in game yet).
 - **Your buttons first, also in a fight:** after a `/reload` your Flow buttons and keys come up in the first frame as they were, in the middle of a fight too when the game allows it; everything else follows one thing at a time, when the game runs smoothly (not checked in game yet).
 - **A plan for gold, wherever you are:** `/flow gold` says what you're saving for, what to list, what's still up and the best farm for you with the time it takes; click it and the arrow goes there. Mobs whose drops sell are on it too (not checked in game yet).
