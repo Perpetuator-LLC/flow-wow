@@ -7,13 +7,16 @@ rediscovery. Contributors: your side is [CONTRIBUTING.md](../CONTRIBUTING.md).
 ## Landing a session's own work: one command
 
 Every session that changes Flow lands this way, and no other (`tools/land.ps1`; its head has the details). Commit, rebase on
-`flow-0.10`, take the next free version, then:
+`flow-0.10`, take the next free version (`tools\land.ps1 -Next` says it), then:
 ```
 powershell -ExecutionPolicy Bypass -File tools\land.ps1
 ```
 It lints, fast-forwards `flow-0.10` in the folder the game reads and pushes it to GitHub's `main`, one session at a time.
-It refuses, and changes nothing, when `flow-0.10` has moved, when the version is taken, when a file goes that the commit message
+It refuses, and changes nothing, when `flow-0.10` has moved, when the version isn't the next free one by
+today's date, when a file goes that the commit message
 doesn't name, and when lines that somebody else brought in lately go with nothing new in their place. It waits while the game loads.
+A week that turns while you work (Monday, ISO 8601) makes your number last week's: it names the right one and where to change it.
+Several versions in one landing run on from the next free one. `-SelfTest` tries the rule on samples, the turns of the years among them.
 `-Check` only looks, in a few seconds. `-Means "README.md,Nav.lua"` says you meant it: read its list first. Lines you never touched
 mean your tree is older than `flow-0.10` (26.53.232 took out another session's work that way): rebase, never copy a tree over.
 
@@ -26,7 +29,7 @@ mean your tree is older than `flow-0.10` (26.53.232 took out another session's w
 - Every merge gets its own version number and a thanks line in the changelog. Fixes found in
   review go in **one more commit and version on top**, not into the contributor's commits.
   Numbers are **YY.WW.patch** (year, ISO week, a count within the week; 26.51.1 came after
-  0.35.1053): the next free one after the newest on `flow-0.10`, starting at 1 in a new week. A
+  0.35.1053): the next free one after the newest on `flow-0.10` (`tools\land.ps1 -Next`), starting at 1 in a new week. A
   guide to converge to, not a hard rule (CLAUDE.md, "Every change").
 - **Contributors send one pull request for all their work** (the maintainer's call, 13 Dec 2026:
   one large pull request beats several small ones; CONTRIBUTING.md says so). Steps 3 and 5's

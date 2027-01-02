@@ -1,5 +1,9 @@
 # Changelog
 
+## 26.53.318
+
+- Nothing changes in the game. A version of Flow now always has the number of the week it came out in: the tool that lands a change refuses last week's number, or one left out, and names the right one.
+
 ## 26.53.317
 
 Not checked in game yet:
