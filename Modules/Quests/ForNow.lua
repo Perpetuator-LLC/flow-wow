@@ -33,6 +33,8 @@ FN.BIG_N, FN.BIG_Z = 3, 2   -- quests, or headings, the log changed by since the
 
 local NONE = {}
 local function many(n, one, more) return string.format("%d %s", n, n == 1 and one or more) end
+-- Your level. (Asked nowhere else here: a self-test stands its own in.)
+function FN.Level() return UnitLevel("player") or 0 end
 
 -------------------------------------------------------------------------------
 -- Pure: may it be dropped for now?
@@ -174,7 +176,7 @@ ns:Register("testAside", "for now", { of = function() return FN end, none = { "w
 -- A line of the history: what was dropped, came back, was taken again.
 local function history(text)
     local log = store().log
-    log[#log + 1] = string.format("%s level %s: %s", date("%m-%d %H:%M"), tostring(UnitLevel("player")), text)
+    log[#log + 1] = string.format("%s level %s: %s", date("%m-%d %H:%M"), tostring(FN.Level()), text)
     while #log > FN.LOG_MAX do table.remove(log, 1) end
     ns:Log("quests", "for now: " .. text)
 end
@@ -185,7 +187,7 @@ local function label(e) return string.format("%s [%s]", tostring(e.title), tostr
 -------------------------------------------------------------------------------
 local function asks(id)
     local N = ns.nav
-    local level = UnitLevel("player")
+    local level = FN.Level()
     return { level = level, floor = not N:Includes("lowQuests") and level - (N.LOW_QUEST_BELOW or 4) or nil, on = N.ZoneOn,
         unpicked = function() return ns.dungeons:Unpicked(id) ~= nil end }
 end
@@ -273,7 +275,7 @@ function FN.Facts(r)
         b.object = not q.starter and q.objectStarter ~= nil
         b.repeatable = ns.repeatables.Is(raw) and true or false
         local code, arg = Q:WhyNot(raw, 0, true)
-        b.cant = code and Q.WhyText(code, arg, UnitLevel("player"), function(n) local p = Q:QuestieGet("GetQuest", n) return p and p.name end) or nil
+        b.cant = code and Q.WhyText(code, arg, FN.Level(), function(n) local p = Q:QuestieGet("GetQuest", n) return p and p.name end) or nil
     end
     return b, giver, raw
 end
@@ -284,7 +286,7 @@ end
 function FN.Now(rows, rest)
     local N, D, out = ns.nav, ns.dungeons, {}
     rows = rows or ns.questReview.Rows(rest)
-    local level, by = UnitLevel("player"), nil
+    local level, by = FN.Level(), nil
     local function yours(zone) return N.ZoneOn(zone) or N.ZoneTicked(zone) end   -- (26.53.216: one Auto comes to later is yours too)
     for _, r in ipairs(rows) do
         local un = r.dungeon and D:Unpicked(r.id) or nil
@@ -352,7 +354,7 @@ function FN.Drop(list)
             n = n + 1
             s.no[c.id] = nil
             s.list[c.id] = { id = c.id, title = c.title, ql = c.level, why = c.w.why, till = c.w.till, dungeon = c.w.dungeon, zones = c.zones,
-                zoneName = c.zoneName, giver = c.giver, giverZone = c.giverZone, at = UnitLevel("player"), when = time(), lost = c.lost, items = c.items }
+                zoneName = c.zoneName, giver = c.giver, giverZone = c.giverZone, at = FN.Level(), when = time(), lost = c.lost, items = c.items }
             gone[#gone + 1] = c.id
             history(string.format("dropped %s: %s%s", label(c), c.words, c.lost and ("; lost " .. c.lost) or ""))
         end

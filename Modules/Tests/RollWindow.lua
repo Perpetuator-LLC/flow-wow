@@ -15,6 +15,9 @@ local function stand()
         standIn:SetSize(200, 60)
         standIn:Hide()
     end
+    -- (Nobody watches it: a test before this one that moved it left Flow's hook on its SetPoint.)
+    standIn.SetPoint = nil
+    ns.rollWindow.hooked[standIn] = nil
     standIn:ClearAllPoints()
     standIn:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, 150)
     return standIn
@@ -105,6 +108,7 @@ end)
 
 ns:Register("test", "roll window: nothing saved = nothing touched; a spot moves it, a fight waits, Game's place undoes it", function(t)
     local fight = { on = false }
+    sandbox(fight, function(W) ns.db.rollWindow.spot = { x = 410, y = 310 }; W.Apply("test") end)   -- (another that moved it, before this one)
     sandbox(fight, function(W, f, later)
         -- Nothing saved.
         t:eq(W.Apply("test"), "none", "no spot: nothing is done")

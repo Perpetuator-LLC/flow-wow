@@ -27,7 +27,9 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.308; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.309; unchecked)
+
+- [ ] (26.53.309) The self-tests that failed on 26.53.304. Type each: `/flow test for now`, `/flow test cast b`, `/flow test roll window`, then `/reload`. **See:** 0 failed each time, and Flow Cast Bar, Flow Crafting Bar and the roll window where you had put them, at your size. Once more with Flow Drop for Now open (`/flow fornow`): it's still open after it, with your own quests and ticks. **(unchecked)**
 
 - [ ] (26.53.308) Point at the gold key above the Flow Tracker, outside a dungeon and with no custom route. **See:** the dungeon and its levels big and gold, why it's there, then the clicks, the time and its quests, with a thin line between the parts; about fourteen lines. Hold Ctrl. **See:** every quest with its level in color and who gives it, and "Not for you"; let go: short again. **(unchecked)**
 - [ ] (26.53.308) Click the key. **See:** the tooltip changes at once to "On the route" and "Click: take this run off my route", and the run's steps are on your route. Click again: off. Ctrl + click: Flow Dungeon Map at that dungeon. Right-click: the list of dungeons. **(unchecked)**

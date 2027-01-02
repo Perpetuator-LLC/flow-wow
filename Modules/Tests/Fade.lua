@@ -6,9 +6,10 @@ local with = ns.tests.With
 
 -- A frame as the game draws it: while a group of its plays, its alpha is the animation's, whatever SetAlpha said, and GetAlpha doesn't tell.
 -- fr:Drawn(at): how much of it is seen, `at` seconds into what plays. fr:Group(key, ends, { from, to, secs }, ...): one of its animations;
--- ends(fr): what the game does when it's over.
-local function made(alpha)
-    local fr = { alpha = alpha or 1, shown = true, groups = {} }
+-- ends(fr): what the game does when it's over. on: a real frame to put it on, for what hangs something from it (the game takes no table for a frame).
+local function made(alpha, on)
+    local fr = on or {}
+    fr.alpha, fr.shown, fr.groups = alpha or 1, true, {}
     function fr:GetAlpha() return self.alpha end
     function fr:SetAlpha(a) self.alpha = a end
     function fr:IsShown() return self.shown end
@@ -57,8 +58,8 @@ local function made(alpha)
     return fr
 end
 -- As the game's cast bar goes when a cast is broken off: a second in sight, then away, and hidden at the end; it shakes, and a part of it glows.
-local function castBar()
-    local fr, glow = made(), {}
+local function castBar(on)
+    local fr, glow = made(nil, on), {}
     fr.hold = fr:Group("HoldFadeOutAnim", fr.Hide, { 1, 1, 1 }, { 1, 0, 0.3 })
     fr.shake = fr:Group("InterruptShakeAnim", nil, { 0, 0, 0.1, moves = true })
     fr.glow = fr:Group("InterruptGlowAnim", nil, { 0, 1, 0, target = glow }, { 1, 0, 1, target = glow })
@@ -201,9 +202,15 @@ ns:Register("test", "fade: a real frame's animation is kept at nothing and given
     real:Hide()
 end)
 
--- Flow Cast Bar over a stand-in for the game's. fn(FC, g, bar)
+-- Flow Cast Bar over a stand-in for the game's. fn(FC, g, bar). (A real frame: Flow Crafting Bar, once made, hangs under it.)
+local stock
 local function play(fn)
-    local bar = castBar()
+    if not stock then
+        stock = CreateFrame("Frame", nil, UIParent)
+        stock:SetSize(208, 12)
+        stock:SetPoint("CENTER", UIParent, "CENTER", 0, -150)
+    end
+    local bar = castBar(stock)
     local K = keeper({ Bar301 = bar })
     ns.tests.CastPlay(function(FC, g)
         with(ns.fade, "Set", K.Set, function() with(ns.fade, "Give", K.Give, function()

@@ -19,7 +19,7 @@ W.EMPTY = "No quest in your log can wait now: each is finished, or there's somet
 W.NO_TIP = { "No thanks", "Keeps them all. Flow won't offer these again by itself." }
 W.FIGHT = "After the fight: then press it again."
 
-local frame
+local frame, drawn
 W.list, W.ticked, W.offset = {}, {}, 0
 
 -- Pure: a row's second line.
@@ -79,6 +79,7 @@ end
 
 function W.Paint()
     local f, list = frame, W.list
+    drawn = list
     W.offset = math.max(0, math.min(W.offset, #list - W.ROWS))
     f.note:SetText(#list > 0 and W.NOTE or W.EMPTY)
     for i, row in ipairs(f.rows) do
@@ -125,6 +126,16 @@ function W.Show(only)
     return frame
 end
 function W._Frame() return frame end   -- (tests)
+-- (A self-test that opens it has quests of its own in it: open with yours before, it's open with yours after.)
+ns:Register("testAside", "Flow Drop for Now's list", { of = function() return W end, keep = { "list", "ticked", "offset" } })
+ns:Register("testAside", "Flow Drop for Now", {
+    take = function() return frame ~= nil and frame:IsShown() end,
+    back = function(was)
+        if not frame then return end
+        if frame:IsShown() ~= was then frame:SetShown(was) end
+        if was and drawn ~= W.list then W.Paint() end
+    end,
+})
 
 ns:Register("menuWindow", "fornow", { label = "Drop for Now", title = "Flow Drop for Now", order = 36,
     tip = "Flow Drop for Now: the quests in your log that can wait. Flow remembers what you drop here and brings each back when it's time.",

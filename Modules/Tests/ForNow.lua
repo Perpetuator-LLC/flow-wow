@@ -33,10 +33,10 @@ local function log()
 end
 
 -- o: { level, ticked = { [zone] = true }, lost = { [id] = objectives }, kept = { [id] = true } (the game keeps it in the log), run (its dungeon's ticked) }
--- fn(FN, seen): seen = { dropped = { ids }, said = { lines }, asked = { why }, o = o }
+-- fn(FN, seen): seen = { dropped = { ids }, said = { lines }, asked = { why }, level = the test's own (43), o = o }
 local function stand(o, fn)
     local FN, Q, N, QR = ns.forNow, ns.quests, ns.nav, ns.questReview
-    local seen = { dropped = {}, said = {}, asked = {}, o = o }
+    local seen = { dropped = {}, said = {}, asked = {}, level = o.level or 43, o = o }
     local out = {}
     o.ticked = o.ticked or { [STV] = true }
     standIns({
@@ -56,13 +56,10 @@ local function stand(o, fn)
         { ns.tidy, "HeldNow", function() return { { id = 900701, name = "Test Thing", bags = 1, bank = 1, quest = HIDES } } end },
         { FN, "Facts", function(r) return { known = true, class = r.id == FAR }, { name = "Test Giver", zone = "Test Town" }, nil end },
         { FN, "Objectives", function(id) return o.lost and o.lost[id] or {} end },
+        -- (Your level. What may be dropped went by the player's own until 26.53.309: at 44 the crown is no longer too high, and five tests failed.)
+        { FN, "Level", function() return seen.level end },
         { FN, "stale", false }, { FN, "may", {} },
-    }, function()
-        seen.level = o.level or 43
-        -- (Your level, as Flow's own question asks it.)
-        local waits = FN.Waits
-        with(FN, "Waits", function(e, a) a.level = seen.level; if a.floor then a.floor = seen.level - 5 end return waits(e, a) end, function() fn(FN, seen) end)
-    end)
+    }, function() fn(FN, seen) end)
 end
 local function entry(list, id) for _, c in ipairs(list) do if c.id == id then return c end end end
 
@@ -177,6 +174,7 @@ ns:Register("test", "for now: dropped, remembered, left alone while it waits, an
         t:eq(FN.Look()[1], "Test Crown", "level 44: it's back")
         t:ok(FN.Due(CROWN) and seen.added == CROWN, "one to pick up again")
         t:eq(#FN.Look(), 0, "said once")
+        t:ok(entry(FN.Now(), CROWN) == nil and FN.Count(FN.Now()) == 2, "and at that level it isn't one to drop, in your log")
         t:eq(#FN.Keep({}, { { key = "pickup:" .. CROWN }, { key = "pickup:" .. HIDES } }), 1, "a cut by zone leaves it on the route, and no other")
         t:ok(FN.Taken(CROWN), "taken again")
         t:eq(next(FN.Store().list), nil, "and no longer remembered")
@@ -260,7 +258,6 @@ ns:Register("test", "click: Flow Drop for Now ticks, drops what's ticked, and No
     if InCombatLockdown() then return end
     local W = ns.forNowWindow
     stand({}, function(FN, seen)
-        local up = W._Frame() and W._Frame():IsShown()
         local _, f = t:runs("the link in the chat opens it", function() t:ok(FN.Clicked(FN.LINK) and not FN.Clicked("item:5"), "only its own link") return W._Frame() end)
         if not f then return end
         t:ok(f:IsShown() and f.rows[1]:IsShown() and not f.rows[5]:IsShown(), "four rows")
@@ -281,7 +278,26 @@ ns:Register("test", "click: Flow Drop for Now ticks, drops what's ticked, and No
         t:eq(#W.Picked(W.list, W.ticked), 1, "opened from one quest's row: that one ticked")
         t:runs("No thanks", f.no:GetScript("OnClick"), f.no)
         t:ok(not f:IsShown() and FN.Store().no[CROWN] ~= nil, "No is kept")
-        if up then W.Show() end
+    end)
+end)
+
+ns:Register("test", "for now: a self-test that opens Flow Drop for Now gives you yours back (26.53.309)", function(t)
+    if InCombatLockdown() then return end
+    local W, A = ns.forNowWindow, ns.testAside
+    stand({}, function()
+        local f = W.Show(HIDES)
+        local list, at = W.list, W.offset
+        A.Take()
+        W.Show(); W.Tick(W.list[1]); f:Hide()
+        A.Back()
+        t:ok(f:IsShown() and W.list == list and W.offset == at, "open, with your list")
+        t:eq(#W.Picked(W.list, W.ticked), 1, "ticked as you had it")
+        t:eq(f.go:GetText(), "Drop for now (1)", "and drawn so")
+        f:Hide()
+        A.Take()
+        W.Show()
+        A.Back()
+        t:ok(not f:IsShown(), "shut before: shut after")
     end)
 end)
 

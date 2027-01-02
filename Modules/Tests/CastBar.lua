@@ -55,7 +55,11 @@ local function play(fn)
     function g.share() local _, most = FC.frame.stretch:GetMinMaxValues(); return FC.frame.stretch:GetValue() / most end
     local function nest(i)
         local s = stand[i]
-        if not s then return fn(FC, g) end
+        if not s then
+            -- (Made already, both bars stand as the player has them: each test begins with the size and the place they come with. 26.53.309)
+            for _, b in ipairs({ FC, ns.craftBar }) do b.Layout(); b.Place() end
+            return fn(FC, g)
+        end
         with(s[1], s[2], s[3], function() nest(i + 1) end)
     end
     local ok, err = pcall(nest, 1)
@@ -82,6 +86,22 @@ ns:Register("test", "cast bar: how long its blue end is", function(t)
             t:eq(before <= long + 0.001, ns.spellQueue.Open(b, b.e - before, 0.4), b.kind .. " of " .. b.e .. " s, " .. before .. " s before its end")
         end
     end
+end)
+
+ns:Register("test", "cast bar: these tests begin with both bars as they come, not as yours are (26.53.309)", function(t)
+    local FC, CB = ns.castBar, ns.craftBar
+    local f, c = FC.Frame(), CB.Bar()
+    ns.db.screen.castBar = { on = true, width = 300, high = 26, scale = 1.2, point = { "CENTER", "CENTER", 120, -200 } }
+    ns.db.screen.craftBar = { scale = 1.3, point = { "CENTER", "CENTER", -90, 40 } }
+    FC.Layout(); FC.Place(); CB.Layout(); CB.Place()
+    t:near(f:GetWidth(), 300, 0.1, "yours is 300 wide")
+    ns.db.screen.craftBar = nil
+    play(function()
+        t:near(f:GetWidth(), FC.WIDTH, 0.1, "the usual width"); t:near(f:GetHeight(), FC.HEIGHT, 0.1, "and height")
+        t:near(c:GetWidth(), f:GetWidth(), 0.1, "the crafting bar's too")
+        t:ok(math.abs(f:GetScale() - 1) < 0.01 and math.abs(c:GetScale() - 1) < 0.01, "neither made bigger")
+        t:ok(select(2, c:GetPoint(1)) == f, "and it hangs under the other")
+    end)
 end)
 
 ns:Register("test", "cast bar: the blue end stands at its place, and the bar turns blue there", function(t)

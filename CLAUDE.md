@@ -58,7 +58,8 @@ replaces something of the game's, or takes a key, comes with its way back: a `fa
   A test starts standing still in no form, on foot, not hidden or eating (26.53.43, `ns.buffCycle.stand`; nil there asks the game): the buffs' own rule only.
   The keys Flow has bound, and buttons 3 and 4 on the screen, are put back after every test, and the run names the test that changed them
   (26.53.48): bind only through `ns.binds` (`Modules/Rotation/Binds.lua`; lint refuses the game's own calls elsewhere).
-  Mana, being dead and a group are still the player's: stand in for Flow's own function (`E.ManaShare`, `DL.Ghost`).
+  Mana, being dead, a group and their level are still the player's: stand in for Flow's own function (`E.ManaShare`, `DL.Ghost`, `FN.Level`).
+  So are the size and place of a frame already made: lay it out again once their choices are aside (26.53.309, `CastPlay` in `Modules/Tests/CastBar.lua`), and a stand-in that something is anchored to is a real frame.
   A test also starts outside, wherever the player is (26.53.27): Flow asks "in a dungeon?" only through `ns.inside.Where()` / `ns.inside.Info()`
   (`Modules/Inside.lua`; lint refuses the game's own calls elsewhere), and a test that wants a dungeon stands in `ns.inside.stand`.
   And it starts with nothing held down (26.53.80): ask for Ctrl, Shift, Alt, a mouse button or a modified click only through `ns.hands` (`Modules/Hands.lua`; lint refuses the game's own calls elsewhere);

@@ -1,5 +1,12 @@
 # Changelog
 
+## 26.53.309
+
+Not checked in game yet:
+
+- Five of Flow's self-tests went wrong by what you had yourself: your level (44 is the level a made-up quest waited for), your Flow Cast Bar's size, or which test ran just before. They stand on their own now. Nothing in Flow was broken, and nothing you see while you play changes.
+- Flow Drop for Now, open while self-tests run, has your own quests and ticks in it again afterwards, not the tests' made-up ones.
+
 ## 26.53.308
 
 Not checked in game yet:

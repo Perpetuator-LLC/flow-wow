@@ -2960,6 +2960,8 @@ both windows as the player left them after.
   (26.53.120) `R.ended` is the last typed run that came to its end; `R.Text` puts which run it was above the results its button View to Copy opens in Flow Copy (26.53.143: one button, it was Copy and View).
 - **What a test sets off isn't your problem** (26.53.49, `Modules/Problems.lua`): while one runs, `ns.problems.Note` keeps what it's given in a list of the tests' own; a Lua error and a blocked action are real and go to yours. A test that
   looks at what's noted puts its own list in `ns.db.diag.problems`.
+- **A test that goes by your level stands in for it** (26.53.309): dropping quests for now asks only `FN.Level` (`Modules/Quests/ForNow.lua`). A `testAside` empties saved choices, not a frame made with them: `ns.tests.CastPlay` lays both cast bars
+  out again before its test. Another puts an open Flow Drop for Now back with your list (`Modules/Quests/ForNowWindow.lua`).
 - **A test starts standing still, however you are** (26.53.43, `Modules/Rotation/BuffCycle.lua`): `BC.State`, what the buffs' rule `BC.Held` goes by (form, moving, riding, hidden, eating, on a flight), gives `BC.stand` when it's set,
   and a `testAside` sets it to `BC.STILL`. A test of another state puts its own there; one that wants the game asked sets it to nil.
 - **A test goes by the usual choices for the professions, never the player's** (26.53.115, `Modules/Crafting/ProfChoice.lua`): the aims, the buying and keeping ticks, the plan
