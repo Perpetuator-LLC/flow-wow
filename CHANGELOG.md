@@ -1,5 +1,12 @@
 # Changelog
 
+## 26.53.298
+
+Not checked in game yet:
+
+- **Auto's menu is plain when it's on two zones at once.** While it finishes the zone you're in before the one it goes to, it says both: "Now: finishing Arathi Highlands (2 quests)" and "Next: Stranglethorn Vale (Auto's pick)". Each has its own Skip, which acts on the zone it names: skip the first and you leave now for the next, its quests wait and none is dropped; skip the second and Auto picks another to go to afterwards. Until 26.53.297 there was only a row for the second.
+- Bring back a zone you had ticked yourself and it's ticked again.
+
 ## 26.53.297
 
 Not checked in game yet:

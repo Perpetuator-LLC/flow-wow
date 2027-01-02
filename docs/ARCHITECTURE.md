@@ -967,7 +967,7 @@ Nobody's Auto is switched on for that: it would take their zones over. Shortest 
 
 **The zones menu** (`N.ZoneMenuItems`): `FM.TopItem` is always its first row, `FM.LineItem` under it says who picks and the zone of now, `FM.FreeItem` is the one
 click that clears your picks while Auto is on. Auto's own menu (`FM.MenuItems`, 26.53.297) says what it does now and who chose it (`FM.NowLines`), then "Skip <zone>" with the zone
-that would come next: `FM.Next` asks `FK.Pick` with that one left out, from counts at most `FM.WEIGHED` seconds old that `FM.LookAhead` makes over frames as the menu opens; then "Bring back <zone>" (`FM.BringBack`).
+that would come next: `FM.Next` asks `FK.Pick` with that one left out, from counts at most `FM.WEIGHED` seconds old that `FM.LookAhead` makes over frames as the menu opens; then "Bring back <zone>" (`FM.BringBack`; `skipTicked`: one you had ticked is ticked again). An area being finished first (`FM.split`) is a line and a Skip of its own (26.53.298).
 **The arrow's line** (`RM.ArrowLine`, `RM.UpdateArrowLine`): with something `everyday` leading it's up for the mouse only (`RM.Peek`, gone `RM.PEEK_SECS` after it), in no other line's way (`RM.Peeking`, `N.LayoutLines`). With it on no zone is ticked but the ones you picked for it, and the rows that are about your own ticks are `gone`.
 
 ### Auto: Flow picks what's worth doing

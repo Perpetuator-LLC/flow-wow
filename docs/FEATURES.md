@@ -123,7 +123,7 @@ list to walk through.
 ## The route and the arrow
 
 - **26.53.297** The line under the arrow that says Auto or Shortest path comes up only while the mouse is on the arrow; a custom route, professions mode, a dungeon run or one quest only always says so (not checked in game yet). *Point at the arrow, click the line*
-- **26.53.297** Auto's menu says what it's doing now and who chose it, "Skip <zone>" with the zone that comes next, and "Bring back <zone>" (not checked in game yet). *Click Auto's line under the arrow or the Flow Tracker*
+- **26.53.297** Auto's menu says what it's doing now and who chose it, "Skip <zone>" with the zone that comes next, and "Bring back <zone>"; while it finishes the zone you're in first it says both, each with its own Skip (26.53.298; not checked in game yet). *Click Auto's line under the arrow or the Flow Tracker*
 - **26.53.271** The moment you change your route, "Edit custom route" has the tick in orange and Auto's or Shortest's is gone; one that waits is a press away in Flow Planner (not checked in game yet). *The three in the Flow Router; "Use my custom route" in Flow Planner*
 - **26.53.265** The first thing you change in Flow Planner makes it your custom route, and "Back to Auto" or "Back to Shortest" gives back what you had; what you add, skip or put first anywhere is in its list at once, lit for a moment; what's only added goes where it's the least way round (not checked in game yet). *Flow Planner; "Add to my custom route" in any step's or quest's menu*
 - **26.53.258** A quest's thing in your bank doesn't wait for what else the quest needs, what's needed only with it waits too, so a far zone is one trip; and a thing you make yourself is no errand (not checked in game yet). *Just happens*

@@ -250,10 +250,6 @@ ns:Register("test", "auto menu: what it's doing now and who chose it, then skip 
             s.pin = { [1417] = "Arathi Highlands" }
             t:eq(FM.NowLines()[1].text, "Now: Arathi Highlands (you ticked it)", "one you ticked yourself")
             s.pin = nil
-            FM.split = { zone = 1434, n = 2 }
-            local lines = FM.NowLines()
-            t:ok(#lines == 2 and lines[1].text:find("(you're in it)", 1, true) and lines[2].text:find("^Then: Arathi"), "the one you're in first: " .. rows(lines))
-            FM.split = nil
             s.zones[2] = { zone = 1418, name = "Badlands", why = "made up" }
             t:ok(FM.Next(1417) == "Badlands" and FM.Next(1418) == "Arathi Highlands", "two at once: the other goes on")
             FM.wants = { why = "x" }
@@ -309,6 +305,83 @@ ns:Register("test", "click: auto menu: the zone you stand in can be skipped too,
             t:runs("a click", skip.func)
             t:ok(s.skip and s.skip[1434] ~= nil and FM.AreaZone() == nil, "skipped: it doesn't hold any more")
             t:ok(#s.zones == 1 and s.zones[1].zone == 1417 and #said == 1, "the other goes on, said once: " .. tostring(said[1]))
+        end)
+    end)
+end)
+
+-- (26.53.298) "Auto: Arathi Highlands first (2 quests), then Stranglethorn Vale": two zones in words, and the menu had a row for the second only.
+ns:Register("test", "click: auto menu: finishing one zone and then another: both are said, and each skip acts on the zone it names", function(t)
+    local function two(s, said)
+        s.zones = { { zone = 1434, name = "Stranglethorn Vale", why = "made up", now = 12 } }
+        s.skip, s.skipTicked, s.pin, said.choose = nil, nil, nil, nil
+        FM.Changed("a test")
+        FM.area, FM.split, FM.weighed = { zone = 1417 }, { zone = 1417, n = 2 }, counted()
+        FM.weighed.list[1].takeXP = 100   -- (Arathi has little left)
+        for i = #said, 1, -1 do said[i] = nil end
+        local items = FM.MenuItems()
+        return items, find(items, "skipZone", 1417), find(items, "skipZone", 1434)
+    end
+    FM._lead(function(s, said)
+        with(FM, "LookAhead", function() return false end, function() with(FM, "Here", function() return nil end, function()
+            with(ns.nav, "ZoneNameOf", function(z) return ({ [1417] = "Arathi Highlands", [1434] = "Stranglethorn Vale" })[z] or tostring(z) end, function()
+                local items, finish, later = two(s, said)
+                t:eq(items[2].text .. " / " .. items[3].text, "Now: finishing Arathi Highlands (2 quests) / Next: Stranglethorn Vale (Auto's pick)", "both, in the order they come")
+                t:eq(plain(finish.text), "Skip Arathi Highlands  next: Stranglethorn Vale", "the one being finished")
+                t:ok(finish.tip:find("Leave now, on to Stranglethorn Vale. Its quests wait, none is dropped", 1, true), finish.tip)
+                t:eq(plain(later.text), "Skip Stranglethorn Vale  next: Badlands", "the one after it")
+                t:ok(later.tip:find("First Arathi Highlands is finished, then Badlands instead", 1, true), later.tip)
+                -- The first: leave now.
+                finish.func()
+                t:ok(s.skip[1417] and not s.skip[1434] and s.zones[1].zone == 1434 and not said.choose, "only that one is skipped, the other goes on")
+                t:eq(FM.AreaZone(), nil, "nothing holds you there any more")
+                t:ok(#said == 1 and said[1]:find("Arathi Highlands skipped. On with Stranglethorn Vale", 1, true), "said once: " .. tostring(said[1]))
+                -- The second: another one after this.
+                _, _, later = two(s, said)
+                later.func()
+                t:ok(s.skip[1434] and not s.skip[1417] and FM.AreaZone() == 1417, "only that one: the first is still being finished")
+                t:ok(said.choose and said.choose[2] == 1434, "and Auto looks for another")
+                -- Without it Auto would stay where it is: no "next" that is no other.
+                _, _, later = two(s, said)
+                FM.weighed.list[1].takeXP = 90000
+                later.refresh(later)
+                t:eq(plain(later.text), "Skip Stranglethorn Vale", "no other zone to name")
+                t:ok(later.tip:find("stays in Arathi Highlands", 1, true), later.tip)
+                -- One zone both being finished and worked: one line, one skip.
+                s.zones = { { zone = 1417, name = "Arathi Highlands", why = "made up", now = 2 } }
+                FM.Changed("a test")
+                FM.split = { zone = 1417, n = 2 }
+                local one, n = FM.MenuItems(), 0
+                for _, it in ipairs(one) do if it.skipZone then n = n + 1 end end
+                t:ok(one[2].text == "Now: Arathi Highlands (Auto's pick)" and one[3].rule and n == 1, "the same zone is said once: " .. rows(one))
+            end)
+        end) end)
+    end)
+end)
+
+ns:Register("test", "click: auto menu: a zone you ticked, skipped and brought back, is ticked again", function(t)
+    FM._lead(function(s, said)
+        with(FM, "LookAhead", function() return false end, function()
+            s.pin = { [1417] = "Arathi Highlands" }
+            t:eq(FM.NowLines()[1].text, "Now: Arathi Highlands (you ticked it)", "yours")
+            find(FM.MenuItems(), "skipZone", 1417).func()
+            t:ok(s.skip[1417] and s.pin == nil and said.choose, "skipped: unticked, and Auto picks")
+            s.zones, FM.nothing = { { zone = 1434, name = "Stranglethorn Vale" } }, true
+            find(FM.MenuItems(), "backZone", 1417).func()
+            t:ok(s.pin and s.pin[1417] and not s.skip[1417] and not s.skipTicked[1417], "back: ticked as before")
+            t:eq(FM.nothing, nil, "and it looks at once")
+            -- One Auto had picked isn't ticked by bringing it back.
+            s.pin, FM.batch = nil, nil
+            FM.Skip(1434)
+            FM.BringBack(1434)
+            t:ok(s.pin == nil and not s.skip[1434], "Auto's own pick: only free again")
+            -- Being finished, and ticked for later: skipped is unticked, or it would come back by itself.
+            s.pin = { [1417] = "Arathi Highlands", [1434] = "Stranglethorn Vale" }
+            FM.area, FM.split = { zone = 1417 }, { zone = 1417, n = 2 }
+            s.zones = { { zone = 1434, name = "Stranglethorn Vale" } }
+            FM.Skip(1417)
+            t:ok(s.pin and not s.pin[1417] and s.pin[1434], "only that tick goes")
+            FM.BringBack(1417)
+            t:ok(s.pin[1417] and s.pin[1434], "and comes back")
         end)
     end)
 end)

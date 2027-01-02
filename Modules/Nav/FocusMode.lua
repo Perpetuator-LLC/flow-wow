@@ -810,28 +810,33 @@ function FM.CanLead()
     local _, key = ns.routeMode.On()
     return (ns.profFocus and ns.profFocus.On()) or customLeads(s) or (key ~= nil and key ~= "focus")
 end
--- "Skip Arathi Highlands": on to the next. Also the one you're in, while it's finished before the one being worked.
+-- "Skip Arathi Highlands": that very zone. One being worked: Auto looks for another, after the area you're finishing when there is one.
+-- (26.53.298) Any other, as the one being finished first: you leave it now for the one being worked. Its quests wait; nothing is dropped.
 function FM.Skip(zone)
-    local s = S()
+    local s, picks = S(), FM.Picks()
     local z
     for _, e in ipairs(s.zones or {}) do if e.zone == zone or zone == nil then z = z or e end end
-    local here = not z and zone ~= nil and zone == FM.AreaZone() and { zone = zone, name = tostring(ns.nav.ZoneNameOf(zone)) } or nil
-    if not (z or here) then return end
-    s.skip = s.skip or {}
-    s.skip[(z or here).zone] = (z or here).name
+    local worked = z ~= nil
+    if not worked and zone ~= nil then z = { zone = zone, name = tostring(ns.nav.ZoneNameOf(zone)) } end
+    if not z then return end
+    s.skip, s.skipTicked = s.skip or {}, s.skipTicked or {}
+    s.skip[z.zone], s.skipTicked[z.zone] = z.name, picks[z.zone] ~= nil or nil   -- (ticked by you: bringing it back ticks it again)
     yours(s)
-    if z then return FM.Leave(z.zone, z.name .. " skipped", "a zone skipped") end
-    note(here.name .. " skipped")
-    ns:Print(string.format("%s: %s skipped. On with %s.", FM.NAME, here.name, FM.Names()))
+    if worked then return FM.Leave(z.zone, z.name .. " skipped", "a zone skipped") end
+    picks[z.zone] = nil
+    if not next(picks) then s.pin = nil end
+    note(z.name .. " skipped")
+    ns:Print(string.format("%s: %s skipped. On with %s.", FM.NAME, z.name, FM.Names()))
     FM.Changed("a zone skipped")
 end
--- "Bring back Arathi Highlands": it may be picked again, and Auto looks where to go now. With zones of your own ticked it goes only
--- by those, so it's ticked again.
+-- "Bring back Arathi Highlands": it may be picked again, and Auto looks where to go now. One you had ticked is ticked again; so is any
+-- while you have zones of your own ticked, for it goes only by those.
 function FM.BringBack(zone)
     local s = S()
     local name = s.skip and s.skip[zone]
     if not name then return end
-    if next(FM.Picks()) then
+    if next(FM.Picks()) or (s.skipTicked and s.skipTicked[zone]) then
+        FM.nothing = nil   -- (it had no zone to go to: it looks at once)
         FM.SetPick(zone, true, name)
         ns:Print(string.format("%s: %s is back, one of your zones again.", FM.NAME, name))
         return
@@ -855,6 +860,7 @@ local function picksChange(fn)
 end
 local function wanted(s, zone)   -- (you ask for it: no longer one you said no to, or one that was done)
     if s.skip then s.skip[zone] = nil end
+    if s.skipTicked then s.skipTicked[zone] = nil end
     if s.stuck then s.stuck[zone] = nil end
 end
 function FM.SetPick(zone, on, name)
@@ -903,6 +909,7 @@ end
 function FM.Unskip(zone)
     local s = S()
     if s.skip then s.skip[zone] = nil end
+    if s.skipTicked then s.skipTicked[zone] = nil end
     if FM.nothing then FM.nothing = nil end
     yours(s)
 end
@@ -1083,18 +1090,21 @@ function FM.ZoneItems()
     return items
 end
 -- (26.53.297) "When I go there it says not Arathi Highlands. Pick another. What does that mean?" First what it's doing now and who chose
--- that, then what a click does, with where it would take you.
+-- that, then what a click does, with where it would take you. (26.53.298) It may be on two in words: finishing the area you're in before the
+-- zone it works ("Auto: Arathi Highlands first (2 quests), then Stranglethorn Vale"). Each has its line here, and a Skip of its own.
+-- `finish`: the area; `after`: the area that comes before this one.
 function FM.NowLines()
     local s, out, area = S(), {}, FM.split and not FM.Zones()[FM.split.zone] and FM.split.zone or nil
     if not FM.On() then return { { text = FM.Waits() or "Now: choosing your zone..." } } end
     if FM.wants then return { { text = "Now: looking for the next zone..." } } end
     if area then
-        out[1] = { zone = area, name = tostring(ns.nav.ZoneNameOf(area)), tip = "The route doesn't leave while there's something to do here." }
-        out[1].text = "Now: " .. out[1].name .. " (you're in it)"
+        out[1] = { zone = area, name = tostring(ns.nav.ZoneNameOf(area)), finish = true,
+            tip = "You're in it, so it's finished before the route leaves." }
+        out[1].text = string.format("Now: finishing %s (%s)", out[1].name, plural(FM.split.n, "quest", "quests"))
     end
     for i, z in ipairs(s.zones) do
-        out[#out + 1] = { zone = z.zone, name = tostring(z.name), tip = z.why and z.why .. "." or nil,
-            text = (i > 1 and "And: " or area and "Then: " or "Now: ") .. tostring(z.name) .. (FM.Picks()[z.zone] and " (you ticked it)" or " (" .. FM.NAME .. "'s pick)") }
+        out[#out + 1] = { zone = z.zone, name = tostring(z.name), after = area and out[1].name or nil, tip = z.why and z.why .. "." or nil,
+            text = (i > 1 and "And: " or area and "Next: " or "Now: ") .. tostring(z.name) .. (FM.Picks()[z.zone] and " (you ticked it)" or " (" .. FM.NAME .. "'s pick)") }
     end
     return out
 end
@@ -1112,8 +1122,13 @@ function FM.MenuItems()
         if l.zone then
             local function words(it)
                 local to = FM.Next(l.zone)
-                it.text = "Skip " .. l.name .. (to and "  |cff888888next: " .. to .. "|r" or "")
-                it.tip = (to and "On to " .. to .. "." or FM.NAME .. " picks the next.") .. " It isn't picked again until you bring it back, in this menu."
+                local stays = to ~= nil and to == l.after   -- (without this one it would go on where you are)
+                it.text = "Skip " .. l.name .. (to and not stays and "  |cff888888next: " .. to .. "|r" or "")
+                local go = l.finish and "Leave now" .. (to and ", on to " .. to or "") .. ". Its quests wait, none is dropped."
+                    or stays and FM.NAME .. " stays in " .. to .. "."
+                    or l.after and "First " .. l.after .. " is finished, then " .. (to and to .. " instead." or "another zone: " .. FM.NAME .. " picks it.")
+                    or to and "On to " .. to .. "." or FM.NAME .. " picks the next."
+                it.tip = go .. " " .. l.name .. " isn't picked again until you bring it back, in this menu."
             end
             add("", function() FM.Skip(l.zone) end, nil, { skipZone = l.zone, refresh = words })
             words(items[#items])

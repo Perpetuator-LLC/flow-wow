@@ -27,7 +27,10 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.297; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.298; unchecked)
+
+- [ ] (26.53.298) In Auto, with the arrow's line (mouse on the arrow) saying "<zone> first", click the line. **See:** "Now: finishing <zone> (n quests)", "Next: <other zone>", and a Skip for each. Skip the first. **See:**
+  one line in chat, and the route leaves for the other; "Bring back" undoes it. Skip the second. **See:** the first is still being finished, and chat names another zone to go to after it. **(unchecked)**
 
 - [ ] (26.53.297) Right-click the arrow. **See:** pop-outs named Planner, Map, Show and Windows, in short words. Planner: "Open the planner..." first. Show: Edit mode, then Main, Buttons, Bars and frames,
   Minimap, Bags and windows, a line between, no row with "Flow"; tick and untick Tracker, Top bar, Buffs and Meters: each comes and goes at once and the menu stays. More...: the seldom used ones. Windows: no tick
