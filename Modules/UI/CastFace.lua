@@ -11,7 +11,8 @@
 --       f.name, f.secs
 --   CF.Lay(f, w, h, icon, secs)  where they stand, by the size, the line round Flow's bars and the screen's pixels
 --   CF.Say(f, name, count)       its name. With a count behind it ("3/10"), a name too long for the bar is cut and the count stays whole
---   CF.Secs(f, words)            what stands at the right
+--   CF.Secs(f, words)            what stands at the right. Said before the name: a name with a count leaves it the room of its widest (CF.WIDEST), so
+--                                neither the time nor the count is ever cut, and nothing moves as the time goes. On a bar too small for that both have smaller letters
 --   CF.Whole(f, at, of)          how far the whole is (nil: no line)
 -- It asks for no choice of yours and runs nothing: whoever uses it does.
 -------------------------------------------------------------------------------
@@ -21,7 +22,10 @@ local CF = {}
 ns.castFace = CF
 
 CF.PAD = 4               -- beside the words
-CF.SECS = 3.6            -- the seconds' room beside a name with a count, in heights of a letter ("12m 30s")
+-- (26.53.303) "The total time until complete, I think, or maybe I missed it": it was there, as "1m 4s", where a cast's own seconds stand. So it says "left".
+CF.WIDEST = { "58s left", "8m 48s left", "58m 48s left" }     -- the widest a time of so many letters can be, shortest first
+CF.SECS = 0.5            -- the width of one letter in heights of a letter, while the game can't measure it yet
+CF.NAME = 6              -- the least room for a name with its count, in the same ("Ch... 10/200")
 
 function CF.New(f)
     f.black = ns.barParts.Black(f)
@@ -55,7 +59,38 @@ function CF.New(f)
     f.name = f.top:CreateFontString(nil, "OVERLAY")
     f.name:SetJustifyH("LEFT")
     f.name:SetWordWrap(false)
+    f.gauge = f.top:CreateFontString(nil, "OVERLAY")         -- (never seen: it measures)
+    f.gauge:Hide()
+    f.wide, f.kind = {}, 1
     return f
+end
+-- Pure: how high the letters are where `want` would leave a name with its count too little room. space: for the name and the time together;
+-- wide: the time's width in heights of a letter.
+function CF.Fit(want, space, wide) return math.max(9, math.min(want, math.floor(space / (wide + CF.NAME)))) end
+-- How wide the widest times are in letters that high, into f.wide. -> the last one's
+local function measure(f, letters)
+    ns.style.Letters(f.gauge, letters)
+    for i, words in ipairs(CF.WIDEST) do
+        f.gauge:SetText(words)
+        local w = ns.textFit.FullWidth(f.gauge)
+        f.wide[i] = w and w > 0 and w or #words * letters * CF.SECS
+    end
+    return f.wide[#f.wide]
+end
+-- Pure: which of CF.WIDEST these words need the room of.
+function CF.Kind(words)
+    for i, w in ipairs(CF.WIDEST) do if #words <= #w then return i end end
+    return #CF.WIDEST
+end
+
+-- What's left for a name with its count beside the time that stands there.
+local function room(f) f.room = f.space - (f.timed and f.wide[f.kind] + CF.PAD or 0) end
+
+local function letter(f, size)
+    if f.size == size then return end
+    f.size = size
+    ns.style.Letters(f.name, size)
+    ns.style.Letters(f.secs, size)
 end
 
 function CF.Lay(f, w, h, icon, secs)
@@ -81,13 +116,19 @@ function CF.Lay(f, w, h, icon, secs)
     ns.bars.High(f.whole, thin)
     f.line:SetWidth(px)
     local letters = math.floor(math.max(9, math.min(16, h * 0.58)) + 0.5)
-    ns.style.Letters(f.name, letters)
-    ns.style.Letters(f.secs, letters)
+    f.space = w - x - 2 * CF.PAD
+    f.letters, f.small, f.size = letters, letters, nil
+    if secs then
+        f.small = CF.Fit(letters, f.space - CF.PAD, measure(f, letters) / letters)
+        if f.small < letters then measure(f, f.small) end
+    end
+    letter(f, f.said and f.small or letters)
     f.secs:SetShown(secs)
     f.name:ClearAllPoints()
     f.name:SetPoint("LEFT", f.bar, "LEFT", CF.PAD, 0)
     if secs then f.name:SetPoint("RIGHT", f.secs, "LEFT", -CF.PAD, 0) else f.name:SetPoint("RIGHT", f.bar, "RIGHT", -CF.PAD, 0) end
-    f.room = w - x - 2 * CF.PAD - (secs and letters * CF.SECS + CF.PAD or 0)
+    f.timed = secs
+    room(f)
     f.said = nil
 end
 
@@ -105,11 +146,13 @@ end
 function CF.Say(f, name, count)
     if not count then
         f.said = nil
+        letter(f, f.letters)
         f.name:SetText(name)
         return
     end
-    if f.said == name and f.count == count then return end
-    f.said, f.count = name, count
+    if f.said == name and f.count == count and f.saidIn == f.room then return end
+    f.said, f.count, f.saidIn = name, count, f.room
+    letter(f, f.small)
     CF.Cut(name, count, function(words)
         f.name:SetText(words)
         return (ns.textFit.FullWidth(f.name) or 0) <= f.room
@@ -120,6 +163,8 @@ function CF.Secs(f, words)
     if f.secsSaid == words then return end
     f.secsSaid = words
     f.secs:SetText(words)
+    local kind = words ~= "" and CF.Kind(words) or f.kind          -- (none, as after the last of them: the name stays as it is)
+    if kind ~= f.kind then f.kind = kind; room(f) end
 end
 -- The blue end: `long` of `total` from the bar's end back (right: that's its right end), with its line; 0: none. total may be a number the game
 -- hides: it works out itself how wide that is.

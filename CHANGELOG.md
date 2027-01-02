@@ -1,5 +1,14 @@
 # Changelog
 
+## 26.53.303
+
+Not checked in game yet:
+
+- **How long until all of them are made, in plain words.** While you make several of something, Flow Cast Bar says "24s left" or "3m 10s left" at its right end: the time for the whole batch, so you know whether there's time for a drink. It was there before, as a bare "24s", exactly where a single cast's own seconds stand, so it read as the one being made. A single cast still says just "2.1s".
+- It stays there between two as well. On a small bar only the name is cut, never the time or the count; on a narrow, high one the batch's letters are smaller.
+- The same words on Flow Crafting Bar, and in the samples in Flow HUD and Flow Edit Mode.
+- Where the game hides how long a cast takes (in dungeons), the time is there from the first one on if the spell itself says how long it takes. It used to come with the second.
+
 ## 26.53.302
 
 Not checked in game yet:

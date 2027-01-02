@@ -1,6 +1,6 @@
 -------------------------------------------------------------------------------
 -- Flow - Crafting/CraftBar.lua
--- Making several at once (Create All, or a count): how far the whole batch is, "Charred Wolf Meat 3/10", and the time left for all of them.
+-- Making several at once (Create All, or a count): how far the whole batch is, "Charred Wolf Meat 3/10", and the time for all of them, "21s left".
 --
 -- (26.53.290) "The total professions bar from Flow should probably be integrated into the Flow Cast Bar if the user has it enabled, else we can
 -- show both." Two places, never both:
@@ -28,8 +28,11 @@ ns.craftBar = CB
 
 CB.NAME = "Flow Crafting Bar"
 -- castSecs, castStart: how long one takes, and when the one being made began. pace: how long that one takes, nil when it isn't known.
--- read: the game said so (else it's how long the one before took, by Flow's own clock). shown, movedAt: how far the bar is, in things made, and since when.
-local batch          -- { name, total, done, icon, stopped, lastAt, castSecs, castStart, pace, shown, movedAt }
+-- read: the game said so (else it's what its spell says it takes, or how long one took by Flow's own clock). shown, movedAt: how far the bar is, in things
+-- made, and since when. For the diagnostics: how (whose word castSecs is), began, madeAt (the first's start, the last one made), firstLeft, lastLeft, on
+-- (the time left as it stood on the screen, first and last, and on which bar).
+local batch          -- { name, total, done, icon, stopped, lastAt, castSecs, castStart, pace, shown, movedAt, ... }
+CB.NEAR = 0.5        -- by Flow's own clock one took longer or shorter than thought: only by this many seconds and more is it believed
 CB.IDLE = 2.5        -- seconds with nothing being made before the batch is taken as over
 CB.UNDER = 14        -- how far under the game's cast bar it hangs
 local bar
@@ -93,9 +96,13 @@ function CB.Left(total, done, castSecs, into)
     local left = (total - done) * castSecs - math.max(0, math.min(castSecs, into or 0))
     return math.max(0, left)
 end
--- Pure: "21s", "1m 4s".
+-- Pure: "21s", "1m 4s", "1h 5m".
 function CB.Span(seconds)
     seconds = math.ceil((seconds or 0) - 0.001)
+    if seconds >= 3600 then
+        local m = math.ceil(seconds / 60)
+        return string.format(m % 60 > 0 and "%dh %dm" or "%dh", math.floor(m / 60), m % 60)
+    end
     if seconds >= 60 then
         local s = seconds % 60
         return string.format(s > 0 and "%dm %ds" or "%dm", math.floor(seconds / 60), s)
@@ -109,14 +116,25 @@ function CB.Words(b)
     if b.said ~= b.done then b.said, b.count = b.done, string.format("%d/%d", b.done, b.total) end
     return b.name, b.count
 end
--- And the time left for all that's still to be made, "" when that isn't known or there's none. now: the time.
+-- And the time left for all that's still to be made, "1m 4s left"; "" when that isn't known or there's none. now: the time. (The word, always: a cast's own
+-- seconds stand in the same place.)
 function CB.Secs(b, now)
     local left = not b.stopped and b.done < b.total and CB.Left(b.total, b.done, b.castSecs, b.castStart and (now - b.castStart) or 0) or nil
     if not left then return "" end
+    left = math.max(1, left)          -- (the last one is late: more is to come, so never "0s left")
     local whole = math.ceil(left - 0.001)
-    if b.left ~= whole then b.left, b.leftWords = whole, CB.Span(left) end
+    if b.left ~= whole then b.left, b.leftWords = whole, CB.Span(left) .. " left" end
     return b.leftWords
 end
+
+-- It stands on the screen now, on this frame (on: that bar's name). Kept, the first and the last of them, for the diagnostics.
+function CB.Seen(b, f, on)
+    local words = f.secsSaid
+    if not words or words == "" or words == b.lastLeft or not f.secs:IsVisible() then return end
+    b.firstLeft, b.lastLeft, b.on = b.firstLeft or words, words, on
+end
+-- Pure: how long a spell takes, in seconds, from what it says itself; nil: it doesn't, or it's made at once.
+function CB.Usual(ms) return type(ms) == "number" and ms > 0 and ms / 1000 or nil end
 
 -- Pure: the batch, while more of it is to come. And the same when this spell is one of it (nil: the game hides which. Nothing else is cast
 -- while you make things). The spell can be named differently from the recipe: the first one tells (batch.cast).
@@ -180,6 +198,7 @@ local function write()
     bar.bar:SetStatusBarColor(c[1], c[2], c[3], 1)
     ns.castFace.Secs(bar, ns.castBar.Has("secs") and CB.Secs(batch, GetTime()) or "")
     ns.castFace.Say(bar, CB.Words(batch))
+    CB.Seen(batch, bar, CB.NAME)
 end
 local function show()
     if not batch then return end
@@ -222,23 +241,27 @@ function CB.Stop(why)
     return true
 end
 
--- A batch starts: only worth a bar for 2 or more.
-function CB.Start(name, total, icon)
+-- A batch starts: only worth a bar for 2 or more. usual: how long its spell says one takes, in seconds (nil: not known).
+function CB.Start(name, total, icon, usual)
     total = tonumber(total) or 1
     if not name or total < 2 then batch = nil; away() return end
-    batch = { name = name, total = total, done = 0, icon = icon, lastAt = GetTime(), shown = 0, movedAt = GetTime() }
+    batch = { name = name, total = total, done = 0, icon = icon, lastAt = GetTime(), shown = 0, movedAt = GetTime(), castSecs = usual, how = usual and CB.SPELL or nil }
+    CB.last = batch
     show()
 end
 
--- One begins. start, finish: in seconds, nil when the game doesn't say. (Another spell than the batch's isn't part of it.)
-function CB.Begin(name, start, finish)
+-- One begins. start, finish: in seconds, nil when the game doesn't say (then usual, as in CB.Start, has the time for all of them from the first on).
+-- (Another spell than the batch's isn't part of it.)
+function CB.Begin(name, start, finish, usual)
     if not batch then return end
     if batch.done == 0 and not batch.cast then batch.cast = name end
     batch.lastAt = GetTime()
     if name and name ~= batch.name and name ~= batch.cast then return end
     batch.read = start and finish and finish > start or false
-    batch.castStart, batch.pace = batch.read and start or GetTime(), batch.read and finish - start or batch.castSecs
-    batch.castSecs = batch.pace
+    if batch.read then batch.castSecs, batch.how = finish - start, CB.GAME
+    elseif not batch.castSecs and usual then batch.castSecs, batch.how = usual, CB.SPELL end
+    batch.castStart, batch.pace = batch.read and start or GetTime(), batch.castSecs
+    batch.began = batch.began or batch.castStart
     show()
 end
 
@@ -247,18 +270,40 @@ end
 -- starts tells, batch.cast.)
 function CB.Step(name, ok)
     if not (batch and name and (name == batch.name or name == batch.cast) and not batch.stopped) then return end
-    -- (The game hid how long it takes: now it's known.)
-    if ok and not batch.read and batch.castStart then batch.castSecs = math.max(0.1, GetTime() - batch.castStart) end
-    if ok then batch.done = batch.done + 1 else batch.stopped = true end
+    -- (The game hid how long it takes: now it's known. A hair off what was thought is the clock's: believed, the time left would go up.)
+    if ok and not batch.read and batch.castStart then
+        local took = math.max(0.1, GetTime() - batch.castStart)
+        if not batch.castSecs or math.abs(took - batch.castSecs) >= CB.NEAR then batch.castSecs, batch.how = took, CB.CLOCK end
+    end
+    if ok then batch.done, batch.madeAt = batch.done + 1, GetTime() else batch.stopped = true end
     batch.lastAt, batch.castStart = GetTime(), nil
     show()
     if batch.stopped or batch.done >= batch.total then finish() end
 end
 function CB.Current() return batch end
+
+-- The diagnostics: the last batch, and the time left as it stood on the screen ("I don't see that right now": was it there?).
+CB.GAME, CB.SPELL, CB.CLOCK = "the game's time for the cast", "what its spell says", "by Flow's clock"
+function CB.Lines()
+    local b = CB.last
+    if not b then return { "  last batch: none since the last /reload" } end
+    return { string.format("  last batch: %s, %d of %d made%s; one takes %s", tostring(b.name), b.done, b.total, b.stopped and ", then stopped" or "",
+            b.castSecs and string.format("%.1f s (%s)", b.castSecs, b.how or "?") or "a time not known"),
+        b.firstLeft and string.format("    time left on %s: first \"%s\", last \"%s\"%s", b.on, b.firstLeft, b.lastLeft,
+            b.began and b.madeAt and string.format("; %.1f s from the first's start to the last one made", b.madeAt - b.began) or "")
+            or "    time left: never on the screen" .. (ns.castBar.Has("secs") and "" or " (\"Seconds left\" is unticked)") }
+end
 function CB.Bar() bar = bar or build(); return bar end   -- (tests)
 
 -- Where batches start: the old trade skill window (DoTradeSkill(index, n))
 -- and the newer one (C_TradeSkillUI.CraftRecipe(recipeID, n)).
+-- What the game says of a spell. -> its name, and how long it takes in seconds (nil: it doesn't say)
+local function said(id)
+    id = ns.api.Safe(id)
+    if not id then return nil end
+    local name, _, ms = ns.api.SpellInfo(id)
+    return name, CB.Usual(ns.api.Safe(ms))
+end
 if DoTradeSkill and hooksecurefunc then
     hooksecurefunc("DoTradeSkill", function(index, n)
         local name = GetTradeSkillInfo and GetTradeSkillInfo(index)
@@ -271,11 +316,12 @@ if C_TradeSkillUI and C_TradeSkillUI.CraftRecipe and hooksecurefunc then
     hooksecurefunc(C_TradeSkillUI, "CraftRecipe", function(recipeID, n)
         local info = C_TradeSkillUI.GetRecipeInfo and C_TradeSkillUI.GetRecipeInfo(recipeID)
         ns.craftCap.Started()   -- (26.53.185: one of your own ends the run Flow started)
-        CB.Start(info and info.name, n, info and info.icon)
+        -- (A recipe's number is its spell's, as far as is known: taken only if that has its name.)
+        local name, usual = said(recipeID)
+        CB.Start(info and info.name, n, info and info.icon, info and name == info.name and usual or nil)
     end)
 end
 
-local function spellName(id) return id and (ns.api.SpellInfo(ns.api.Safe(id) or 0)) end
 ns:On("UNIT_SPELLCAST_START", function(unit, _, id)
     if unit ~= "player" or not batch then return end
     -- How long it takes, from the game's own cast times.
@@ -285,15 +331,16 @@ ns:On("UNIT_SPELLCAST_START", function(unit, _, id)
         s, e = ns.api.Safe(s), ns.api.Safe(e)
         if type(s) == "number" and type(e) == "number" then from, till = s / 1000, e / 1000 end
     end
-    CB.Begin(spellName(id), from, till)
+    local name, usual = said(id)
+    CB.Begin(name, from, till, usual)
 end)
 ns:On("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, id)
-    if unit == "player" and batch then CB.Step(spellName(id), true) end
+    if unit == "player" and batch then CB.Step((said(id)), true) end
 end)
 -- (Only interrupted: "failed" also fires for a key pressed mid-cast.)
 ns:On("UNIT_SPELLCAST_INTERRUPTED", function(unit, _, id)
     if unit ~= "player" or not batch then return end
-    local name = spellName(id)
+    local name = said(id)
     -- (A name the game hides, as in a fight: it's the batch's, there's nothing
     -- else you'd be casting while making things.)
     if name then CB.Step(name, false) else CB.Stop("an interruption the game didn't name") end
@@ -324,7 +371,7 @@ function CB.Sample()
         bar.bar:SetValue(3)
         local c = ns.castLine.AMBER
         bar.bar:SetStatusBarColor(c[1], c[2], c[3], 1)
-        ns.castFace.Secs(bar, ns.castBar.Has("secs") and "21s" or "")
+        ns.castFace.Secs(bar, ns.castBar.Has("secs") and "21s left" or "")
         ns.castFace.Say(bar, CB.NAME, "3/10")
         bar.icon:SetTexture("Interface\\Icons\\INV_Misc_Food_15")
         bar:Show()
@@ -371,13 +418,13 @@ ns:Register("editFrame", "craftbar", { name = CB.NAME, frame = "FlowCraftBar", o
 ns:Register("testAside", "craft bar", {
     take = function()
         ns.db.screen = ns.db.screen or {}
-        local that = { ns.db.screen, ns.db.screen.craftBar, batch }
+        local that = { ns.db.screen, ns.db.screen.craftBar, batch, CB.last }
         if bar then ns.castLine.Unfollow(bar.bar); bar:Hide() end
-        ns.db.screen.craftBar, batch = nil, nil
+        ns.db.screen.craftBar, batch, CB.last = nil, nil, nil
         return that
     end,
     back = function(that)
-        that[1].craftBar, batch = that[2], that[3]
+        that[1].craftBar, batch, CB.last = that[2], that[3], that[4]
         if bar then ns.castLine.Unfollow(bar.bar); bar:Hide(); CB.Layout(); CB.Place() end
         if going(batch) then show() end
     end,

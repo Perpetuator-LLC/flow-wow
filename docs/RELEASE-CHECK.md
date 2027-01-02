@@ -27,7 +27,11 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.302; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.303; unchecked)
+
+- [ ] (26.53.303) Make eight or more of something, and once thirty. **See:** at the bar's right end "24s left" ("1m 30s left"), going down evenly, the same between two, never up; the name and "3/8" whole beside it. One alone: "2.1s", no word. Then `/reload` and read "--- cast bar": "last batch" says how many, how long one took, and "time left on Flow Cast Bar: first ..., last ...". **(unchecked)**
+- [ ] (26.53.303) The same in a dungeon. **See:** the time from the first one on; "--- cast bar" says by whose word ("what its spell says", or "by Flow's clock": then it came with the second). **(unchecked)**
+- [ ] (26.53.303) `/flow hud castbar`: size 160 wide, 32 high, then your own again. **See:** in the sample of three, "6s left" and "0/3" whole, only the name cut. Untick "Whole batch": the second bar says "6s left", the first "1.9s". **(unchecked)**
 
 - [ ] (26.53.302) As a cat, point at the small icon of Shift beside the button that has Rip there. **See:** the game's own tooltip for Rip (rank, energy, each combo point, "Flow: keeps you in Cat Form"), a thin rule, "Shift + " and your key, why, "Hold Ctrl for details". Hold Ctrl without moving the mouse. **See:** "Click: cast it." and how the press is found in a fight, in place of the hint; let go, and it's short again. **(unchecked)**
 - [ ] (26.53.302) The same in a fight, on a small icon of each button, one with a potion or bandage and an empty one. **See:** the same order everywhere, the item's own tooltip for the item, no line twice, the empty one as before; a click still casts, no "blocked" message, and "Blocked actions" empty after a `/reload`. **(unchecked)**

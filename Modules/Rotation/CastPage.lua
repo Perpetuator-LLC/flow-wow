@@ -84,14 +84,14 @@ local function paint(s, box, moving)
         s.craft.bar:SetValue(0)
         return
     end
-    -- (A batch as CraftBar.lua keeps one, with the time it says.)
+    -- (A batch as CraftBar.lua keeps one, with the time it says: "6s left".)
     local b = { name = d.name, total = d.total, done = done, castSecs = d.long, castStart = -into }
     local name, count = CB.Words(b)
     local whole = math.min(d.total, done + (into < d.long and into / d.long or 0))
     local all = secs and CB.Secs(b, into < d.long and 0 or -into) or ""
     if FC.Has("batch") then
-        CF.Say(f, name, count)
         CF.Secs(f, all)
+        CF.Say(f, name, count)
         CF.Whole(f, whole, d.total)
     else
         CF.Say(f, name)
@@ -103,8 +103,8 @@ local function paint(s, box, moving)
     s.craft.bar:SetMinMaxValues(0, d.total)
     s.craft.bar:SetValue(whole)
     color(s.craft, ns.castLine.AMBER)
-    CF.Say(s.craft, name, count)
     CF.Secs(s.craft, all)
+    CF.Say(s.craft, name, count)
 end
 
 -- The lines in cards: what it shows, the batch, the size.

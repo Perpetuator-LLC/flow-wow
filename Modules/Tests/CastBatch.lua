@@ -15,7 +15,7 @@ local function play(fn)
                 o = o or {}
                 o.name, o.craft = o.name or NAME, true
                 g.cast(3, ago or 0, o)
-                if o.hidden then CB.Begin(nil) else CB.Begin(o.name, g.s, g.s + 3) end
+                if o.hidden then CB.Begin(nil, nil, nil, o.usual) else CB.Begin(o.name, g.s, g.s + 3) end
             end
             function g.made(stopFirst)
                 g.stop()
@@ -43,12 +43,12 @@ ns:Register("test", "cast batch: one bar says it all: the thing with the count, 
         local name, secs = g.says()
         t:ok(f:IsShown() and not own(), "one bar, no second one")
         t:eq(name, NAME .. " 0/4", "its name, with the count")
-        t:eq(secs, "12s", "the time left for all four")
+        t:eq(secs, "12s left", "the time left for all four, with its word")
         t:eq(g.line(), 0, "the line at its start")
         t:ok(not f.line:IsShown() and g.share() == 0, "no blue end: no next press of yours is part of it")
         FC.Look(g.s + 1.5)
         t:ok(g.line() > 0 and g.line() <= 0.5, "halfway through the first: the line moves evenly")
-        t:eq(select(2, g.says()), "11s", "and the seconds go")
+        t:eq(select(2, g.says()), "11s left", "and the seconds go")
         FC.Look(g.s + 2.9)
         t:ok(not g.blue(), "amber to the end")
         t:near(f:GetWidth(), was[1], 0.1, "its width is the usual one"); t:near(f:GetHeight(), was[2], 0.1, "and its height")
@@ -149,7 +149,7 @@ ns:Register("test", "cast batch: hidden times: the count, and the time from how 
         g.begin(0, { hidden = true })
         t:near(CB.Current().castSecs, 3, 0.1, "the first one has shown it")
         local _, secs = g.says()
-        t:ok(secs == "6s" or secs == "7s", "two to go: " .. tostring(secs))
+        t:ok(secs == "6s left" or secs == "7s left", "two to go: " .. tostring(secs))
         FC.Look(GetTime() + 1.5)
         t:ok(g.line() > 1 and g.line() <= 1.6, "and the line runs evenly")
         CB.Stop("a fight started")
@@ -184,7 +184,7 @@ ns:Register("test", "cast batch: unticked, switched off or broken in the middle,
         FC.Set("batch", false)
         local f = _G.FlowCraftBar
         t:ok(own() and f.name:GetText() == NAME .. " 1/4", "unticked: the second bar, where the batch is")
-        t:eq(f.secs:GetText(), "8s", "with the time for all")
+        t:eq(f.secs:GetText(), "8s left", "with the time for all")
         t:near(f.bar:GetValue(), 1.3, 0.05, "its fill is the whole batch")
         t:ok(g.says() == NAME and g.line() == nil and select(2, g.says()) == "2.0s", "the cast bar has the cast alone")
         FC.Set("batch", nil)
@@ -331,13 +331,122 @@ ns:Register("test", "cast batch: the words fit a bar of 300 by 20, and the time 
             t:eq(g.says(), string.format("%s %d/%d", one[1], one[3], one[2]), "whole")
         end
         local f = FC.frame
-        for _, secs in ipairs({ "11s", "1m 1s", "12m 30s" }) do
+        for _, secs in ipairs({ "11s left", "1m 4s left", "12m 30s left", "59m 59s left" }) do
             f.secsSaid = nil
             ns.castFace.Secs(f, secs)
             t:ok((ns.textFit.FullWidth(f.secs) or 0) <= f.bar:GetWidth() - f.room - 2 * ns.castFace.PAD + 0.5, secs .. " has its room")
         end
         FC.Set("width", 160)
         t:ok(g.says():find(" 5/26", 1, true) ~= nil and g.says():sub(1, 3) == "Cri", "on the narrowest: cut in the name, the count whole: " .. tostring((g.says())))
+    end)
+end)
+
+ns:Register("test", "cast batch: at the right the time for all of them, \"left\", between two as well, and a single cast without the word (26.53.303)", function(t)
+    play(function(FC, g)
+        CB.Start(NAME, 30, 1)
+        g.begin(0)
+        t:eq(select(2, g.says()), "1m 30s left", "thirty of 3 s")
+        g.begin(3); g.made()
+        t:eq(select(2, g.says()), "1m 27s left", "one is made")
+        FC.Look(GetTime() + FC.HOLD + 0.5)
+        t:ok(FC.frame:IsShown() and select(2, g.says()) == "1m 27s left", "between two: still there, and it waits")
+        g.begin(0, { guid = "g2" })
+        t:eq(select(2, g.says()), "1m 27s left", "the next begins: the same, never back up")
+        FC.Look(g.s + 2)
+        t:eq(select(2, g.says()), "1m 25s left", "and on it goes")
+        t:ok(FC.frame.secs:IsShown(), "in sight")
+        CB.Start(nil)
+        g.cast(2, 0)
+        ns.castLine.Look(g.s + 0.5)
+        t:eq(select(2, g.says()), "1.5s", "a spell: its own seconds, no word")
+    end)
+end)
+
+ns:Register("test", "cast batch: hidden times: what the spell says it takes gives the time from the first one on (26.53.303)", function(t)
+    play(function(FC, g)
+        CB.Start(NAME, 4, 1)
+        g.begin(0, { hidden = true, usual = 3 })
+        t:eq(select(2, g.says()), "12s left", "the first of them already")
+        CB.Current().castStart = GetTime() - 3.2
+        g.made()
+        t:eq(select(2, g.says()), "9s left", "a hair longer by Flow's clock: not believed, it would go up")
+        g.begin(0, { hidden = true, usual = 3 })
+        CB.Current().castStart = GetTime() - 5
+        g.made()
+        t:eq(select(2, g.says()), "10s left", "much longer: it is")
+        CB.Start(NAME, 4, 1, 2)
+        g.begin(0, { hidden = true })
+        t:eq(select(2, g.says()), "8s left", "known from the recipe as it starts")
+        g.begin(0)
+        t:eq(select(2, g.says()), "12s left", "what the game says of the cast goes before it")
+    end)
+    t:ok(CB.Usual(3000) == 3 and CB.Usual(0) == nil and CB.Usual(nil) == nil, "made at once, or not said: none")
+end)
+
+ns:Register("test", "cast batch: on every size of bar the time and the count are whole, and only the name is cut (26.53.303)", function(t)
+    local CF, LONG = ns.castFace, "Crispy Lizard Tail of the Very Long Name Indeed, with Herbs and Spices and All That Goes with Them"
+    play(function(FC, g)
+        CB.Start(LONG, 200, 1)
+        CB.Current().done = 10
+        g.cast(3, 0, { name = LONG, craft = true })
+        CB.Begin(LONG, g.s, g.s + 3)
+        local f, width = FC.frame, ns.textFit.FullWidth
+        for _, size in ipairs({ { 160, 12 }, { 160, 20 }, { 160, 32 }, { 200, 32 }, { 240, 20 }, { 300, 20 } }) do
+            ns.db.screen.castBar.width, ns.db.screen.castBar.high = size[1], size[2]
+            FC.Layout()
+            FC.Look(g.s)
+            local name, secs = g.says()
+            local at = size[1] .. " x " .. size[2] .. ": "
+            t:ok(secs == "9m 30s left" and name:find("... 10/200", 1, true) ~= nil, at .. tostring(name) .. " | " .. tostring(secs))
+            t:ok((width(f.name) or 0) + (width(f.secs) or 0) + 3 * CF.PAD <= f.bar:GetWidth() + 0.5,
+                string.format("%sboth fit beside each other: %.1f and %.1f in %.1f", at, width(f.name) or 0, width(f.secs) or 0, f.bar:GetWidth()))
+        end
+    end)
+    t:ok(CF.Kind("9s left") == 1 and CF.Kind("12s left") == 1 and CF.Kind("1m 4s left") == 2 and CF.Kind("12m 30s left") == 3, "a short time leaves the name more room")
+    play(function(FC, g)
+        local size
+        with(ns.style, "Letters", function(text, n) if text == FC.Frame().name then size = n end end, function()
+            ns.db.screen.castBar.width, ns.db.screen.castBar.high = 160, 32
+            FC.Layout()
+            g.cast(3, 0)
+            t:eq(size, 16, "a spell on a narrow, high bar: letters as ever")
+            CB.Start(NAME, 3, 1)
+            g.begin(0)
+            t:ok(size < 16, "a batch there: smaller ones")
+            CB.Start(nil)
+            g.cast(3, 0)
+            t:eq(size, 16, "a spell after it: as before")
+        end)
+        FC.Layout()
+    end)
+    t:eq(CF.Fit(12, 259, 6), 12, "room enough: the letters as ever")
+    t:eq(CF.Fit(16, 130, 6), 10, "narrow and high: smaller ones")
+    t:eq(CF.Fit(16, 50, 6), 9, "never too small to read")
+end)
+
+ns:Register("test", "cast batch: the diagnostics have the last one, and the time left as it stood on the screen (26.53.303)", function(t)
+    play(function(FC, g)
+        t:eq(CB.Lines()[1], "  last batch: none since the last /reload", "none yet")
+        CB.Start(NAME, 2, 1)
+        g.begin(0)
+        FC.Look(g.s + 0.1)
+        g.begin(3); g.made(); g.begin(0); FC.Look(g.s + 2.5); g.begin(3); g.made()
+        CB.Start(nil)
+        local all = table.concat(FC.Lines(), "\n")
+        t:ok(all:find("last batch: " .. NAME .. ", 2 of 2 made; one takes 3.0 s (the game's time for the cast)", 1, true) ~= nil, "what, how many, how long one takes: " .. all)
+        t:ok(all:find('time left on Flow Cast Bar: first "6s left", last "1s left"', 1, true) ~= nil, "and what stood there")
+        FC.Set("secs", false)
+        CB.Start(NAME, 3, 1)
+        g.begin(0); FC.Look(g.s + 1)
+        CB.Stop("moved")
+        all = table.concat(CB.Lines(), "\n")
+        t:ok(all:find("0 of 3 made, then stopped", 1, true) ~= nil and all:find("never on the screen (\"Seconds left\" is unticked)", 1, true) ~= nil, "none to be seen, and why: " .. all)
+        FC.Set("secs", nil); FC.Set("batch", false)
+        CB.Start(NAME, 3, 1)
+        g.begin(0)
+        CB.Refresh()
+        t:ok(CB.Lines()[2]:find('on Flow Crafting Bar: first "9s left"', 1, true) ~= nil, "on its own bar: " .. CB.Lines()[2])
+        t:eq(_G.FlowCraftBar.secs:GetText(), "9s left", "the same words there")
     end)
 end)
 
@@ -350,7 +459,7 @@ ns:Register("test", "click: Flow Crafting Bar: its handle, its place, its size a
             FC.Set("batch", false)
             ns.editFrames.Samples()
             local f = CB.Bar()
-            t:ok(f:IsShown() and f.name:GetText():find(CB.NAME, 1, true) == 1, "apart: a made-up one")
+            t:ok(f:IsShown() and f.name:GetText():find(CB.NAME, 1, true) == 1 and f.secs:GetText() == "21s left", "apart: a made-up one")
             local h = f.handle
             t:ok(h ~= nil and h:IsShown() and h.opts.pane ~= nil and ns.editFrames.handles.craftbar == h, "with a handle")
             t:eq(ns.ties.Of("craftbar") and ns.ties.Of("craftbar").to, "castbar", "locked under Flow Cast Bar until you move it")

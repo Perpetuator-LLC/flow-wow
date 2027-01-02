@@ -22,7 +22,7 @@
 --
 -- A CRAFTING BATCH (26.53.290, Crafting/CraftBar.lua): "the total professions bar from Flow should probably be integrated into the Flow Cast Bar".
 -- While you make several of something the bar is the cast in hand as always; its name is the thing with the count ("Charred Wolf Meat 3/10"), at
--- the right stands the time left for all of them, and a thin line along its lower edge is the whole batch. Between two casts it stays up as it
+-- the right stands the time for all of them ("1m 4s left"; a cast's own seconds have no word), and a thin line along its lower edge is the whole batch. Between two casts it stays up as it
 -- is. No blue end while you make things: no next press of yours is part of that.
 -- (26.53.295) Its icon is the thing you make, of a single one too where Flow knows it (CB.Picture), from the first to the last.
 --
@@ -205,6 +205,7 @@ local function whole(c, now)
     if not c.stopped then ns.castFace.Secs(f, FC.Has("secs") and ns.craftBar.Secs(b, now) or "") end
     ns.castFace.Say(f, ns.craftBar.Words(b))
     ns.castFace.Whole(f, ns.craftBar.Move(b, now), b.total)
+    ns.craftBar.Seen(b, f, FC.NAME)
 end
 -- A cast, a channel or a global cooldown is on the bar from now on.
 local function run(c)
@@ -565,8 +566,10 @@ function FC.Lines()
     local w, h = FC.Size()
     local st = FC.stats
     local p = cfg().point
-    return { string.format("  Flow Cast Bar: %s%s, %d x %d, %s; next press %s, icon %s, seconds %s, instants %s", FC.On() and "on" or "off", cfg().on == nil and " (not chosen)" or "", w, h,
+    local out = { string.format("  Flow Cast Bar: %s%s, %d x %d, %s; next press %s, icon %s, seconds %s, instants %s", FC.On() and "on" or "off", cfg().on == nil and " (not chosen)" or "", w, h,
         p and "moved by you" or "where the game's stands", tostring(FC.Has("next")), tostring(FC.Has("icon")), tostring(FC.Has("secs")), tostring(FC.Has("instant"))),
         string.format("  casts on it %d, with hidden times %d%s", st.casts, st.hidden, st.refused and ("; no blue end for one: " .. st.refused) or ""),
         "  the game's: " .. ns.fade.Say(_G[FC.STOCK[1]] and FC.STOCK[1] or FC.STOCK[2]) }
+    for _, l in ipairs(ns.craftBar.Lines()) do out[#out + 1] = l end
+    return out
 end

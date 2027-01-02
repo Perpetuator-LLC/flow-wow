@@ -13972,10 +13972,14 @@ ns:Register("test", "crafting: the batch bar never stays up, and says how long i
     t:eq(CB.Span(20.2), "21s", "begun ones count: it never says 0 before the end")
     t:eq(CB.Span(64), "1m 4s", "minutes and seconds")
     t:eq(CB.Span(120), "2m", "whole minutes")
+    t:eq(CB.Span(3599), "59m 59s", "up to an hour")
+    t:eq(CB.Span(3601), "1h 1m", "then hours and minutes, never longer words than that")
+    t:eq(CB.Span(7200), "2h", "whole hours")
     local b = { name = "Linen Bandage", total = 10, done = 3, castSecs = 3, castStart = 100 }
-    t:eq(CB.Secs(b, 100), "21s", "the time at the bar's end")
-    t:eq(CB.Secs(b, 101.5), "20s", "and a second and a half later")
+    t:eq(CB.Secs(b, 100), "21s left", "the time at the bar's end")
+    t:eq(CB.Secs(b, 101.5), "20s left", "and a second and a half later")
     t:eq(CB.Secs({ name = "Linen Bandage", total = 10, done = 3 }, 100), "", "no time known: none")
+    t:eq(CB.Secs({ name = "Linen Bandage", total = 10, done = 9, castSecs = 3, castStart = 100 }, 103.2), "1s left", "the last one a little late: never 0 before the end")
     -- Over without a word from the game.
     t:ok(CB.Stalled({ total = 10, done = 3, lastAt = 100 }, 103, false), "nothing cast for 3 s: the batch is over")
     t:ok(not CB.Stalled({ total = 10, done = 3, lastAt = 100 }, 101, false), "a second between two: still going")
