@@ -1,5 +1,17 @@
 # Changelog
 
+## 26.53.315
+
+Not checked in game yet:
+
+- **Eat, and the key offers the drink.** The moment you start to eat, the food gives way to a drink, if you use mana and it isn't known to be full. Press it and you eat and drink at once; after that the key goes on to whatever's due that doesn't stand you up. Until now it kept showing the food for the ten seconds until Well Fed. Start with the drink and it offers the food the same way. It also works when the game hides your buffs or your mana.
+- **One spell, one picture.** When something due comes to a button's key (Thorns, or Faerie Fire as you target something), its own press no longer shows it a second time: that small icon goes faint while the key has it. The press still casts it. Hold the modifier and the picture is back; point at it and it says which button has it. A press you gave a spell yourself always shows it.
+- In a fight, advice for a spell that's on another of Flow's buttons gets the sparks there, not a second picture in the corner of button 1. With the sparks turned off, the corner is as it was.
+- **Alt picks a spell on Flow's buttons and nothing else.** A heal on Alt goes to your friendly target, else you, like every other press. The option "Heal yourself: hold" read as if it were about Flow's buttons. It's the game's own key, for the game's action bars, and is now called "The game's self-cast key: hold".
+- A cure with nobody known to need it goes to your friendly target too, else you. It always went on you.
+- The diagnostics count what each button and press is used for, and how often you cast the same spells on a unit frame or another way, per character over six weeks. Only numbers are kept.
+- The diagnostics have the game's own text of Pounce and the other openers you know.
+
 ## 26.53.314
 
 Not checked in game yet:

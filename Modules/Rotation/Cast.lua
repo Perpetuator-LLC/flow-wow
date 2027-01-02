@@ -337,7 +337,8 @@ local function refreshLabels()
     -- that Ctrl, Shift or Alt + key casts needs no corner icon: its slot
     -- in the queue pulses instead (E.adviceSlot, Display.lua).
     local adv = InCombatLockdown() and E.advice or nil
-    if adv and adv.spell and not E.adviceSlot then
+    -- (26.53.315) Nor advice that another of Flow's buttons has: the sparks are on it there (FightMark.lua).
+    if adv and adv.spell and not E.adviceSlot and not ns.fightMark.Has(adv.spell) then
         local _, tex = A.SpellInfo(adv.spell)
         lockIcon.tex:SetTexture(tex)
         lockIcon.label:SetText(C.AdviceLabel(adv, C:HealSpell(), ns.careKeys and ns.careKeys.PressFor and ns.careKeys.PressFor(adv)))

@@ -482,6 +482,7 @@ local function preClick(btn, button)
     end
     ns.keyTrail.Pressed()
     if b == 1 then id = tostring(button or "LeftButton") end
+    ns.useCount.Pressed(b, id)   -- (26.53.315)
     if Au.Ends(other, b, id, GetTime()) then settleOther(nil) end
     -- (A cast sent before a new press began was an earlier press's: its PostClick mustn't take it. The key's
     -- second click, key up, is the same press: what its key down sent stays.)

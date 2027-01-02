@@ -48,7 +48,9 @@ local function add(kind, list)
         if not ns:Get("fightKind", spell) then ns:Register("fightKind", spell, kind) end
     end
 end
-add("opener", { "Ravage", "Pounce", "Ambush", "Cheap Shot", "Garrote", "Premeditation" })
+-- (26.53.315: a list of its own: Queue.lua's "stops" says what the game's text of each you know is.)
+FK.OPENERS = { "Ravage", "Pounce", "Ambush", "Cheap Shot", "Garrote", "Premeditation" }
+add("opener", FK.OPENERS)
 add("builder", { "Claw", "Shred", "Maul", "Sinister Strike", "Backstab", "Hemorrhage", "Ghostly Strike", "Mortal Strike",
     "Bloodthirst", "Shield Slam", "Overpower", "Revenge", "Crusader Strike", "Holy Strike", "Raptor Strike",
     "Mongoose Bite", "Stormstrike", "Heroic Strike" })

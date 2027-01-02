@@ -722,6 +722,10 @@ end
 function BI.ItemStep(ctx, preview)
     if UnitIsDeadOrGhost("player") or (not preview and IsResting and IsResting()) then return nil end
     if ctx and ctx.fishing then return nil end
+    -- (26.53.315) You're eating: none of it (Well Fed comes after ten seconds, and another bite eats another one; an elixir
+    -- stands you up). Only drinking: the food goes with it.
+    local eating, drinking = ns.meal.Now()
+    if eating then return nil end
     local killing = BI.Killing(ctx)
     if not killing and not preview then return nil end
     local items = BI.Agreed(BI.Rescore(carried()))
@@ -729,6 +733,11 @@ function BI.ItemStep(ctx, preview)
         local quick = {}
         for _, it in ipairs(items) do if it.sub ~= FOOD_SUB then quick[#quick + 1] = it end end
         items = quick
+    end
+    if drinking then
+        local foods = {}
+        for _, it in ipairs(items) do if it.sub == FOOD_SUB then foods[#foods + 1] = it end end
+        items = foods
     end
     if #items == 0 then return nil end
     local enchanted = BI.WeaponEnchanted()
@@ -747,6 +756,7 @@ function BI.ItemStep(ctx, preview)
     local why = killing and "You're killing here" or "Next time you fight"
     return { type = "item", item = "item:" .. it.id, icon = icon,
              targetSlot = weapon and 16 or nil, soon = not killing or nil, wellFed = food or nil, still = food or nil,
+             withMeal = drinking or nil,
              urgent = BI.ItemUrgent(food, BI.WeaponFirst(enemyTargeted(), UnitHealth("player"), UnitHealthMax("player"),
                  ns.rotation and (ns.rotation.hurt or 0) >= ns.rotation.HURT.outStart)),
              label = (weapon and "Put on your weapon: " or food and "Eat: " or "Use: ") .. (it.name or "buff item"),
@@ -1111,6 +1121,7 @@ ns:Register("action", "buff:camp", { order = 2.6, job = "rest", get = function(c
     shareKits(kits, now)
     local step = BI.CampStep(true, A.Buff("player", CAMP_BENEFITS), timer, kits[1], fresh)
     if not step then return nil end
+    if step ~= "wait" and ns.meal.Any() then return nil end   -- (26.53.315: you sit already, and placing one stands you up)
     if step ~= "place" and BI.Moving() then return nil end   -- (26.52.25: nobody sits on the run)
     local others = BI.PartyKitText(partyKits, now, BI.PartyRoster())
     local group = others and (". Near you, your group says it can place: " .. others) or ""
@@ -1196,12 +1207,24 @@ local function healItems()
         end
         local kind, buff = BI.HealKind(name, classID, subID, lines, spell)
         if kind then
-            out[#out + 1] = { id = id, kind = kind, name = name, rank = rankOf(id), buff = buff or nil,
+            out[#out + 1] = { id = id, kind = kind, name = name, rank = rankOf(id), buff = buff or nil, spell = spell,
                               gain = buff and BI.WellFedGain(lines) or nil, gives = buff and ns.xpFood.Read(lines) or nil }
         end
     end)
     if complete then healCache = out end
     return out
+end
+-- (26.53.315) What the food and drink you carry cast when used, in your game's language: { [spell] = "food" | "drink" }
+-- (Meal.lua). Kept a while after the last of one is gone from your bags: the cast is told of after it.
+local mealSpells, mealOf = {}, nil
+function BI.MealSpells()
+    local items = healItems()
+    if mealOf ~= items then
+        mealOf = items
+        for _, it in ipairs(items) do if it.spell and (it.kind == "food" or it.kind == "drink") then mealSpells[it.spell] = it.kind end end
+        for _, it in ipairs(carried()) do if it.sub == FOOD_SUB and it.spell then mealSpells[it.spell] = "food" end end
+    end
+    return mealSpells
 end
 ns:On("BAG_UPDATE_DELAYED", function() healCache = nil end)
 ns:On("GET_ITEM_INFO_RECEIVED", function() healCache, bagNames, carriedCache = nil, nil, nil end)

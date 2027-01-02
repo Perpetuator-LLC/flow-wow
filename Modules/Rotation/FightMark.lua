@@ -91,7 +91,8 @@ function FM.Cells(inCombat)
             for _, slot in ipairs(FM.SLOTS) do
                 local spell
                 if own then spell = own[slot] else spell = row[slot] and row[slot].spell end
-                if type(spell) == "string" then out[#out + 1] = { b = b, slot = slot, spell = spell } end
+                -- (26.53.315: a press whose spell a key shows has no picture to run round: ShownOnce.lua.)
+                if type(spell) == "string" and not ns.shownOnce.Is(b, slot) then out[#out + 1] = { b = b, slot = slot, spell = spell } end
             end
         end
     end
@@ -163,9 +164,20 @@ function FM.Now()
         if pick == nil and type(s) == "table" then return nil end   -- (it advises an item or an action)
     end
     local cell = FM.Pick(FM.Cells(inCombat), FO.Index(), FO.Due, pick)
+    -- (26.53.315) What Flow advises in a fight and button 1's key can't do, where it isn't a fight spell (a heal): on the press
+    -- that has it. It was a second picture of it in button 1's corner.
+    if not cell and inCombat and FM.Advised(pick) then cell = ns.shownOnce.CellOf(pick) end
     -- (0.35.992) Only when pressing it will cast: your rotation's pick too waits for its cooldown and its cost.
     if cell and not FM.WillCast(cell.spell, FO.Due) then return nil end
     return cell
+end
+-- Is this spell advice that button 1's key can't follow in this fight? (E.advice, Display.lua)
+function FM.Advised(spell) return spell ~= nil and E.advice ~= nil and E.advice.spell == spell end
+-- (26.53.315) Does a button of Flow's have this spell, and get the sparks when it can be cast? Then the corner of button 1
+-- needn't show it again (Cast.lua).
+function FM.Has(spell)
+    local FO = ns.fightOrder
+    return FM.On() and FO ~= nil and FO.On() and ns.shownOnce.CellOf(spell) ~= nil
 end
 -- Pure: will a press of it cast now? due(spell): known, usable, off cooldown, its dot not still on (FO.Due).
 function FM.WillCast(spell, due)

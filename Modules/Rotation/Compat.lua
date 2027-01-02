@@ -194,6 +194,7 @@ ns:On("UPDATE_MOUSEOVER_UNIT", function() auraMoved("mouseover") end)
 for _, ev in ipairs({ "PLAYER_TARGET_CHANGED", "GROUP_ROSTER_UPDATE", "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }) do ns:On(ev, aurasMoved) end
 -- Effect i of a unit. -> "on", its name, when it ends (each nil when the game hides it); "over": no more; "refused"
 function A.AuraAt(unit, i, filter)
+    if not (C_UnitAuras and C_UnitAuras.GetAuraDataByIndex) then return "refused" end
     local byUnit = reads[filter]
     if not byUnit then byUnit = {}; reads[filter] = byUnit end
     local l = byUnit[unit]

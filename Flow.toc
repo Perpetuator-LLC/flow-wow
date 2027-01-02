@@ -2,7 +2,7 @@
 ## Title: Flow (unfettered)
 ## Notes: Levelling companion: rotation and heal advice, route planner, gear and bag sorting, quest help.
 ## Author: Sooth
-## Version: 26.53.314
+## Version: 26.53.315
 ## X-License: GPL-3.0
 ## SavedVariables: FlowDB
 ## SavedVariablesPerCharacter: FlowCharDB
@@ -204,6 +204,7 @@ Modules\Items\WholeList.lua
 Modules\Items\HaveCount.lua
 Modules\Items\ItemSource.lua
 Modules\Items\ItemTip.lua
+Modules\Rotation\Meal.lua
 Modules\Rotation\Engine.lua
 Modules\Rotation\Replaced.lua
 Modules\Rotation\Queue.lua
@@ -217,6 +218,7 @@ Modules\Rotation\ButtonTip.lua
 Modules\Rotation\Cast.lua
 Modules\Rotation\Audit.lua
 Modules\Rotation\KeyTrail.lua
+Modules\Rotation\UseCount.lua
 Modules\Rotation\Ranks.lua
 Modules\Rotation\Actions.lua
 Modules\Rotation\BuffItems.lua
@@ -258,6 +260,7 @@ Modules\Rotation\SpellQueueLog.lua
 Modules\Rotation\Reach.lua
 Modules\Rotation\SwingEdge.lua
 Modules\Rotation\PressFace.lua
+Modules\Rotation\ShownOnce.lua
 Modules\Rotation\Sheen.lua
 Modules\ErrorBand.lua
 Modules\Rotation\FormSpells.lua
@@ -817,6 +820,10 @@ Modules\Tests\ButtonsStay.lua
 Modules\Tests\BuffsDue.lua
 Modules\Tests\BuffWatch.lua
 Modules\Tests\BuffCycle.lua
+Modules\Tests\Meal.lua
+Modules\Tests\ShownOnce.lua
+Modules\Tests\UseCount.lua
+Modules\Tests\AltKey.lua
 Modules\Tests\BuffStays.lua
 Modules\Tests\HitchParts.lua
 Modules\Tests\Tidy.lua

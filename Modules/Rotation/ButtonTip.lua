@@ -219,6 +219,7 @@ function BT.PressRows(info, full)
     add(own and BT.PressLine(head, s, true) or (on ~= "" and (head .. ":" .. on)) or head, 1, 0.82, 0)
     add(BT.Why(s, own), 1, 1, 1)
     add(info.takes, 1, 0.82, 0)
+    add(info.twice and ns.shownOnce.Words(info.twice) or nil, 0.8, 0.8, 0.8)
     if full then
         add(info.click, 0.8, 0.8, 0.8)
         add("Hold " .. BT.PressName(info.mod) .. (info.big and ": the big icon shows it." or ": this icon is ringed green.") .. " In a fight it stays as it was at the pull.", 0.6, 0.6, 0.6)
@@ -237,10 +238,11 @@ function BT.Says(tt, text)
     return false
 end
 -- Fills tt for button b's press. click: a click on the icon does it too. full: nil reads Ctrl.
-function BT.FillPress(tt, b, mod, s, click, full)
+-- twice: the button whose key shows the same now (ShownOnce.lua).
+function BT.FillPress(tt, b, mod, s, click, full, twice)
     if full == nil then full = ns.hands.Ctrl() end
     local own = BT.Own(tt, s)
-    BT.Write(tt, BT.PressRows({ step = s, mod = mod, b = b, key = ns.buttons.KeyWord(b), ownTip = own, takes = ns.buffCycle.TakesOff(s),
+    BT.Write(tt, BT.PressRows({ step = s, mod = mod, b = b, key = ns.buttons.KeyWord(b), ownTip = own, takes = ns.buffCycle.TakesOff(s), twice = twice,
         click = BT.ClickWords(s, click, ns.ClickUnit(s.unit)), big = ns.heldRing.BigOn(), hinted = BT.Says(tt, ns.itemTip.HINT) }, full))
 end
 -- The mouse over a small icon of button b: what the press casts, or its empty place. The icon's OnEnter calls it, and runs
@@ -249,7 +251,7 @@ function BT.OverPress(owner, b, mod, s, click, anchor)
     BT.owner, BT.b = nil, nil
     if not s then ns.emptyPress.PlaceTip(owner, mod, b) return false end
     ns.Tip(owner, anchor or "ANCHOR_BOTTOM")
-    BT.FillPress(GameTooltip, b, mod, s, click)
+    BT.FillPress(GameTooltip, b, mod, s, click, nil, owner.flowTwice)
     -- (0.35.784) What's written, before the game shows it: the self-tests tell Flow's part from the game's.
     BT.lastPress = {}
     for k = 1, ns.api.Safe(GameTooltip:NumLines()) or 0 do

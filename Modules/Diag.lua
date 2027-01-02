@@ -418,6 +418,8 @@ function D:Snapshot(reason, spread)
         { "emergency heals", function() for _, l in ipairs(ns.emergencyHeals.Lines()) do print(l) end end },   -- (26.52.117)
         { "pet", function() if ns.petSend then for _, l in ipairs(ns.petSend.Lines()) do print(l) end end end },
         { "button pins", function() if ns.buttonPins then for _, l in ipairs(ns.buttonPins.Lines()) do print(l) end end end },   -- (0.35.879: presses you gave a spell, ButtonPins.lua)
+        { "what the buttons are used for", function() for _, l in ipairs(ns.useCount.Lines()) do print(l) end end },   -- (26.53.315: UseCount.lua)
+        { "shown once", function() for _, l in ipairs(ns.shownOnce.Lines()) do print(l) end end },   -- (26.53.315: ShownOnce.lua)
         { "situations", function() if ns.situations then for _, l in ipairs(ns.situations.Lines()) do print(l) end end
             if ns.formFollow then for _, l in ipairs(ns.formFollow.Lines()) do print(l) end end   -- (0.35.1044)
             if ns.buttonsView and ns.buttonsView.FitLines then for _, l in ipairs(ns.buttonsView.FitLines()) do print(l) end end

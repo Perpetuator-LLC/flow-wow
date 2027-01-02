@@ -325,7 +325,7 @@ ns:Register("test", "click: what the search finds in Flow HUD, and a cog, open i
     t:eq(e and S.WhereText(e.home, e.section), "Flow HUD, Buttons: Key rules", "the search finds a rule for the keys and says where")
     e = find("threat badge", "Threat: A badge instead")
     t:eq(e and S.WhereText(e.home, e.section), "Flow HUD, Nameplates", "a tick of the nameplates, by its old words too")
-    t:ok(find("icon size", "Icon size") ~= nil and find("heal yourself", "Heal yourself: hold") ~= nil, "and the lines of choices")
+    t:ok(find("icon size", "Icon size") ~= nil and find("heal yourself", "The game's self-cast key: hold") ~= nil, "and the lines of choices")
     -- The way in from the page itself.
     local page = S._Build("use")
     t:ok(page.hudButton ~= nil, "Flow HUD... stands with the keys")

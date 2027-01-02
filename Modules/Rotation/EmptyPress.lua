@@ -150,9 +150,10 @@ function EP.MakePlace(frame)
     frame.flowHole = hole
     return hole
 end
--- Draws a small icon as an empty place, or as a press with something on it again.
-function EP.Place(frame, empty)
-    empty = empty and true or false
+-- (26.53.315) Two reasons for a faint one: nothing on the press (EP.Place), or its spell stands on a key now (EP.Twice,
+-- ShownOnce.lua).
+local function draw(frame)
+    local empty = (frame.flowNone or frame.flowTwice) and true or false
     if frame.flowEmpty == empty then return end
     frame.flowEmpty = empty
     EP.MakePlace(frame):SetShown(empty)
@@ -161,8 +162,21 @@ function EP.Place(frame, empty)
     if empty then
         if frame.timer then frame.timer:SetText("") end
         if frame.cd then pcall(frame.cd.SetCooldown, frame.cd, 0, 0) end
+        -- (Its bar goes; what the press stands for stays noted while it only waits behind a key.)
+        local id = frame.faceId
         if ns.PaintPower then pcall(ns.PaintPower, frame, nil) end
+        if not frame.flowNone then frame.faceId = id end
     end
+end
+-- Draws a small icon as an empty place, or as a press with something on it again.
+function EP.Place(frame, empty)
+    frame.flowNone = empty and true or false
+    draw(frame)
+end
+-- on: the button whose key shows this press's spell now (nil: none does).
+function EP.Twice(frame, on)
+    frame.flowTwice = on or nil
+    draw(frame)
 end
 -- Pure: an empty place's words. held: "Ctrl + Shift"; b: the button; spell: what the press is kept for (nil: nothing).
 function EP.PlaceWords(held, b, spell)

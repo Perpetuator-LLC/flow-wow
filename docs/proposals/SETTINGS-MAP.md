@@ -25,7 +25,7 @@ Three rows came after this list was made (26.53.207, "Hide the game's own party 
 | Option | Where it was | | Where it is now | Why |
 |---|---|---|---|---|
 | Settings filed | Top of the page | Stays | The same | how this page itself is ordered |
-| Heal yourself: hold | Easy keys | Moves | Flow HUD, Buttons, Key rules | what your keys cast |
+| The game's self-cast key: hold (was: Heal yourself: hold) | Easy keys | Moves | Flow HUD, Buttons, Key rules | what your keys cast |
 | Shift + easy key heals you | Easy keys | Moves | Flow HUD, Buttons, Key rules | what your keys cast |
 | Alt + easy key: healthstone or potion | Easy keys | Moves | Flow HUD, Buttons, Key rules | what your keys cast |
 | Flow key does fishing and gathering steps | Easy keys | Moves | Flow HUD, Buttons, Key rules | what your keys cast |

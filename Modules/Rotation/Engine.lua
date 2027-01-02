@@ -321,10 +321,9 @@ function E.BeingHit()
     return 0.5
 end
 
-local EATING = { Food = true, Drink = true, ["Food & Drink"] = true, Refreshment = true }
-local function isEating(n) return EATING[n] end   -- (one function, not a new one ten times a second)
-local function eating() return (A.Buff("player", isEating)) end
-function E.EatingNow() return eating() and true or false end
+-- (26.53.315) Meal.lua knows, where the game shows your buffs and where it doesn't.
+function E.EatingNow() return ns.meal.Any() end      -- eating or drinking
+function E.EatingFood() return ns.meal.Eating() end   -- eating, whether or not you drink with it
 
 -- Well Fed food: the buff comes after 10 seconds of eating. When the key's
 -- last suggestion was such a food and you start eating, the button counts
@@ -354,7 +353,7 @@ function E.WellFedWatch(now)
 end
 -- The button's view while it counts down, or nil.
 function E.WellFedView(now)
-    local left = E.WellFedIn(now, eating() and true or false, (A.Buff("player", "Well Fed")) and true or false)
+    local left = E.WellFedIn(now, E.EatingFood(), (A.Buff("player", "Well Fed")) and true or false)
     if not left then return nil end
     return { item = wellFed.item, icon = wellFed.icon, kind = "buff", label = "Well Fed in", countdown = left,
              reason = "Eating Well Fed food: keep eating until the buff lands" }
@@ -639,8 +638,9 @@ function E.QuiteHurt(ctx)
     return (E.hurt or 0) >= E.HURT.outBig or ctx.lowHealth == true or ((ctx.maxHp or 0) > 0 and (ctx.hpPct or 1) <= E.FOOD_PCT) or false
 end
 -- (Two small looks at the game, on their own so the tests can stand in.)
+-- (26.53.315: eating, not drinking: a drink going down leaves room for the food, E:Recover.)
 function E.RecoverBusy(ctx)
-    return UnitIsDeadOrGhost("player") or eating() or ctx.casting or (UnitChannelInfo and UnitChannelInfo("player")) or false
+    return UnitIsDeadOrGhost("player") or E.EatingFood() or ctx.casting or (UnitChannelInfo and UnitChannelInfo("player")) or false
 end
 function E.Mounted() return ns.going.Mounted() or false end
 -- (26.51.23) Dead or a ghost: Flow's own check, so a self-test can stand in for it (the rest test failed while
@@ -665,11 +665,7 @@ function E.ManaShare()
     local mana = A.Safe(UnitPower and UnitPower("player", 0))
     return mana and mana / max or nil
 end
-local DRINKING = { Drink = true, ["Food & Drink"] = true, Refreshment = true }
-local function isDrinking(n) return DRINKING[n] == true end
-function E.Drinking()
-    return (A.Buff("player", isDrinking)) and true or false
-end
+function E.Drinking() return ns.meal.Drinking() end   -- (26.53.315: Meal.lua)
 -- The game may hide your mana as it hides your health (then ManaShare is
 -- nil, and the drink step used to give up: "the target button never suggests
 -- to drink water"). What it still says is whether you can afford a spell:
@@ -740,19 +736,22 @@ function E:DrinkWhy(ctx)
 end
 function E:DrinkStep(ctx)
     local r = ns.db.rotation
-    if ctx.inCombat or ctx.hostile or ctx.casting or r.recoverDrink == false then return nil end
+    -- (26.53.315: you sit there eating: whoever you target, the drink goes with it.)
+    local sitting = E.EatingFood()
+    if ctx.inCombat or (ctx.hostile and not sitting) or ctx.casting or r.recoverDrink == false then return nil end
     if E.Dead() or E.Mounted() or E.Drinking() then return nil end
-    -- Low on mana; or you're eating and have cast a few spells: one sit does both.
+    -- Low on mana; or you're eating and your mana isn't known to be full: one sit does both. (Until 26.53.315 three
+    -- spells had to be counted first, and the count starts anew at each /reload: you ate, and no drink came.)
     local low = E.ManaLowNow(self:Definition())
-    local withFood = r.recoverSmart ~= false and E.EatingNow() and E.DrinkWithFood(E.spent)
+    local withFood = r.recoverSmart ~= false and sitting and ns.meal.WorthNow()
     if not (low or withFood) then return nil end
     local BI = ns.buffItems
     local s = BI and BI.DrinkStep and BI.DrinkStep()
     if not (s and BI.Offer(s)) then return nil end   -- (26.52.25: not while you move)
-    if withFood and not low then s.reason = "You're eating: drink with it (you've cast a few spells)" end
-    if s then s.fightType = ctx.fightType end
+    if withFood and not low then s.reason = "You're eating: drink with it, one sit does both" end
+    s.fightType, s.withMeal = ctx.fightType, sitting or nil   -- (withMeal: at once, ButtonPlan.lua)
     -- (0.35.531) An enemy in sight: hide first, when eating keeps you hidden (HideToEat.lua).
-    if s and ns.hideToEat and not withFood then
+    if ns.hideToEat and not sitting then
         local okH, h = pcall(ns.hideToEat.Before, s, ctx)
         if okH and h then s = h end
     end
@@ -819,8 +818,10 @@ function E:Recover(ctx, def, part, all)
     if not (E.hurt >= E.HURT.outStart or direct or quite) then return nil end
     local BI, r = ns.buffItems, ns.db.rotation
     local mounted = E.Mounted()
+    -- (26.53.315) You sit there drinking: the food goes with it, and nothing that would stand you up.
+    local drinking = E.Drinking()
     -- Cannibalize first (free, on the self button with your bandages).
-    local can = self:CannibalizeStep(ctx)
+    local can = not drinking and self:CannibalizeStep(ctx) or nil
     if can then
         -- (Listing every option for the queue: it's the first of them, and
         -- the others still follow; returning here left the queue with none.)
@@ -843,14 +844,16 @@ function E:Recover(ctx, def, part, all)
     end
     for _, step in ipairs(order) do
         local s, waits
-        if step == "bandage" and BI and r.recoverBandage ~= false and not mounted then
+        if drinking and step ~= "food" then s = nil
+        elseif step == "bandage" and BI and r.recoverBandage ~= false and not mounted then
             s = BI.BandageStep(r.bandageRank == "low")
             waits = s and not BI.Offer(s)
-        elseif step == "food" and BI and r.recoverFood ~= false and not mounted and not ctx.hostile and (quite or sitting or manaLow) then
+        elseif step == "food" and BI and r.recoverFood ~= false and not mounted and not ctx.hostile and (quite or sitting or manaLow or drinking) then
             s = BI.FoodStep(r.recoverBuffFood ~= false, E.WantWellFed())
+            if s then s.withMeal = drinking or nil end
             waits = s and not BI.Offer(s)
             -- (0.35.531) An enemy in sight: hide first, when eating keeps you hidden (HideToEat.lua).
-            if s and ns.hideToEat and not all and not waits then
+            if s and ns.hideToEat and not all and not waits and not drinking then
                 local okH, h = pcall(ns.hideToEat.Before, s, ctx)
                 if okH and h then s = h end
             end
@@ -2273,7 +2276,7 @@ ns.perf.NewTicker(0.5, function()
     end
     local low = A.LowHealthWarning() == true
     if low and fightLog then fightLog.low = true end
-    E.hurt = E.StepHurt(E.hurt, 0.5, inCombat, hit, not inCombat and eating(), low)
+    E.hurt = E.StepHurt(E.hurt, 0.5, inCombat, hit, not inCombat and E.EatingFood(), low)
     E.spent = E.StepSpent(E.spent, 0.5, inCombat, E.Drinking())
     -- Out of a fight and your health has stopped changing: it's full.
     if not inCombat and not low and E.hurt > 0 and E.HealthSettled(GetTime(), health.last, health.since, health.out) then

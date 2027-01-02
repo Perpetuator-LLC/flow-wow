@@ -2658,13 +2658,16 @@ end)
 
 ns:Register("test", "drink: drinking is told by the buff's name", function(t)
     local E = ns.rotation
-    for _, name in ipairs({ "Drink", "Food & Drink", "Refreshment" }) do
-        with(ns.api, "Buff", function(_, match) return match(name), 10 end, function()
-            t:ok(E.Drinking(), name .. ": drinking")
-        end)
+    ns.meal.stand = nil   -- (the list asked, a made-up one)
+    local function buff(name)
+        return function(_, i) if i == 1 then return "on", name, 0 end return "over" end
     end
-    with(ns.api, "Buff", function(_, match) return match("Food"), 10 end, function()
+    for _, name in ipairs({ "Drink", "Food & Drink", "Refreshment" }) do
+        with(ns.api, "AuraAt", buff(name), function() t:ok(E.Drinking(), name .. ": drinking") end)
+    end
+    with(ns.api, "AuraAt", buff("Food"), function()
         t:ok(not E.Drinking(), "eating only: not drinking")
+        t:ok(E.EatingFood() and E.EatingNow(), "but eating")
     end)
 end)
 
@@ -11658,6 +11661,7 @@ ns:Register("test", "recovery: eat and drink in one sit, or bandage when it cove
                    order = r.recoverOrder, smart = r.recoverSmart, b = r.recoverBandage, f = r.recoverFood, h = r.recoverHeal,
                    eat = E.EatingNow, drinking = E.Drinking, share = E.ManaShare, cant = E.CantAfford, spent = E.spent,
                    drink = BI.DrinkStep, rd = r.recoverDrink }
+    local ME = ns.meal
     local ok, err = pcall(function()
         E.RecoverBusy = function() return false end
         E.Mounted = function() return false end
@@ -11683,22 +11687,23 @@ ns:Register("test", "recovery: eat and drink in one sit, or bandage when it cove
         r.recoverSmart = nil
         -- The drink, the moment you're eating.
         BI.DrinkStep = function() return { label = "Drink: Water" } end
-        E.Drinking = function() return false end
         E.ManaShare = function() return nil end
         E.CantAfford = function() return false end
         r.recoverDrink = nil
-        E.EatingNow = function() return true end
-        E.spent = 4
-        local s = E:DrinkStep(ctx)
-        t:eq(s and s.label, "Drink: Water", "eating, four casts spent: drink with it")
-        t:ok(s and s.reason and s.reason:find("eating", 1, true) ~= nil, "and it says why")
-        E.spent = 1
-        t:eq(E:DrinkStep(ctx), nil, "eating, hardly any mana spent: no drink")
-        E.spent = 4
-        E.EatingNow = function() return false end
+        ME.stand = { food = true }
+        E.spent = 0   -- (26.53.315: as after a /reload; the casts are no longer asked)
+        with(ME, "WorthNow", function() return true end, function()
+            local s = E:DrinkStep(ctx)
+            t:eq(s and s.label, "Drink: Water", "eating: drink with it")
+            t:ok(s and s.reason and s.reason:find("eating", 1, true) ~= nil, "and it says why")
+        end)
+        with(ME, "WorthNow", function() return false end, function()
+            t:eq(E:DrinkStep(ctx), nil, "eating, no mana to fill: no drink")
+        end)
+        ME.stand = {}
         t:eq(E:DrinkStep(ctx), nil, "not eating, mana not low: no drink on its own")
         r.recoverSmart = false
-        E.EatingNow = function() return true end
+        ME.stand = { food = true }
         t:eq(E:DrinkStep(ctx), nil, "switched off: only when low on mana")
     end)
     E.RecoverBusy, E.Mounted, E.HealDecision, E.LowHealthHeal, E.EarlyHeal = keep.busy, keep.mounted, keep.hd, keep.lh, keep.eh

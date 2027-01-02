@@ -79,7 +79,7 @@ done:
 
 Since 26.52.25 (not checked in game yet):
 
-- **A buff on the key is still on its own press.** Alt + F stays Mark of the Wild while F shows it too.
+- **A buff on the key is still on its own press.** Alt + F stays Mark of the Wild while F shows it. Since 26.53.315 only F has the picture ("One spell, one picture", below).
 - **What gets used up never takes a spell's press.** Food, a bandage, a buff item and the campfire take the key, else a
   press no buff, cure or res calls its own (`BP.KEEPS_PRESS`; a spell that only fills an empty press lends it). With no
   such press, food after a fight takes the key from the route's thing until you've eaten; anything else waits, and the
@@ -194,6 +194,33 @@ in between cast plain F's spell, and plain F with a modifier pressed in between 
 - Every key is bound through `ns.binds` (`Binds.lua`, 26.53.48; lint refuses the game's own calls elsewhere): an owner a file, `B.Clear`,
   `B.Click`, `B.Command`, `B.Macro`. So a self-test that changes your keys, or how many buttons there are, has them put back in the same frame,
   and the run names it ("changed the keys Flow has bound for you").
+
+### Eating and drinking (26.53.315, not checked in game yet)
+
+`ns.meal` (`Modules/Rotation/Meal.lua`) says whether you eat and whether you drink, apart: by the game's list of your buffs where it
+can be read, else by what you used, from the press on. Until then food stayed on the key until Well Fed, ten seconds in, and the
+drink waited for a count of your casts that starts at 0 with each `/reload`.
+
+| You | The Rest button's key |
+|---|---|
+| eat | the drink, if your class uses mana and it isn't known to be full (`M.Worth`); one a sitting |
+| drink | the food, if you're hurt or it gives a buff you lack |
+| do both, or the other isn't worth it | what's due next that doesn't stand you up |
+
+### One spell, one picture (26.53.315, not checked in game yet)
+
+Each spell has one press. What's wanted now comes to a key for the moment, and its press keeps casting it: the plan does that on
+purpose (`BP.Allocate`: "now", "default", "up", and Flow's pick on button 1). `ns.shownOnce` (`Modules/Rotation/ShownOnce.lua`) keeps it from
+being *shown* twice: the key has the picture, the press an empty place's (`EP.Twice`), until the key is done with it, or while
+you hold its modifier. A press you gave a spell always shows it. The same in a fight, where button 1's corner shows advice only
+if no button of Flow's has the spell (`FM.Has`); else the sparks are on it there. Buttons' keys are never put away: a key shows what it casts.
+
+### Who a press goes on, and the game's self-cast key (26.53.315)
+
+Which modifier picks a press never changes who it goes on. A heal: the friendly player you target, else you (or whoever the mouse is
+over, on a button set so). A cure: whoever is known to have something, else as a heal. The game's own buttons look at the
+self-cast key (Alt, unless changed) only when they have the attribute `checkselfcast`; Flow's don't, and a self-test fails on one that does.
+"What the buttons are used for" in the diagnostics counts who heals on Alt went on, with a friend targeted.
 
 ### One press for each heal, cure and buff (26.52.115)
 

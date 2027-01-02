@@ -688,7 +688,7 @@ S.Plain = searchPlain
 -- on an AddCheck def) when a setting proves hard to find.
 S.SYNONYMS = {
     -- Buffs and Recovery; Combat and Class
-    ["Heal yourself: hold"] = { "self cast", "selfcast", "modifier" },
+    ["The game's self-cast key: hold"] = { "self cast", "selfcast", "modifier", "heal yourself", "alt" },
     ["Shift + easy key heals you"] = { "self heal", "emergency" },
     ["Alt + easy key: healthstone or potion"] = { "emergency", "panic" },
     ["Flow key does fishing and gathering steps"] = { "lure", "pole", "herbalism", "mining" },

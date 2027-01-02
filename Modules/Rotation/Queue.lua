@@ -342,6 +342,14 @@ function Q.StopLines()
     out[#out + 1] = "  on your key now: " .. (where or "none (you know none this form can cast)")
     out[#out + 1] = string.format("  your target's casts seen this session: %d%s", E.castSeen or 0, E.castLast and (" (the last: " .. tostring(E.castLast) .. ")") or "")
     out[#out + 1] = string.format("  stops advised this session: %d", E.stopAdvised or 0)
+    -- (26.53.315) "Pounce can be used as an interrupt": only if it can be cast outside stealth. What the game itself says of
+    -- each opener you know. (In the maintainer's combat logs: refused outside Prowl, "You must be in stealth mode.")
+    for _, spell in ipairs(ns.fightKinds.OPENERS) do
+        if E:Knows(spell) then
+            local ok, text = pcall(ns.api.Description, spell)
+            out[#out + 1] = string.format("  %s, in the game's words: %s", spell, tostring(ok and ns.api.Safe(text) or "it gives none"))
+        end
+    end
     return out
 end
 ns.commands.stops = function()

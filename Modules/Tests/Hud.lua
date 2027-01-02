@@ -149,7 +149,7 @@ ns:Register("test", "click: Key rules on Flow HUD: each choice and tick does wha
             local d = K.OWN[1]
             local said
             with(d, "set", function(v) said = v end, function() press(t, lines:Find("selfcast", "CTRL"), "Ctrl") end)
-            t:eq(said, "CTRL", "Heal yourself: hold Ctrl")
+            t:eq(said, "CTRL", "cast on yourself: hold Ctrl")
             local n = 0
             for _, tick in ipairs(K.Checks()) do if lines:Find(tick.label) then n = n + 1 end end
             t:ok(n > 5 and n == #K.Checks(), n .. " added elsewhere, each there")

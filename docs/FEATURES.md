@@ -23,6 +23,9 @@ list to walk through.
 
 ## The easy buttons (what to press)
 
+- **26.53.315** Start to eat and the key offers the drink at once (and the food while you drink), then what's due that doesn't stand you up (not checked in game yet). *The button with the job Rest*
+- **26.53.315** One spell, one picture: what stands on a button's key goes faint on its own small icon, and the press still casts it; advice on another Flow button gets the sparks there, not a second picture on button 1 (not checked in game yet). *Just happens; hold the modifier to see the picture*
+- **26.53.315** The game's self-cast key is named as the game's, for its action bars; on Flow's buttons Alt only picks the press (not checked in game yet). *Flow HUD, Buttons, Key rules*
 - **26.53.313** On Fight buttons what you press often is on Alt and what's rare on Ctrl, for every class and form: a cat's Faerie Fire and Shred on Alt, Dash and Cower on Ctrl. Presses you chose stay (not checked in game yet). *Just happens; to have one the old way, Flow Buttons, click the press*
 - **26.53.302** The small icons beside every Flow button, and the presses in Flow Buttons, show the spell's or item's own tooltip, then the press by its key, who it goes on and why; the rest with Ctrl (not checked in game yet). *Point at one; hold Ctrl*
 - **26.53.296** The button with Flow Look's key (or "Out in the world") comes up for Flow Look only where a press can be of use: one it looks for in sight or within 150 yards, or no place known for it; the key works everywhere (not checked in game yet). *Just happens; the button's tip says how far*
@@ -783,6 +786,7 @@ list to walk through.
 
 ## Diagnostics (for a report, and for developers)
 
+- **26.53.315** What the buttons are used for: casts by button and press, and the same spells cast on a unit frame or another way, six weeks, per character (not checked in game yet). *"what the buttons are used for" in the diagnostics*
 - **26.53.171** When a part of Flow's has an error, the game's own comes back until a `/reload`: your keys, looting, the minimap, bags and bars, the quest tracker, the roll window (not checked in game yet). *One line in chat; "--- fallen back" in the diagnostics*
 - **26.53.145** Each look through the quest data and the game's lists goes by time, a few ms a frame, and has a row of its own: your class quests, who sells and teaches, the dungeons' quests and levels, the Zones view (not checked in game yet). *`/flow perf`; "--- perf" in the diagnostics*
 - **26.53.143** A long frame says whether a clean-up of memory began with it, and which quest or which stage of the walked ways it was (not checked in game yet). *"--- problems" and "--- perf" in the diagnostics*

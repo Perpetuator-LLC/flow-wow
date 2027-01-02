@@ -17,8 +17,9 @@ function R.PartOf(def) return (def.group == "key" or def.group == "group") and d
 
 -- { group, key, label, tip, get, set }, or with options = { { value, words } } a line of choices; class: for that one only.
 R.OWN = {
-    { group = "key", key = "selfcast", label = "Heal yourself: hold",
-      tip = "Hold this while casting a heal to put it on yourself even with someone else targeted. With nobody friendly targeted, heals land on you with no key at all (Auto Self Cast).",
+    { group = "key", key = "selfcast", label = "The game's self-cast key: hold",
+      tip = "The game's own key, for the game's action bars: hold it as you press a spell there and it goes on you, whoever you target. "
+          .. "It does nothing on Flow's buttons: Alt with one of their keys only picks the spell on that press, and it goes on the friendly player you target, else you, as every other press does.",
       options = { { "ALT", "Alt" }, { "CTRL", "Ctrl" }, { "SHIFT", "Shift" }, { "NONE", "None" } },
       get = function() return GetModifiedClick and GetModifiedClick("SELFCAST") or "ALT" end,
       set = function(v)

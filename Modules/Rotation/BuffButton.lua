@@ -734,7 +734,7 @@ BB._PickCamp = pickCamp   -- (tests)
 -- The next buff item, a fight near or not (BuffItems' ItemStep with preview).
 -- The bags are read at most once a second for the preview.
 local BI = ns.buffItems
-local itemAt, itemCache, itemMoving = -10, nil, nil
+local itemAt, itemCache, itemMoving, itemMeal = -10, nil, nil, nil
 local function pickItem(ctx)
     if not ctx or BB.ItemsWait() then return nil end
     if not (BI and BI.ItemStep) then
@@ -744,9 +744,10 @@ local function pickItem(ctx)
     end
     local now = GetTime()
     -- (26.52.25: read again the moment you start or stop moving: food goes and comes with it.)
-    local moving = BI.Moving()
-    if now - itemAt < 1 and moving == itemMoving then return itemCache end
-    itemAt, itemMoving = now, moving
+    -- (26.53.315: and the moment you start or stop eating.)
+    local moving, meal = BI.Moving(), ns.meal.Sig()
+    if now - itemAt < 1 and moving == itemMoving and meal == itemMeal then return itemCache end
+    itemAt, itemMoving, itemMeal = now, moving, meal
     local ok, s = pcall(BI.ItemStep, ctx, true)
     itemCache = ok and s or nil
     return itemCache

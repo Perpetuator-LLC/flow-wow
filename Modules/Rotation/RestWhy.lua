@@ -39,7 +39,7 @@ function R.FoodWhy(o)
     local hurt = tonumber(o.hurt) or 0
     if o.inCombat then return "fight", "in a fight (food is for after it)" end
     if o.dead then return "dead", "you're dead" end
-    if o.eating then return "eating", "you're eating or drinking already" end
+    if o.eating then return "eating", "you're eating already" end
     if o.casting then return "busy", "you're casting" end
     if o.fine then return "fine", "your health is above 80%" end
     if not (hurt >= (o.start or 0) or o.quite or o.any) then
@@ -101,7 +101,7 @@ function R.Read()
     local H = E.HURT
     local o = { inCombat = InCombatLockdown() and true or false, hurt = E.hurt, start = H.outStart, big = H.outBig }
     o.dead = UnitIsDeadOrGhost("player") and true or false
-    o.eating = E.EatingNow()
+    o.eating = E.EatingFood()
     o.casting = ctx.casting and true or false
     o.fine = E.HealthFine(ctx)
     o.quite = E.QuiteHurt(ctx)
@@ -199,6 +199,7 @@ function R.Lines()
     local out = { string.format("food after a fight (looked %.1f s after each ends, and %d s later if it changed; the last %d fights):", R.AFTER, R.AGAIN, R.KEEP) }
     local ok, _, line = pcall(R.Now)
     out[#out + 1] = "  now: " .. (ok and tostring(line) or "couldn't tell")
+    for _, l in ipairs(ns.meal.Lines()) do out[#out + 1] = l end
     if #R.log == 0 then out[#out + 1] = "  no fight has ended this session" end
     for _, l in ipairs(R.log) do out[#out + 1] = "  " .. l end
     local parts = {}

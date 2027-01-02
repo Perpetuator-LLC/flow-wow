@@ -316,6 +316,10 @@ registry), `PF.Ensure` / `PF.EnsureAll` (the parts a face lacks, made out of a f
 holding the spell being cast. The one mark is the sparks (`Fuse.lua`), placed by `FightMark.lua` (`FM.Now`, `FM.WillCast`,
 `FM.FaceFor`, `FM.Paint`) on the fight spell to press next when it will cast; the 0.35.983 ring is gone and `Sheen.lua`'s
 glint is off unless ticked. See docs/BUTTONS.md, "What a press looks like".
+(26.53.315) `frame.faceId` is the spell or item a face stands for. **One spell, one picture**: `ns.shownOnce` (`ShownOnce.lua`): `SO.Doubles(cells, held, isYours)` (pure),
+`SO.CellOf(id)` (the face that shows it), `EP.Twice(frame, b)` (its picture put away; `EP.Place` stays "nothing on it"). A new painter needs nothing but to end in `ns.PaintPower`.
+**Eating and drinking**: `ns.meal` (`Meal.lua`): `M.Eating()`, `M.Drinking()`, `M.WorthNow()`; a test puts what it wants in `M.stand`. `E.EatingNow()` is either, `E.EatingFood()` the food alone.
+**The count**: `ns.useCount` (`UseCount.lua`, saved per character in `ns.db.buttonUse`): fed by `Audit.lua`'s PreClick (`UC.Pressed`) and your casts.
 
 (0.35.991) **The editor by situation** is `Modules/ButtonsSituations.lua`, an addition to `ns.buttonsView` (it keeps
 `V.Fill` and `P.Changed` first and calls them): `V.sit` (the picked key, nil: follow), `V.SitKey`, `V.SitCell(b, slot)`

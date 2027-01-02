@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **Eat and drink with two presses:** start to eat and Flow's key offers the drink at once, then whatever's due next. And a spell that's on a button's key isn't shown a second time on its small icon (not checked in game yet).
 - **Auto picks the dungeon, and asks you first:** it takes a dungeon's quests from givers you come past, and when the run is worth it asks: "Take me there" or "Not now". Yes puts it first on your route, and afterwards Auto goes back to your zone. Click any dungeon in the menu and the choice is yours (not checked in game yet).
 - **Your walked paths as roads:** the world map can show where you have walked, tidied into clean roads that are made while you play. Every choice for the world map is in the Flow menu, under Map, too (not checked in game yet).
 - **What a dungeon run asks of you, at a glance:** the gold key above the Flow Tracker and the Dungeons button on the minimap say which dungeon is worth doing now and why, how long it takes, and which quests to get first and where. A click puts it on your route, Ctrl + click opens its map (not checked in game yet).

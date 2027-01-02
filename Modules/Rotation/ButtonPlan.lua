@@ -297,7 +297,8 @@ function BP.Allocate(cands, buttons, seen, homes, fight)
     -- What is used up waits while you've only just pressed the button (btn.hold: BP.PRESS_HOLD), unless that button
     -- held it already (btn.had: { [id] = true }).
     local function held(btn, c)
-        return btn.hold and c.now == true and c.step.item and BP.CONSUMES[c.from or ""] and not (btn.had and btn.had[BP.Id(c.step)]) and true or false
+        -- (26.53.315: c.step.withMeal: you sit there eating, and the drink is what you'd press next; the other way round too.)
+        return btn.hold and c.now == true and c.step.item and not c.step.withMeal and BP.CONSUMES[c.from or ""] and not (btn.had and btn.had[BP.Id(c.step)]) and true or false
     end
     -- Is a buff (a cure, a res) of this button's missing that would come before c, kept off the key only because it
     -- would take you out of your form?
@@ -1215,13 +1216,19 @@ end
 
 -- (0.35.843) Pure: a heal on the button's own target: whoever your mouse is over on a button for your
 -- group, a friend you target else you on the others (Buttons.lua J.HealUnit). unitOf(b) -> unit.
+-- (26.53.315) And a cure or a buff with nobody known to need it goes to the same one: "It shouldn't modify my heals to go to
+-- me", whichever modifier picks the press. Not to whoever the mouse is over: with nobody there it would do nothing.
+local function anybodys(s, unit)
+    if unit ~= "auto" or not s.spell or (s.unit or "player") ~= "player" then return false end
+    return (s.kind == "dispel" and not s.onYou) or (s.kind == "buff" and s.standby == true)
+end
 function BP.WithUnits(plan, unitOf)
     for b, row in pairs(plan or {}) do
         local unit = unitOf and unitOf(b)
         if unit then
             for slot, s in pairs(row) do
                 -- (0.35.948: a spell; food and a bandage are items of kind "heal" and keep their own unit.)
-                if s.kind == "heal" and s.spell and s.unit ~= unit then
+                if s.kind == "heal" and s.spell and s.unit ~= unit or anybodys(s, unit) then
                     local copy = {}
                     for k, v in pairs(s) do copy[k] = v end
                     copy.unit = unit

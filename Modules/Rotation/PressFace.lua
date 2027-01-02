@@ -94,7 +94,10 @@ do
     local paint = ns.PaintPower
     if paint then
         function ns.PaintPower(host, s)
-            if host then host.faceSpell = type(s) == "table" and s.spell or nil end
+            if host then
+                local step = type(s) == "table" and s or nil
+                host.faceSpell, host.faceId = step and step.spell or nil, step and (step.spell or step.item) or nil   -- (faceId: ShownOnce.lua)
+            end
             return paint(host, s)
         end
     end

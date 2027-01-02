@@ -70,7 +70,7 @@ ns:Register("setupItem", "friendPlates", {
 cvarRow("instantQuest", 40, "Instant quest text", "Quest text appears at once instead of scrolling.",
     "instantQuestText", "1", "0", true)
 -- Heals with no friendly target land on you, no key to hold (the key that
--- forces it on you anyway is in Flow's settings: "Heal yourself: hold").
+-- forces it on you anyway is in Flow's settings: "The game's self-cast key: hold").
 cvarRow("autoSelfCast", 45, "Heals land on you with no target",
     "With nobody friendly targeted, a heal or buff casts on you: no key to hold, no clicking yourself first.",
     "autoSelfCast", "1", "0", true, true)

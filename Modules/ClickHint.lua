@@ -123,6 +123,7 @@ local function unitUnderMouse()
     unit = ok and ns.api.Safe(unit) or nil
     return CH.UnitOf(okN and name or nil, unit)
 end
+CH.UnitUnderMouse = unitUnderMouse   -- (26.53.315: UseCount.lua)
 -- Pure: the unit a frame under the mouse stands for, or nil. Flow's own buttons are never one (0.35.738:
 -- buttons 3 and 4 carry a unit for their heals, so holding Shift over them brought up the click card).
 function CH.UnitOf(name, unit)
