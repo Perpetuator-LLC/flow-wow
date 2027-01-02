@@ -115,17 +115,13 @@ local function build(btn, icon)
         b.hl = b:CreateTexture(nil, "HIGHLIGHT")
         b.hl:SetAllPoints()
         b.hl:SetColorTexture(1, 1, 1, 0.25)
-        -- Hover: the icon's own tooltip, and that a click casts it.
+        -- Hover: the icon's own tooltip, which knows that a click casts it.
         b:SetScript("OnEnter", function()
             local d = icon.deck and icon.deck[i]
             local fn = d and d:GetScript("OnEnter")
             if fn then pcall(fn, d) end
-            if GameTooltip:IsShown() then
-                GameTooltip:AddLine("Click: cast it.", 1, 0.65, 0)
-                GameTooltip:Show()
-            end
         end)
-        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        b:SetScript("OnLeave", function() ns.buttonTip.Hide(icon.deck and icon.deck[i]) end)
         -- (0.35.727) What a click was set to, for the rank check (Ranks.lua).
         b:HookScript("PostClick", function(self)
             if ns.ranks then ns.ranks.Clicked("a click on an icon beside Flow's key", self:GetAttribute("spell")) end

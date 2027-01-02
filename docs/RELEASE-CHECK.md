@@ -27,7 +27,11 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.301; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.302; unchecked)
+
+- [ ] (26.53.302) As a cat, point at the small icon of Shift beside the button that has Rip there. **See:** the game's own tooltip for Rip (rank, energy, each combo point, "Flow: keeps you in Cat Form"), a thin rule, "Shift + " and your key, why, "Hold Ctrl for details". Hold Ctrl without moving the mouse. **See:** "Click: cast it." and how the press is found in a fight, in place of the hint; let go, and it's short again. **(unchecked)**
+- [ ] (26.53.302) The same in a fight, on a small icon of each button, one with a potion or bandage and an empty one. **See:** the same order everywhere, the item's own tooltip for the item, no line twice, the empty one as before; a click still casts, no "blocked" message, and "Blocked actions" empty after a `/reload`. **(unchecked)**
+- [ ] (26.53.302) `/flow hud buttons`, and point at a press. **See:** the spell's own tooltip, then whose choice it is and what a click does. **(unchecked)**
 
 - [ ] (26.53.301) With Flow Cast Bar on, start a cast and jump; then a channel, and jump; once in a fight too. **See:** "Interrupted" on Flow's bar, and nothing of the game's: no bar, no shake, no flash. Then `/reload` and read "--- cast bar": "animation(s) of its own kept at 0, tried to show it N time(s), last HoldFadeOutAnim", N as often as you jumped. N above 0 with nothing seen is the proof; "0 animation(s)", or none named, means the cause was another. **(unchecked)**
 - [ ] (26.53.301) `/flow castbar off` while you don't cast, then start a cast and jump. **See:** no bar until the cast; then the game's own, which shakes and fades away as it always did. On again in a fight, and off. **See:** no "blocked" message, and "Blocked actions" empty after a `/reload`. **(unchecked)**

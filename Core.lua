@@ -406,10 +406,14 @@ end
 
 -- Hovering `region` shows `lines` (a list, or a function giving one) above it: the first gold, the rest white,
 -- each wrapped. 26.51.38: one for Flow Buttons and its situations page, which each had a copy.
-function ns.TipOnHover(region, lines)
+-- step: a function giving the step it's a picture of: its spell's or item's own tooltip comes first (26.53.302); lines(own)
+-- then leaves its name out.
+function ns.TipOnHover(region, lines, step)
     region:SetScript("OnEnter", function(self)
         ns.Tip(self, "ANCHOR_TOP")
-        for i, l in ipairs(type(lines) == "function" and lines() or lines) do
+        local own = step and ns.buttonTip.Own(GameTooltip, step()) or false
+        if own then GameTooltip:AddLine(ns.itemTip.RULE) end
+        for i, l in ipairs(type(lines) == "function" and lines(own) or lines) do
             -- (26.53.173: { left, right }: a double line.)
             if type(l) == "table" then GameTooltip:AddDoubleLine(l[1], l[2], 1, 1, 1, 1, 1, 1)
             else GameTooltip:AddLine(l, 1, i == 1 and 0.82 or 1, i == 1 and 0 or 1, true) end

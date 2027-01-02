@@ -718,10 +718,9 @@ local function build(b)
         p.press = i
         p:EnableMouse(true)
         p:SetScript("OnEnter", function(self)
-            local s = btn.flowSteps and btn.flowSteps[self.press + 1]
-            if s then X.PressTip(self, s, self.press, b) else ns.emptyPress.PlaceTip(self, self.slot, b) end
+            ns.buttonTip.OverPress(self, b, self.slot, btn.flowSteps and btn.flowSteps[self.press + 1], true)
         end)
-        p:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        p:SetScript("OnLeave", function(self) ns.buttonTip.Hide(self) end)
         p:Hide()
         btn.presses[i] = p
     end
@@ -1117,33 +1116,6 @@ function X.HeldIndex(mod) return mod and X.HELD_INDEX[mod] or nil end
 -- Pure: the words above the key while a modifier is held ("SHIFT +"), or nil.
 X.HELD_LABEL = { shift = "SHIFT", ctrl = "CTRL", alt = "ALT", more = "C+S" }
 function X.HeldText(mod) return mod and X.HELD_LABEL[mod] and (X.HELD_LABEL[mod] .. " +") or nil end
--- Pure: the press's name in a tooltip ("CTRL + SHIFT" for the fifth).
-X.PRESS_WORDS = { "SHIFT", "CTRL", "ALT", "CTRL + SHIFT" }
-function X.PressWords(i) return X.PRESS_WORDS[i] end
--- A small icon's tooltip: the spell's (or item's) own, the press that casts it, and why. Written into tt.
-function X.FillPress(tt, s, i, b)
-    local BT = ns.buttonTip
-    local own = BT.Own(tt, s)
-    if own then tt:AddLine(" ") end
-    local held = X.PressWords(i) or "?"
-    tt:AddLine(BT.PressLine(string.format("%s + button %d's key", held, b or 0), s, own), 1, 0.82, 0)
-    if s.reason then tt:AddLine(s.reason, 1, 1, 1, true) end
-    tt:AddLine("Click: cast it" .. ((s.kind == "heal") and " (on a friendly player you target, else you)." or "."), 1, 0.65, 0)
-    tt:AddLine("Hold " .. held .. ": the big icon shows it. In a fight it's set at the pull.", 0.7, 0.7, 0.7, true)
-end
-function X.PressTip(owner, s, i, b)
-    if not (owner and s) then return false end
-    ns.Tip(owner, "ANCHOR_BOTTOM")
-    X.FillPress(GameTooltip, s, i, b)
-    -- (0.35.784) What Flow wrote, before the game shows it (the self-test tells Flow's part from the game's).
-    X.lastTip = {}
-    for k = 1, (GameTooltip.NumLines and GameTooltip:NumLines() or 0) do
-        local fs = _G["GameTooltipTextLeft" .. k]
-        X.lastTip[#X.lastTip + 1] = fs and fs:GetText() or ""
-    end
-    GameTooltip:Show()
-    return true
-end
 -- Pure: the modifier to name above the key: the one held, if that press casts something.
 function X.HeldTagMod(mod, step) return (mod and step) and mod or nil end
 -- (0.35.688) The held modifier above the key, and the cooldown sweep of what the press casts now.

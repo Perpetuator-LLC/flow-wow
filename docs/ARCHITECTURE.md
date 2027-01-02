@@ -1649,6 +1649,10 @@ yet: [UI.md](UI.md). A new shared part goes in `Modules/UI/`; `tools/lint.ps1` c
   `BT.Own(tt, step)` (its spell's or item's own; true when there is one: only then a rule or an empty line, and no name
   again: `BT.PressLine`, `BT.Does`). `step.tipItem`: the item to show when the press mustn't use it (an equip step). Rows
   with rules go through `ns.itemTip.TidyRules(rows, above)`: none first with nothing above, none twice, none last.
+  (26.53.302) A small icon that is one press calls `BT.OverPress(icon, button, mod, step, click, anchor)` from its `OnEnter` and `BT.Hide(icon)` from its
+  `OnLeave`, on all four buttons: the step's own tooltip, `BT.PressHead` ("Shift + MB5"), why (`BT.Why`: never the name or who again), and with Ctrl
+  what a click does (`BT.PressRows`, pure). No step: `EP.PlaceTip`. Ctrl going down or up runs the icon's `OnEnter` again. A picture of a step
+  elsewhere gives `ns.TipOnHover` the step as its third argument (Flow Buttons' presses).
 - `ns.copyBox:Show(title, lines)` (`Modules/CopyBox.lua`): the Flow Copy window, text selected
   for Ctrl+C. Everything `ns:Print` says is kept for `/flow copy`. (26.53.120) The line under the text is `C.Say(state, key)`, pure: "Copied" only for a Ctrl+C or Cmd+C seen
   in the box (`C.Key`, `ns.hands.Command()`) with something selected. `C:View` opens it to read. `opts.about` names whose text it is, and `C.Old(about, words)` says it's out of

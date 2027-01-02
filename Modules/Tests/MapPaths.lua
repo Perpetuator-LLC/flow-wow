@@ -1110,17 +1110,18 @@ ns:Register("test", "click: Flow buttons: a held modifier shows its press everyw
         local p = btn.presses[2]
         local saved = btn.flowSteps
         btn.flowSteps = { { spell = "Rejuvenation" }, { spell = "Regrowth" }, { spell = "Healing Touch", reason = "test" } }
-        X.lastTip = nil
+        BT.lastPress = nil
         local ok, err = pcall(p:GetScript("OnEnter"), p)
         t:ok(ok, "the hover ran" .. (ok and "" or (": " .. tostring(err))))
-        -- (0.35.784) What Flow wrote is read before the game's Show (X.lastTip): in the reload's
+        -- (0.35.784) What Flow wrote is read before the game's Show (BT.lastPress): in the reload's
         -- snapshot the game once kept nothing while buttons 3 and 4 were up. What the game did is said,
         -- and counted only on a live /flow test.
         local found = false
-        for _, line in ipairs(X.lastTip or {}) do
-            if line:find("CTRL + button", 1, true) then found = true end
+        local b = btn == btns[3] and 3 or 4
+        for _, line in ipairs(BT.lastPress or {}) do
+            if line:find(BT.PressHead("ctrl", ns.buttons.KeyWord(b), b), 1, true) == 1 then found = true end
         end
-        t:ok(found, "it names the press (CTRL + button N's key): " .. tostring(X.lastTip and #X.lastTip or "no") .. " lines written")
+        t:ok(found, "it names the press by its key: " .. tostring(BT.lastPress and #BT.lastPress or "no") .. " lines written")
         local game = string.format("game: shown %s, owned %s, %d lines, icon visible %s", tostring(GameTooltip:IsShown()),
             tostring(GameTooltip:IsOwned(p)), GameTooltip:NumLines() or 0, tostring(p:IsVisible()))
         if not ns.loggingOut then t:ok(GameTooltip:IsShown() and GameTooltip:IsOwned(p), "its tooltip shows (" .. game .. ")") end
@@ -1129,7 +1130,8 @@ ns:Register("test", "click: Flow buttons: a held modifier shows its press everyw
     else
         t:ok(true, "(buttons 3 and 4 not built)")
     end
-    t:eq(X.PressTip(UIParent, nil, 1, 3), false, "a press with nothing on it: no tooltip")
+    t:eq(BT.OverPress(UIParent, 3, "shift", nil), false, "a press with nothing on it: its empty place")
+    GameTooltip:Hide()
     -- The tooltip follows the held press, and names the key's own spell after it.
     local info = { step = { spell = "Regrowth" }, presses = { ctrl = { spell = "Rejuvenation" } }, key = "E" }
     info.held = BT.Held(info, "ctrl")

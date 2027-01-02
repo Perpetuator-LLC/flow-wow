@@ -23,6 +23,7 @@ list to walk through.
 
 ## The easy buttons (what to press)
 
+- **26.53.302** The small icons beside every Flow button, and the presses in Flow Buttons, show the spell's or item's own tooltip, then the press by its key, who it goes on and why; the rest with Ctrl (not checked in game yet). *Point at one; hold Ctrl*
 - **26.53.296** The button with Flow Look's key (or "Out in the world") comes up for Flow Look only where a press can be of use: one it looks for in sight or within 150 yards, or no place known for it; the key works everywhere (not checked in game yet). *Just happens; the button's tip says how far*
 - **26.53.296** A buff of yours that's off is on its key while you ride or run in a form to travel in, and a press casts it; food, elixirs and others' buffs wait until you stop (not checked in game yet). *The button with the job Buffs*
 - **26.53.272** Flow Cast Bar: your casts and channels in place of the game's bar, with a blue end from which your next press already counts, the spell that waits at its end, and the seconds a hit cost you (not checked in game). *`/flow castbar on` or Flow Settings; right-click the bar; Flow HUD, Cast bar (`/flow hud castbar`)*

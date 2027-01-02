@@ -401,14 +401,9 @@ local function paint()
             ic.label:SetTextColor(0.85, 0.85, 0.85)
             ic:EnableMouse(true)
             ic:SetScript("OnEnter", function(self)
-                if not self.step then ns.emptyPress.PlaceTip(self, self.slot, 2) return end
-                ns.Tip(self, "ANCHOR_LEFT")
-                GameTooltip:AddLine(K.NAME[self.slot] .. " + your buff key: " .. nameOf(self.step), 1, 0.82, 0)
-                if self.step and self.step.reason then GameTooltip:AddLine(self.step.reason, 1, 1, 1, true) end
-                GameTooltip:AddLine("Click the icon to cast it. Set before the pull; it can't change in a fight.", 0.6, 0.6, 0.6, true)
-                GameTooltip:Show()
+                ns.buttonTip.OverPress(self, 2, self.slot, self.step, true, "ANCHOR_LEFT")
             end)
-            ic:SetScript("OnLeave", function() GameTooltip:Hide() end)
+            ic:SetScript("OnLeave", function(self) ns.buttonTip.Hide(self) end)
             ic.slot = slot
             -- (0.35.864) Its ring: green while its press is held, as on every Flow button (HeldRing.lua).
             ns.heldRing.Make(ic)

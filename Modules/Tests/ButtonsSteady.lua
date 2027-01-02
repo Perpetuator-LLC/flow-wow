@@ -66,15 +66,6 @@ ns:Register("test", "click: every button's small icons are secure buttons set to
         t:ok(u ~= "auto" and u ~= "mouseover", "button 2's " .. slot .. " icon: a unit a click can mean (" .. tostring(u) .. ")")
     end
     if not any then t:ok(true, "(no press set on buttons 3 and 4 now: only the frames checked)") end
-    -- The tooltip says a click casts it.
-    local btn = X._Buttons()[3] or X._Buttons()[4]
-    if btn and btn.presses and btn.presses[1] then
-        local ok = pcall(X.PressTip, btn.presses[1], { spell = "Regrowth", kind = "heal" }, 1, 3)
-        GameTooltip:Hide()
-        local said = false
-        for _, l in ipairs(X.lastTip or {}) do if l:find("Click: cast it", 1, true) then said = true end end
-        t:ok(ok and said, "pointing at a small icon says a click casts it")
-    end
 end)
 
 -------------------------------------------------------------------------------

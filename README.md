@@ -493,7 +493,8 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   spell on the big button" ticked, the big icon becomes that spell too). In a fight they are all set at the pull;
   the one Flow advises pulses gold. A class says what its fights use (`fightKeys`). Each small
   icon shows its cooldown (the game's own sweep and countdown, so it works in a fight), goes
-  grey when it can't be cast and red when out of range.
+  grey when it can't be cast and red when out of range. Point at one (26.53.302, not checked in game yet) for the spell's or
+  item's own tooltip, then the press by its key, who it goes on and why; hold Ctrl for the rest.
 - **Cast button and key**: click the icon or press your Flow key to cast the suggestion. Set the
   key in `/flow settings`; it warns you about conflicts and never changes your own key bindings.
   In combat WoW freezes what a key casts, so at the pull Flow locks it to a real attack (a seal

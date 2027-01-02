@@ -303,18 +303,15 @@ CD.MENU_HINT = "Right-click: Flow Cooldowns' options"
 function CD.Tip(face)
     if not (face and (face.spell or face.kind == "preview")) then return false end
     if ns.Tip then ns.Tip(face, "ANCHOR_TOP") else GameTooltip:SetOwner(face, "ANCHOR_TOP") end
-    local id = face.spell and select(4, A.SpellInfo(face.spell))
-    id = id and A.Safe(id) or nil
-    local drew = false
-    if type(id) == "number" and GameTooltip.SetSpellByID then drew = pcall(GameTooltip.SetSpellByID, GameTooltip, id) end
-    if not drew then GameTooltip:SetText(face.spell or "Flow Cooldowns", 1, 0.82, 0) end
+    local own = face.spell and ns.buttonTip.Own(GameTooltip, { spell = face.spell })
+    if not own then GameTooltip:AddLine(face.spell or "Flow Cooldowns", 1, 0.82, 0) end
     local left
     if face.kind == "timer" and face.spell then
         local ok, start, dur = pcall(A.CooldownRaw, face.spell)
         if ok then left = CD.Left(start, dur, GetTime()) end
     end
     local line = CD.TipLine(face.kind, left)
-    GameTooltip:AddLine(" ")
+    if own then GameTooltip:AddLine(ns.itemTip.RULE) end
     GameTooltip:AddLine(line, 1, 0.82, 0, true)
     if not (face.IsMouseClickEnabled and not face:IsMouseClickEnabled()) then   -- (not while a fight keeps the button from it)
         GameTooltip:AddLine(CD.MENU_HINT, 0.6, 0.6, 0.6, true)

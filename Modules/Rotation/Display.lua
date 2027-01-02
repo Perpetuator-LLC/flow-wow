@@ -231,19 +231,11 @@ local function buildIcon(cfg)
         -- Hover: that spell's (or item's) own tooltip, the press that casts it, and why.
         d:EnableMouse(true)
         d:SetScript("OnEnter", function(self)
-            local e = self.entry
-            if not e then ns.emptyPress.PlaceTip(self, ns.queue.ORDER[i], 1) return end
-            ns.Tip(self, "ANCHOR_BOTTOM")
-            local BT = ns.buttonTip
-            local own = BT.Own(GameTooltip, e)
-            if own then GameTooltip:AddLine(" ") end
-            local held = (i == 4) and "CTRL + SHIFT" or MODS[i]
-            GameTooltip:AddLine(BT.PressLine(held .. " + your key", e, own), 1, 0.82, 0)
-            if e.reason then GameTooltip:AddLine(e.reason, 1, 1, 1, true) end
-            GameTooltip:AddLine("Hold " .. held .. (ns.heldRing.BigOn() and ": the big icon shows it." or ": this icon is ringed green.") .. " In a fight it's set at the pull.", 0.7, 0.7, 0.7, true)
-            GameTooltip:Show()
+            local mod = ns.queue.ORDER[i]
+            local over = ns.clickSlots.buttons[mod]   -- (the button a click lands on: ClickSlots.lua)
+            ns.buttonTip.OverPress(self, 1, mod, self.entry, over and over:IsShown())
         end)
-        d:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        d:SetScript("OnLeave", function(self) ns.buttonTip.Hide(self) end)
         d:Hide()
         f.deck[i] = d
         prev = d

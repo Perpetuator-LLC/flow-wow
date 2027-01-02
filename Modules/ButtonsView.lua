@@ -319,7 +319,7 @@ local function newCell(f, size)
     c.more:Hide()
     c:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     c:SetScript("OnClick", function(self, mb) V.CellClick(self.b, self.slot, mb) end)
-    tip(c, function() return V.CellTip(c.b, c.slot) end)
+    tip(c, function(own) return V.CellTip(c.b, c.slot, own) end, function() return V.CellStep(c.b, c.slot) end)
     c:Hide()
     return c
 end
@@ -708,12 +708,12 @@ function V.FillCells()
     end
 end
 -- Its tooltip: the press, what it casts, whose choice, every condition you gave it a spell for, what a
--- click does.
-function V.CellTip(b, slot)
+-- click does. own: what it casts has its own tooltip above, which names it.
+function V.CellTip(b, slot, own)
     local P = ns.buttonPins
     local s = V.CellStep(b, slot)
     local name = P and P.Name(s) or tostring(s and (s.spell or s.item))
-    local lines = { string.format("%s, %s: %s", V.Title(b), P and P.NAMES[slot] or slot, s and name or "nothing now") }
+    local lines = { string.format(own and "%s, %s" or "%s, %s: %s", V.Title(b), P and P.NAMES[slot] or slot, s and name or "nothing now") }
     -- (0.35.996) No special button: button 1's key follows Flow's pick unless you give it a spell, as any press can.
     local byDefault = P and P.PickByDefault and P.PickByDefault(b, slot)
     local pin, nowKey, heldFrom

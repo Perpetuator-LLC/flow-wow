@@ -1,5 +1,14 @@
 # Changelog
 
+## 26.53.302
+
+Not checked in game yet:
+
+- **Point at a small icon beside a Flow button and you get the spell's own tooltip**, as on your action bars: its rank, its cost, what each combo point does. Under it, short, what Flow adds: the press by its key ("Shift + MB5"), who it goes on, and why it's there. Until now button 2's icons showed only Flow's words, and no key. An item shows its own tooltip in the same way.
+- **The rest is under Ctrl**: what a click on the icon does, and that in a fight a press stays as it was at the pull. Press or let go of Ctrl while you point, and the tooltip follows.
+- All four buttons say it in the same words now, and nothing twice: a heal no longer said "on you" when it goes on your friendly target.
+- The presses in Flow Buttons start with the spell's own tooltip too.
+
 ## 26.53.301
 
 Not checked in game yet:

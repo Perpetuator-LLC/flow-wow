@@ -19,6 +19,10 @@
 --   Ctrl + Shift cast and why, what's coming up, and how the presses work.
 -- Pressing or letting go of Ctrl over a button redraws it. All of it reads
 -- what the buttons already worked out: nothing is chosen again here.
+--
+-- (26.53.302) The small icons beside the buttons say a press in the same way, on all four (BT.OverPress): "can we combine
+-- them?", of Flow's words for Rip on Shift and the game's own tooltip for it. The spell's own, the press by its key's
+-- name and who it goes on, why; with Ctrl, what a click does and how the press is found in a fight.
 -------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -43,12 +47,26 @@ end
 function BT.Name(s)
     if type(s) ~= "table" then return nil end
     local n = s.spell or s.label or s.item
-    if n and s.item and not s.spell and not s.label and ns.api and ns.api.ItemInfo then
-        local ok, name = pcall(ns.api.ItemInfo, tonumber(tostring(s.item):match("(%d+)")) or s.item)
-        if ok and name then n = name end
+    if n and s.item and not s.spell and not s.label then
+        local id = tonumber(tostring(s.item):match("(%d+)"))
+        n = id and (BT.ItemName(s) or ns.itemName.Say(id)) or n   -- (never "item:123", while the game hasn't loaded it)
     end
     return n and tostring(n) or nil
 end
+-- Pure: why, without what the tooltip says already: the step's name, and who it goes on. own: its own tooltip is above.
+function BT.Why(s, own)
+    local why = type(s) == "table" and s.reason
+    if type(why) ~= "string" or why == "" then return nil end
+    local on = BT.On(s)
+    if on ~= "" then
+        for _, tail in ipairs(BT.ON_TAILS) do
+            if #why > #tail and why:sub(-#tail) == tail then why = why:sub(1, -#tail - 1) break end
+        end
+    end
+    if (on ~= "" or not own) and why == (BT.Name(s) or "") .. on then return nil end
+    return why
+end
+BT.ON_TAILS = { ", on you", " (on your friendly target, else you)" }   -- (as CareKeys.lua and Queue.lua write them)
 
 -- Pure: what a step does with its item, for under the item's own tooltip, which has its name already:
 -- "Equip Test Ring (that slot is empty)" -> "Equip it (that slot is empty)", "Put on your weapon: Test Axe" ->
@@ -71,6 +89,11 @@ function BT.PressLine(head, s, own)
     if own then what = BT.Does(s, BT.ItemName(s)) or "" end
     local rest = (what .. BT.On(s)):gsub("^%s+", "")
     return rest ~= "" and (head .. ": " .. rest) or head
+end
+-- Pure: a press by its key's name: "Shift + MB5". No key yet: whose it is, with b; else "Shift + key".
+function BT.PressHead(mod, key, b)
+    if not key or key == "" then key = b and ("button " .. b .. "'s key") or "key" end
+    return BT.PressName(mod) .. " + " .. key
 end
 -- The item a step's tooltip is about: the one it uses, or tipItem (an equip step's, whose `item` must stay
 -- empty: the press would use it).
@@ -115,16 +138,18 @@ function BT.Rows(b, info, full)
     -- let go, it goes back to the default button."
     local held = info.held
     if held and held.step then
-        local key = (info.key and info.key ~= "") and info.key or "key"
-        add(BT.PressLine(BT.PressName(held.mod) .. " + " .. key, held.step, info.ownTip), 0.4, 1, 0.4)
-        if held.step.reason then add(held.step.reason, 1, 1, 1) end
+        add(BT.PressLine(BT.PressHead(held.mod, info.key), held.step, info.ownTip), 0.4, 1, 0.4)
+        local why = BT.Why(held.step, info.ownTip)
+        if why then add(why, 1, 1, 1) end
         if held.takes then add(held.takes, 1, 0.82, 0) end
         if s then add("Let go: " .. (BT.Name(s) or "?") .. BT.On(s), 0.8, 0.8, 0.8) end
     elseif s then
         local does = info.ownTip and BT.Does(s, BT.ItemName(s))
         if not info.ownTip then add((BT.Name(s) or "?") .. BT.On(s), 1, 0.82, 0)
         elseif does then add(does, 1, 0.82, 0) end
-        if s.reason then add(s.reason, 1, 1, 1) end
+        -- (Who it goes on isn't said above when the spell's own tooltip is: then the whole of why.)
+        local why = info.ownTip and s.reason or BT.Why(s)
+        if why then add(why, 1, 1, 1) end
         if info.takes then add(info.takes, 1, 0.82, 0) end   -- (26.53.296: off your mount, out of your form)
     else
         add("Nothing to press right now.", 0.8, 0.8, 0.8)
@@ -142,9 +167,9 @@ function BT.Rows(b, info, full)
         for _, p in ipairs(BT.PRESSES) do
             local ps = info.presses[p[1]]
             if ps then
-                local key = (info.key and info.key ~= "") and (p[2] .. " + " .. info.key) or (p[2] .. " + key")
-                add(string.format("%s: |cffffd200%s|r%s", key, BT.Name(ps) or "?", BT.On(ps)), 1, 1, 1)
-                if ps.reason then add("    " .. ps.reason, 0.6, 0.6, 0.6) end
+                add(string.format("%s: |cffffd200%s|r%s", BT.PressHead(p[1], info.key), BT.Name(ps) or "?", BT.On(ps)), 1, 1, 1)
+                local why = BT.Why(ps)
+                if why then add("    " .. why, 0.6, 0.6, 0.6) end
             end
         end
     end
@@ -169,6 +194,73 @@ function BT.Held(info, mod)
     local s = mod and type(info) == "table" and info.presses and info.presses[mod]
     return s and { mod = mod, step = s } or nil
 end
+
+-------------------------------------------------------------------------------
+-- (26.53.302) A small icon: one press
+-------------------------------------------------------------------------------
+-- Pure: what a click on it does, or nil (only a picture). Who, when it isn't who the key's press goes on: over the icon the
+-- mouse is over nobody. unit: what a click goes on (ns.ClickUnit).
+function BT.ClickWords(s, click, unit)
+    if not click then return nil end
+    local who = ""
+    if unit == "player" and (s.unit == "auto" or s.unit == "mouseover") then who = ", on you"
+    elseif s.unit == "mouseover" then who = ", on your friendly target, else you" end
+    return "Click: " .. (s.spell and "cast it" or (s.item and "use it" or "the same")) .. who .. "."
+end
+-- Pure: its rows. info: { step, mod, key (short), b, ownTip, takes, click = the click's words, big = the big icon shows a held
+-- press, hinted = the "Hold Ctrl" line is there already }; full: holding Ctrl.
+function BT.PressRows(info, full)
+    local rows = { { rule = true } }
+    local function add(text, r, g, bl) if text then rows[#rows + 1] = { text, r, g, bl } end end
+    local s, own = info.step, info.ownTip
+    local head = BT.PressHead(info.mod, info.key, info.b)
+    if not own then add(BT.Name(s) or "?", 1, 0.82, 0) end
+    local on = BT.On(s)
+    add(own and BT.PressLine(head, s, true) or (on ~= "" and (head .. ":" .. on)) or head, 1, 0.82, 0)
+    add(BT.Why(s, own), 1, 1, 1)
+    add(info.takes, 1, 0.82, 0)
+    if full then
+        add(info.click, 0.8, 0.8, 0.8)
+        add("Hold " .. BT.PressName(info.mod) .. (info.big and ": the big icon shows it." or ": this icon is ringed green.") .. " In a fight it stays as it was at the pull.", 0.6, 0.6, 0.6)
+    elseif not info.hinted then
+        add(ns.itemTip.HINT, 0.5, 0.5, 0.5)
+    end
+    return ns.itemTip.TidyRules(rows, own)
+end
+-- Does the tooltip have this line already? (An item's own says "Hold Ctrl for details" itself.)
+function BT.Says(tt, text)
+    local name = tt.GetName and tt:GetName()
+    for i = 1, name and ns.api.Safe(tt:NumLines()) or 0 do
+        local fs = _G[name .. "TextLeft" .. i]
+        if fs and ns.api.Safe(fs:GetText()) == text then return true end
+    end
+    return false
+end
+-- Fills tt for button b's press. click: a click on the icon does it too. full: nil reads Ctrl.
+function BT.FillPress(tt, b, mod, s, click, full)
+    if full == nil then full = ns.hands.Ctrl() end
+    local own = BT.Own(tt, s)
+    BT.Write(tt, BT.PressRows({ step = s, mod = mod, b = b, key = ns.buttons.KeyWord(b), ownTip = own, takes = ns.buffCycle.TakesOff(s),
+        click = BT.ClickWords(s, click, ns.ClickUnit(s.unit)), big = ns.heldRing.BigOn(), hinted = BT.Says(tt, ns.itemTip.HINT) }, full))
+end
+-- The mouse over a small icon of button b: what the press casts, or its empty place. The icon's OnEnter calls it, and runs
+-- again as Ctrl goes down or up. -> is there something on it?
+function BT.OverPress(owner, b, mod, s, click, anchor)
+    BT.owner, BT.b = nil, nil
+    if not s then ns.emptyPress.PlaceTip(owner, mod, b) return false end
+    ns.Tip(owner, anchor or "ANCHOR_BOTTOM")
+    BT.FillPress(GameTooltip, b, mod, s, click)
+    -- (0.35.784) What's written, before the game shows it: the self-tests tell Flow's part from the game's.
+    BT.lastPress = {}
+    for k = 1, ns.api.Safe(GameTooltip:NumLines()) or 0 do
+        local fs = _G["GameTooltipTextLeft" .. k]
+        BT.lastPress[k] = fs and ns.api.Safe(fs:GetText()) or ""
+    end
+    GameTooltip:Show()
+    BT.owner = owner
+    return true
+end
+
 -- What's held now (Queue.lua's reading: one modifier, or Ctrl + Shift together). Its own function so a
 -- test can stand in for it.
 function BT.HeldNow()
@@ -189,12 +281,14 @@ function BT.Fill(tt, b, full)
     if info.held then info.held.takes = BC.TakesOff(info.held.step) end
     -- The spell's own tooltip first: it's what the button casts (or, a modifier held, what that press casts).
     info.ownTip = BT.Own(tt, info.held and info.held.step or info.step)
-    local rule = ns.itemTip and ns.itemTip.RULE or " "
-    for _, r in ipairs(BT.Rows(b, info, full)) do
-        if r.rule then tt:AddLine(rule) else tt:AddLine(r[1], r[2], r[3], r[4], true) end
-    end
+    BT.Write(tt, BT.Rows(b, info, full))
     BT.lastFull = full
     return true
+end
+function BT.Write(tt, rows)
+    for _, r in ipairs(rows) do
+        if r.rule then tt:AddLine(ns.itemTip.RULE) else tt:AddLine(r[1], r[2], r[3], r[4], true) end
+    end
 end
 
 -- A Flow button's OnEnter: its tooltip.
@@ -217,6 +311,6 @@ ns:On("MODIFIER_STATE_CHANGED", function(key)
     if not BT.MOD_KEYS[key] then return end
     local owner = BT.owner
     if owner and GameTooltip:IsShown() and GameTooltip:GetOwner() == owner then
-        pcall(BT.Show, owner, BT.b)
+        if BT.b then pcall(BT.Show, owner, BT.b) else pcall(owner:GetScript("OnEnter"), owner) end
     end
 end)

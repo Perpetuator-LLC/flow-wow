@@ -344,7 +344,7 @@ it's worked out a few times a second; in a fight it's what was true at the pull,
   before 0.35.995 is given another.
 - **The other presses don't follow conditions:** a cure, a res or a buff keeps its own press (its "home") so
   it's found in the same place; only the key walks the order. The tooltip of a press names who it's for
-  (`ButtonTip.lua` `BT.On`: the step's `target`).
+  (`ButtonTip.lua` `BT.On`: the step's `target`). (26.53.302) A small icon's starts with the spell's or item's own (`BT.OverPress`).
 - **In a fight:** a condition true at the pull still takes its key (a curse on you: its cure). Buffs that are
   on stay off the keys (`BP.KeyOK(c, true)`), so a Cures and Buffs button's key is empty at the pull unless
   something is due. Fight buttons are laid out by kind (below).
