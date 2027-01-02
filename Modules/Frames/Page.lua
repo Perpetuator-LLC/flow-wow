@@ -48,10 +48,12 @@ end
 local function fill(h)
     local p, size = h.draw, ns.unitFrames.ScaleFor(nil, 1, h.draw.kind)
     h:SetScale(1)
-    local _, high = SM.Put(h, size, true)
-    local _, _, over, under = ns.auraArea.Room(h.areas)
+    local wide, high = SM.Put(h, size, true)
+    local l, r, over, under = ns.auraArea.Room(h.areas)
+    local pl, pr, pt, pb = ns.auraArea.Past(h.areas)                -- (a row longer than the frame: in sight too)
+    over, under = math.max(over, pt), math.max(under, pb)
     local whole = high + math.max(over, ns.frameDraw.Over(p) * p:GetScale()) + math.max(under, ns.frameDraw.Under(p) * p:GetScale()) + 12
-    local k = math.min(1, page.box:GetHeight() / whole)
+    local k = math.min(1, page.box:GetHeight() / whole, (PG.W - 48) / (wide + math.max(l, pl) + math.max(r, pr)))
     if k < 1 then
         h:SetScale(k)
         SM.Put(h, size, true)
@@ -63,6 +65,7 @@ local function fill(h)
 end
 -- Out of sight: nothing of them goes on running.
 function PG.Rest()
+    page.lines:Forget()
     for _, h in pairs(page.samples) do
         h.draw.made = nil
         S.CastOver(h.draw)
@@ -83,7 +86,9 @@ local function samples()
             h.draw.nth = alone and C.Spec(kind).crest and i or nil
             fill(h)
             local l, r = ns.auraArea.Room(h.areas)
-            local own, many = h:GetWidth() * h.k, SM.Many(kind) > 1
+            local pl, pr = ns.auraArea.Past(h.areas)
+            l, r = math.max(l, pl), math.max(r, pr)
+            local own, many = h:GetWidth() * h.k, SM.Many(kind) > 1 or pl + pr > 0
             local wide = own + (many and (l + r) * h.k + 10 or 64)
             if i > 1 and across + wide > PG.W - 24 then break end
             row[#row + 1] = { h = h, from = across + (wide - own + (many and (l - r) * h.k or 0)) / 2 }
@@ -139,7 +144,10 @@ function PG.Rows()
             elseif f.options == C.ON then
                 if not ticks[card] then ticks[card] = {}; out[#out + 1] = { ticks = ticks[card], card = card } end
                 table.insert(ticks[card], { key = f.key, label = f.label, tip = f.tip, get = get, set = set })
-            else out[#out + 1] = { key = f.key, label = f.label, tip = f.tip, options = C.Options(kind, f), get = get, set = set, under = f.area ~= nil, card = card } end
+            else
+                local label, tip = C.Say(kind, f)
+                out[#out + 1] = { key = f.key, label = label, tip = tip, options = C.Options(kind, f), get = get, set = set, own = C.Own(kind, f), under = f.area ~= nil, card = card }
+            end
         end
     end
     return out
@@ -168,6 +176,11 @@ function PG.Ticks()
     return out
 end
 
+-- Over the sample: what the numbers of its size are. "It said like 184 or something", and the frame in Flow Edit Mode was 240 wide (Frames/Corner.lua).
+function PG.Size()
+    local h = PG.picked ~= PG.ALL and page and page.samples[PG.picked]
+    return h and h.draw.layout and ns.frameCorner.Say(h.draw.lay, C.Spec(PG.picked)) or ""
+end
 -- What of the numbers you ticked a sample has no room for.
 function PG.Less()
     for _, h in pairs(page and page.samples or {}) do
@@ -207,6 +220,7 @@ function PG.Fill()
     page.first:SetShown(not own)
     page.moreButton:SetText(PG.more and "Less" or "More")
     page.tabs:Choose(PG.picked)
+    page.size:SetText(PG.Size())
     page.note:SetText(PG.Note())
 end
 -- Which one it can be made like: every other.
@@ -279,6 +293,8 @@ function PG.Build(parent)
     page.box.bg = page.box:CreateTexture(nil, "BACKGROUND")
     page.box.bg:SetAllPoints()
     page.box.bg:SetColorTexture(0.16, 0.20, 0.14, 0.9)             -- (grass: what a frame usually stands on)
+    page.size = page:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    page.size:SetPoint("TOPRIGHT", -14, -PG.TAB_H - 12)
     page.moreButton = ns.theme.PanelButton(page, "More", 70, 20)
     page.moreButton:SetPoint("BOTTOMLEFT", 12, 10)
     page.moreButton:SetScript("OnClick", function() PG.more = not PG.more; PG.Fill() end)

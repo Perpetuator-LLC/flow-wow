@@ -43,7 +43,8 @@ end
 -------------------------------------------------------------------------------
 local function lean(L) return L.right and -L.taken or L.taken end
 function FW.Lean(p) return p.layout and lean(p.lay) or nil end
-local function lay(spec, k) return FD.Lay(spec, k, ns.plateSlim.Gap(), nil, ns.barParts.Edge(ns.style.Line(), k)) end
+local function lay(spec, k, out) return FD.Lay(spec, k, ns.plateSlim.Gap(), out, ns.barParts.Edge(ns.style.Line(), k)) end
+FW.Lay = lay
 -- The same for a frame with nothing chosen.
 function FW.First(kind, k)
     local spec = { kind = kind }

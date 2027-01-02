@@ -26,6 +26,8 @@
 --   placed = fn()        have you put it somewhere yourself
 --   lean = fn(frame)     how much of it is a picture beside its bars (+: at the left, -: at the right; nil: it has no bars of that kind now)
 --   swing = fn(f, box)   what stands at a side of the frame itself goes to the other one when there's no room (T.Swings). -> did that change
+--   rows = fn(f, box, boxes)  its rows that are longer than the frame, by the room beside them: box: the frame's, boxes: all of it that's locked
+--                        together, by key, where they are now. -> did they change
 --   first = fn()         may it have its first tie now (nil: yes)
 --   group = "party"      several of a kind: for lining up they count as their outer edges and the nearest of them
 --   twin = key           one it may always line up with, however far (your frame and your target's)
@@ -384,6 +386,31 @@ local function settle(boxes, live)
         end
     end
 end
+-- One piece that hangs from nothing, and all that hangs from it.
+local function family(key, h, kids, again)
+    local d = T.Box(h)
+    if not d then return end
+    local boxes = { [key] = d }
+    hang(key, boxes, kids)
+    -- One at its first place still comes onto the screen with all that hangs from it. One you placed is where you placed it.
+    if h.opts.tie.placed and not h.opts.tie.placed() then
+        local list = {}
+        for _, box in pairs(boxes) do list[#list + 1] = box end
+        local dx, dy = T.Into(list, UIParent:GetWidth() or 0, UIParent:GetHeight() or 0)
+        if dx ~= 0 or dy ~= 0 then
+            d.fromX, d.fromY = d.x, d.y
+            for _, box in ipairs(list) do T.Shift(box, dx, dy) end
+        end
+    end
+    settle(boxes)
+    -- (26.53.317) Rows longer than their frame go by the room there is now. One more or less of them: what hangs there is hung again, once.
+    local changed = false
+    for name, box in pairs(boxes) do
+        local o = how(name)
+        if o.rows and o.rows(T.pieces[name].target, box, boxes) then changed = true end
+    end
+    if changed and not again then family(key, h, kids, true) end
+end
 local function apply()
     if not (ns.db and ns.db.screen) then return end
     T.pending = false
@@ -400,24 +427,7 @@ local function apply()
     end
     local kids = T.Kids()
     for key, h in pairs(T.pieces) do
-        if T.Stands(key) and not h.moving and not T.Held(key) then
-            local d = T.Box(h)
-            if d then
-                local boxes = { [key] = d }
-                hang(key, boxes, kids)
-                -- One at its first place still comes onto the screen with all that hangs from it. One you placed is where you placed it.
-                if h.opts.tie.placed and not h.opts.tie.placed() then
-                    local list = {}
-                    for _, box in pairs(boxes) do list[#list + 1] = box end
-                    local dx, dy = T.Into(list, UIParent:GetWidth() or 0, UIParent:GetHeight() or 0)
-                    if dx ~= 0 or dy ~= 0 then
-                        d.fromX, d.fromY = d.x, d.y
-                        for _, box in ipairs(list) do T.Shift(box, dx, dy) end
-                    end
-                end
-                settle(boxes)
-            end
-        end
+        if T.Stands(key) and not h.moving and not T.Held(key) then family(key, h, kids) end
     end
 end
 -- Everything where it hangs. After anything that places a piece, sizes it, or changes how much it may show. An error leaves each where its

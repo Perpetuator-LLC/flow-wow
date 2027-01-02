@@ -14,6 +14,7 @@ ns.SCALE_MIN, ns.SCALE_MAX, ns.SCALE_STEP = 0.5, 2, 0.1
 -- The "drag to move" note: this far under the button (clear of the line of
 -- text the button has under it), and this faint.
 ns.MOVE_NOTE_DROP, ns.MOVE_NOTE_ALPHA = 20, 0.6
+ns.GRIP = 14              -- the corner you drag (opts.corner)
 function ns.ClampScale(s)
     s = tonumber(s) or 1
     s = math.floor(s * 20 + 0.5) / 20
@@ -57,6 +58,9 @@ end
 -- opts.title (26.53.205): what it is, as its tooltip's first line. opts.light: what's under it stays easy to see (a frame drawn as it will
 --   be): no colour over it, a thin outline, a bold one with the mouse on it. opts.tag: fn -> a name that stands over it all the time, or nil.
 -- opts.tie (26.53.211): this piece can be locked to another, and others to it (Ties.lua has what's in it).
+-- opts.corner (26.53.317): { on = fn(), to = fn(w, h) -> words, done = fn(), tip }: its lower right corner can be dragged. `to` makes it that large, as
+--   near as it can (in its own units), again and again while you drag; done: you let go. Its scale (the wheel) is another thing.
+-- opts.about (26.53.317): fn -> a line on it in the tooltip, or nil.
 -- Pure: does a handle show?
 function ns.HandleWanted(keyDown, inCombat, shown, off)
     return (keyDown and not inCombat and shown and not off) and true or false
@@ -246,7 +250,7 @@ function ns:MoveHandle(target, opts)
     -- because they overlap a lot of things." The note and the size show on the handle under the mouse (or
     -- being dragged) only.
     function h:Notes()
-        local hot = ns.NoteWanted(hovering == self, self.moving)
+        local hot = ns.NoteWanted(hovering == self, self.moving or self.sizing)
         local quiet = (opts.quiet and opts.quiet()) and true or false
         self.text:SetShown(hot and not quiet)
         self.tab:SetShown(hot and not quiet)
@@ -303,9 +307,10 @@ function ns:MoveHandle(target, opts)
             self:Label()
             self:Tag()
             if not self:IsShown() then stats.shown = stats.shown + 1; stats.lastShown = (opts.name or "?") .. " at " .. date("%H:%M:%S") end
+            if self.grip then self.grip:SetShown(opts.corner.on() and true or false) end
             self:Show()
             self:SetAlpha((ns.MoveLit() or (opts.edit and ns.ButtonsEditing()) or (opts.editAlso and opts.editAlso())) and 1 or 0)   -- (0.35.608: drawn only with the mouse over a Flow button; 0.35.858: all through edit mode)
-        elseif not (self.moving or self.via) then   -- (mid-drag it stays, so the release lands on it)
+        elseif not (self.moving or self.sizing or self.via) then   -- (mid-drag it stays, so the release lands on it)
             self.spawnPress = nil; ns.perf.SetOnUpdate(self, nil)   -- (0.35.716: a press left waiting could pull later)
             self:Hide()
         end
@@ -373,6 +378,47 @@ function ns:MoveHandle(target, opts)
         stats.lastDrag = (opts.name or "?") .. " at " .. date("%H:%M:%S")
         return true
     end
+    -- (26.53.317) Its corner in your hand: as large as the mouse says, however the piece grows (one that's locked to another may move as it does).
+    function h:SizeNow()
+        local k, e = UIParent:GetEffectiveScale() or 1, target:GetEffectiveScale() or 1
+        local x, y = ns.CursorAt()
+        local r, b = target:GetRight(), target:GetBottom()
+        if not (r and b) then return end
+        local s = self.sizing
+        -- (A click that doesn't move is no size: an edge near by would pull at it.)
+        if not s.gone and not ns.PulledFar((x - s.px) / k, (y - s.py) / k) then return end
+        s.gone = true
+        x, y = x / e - s.x, y / e - s.y
+        if s.at and math.abs(s.at[1] - x) < 0.5 * k / e and math.abs(s.at[2] - y) < 0.5 * k / e and s.still then return end
+        local w, high = target:GetWidth(), target:GetHeight()
+        self:Say(opts.corner.to(w + x - r, high + b - y))
+        -- (The same place again and nothing moved: it's as near as it gets.)
+        s.still = s.at ~= nil and math.abs(target:GetWidth() - w) < 0.01 and math.abs(target:GetHeight() - high) < 0.01
+        s.at = { x, y }
+    end
+    function h:BeginSize()
+        if locked() or not ns.MoveKeyFor(opts) or not opts.corner.on() then return false end
+        local e = target:GetEffectiveScale() or 1
+        local x, y = ns.CursorAt()
+        local r, b = target:GetRight(), target:GetBottom()
+        if not (r and b) then return false end
+        self.sizing = { x = x / e - r, y = y / e - b, px = x, py = y }
+        self:Notes()
+        ns.perf.SetOnUpdate(self.grip, function() self:SizeNow() end, 0.04)
+        return true
+    end
+    function h:EndSize()
+        if not self.sizing then return end
+        ns.perf.SetOnUpdate(self.grip, nil)
+        local gone = self.sizing.gone
+        self.sizing = nil
+        self:Say(nil)
+        self:Notes()
+        if locked() or not gone then return end
+        opts.corner.done()
+        stats.saved = stats.saved + 1
+        stats.lastSaved = (opts.name or "?") .. " sized at " .. date("%H:%M:%S")
+    end
     -- One wheel notch with Ctrl held: a tenth bigger or smaller.
     -- (0.35.1018) Ctrl + wheel, as the note says (in Flow Edit Mode a plain wheel did it before).
     function h:Resize(delta)
@@ -403,6 +449,31 @@ function ns:MoveHandle(target, opts)
         return true
     end
 
+    if opts.corner then
+        local g = CreateFrame("Frame", nil, h)
+        h.grip = g
+        g:SetSize(ns.GRIP, ns.GRIP)
+        g:SetPoint("BOTTOMRIGHT", 0, 0)
+        g:EnableMouse(true)
+        for i = 1, 2 do
+            local t = g:CreateTexture(nil, "OVERLAY")
+            t:SetColorTexture(o[1], o[2], o[3], 1)
+            t:SetPoint("BOTTOMRIGHT", 0, 0)
+            t:SetSize(i == 1 and ns.GRIP or 4, i == 1 and 4 or ns.GRIP)
+        end
+        g:SetAlpha(0.5)
+        g:SetScript("OnEnter", function(self) self:SetAlpha(1); h:GetScript("OnEnter")(h) end)
+        g:SetScript("OnLeave", function(self) self:SetAlpha(0.5); h:GetScript("OnLeave")(h) end)
+        g:SetScript("OnMouseDown", function(_, button)
+            if button ~= "LeftButton" then return end
+            if opts.pane and ns.FlowEditing() and ns.editPanes then pcall(ns.editPanes.Select, opts.pane, opts.paneAt) end
+            h:BeginSize()
+        end)
+        g:SetScript("OnMouseUp", function(_, button)
+            if button == "RightButton" and opts.menu then h:OpenMenu() else h:EndSize() end
+        end)
+    end
+
     h:Paint(false)
     function h:Tip()
         ns.Tip(self, "ANCHOR_TOP")
@@ -416,14 +487,18 @@ function ns:MoveHandle(target, opts)
             if opts.spawn and opts.spawn.ready() then GameTooltip:AddLine(ns.SPAWN_TIP, 0.6, 0.6, 0.6) end
         elseif opts.title then
             GameTooltip:AddLine(opts.title, 1, 1, 1)
+            local about = opts.about and opts.about()
+            if about then GameTooltip:AddLine(about, 1, 1, 1, true) end
             GameTooltip:AddLine("Drag: move it · Ctrl + wheel: resize it", 0.7, 0.7, 0.7)
+            if self.grip and self.grip:IsShown() then GameTooltip:AddLine(opts.corner.tip, 0.7, 0.7, 0.7) end
             if opts.pane then GameTooltip:AddLine("Click: its choices" .. (opts.menu and " · right-click: its menu" or ""), 0.7, 0.7, 0.7) end
         else
             GameTooltip:AddLine("Move or resize " .. (opts.name or "this button"), 1, 1, 1)
             GameTooltip:AddLine("Ctrl: drag to move, mouse wheel to resize.", 0.7, 0.7, 0.7)
             GameTooltip:AddLine("Let go of the key to use it again.", 0.7, 0.7, 0.7)
         end
-        if self.says then GameTooltip:AddLine(self.says .. (self.says == ns.ties.FREE and ": it stays where you let go" or ": let go"), 1, 0.82, 0)
+        if self.sizing then GameTooltip:AddLine(self.says or opts.corner.tip, 1, 0.82, 0)
+        elseif self.says then GameTooltip:AddLine(self.says .. (self.says == ns.ties.FREE and ": it stays where you let go" or ": let go"), 1, 0.82, 0)
         elseif opts.tie then for _, line in ipairs(ns.ties.Tip(self)) do GameTooltip:AddLine(line, 1, 0.82, 0) end end
         GameTooltip:Show()
     end
@@ -642,6 +717,7 @@ function ns.FinishMoves(atFight, editOnly)
         if not editOnly or (h.opts and h.opts.edit) then
             h.pull = nil
             if h.via then h.via:Finish(atFight) end
+            h:EndSize()
             h:Finish(atFight); h.moving = false; h.via = nil
             h.spawnPress, h.menuPress = nil, nil; ns.perf.SetOnUpdate(h, nil)
             h:Hide()

@@ -73,10 +73,7 @@ ns:Register("test", "click: Flow HUD's tab Cast bar: the sample runs by itself a
         t:ok(not f.secs:IsShown(), "no seconds")
         press("icon"); t:ok(not f.icon:IsShown(), "no icon")
         press("next"); step(1); t:ok(not f.line:IsShown(), "no blue end")
-        local w = page.lines:Find("Width")
-        local wide
-        for i, v in ipairs(FC.WIDTHS) do if v == 300 then wide = i end end
-        t:ok(w ~= nil, "Width"); press("Width", wide)
+        t:ok(page.lines:Find("Width") ~= nil, "Width"); press("Width", 300)
         t:near(f:GetWidth(), 300, 0.1, "300 wide"); t:eq(FC.Size(), 300, "and so is yours")
         press("shown")
         t:ok(not FC.Ticked() and f:GetAlpha() < 0.5, "off: the sample is faint")

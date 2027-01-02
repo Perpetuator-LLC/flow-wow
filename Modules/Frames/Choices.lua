@@ -11,6 +11,9 @@
 --   C.Reset(kind)                     C.Take(kind) before it, and C.Give(kind, that) after it, bring all of it back
 --   C.Copy(from, kind)                as another one is
 --   C.OnChange(fn(kind))
+--   C.Options(kind, f), C.Say(kind, f) what there is to choose from for it now, and what the line is called. C.Own(kind, f): its number of your own
+--
+-- least, most (26.53.317): any number between the two will do; the options are a few to click, and the page has a box for the rest ("Own").
 --
 -- more: behind "More" on the page (few choices in sight), but not for the kinds in front. only = { kind = true }: this one is for those kinds only.
 -- Saved for each character: ns.db.screen.unitFrameLook[kind][field], and .most (C.Most).
@@ -70,6 +73,16 @@ C.WHERE = {
 }
 C.SIZES = { { 12, "Tiny" }, { 16, "Small" }, { 22, "Medium" }, { 30, "Big" }, { 40, "Huge" } }
 C.COUNTS = numbers({ 1, 2, 4, 8, 12, 16 })
+-- (26.53.317) "Specify how many of the debuffs and buffs they want to go wide ... if you've got a clear run, you can just let it go completely from the
+-- left to the right." Over and under the frame how many stand in a row, beside it how many under each other. AR.Plan keeps it on the screen.
+C.ROW = { { "fit", "What fits", "As many as fit the frame's width. More start the next row, further out." },
+    { "all", "All", "All in one row, past the frame's end. On to the other side where the screen or a frame locked to it is in the way, and a second row only where neither has room." } }
+C.COLUMN = { { "fit", "What fits", "As many under each other as the frame is high. More stand beside them, further out." },
+    { "all", "All", "All under each other, past the frame's lower end. Upward where the screen or a frame locked to it is in the way, and a second column only where neither has room." } }
+local ROWS = {}                                   -- (not the raid's: its frames stand side by side, with no room past their ends)
+for _, k in ipairs(C.KINDS) do ROWS[k.key] = k.key ~= "raid" end
+local function rowOf(area) return { key = area .. "Row", label = "In a row", area = area .. "s", row = true, only = ROWS, least = 1, most = 16, options = C.ROW,
+    beside = { label = "How high", options = C.COLUMN } } end
 local GROUP = { party = true, raid = true }      -- (what these are for: in sight there, under More for the rest)
 -- Its health's numbers: every mix of the three ticks (BP.NumberTicks), the nameplates' too.
 C.NUMBERS = {}
@@ -88,8 +101,8 @@ C.FIELDS = {
     { key = "look", label = "Look", options = {
         { "full", "Full", "High bars with the words in and over them, and a picture beside them." },
         { "slim", "Slim", "Flat and low, drawn as Flow's nameplates are." } } },
-    { key = "width", label = "Width", full = true, tip = "How wide its bars are. A picture stands beside them and makes the frame wider.", least = 30, most = 400, options = numbers({ 70, 90, 120, 150, 180, 210, 240 }) },
-    { key = "high", label = "Height", full = true, tip = "How high its health is. A picture grows with it, away from the bars: they stay as wide, where they are.", options = numbers({ 12, 16, 20, 26, 32, 40 }) },
+    { key = "width", label = "Width", full = true, tip = "How wide its bars are. A picture stands beside them and makes the frame wider: the whole frame's size is said over the sample.", least = 30, most = 400, sizes = true, options = numbers({ 90, 120, 150, 180 }) },
+    { key = "high", label = "Height", full = true, tip = "How high its health is. A picture grows with it, away from the bars: they stay as wide, where they are.", least = 10, most = 60, sizes = true, options = numbers({ 16, 20, 26, 32 }) },
     { key = "picture", label = "Picture", full = true, options = {
         { "none", "None", "No picture." },
         { "still", "Still", "Round, in the game's own dragon frame for an elite, gold, or a rare one, silver." },
@@ -104,11 +117,13 @@ C.FIELDS = {
         { "all", "All" }, { "mine", "Mine", "Only the ones from you or your pet." },
         { "remove", "I can remove", "Only the kinds your own spells take off: curses, poisons, diseases or magic." } } },
     { key = "debuffSize", label = "Their size", area = "debuffs", options = C.SIZES },
+    rowOf("debuff"),
     { key = "debuffCount", label = "At most", area = "debuffs", more = true, options = C.COUNTS },
     { key = "buffs", label = "Buffs", options = C.WHERE },
     { key = "buffWhich", label = "Which", area = "buffs", more = true, front = GROUP, options = { { "all", "All" }, { "mine", "Mine", "Only the ones from you or your pet." },
         { "watch", "The ones I give", "The buffs your class has for others, by the spells you know: each is there, or marked red while it's missing. Too far away to tell: a question mark." } } },
     { key = "buffSize", label = "Their size", area = "buffs", options = C.SIZES },
+    rowOf("buff"),
     { key = "buffCount", label = "At most", area = "buffs", more = true, options = C.COUNTS },
 
     { key = "groups", label = "Groups", only = { raid = true }, options = { { "across", "Side by side", "Each group of five under one another, the groups side by side." },
@@ -133,7 +148,7 @@ function C.Field(key) return fields[key] end
 -- Flow Buffs lists it: C.First.)
 C.FIRST = {
     all = { look = "full", width = 180, high = 20, picture = "none", words = "above", side = "left", numbers = "full", level = true, power = true, cast = "in", range = true, groups = "across", powerText = "none", combo = false, mana = true, crest = true,
-        debuffs = "off", debuffSize = 22, debuffWhich = "all", debuffCount = 8, buffs = "off", buffSize = 22, buffWhich = "all", buffCount = 8 },
+        debuffs = "off", debuffSize = 22, debuffRow = "fit", debuffWhich = "all", debuffCount = 8, buffs = "off", buffSize = 22, buffRow = "fit", buffWhich = "all", buffCount = 8 },
     player = { width = 139, high = 26, powerText = "total", picture = "still", debuffs = "top", debuffSize = 30 },
     target = { width = 139, high = 26, powerText = "percent", combo = true, picture = "still", side = "right", debuffs = "top", debuffSize = 30, buffs = "bottom", buffCount = 16 },
     focus = { width = 122, picture = "still", side = "right", debuffs = "top" },
@@ -164,35 +179,50 @@ local function saved(make)
     end
     return d.unitFrameLook
 end
--- Pure: has a list of options this one?
 -- What there is to choose from for this kind, as it is now.
 function C.Options(kind, f)
     local slim = C.Get(kind, "look") ~= "full"
     if kind == "player" and f.key == "cast" then return slim and { C.CASTS_SLIM[1], C.OWN, C.CASTS_SLIM[2] } or C.CASTS_YOU end
-    if f.key == "width" then return C.Widths(kind) end
+    if f.sizes then return C.Sizes(kind, f) end
+    if f.beside and C.Beside(kind, f) then return f.beside.options end
     return f.slim and slim and f.slim or f.options
 end
+-- Do its icons stand beside the frame?
+function C.Beside(kind, f)
+    local where = C.Get(kind, f.area)
+    return where == "left" or where == "right"
+end
+-- What a choice is called for this kind, as it is now, and its tip.
+function C.Say(kind, f) return f.beside and C.Beside(kind, f) and f.beside.label or f.label, f.tip end
+-- The number of your own it may have (ns.ui.ChoiceLines' `own`), or nil. What the box begins with while no number is chosen: as many as there may be.
+function C.Own(kind, f)
+    if not f.least then return nil end
+    return { id = kind .. "." .. f.key, least = f.least, most = f.most, tip = f.row and (C.Beside(kind, f) and "So many under each other." or "So many in a row.") or nil, now = f.row and function()
+        local key = f.area:gsub("s$", "")
+        return math.min(f.most, C.Get(kind, key .. "Which") == "watch" and math.max(1, #ns.frameActs.Gives()) or C.Get(kind, key .. "Count"))
+    end or nil }
+end
+-- Pure: has a list of options this one?
 function C.Has(options, value)
     for _, o in ipairs(options) do if o[1] == value then return true end end
     return false
 end
--- (A width may be any: the ones offered are only the usual.)
+-- (A size may be any between its bounds: the ones offered are only the usual.)
 function C.Fits(f, value)
     if f.least and type(value) == "number" then return value >= f.least and value <= f.most end
     return C.Has(f.options, value)
 end
--- The usual widths, and among them the default one and yours: each in place of a usual one that's nearly the same.
-C.ALIKE = 6
-function C.Widths(kind)
-    local own, first = C.Get(kind, "width"), C.First(kind, "width")
-    local out = { { own, tostring(math.floor(own + 0.5)) } }
-    local function add(n)
-        for _, o in ipairs(out) do if math.abs(o[1] - n) < C.ALIKE then return end end
-        out[#out + 1] = { n, tostring(n) }
+-- (26.53.317) "Let's just give them, like, you know, 4 options. And then the 5th ... they can enter a field." Four, the default one always among them: in
+-- place of the usual one that's nearest to it.
+function C.Sizes(kind, f)
+    local first, near = C.First(kind, f.key), 1
+    if C.Has(f.options, first) then return f.options end
+    local out = {}
+    for i, o in ipairs(f.options) do
+        out[i] = o
+        if math.abs(o[1] - first) < math.abs(f.options[near][1] - first) then near = i end
     end
-    add(first)
-    for _, o in ipairs(fields.width.options) do add(o[1]) end
-    table.sort(out, function(a, b) return a[1] < b[1] end)
+    out[near] = { first, tostring(first) }
     return out
 end
 -- (26.53.207) Your own debuffs stand once: "I like using the buff bar ... I've got buffs, debuffs, cooldowns all grouped together in one
@@ -236,6 +266,7 @@ function C.Used(kind, f)
     if f.full and C.Get(kind, "look") ~= "full" then return false end
     if f.key == "side" and C.Get(kind, "picture") == "none" then return false end
     if f.area and C.Get(kind, f.area) == "off" then return false end
+    if f.row and C.Get(kind, f.area) == "on" then return false end
     if f.key == "buffCount" and C.Get(kind, "buffWhich") == "watch" then return false end        -- (as many as you have)
     return true
 end
@@ -270,13 +301,8 @@ function C.Changed(kind)
     for _, fn in ipairs(C.heard) do fn(kind) end
 end
 function C.Forget() wipe(specs) end          -- (the saved choices are others now: a login, a test)
-function C.Set(kind, key, value)
-    local f = fields[key]
-    if kind == "player" and key == "cast" then
-        if value == "own" then if not ns.castBar.Ticked() then ns.castBar.SetOn(true) end return true end
-        if f and C.Has(f.options, value) and ns.castBar.Ticked() then ns.castBar.SetOn(false) end
-    end
-    if not (f and byKey[kind] and C.Fits(f, value)) then return false end
+-- Kept, and nobody told: for what goes on changing (a corner being dragged), which says C.Changed when it's done.
+function C.Put(kind, key, value)
     local look = saved(true)
     local own = look[kind] or {}
     look[kind] = own
@@ -284,6 +310,16 @@ function C.Set(kind, key, value)
     if key == "high" or key == "picture" then own.most = nil end
     if C.First(kind, key) ~= value then own[key] = value end
     if next(own) == nil then look[kind] = nil end
+    wipe(specs)
+end
+function C.Set(kind, key, value)
+    local f = fields[key]
+    if kind == "player" and key == "cast" then
+        if value == "own" then if not ns.castBar.Ticked() then ns.castBar.SetOn(true) end return true end
+        if f and C.Has(f.options, value) and ns.castBar.Ticked() then ns.castBar.SetOn(false) end
+    end
+    if not (f and byKey[kind] and C.Fits(f, value)) then return false end
+    C.Put(kind, key, value)
     C.Changed(kind)
     return true
 end

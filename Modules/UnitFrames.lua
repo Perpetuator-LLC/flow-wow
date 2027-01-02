@@ -825,15 +825,21 @@ end
 function UF.Carry() step(ns.frameWidths.Carry, savedFor) end
 
 -- Both areas of a frame, real or a sample's, as chosen. w, h: the frame's. swing: "left" or "right": what's chosen for there stands at the
--- other side, outside of what belongs there.
-function UF.DressAreas(areas, p, w, h, swing)
+-- other side, outside of what belongs there. free: the room round the frame (UF.Rows; nil: a sample, or not known yet).
+function UF.DressAreas(areas, p, w, h, swing, free)
     local spec, k, other = C.Spec(p.kind), p:GetScale(), ns.ties.OTHER[swing]
     local over, under, lift = FD.Over(p) * k, FD.Under(p) * k, FD.Inside(p) * k
     local first, second = areas[1], areas[2]
     if swing and spec.debuffs == swing and spec.buffs ~= swing then first, second = second, first end
     local function where(a) return swing and spec[a.harm and "debuffs" or "buffs"] == swing and other or nil end
-    AR.Dress(first, spec, w, h, over, under, nil, where(first), lift)
-    AR.Dress(second, spec, w, h, over, under, first.plan, where(second), lift)
+    AR.Dress(first, spec, w, h, over, under, nil, where(first), lift, free)
+    -- (A row past the frame's end keeps off a column that's higher than the frame, and the other way round.)
+    local box = first.on and first.plan.past > 0 and AR.Rect(first.plan, w, h) or nil
+    if box then
+        free = free and { l = free.l, r = free.r, b = free.b, t = free.t, unpack(free) } or { l = -math.huge, r = math.huge, b = -math.huge, t = math.huge }
+        free[#free + 1] = box
+    end
+    AR.Dress(second, spec, w, h, over, under, first.plan, where(second), lift, free)
 end
 -- (26.53.234; Ties.lua asks, with the frame's box on the screen.) "If it's too close to one of the edges, the buffs or the pets have to swap
 -- sides": its icons at a side go to the other while there's no room for them on the screen. Not in a fight. -> did that change
@@ -849,7 +855,38 @@ function UF.Swing(f, d)
     if now == was then return false end
     if UF.Fight() then T.pending = true return false end
     f.swing = now
-    FB.Extra("auras", UF.DressAreas, f.areas, f.draw, f:GetWidth(), f:GetHeight(), now)
+    FB.Extra("auras", UF.DressAreas, f.areas, f.draw, f:GetWidth(), f:GetHeight(), now, f.free)
+    draw(f)
+    return true
+end
+-- (26.53.317; Ties.lua asks, once everything is where it belongs.) Rows longer than the frame ("In a row") run past its end, over what's free there: how
+-- much that is goes by the screen's edges and by what's locked together with the frame. d: its box on the screen, boxes: those of all it's locked
+-- together with, by key. Not in a fight. -> did a row change
+local function rowsOf(f)
+    local out = {}
+    for _, a in ipairs(f.areas) do
+        local P = a.on and a.plan
+        out[#out + 1] = P and table.concat({ P.where, P.line, P.point, P.deep }, " ") or ""
+    end
+    return table.concat(out, "/")
+end
+function UF.Rows(f, d, boxes)
+    if not f.areas or f.plain then return false end
+    local spec = C.Spec(f.kind)
+    local long = false
+    for _, a in ipairs(f.areas) do if a.on and (spec[a.harm and "debuffRow" or "buffRow"] or "fit") ~= "fit" then long = true end end
+    if not long then f.free = nil return false end
+    if UF.Fight() then ns.ties.pending = true return false end
+    local w, h = f:GetWidth(), f:GetHeight()
+    local k = (d.r - d.l) / math.max(1, w)
+    local free = { l = -d.l / k, b = -d.b / k, r = ((UIParent:GetWidth() or 0) - d.l) / k, t = ((UIParent:GetHeight() or 0) - d.b) / k }
+    for _, n in pairs(boxes) do
+        if n ~= d then free[#free + 1] = { l = (n.l - n.rl - d.l) / k, r = (n.r + n.rr - d.l) / k, b = (n.b - n.rb - d.b) / k, t = (n.t + n.rt - d.b) / k } end
+    end
+    f.free = free
+    local was = rowsOf(f)
+    FB.Extra("auras", UF.DressAreas, f.areas, f.draw, w, h, f.swing, free)
+    if rowsOf(f) == was then return false end
     draw(f)
     return true
 end
@@ -860,7 +897,7 @@ function UF.Fit(f, scale)
     local w, h = UF.Extent(f.draw)
     f:SetSize(w, h)
     f.casts = not FB.Down("cast") and C.Spec(f.kind).cast
-    FB.Extra("auras", UF.DressAreas, f.areas, f.draw, w, h, f.swing)
+    FB.Extra("auras", UF.DressAreas, f.areas, f.draw, w, h, f.swing, f.free)
     return w, h
 end
 -- (26.53.211) Once for each place kept from before: still where it was at first? Then you hadn't put it there, and it goes where that is now.
@@ -900,6 +937,19 @@ local function place(unit, f)
     ns.frameWidths.Keep(f, savedFor(unit))         -- (a larger picture grows away from the bars)
 end
 
+-- (Frames/Corner.lua) Every frame of a kind as large as chosen now, while you drag one's corner. And one's upper left corner back there, its place kept.
+function UF.Shape(kind)
+    if UF.Fight() then return end
+    for unit, f in pairs(frames) do if f.kind == kind and UF.Stands(unit) then run(f, function() place(unit, f); draw(f) end) end end
+end
+function UF.Corner(unit, x, y)
+    local f, t = frames[unit], savedFor(unit, true)
+    if UF.Fight() then return end
+    f:ClearAllPoints()
+    f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x, y)
+    t.point = ns.PinToScreen(f, "CENTER")
+    if t.point then ns.frameWidths.Keep(f, t) end
+end
 -- Moved or sized by its handle: what's written in it goes by its size.
 function UF.Sized(unit)
     if UF.Fight() then return end
@@ -982,7 +1032,7 @@ end
 function UF.Tie(unit)
     local kind = C.KindOf(unit)
     return { key = unit, group = #C.Kind(kind).units > 1 and kind or nil, twin = unit == "player" and "target" or unit == "target" and "player" or nil, name = (UF.Label(unit):gsub("^Your ", "your ")):gsub("^You$", "your frame"),
-        room = UF.Room, swing = unit ~= "raid" and UF.Swing or nil,
+        room = UF.Room, swing = unit ~= "raid" and UF.Swing or nil, rows = unit ~= "raid" and UF.Rows or nil,
         stands = function() if unit == "raid" then return UF.Enabled() and stand(unit) end return UF.Stands(unit) end,
         placed = function() local s = savedFor(unit) return s ~= nil and s.point ~= nil end,
         lean = function(f) return f.draw and ns.frameWidths.Lean(f.draw) end }
@@ -994,6 +1044,8 @@ function UF.Handle(unit, f)
         title = UF.Label(unit), light = true, tie = UF.Tie(unit), tag = function() return UF.Tag(unit, f) end,
         editAlso = function() return ns.editMode ~= nil and ns.editMode.active == true end,
         off = function() return UF.Locked() end,
+        corner = unit ~= "raid" and ns.frameCorner.Handle(unit, f) or nil,
+        about = function() return f.draw and f.draw.layout and ns.frameCorner.Say(f.draw.lay, C.Spec(f.kind)) or nil end,
         menu = function() return UF.OpenMenu(unit) end,
         onDone = function() UF.Sized(unit) end,
         save = function() return savedFor(unit, true) end })

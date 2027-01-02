@@ -38,7 +38,8 @@ ns.castBar = FC
 
 FC.NAME = "Flow Cast Bar"
 FC.STOCK = { "PlayerCastingBarFrame", "CastingBarFrame" }     -- (its name on this client, and on older ones)
-FC.WIDTHS, FC.HEIGHTS = { 160, 200, 240, 300, 360 }, { 12, 16, 20, 26, 32 }
+FC.WIDTHS, FC.HEIGHTS = { 160, 200, 240, 300 }, { 12, 16, 20, 26 }
+FC.BOUNDS = { width = { 100, 600 }, high = { 10, 50 } }      -- (26.53.317: a size of your own, typed on its page)
 FC.WIDTH, FC.HEIGHT = 240, 20
 FC.HOLD = 0.25           -- it stays this long after a cast: a kept spell follows within that, so the bar doesn't blink between two
 FC.SAY = 0.8             -- how long "Interrupted" stands
@@ -528,11 +529,24 @@ function FC.MenuRows()
         ns.craftBar.TickRow,
     }
     for _, l in ipairs({ { "width", "Width", FC.WIDTHS, 1 }, { "high", "Height", FC.HEIGHTS, 2 } }) do
+        local function get() return (select(l[4], FC.Size())) end
+        local own = { id = "castbar." .. l[1], least = FC.BOUNDS[l[1]][1], most = FC.BOUNDS[l[1]][2], get = get, set = function(v) FC.Set(l[1], v) end }
         parts[#parts + 1] = function() return { title = true, text = l[2] } end
         for _, v in ipairs(l[3]) do
             parts[#parts + 1] = function()
-                return ns.menu.Radio("castbar", l[2], tostring(v), function() return select(l[4], FC.Size()) == v end, function() FC.Set(l[1], v) end)
+                local row = ns.menu.Radio("castbar", l[2], tostring(v), function() return get() == v end, function() FC.Set(l[1], v) end)
+                row.value, row.own = v, own
+                return row
             end
+        end
+        -- (Typed on the page, which has a box for it; a menu says the number, and is the way there.)
+        parts[#parts + 1] = function()
+            local function mine() for _, v in ipairs(l[3]) do if get() == v then return false end end return true end
+            local row = ns.menu.Radio("castbar", l[2], mine() and string.format("Own: %d", get()) or "Own...", mine, function() ns.editPanes.Show("castbar") end)
+            local tick = row.refresh
+            row.refresh = function(it) tick(it); it.text = mine() and string.format("Own: %d", get()) or "Own..." end
+            row.menuOnly, row.stay = true, nil
+            return row
         end
     end
     return ns.menu.SafeRows(parts, "castbar")

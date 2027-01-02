@@ -3,7 +3,7 @@
 
 local _, ns = ...
 local with, world = ns.tests.With, ns.tests.FrameWorld
-local C, FD, FW, T, UF, PG = ns.frameChoices, ns.frameDraw, ns.frameWidths, ns.ties, ns.unitFrames, ns.framePage
+local C, FD, FW, T, UF = ns.frameChoices, ns.frameDraw, ns.frameWidths, ns.ties, ns.unitFrames
 
 -- As FD.Lay had it until then: the width was the whole frame's. -> where the bars begin, how wide they are, all of it, the picture
 local function before(spec, width, high, k)
@@ -119,6 +119,7 @@ local function standing(kinds, look, places, ties, fn)
         end)
     end)
 end
+ns.tests.FramesStanding = standing
 local function still(t, f, said, fn)
     local l, r = bars(f)
     local high = f:GetHeight()
@@ -211,34 +212,3 @@ ns:Register("test", "frames width: what stands at a frame's side makes room for 
     end)
 end)
 
-ns:Register("test", "click: a width of your own among the usual ones on the unit frames' page (26.53.280)", function(t)
-    local back, picked = ns.tests.HudWas(), PG.picked
-    local ok, err = pcall(with, UF, "Apply", function() end, function()
-        ns.db.screen.unitFrameLook = { target = { width = 168.67 } }
-        C.Forget()
-        PG.Open("target")
-        local function row()
-            local out, lit, hit = {}, nil, nil
-            for i = 1, PG.page.radios.n do
-                local c = PG.page.radios[i]
-                if c.def.key == "width" then
-                    out[#out + 1] = c.option[2]
-                    if c.option[1] == C.Get("target", "width") then lit = c.option[2] end
-                    if c.option[1] == 150 then hit = c end
-                end
-            end
-            return table.concat(out, " "), lit, hit
-        end
-        local words, lit, hit = row()
-        t:eq(words, "70 90 120 139 150 169 180 210 240", "the usual, the default and yours")
-        t:eq(lit, "169", "yours is the one chosen")
-        t:runs("another", hit:GetScript("OnClick"), hit)
-        words = row()
-        t:ok(C.Get("target", "width") == 150 and words == "70 90 120 139 150 180 210 240", "another: yours is gone from the row")
-        t:ok(C.Field("width").tip:find("bars", 1, true) and C.Field("high").tip:find("picture grows", 1, true), "both say what they are")
-        t:ok(not C.Set("target", "width", 5) and not C.Set("target", "width", 4000) and not C.Set("target", "width", "wide"), "no width that isn't one")
-    end)
-    PG.picked = picked
-    back()
-    if not ok then error(err, 0) end
-end)

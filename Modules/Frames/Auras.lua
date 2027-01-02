@@ -12,7 +12,7 @@
 -- Nothing may be hung on a container: its size is the game's secret.
 --
 --   AR.New(f, harm) -> an area of frame f (f.unit: whose)
---   AR.Dress(a, spec, w, h, over, under, after, where, lift)   (lift: the cast bar inside, which those on the frame keep off) out of a fight: as chosen now. w, h: the frame's; over, under: what hangs over and
+--   AR.Dress(a, spec, w, h, over, under, after, where, lift, free)   (free: the room round the frame, AR.Free; nil: no end to it. lift: the cast bar inside, which those on the frame keep off) out of a fight: as chosen now. w, h: the frame's; over, under: what hangs over and
 --                                                    under it (a cast bar); after: an area at the same side that comes first; where: not at
 --                                                    the side you chose but there (no room on the screen)
 --   AR.Sides(areas) -> left, right                   how wide what you chose for each side of the frame is
@@ -61,40 +61,119 @@ function AR.Ask(harm, which, removes, n)
     end
     return filter
 end
--- Where an area stands. spec: { where, size, count }; w, h: the frame's; over, under; after: another area's plan at the same side.
--- -> { point, rel, x, y (from the frame's corner), right, down (the way it grows), line (how many side by side), deep (how far it reaches) }
+-- (26.53.317) `want` of them in a line along a side of the frame `w` long, with so much room past its one end (right, or down) and past its other (nil:
+-- no end to it). They run past the first end where there's room, else past the other; where neither has enough, as many as the roomier one takes.
+-- -> how many in a line, and whether they run from left to right (or down)
+function AR.Along(want, step, w, forth, back)
+    forth, back = forth or math.huge, back or math.huge
+    local past = want * step - AR.GAP - w
+    if past <= 0 or past <= forth then return want, true end
+    if past <= back then return want, false end
+    return math.max(1, math.floor((w + math.max(0, forth, back) + AR.GAP) / step)), forth >= back
+end
+-- Pure: how much room there is along one side of a frame, for what stands `from` to `to` out from it. free: { l, r, b, t: the screen's edges, and a list of
+-- boxes like that which it must keep off }, all from the frame's lower left corner in its own units (UF.Rows). -> past the one end, past the other
+function AR.Free(free, where, from, to, w, h)
+    if not free then return nil, nil end
+    local T = ns.guides.TOUCH
+    if where == "top" or where == "bottom" then
+        local low, high = where == "top" and h + from or -to, where == "top" and h + to or -from
+        local right, left = free.r - w, -free.l
+        for _, n in ipairs(free) do
+            if n.b < high and n.t > low then
+                if n.l >= w - 1 then right = math.min(right, n.l - w - T) elseif n.r <= 1 then left = math.min(left, -n.r - T) end
+            end
+        end
+        return right, left
+    end
+    local low, high = where == "right" and w + from or -to, where == "right" and w + to or -from
+    local down, up = -free.b, free.t - h
+    for _, n in ipairs(free) do
+        if n.l < high and n.r > low then
+            if n.t <= 1 then down = math.min(down, -n.t - T) elseif n.b >= h - 1 then up = math.min(up, n.b - h - T) end
+        end
+    end
+    return down, up
+end
+-- The line that's chosen ("all", or a number), by the room there is. Each row more reaches further out, where there may be less room: looked at again.
+local function chosen(spec, step, where, from, w, h)
+    local want = math.min(spec.row == "all" and spec.count or spec.row, spec.count)
+    local long = (where == "top" or where == "bottom") and w or h
+    local line, forth, deep = want, true, spec.size
+    for _ = 1, 4 do
+        line, forth = AR.Along(want, step, long, AR.Free(spec.free, where, from, from + deep, w, h))
+        local now = math.ceil(spec.count / line) * step - AR.GAP
+        if now <= deep then break end
+        deep = now
+    end
+    return line, forth
+end
+-- Where an area stands. spec: { where, size, count, row ("fit" or nil, "all", a number: how many in a row, or under each other beside the frame), free }; w, h: the frame's; over, under; after: another area's plan at the same side.
+-- -> { point, rel, x, y (from the frame's corner), right, down (the way it grows), line (how many side by side), deep (how far it reaches), long (along the
+--      frame), past (how much of that is past its end) }
 function AR.Plan(spec, w, h, over, under, after, out)
     out = out or {}
     local step = spec.size + AR.GAP
     local where = spec.where
     local beyond = after and after.where == where and after.deep + AR.GAP or 0
+    local own = spec.row ~= nil and spec.row ~= "fit"
     out.where = where
     local flow
     if where == "top" or where == "bottom" then
-        local line = math.max(1, math.floor((w + AR.GAP) / step))
+        local line, right = math.max(1, math.floor((w + AR.GAP) / step)), true
+        local from = AR.GAP + (where == "top" and over or where == "bottom" and under or 0) + beyond
+        if own then line, right = chosen(spec, step, where, from, w, h) end
         out.line = math.min(line, spec.count)
         out.deep = math.ceil(spec.count / out.line) * step - AR.GAP
-        out.right, out.down, out.x = true, where == "bottom", 0
-        if where == "top" then out.point, out.rel, out.y = "BOTTOMLEFT", "TOPLEFT", AR.GAP + (over or 0) + beyond
-        else out.point, out.rel, out.y = "TOPLEFT", "BOTTOMLEFT", -(AR.GAP + (under or 0) + beyond) end
+        out.long, out.past = out.line * step - AR.GAP, math.max(0, out.line * step - AR.GAP - w)
+        out.right, out.down, out.x = right, where == "bottom", 0
+        local end_ = right and "LEFT" or "RIGHT"
+        if where == "top" then out.point, out.rel, out.y = "BOTTOM" .. end_, "TOP" .. end_, from
+        else out.point, out.rel, out.y = "TOP" .. end_, "BOTTOM" .. end_, -from end
     elseif where == "on" then
         -- (On the frame itself: what hurts at its right end, in the middle; what's good at its lower left.)
-        out.line, out.deep, out.down = spec.count, 0, false
+        out.line, out.deep, out.down, out.long, out.past = spec.count, 0, false, 0, 0
         out.right = not spec.harm
         if spec.harm then out.point, out.rel, out.x, out.y, flow = "RIGHT", "RIGHT", -AR.ON, (spec.lift or 0) / 2, "TOPRIGHT"
         else out.point, out.rel, out.x, out.y = "BOTTOMLEFT", "BOTTOMLEFT", AR.ON, AR.ON + (spec.lift or 0) end
     else
         -- (Beside it: as many lines as the frame is high, one at least.)
-        local lines = math.max(1, math.floor((h + AR.GAP) / step))
+        local lines, down = math.max(1, math.floor((h + AR.GAP) / step)), true
+        if own then lines, down = chosen(spec, step, where, AR.BESIDE + beyond, w, h) end
         out.line = math.ceil(spec.count / lines)
         out.deep = out.line * step - AR.GAP
-        out.right, out.down, out.y = where == "right", true, 0
-        if lines == 1 then out.y = (spec.size - h) / 2 end
-        if where == "right" then out.point, out.rel, out.x = "TOPLEFT", "TOPRIGHT", AR.BESIDE + beyond
-        else out.point, out.rel, out.x = "TOPRIGHT", "TOPLEFT", -(AR.BESIDE + beyond) end
+        out.long = math.ceil(spec.count / out.line) * step - AR.GAP
+        out.past = math.max(0, out.long - h)
+        out.right, out.down, out.y = where == "right", down, 0
+        if lines == 1 then out.down, out.y = true, (spec.size - h) / 2 end
+        local end_ = out.down and "TOP" or "BOTTOM"
+        if where == "right" then out.point, out.rel, out.x = end_ .. "LEFT", end_ .. "RIGHT", AR.BESIDE + beyond
+        else out.point, out.rel, out.x = end_ .. "RIGHT", end_ .. "LEFT", -(AR.BESIDE + beyond) end
     end
     out.flow = flow or out.point                    -- (the corner it fills from, which is no side's middle)
     return out
+end
+-- Pure: the box an area takes, from the frame's lower left corner (for the other one to keep off, AR.Free).
+function AR.Rect(P, w, h)
+    if P.where == "top" or P.where == "bottom" then
+        local l = P.right and 0 or w - P.long
+        local b = P.where == "top" and h + P.y or P.y - P.deep
+        return { l = l, r = l + P.long, b = b, t = b + P.deep }
+    elseif P.where == "on" then return nil end
+    local l = P.where == "right" and w + P.x or P.x - P.deep
+    local b = P.down and h + P.y - P.long or P.y
+    return { l = l, r = l + P.deep, b = b, t = b + P.long }
+end
+-- How much longer than the side it stands at each is: past the frame's left, right, upper and lower edge. (Not in AR.Room: what's locked to the frame
+-- stays where it is, and the row keeps off it.)
+function AR.Past(areas)
+    local l, r, t, b = 0, 0, 0, 0
+    for _, a in ipairs(areas) do
+        local P = a.on and a.plan
+        if P and (P.where == "top" or P.where == "bottom") then if P.right then r = math.max(r, P.past) else l = math.max(l, P.past) end
+        elseif P and P.y == 0 then if P.down then b = math.max(b, P.past) else t = math.max(t, P.past) end end
+    end
+    return l, r, t, b
 end
 -- How far the areas reach out of the frame: left, right, up, down.
 function AR.Room(areas)
@@ -306,6 +385,7 @@ function AR.Spec(a, from, where)
     local s, d = a.spec, a.harm and "debuff" or "buff"
     s.where, s.size, s.count, s.which = where or from[d .. "s"], from[d .. "Size"], from[d .. "Count"], from[d .. "Which"] or "all"
     s.chosen = from[d .. "s"]
+    s.row = from[d .. "Row"] or "fit"
     s.harm = a.harm
     -- (The buffs you give: as many as there are.)
     if s.which == "watch" then s.count = math.max(1, #ns.frameActs.Gives()) end
@@ -352,9 +432,9 @@ local function fill(a, filter, others)
     if a.f.unit then ask(a, "SetUnit", a.f.unit) end
     box:Show()
 end
-function AR.Dress(a, from, w, h, over, under, after, where, lift)
+function AR.Dress(a, from, w, h, over, under, after, where, lift, free)
     local spec = AR.Spec(a, from, where)
-    spec.lift = lift or 0
+    spec.lift, spec.free = lift or 0, free
     a.on = spec.where ~= nil and spec.where ~= false and spec.where ~= "off"
     a.plan = a.on and AR.Plan(spec, w, h, over, under, after, a.plan) or nil
     local removes, n

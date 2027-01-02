@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **A unit frame as large as you like:** four sizes to click and a box for a number of your own, or drag the frame's corner. Buffs and debuffs stand in as many a row as fit, all in one row, or as many as you say, and never run off the screen (not checked in game yet).
 - **Eat and drink with two presses:** start to eat and Flow's key offers the drink at once, then whatever's due next. And a spell that's on a button's key isn't shown a second time on its small icon (not checked in game yet).
 - **Auto picks the dungeon, and asks you first:** it takes a dungeon's quests from givers you come past, and when the run is worth it asks: "Take me there" or "Not now". Yes puts it first on your route, and afterwards Auto goes back to your zone. Click any dungeon in the menu and the choice is yours (not checked in game yet).
 - **Your walked paths as roads:** the world map can show where you have walked, tidied into clean roads that are made while you play. Every choice for the world map is in the Flow menu, under Map, too (not checked in game yet).

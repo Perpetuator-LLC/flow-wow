@@ -27,8 +27,14 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.316; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.317; unchecked)
 
+- [ ] (26.53.317) Flow HUD, Unit frames, You. **See:** Width and Height: four sizes and Own; a size of yours that's none of the four is lit as Own with its number in a box, and no frame has changed size. Over the sample at the right "Whole frame ... x ..., bars ... wide, health ... high". **(unchecked)**
+- [ ] (26.53.317) Click Own at Width, type 200, Enter. Type 999, Tab. Type 50, Escape. Click 120. **See:** 200 at once; 400 with "400 is the most" under it; 400 again; 120 lit and the box gone. Numbers typed never move you in the game. **(unchecked)**
+- [ ] (26.53.317) Flow Edit Mode: drag the small corner at the lower right of your target's frame, then near the edge of another frame, and let go. **See:** the frame follows the mouse, its upper left corner stays, the words say "... wide, ... high" and "in line with ..."; the page has the number as Own. Drag a party frame's corner: all of them change, and stay locked. Pull a mob while you drag: no blocked action. **(unchecked)**
+- [ ] (26.53.317) Target, Debuffs Above, "In a row" All, "Full of buffs and debuffs" ticked, in Flow Edit Mode. Drag the frame to the right edge of the screen, then to the left. **See:** one row past the frame's end; near the right edge it runs to the left; never off the screen. Then with its target's frame locked beside it, debuffs above on that one too: no icon over it. Debuffs Right, "How high" All: one column. **(unchecked)**
+- [ ] (26.53.317) The same in a fight with real buffs and debuffs, near the right edge. **See:** the game's icons stand as the samples did, the first at the frame's end, growing the same way. **(unchecked)**
+- [ ] (26.53.317) Flow HUD, Cast bar: Width, Own, 275. Right-click the bar. **See:** 275 wide; the menu says "Own: 275", and a click on it opens the page. **(unchecked)**
 - [ ] (26.53.315) Hurt and low on mana after a fight, food and a drink in your bags: press the Rest button's key. **See:** the food is eaten and the key shows the drink within half a second. Press again: you eat and drink, and the key shows neither. Once more, the drink first. **See:** then the food. Once with full mana. **See:** no drink. **(unchecked)**
 - [ ] (26.53.315) Right after eating like that, `/reload` and read "rest after a fight" in the diagnostics. **See:** "the game's list says" eating, with the name of the buff. **(unchecked)**
 - [ ] (26.53.315) Let Thorns run out (or cancel it) with Buffs on button 4. **See:** Thorns on the key, its own small icon faint. Hold that modifier: its picture is back and the press casts it. Point at the faint one: it says which button has it. After the cast its picture is back. **(unchecked)**

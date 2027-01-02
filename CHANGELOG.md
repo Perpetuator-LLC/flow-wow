@@ -1,5 +1,15 @@
 # Changelog
 
+## 26.53.317
+
+Not checked in game yet:
+
+- **A size of your own** for Flow Unit Frames (Flow HUD, Unit frames): Width and Height have four sizes to click and "Own", with a box for any number: Enter keeps it, Escape puts back what was there. A number past what a frame can be is put right, and says so. Your frames stay as large as they are: a size that isn't one of the four shows as Own with its number.
+- Why the size seemed off: Width is the bars' alone, and the rectangle in Flow Edit Mode is the whole frame with its picture. A frame that said 184 was 240 wide, and nothing said so. Now both are said, over the sample ("Whole frame 240 x 67, bars 184 wide, health 26 high") and when you point at the frame in Flow Edit Mode.
+- **Drag a frame's lower right corner** in Flow Edit Mode to size it: the upper left corner stays where it is, the edge settles on the edge of another piece close by, and the page shows the number it came to as your own. For full frames; one size for all of your party's frames, as before.
+- **How many buffs and debuffs in a row**: what fits the frame (as it was), all in one row, or a number of yours, for each of the two. Beside the frame it's how many high. More than a row starts the next one, further out. A row longer than the frame stays on the screen and off the frames locked to it: it runs the other way, and starts a second row only where neither side has room.
+- Flow Cast Bar's Width and Height have the same four and Own. Your size stays as it is.
+
 ## 26.53.316
 
 Not checked in game yet:

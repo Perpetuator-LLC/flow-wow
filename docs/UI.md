@@ -277,6 +277,12 @@ local CARDS = { { key = "size", title = "Size and place", col = 1 }, { key = "ba
 lines:Cards(rows, CARDS, 40)            -- -> where the next thing goes; lines:CardsHigh(rows, CARDS): how high, beforehand
 ```
 
+A row can take **a number of your own** (26.53.317): `own = { id, least, most, now = fn, tip }` puts "Own" after its options, and a box beside it while that's the one. It's lit by
+itself while `get()` is none of the options, so a number that came from elsewhere (dragged, or saved when other sizes were offered) is seen for what it is.
+Past its bounds it's put right as the box is left, and words say so. Whole numbers; 139.2 counts as an option of 139. A few sizes and Own, never a long row of
+numbers. In a menu's rows (`PaneRows`) each round one of the choice carries the same `own` (with `get` and `set`) and its `value`: Flow Cast Bar's Width and Height.
+`lines:Box(key)` is the box, for tests; `lines:Forget()` as the page is hidden.
+
 A card without a row isn't there, and each keeps its column, so nothing jumps to the other side when a choice brings more lines. `said = true` on
 a row: the heading says its label already. The unit frames' and the nameplates' page are made so; any other page of Flow HUD can be.
 

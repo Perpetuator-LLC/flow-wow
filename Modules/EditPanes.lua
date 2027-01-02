@@ -64,7 +64,8 @@ local function nameOf(key) return P.NameOf(key, { [key] = ns:Get("editPane", key
 -- A menu's rows as lines of choices (26.52.75; ns.ui.ChoiceLines since 26.53.219)
 -------------------------------------------------------------------------------
 -- Pure: items: a right-click menu's. A run of round ones with the same `choice` is a line with its name, ticks after each other are one
--- row of ticks. Left out: dividers, rows only for the menu, the element's own name, and a heading that only names the line under it.
+-- row of ticks. Round ones with an `own` (26.53.317: { id, least, most, get, set }, the same on each, and each its `value`) have a box for a number of
+-- yours after them. Left out: dividers, rows only for the menu, the element's own name, and a heading that only names the line under it.
 function P.PaneRows(items, name)
     local out = {}
     for _, it in ipairs(items or {}) do
@@ -81,7 +82,8 @@ function P.PaneRows(items, name)
                 out[#out + 1] = last
             end
             last.items[#last.items + 1] = it
-            last.options[#last.options + 1] = { #last.items, tostring(it.text), it.tip }
+            last.options[#last.options + 1] = { it.own and it.value or #last.items, tostring(it.text), it.tip }
+            if it.own then last.own, last.get, last.set = it.own, it.own.get, it.own.set end
         else
             if not (last and last.ticks) then last = { ticks = {}, cols = 2 }; out[#out + 1] = last end
             last.ticks[#last.ticks + 1] = { key = it.key or it.text, label = tostring(it.text), tip = it.tip, grey = it.disabled,

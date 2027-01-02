@@ -67,6 +67,7 @@ local function page(key, def)
         f.sample = def.sample(f.box)
         if def.every then ns.perf.SetOnUpdate(f.sample, function() def.paint(f.sample, f.box, true) end, def.every) end      -- (only while you look at it)
         f.lines = ns.ui.ChoiceLines(f, { width = P.W, label = R.LABEL, again = def.fill })
+        f:HookScript("OnHide", function() f.lines:Forget() end)
         return f
     end
     def.follow = true
