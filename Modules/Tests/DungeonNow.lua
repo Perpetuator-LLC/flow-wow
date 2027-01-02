@@ -163,7 +163,7 @@ ns:Register("test", "dungeon now: the dungeons to pick from, yours first, then n
     t:ok(pcall(N.GroupsNow), "the game's own list builds")
 end)
 
-ns:Register("test", "click: the Dungeons section starts with the two windows and Suggest dungeons, then a rule", function(t)
+ns:Register("test", "click: the Dungeons section starts with the two windows and the dungeon key's tick, then a rule", function(t)
     local D = ns.dungeons
     local run = { key = "test:now", name = "Test Halls", list = {}, empty = true, leadIns = {}, quests = {} }
     local windows = {}
@@ -172,7 +172,7 @@ ns:Register("test", "click: the Dungeons section starts with the two windows and
     with(D, "empty", { run }, function()
     with(D, "PreparedKeys", function() return {} end, function()
         local items = D:MenuItems()
-        t:ok(items[2].title and items[3].map and items[4].dungeonWindow and items[5].text == "Suggest dungeons", "Flow Dungeon Map, Flow Dungeon Quests, Suggest dungeons")
+        t:ok(items[2].title and items[3].map and items[4].dungeonWindow and items[5].text == D.KEY_TEXT, "Flow Dungeon Map, Flow Dungeon Quests, the dungeon key's tick")
         t:ok(items[6].rule and not items[6].sep, "then a line that doesn't end the section")
         t:eq(items[7].run, run.key, "then the dungeons")
         with(ns.dungeonMap, "Show", function() windows[#windows + 1] = "map" end, function() pcall(items[3].func) end)

@@ -24,6 +24,7 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **What a dungeon run asks of you, at a glance** (26.53.308, not checked in game yet): point at the gold key above the Flow Tracker, or at the Dungeons button on the minimap: which dungeon and why, how long it takes, what to get first and where; every quest with Ctrl. Click it onto your route, or off again; Ctrl + click opens its map.
 - **Who picks the zones in Auto, at a glance** (26.53.307, not checked in game yet): two choices at the top of the Zones menu, "Flow picks the zones" and "Only the zones I tick". While Flow picks, the zones are dimmed; click one and Auto stays in the zones you tick. Going back keeps your ticks for the next time.
 - **Flow Look follows your steps** (26.53.304, not checked in game yet): click the eye on the Flow Tracker's title bar and Auto is on: the mobs of the steps where you are come and go by themselves, and one key targets them. Names you typed and eyes you clicked stay, and come first; an eye you click off stays off until its step is done
 - **Which enemy is safe to hit** (26.53.300, not checked in game yet): on each enemy's nameplate a gray band grows with the tank's threat, and your own line runs inside it. The longest gray with the most bare gray in front of your line is the safest; where your line reaches the end, the enemy turns on you. While you tank, your line is the length, and the shortest needs you next. `/flow hud nameplates` shows the race.
@@ -1426,7 +1427,9 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   paths you've walked; the zone info card) and to open Flow Dungeon Map, Flow Quest Log or Flow
   Router. Any part of Flow that draws on the map adds its own tick (registry `mapLayer`). A Flow Dungeon Map
   tab stands beside Flow Quest Log's on top of the map: one click opens it, another closes it. An optional **Dungeons button** (off until
-  ticked, there or in Flow Settings, Show) goes on the minimap's rim; click for Flow Dungeon Map, right-click to pick a dungeon.
+  ticked, there or in Flow Settings, Show) goes on the minimap's rim. It has the gold dungeon key's tooltip and clicks: the run worth doing now
+  or the one on your route; click to put it on your route or take it off, Ctrl + click for its map, right-click for another dungeon's. With no run
+  it says why, and a click opens Flow Dungeon Map.
 - **Flight masters on the world map** (a tick in the Flow button's menu): green rings for the flight paths you have, light blue for the
   ones you don't have yet (free: talk to them once), and the flight your next step is quicker by
   in the route's colour, joined by a line. Hover one for who and what. Click one for where you

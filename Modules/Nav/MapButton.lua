@@ -110,20 +110,11 @@ function MB.DungeonMinimap()
         end)
     end
     b:Hide()   -- (made hidden: SetDungeonMinimap and the login timer show it when it's ticked)
-    b:SetScript("OnClick", function(_, mouse)
-        local DM = ns.dungeonMap
-        if not DM then return end
-        if mouse == "RightButton" then pcall(DM.OpenPicker, DM) else pcall(DM.Show, DM) end
-    end)
-    b:SetScript("OnEnter", function(self)
-        ns.Tip(self, "ANCHOR_LEFT")
-        for i, line in ipairs(MB.DungeonTipLines()) do
-            if i == 1 then GameTooltip:AddLine(line, 1, 0.82, 0)
-            else GameTooltip:AddLine(line, 0.9, 0.9, 0.9, true) end
-        end
-        GameTooltip:Show()
-    end)
-    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    -- (26.53.308) The gold key's tooltip and its clicks, about the same run (DungeonTip.lua). A click opened Flow Dungeon Map until then:
+    -- that's Ctrl + click while there's a run, and the click still when there's none.
+    b:SetScript("OnClick", function(self, mouse) ns.dungeonTip.Click(self, mouse, ns.dungeonTip.State()) end)
+    b:SetScript("OnEnter", function(self) ns.dungeonTip.Over(self, ns.dungeonTip.State(), "ANCHOR_LEFT", MB.DUNGEON_FOOT) end)
+    b:SetScript("OnLeave", ns.dungeonTip.Leave)
     MB.miniButton = b
     return b
 end
@@ -354,12 +345,7 @@ end
 -- The minimap's Dungeons button: its picture (the dungeon key; the tabs that open Flow Dungeon Map have it too).
 MB.DUNGEON_ICON = "Interface\\AddOns\\Flow\\Modules\\Nav\\Art\\DungeonKey"
 -- Pure: its tooltip's lines.
-function MB.DungeonTipLines()
-    return { "Flow Dungeons",
-             "Click: the map of the dungeon you're in, or of your next run",
-             "Right-click: pick a dungeon",
-             "(To take it away: the Flow button on the world map, right-click, Minimap)" }
-end
+MB.DUNGEON_FOOT = "To take this button away: the Flow button on the world map, right-click, Minimap."
 -- While the map is open: the button in its place (again now and then: another add-on's buttons
 -- in the corner may come or go), and its look kept up with the route's colour.
 MB.PLACE_EVERY = 3
@@ -406,7 +392,7 @@ end
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck{ group = "route", topic = "travel.map", label = "Dungeons button on the minimap",
         note = "(on the minimap's rim; hold the move key and drag to place it)",
-        tip = "A round button on the minimap's rim: click for Flow Dungeon Map, right-click to pick a dungeon.",
+        tip = "A round button on the minimap's rim. Point at it for the dungeon run worth doing now, or the one on your route: a click puts it on your route or takes it off, Ctrl + click opens its map. With no run, a click opens Flow Dungeon Map.",
         get = function() return MB.DungeonMinimapOn() end,
         set = function(on) MB.SetDungeonMinimap(on) end }
 end

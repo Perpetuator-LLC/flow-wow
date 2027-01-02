@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **What a dungeon run asks of you, at a glance:** the gold key above the Flow Tracker and the Dungeons button on the minimap say which dungeon is worth doing now and why, how long it takes, and which quests to get first and where. A click puts it on your route, Ctrl + click opens its map (not checked in game yet).
 - **Flow Look follows your steps:** one click on the eye in the Flow Tracker's title bar, and the mobs of the steps where you are come and go by themselves: one key targets them, nothing to type. Names you set yourself stay, and come first (not checked in game yet).
 - **Who picks the zones in Auto, at a glance:** "Flow picks the zones" or "Only the zones I tick", at the top of the Zones menu. Click a greyed zone and it's yours to choose; your ticks are kept when you go back (not checked in game yet).
 - **Which enemy is safe to hit:** under each enemy's health a gray band grows with the tank's threat, and your own line runs inside it. Hit the one with the most bare gray in front of your line; where the line reaches the end, the enemy turns on you. While you tank, the shortest line needs you next (not checked in game yet).
@@ -177,7 +178,6 @@ each marked "not checked in game yet": reports are very welcome.
 - **Flow Planner:** your route as a few stops in order, each with why it comes there, and what isn't on it. Move, drag, skip or undo, or tick dungeons, zones and quests: the route follows at once, with nothing to start (not checked in game yet).
 - **Hearthstone suggestions:** Flow works out which inn saves you the most travelling for the steps ahead of you, and says so on the boat's or zeppelin's step, or with a step when you're there; one tick in the route menu turns it off (not checked in game yet).
 - **Your area before the boat:** a zeppelin, boat or cast to another continent waits for the steps near you and in the zones you picked, and quests given close by for dungeons over there are taken before you go (not checked in game yet).
-- **Your quests by where you do them next:** Flow Quest Log puts each quest under the continent and zone of its next step, not where you took it, with a count on each heading; click one to fold it (not checked in game yet).
 
 The full list, with where to click: [every feature](https://github.com/Perpetuator-LLC/flow-wow/blob/main/docs/FEATURES.md).
 

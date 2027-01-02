@@ -1043,7 +1043,19 @@ ns:PerCharacter("nav.xpSamples")
 ns:PerCharacter("nav.dungeonLong")
 ns:PerCharacter("nav.dungeonOnly")   -- ("Only the dungeon run": this character's, like the run it follows)
 
+-- Is the key above the Flow Tracker on? Its tick stands in two menus (the Dungeons there, and Route), by one name that says what
+-- you see (26.53.308; it was "Suggest dungeons" in one: "I don't know exactly what that means. I never see flow suggest a dungeon").
 function D:Suggest() return ns.db.nav.dungeonSuggest ~= false end
+D.KEY_TEXT = "Dungeon key above the tracker"
+D.KEY_TIP = string.format("A gold key above the Flow Tracker when a dungeon run is worth doing now: at least %d quests for you there, and %g times your "
+    .. "questing XP an hour or more. It shows a run that's on your route too, and it's away in a dungeon and on a custom route. Point at it "
+    .. "for the run. Nothing goes on your route until you click it.", D.MIN_QUESTS, D.THRESHOLD)
+-- -> the row; both menus' (what they add beside it is their own).
+function D:KeyItem()
+    return { text = D.KEY_TEXT, tip = D.KEY_TIP, checked = self:Suggest(), minor = true, stay = true,
+        refresh = function(it) it.checked = D:Suggest() end,
+        func = function() ns.db.nav.dungeonSuggest = not D:Suggest() end }
+end
 function D:LongLeadIns(top) return charData("dungeonLong")[top] == true end
 -- Its longer chains (D.LONG_STEPS) on or off; the runs are worked out again when that changes.
 function D:SetLong(top, on)
@@ -2069,7 +2081,7 @@ function D:Prepare(key, more)
         return
     end
     local extra = {}
-    if #run.leadIns > 0 then extra[#extra + 1] = string.format("%d unlock quests", #run.leadIns) end
+    if #run.leadIns > 0 then extra[#extra + 1] = string.format("%d to get first", #run.leadIns) end
     if #run.breadcrumbs > 0 then extra[#extra + 1] = string.format("%d on the way", #run.breadcrumbs) end
     ns:Print(string.format("%s: %d to pick up%s, then the entrance. The route takes you to each.", run.name,
         #run.pickups + #run.leadIns + #run.breadcrumbs,
@@ -3051,7 +3063,7 @@ function D.ChainOf(id)
 end
 
 -- One line per quest of the run, in the order you do them: the ones to pick
--- up (with who gives them and where), the lead-ins they need, then the
+-- up (with who gives them and where), the ones to get first, then the
 -- ones in your log and the ones that start inside. info(id) -> D.QuestInfo.
 D.QUEST_LINES = 12
 function D.QuestLines(run, info)
@@ -3068,7 +3080,7 @@ function D.QuestLines(run, info)
         lines[#lines + 1] = string.format("%s %s%s%s", prefix, i.name or ("quest " .. tostring(id)),
             i.level and string.format(" (%d)", i.level) or "", who)
     end
-    for _, st in ipairs(run.leadIns or {}) do add("Unlock:", st.id) end
+    for _, st in ipairs(run.leadIns or {}) do add("Get first:", st.id) end
     for _, id in ipairs(run.pickups or {}) do add("Pick up:", id) end
     for _, id in ipairs(run.unknown or {}) do add("Flow doesn't know who gives it:", id) end
     local atHandIn = {}
@@ -3082,35 +3094,6 @@ function D.QuestLines(run, info)
         local more = #lines - D.QUEST_LINES
         for i = #lines, D.QUEST_LINES + 1, -1 do lines[i] = nil end
         lines[#lines + 1] = string.format("... and %d more.", more)
-    end
-    return lines
-end
-
--- info (optional, D.QuestInfo): list the quests too, one per line.
-function D.Summary(run, solo, info)
-    local lines = {}
-    lines[#lines + 1] = string.format("%s: about %s your questing XP per hour%s.", run.name, ratioText(run),
-        run.estimatedRate and " (estimated)" or "")
-    local parts = {}
-    if #run.ready > 0 then parts[#parts + 1] = #run.ready .. " ready" end
-    if #run.pickups > 0 then parts[#parts + 1] = #run.pickups .. " to pick up" end
-    if #run.leadIns > 0 then parts[#parts + 1] = #run.leadIns .. " lead-in" .. (#run.leadIns > 1 and "s" or "") end
-    if #(run.opens or {}) > 0 then parts[#parts + 1] = #run.opens .. " after a hand-in" end
-    if #(run.waits or {}) > 0 then parts[#parts + 1] = #run.waits .. " after one you're on" end
-    local nb = #(run.breadcrumbs or {})
-    if nb > 0 then parts[#parts + 1] = nb .. " breadcrumb" .. (nb > 1 and "s" or "") .. " on the way" end
-    if #run.inside > 0 then parts[#parts + 1] = #run.inside .. " start inside" end
-    if #(run.unknown or {}) > 0 then parts[#parts + 1] = #run.unknown .. " with a giver Flow doesn't know" end
-    if #run.followups > 0 then parts[#parts + 1] = #run.followups .. " follow-up" .. (#run.followups > 1 and "s" or "") end
-    if #parts > 0 then lines[#lines + 1] = table.concat(parts, ", ") .. "." end
-    if run.next > 0 then lines[#lines + 1] = run.next .. " more next run." end
-    for why, n in pairs(run.skipped) do lines[#lines + 1] = string.format("Not for you (%d): %s.", n, why) end
-    for _, t in ipairs(run.toolong) do lines[#lines + 1] = "Skipped " .. (t.name or "?") .. ": " .. (t.why or "long lead-in") .. "." end
-    if run.worth and run.gatherMinutes then lines[#lines + 1] = string.format("About %d min (%d to gather).", math.floor(run.worth.minutes + 0.5),
-        math.floor(run.gatherMinutes + 0.5)) end
-    if solo then lines[#lines + 1] = "Needs a group." end
-    if info then
-        for _, line in ipairs(D.QuestLines(run, info)) do lines[#lines + 1] = line end
     end
     return lines
 end
@@ -3614,11 +3597,10 @@ end
 -- Every entry says what it does when you point at it.
 function D.RunItems(run)
     local DQ = ns.dungeonQuests
-    local notes = { run.name }
-    for _, line in ipairs(D.Summary(run, not ns.party:InGroup(), D.QuestInfo)) do notes[#notes + 1] = line end
     local levels = DQ and DQ.Levels(run.list)
     local items = {
-        { title = true, text = run.name, tipLines = notes },
+        -- (26.53.308: the gold key's tooltip, DungeonTip.lua, without its clicks.)
+        { title = true, text = run.name, tipLines = ns.dungeonTip.Lines(run, false), ctrlTip = function(ctrl) return ns.dungeonTip.Lines(run, ctrl) end },
         { text = muted((levels and ("Quests level " .. levels .. "; ") or "") .. D.CountText(run) .. " done; about " .. ratioText(run) .. " your questing XP an hour"),
           disabled = true },
     }
@@ -3860,8 +3842,7 @@ function D:MenuItems()
             tipLines = { "Flow Dungeon Quests", "The quests' side of Flow Dungeon Map: what you have, what to pick up before you go, what starts inside, and what's for later. Its buttons put the entrance on your arrow and a run on your route." },
             func = function() ns.dungeonWindow:Show() end }
     end
-    items[#items + 1] = { text = "Suggest dungeons", tip = "A gold key above the Flow Tracker when a dungeon run is worth doing at your level: hover it for the run, click it to put the run on your route. It only suggests: nothing goes on your route until you click. It stays away while you're on a custom route.", checked = self:Suggest(), minor = true,
-        func = function() ns.db.nav.dungeonSuggest = not self:Suggest() end }
+    items[#items + 1] = self:KeyItem()
     items[#items + 1] = { rule = true }
     local list = self:Runs()
     local empty = list and D.empty or {}
@@ -3924,22 +3905,19 @@ do
         local run = key and D:Run(key) or D:Best()
         if not run then return nil end
         local solo = not ns.party:InGroup()
-        local prepared = key == run.key
         local T = ns.theme
         statusCache = {
             icon = "Interface\\AddOns\\Flow\\Modules\\Nav\\Art\\DungeonKey",
             text = ratioText(run),
             color = solo and T.muted or T.good,
-            tip = table.concat(D.Summary(run, solo, D.QuestInfo), "\n"),
-            click = function() if D:IsPrepared(run.key) then D:Unprepare(run.key) else D:Prepare(run.key) end end,
-            clickText = prepared and "Cancel this run" or "Prepare this run",
+            run = run,   -- (its tooltip and its clicks: DungeonTip.lua, the same as the minimap button's)
         }
         return statusCache
     end
     D.KeyStatus = status
+    D.KEY_FOOT = "To take the key away: the Flow menu, Dungeons, untick \"" .. D.KEY_TEXT .. "\"."
 
     local badge
-    D._badge = function() return badge end   -- (tests)
     -- Where it hangs: the top of whichever quest list is showing.
     local function shown(f) return f and f:IsShown() and f:GetLeft() and f end
     local function place(b)
@@ -3960,22 +3938,19 @@ do
         b.text = b:CreateFontString(nil, "OVERLAY")
         b.text:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE")
         b.text:SetPoint("LEFT", b, "RIGHT", 2, 0)
+        b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
         b:SetScript("OnEnter", function(self)
-            local st = self.status
-            if not st then return end
-            ns.Tip(self, "ANCHOR_TOP")
-            GameTooltip:AddLine(st.tip or "", 1, 1, 1, true)
-            GameTooltip:AddLine("Click: " .. st.clickText, 0.6, 0.6, 0.6)
-            GameTooltip:Show()
+            if self.status then ns.dungeonTip.Over(self, self.status, "ANCHOR_TOP", D.KEY_FOOT) end
         end)
-        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
-        b:SetScript("OnClick", function(self)
-            local st = self.status
-            if st then pcall(st.click); statusAt = 0 end
+        b:SetScript("OnLeave", ns.dungeonTip.Leave)
+        b:SetScript("OnClick", function(self, mouse)
+            ns.dungeonTip.Click(self, mouse, self.status)
+            statusAt = 0
         end)
         return b
     end
 
+    D._badge = function(make) if make then badge = badge or build() end return badge end   -- (tests)
     ns.perf.SetOnUpdate(CreateFrame("Frame"), function()
         -- (26.53.32: a run worth doing next waits until you're out of this one.)
         local ok, st = true, nil

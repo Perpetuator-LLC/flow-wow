@@ -1054,6 +1054,10 @@ hour; it's timed in `/flow perf` as "dungeon runs". A prepared run is a `navGoal
 ("dungeon"): its pickups and lead-ins (only those you can take now, `ns.quests:Available`), then
 the entrance. Inside, `D:FilterInside` keeps only that dungeon's quests, your waypoint and the
 party route. A gold key badge atop your quest list (Questie's tracker, else the Flow Tracker) suggests the best run (`D.KeyStatus`).
+Its tooltip and its clicks are `Modules/Nav/DungeonTip.lua` (`ns.dungeonTip`, 26.53.308), the same for the Dungeons button on the minimap: `DT.State()` says what
+that one is about ({ run }, { inside } or { why }), `DT.Rows(st, o)` makes the rows without a frame (the title, why, the clicks, what it takes, its quests by
+`DT.Groups`), `DT.Over` shows them and follows Ctrl, `DT.Click` does the click for what the tooltip says. `DT.Lines` is the same for a menu (`D.RunItems`).
+The key's tick is one row for both menus that have it (`D:KeyItem`).
 
 `Modules/Nav/DungeonLevels.lua` (`ns.dungeonLevels`, 0.35.957) is where a dungeon's levels come from. Flow has none written
 down: `DL.Of(key, wing, guessLo, guessHi)` gives the game's (`DL.Scan` asks `C_LFGList.GetActivityInfoTable` and

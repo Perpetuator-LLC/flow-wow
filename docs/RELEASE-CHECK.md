@@ -27,7 +27,12 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.307; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.308; unchecked)
+
+- [ ] (26.53.308) Point at the gold key above the Flow Tracker, outside a dungeon and with no custom route. **See:** the dungeon and its levels big and gold, why it's there, then the clicks, the time and its quests, with a thin line between the parts; about fourteen lines. Hold Ctrl. **See:** every quest with its level in color and who gives it, and "Not for you"; let go: short again. **(unchecked)**
+- [ ] (26.53.308) Click the key. **See:** the tooltip changes at once to "On the route" and "Click: take this run off my route", and the run's steps are on your route. Click again: off. Ctrl + click: Flow Dungeon Map at that dungeon. Right-click: the list of dungeons. **(unchecked)**
+- [ ] (26.53.308) Tick "Dungeons button on the minimap" (the Flow button on the world map, right-click, Minimap) and do the same on it. **See:** the same words and the same clicks; dragging it with the move key still works and puts nothing on your route. Go into a dungeon and point at it. **See:** the dungeon you're in, and a click opens its map. **(unchecked)**
+- [ ] (26.53.308) At a level with no run worth doing (the key isn't there), point at the minimap's Dungeons button. **See:** "No run worth doing now" and why; a click opens Flow Dungeon Map. **(unchecked)**
 
 - [ ] (26.53.307) With Auto on and no zone ticked open the Flow menu, Zones. **See:** under "Auto: Flow manages your zones" two choices, "Flow picks the zones" lit; the zones grey without a tick, only the one you're on gold with its arrow. Point at a grey one. **See:** its tip ends with what a click does. Click it. **See:** the menu stays, "Only the zones I tick" is lit, that zone is ticked, the rows are in their usual colours. **(unchecked)**
 - [ ] (26.53.307) Tick a second zone, click "Flow picks the zones", close the menu, open it again. **See:** grey and no ticks, and the arrow's step is the same. Click "Only the zones I tick". **See:** your two ticks are back. Untick both. **See:** "Tick a zone (<zone> goes on until you do)" in gold; the route isn't empty. Close the menu and open it a few seconds later. **See:** "Flow picks the zones" is lit. **(unchecked)**
@@ -1214,7 +1219,7 @@ master. Parts 1 to 4 are the ones that must pass.
   Monika Sengutz to hand it in. With it in your log, leave the dungeon. **See:** a step for Nancy Vishas in Flow Router (or held, with why, while you're alone).
 - [ ] (26.52.74) "Hide the list", then "Show the list"; click another dungeon. **See:** picture, bosses and quests all change. Do it once in a fight.
 - [ ] (26.52.73) Outside a dungeon, with a run on your route: right-click the Flow Tracker, Dungeons. **See:** Flow Dungeon Map, Flow Dungeon Quests
-  and Suggest dungeons, a line, then the dungeons. Click the first two. **See:** both on the dungeon whose entrance comes first on your route.
+  and "Dungeon key above the tracker", a line, then the dungeons. Click the first two. **See:** both on the dungeon whose entrance comes first on your route.
 - [ ] (26.52.73) Flow Dungeon Map, "Dungeons...". **See:** a short list, yours first; "All the others, A to Z" pops out, fits the screen and scrolls
   with the wheel, with "N more" at its ends. Pick Excavation Site: Wetlands. **See:** "No picture of it in this game" and its quests, not an empty window.
 - [ ] (26.52.72) With "Bank: put N stacks away" on the route, press Deposit at the bank, close it and run off. **See:** the step goes within a few seconds and doesn't come back until your bags hold new things to put away.

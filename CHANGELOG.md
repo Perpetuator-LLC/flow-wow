@@ -1,5 +1,16 @@
 # Changelog
 
+## 26.53.308
+
+Not checked in game yet:
+
+- **The dungeon key's tooltip has a title and parts.** The gold key above the Flow Tracker says first, big, which dungeon it's about and its levels, then why it's there: worth doing now, or on the route already. Under that, with a line between them: what the clicks do, how long it takes, and its quests. It was one block of up to twenty lines, and what the click does stood last, in gray.
+- **The quests by what you do and where**: "Get these first (4)", "Pick up (7): Tanaris (3), Mulgore ...". Hold Ctrl for every quest with its level in the game's colors and who gives it, and for what isn't for you. Press or let go of Ctrl while you point, and it follows.
+- **The Dungeons button on the minimap has the same tooltip, about the same run, and both do the same**: click puts the run on your route, or takes it off again; Ctrl + click opens Flow Dungeon Map at that dungeon; right-click is the list of dungeons, for the map of another. On the minimap button a click used to open the map: that's Ctrl + click now.
+- **With no run worth doing, the minimap button says why**: no quests for you at your level, too few of them, or questing is as good. A click then opens Flow Dungeon Map, as before. In a dungeon it's about the one you're in.
+- **"Suggest dungeons" is now "Dungeon key above the tracker"**, in the Flow menu's Dungeons as it was in Route already. Its tooltip says when the key shows: at least 3 quests for you there, and 1.25 times your questing XP an hour or more. Nothing goes on your route until you click.
+- A dungeon's own menu shows the same words when you point at its name.
+
 ## 26.53.307
 
 Not checked in game yet:

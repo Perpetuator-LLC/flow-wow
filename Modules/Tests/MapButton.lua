@@ -294,28 +294,21 @@ ns:Register("test", "map button: the minimap Dungeons button is optional and off
     end)
 end)
 
--- (0.35.888, review of pull request 52) What a click on the Dungeons button does, a drag without the move key
+-- (0.35.888, review of pull request 52) A drag of the Dungeons button without the move key
 -- keeps no place, and it is a row in Flow Settings beside the map's other ticks. (26.52.81: the one on the map became a tab.)
-ns:Register("test", "click: the minimap's Dungeons button opens Flow Dungeon Map, right-click its picker; a drag without the move key keeps no place", function(t)
+ns:Register("test", "click: the minimap's Dungeons button: a drag without the move key keeps no place", function(t)
     local MB = ns.mapButton
-    local shown, picked = 0, 0
-    local fake = { Show = function() shown = shown + 1 end, OpenPicker = function() picked = picked + 1 end }
-    with(ns, "dungeonMap", fake, function()
-        with(ns.db.nav, "dungeonMiniPoint", nil, function()
-            local mini = MB.DungeonMinimap()
-            t:ok(mini ~= nil, "the minimap button is made")
-            local wasShown = mini:IsShown()
-            local ok = pcall(mini:GetScript("OnClick"), mini, "LeftButton")
-            t:ok(ok and shown == 1, "minimap button, click: Flow Dungeon Map")
-            ok = pcall(mini:GetScript("OnClick"), mini, "RightButton")
-            t:ok(ok and picked == 1, "minimap button, right-click: the dungeon picker")
-            with(ns, "MoveKeyDown", function() return false end, function()
-                pcall(mini:GetScript("OnDragStart"), mini)
-                pcall(mini:GetScript("OnDragStop"), mini)
-            end)
-            t:eq(ns.db.nav.dungeonMiniPoint, nil, "a drag without the move key keeps no place")
-            if not wasShown then mini:Hide() end
+    -- (Its tooltip and its clicks are the gold key's: Tests/DungeonTip.lua.)
+    with(ns.db.nav, "dungeonMiniPoint", nil, function()
+        local mini = MB.DungeonMinimap()
+        t:ok(mini ~= nil, "the minimap button is made")
+        local wasShown = mini:IsShown()
+        with(ns, "MoveKeyDown", function() return false end, function()
+            pcall(mini:GetScript("OnDragStart"), mini)
+            pcall(mini:GetScript("OnDragStop"), mini)
         end)
+        t:eq(ns.db.nav.dungeonMiniPoint, nil, "a drag without the move key keeps no place")
+        if not wasShown then mini:Hide() end
     end)
     local rows = {}
     for _, row in ipairs(ns.settings.extraChecks or {}) do

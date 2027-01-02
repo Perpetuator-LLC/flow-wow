@@ -1377,11 +1377,7 @@ function Menu:RouteItemsRaw()
     -- The dungeon key above the Flow Tracker (Flow's dungeon suggestions): a
     -- tick here too, where you choose what the route has (0.35.226).
     if D and D.Suggest then
-        includes[#includes + 1] = { text = "Dungeon key above the tracker", stay = true, minor = true,
-            checked = D:Suggest(),
-            tip = "A gold key above your quest list when a dungeon run is worth doing at your level. Hover it for the run; click it to put the run's quests and its entrance on your route.",
-            refresh = function(it) it.checked = D:Suggest() end,
-            func = function() ns.db.nav.dungeonSuggest = not D:Suggest() end }
+        includes[#includes + 1] = D:KeyItem()
     end
     local nHidden = 0
     for _ in pairs(ns.db.nav.hidden or {}) do nHidden = nHidden + 1 end

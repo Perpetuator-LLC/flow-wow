@@ -393,6 +393,7 @@ list to walk through.
 
 ## Dungeons
 
+- **26.53.308** The gold key above the Flow Tracker and the Dungeons button on the minimap have one tooltip and the same clicks: the dungeon worth doing (or the one on your route) with its levels, why, how long, and its quests by what you do and where; every quest with Ctrl (not checked in game yet). *Point at either; click: on or off your route, Ctrl + click: its map, right-click: another dungeon's map. The key's tick: the Flow menu, Dungeons, "Dungeon key above the tracker"*
 - **26.53.89** The panel in the arrow's place in a dungeon is low enough to stand above the game's red messages, with "What's next?" beside its last line (not checked in game yet). *Just happens where the arrow stands at the top; elsewhere it stays with the arrow*
 - **26.53.81** What's done in the dungeon you're in: bosses beaten and the last one, your quests done, what's still yours, the next boss; brought up to date after a boss and when a quest moves on, never in a fight or in between (not checked in game yet). *The panel in the arrow's place inside a dungeon or a raid; point at it for all that's still yours*
 - **26.53.47** Where each boss stands on Flow Dungeon Map's picture: numbered skulls, and a circle round the one you point at, wide where the spot is rough (not checked in game yet). *Flow Dungeon Map, "Bosses and loot": point at a boss, a drop or a skull; click to keep it*

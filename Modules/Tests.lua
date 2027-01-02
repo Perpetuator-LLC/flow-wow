@@ -7854,14 +7854,14 @@ ns:Register("test", "click: the Dungeons menu entries are well formed and open",
         t:ok(it.sep or it.rule or it.title or type(it.text) == "string", "an entry has text: " .. tostring(it.text))
         t:ok(it.func == nil or type(it.func) == "function", "and a function if it does something")
     end
-    -- "Suggest dungeons" turns it off and on.
+    -- The gold key's tick turns it off and on.
     local suggest
-    for _, it in ipairs(ok and items or {}) do if it.text == "Suggest dungeons" then suggest = it end end
+    for _, it in ipairs(ok and items or {}) do if it.text == D.KEY_TEXT then suggest = it end end
     if suggest then
         with(ns.db.nav, "dungeonSuggest", ns.db.nav.dungeonSuggest, function()
             local was = D:Suggest()
             local okC = pcall(suggest.func)
-            t:ok(okC and D:Suggest() ~= was, "Suggest dungeons switches")
+            t:ok(okC and D:Suggest() ~= was, "the key's tick switches it")
         end)
     else
         t:ok(true, "(no Questie: no Dungeons section)")
@@ -7894,21 +7894,17 @@ ns:Register("test", "dungeon key: the quests to get and who gives them are liste
         followups = {}, worth = { ratio = 1.5, minutes = 30 }, gatherMinutes = 5 }
     local lines = D.QuestLines(run, info)
     t:eq(#lines, 5, "one line per quest")
-    t:eq(lines[1], "Unlock: Unlock Me (19) - Guard", "the lead-in first, with its giver")
+    t:eq(lines[1], "Get first: Unlock Me (19) - Guard", "the lead-in first, with its giver")
     t:eq(lines[2], "Pick up: Pick Me (21) - Old Man, Duskwood", "a pickup: who and where")
     t:eq(lines[3], "Pick up: Item Start (22) - starts from an item", "an item start says so")
     t:eq(lines[4], "In your log: Ready One (20)", "a quest you have")
     t:eq(lines[5], "Starts inside: Inside (23)", "one that starts in the dungeon")
-    t:eq(D.QuestLines(run, function() return nil end)[1], "Unlock: quest 3", "no data: the id")
+    t:eq(D.QuestLines(run, function() return nil end)[1], "Get first: quest 3", "no data: the id")
     local many = { name = "Big", count = 20, ready = {}, pickups = {}, inside = {}, leadIns = {}, breadcrumbs = {} }
     for i = 1, 20 do many.pickups[i] = 2 end
     local ml = D.QuestLines(many, info)
     t:eq(#ml, D.QUEST_LINES + 1, "a long list is cut")
     t:eq(ml[#ml], string.format("... and %d more.", 20 - D.QUEST_LINES), "and says how many more")
-    local okA, plain = pcall(D.Summary, run, false)
-    local okB, full = pcall(D.Summary, run, false, info)
-    t:ok(okA and okB, "the summary builds with and without the list")
-    if okA and okB then t:eq(#full, #plain + 5, "the list adds its lines only when asked") end
     local okI, qi = pcall(D.QuestInfo, 999999999)
     t:ok(okI and type(qi) == "table" and type(qi.name) == "string", "an unknown quest still gives a name")
 end)
@@ -9050,7 +9046,7 @@ ns:Register("test", "dungeon key: a gold key badge atop the quest list", functio
     t:ok(ok, "works out without an error" .. (ok and "" or (": " .. tostring(st))))
     if ok and st then
         t:ok(st.icon:find("DungeonKey", 1, true) ~= nil, "its own key picture")
-        t:ok(type(st.click) == "function" and st.clickText ~= nil, "a click prepares (or cancels) the run")
+        t:ok(type(st.run) == "table" and st.run.name ~= nil, "and the run it's about: its tooltip and its clicks (Tests/DungeonTip.lua)")
     else
         t:ok(true, "(no dungeon run to suggest now)")
     end
@@ -20586,9 +20582,9 @@ end)
 ns:Register("test", "click: a dungeon's menu is flat, says what each entry does, and its ticks stay open", function(t)
     local D, M = ns.dungeons, ns.menu
     -- The folded Dungeons row says which run is on, by its name.
-    t:eq(M.SectionState({ { text = "Ragefire Chasm: 3 quests", radio = true, checked = true, state = "Ragefire Chasm" }, { text = "Suggest dungeons", checked = true, minor = true } }),
+    t:eq(M.SectionState({ { text = "Ragefire Chasm: 3 quests", radio = true, checked = true, state = "Ragefire Chasm" }, { text = ns.dungeons.KEY_TEXT, checked = true, minor = true } }),
         "Ragefire Chasm", "the Dungeons row says the run that's on")
-    t:eq(M.SectionState({ { text = "Ragefire Chasm: 3 quests", radio = true, checked = false, state = "Ragefire Chasm" }, { text = "Suggest dungeons", checked = true, minor = true } }),
+    t:eq(M.SectionState({ { text = "Ragefire Chasm: 3 quests", radio = true, checked = false, state = "Ragefire Chasm" }, { text = ns.dungeons.KEY_TEXT, checked = true, minor = true } }),
         nil, "none on: nothing")
     local runs = D:Available() and D:Runs()
     local run = runs and runs[1]
@@ -20675,7 +20671,7 @@ ns:Register("test", "custom route: dungeons wait unless you added the run", func
     t:ok(F.KeyShows(true, false, false), "the dungeon key suggests on your usual route")
     t:ok(not F.KeyShows(true, true, false), "not on a custom route")
     t:ok(F.KeyShows(true, true, true), "unless the run is in the custom route")
-    t:ok(not F.KeyShows(false, false, false), "and never with Suggest dungeons off")
+    t:ok(not F.KeyShows(false, false, false), "and never with its tick off")
     -- The usual route that shows while your lines wait leaves the run out too.
     local mine, log, sorter = ns.db.nav.focus, ns.db.nav.focusLog, ns.db.nav.sorter
     ns.db.nav.focus, ns.db.nav.focusLog, ns.db.nav.sorter = { { key = "test:nowhere-987654384", title = "Nowhere" } }, {}, "custom"
@@ -25826,9 +25822,9 @@ ns:Register("test", "click: the menu has Waypoint, Follow paths, and the dungeon
         for i, it in ipairs(items) do
             if it.rule then rule = rule or i end
             if it.map then map = i end
-            if it.text == "Suggest dungeons" then suggest = i end
+            if it.text == D.KEY_TEXT then suggest = i end
         end
-        t:ok(rule and map and suggest and map < suggest and suggest < rule, "Flow Dungeon Map and Suggest dungeons, then a rule (26.52.73)")
+        t:ok(rule and map and suggest and map < suggest and suggest < rule, "Flow Dungeon Map and the key's tick, then a rule (26.52.73)")
         local DM = ns.dungeonMap
         local asked = false
         with(DM, "Show", function() asked = true end, function() pcall(items[map].func) end)
