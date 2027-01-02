@@ -224,26 +224,31 @@ ns:On("PLAYER_REGEN_ENABLED", function() P.Fighting(false) end)
 --    P.SPREAD_MS); h.spent, h.slices, h.longest: ms worked so far, in how many frames, and the longest of them.
 -- (26.53.55) fn gets due() too: is this frame's share used up? For work that has something to put away before it stops.
 -- (26.53.66) And wait(): stands still until the next frame whatever is left of this one, for what somebody else works out.
+-- (26.53.316) And say(part): from here on it's doing that; the report and a hitch name it, in each frame it was at (P.AddPart).
 P.SPREAD_MS = 4
 function P.Spread(name, fn, done, later)
     local h, t0, rush, share = { spent = 0, slices = 0, longest = 0, slack = 0 }, 0, false, 0
     later = later or function(_, go) ns.turns.Next(go, h) end   -- (a caller's own gets h too)
     local now = clock or function() return 0 end
+    local doing, since = nil, 0
+    local function book() local t = now() if doing then P.AddPart(name, doing, t - since) end since = t end
+    local function say(what) book(); doing = what end
     local function due() return not rush and now() - t0 >= share end
     local co = coroutine.create(function()
         return fn(function() if due() then coroutine.yield() end end, due, function()
             if rush then return false end   -- (all of it now: nothing to wait for)
             coroutine.yield()
             return true
-        end)
+        end, say)
     end)
     local function part()
         if h.over then return end
         share = ns.turns.Share(h.ms or P.SPREAD_MS, h.slack)
         t0 = now()
+        since = t0
         local ok, a, b, c = coroutine.resume(co)
         local ms = now() - t0
-
+        book()
         h.spent, h.slices, h.longest = h.spent + ms, h.slices + 1, math.max(h.longest, ms)
         if ok and coroutine.status(co) ~= "dead" then return end
         h.over = true

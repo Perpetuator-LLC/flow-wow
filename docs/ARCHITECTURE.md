@@ -1598,7 +1598,9 @@ yet: [UI.md](UI.md). A new shared part goes in `Modules/UI/`; `tools/lint.ps1` c
   One that fails isn't tried again until the tick is clicked. MapPaths draws it while `ns.db.nav.mapPathsClean`, and **never instead of a trail it
   has nothing for**: `PC.Gaps` gives the joins of the trail network with no road within reach, which are drawn as walked beside the roads
   (indoors always), and while it's due and lacks more than `PC.MISS` of the trails (`PC.Fits`) the map is as walked altogether. (Until then a month-old
-  network was drawn alone, and a zone walked since was empty.) The arrow still follows the trail network itself.
+  network was drawn alone, and a zone walked since was empty, with every bend asked of the game in one frame: 1.6 s on 2 January.) The drawing is made
+  ready over frames (`P.Ready`) and drawn a slice a frame; one that fails is made anew without the roads (`P.roadsBroke`), never whole in one frame.
+  The arrow still follows the trail network itself.
 - Minimap tiles (`Modules/Nav/MapTiles.lua`, 0.35.633): asks the game, once a session, whether an
   add-on can load the minimap's picture of the land under you (`World\Minimaps\<continent>\mapX_Y`,
   `MT.TileOf`); the answer is in the diagnostics' "minimap tiles" section. Nothing is drawn from it yet.
@@ -1942,7 +1944,7 @@ last ask (`ns.db.ah.asks`, account-wide), the list left part-way (`WL.st.job`) a
 `WL.SameRows`). `WL.Start` does it once the searches are done; `WL.Came` takes the event, `WL.Tick` ends the wait after `WL.WAIT` s, `WL.Stop`
 keeps what was read and its place. Prices are kept at the time the list came, never over a newer one (`AH.KeepWhole`, `keepOne`). Reading takes
 `WL.MS` a frame; what follows runs one after the other through `ns.perf.Spread(name, fn(breathe), done, later)`, the way to do long work some
-ms a frame. The self-tests stand in for `WL.Can`, `WL.Ask`, `WL.Count`, `WL.Row`, `WL.Now`, `WL.Clock` and `WL.After`.
+ms a frame (its fn also gets `due`, `wait` and, since 26.53.316, `say(part)`: what it does from here on, named in /flow perf and when a frame was long). The self-tests stand in for `WL.Can`, `WL.Ask`, `WL.Count`, `WL.Row`, `WL.Now`, `WL.Clock` and `WL.After`.
 
 Flow Auctions is drawn from one list (26.53.36): `P.RefreshSoon(secs, why)` makes it some rows a frame (`P.RefreshGo`), once however many ask, and
 `P.Apply` shows it. Inside `P.With` / `P.Share`, `P.Listed()` gives that list; draw with `P.Listed()`, never with a `P.List()` of your own.

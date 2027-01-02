@@ -617,3 +617,17 @@ ns:Register("test", "perf: long work is spread over frames, done at once when it
     t:ok(told and told[1] == "test: spread" and told[2] == got[2], "and goes to the problems list, whatever its own work does with it (26.53.159)")
     t:ok(got[1] == false and tostring(got[2]):find("no good", 1, true) ~= nil, "an error is told, not lost")
 end)
+
+ns:Register("test", "perf: work over frames says what it's at, and each frame's time goes to the part it was at (26.53.316)", function(t)
+    local later, said = {}, {}
+    local function wait(_, fn) later[#later + 1] = fn end
+    ns.tests.With(ns.perf, "AddPart", function(name, part, ms) said[#said + 1] = part; t:ok(name == "test: spread" and ms >= 0, "a part of its own row") end, function()
+        ns.perf.Spread("test: spread", function(_, _, pause, say)
+            pause()                    -- (one frame with nothing said)
+            say("first"); pause()      -- (a frame ends in the middle of it)
+            say("second")
+        end, nil, wait)
+        for i = 1, 3 do later[i]() end
+    end)
+    t:eq(table.concat(said, ", "), "first, first, second", "in both frames it was at, and nothing for what has no name")
+end)

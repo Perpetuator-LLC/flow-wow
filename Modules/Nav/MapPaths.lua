@@ -314,7 +314,11 @@ P.ROAD_SHARE = 2500   -- a road's bends are drawn to a share of the map's width:
 function P.Roads(edges, k, put, rest)
     local PC = ns.pathClean
     local tol = k and math.max(PC.SIMPLE / 5, 1 / math.max(1e-9, math.sqrt(k[2] * k[2] + k[3] * k[3])) / P.ROAD_SHARE) or PC.SIMPLE / 5
-    put = k and function(x, y) return P.Apply(k, x, y) end or put
+    if k then put = function(x, y) return P.Apply(k, x, y) end
+    elseif rest then
+        local ask = put
+        put = function(x, y) rest() return ask(x, y) end   -- (a road can have hundreds of bends, and each is a question)
+    end
     local faint, bright = {}, {}
     for _, e in ipairs(edges) do
         if rest then rest() end
@@ -342,17 +346,21 @@ function P.RoadLook(l) return l[5], l[6], ns.theme.walked end
 
 -- The roads to draw on this map, with the joins that have none, or nil (none that fit your trails: as walked). Each part is kept
 -- until what it's made from changes. pr: project's; joins: P.JoinsOf's.
+-- say: as P.Ready's.
 local roadKept = {}
-function P.RoadsOf(g, cont, mapID, pr, joins, rest)
+function P.RoadsOf(g, cont, mapID, pr, joins, rest, say)
     local PC, K = ns.pathClean, roadKept
     local clean = PC.Of(cont)
-    if not PC.Fits(clean) then return nil end
+    if not PC.Fits(clean) or P.roadsBroke == clean then return nil end
+    say = say or function() end
     if K.clean ~= clean then
+        say("where the roads are")
         K.clean, K.near, K.joins, K.lines = nil, PC.Near(clean.e, rest), nil, nil
         K.clean = clean
     end
     if K.joins ~= joins or K.g ~= g then
         K.joins = nil
+        say("trails with no road")
         K.gaps, K.lack, K.all = PC.Gaps(g, joins, K.near, rest)
         K.joins, K.g = joins, g
     end
@@ -362,6 +370,7 @@ function P.RoadsOf(g, cont, mapID, pr, joins, rest)
     local key = tostring(mapID) .. ":" .. tostring(cont) .. (pr.k and "" or ":asked")
     if K.lines == nil or K.key ~= key then
         K.lines = nil
+        say("the roads' lines")
         local lines = P.Roads(clean.e, pr.k, function(x, y) return gamePos(cont, x, y, mapID) end, rest)
         K.lines, K.key = lines, key
     end
@@ -427,10 +436,14 @@ function P.DrawSlice(job, pool, make, budget, clock)
 end
 local sliceClock = debugprofilestop or function() return 0 end
 local function newLine() return host:CreateLine(nil, "ARTWORK") end
+local ROW = "world map (walked paths)"   -- (its name in /flow perf, where its parts are named too)
+local lineMark, tickMark = ns.perf.Marker(ROW), ns.perf.Marker(ROW)
 -- The next slice of the draw in progress (the first comes from P.Draw, the rest a frame each). -> lines so far
 function P.Continue()
     if not job then return nil end
+    lineMark()
     local done, n = P.DrawSlice(job, lines, newLine, ns.turns.Share(P.SLICE_MS), sliceClock)
+    lineMark("lines")
     if not done then
         nLines = math.max(n, job.old)
         return n
@@ -446,20 +459,21 @@ local function versionOf(cont) return ns.nav.graphVersion and ns.nav.graphVersio
 -- The map that's open, or nil.
 function P.MapNow() return WorldMapFrame and WorldMapFrame:IsShown() and WorldMapFrame:GetMapID() or nil end
 
-local readyMark = ns.perf.Marker("world map (walked paths)")     -- (by part in /flow perf)
 -- What a draw is made of: the points' places, the joins in order, the second ways, or the roads. rest: as P.Joins'; nil: all in this frame.
-function P.Ready(g, cont, mapID, rest)
-    if not rest then readyMark() end
+-- say: ns.perf.Spread's: what it's at.
+function P.Ready(g, cont, mapID, rest, say)
+    say = say or function() end
+    say("placing points")
     local pr = project(g, cont, mapID, rest)
-    if not rest then readyMark("placing points") end
     if P.CleanOn() then
-        local roads, gaps = P.RoadsOf(g, cont, mapID, pr, P.JoinsOf(g, versionOf(cont), rest), rest)
-        if not rest then readyMark("roads") end
+        say("joins")
+        local roads, gaps = P.RoadsOf(g, cont, mapID, pr, P.JoinsOf(g, versionOf(cont), rest), rest, say)
         if roads then return { pr = pr, joins = gaps, paint = { lines = roads }, look = P.RoadLook, clean = true } end
     end
+    say("joins and second ways")
     local paint, joins = P.PaintOf(g, cont, versionOf(cont), rest)
+    say("placing second ways")
     paint = place(paint, pr, cont, mapID, rest)
-    if not rest then readyMark("joins and second ways") end
     return { pr = pr, joins = joins, paint = paint }
 end
 -- (26.53.66) The points placed and the joins sorted over a few frames, then drawn: 12 ms in one before, as the map opened.
@@ -476,18 +490,21 @@ function P.DrawSoon()
     if not ns.planJob.On() or not (g and g.x and #g.x > 1) then P.Draw() return end
     local mine
     local version = versionOf(cont)
-    mine = ns.perf.Spread("world map (walked paths)", function(rest) return P.Ready(g, cont, mapID, rest) end, function(ok, got)
+    mine = ns.perf.Spread(ROW, function(rest, _, _, say) return P.Ready(g, cont, mapID, rest, say) end, function(ok, got)
         if readying ~= mine then return end
         readying = nil
         -- (Another map by now, or the network was tidied meanwhile, its points numbered anew: from the start, with the next look.)
         if P.MapNow() ~= mapID or graphOf(cont) ~= g or versionOf(cont) ~= version then P.last = nil return end
-        P.Draw(ok and got or nil)
+        if ok then P.Draw(got) return end
+        -- (26.53.316) It failed (Spread has said so): never all of it again in this one frame. With roads it's made anew without them, as
+        -- walked; the walked ones wait for the next change.
+        local clean = P.CleanOn() and ns.pathClean.Of(cont)
+        if clean and P.roadsBroke ~= clean then P.roadsBroke = clean; P.last = nil end
     end)
     readying = mine
 end
 
--- (0.35.805) By part in /flow perf (a draw at the map's opening took 192 ms).
-local drawMark = ns.perf.Marker("world map (walked paths)")
+
 -- Draws the walked paths of the map shown. got: P.Ready's; nil: made now, in this frame. -> how many lines, or nil (off, or no map)
 function P.Draw(got)
     if readying then readying.Stop(); readying = nil end   -- (both write the same list of points)
@@ -511,7 +528,6 @@ function P.Draw(got)
     host:SetFrameLevel(level)
     if P.levelHow ~= how then P.levelHow = how; ns:Log("paths", string.format("drawn at frame level %d (%s; the map's canvas is %d)", level, how, c:GetFrameLevel())) end
     got = got or P.Ready(g, cont, mapID)
-    drawMark()
     local w, h, scale = c:GetWidth(), c:GetHeight(), M.CanvasScale()
     local col = ns.theme.walked or { 1, 0.95, 0.8 }
     -- (0.35.649: back to how it was before 0.35.634, "go back to the original pathing data and how you
@@ -521,9 +537,7 @@ function P.Draw(got)
     job = { joins = got.joins, i = 1, n = 0, pr = got.pr, c = c, w = w, h = h, scale = scale, col = col, paint = got.paint, look = got.look, clean = got.clean,
             old = nLines, points = #g.x, cont = cont, map = mapID }
     P.shown = { lines = 0, points = #g.x, cont = cont, map = mapID, drawing = true }
-    local n = P.Continue()
-    drawMark("lines")
-    return n
+    return P.Continue()
 end
 
 -------------------------------------------------------------------------------
@@ -547,6 +561,7 @@ end
 -- The map's tick: the lines kept up.
 function P.Tick()
     if not (WorldMapFrame and WorldMapFrame:IsShown()) then return end
+    tickMark()
     local M = ns.mapOverlay
     if not P.Showing() then
         if nLines > 0 then hideAll() end
@@ -565,6 +580,7 @@ function P.Tick()
     if P.last and not P.Due(P.lastBase, base, P.drawnAt, GetTime()) then return end   -- (P.last nil: asked to redraw)
     P.last, P.lastBase, P.drawnAt = key, base, GetTime()
     P.DrawSoon()
+    tickMark("what has changed")
 end
 -- (0.35.801) A full redraw of a continent's paths is 50 ms, up to 200: it ran each time you walked
 -- one new trail point with the map open (every half second while you walk). A new point waits for
@@ -575,9 +591,9 @@ function P.Due(lastBase, base, drawnAt, now)
     if lastBase ~= base or not drawnAt then return true end
     return now - drawnAt >= P.GROW_EVERY
 end
-P.Tick = ns.perf and ns.perf.Wrap and ns.perf.Wrap("world map (walked paths)", P.Tick) or P.Tick
+P.Tick = ns.perf and ns.perf.Wrap and ns.perf.Wrap(ROW, P.Tick) or P.Tick
 -- (26.51.30: the slices after the first, on the same row)
-P.ContinueTimed = ns.perf and ns.perf.Wrap and ns.perf.Wrap("world map (walked paths)", P.Continue) or P.Continue
+P.ContinueTimed = ns.perf and ns.perf.Wrap and ns.perf.Wrap(ROW, P.Continue) or P.Continue
 
 ns:OnLoad(function(saved)
     saved.nav = saved.nav or {}

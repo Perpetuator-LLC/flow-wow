@@ -27,7 +27,7 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.315; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.316; unchecked)
 
 - [ ] (26.53.315) Hurt and low on mana after a fight, food and a drink in your bags: press the Rest button's key. **See:** the food is eaten and the key shows the drink within half a second. Press again: you eat and drink, and the key shows neither. Once more, the drink first. **See:** then the food. Once with full mana. **See:** no drink. **(unchecked)**
 - [ ] (26.53.315) Right after eating like that, `/reload` and read "rest after a fight" in the diagnostics. **See:** "the game's list says" eating, with the name of the buff. **(unchecked)**
@@ -47,6 +47,7 @@ master. Parts 1 to 4 are the ones that must pass.
 - [ ] (26.53.313) Target a mob as a cat. Press Alt with button 1's key, then Ctrl. **See:** Faerie Fire on the mob, then Dash. Open from Prowl: only the key is another (Ravage). Change to Bear Form in the fight. **See:** Alt Moonfire or a debuff, Ctrl Challenging Roar (button 1); button 2's Alt Bash, Ctrl Feral Charge; back as a cat, the cat's again. **(unchecked)**
 - [ ] (26.53.313) Flow Buttons, Cat Form in a fight: click button 1's Ctrl and choose Faerie Fire. **See:** it's on Ctrl, Dash on Alt, and both stay so over a fight and a `/reload`. "Flow's default" on both gives the new way back. A button with Heal, Cures, Buffs or Rest and no Fight has the presses it had. **(unchecked)**
 
+- [ ] (26.53.316) With "Made clean (roads)" ticked and its roads made, open the world map in the Barrens, zoom out to Kalimdor, and back in. **See:** the roads come up within a second and nothing stutters. Then `/flow perf`. **See:** "world map (walked paths)" names its parts ("the roads' lines", "lines" ...), none of them long. **(unchecked)**
 - [ ] (26.53.312) In a zone you've walked a lot, open the world map, right-click its Flow button and tick "Paths you've walked", then "Made clean (roads)". **See:** your paths stay; the row says "working, N%" and counts up while the menu is open; within a few minutes the paths turn into fewer, smoother roads by themselves. No stutter while it works. Afterwards `/flow paths` (and "--- paths" in the diagnostics) says when it was made, from how many trails, and how long it took. **(unchecked)**
 - [ ] (26.53.312) With it ticked open the map of a zone on the other continent. **See:** your walked paths, and roads in their place a few minutes later; never an empty map. **(unchecked)**
 - [ ] (26.53.312) Open the Flow menu, Map, and beside it the menu of the world map's Flow button (right-click). **See:** the same ticks in the same order and words from "Show Flow on the map" down; none twice. Untick "Quest areas" in one: it's off in the other, and the areas leave the map. **(unchecked)**

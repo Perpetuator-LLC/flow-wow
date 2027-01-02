@@ -1,5 +1,12 @@
 # Changelog
 
+## 26.53.316
+
+Not checked in game yet:
+
+- **The pause as the world map drew "Made clean (roads)" is gone**: 1.6 seconds once on 26.53.304, when it worked out every bend of every road at once. 26.53.312 already draws the roads a little at a time. Now that also holds on a map whose places have to be asked of the game one by one, and when something goes wrong while it's drawn: your paths come as walked then, without a pause.
+- `/flow perf` says which part of drawing the walked paths, and of making them clean, takes the time. The report on that pause could only name 6 of its 1,612 milliseconds.
+
 ## 26.53.315
 
 Not checked in game yet:

@@ -242,7 +242,9 @@ ns:Register("test", "click: 'Made clean (roads)' starts at once, says how far it
             PC.job.share = 0.404
             for _, r in ipairs(ns.onMap.Items()) do if r.layer == "pathsClean" then t:eq(r.text, def.label .. ": working, 40%", "the Flow menu's too") end end
             t:ok(not PC.Check(CONT) and began == 1, "one at a time")
-            local got = fn(function() end)
+            local parts = {}
+            local got = fn(function() end, nil, nil, function(p) parts[#parts + 1] = p end)
+            t:eq(table.concat(parts, ", "), "your walks, places, thicken, fill, thin, graph, between places", "/flow perf gets each part by name")
             t:ok(told > 0, "the menu on the screen is told as it goes")
             t:ok(PC.job.share >= PC.PARTS.graph and got and #got.edges >= 2, "two roads")
             local gen = PC.gen or 0
@@ -273,6 +275,48 @@ ns:Register("test", "click: 'Made clean (roads)' starts at once, says how far it
         run = function() with(s[1], s[2], s[3], inner) end
     end
     run()
+end)
+
+-- 26.53.316: "one run took 1000 ms or more ... its slowest part, the last time: lines, 6 ms of 1612".
+ns:Register("test", "made clean: drawn over frames with its parts named, and one that fails isn't all done again in one (26.53.316)", function(t)
+    local P, PC, PJ = ns.mapPaths, ns.pathClean, ns.planJob
+    local job, done, drawn, whole = nil, nil, 0, 0
+    local function run()
+        local e = { road(0), road(5000) }
+        onCont({ v = PC.RECIPE, from = 100, e = e }, {}, function()
+            P.DrawSoon()
+            t:ok(job ~= nil and drawn == 0, "nothing of it in the map's own frame")
+            local parts, rests = {}, 0
+            local got = job(function() rests = rests + 1 end, nil, nil, function(p) parts[#parts + 1] = p end)
+            t:eq(table.concat(parts, ", "), "placing points, joins, where the roads are, trails with no road, the roads' lines", "each part by name")
+            t:ok(rests >= 4, "with rests: " .. rests)
+            done(true, got)
+            t:ok(drawn == 1 and got.clean, "then the roads are drawn")
+            P.last = "drawn"
+            P.DrawSoon()
+            done(false, "broken on purpose")
+            t:ok(drawn == 1 and whole == 0, "failed: not tried whole in that frame")
+            t:eq(P.last, nil, "but made ready anew")
+            P.last = "drawn"
+            P.DrawSoon()
+            got = job(function() end)
+            t:ok(got and not got.clean and #got.joins > 0, "as walked this time")
+            done(false, "broken too")
+            t:ok(drawn == 1 and P.last == "drawn", "and that failing isn't tried over and over")
+        end)
+    end
+    for _, s in ipairs({ { ns.perf, "Spread", function(_, f, d) job, done = f, d return { Stop = function() end } end }, { PJ, "stand", true }, { P, "last", nil }, { P, "roadsBroke", nil },
+        { P, "MapNow", function() return 1 end }, { P, "ContOf", function() return CONT end }, { PC, "Check", function() return false end },
+        { P, "Draw", function(got) drawn = drawn + 1; if not got then whole = whole + 1 end end } }) do
+        local inner = run
+        run = function() with(s[1], s[2], s[3], inner) end
+    end
+    run()
+    -- A map whose places are asked of the game one by one: a rest at each.
+    local pts, rests, asks = {}, 0, 0
+    for i = 0, 99 do pts[#pts + 1] = i * 10; pts[#pts + 1] = (i % 2) * 40 end
+    P.Roads({ { pts = pts, w = 1, len = 990 } }, nil, function(x, y) asks = asks + 1 return x / 1000, y / 1000 end, function() rests = rests + 1 end)
+    t:ok(asks >= 100 and rests >= asks, string.format("%d asked, %d rests", asks, rests))
 end)
 
 ns:Register("test", "made clean: with rests it's the same network; a road's bends are as fine as the map shows them", function(t)

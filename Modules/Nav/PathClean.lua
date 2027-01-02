@@ -78,7 +78,7 @@ local RING = { { -1, 0 }, { -1, 1 }, { 0, 1 }, { 1, 1 }, { 1, 0 }, { 1, -1 }, { 
 -------------------------------------------------------------------------------
 -- The recipe (pure: segments and places in, joins out)
 --   segs: { { ax, ay, bx, by, w } } in world yards; places: { { x, y } }
---   o: other numbers than the usual; rest() = called now and then; share(k) = told how far it is, 0 to 1
+--   o: other numbers than the usual; rest() = called now and then; share(k) = told how far it is, 0 to 1; say(part) = what it's at
 --   -> { edges = { { pts = { x1, y1, x2, y2, ... }, w, len, keep } }, stats }
 -------------------------------------------------------------------------------
 -- Where each part begins, as shares of the whole (timed on Kalimdor, 51,636 pieces of trail).
@@ -92,12 +92,13 @@ function PC.Build(segs, places, o)
         count = 0
         if rest then rest() end
     end
-    local share, PARTS = o.share or function() end, PC.PARTS
+    local share, say, PARTS = o.share or function() end, o.say or function() end, PC.PARTS
     local C, R = o.cell or PC.CELL, o.radius or PC.RADIUS
     local spur, simple, reach = o.spur or PC.SPUR, o.simple or PC.SIMPLE, o.reach or PC.REACH
     local pairMax, busy = o.pair or PC.PAIR, o.busy or PC.BUSY
     local st = { segs = #segs }
     -- 1. thicken
+    say("thicken")
     local band, nBand = {}, 0   -- [i][j] = most walked
     local r = math.ceil(R / C)
     local wide = {}             -- how far each row of the disk reaches
@@ -137,6 +138,7 @@ function PC.Build(segs, places, o)
     -- 2. fill small holes: a patch of ground the road goes all round. (0.35.638: a patch that runs
     -- into ground already found open is open too: each look stopped at the size limit, and the next
     -- one, started beside it, saw only the unlooked-at cells and took open ground for a hole.)
+    say("fill")
     local limit = floor((o.hole or PC.HOLE) / (C * C))
     local seen, outside, filled = {}, {}, 0
     local cells, looked = cellsOf(band), 0
@@ -183,6 +185,7 @@ function PC.Build(segs, places, o)
     end
     st.filled = filled
     -- 3. thin to the middle line (Zhang-Suen; only cells next to a change are looked at again)
+    say("thin")
     local cand = cellsOf(band)
     local worn = max(1, 0.85 * (nBand + filled))   -- (about so many go)
     local mark, rounds, gone = {}, 0, 0
@@ -236,6 +239,7 @@ function PC.Build(segs, places, o)
         end end
     end
     share(PARTS.graph)
+    say("graph")
     local skel = {}
     for _, piece in ipairs(cellsOf(band)) do for _, q in ipairs(piece) do skel[#skel + 1] = q end end
     local function on(q) return at(band, ij(q)) end
@@ -380,6 +384,7 @@ function PC.Build(segs, places, o)
         if rest then rest() end
     end
     share(PARTS.places)
+    say("between places")
     -- 7. keep: the shortest ways between places near each other, and busy joins
     recount()
     local adj = {}
@@ -702,12 +707,14 @@ function PC.Start(cont, why)
         job.share = k
         if k - job.told >= 0.05 then job.told = k; ns.turns.Once("clean paths: said", ns.menu.LiveChanged) end
     end
-    job.h = ns.perf.Spread("walked paths made clean", function(pause)
+    job.h = ns.perf.Spread("walked paths made clean", function(pause, _, _, say)
+        say("your walks")
         local segs = PC.Segments(cont, pause)
         pause()
+        say("places")
         local places = PC.Places(cont)
         pause()
-        return PC.Build(segs, places, { rest = pause, share = share })
+        return PC.Build(segs, places, { rest = pause, share = share, say = say })
     end, function(ok, res)
         if PC.job == job then PC.job = nil end
         PC.Made(job, ok, res)
