@@ -1,5 +1,11 @@
 # Changelog
 
+## 26.53.295
+
+Not checked in game yet:
+
+- **Flow Cast Bar's icon is the thing you make.** Making Heavy Silk Bandages it had the game's blue rune; the bandage was on the second bar, which went in 26.53.290. Now the bandage is there from the first to the last, and for a single one too where Flow knows what the recipe makes. An enchantment makes nothing, so it keeps the game's.
+
 ## 26.53.294
 
 Not checked in game yet:

@@ -127,6 +127,14 @@ function CB.Owns(b, spell)
 end
 function CB.Running() return going(batch) end
 function CB.Owned(spell) return CB.Owns(batch, spell) and batch or nil end
+-- (26.53.295) The picture of what you make: the batch's while this spell is one of it, else of the item the recipe makes. nil: it makes none, or
+-- Flow doesn't know it. (The game's for the cast is often the profession's: one blue rune for every bandage.)
+function CB.Picture(spell)
+    local b = CB.Owned(spell)
+    if b and b.icon then return b.icon end
+    local item = ns.recipes.Makes(b and b.name or spell)
+    return item and ns.api.ItemIcon and ns.api.ItemIcon(item) or nil
+end
 
 -- Pure: how far the batch is at `now`, in things made: what's done, and how much of the one being made. Late, it waits at the
 -- whole number. One whose times can't be read counts when it's done.
@@ -185,7 +193,7 @@ local function show()
     bar.bar:SetMinMaxValues(0, batch.total)
     bar.bar:SetValue(CB.Move(batch, GetTime()))
     if batch.stopped then ns.castLine.Unfollow(bar.bar) else ns.castLine.Follow(bar.bar, follow) end
-    bar.icon:SetTexture(batch.icon or 134400)
+    bar.icon:SetTexture(batch.icon or CB.Picture(batch.name) or 134400)
     write()
     bar:Show()
 end

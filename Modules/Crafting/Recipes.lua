@@ -315,6 +315,24 @@ function R.Shared()
 end
 function R.ResetShared() shared = nil end   -- (tests)
 
+-- (26.53.295) The item a recipe makes, by the recipe's name alone, from the same three in the same order. nil: it makes none (an enchantment),
+-- no one has seen it, or two professions have one of that name and make different things by it.
+function R.Makes(name, crafting, book, sharedBook)
+    if type(name) ~= "string" then return nil end
+    for i = 1, 3 do
+        local item, two
+        local from = i == 1 and (crafting or (ns.db and ns.db.crafting)) or i == 2 and (book or (ns.db and ns.db.recipeBook)) or i == 3 and (sharedBook or R.Shared())
+        for _, list in pairs(type(from) == "table" and from or {}) do
+            if i == 1 then list = type(list) == "table" and list.recipes end
+            local r = type(list) == "table" and list[name]
+            local id = type(r) == "table" and r.item or nil
+            if id then two, item = two or (item ~= nil and item ~= id), id end
+        end
+        if item then return not two and item or nil end
+    end
+    return nil
+end
+
 -- What a recipe takes, from your recipes, your account's book, then the shared one (nil:
 -- no one has seen it whole). For anything that wants a recipe's materials without the window.
 function R.Materials(prof, name, crafting, book, sharedBook)

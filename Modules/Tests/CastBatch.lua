@@ -259,6 +259,88 @@ ns:Register("test", "cast batch: a name too long is cut, the count never (26.53.
     end)
 end)
 
+ns:Register("test", "cast batch: its icon is the thing you make, from the first to the last, and of a single one too (26.53.295)", function(t)
+    local GAME, THING = 136041, 133686          -- (the game's for the cast is the stand-in of CastPlay)
+    local R = ns.recipes
+    with(R, "Makes", function(name) return name == NAME and 900001 or nil end, function()
+        with(ns.api, "ItemIcon", function(id) return id == 900001 and THING or nil end, function()
+            play(function(FC, g)
+                local pic
+                local function shows() return pic end
+                CB.Start(NAME, 3, 77)
+                g.begin(3)
+                with(FC.frame.icon, "SetTexture", function(_, v) pic = v end, function()
+                FC.Refresh()
+                t:eq(shows(), 77, "the first: the batch's picture")
+                t:eq(g.move(0.5).icon, 77, "a cast moved back keeps it")
+                t:eq(shows(), 77, "on the bar too")
+                g.made()
+                FC.Look(GetTime() + FC.HOLD + 0.5)
+                t:ok(shows() == 77 and FC.frame:IsShown(), "between two: the same")
+                g.begin(3, { guid = "g2" }); g.made()
+                g.begin(3, { guid = "g3" })
+                t:eq(shows(), 77, "the last: the same")
+                g.made()
+                t:eq(shows(), 77, "and after it")
+                g.cast(2, 0)
+                t:eq(shows(), GAME, "a spell then: the game's")
+                CB.Start(NAME, 3, 77)
+                FC.Set("batch", false)
+                g.begin(0)
+                t:eq(shows(), 77, "\"Whole batch\" unticked: the thing all the same")
+                FC.Set("batch", nil)
+                CB.Start(NAME, 3)
+                g.begin(0)
+                t:eq(shows(), THING, "a batch the window had no picture for: what the recipe makes")
+                CB.Start(NAME, 1, 77)
+                g.begin(0)
+                t:eq(shows(), THING, "a single one: what the recipe makes")
+                t:eq(g.move(0.5).icon, THING, "moved back too")
+                g.begin(0, { name = "Enchant Test Cloak" })
+                t:eq(shows(), GAME, "an enchantment makes nothing: the game's")
+                g.cast(2, 0, { name = NAME })
+                t:eq(shows(), GAME, "a spell of a recipe's name that makes nothing: the game's")
+                end)
+            end)
+        end)
+    end)
+end)
+
+ns:Register("test", "cast batch: what a recipe makes, by its name: your recipes, your account's book, the shared one (26.53.295)", function(t)
+    local R = ns.recipes
+    local own = { A = { recipes = { Bandage = { item = 1 }, Cloak = {} } }, B = { rank = 3 } }
+    local book = { A = { Bandage = { item = 2 }, Bar = { item = 3 }, Cloak = {} }, B = { Twice = { item = 5 }, Same = { item = 6 } }, C = { Twice = { item = 7 }, Same = { item = 6 } } }
+    local shared = { A = { Bar = { item = 4 }, Rod = { item = 8 } } }
+    t:eq(R.Makes("Bandage", own, book, shared), 1, "yours first")
+    t:eq(R.Makes("Bar", own, book, shared), 3, "then the account's")
+    t:eq(R.Makes("Rod", own, book, shared), 8, "then the shared one")
+    t:eq(R.Makes("Cloak", own, book, shared), nil, "an enchantment makes nothing")
+    t:eq(R.Makes("Twice", own, book, shared), nil, "two professions, two things: not known")
+    t:eq(R.Makes("Same", own, book, shared), 6, "two, and the same thing")
+    t:eq(R.Makes("None", own, book, shared), nil, "never seen")
+    t:eq(R.Makes(nil, own, book, shared), nil, "a name the game hides")
+end)
+
+ns:Register("test", "cast batch: the words fit a bar of 300 by 20, and the time its room beside them (26.53.295)", function(t)
+    play(function(FC, g)
+        FC.Set("width", 300); FC.Set("high", 20)
+        for _, one in ipairs({ { "Heavy Silk Bandage", 7, 3 }, { "Crispy Lizard Tail", 26, 5 } }) do
+            CB.Start(one[1], one[2], 1)
+            CB.Current().done = one[3]
+            g.cast(3, 0, { name = one[1], craft = true })
+            t:eq(g.says(), string.format("%s %d/%d", one[1], one[3], one[2]), "whole")
+        end
+        local f = FC.frame
+        for _, secs in ipairs({ "11s", "1m 1s", "12m 30s" }) do
+            f.secsSaid = nil
+            ns.castFace.Secs(f, secs)
+            t:ok((ns.textFit.FullWidth(f.secs) or 0) <= f.bar:GetWidth() - f.room - 2 * ns.castFace.PAD + 0.5, secs .. " has its room")
+        end
+        FC.Set("width", 160)
+        t:ok(g.says():find(" 5/26", 1, true) ~= nil and g.says():sub(1, 3) == "Cri", "on the narrowest: cut in the name, the count whole: " .. tostring((g.says())))
+    end)
+end)
+
 ns:Register("test", "click: Flow Crafting Bar: its handle, its place, its size and back again, and its menu (26.53.290)", function(t)
     play(function(FC)
         local on = true

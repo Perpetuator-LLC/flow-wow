@@ -24,6 +24,7 @@
 -- While you make several of something the bar is the cast in hand as always; its name is the thing with the count ("Charred Wolf Meat 3/10"), at
 -- the right stands the time left for all of them, and a thin line along its lower edge is the whole batch. Between two casts it stays up as it
 -- is. No blue end while you make things: no next press of yours is part of that.
+-- (26.53.295) Its icon is the thing you make, of a single one too where Flow knows it (CB.Picture), from the first to the last.
 --
 -- THE GAME'S BAR is out of sight while this one is on (Fade.lua), and back at once when it's off or has an error (registry "fallBack").
 -- Nothing here runs while nobody casts.
@@ -234,9 +235,10 @@ function FC.Start(guid, id)
     local c = { guid = A.Safe(guid) }
     if not ns.castLine.Read(c, "player") then return false end
     if not f then build() end
-    c.kind, c.icon = c.channel and "channel" or "cast", FC.Icon(c.channel)
+    c.kind = c.channel and "channel" or "cast"
     c.spell = A.Safe(c.name) or (A.SpellInfo(A.Safe(id)))
     c.craft = A.Safe(c.craft) == true
+    c.icon = not c.channel and (c.craft or ns.craftBar.Owned(c.spell)) and ns.craftBar.Picture(c.spell) or FC.Icon(c.channel)
     c.over = function() return not ns.castLine.Read({}, "player") end
     run(c)
     FC.stats.casts = FC.stats.casts + 1

@@ -27,7 +27,8 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.294; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.295; unchecked)
+- [ ] (26.53.295) With Flow Cast Bar on, make three or more bandages, then one alone, then an enchantment if you have one. **See:** the bandage as its icon the whole time, between two as well; the game's own for the enchantment. "Heavy Silk Bandage 3/7" stands whole, with the time at the right. **(unchecked)**
 - [ ] (26.53.294) With no route (Flow Tracker empty, or right after clearing it) `/flow edit`. **See:** the arrow, pointing up and to the right, with "A made-up step" and "120 yd"; drag it, Ctrl + wheel. Done: it's gone. With a route: your own step, as always. Nothing of the made-up one in the Flow Tracker or on the map. **(unchecked)**
 - [ ] (26.53.294) In a dungeon, `/flow edit`. **See:** Flow's panel in the arrow's place, and no arrow. With "In a dungeon, a panel in the arrow's place" unticked: the made-up arrow. **(unchecked)**
 - [ ] (26.53.294) `/flow look off`, then `/flow edit`. **See:** a picture of Flow Look's button under the arrow. A click on it opens its page and targets nothing. Drag it, Done, `/flow look` with a name: the button is where you put it. Click the picture again, "Back to its first place": under the arrow. **(unchecked)**
