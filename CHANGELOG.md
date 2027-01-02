@@ -1,5 +1,15 @@
 # Changelog
 
+## 26.53.310
+
+Not checked in game yet:
+
+- **One tick in the Zones menu: "Let Auto manage zones".** It replaces the two choices of 26.53.307, and it's the only row about Auto at the top while Auto is on. Ticked, the zones are grey and only the one you're on stands out.
+- **Click a grey zone and it's ticked, and the top tick comes off.** Auto stays on and keeps to the zones you tick. Tick "Let Auto manage zones" again and the zones are grey again; your ticks are kept for next time.
+- Take the tick off yourself and the zones you had ticked are back, or the menu says "Tick a zone". After your last ticked zone is done it's ticked again.
+- **Turning Auto itself off is a row of its own**, "Turn Auto off", at the end of Zones; Order, the Flow Router and `/flow auto` have it as before. With Auto off the top row of Zones turns it on. It reads "Auto: Flow plans your route" now, so nobody takes it for the tick about zones.
+- The folded Zones row says "Auto" while Auto manages them, and how many you ticked while you do.
+
 ## 26.53.309
 
 Not checked in game yet:

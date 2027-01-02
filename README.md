@@ -24,8 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **"Let Auto manage zones"** (26.53.310, not checked in game yet): one tick at the top of the Zones menu while Auto is on. Ticked, the zones are dimmed; click one and it's ticked, the top tick comes off, and Auto stays in the zones you tick. Tick it again and Auto manages them; your ticks are kept for next time.
 - **What a dungeon run asks of you, at a glance** (26.53.308, not checked in game yet): point at the gold key above the Flow Tracker, or at the Dungeons button on the minimap: which dungeon and why, how long it takes, what to get first and where; every quest with Ctrl. Click it onto your route, or off again; Ctrl + click opens its map.
-- **Who picks the zones in Auto, at a glance** (26.53.307, not checked in game yet): two choices at the top of the Zones menu, "Flow picks the zones" and "Only the zones I tick". While Flow picks, the zones are dimmed; click one and Auto stays in the zones you tick. Going back keeps your ticks for the next time.
 - **Flow Look follows your steps** (26.53.304, not checked in game yet): click the eye on the Flow Tracker's title bar and Auto is on: the mobs of the steps where you are come and go by themselves, and one key targets them. Names you typed and eyes you clicked stay, and come first; an eye you click off stays off until its step is done
 - **Which enemy is safe to hit** (26.53.300, not checked in game yet): on each enemy's nameplate a gray band grows with the tank's threat, and your own line runs inside it. The longest gray with the most bare gray in front of your line is the safest; where your line reaches the end, the enemy turns on you. While you tank, your line is the length, and the shortest needs you next. `/flow hud nameplates` shows the race.
 - **The Flow menu at a glance** (26.53.297, not checked in game yet): short names, everything you can show or hide in one place (Show), and Windows that only opens windows. The line under the arrow comes up when you point at it, and is always there only when something special leads. Auto's menu says what it's doing, which zone comes next if you skip this one, and brings a skipped one back
@@ -881,8 +881,8 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
 - **Auto**: Flow manages your zones and picks what's worth doing. It weighs every zone at your level (XP, the way there, how close givers and mobs stand, what's
   in your log there), works the best one until it's done and then the next, and says why each time. Or tick the zones you want in the
   Flow menu's Zones (26.53.216): it takes you through those one at a time, the one you're in first, then the lowest level, and each unticks itself when
-  nothing is left there. Two choices at the top of Zones say which it is (26.53.307, not checked in game yet): "Flow picks the zones", with the zones dimmed, or "Only the zones I tick";
-  a click on a dimmed zone is the second, and your ticks are kept when you go back to the first. The route doesn't leave an
+  nothing is left there. One tick at the top of Zones, "Let Auto manage zones", says which it is (26.53.310, not checked in game yet): ticked, the zones are dimmed;
+  a click on one ticks it and takes the top tick off, and your ticks are kept when you tick that again. The route doesn't leave an
   area while there's something to do in it. A quest far below you is skipped unless your class, a dungeon you ticked, an XP bonus, a
   profession or a quest at your level needs it; the step says which. With Low-level quests ticked (the Flow menu, Route; 26.53.306) those in the zone it
   works are done too, before it moves on, and wait first when your quest log is nearly full. Hand-ins and errands elsewhere are done when they're on the way.

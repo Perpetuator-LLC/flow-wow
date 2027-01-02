@@ -16,7 +16,7 @@
 --      than the one you're in only for a clear gain (FK.Stays). It stays until nothing you can do is left there. A level
 --      gained or a better zone doesn't move you. Or you tick zones (26.53.216): then it works through those, one at a
 --      time (FK.Order), and a ticked one with nothing for you leaves by itself. None left: Flow picks again.
---      Which of the two it is, is the choice at the top of the Zones menu (FM.ChoiceItems, FM.Mine).
+--      Which of the two it is, is the tick at the top of the Zones menu, "Let Auto manage zones" (FM.ZONES, FM.Mine).
 --   2. While there's something to do in the area you're in, the route doesn't leave it (FK.Split, FK.BREAKS).
 --   3. A quest far below you is skipped unless it's for your class, a run you ticked, a bonus, a profession or a quest
 --      at your level. Everything else in your log is parked, with the reason, or safe to drop. With your Low-level quests
@@ -43,7 +43,7 @@ local FM = {}
 ns.focusMode = FM
 
 FM.NAME = "Auto"
-FM.ROW = FM.NAME .. ": Flow manages your zones"   -- (every name the player reads comes from these two: a new name is one edit)
+FM.ROW = FM.NAME .. ": Flow plans your route"   -- (not "your zones", 26.53.310: that's a tick of its own while it's on; every name the player reads comes from these two: a new name is one edit)
 FM.LOOKS, FM.DONE_SECS, FM.STUCK_SECS = 3, 10, 60   -- gatherings and seconds with nothing left before a zone is done
 FM.LOGIN_SECS = 25    -- never in the first seconds: the quest log and the quest data come in bit by bit
 FM.SETTLE, FM.OUT = 30, 300   -- seconds in another zone before it's the area you're in (FK.Area)
@@ -126,7 +126,7 @@ function FM.Picks()
     end
     return type(s.pin) == "table" and s.pin or {}
 end
--- Who picks the zones (26.53.307): false: Flow; true: you, so only the ones you tick. "It's just not clear to me why I can pick zones."
+-- Who picks the zones (26.53.307): false: Auto; true: you, so only the ones you tick. "It's just not clear to me why I can pick zones."
 -- Ticks of yours are that choice. Chosen with none ticked (FM.asking = when) it stands while the menu is open and a moment after: the
 -- route goes on where it is, and with the menu closed and still none ticked Flow picks, so that's what the menu says then.
 function FM.Mine()
@@ -1015,7 +1015,7 @@ function FM.SetPicks(set)
         return picks
     end)
 end
--- "Flow picks the zones" (FM.ChoiceItems). The zone being worked stays until it's done, and your ticks are kept for the other choice.
+-- "Let Auto manage zones" ticked. The zone being worked stays until it's done, and your ticks are kept for when it's off again.
 function FM.LetFlow()
     if not FM.Mine() then return end
     picksChange(function(picks, s)
@@ -1028,7 +1028,7 @@ function FM.LetFlow()
     end)
     if FM.batch then FM.batch.free = true end
 end
--- "Only the zones I tick": the ones you had ticked before. None: it asks for one, and the route goes on where it is.
+-- The same tick taken off: only the zones you tick, first those you had ticked before. None: it asks for one, and the route goes on where it is.
 function FM.OnlyMine()
     if FM.Mine() then return end
     picksChange(function(_, s)
@@ -1115,9 +1115,9 @@ function FM.After()
     return names
 end
 
--- Who picks the zones, in the words of the menu's two choices, and which it is now: "Flow picks the zones: Arathi Highlands now",
+-- Who picks the zones, in the words of the menu's tick, and which it is now: "Auto manages zones: Arathi Highlands now",
 -- "Only the zones you tick: ...". FM.NowWords: the second half, and true when a zone is being worked with nothing about to change.
-FM.FLOW, FM.MINE, FM.YOURS = "Flow picks the zones", "Only the zones I tick", "Only the zones you tick"
+FM.MANAGES, FM.YOURS = FM.NAME .. " manages zones", "Only the zones you tick"
 function FM.NowWords()
     local first = (S().zones or {})[1]
     if FM.Mine() and not next(FM.Picks()) then return "tick a zone" .. (first and " (" .. FM.Names() .. " goes on until you do)" or "") end
@@ -1126,7 +1126,7 @@ function FM.NowWords()
     if FM.wants then return "looking for the next one..." end
     return FM.Names() .. " now", true
 end
-function FM.PickLine() return (FM.Mine() and FM.YOURS or FM.FLOW) .. ": " .. (FM.NowWords()) end
+function FM.PickLine() return (FM.Mine() and FM.YOURS or FM.MANAGES) .. ": " .. (FM.NowWords()) end
 function FM.Short()
     if FM.split and not FM.Zones()[FM.split.zone] then return FM.NAME .. ": " .. tostring(ns.nav.ZoneNameOf(FM.split.zone)) .. " first" end
     return FM.NAME .. ": " .. FM.Names(1)
@@ -1140,7 +1140,7 @@ function FM.Why(g)
     local how, N = FM.how[g.key], ns.nav
     if how == "zone" then
         local zone = placeOf(g, context())
-        return string.format("%s is %s: %s.", tostring(N.ZoneNameOf(zone)), FM.Picks()[zone] and "one of the zones you ticked" or "the zone Flow picked", tostring((S().zones[1] or {}).why))
+        return string.format("%s is %s: %s.", tostring(N.ZoneNameOf(zone)), FM.Picks()[zone] and "one of the zones you ticked" or "the zone " .. FM.NAME .. " picked", tostring((S().zones[1] or {}).why))
     end
     if how == "area" then return string.format("You're in %s, and %s finishes what you can do here before you leave.", tostring(N.ZoneNameOf(FM.AreaZone())), FM.NAME) end
     if how == "way" then return string.format("It's handed in when your way goes past it: %s makes no trip for it.", FM.NAME) end
@@ -1194,7 +1194,7 @@ function FM.Tip()
     local s, out = S(), { FM.Title() }
     for _, z in ipairs(s.zones or {}) do out[#out + 1] = z.name .. ": " .. tostring(z.why) .. "." end
     local after = FM.After()
-    out[#out + 1] = (FM.Mine() and FM.YOURS or FM.FLOW) .. (after[1] and ". After this: " .. table.concat(after, ", ") or "") .. "."
+    out[#out + 1] = (FM.Mine() and FM.YOURS or FM.MANAGES) .. (after[1] and ". After this: " .. table.concat(after, ", ") or "") .. "."
     if FM.split then out[#out + 1] = string.format("In %s now: the route doesn't leave while there's something to do here.", tostring(ns.nav.ZoneNameOf(FM.split.zone))) end
     for _, l in ipairs(FM.HeldLines()) do out[#out + 1] = l.text .. "." end
     local parked, drop = FM.Counts()
@@ -1222,30 +1222,39 @@ local function shows(it, refresh)
     refresh(it)
     return it
 end
--- A tick, always there. (leads: while it's on it's what the folded Zones row of the Flow menu says, not a tick to count: Menu.SectionState.)
+-- Auto's own switch, at the top while it doesn't lead. (leads: while it's on it's what the folded Zones row of the Flow menu says, not a
+-- tick to count: Menu.SectionState.) Once it leads, the tick for the zones stands there instead (FM.ZONES), and its way out is FM.OffItem.
 function FM.TopItem()
     return shows({ text = ns.theme:ModeText("auto", FM.ROW), stay = true, autoRow = true, leads = true, state = FM.NAME, func = FM.Toggle }, function(it)
+        it.gone = ns.routeMode.Zoned() ~= nil or nil
         it.checked = FM.Lit()
         it.tipLines = { FM.ROW, FM.VS, "Your own zones wait, and come back when you turn it off." }
-        if FM.On() then it.tipLines[4] = tostring(S().zones[1].name) .. ": " .. tostring(S().zones[1].why) .. "." end
         if S().on and not it.checked then it.tipLines[4] = "Click: " .. FM.NAME .. " leads again." end
     end)
 end
--- (26.53.307) Who picks the zones: two choices under it while it leads, one of them always lit. "It's weird that I can select different
--- zones ... maybe there can be a checkbox to have Flow auto pick the zones, or the user can override it." While Flow picks, the zones
--- under them are dimmed and show no tick (N.ZoneMenuItems); a click on one is the second choice, with that one ticked.
-function FM.ChoiceItems()
-    local function row(choice, text, mine, set, tip)
-        local it = ns.menu.Radio("zonesBy", choice, text, function() return FM.Mine() == mine end, set, tip)
-        local lit = it.refresh
-        it.indent, it.minor = true, true
-        return shows(it, function(r) lit(r); r.gone = ns.routeMode.Zoned() == nil or nil end)
-    end
-    return row("flow", FM.FLOW, false, FM.LetFlow, "The one worth most at your level, then the next. The zone you're on now is finished first. Your ticks are kept for the other choice."),
-        row("mine", FM.MINE, true, FM.OnlyMine, FM.NAME .. " stays in those, one at a time: the one you're in first, then the lowest level. "
-            .. "One with nothing left for you unticks itself. After the last, Flow picks again.")
+-- (26.53.310) "Let Auto manage zones": the one tick at the top while Auto leads. "Under each, like zones, dungeons, we have a toggle that says
+-- let auto manage, and then it just kind of shows it all disabled. The user can go through and click on one of them, and if they do, it
+-- unchecks that." What a list needs for it is a part like this one (Menu.AutoTick, Menu.AutoDim); the zone rows are N.ZoneMenuItems'.
+FM.ZONES = { what = "zones",
+    shows = function() return ns.routeMode.Zoned() ~= nil end,
+    on = function() return not FM.Mine() end,
+    set = function(on) if on then FM.LetFlow() else FM.OnlyMine() end end,
+    now = function(zone) return (ns.routeMode.Ask("zones") or {})[zone] end,
+    tip = function()
+        local out = { "Let " .. FM.NAME .. " manage zones", "Ticked: " .. FM.NAME .. " goes to the zone worth most at your level, then the next. Your ticks are kept.",
+            "Not ticked: " .. FM.NAME .. " stays in the zones you tick, one at a time. When they're done this is ticked again.",
+            FM.NAME .. " itself is on either way. \"Turn " .. FM.NAME .. " off\" is at the end of the list." }
+        if FM.On() then out[5] = "Now " .. tostring(S().zones[1].name) .. ": " .. tostring(S().zones[1].why) .. "." end
+        return out
+    end }
+-- The way out of Auto, at the end of the list: only while the switch at the top isn't there.
+FM.OFF_TIP = "Your own zones, dungeon runs and route are back."
+function FM.OffItem()
+    return shows({ text = "Turn " .. FM.NAME .. " off", stay = true, autoOff = true, func = function() FM.Stop() end, tip = FM.OFF_TIP }, function(it)
+        it.gone = ns.routeMode.Zoned() == nil or nil
+    end)
 end
--- Under those only what nothing else in the list says: tick a zone, it's choosing, it starts when the menu closes, or what Auto waits for.
+-- Under it only what nothing else in the list says: tick a zone, it's choosing, it starts when the menu closes, or what Auto waits for.
 -- (The zone of now has its sign in the list.)
 function FM.LineItem()
     return shows({ label = true, whoPicks = true, indent = true }, function(it)
@@ -1264,7 +1273,7 @@ function FM.ZoneTip(zone)
     local with = {}
     for z, name in pairs(FM.Kept()) do if z ~= zone then with[#with + 1] = tostring(name) end end
     table.sort(with)
-    return "Flow picks the zones now. Click: only the zones you tick, with this one ticked" .. (with[1] and ", and " .. table.concat(with, ", ") .. " as before" or "") .. "."
+    return FM.MANAGES .. " now. Click: only the zones you tick, with this one ticked" .. (with[1] and ", and " .. table.concat(with, ", ") .. " as before" or "") .. "."
 end
 FM.BACK_MAX = 2   -- (more skipped zones than this are in a pull-out)
 -- Its own menu's list of zones: the Flow menu's, so there's one list with one set of ticks.
@@ -1288,7 +1297,7 @@ function FM.NowLines()
     end
     for i, z in ipairs(s.zones) do
         out[#out + 1] = { zone = z.zone, name = tostring(z.name), after = area and out[1].name or nil, tip = z.why and z.why .. "." or nil,
-            text = (i > 1 and "And: " or area and "Next: " or "Now: ") .. tostring(z.name) .. (FM.Picks()[z.zone] and " (you ticked it)" or " (Flow's pick)") }
+            text = (i > 1 and "And: " or area and "Next: " or "Now: ") .. tostring(z.name) .. (FM.Picks()[z.zone] and " (you ticked it)" or " (" .. FM.NAME .. "'s pick)") }
     end
     return out
 end
@@ -1329,12 +1338,12 @@ function FM.MenuItems()
     FM.LookAhead()
     if FM.On() then
         if not items[#items].rule then items[#items + 1] = { rule = true } end
-        add("Who picks the zones", function() C_Timer.After(0.05, function() ns.menu:Open(FM.ZoneItems()) end) end,
-            FM.FLOW .. ", or only the zones you tick.", { opens = true })
+        add("Choose zones", function() C_Timer.After(0.05, function() ns.menu:Open(FM.ZoneItems()) end) end,
+            "Let " .. FM.NAME .. " manage zones, or tick the ones it stays in.", { opens = true })
         add("What's parked, and why", function() ns.questHere.ShowAll() end,
             "Flow Quest Log: every quest you have, with why it waits or that nothing needs it.")
     end
-    add("Turn " .. FM.NAME .. " off", FM.Stop, "Your own zones, dungeon runs and route are back.")
+    add("Turn " .. FM.NAME .. " off", FM.Stop, FM.OFF_TIP)
     return items
 end
 -- The Flow menu's row, the first of the three under Order (Menu.lua).
@@ -1450,7 +1459,7 @@ ns.commands.focusmode = ns.commands.auto   -- (its name until 26.53.228: a macro
 ns:Register("help", "auto", { order = 8.5, title = FM.NAME, lines = {
     "/flow auto on - Flow picks the zone worth doing at your level, and the next when it's done (the Flow menu, Order or Zones); off turns it off",
     "/flow auto skip - not this zone: on to the next",
-    "/flow zones on <zone> - with it on: only the zones you tick, this one too; /flow zones none: Flow picks the zones",
+    "/flow zones on <zone> - with it on: only the zones you tick, this one too; /flow zones none: Auto manages zones",
     "/flow auto - who picks, the zone being worked and why, the zones it weighed, and which quests are parked",
 } })
 

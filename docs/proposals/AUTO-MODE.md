@@ -6,7 +6,7 @@ proposals at the end, not built. The player, level 38: "I want Flow to just tell
 optimal thing for me to go do", with low quests cleaned up, except those the dungeons, professions and class quests need
 ("it's because, you need this for this"), and a route that finishes a place before it leaves.
 
-One tick, off by default, never switched on by itself: the Flow menu, the top row of Zones, **Auto: Flow manages your zones**. The same switch is
+One tick, off by default, never switched on by itself: the Flow menu, the top row of Zones, **Auto: Flow plans your route**. The same switch is
 **Auto** under Order and in the Flow Router.
 
 ## One of three
@@ -41,8 +41,9 @@ through those." Tick them in the Flow menu, Zones: Flow works only through those
 there now, and the most of them on a tie. None ticked: Flow picks.
 
 - A click adds or removes one. Flow chooses once, when you've stopped ticking and the menu is closed; the zone being worked goes on when it's still yours.
-- Two choices at the top of the Zones menu say which of the two it is (26.53.307): "Flow picks the zones", with the zones dimmed and no tick shown, and "Only the zones I tick". A click on
-  a dimmed zone is the second with that zone ticked. Back to the first finishes the zone it's on and keeps the ticks for the next time. The second with none ticked asks for one; closed like that, Flow picks.
+- One tick at the top of the Zones menu says which of the two it is (26.53.310; two choices in 26.53.307): **Let Auto manage zones**. Ticked, the zones are dimmed and show no tick. A click on one ticks it and
+  takes the top tick off. Ticked again, Auto finishes the zone it's on and the ticks are kept for the next time. Taken off with none ticked it asks for one; closed like that, it's ticked again.
+  The same tick may stand over the Dungeons list later; that isn't built.
   Unticking the one being worked by hand moves on.
 - A zone with nothing left for you, or only quests far below you (with Low-level quests ticked, those are done first), unticks itself: the Zones list's own "done for now" (`N.ZoneWork`, `N.SpentZones`), three
   gatherings and ten seconds in a row. Chat says it once, its row says it, and it's offered again when there's a quest to take there or you've gained a level.

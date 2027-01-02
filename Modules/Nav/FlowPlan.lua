@@ -519,7 +519,7 @@ function FP.Choices()
     local N, F = ns.nav, ns.focus
     local o = { leads = FP.Leads(), kinds = {}, lines = nil, zones = FP.Zones(), quests = FP.Quests(), zonesFirst = N.ZonesFirstOn() }
     if ns.routeMode.Zoned() then   -- (Auto's ticks: in its own words)
-        o.zoneHead = ns.routeMode.AskZoned("flowPicks") and "Zones: Flow picks them" or "Zones: only the ones you tick"
+        o.zoneHead = ns.routeMode.AskZoned("flowPicks") and "Zones: Auto manages them" or "Zones: only the ones you tick"
         o.zoneTip = function(zone) return ns.routeMode.AskZoned("zoneTip", zone) end
     end
     for i, key in ipairs(FP.KINDS) do

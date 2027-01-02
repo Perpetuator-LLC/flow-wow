@@ -1151,6 +1151,23 @@ function Menu.Radio(kind, choice, text, isOn, set, tip)
         refresh = function(it) it.checked = isOn() and true or false end,
         func = set }
 end
+-- (26.53.310) A list of ticks that Auto can manage: one tick at its top, "Let Auto manage zones". Ticked: its rows are dimmed and show
+-- none of your ticks. A click on one ticks it and takes the top tick off; Auto itself stays on either way. The zones have it (FM.ZONES,
+-- FocusMode.lua); any other list is a part of its own, with the same two calls. "The same can happen on the dungeons."
+-- part = { what = "zones", shows = fn() -> does Auto lead now (the tick is there)?, on = fn() -> it manages them, set = fn(on),
+--   now = fn(id) -> it's on this one now (never dimmed), tip = fn() -> lines }
+function Menu.AutoTick(part)
+    local it = { text = ns.theme:ModeText("auto", "Let " .. ns.focusMode.NAME .. " manage " .. part.what), stay = true, leads = true, state = ns.focusMode.NAME, autoTick = part.what,
+        func = function() part.set(not part.on()) end }
+    it.refresh = function(row)
+        row.gone = not part.shows() or nil
+        row.checked, row.tipLines = part.on() and true or false, part.tip()
+    end
+    it.refresh(it)
+    return it
+end
+-- For a row's `dim`: true, or nil.
+function Menu.AutoDim(part, id) return part.shows() and part.on() and not part.now(id) or nil end
 -- (26.52.75) Which way a bar grows, as parts for Menu.SafeRows: its heading, up, down, left, right, by its place.
 -- get() -> the way you chose, or nil; set(dir or nil); auto: what "By its place" does, in words.
 -- (26.53.248) place() -> the way it grows by its place now, chosen or not, by the same rule as the bar: "By its place (up)".

@@ -97,7 +97,7 @@ words("nav", { ON, OFF, { "why" }, { "include", next = KINDS }, { "sort", next =
     { "markers", next = { { "dots" }, { "arrows" } } }, { "quests" }, { "optimal" }, { "complete" }, { "xp", next = ONOFF, quiet = true }, { "distance" },
     { "learn" }, { "forget" }, { "stops", quiet = true }, { "hidden", quiet = true }, { "unhide", quiet = true } })
 local ZONE = { list = function() return pluck(ns.nav.ZoneChoicesNow(), "name") end, free = "<a zone>" }
-words("zones", { { "all" }, { "none", "no zone ticked; with Auto on, Flow picks the zones" }, { "here", "only the one you're in" }, { "first", "finish each zone before leaving it" },
+words("zones", { { "all" }, { "none", "no zone ticked; with Auto on it manages zones" }, { "here", "only the one you're in" }, { "first", "finish each zone before leaving it" },
     { "on", next = ZONE }, { "off", next = ZONE } })
 words("way", { { "clear" }, { "repair" }, { "vendor" }, { "flight" }, { "inn" }, { "bank" }, { "auction" }, { "mail" },
     list = group, free = "<x> <y> [note]" })

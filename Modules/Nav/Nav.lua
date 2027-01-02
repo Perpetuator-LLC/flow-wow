@@ -2489,11 +2489,8 @@ function N.AheadNote(above)
         above, above == 1 and "" or "s")
 end
 
--- (26.53.307) While Flow picks the zones (Auto, FM.Mine) a zone's row is dimmed and still takes a click: nil, or true. Not the one it's on.
-function N.ZoneDim(zone)
-    local RM = ns.routeMode
-    return RM.AskZoned("flowPicks") == true and not (RM.Ask("zones") or {})[zone] or nil
-end
+-- (26.53.307) While Auto manages the zones a zone's row is dimmed and still takes a click: nil, or true. Not the one it's on.
+function N.ZoneDim(zone) return ns.menu.AutoDim(ns.focusMode.ZONES, zone) end
 -- "Every zone, by continent" (0.35.523): every zone with quests you haven't
 -- done, whatever their levels, under its continent (yours first), the
 -- lowest first; a tick picks it. Pure but for the lookups, which the tests
@@ -2561,7 +2558,7 @@ function N.ZoneLines()
         out[#out + 1] = "  " .. (c.on and "[x] " or "[ ] ") .. N.ZoneChoiceText(c)
         if c.left then out[#out + 1] = "        " .. ns.zonesLeft.SplitText(c.left) end   -- (26.52.81: which quests those are)
     end
-    out[#out + 1] = who and "  /flow zones on <zone>: only the zones you tick, this one too; /flow zones off <zone> unticks it; /flow zones here: only this one; /flow zones none: Flow picks the zones"
+    out[#out + 1] = who and "  /flow zones on <zone>: only the zones you tick, this one too; /flow zones off <zone> unticks it; /flow zones here: only this one; /flow zones none: Auto manages zones"
         or "  /flow zones on <zone> picks a zone; /flow zones off <zone> leaves it out; /flow zones all | none | here; /flow zones first (on or off)"
     return out
 end
@@ -2643,7 +2640,7 @@ function N.UntickItem(always)   -- (always: the row also when there's nothing to
     if it.disabled and not always then return nil end
     return it
 end
--- The Flow menu's entries: "Auto: Flow manages your zones", while it leads who picks the zones, then a tick a zone (your zones, then the suggested,
+-- The Flow menu's entries: one row about Auto (its switch, or while it leads "Let Auto manage zones"), then a tick a zone (your zones, then the suggested,
 -- then the rest, each with its levels and a tooltip of what it holds), then
 -- (under a line) the quick choices. ("Finish each zone before leaving it" is
 -- under Order.)
@@ -2674,8 +2671,8 @@ function N.ZoneMenuItems()
         items[#items + 1] = it
     end
     items[1] = top
-    items[2], items[3] = FM.ChoiceItems()
-    items[4] = FM.LineItem()
+    items[2] = ns.menu.AutoTick(FM.ZONES)
+    items[3] = FM.LineItem()
     local spent = N.UntickItem(true)
     local had = not spent.disabled   -- (after its click it stays, and says there's nothing more)
     yours(spent, function(row) had = had or not row.disabled return had end)
@@ -2726,6 +2723,7 @@ function N.ZoneMenuItems()
         items[#items + 1] = { text = here and ("Current zone only (" .. N.ZoneNameOf(here) .. ")") or "Current zone only", stay = true,
             func = function() N.SelectZones("here") end }
     end
+    items[#items + 1] = FM.OffItem()
     return items
 end
 
