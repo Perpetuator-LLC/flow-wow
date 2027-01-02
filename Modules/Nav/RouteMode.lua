@@ -20,7 +20,7 @@
 --     pick = fn(nav, step key or nil, toCustom) -> true: it took the pick (N:Select),
 --     word = "Auto",  title = fn() -> "Auto: Arathi Highlands",  short = fn() -> the same for a narrow place,
 --     empty = fn() -> words for an empty route,
---     refuses = fn(quest) -> why a quest given here isn't on the route, or nil,
+--     refuses = fn(quest) -> why a quest given here isn't on the route, or nil; and "low": your Low-level quests tick would change it,
 --     why = fn(step) -> words, or nil: why the mode has it on the route (WhyHere.lua),
 --     choice = fn() -> string,      -- changes when YOU change it (LoginPromise.lua, RouteWatch.lua)
 --     idle = fn() -> words, or nil, -- it's waiting: the bar says so
@@ -33,6 +33,8 @@
 --     stays = fn(step) -> bool,     -- a crossing never leaves this one behind (WholeWay.lua)
 --     keeps = fn(step) -> bool,     -- a quest to pick up that stays although its zone isn't one of the mode's
 --     parked = fn(quest) -> why it's off your route, true when nothing needs it (Flow Quest Log),
+--     took = fn(quest) -> true: far below you, but taken by your Low-level quests tick, so not one to drop for that (QuestReview.lua),
+--     lowLast = fn(quest, level) -> true: it waits before all others when your quest log is nearly full (LeanLog.lua, LogRoom.lua),
 --     customAdded = fn(),           -- you added to your custom route: the mode lets it lead
 --     whyHow = "click ...",         -- what changes the mode's own reason (WhyHere.lua)
 --     -- (26.53.125, for "Only this quest":)

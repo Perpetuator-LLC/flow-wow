@@ -42,7 +42,7 @@ there now, and the most of them on a tie. None ticked: Flow picks.
 
 - A click adds or removes one. Flow chooses once, when you've stopped ticking and the menu is closed; the zone being worked goes on when it's still yours.
 - "Untick my 3 zones: Flow picks again" clears them all and finishes the zone it's on. Unticking the one being worked by hand moves on.
-- A zone with nothing left for you, or only quests far below you, unticks itself: the Zones list's own "done for now" (`N.ZoneWork`, `N.SpentZones`), three
+- A zone with nothing left for you, or only quests far below you (with Low-level quests ticked, those are done first), unticks itself: the Zones list's own "done for now" (`N.ZoneWork`, `N.SpentZones`), three
   gatherings and ten seconds in a row. Chat says it once, its row says it, and it's offered again when there's a quest to take there or you've gained a level.
 - The ticks are Auto's own. The zones you ticked before aren't written while it's on, and count again when it's off.
 - The list's top line says who chooses and which zone is on now; that zone has its own sign, the ticks are yours.
@@ -59,12 +59,32 @@ step for them. A level gained or a better zone never moves you. You can say "not
 | finished, and something needed comes after it | yes |
 | finished, elsewhere on this continent | when it's on the way |
 | finished, across the sea | when you're next there |
-| far below you, nothing needs it | no: safe to drop |
+| far below you, nothing needs it | no: safe to drop. With your Low-level quests tick (26.53.306): yes in the zone, or where you are |
 | anything else in your log | no: parked, with the reason |
 | new | only in the zone |
 
 "Far below you" is no new number: a quest to pick up more than 4 levels under you (`N.LOW_QUEST_BELOW`), one in your log from 6 under,
 where its XP goes down (`X.Share`, the same line as `PS.GREY` and `N.StepAtLevel`).
+
+**Low-level quests ticked** (26.53.306). "I was expecting it to accept the low-level quest that he has, and it didn't. And I have it checked to do low-level
+quests." Then one far below you is a quest like any other in the zone being worked and the area being finished: taken, done before the zone is left. The sums
+a zone is chosen by still leave them out, and no trip is made for one. The quest log stays lean: nearly full, they wait before all others. One in your log for
+another zone stays parked and safe to drop, unless you took it while the tick was on.
+
+**Your other Route includes ticks.** Unticked, a kind is off the route in Auto as on any other. Ticked:
+
+| Tick | In Auto |
+|---|---|
+| Current quests | by the table above |
+| New quests | in the zone being worked; from elsewhere what something needs |
+| Battlegrounds | the ones in your log wherever they are; new ones in the zone being worked |
+| XP bonuses | wherever they are |
+| Trainers | new spells after a level, and riding, are trips of their own; the others when they're close to your way |
+| Repeatable hand-ins | in the zone being worked, when they're close to your way |
+| Profession steps, the bank | when they're close to your way |
+| Repair, selling | a trip of its own when it's urgent, otherwise when it's close to your way |
+| Flight paths, the hearthstone | as on any route |
+| Crossings | when something on the route is over there |
 
 **What a quest is needed for.** `QP.Of` (Quests/Purpose.lua) walks forward through what can only be taken after it: a quest for your
 class, a run you ticked, an XP bonus, a profession you have, or a quest at your level at most three further on. Flow Planner's "Level as

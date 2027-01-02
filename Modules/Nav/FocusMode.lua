@@ -18,7 +18,9 @@
 --      time (FK.Order), and a ticked one with nothing for you leaves by itself. None left: Flow picks again.
 --   2. While there's something to do in the area you're in, the route doesn't leave it (FK.Split, FK.BREAKS).
 --   3. A quest far below you is skipped unless it's for your class, a run you ticked, a bonus, a profession or a quest
---      at your level. Everything else in your log is parked, with the reason, or safe to drop.
+--      at your level. Everything else in your log is parked, with the reason, or safe to drop. With your Low-level quests
+--      tick on (26.53.306) one is a quest like any other in the zone being worked and the area being finished; no zone is
+--      chosen by them, no trip made for one, and with the log nearly full they wait first (LeanLog.lua, LogRoom.lua).
 --   4. Hand-ins and errands elsewhere are done when they're on the way (the planner's optional steps).
 --
 -- One thing leads at a time, the last you asked for: ticking Auto stops professions mode and puts the
@@ -29,6 +31,7 @@
 -- ns.db.focusMode = { on, n (goes up with each choice of yours), zones = { { zone, name, why, at, now } } being worked,
 --   pin = { [zone] = name } the ones you ticked (nil: Flow picks; until 26.53.216 one zone's number: FM.Picks reads both),
 --   skip = { [zone] = name } (you said no), stuck = { [zone] = { level, done } } (nothing could be done there at that level),
+--   low = { [quest] = true } (far below you, taken while that tick was on: not one to drop),
 --   area = zone (the one you're finishing), custom (your custom route leads), pick (its first step, put away meanwhile), log = { line }, weighed = { line } }
 -------------------------------------------------------------------------------
 
@@ -50,6 +53,7 @@ FM.LOG = 14
 FM.PICK_SECS = 1.5    -- seconds after your last tick before it chooses: several ticks move the route once
 FM.gen = 0            -- gatherings it has cut
 FM.how, FM.aside, FM.left, FM.waits, FM.held, FM.ids = {}, {}, {}, {}, {}, {}
+FM.lowIds = {}        -- { [quest] = true }: the ones counted in FM.left that are there for the Low-level quests tick
 
 ns:OnLoad(function(saved) saved.focusMode = saved.focusMode or {} end)
 ns:PerCharacter("focusMode")
@@ -177,9 +181,27 @@ function FM.AreaZone()
     local zone = FM.area and FM.area.zone or s.area
     return not (s.skip and s.skip[zone or 0]) and zone or nil
 end
+-- Your Low-level quests tick (Route includes).
+function FM.TakesLow() return ns.nav:Includes("lowQuests") and true or false end
+-- Is it a quest to pick up that only that tick makes one for the route?
+function FM.LowOne(id, level) return FK.Low(tonumber(level), FM.Level(), true) and not QP.For(id) end
+-- One you took while it was on isn't one to drop because it's far below you, for as long as the tick stays.
+function FM.Took(id) return FM.TakesLow() and (S().low or {})[id] == true end
+function FM.Taken(id)
+    local src = ns.quests:Source()
+    local q = FM.On() and FM.TakesLow() and src and src.get(id)
+    if not (type(q) == "table" and FM.LowOne(id, q.level)) then return end
+    local s = S()
+    s.low = s.low or {}
+    s.low[id] = true
+end
+function FM.Gone(id) if S().low then S().low[id] = nil end end
+ns:On("QUEST_ACCEPTED", function(a, b) FM.Taken(b or a) end)
+ns:On("QUEST_REMOVED", function(id) FM.Gone(id) end)
+
 local function context()
     local N, me = ns.nav, ns.nav:PlayerPos()
-    return { zones = FM.Zones(), area = FM.AreaZone(), level = FM.Level(),
+    return { zones = FM.Zones(), area = FM.AreaZone(), level = FM.Level(), low = FM.TakesLow(),
         myCont = me and me.cont, me = me, pick = N.selection and N.selection.first or nil }
 end
 
@@ -201,6 +223,7 @@ local function judge(g, id, c, ready)
     if not s.purpose and (g.classQuest or g.questKind == "class") then s.purpose = { code = "class", ahead = 0 } end
     if not s.purpose and g.boon then s.purpose = { code = "boon", what = "XP bonus", ahead = 0 } end
     local how, why = FK.Judge(s, c)
+    s.low = c.low and not s.finished and not s.purpose and (how == "zone" or how == "area") and FK.Low(level, c.level, pickup)
     return how, why, s
 end
 
@@ -282,7 +305,7 @@ end
 -- N:Collect's cut.
 function FM.Filter(list)
     local N, c = ns.nav, context()
-    local how, aside, quests, all, kept = {}, {}, {}, {}, {}
+    local how, aside, quests, all, kept, lows = {}, {}, {}, {}, {}, {}
     local hidden = ns.db.nav.hidden or {}
     local parked = {}   -- { [zone] = { [quest] = true } }: yours at your level that only wait for their zone's turn
     FM.all = list
@@ -299,6 +322,7 @@ function FM.Filter(list)
             else
                 local h, why, s = judge(g, id, c)
                 how[key] = h
+                if s.low then lows[id] = true end
                 quests[id] = quests[id] or { open = false }
                 quests[id].any = true
                 if s.zone and not s.pickup and (h == "way" or why == "zone" or why == "sea") and not g.blockedBy and not hidden[key] and N.StepAtLevel(g) then
@@ -405,7 +429,7 @@ function FM.Filter(list)
         for _ in pairs(ids) do waits[zone] = waits[zone] + 1 end
     end
     FM.how, FM.aside, FM.left, FM.waits = how, aside, left, waits
-    FM.ids, FM.counting = counted, true   -- (until FM.Held: some of them may turn out to be held)
+    FM.ids, FM.lowIds, FM.counting = counted, lows, true   -- (until FM.Held: some of them may turn out to be held)
     FM.kept, FM.of, FM.gen = #kept, #list, FM.gen + 1
     return kept
 end
@@ -431,12 +455,26 @@ function FM.HardOnes(shown, blocked)
     end
     return out
 end
+local function uncount(id)
+    for zone, ids in pairs(FM.ids) do
+        if ids[id] then ids[id] = nil; FM.left[zone] = math.max(0, (FM.left[zone] or 0) - 1) end
+    end
+end
+-- How many of the quests left in a zone are there for your Low-level quests tick.
+function FM.LowLeft(zone)
+    local n = 0
+    for id in pairs(FM.ids[zone] or {}) do if FM.lowIds[id] then n = n + 1 end end
+    return n
+end
 function FM.Held(shown, blocked)
     local held, c = {}, context()
+    -- (One far below you that waits for room in your quest log doesn't keep you in its zone.)
+    for _, g in ipairs(blocked or {}) do
+        local id = g.leanHeld and tostring(g.key):find("^pickup:") and questOf(g.key)
+        if id and FM.lowIds[id] then uncount(id) end
+    end
     for id, g in pairs(FM.HardOnes(shown, blocked)) do
-        for zone, ids in pairs(FM.ids) do
-            if ids[id] then ids[id] = nil; FM.left[zone] = math.max(0, (FM.left[zone] or 0) - 1) end
-        end
+        uncount(id)
         local zone = ns.quests:InLog(id) and FM.how[g.key] and FM.how[g.key] ~= "way" and placeOf(g, c)
         if zone then
             local h = held[zone] or { n = 0, names = {} }
@@ -1013,13 +1051,14 @@ function FM.Title()
     if FM.split and not FM.Zones()[FM.split.zone] then
         return string.format("%s: %s first (%s), then %s", FM.NAME, tostring(ns.nav.ZoneNameOf(FM.split.zone)), plural(FM.split.n, "quest", "quests"), FM.Names())
     end
-    local n = 0
-    for _, e in ipairs(s.zones) do n = n + (FM.left[e.zone] or 0) end
+    local n, low = 0, 0
+    for _, e in ipairs(s.zones) do n, low = n + (FM.left[e.zone] or 0), low + FM.LowLeft(e.zone) end
     local held
     for _, e in ipairs(n == 0 and s.zones or {}) do held = held or FM.HeldWords(e.zone) end
     if n == 0 then n = z.now or 0 end
-    local after = #FM.After()
-    return string.format("%s: %s, %s%s", FM.NAME, FM.Names(), held or plural(n, "quest", "quests") .. " at your level", after > 0 and (", then " .. plural(after, "more zone", "more zones")) or "")
+    local after, count = #FM.After(), plural(n - low, "quest", "quests") .. " at your level"
+    if low > 0 then count = (n > low and count .. " and " or "") .. plural(low, "low-level one", "low-level ones") end
+    return string.format("%s: %s, %s%s", FM.NAME, FM.Names(), held or count, after > 0 and (", then " .. plural(after, "more zone", "more zones")) or "")
 end
 -- The zones you ticked that come after the ones being worked, by name.
 function FM.After()
@@ -1075,20 +1114,28 @@ function FM.Parked(id)
     if a.why == "run" then return "parked: for a dungeon you haven't ticked" end
     if a.why == "low" then
         if a.purpose then return string.format("parked: %s, and %s is on %s", QP.Short(a.purpose), FM.NAME, on) end
+        if FM.Took(id) then return string.format("parked: low-level%s, and %s is on %s", where and (", in " .. where) or "", FM.NAME, on) end
         return string.format("level %s, %d levels under you, and nothing needs it", tostring(a.level), (FM.Level()) - (a.level or 0)), true
     end
     if where and FM.Picks()[a.zone] then return string.format("parked: %s comes after %s", where, on) end
     return string.format("parked: %s%s is on %s", where and ("it's in " .. where .. ", and ") or "", FM.NAME, on)
 end
 function FM.riding(id) return FM.how[id .. ":done"] == "way" end
--- Why a quest given here isn't on the route (OffRoute.lua), or nil: not for Auto's reasons.
+-- Why a quest given here isn't on the route (OffRoute.lua), or nil: not for Auto's reasons. And "low" when it's your Low-level quests
+-- tick that would change it. (A zone counts by who gives the quest too: a delivery may be filed under where it goes.)
+FM.LOW_OFF = "it's low-level for you, and Low-level quests is off"
 function FM.Refuses(id)
     local src, ZQ = ns.quests:Source(), ns.zoneQuests
     local q = src and src.get and src.get(id)
     if type(q) == "table" then
-        if FK.Low(tonumber(q.level), FM.Level(), true) and not QP.For(id) then return "it's far below you, and nothing needs it" end
-        local ui = q.zoneId and ZQ and ZQ.UiOf and ZQ.UiOf(q.zoneId)
-        if ui and FM.Zones()[ns.nav.ZoneOf(ui)] then return nil end
+        for _, area in ipairs({ q.zoneId or 0, q.starter and q.starter.zoneId or 0 }) do
+            local ui = area > 0 and ZQ.UiOf(area)
+            if ui and FM.Zones()[ns.nav.ZoneOf(ui)] then
+                -- (One for a dungeon you haven't ticked: that's why, and it's said as on any route.)
+                if not FM.TakesLow() and FM.LowOne(id, q.level) and not ns.dungeons:Unpicked(id) then return FM.LOW_OFF, "low" end
+                return nil
+            end
+        end
     end
     return FM.NAME .. " takes new quests only in " .. FM.Names()
 end
@@ -1113,7 +1160,7 @@ function FM.Counts()
     local parked, drop = 0, 0
     for id, a in pairs(FM.aside) do
         if ns.quests:InLog(id) and not a.finished then
-            if a.why == "low" and not a.purpose then drop = drop + 1 else parked = parked + 1 end
+            if select(2, FM.Parked(id)) then drop = drop + 1 else parked = parked + 1 end
         end
     end
     return parked, drop
@@ -1258,7 +1305,8 @@ ns:Register("routeMode", "focus", {
     objective = "auto", start = function() FM.Start() end, started = function() return S().on == true end, lit = FM.Lit, choosing = FM.Choosing,
     ended = FM.NAME .. " is off, and your own zones are back.", color = function() return ns.theme:ModeColor("auto") end,
     yourTicks = true, zonesFirst = true, yourRuns = true, whyHow = "click " .. FM.NAME .. " under the Flow Tracker",
-    area = safely(function(...) return FM.Area(...) end), stays = FM.Stays, keeps = FM.Keeps, parked = FM.Parked, customAdded = FM.CustomAdded,
+    area = safely(function(...) return FM.Area(...) end), stays = FM.Stays, keeps = FM.Keeps, parked = FM.Parked, took = FM.Took,
+    lowLast = function(id, level) return FM.TakesLow() and FM.LowOne(id, level) end, customAdded = FM.CustomAdded,
     setZone = FM.SetPick, setZones = FM.SetPicks, picks = FM.Picks, doneZones = FM.DoneZones, zoneLine = FM.PickLine,
     aside = function() if type(FM.all) == "table" then return FM.all, FM.NAME end end,
     asideBy = function(words) if words == FM.NAME then return FM.NAME, "turn it off" end end,

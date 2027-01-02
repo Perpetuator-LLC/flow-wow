@@ -958,10 +958,10 @@ function Menu.GroupItems(group)
     for _, k in ipairs(nav.Kinds()) do
         local key, def = k.key, k.def
         if def.group == group then
-            items[#items + 1] = short({ text = def.label, tip = def.tip, kind = key, stay = true, minor = true, indent = true,
+            items[#items + 1] = short({ text = def.label, tip = nav.KindTip(def), kind = key, stay = true, minor = true, indent = true,
                 checked = nav:Includes(key),
                 refresh = function(it) it.checked = nav:Includes(key) end,
-                func = function() nav:SetKind(key, not nav:Includes(key)) end }, def.label, def.tip)
+                func = function() nav:SetKind(key, not nav:Includes(key)) end }, def.label, nav.KindTip(def))
         end
     end
     return items
@@ -1045,10 +1045,10 @@ function Menu.KindItems()
             items[#items + 1] = { text = name .. " (your custom route instead)", kind = key, disabled = true, checked = false,
                 tip = "On a custom route the quest lines you picked are the quests on your route. Your usual tick here comes back when you clear it." }
         elseif key ~= "professions" then   -- (professions: a section of their own, Menu.ProfessionItems)
-            items[#items + 1] = ns.settings.Shorten({ text = def.label, tip = def.tip, kind = key, stay = true,
+            items[#items + 1] = ns.settings.Shorten({ text = def.label, tip = nav.KindTip(def), kind = key, stay = true,
                 checked = nav:Includes(key),
                 refresh = function(it) it.checked = nav:Includes(key) end,
-                func = function() nav:SetKind(key, not nav:Includes(key)) end }, def.label, def.tip)
+                func = function() nav:SetKind(key, not nav:Includes(key)) end }, def.label, nav.KindTip(def))
         end
     end
     items[#items + 1] = { rule = true }   -- (a line above Select all, 0.35.226)
@@ -1077,7 +1077,7 @@ function Menu.ProfessionItems()
     local function off(it) it.disabled = PF and PF.On() or nil end
     local def = ns:Get("routeKind", "professions")
     local function tick(it) it.checked = nav:Includes("professions"); off(it) end
-    local head = { text = def.label, tip = (def.tip or "") .. " Untick to turn profession steps off entirely: not on the route, the minimap or the map.",
+    local head = { text = def.label, tip = (nav.KindTip(def) or "") .. " Untick to turn profession steps off entirely: not on the route, the minimap or the map.",
         kind = "professions", stay = true, refresh = tick,
         func = function() nav:SetKind("professions", not nav:Includes("professions")) end }
     tick(head)

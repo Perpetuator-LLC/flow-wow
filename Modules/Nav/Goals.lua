@@ -2475,8 +2475,12 @@ ns.quests.GoalIsBattleground = battleground
 -- A quest to pick up far enough under your level is the low kind, else new.
 ns:Register("routeKind", "lowQuests", { order = 30, default = false, custom = "lines",
     label = "Low-level quests (grey ones too; shortest order)", short = "low-level quests",
-    tip = "Quests to pick up that are 4 or more levels under you, grey ones too: for doing every quest in a zone. "
+    tip = "Quests to pick up that are more than 4 levels under you, grey ones too: for doing every quest in a zone. "
         .. "While this is ticked the route goes by the shortest path, since XP would always leave them for last.",
+    -- (26.53.306: Auto passed them over with the tick on, and nothing said so.)
+    autoTip = "Quests far below you, grey ones too, in the zone Auto is working: done like the others before it moves on. "
+        .. "It makes no trip to another zone for them, and doesn't choose a zone by them. With your quest log nearly full they wait first. "
+        .. "While this is ticked the steps go by the shortest path, not by XP.",
     match = function(g, level) return pickup(g) and low(g, level) and not battleground(g) end })
 
 -- (After the others in the menu; the quest kinds above leave its steps to it.)
@@ -2498,6 +2502,8 @@ ns:Register("routeKind", "quests", { order = 10, default = true, custom = "lines
 ns:Register("routeKind", "newQuests", { order = 20, default = true, custom = "lines",
     label = "New quests", short = "new quests",
     tip = "Quests to pick up that are still worth the XP at your level (and not above your limit: Quest levels, below).",
+    autoTip = "Quests to pick up in the zone Auto is working, still worth the XP at your level. "
+        .. "From other zones only what your class, a dungeon you ticked, an XP bonus or a profession needs.",
     match = function(g, level) return pickup(g) and not low(g, level) and not battleground(g) end })
 
 -- (0.35.419: "that recent fix for repeatable quests, perhaps we make that a
@@ -2530,6 +2536,8 @@ ns:Register("routeKind", "training", { order = 40, default = true, profMode = tr
         .. "the next step of a profession you have (Journeyman Cooking, once you can learn and pay it), "
         .. "and a recipe your profession plan needs from a trainer (Silk Bandage for First Aid). "
         .. "They're steps of your route however your profession steps show, and in a town with a trainer they come before you leave it.",
+    autoTip = "Trainers: your class, weapon skills, riding, and the professions you have. "
+        .. "New spells after a level, and riding, are trips of their own; Auto visits the others when they're close to your way.",
     match = function(g) return g.key == "train:class" or g.provider == "weaponskill" or g.provider == "mount" or learnStep(g) or profTraining(g) end })
 
 ns:Register("routeKind", "professions", { order = 50, default = false, custom = false, withDungeon = false, profMode = true,   -- (0.35.586: nodes only by default)
@@ -2538,10 +2546,13 @@ ns:Register("routeKind", "professions", { order = 50, default = false, custom = 
         .. "Off (the usual since 0.35.586): herbs and ore near you show on the minimap and in the Flow Tracker, and the route doesn't go for them. "
         .. "On: on the route with everything else, or on their own faint arrow (the line below), under the main one or beside it. "
         .. "Training stays on your route either way: its tick is Trainers.",
+    autoTip = "Learning a profession you planned, gathering, fishing and crafting, when it's close to your way: Auto makes no trip for it. "
+        .. "For a route that is your professions, turn on professions mode.",
     match = function(g) return g.provider == "skillplan" or g.provider == "craftbuy" or (g.provider == "errands" and g.key ~= "train:class") end })
 
 ns:Register("routeKind", "town", { order = 60, default = true,
     label = "Repair, selling (when needed)", short = "town errands",   -- (the hearthstone has a tick of its own: Hearth.lua)
     tip = "A repairer when your gear is worn, a vendor when your bags fill, an auction house when they hold things to list, "
         .. "and a vendor you pass who sells what a spell of yours takes (Stranglethorn Seed for Rebirth).",
+    autoTip = "Repair and selling: a trip of its own when it's urgent (gear about to break, full bags), otherwise when it's close to your way.",
     match = function(g) return g.provider == "repair" or g.provider == "merchant" or g.provider == "auctionhouse" or g.provider == "spellReagents" end })

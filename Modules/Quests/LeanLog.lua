@@ -21,7 +21,8 @@
 --      shares is left to you from it (QuestShare.lua). Never one the next run needs.
 --
 -- Auto, professions mode, a party's route and a custom route choose their quests themselves: rule 1 leaves
--- them alone, and rule 2 all but Auto (it goes by your ticked dungeons).
+-- them alone, and rule 2 all but Auto (it goes by your ticked dungeons). In Auto rule 1 holds for the quests that are only there
+-- for your Low-level quests tick (26.53.306, the mode's lowLast): they're the first to wait.
 --
 -- A quest that waits is a held step with its reason, like any other (N.blockedGoals): the Flow Router, Flow Quest Log's
 -- Zones tab, "off the route" and the diagnostics say it from there.
@@ -332,6 +333,7 @@ end
 -------------------------------------------------------------------------------
 function LL.RunWords(name) return "waits: " .. tostring(name) .. " first" end
 LL.LOG_WORDS = "waits: " .. LL.FULL
+LL.LOW_WORDS = LL.LOG_WORDS .. ", and it's a low-level one"
 
 -- Pure: a quest that asks nothing and is handed in to who gives it: it's in your log for a moment. raw: the quest data's.
 function LL.AtOnce(raw, finisher)
@@ -351,14 +353,17 @@ function LL.Kept(key) return (store().keep or {})[key] ~= nil end
 -- nil: nothing waits now, so there's nothing to ask.
 function LL.Judge()
     local full, first = LL.Holds(), LL.Others()
-    if not (full or first) then return nil end
+    local mode = not full and LL.Look() and ns.routeMode.On()
+    local lows = mode and mode.lowLast
+    if not (full or first or lows) then return nil end
     local keep, rules, D, nxt = store().keep or {}, nil, ns.dungeons, LL.Next()
     local nextRun = nxt and D:Run(nxt.key)   -- (once for all of them: hundreds of quests are asked about in one go)
     return function(id, raw, continues)
         local key = "pickup:" .. tostring(id)
         local forNext = nextRun and D.RoleIn(nextRun, id) ~= nil
         local name = first and not forNext and LL.ForWaiting(id) and first.name or nil
-        if not (full or name) then return nil end
+        local low = lows and not name and type(raw) == "table" and ns.routeMode.Ask("lowLast", id, raw.level)
+        if not (full or name or low) then return nil end
         if keep[key] or ns.flowPlan.Wants(id) or ns.picks.At(key) then return nil end
         if ns.quests.handOver and ns.quests.handOver[id] then return nil end   -- (a quest in your log can't be finished without it: Goals.lua)
         if name then return LL.RunWords(name), "run" end
@@ -371,7 +376,7 @@ function LL.Judge()
             if continues and continues() then return nil end
             if LL.AtOnce(raw, ns.quests.FinisherOf(raw)) then return nil end
         end
-        return LL.LOG_WORDS, "log"
+        return low and LL.LOW_WORDS or LL.LOG_WORDS, "log"
     end
 end
 
@@ -450,9 +455,10 @@ LL.page = nil
 function LL.PageLine()
     local p = LL.page
     if not p then return nil end
-    if p.words ~= LL.LOG_WORDS then return tostring(p.title or "This quest") .. " " .. p.words .. ". Flow leaves it to you: accept it if you want it now." end
+    local low = p.words == LL.LOW_WORDS
+    if not low and p.words ~= LL.LOG_WORDS then return tostring(p.title or "This quest") .. " " .. p.words .. ". Flow leaves it to you: accept it if you want it now." end
     local free, max = LL.Slots()
-    return string.format("Your quest log is nearly full (%d of %d): Flow leaves new quests to you until there's room.", max - free, max)
+    return string.format("Your quest log is nearly full (%d of %d): Flow leaves %s quests to you until there's room.", max - free, max, low and "low-level" or "new")
 end
 local function setPage(p)
     if LL.page == p then return end
@@ -475,7 +481,7 @@ function LL.Lines()
     local holds, own = LL.Look(), LL.Own()
     out[1] = string.format("  lean log: %d free of %d; new quests stop at %d free and come back at %d: %s%s", free, max, stop, start,
         holds and "they wait" or "they're taken", s.since and date(", since %m-%d %H:%M", s.since) or "")
-    if holds and own then out[#out + 1] = "    not on this route: " .. own .. " chooses its own" end
+    if holds and own then out[#out + 1] = "    not on this route: " .. own .. " chooses its own" .. ((ns.routeMode.On() or {}).lowLast and ", but those there only for the Low-level quests tick wait" or "") end
     local held = LL.last and LL.last.held or {}
     local names = {}
     for i = 1, math.min(#held, LL.SHOWN) do names[i] = string.format("%s [%s] (%s)", tostring(held[i].title), tostring(held[i].key), held[i].words) end

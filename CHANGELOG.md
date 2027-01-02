@@ -1,5 +1,16 @@
 # Changelog
 
+## 26.53.306
+
+Not checked in game yet:
+
+- **Auto goes by your "Low-level quests" tick.** With it ticked, a quest far below you in the zone Auto is working is one like any other: on the route, accepted for you, and done before Auto moves on. So is one already in your log there, or where you're finishing up. Until now Auto passed them all over, ticked or not.
+- Auto still makes no trip to another zone for one, and doesn't choose a zone by them. One that's handed in somewhere else is handed in when your way goes past.
+- **Your quest log stays lean**: when it's nearly full the low-level ones are the first to wait, and the quest window says so. The ones Auto took for your tick are no longer called safe to drop.
+- **Left to you, with the reason that's true.** With the tick off, the line at the quest giver says "it's low-level for you, and Low-level quests is off", and a click on it ticks it. It said "nothing needs it", with nothing to click. Flow Quest Log and the quest's tip say the same.
+- A delivery that the quest data files under where it goes is no longer taken for another zone's quest when somebody in Auto's zone gives it.
+- With Auto on, the ticks for new quests, low-level quests, trainers, professions, and repair and selling say what they do in Auto (the Flow menu, Route).
+
 ## 26.53.305
 
 Not checked in game yet:

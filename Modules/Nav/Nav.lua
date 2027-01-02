@@ -3197,6 +3197,8 @@ end
 N.LOW_QUEST_BELOW = 4   -- a quest this many levels under you is "low-level" (grey soon)
 
 local kindList
+-- A kind's tip; while Auto leads, what the tick does there (def.autoTip: only where Auto decides part of it itself).
+function N.KindTip(def) return ns.focusMode.On() and def.autoTip or def.tip end
 function N.Kinds()
     if not kindList then
         kindList = {}

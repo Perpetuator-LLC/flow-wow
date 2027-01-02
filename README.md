@@ -299,7 +299,7 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 - **Ctrl over a mob** (26.52.90, not checked in game yet): the skill it needs to be skinned and how likely a point is, and what its kind has dropped for you
   so far. It learns both from your own skinning and looting.
 - **Auto** (26.52.85, called Focus until 26.53.228, not checked in game yet): one tick and Flow picks the zone worth the most XP a minute at your level, finishes it before it
-  leaves, skips quests far below you unless something needs them, and says why. Everything else in your log is parked with its reason, or
+  leaves, skips quests far below you unless something needs them or you tick Low-level quests, and says why. Everything else in your log is parked with its reason, or
   safe to drop. The first row under Order and under Zones in the Flow menu.
 - **Class training when it's worth the trip** (26.52.82, not checked in game yet): one row for all the spells waiting, with the best trainer, the way
   there and back and the minutes. Not worth a trip, it stays quiet and joins your route when you pass a trainer.
@@ -881,7 +881,8 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   Flow menu's Zones (26.53.216): it takes you through those one at a time, the one you're in first, then the lowest level, and each unticks itself when
   nothing is left there; "Untick my 3 zones: Flow picks again" clears them in one click. The route doesn't leave an
   area while there's something to do in it. A quest far below you is skipped unless your class, a dungeon you ticked, an XP bonus, a
-  profession or a quest at your level needs it; the step says which. Hand-ins and errands elsewhere are done when they're on the way.
+  profession or a quest at your level needs it; the step says which. With Low-level quests ticked (the Flow menu, Route; 26.53.306) those in the zone it
+  works are done too, before it moves on, and wait first when your quest log is nearly full. Hand-ins and errands elsewhere are done when they're on the way.
   Flow Quest Log says what's parked and why, and what nothing needs. Click its line for other zones or to turn it
   off; your own zones, runs and custom route are never changed. The Flow menu, Order or Zones; Auto in the Flow Router; `/flow auto`.
 - **Flow Planner**: your route as a few stops, a place each, in the route's own order, with why each comes there and what isn't on it. Move a stop or a step, skip it, bring it back, undo:

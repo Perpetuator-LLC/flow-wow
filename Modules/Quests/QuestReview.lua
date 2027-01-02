@@ -137,7 +137,8 @@ end
 --   deliver (nothing to do but bring it to someone), logFull (QR.LogFull),
 --   purpose (what it's needed for, Purpose.lua: then it's never one to drop for its level),
 --   nextRun (the dungeon run that's next, when it needs it, LeanLog.lua: never one to drop while it can be done),
---   modeWhy, modeDrop (why a route mode such as Auto leaves it off your route, and whether nothing needs it) }
+--   modeWhy, modeDrop (why a route mode such as Auto leaves it off your route, and whether nothing needs it),
+--   took (the mode took it, far below you as it is, by your Low-level quests tick: its level is no reason to drop it) }
 function QR.Verdict(i)
     local word, why, more, short = QR.VerdictOf(i)
     if word == "drop" and i.nextRun and not i.eventOver and not i.gone and type(i.rival) ~= "table" then
@@ -191,7 +192,7 @@ function QR.VerdictOf(i)
     local by, back
     if i.aside then by, back = ns.focus.AsideBy(i.aside) end
     -- (0.35.950) Far under you, on its own and not on your route: next to no XP now (QuestLevels.lua's grey).
-    if not i.chainAfter and below >= QR.GREY and not i.deliver and not i.purpose then
+    if not i.chainAfter and below >= QR.GREY and not i.deliver and not i.purpose and not i.took then
         return "drop", string.format("on its own, level %d: %d levels under you, next to no XP", i.level, below), QR.PartOf(i) .. " " .. QR.Matters(i),
             string.format("%d levels under you", below)
     end
@@ -396,6 +397,7 @@ function QR.Facts(rest)
         f.purpose = not f.complete and ns.questPurpose.Say(id, tonumber(f.level)) or nil
         f.nextRun = nextRun and ns.leanLog.ForNext(id) and nextRun.name or nil
         f.modeWhy, f.modeDrop = ns.routeMode.Ask("parked", id)
+        f.took = ns.routeMode.Ask("took", id) or nil
         rest()
     end
     -- Its chain: does a quest follow it? How far along its quest line are you?

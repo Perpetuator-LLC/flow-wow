@@ -174,7 +174,8 @@ end
 
 -- Pure: is a quest's step on the route? s = { pickup, finished, level, mine (your level), zone (where the step is), city,
 --   cont, myCont, purpose (Purpose.lua's answer), unpicked (a dungeon you haven't ticked), battleground }
--- c = { zones = { [zone] = true } (being worked), area (the zone you're finishing) }
+-- c = { zones = { [zone] = true } (being worked), area (the zone you're finishing), low (your Low-level quests tick: one far below you
+--   is a quest like any other in those two, and nowhere else) }
 -- -> "zone" | "area" | "need" | "city" | "way" (only when it's on the way) | "other", or nil and why not:
 --    "run", "low", "sea", "zone"
 function FK.Judge(s, c)
@@ -193,7 +194,7 @@ function FK.Judge(s, c)
     if s.purpose and s.purpose.code ~= "xp" then return "need" end
     if FK.Low(s.level, s.mine, s.pickup) then
         if s.purpose and here then return "need" end
-        return nil, "low"
+        if not (c.low and (here == "zone" or here and not s.pickup)) then return nil, "low" end
     end
     if s.pickup then
         if s.city then return "city" end   -- (which of a city's quests ride along: Nav.lua N.CityRiders)

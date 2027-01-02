@@ -123,6 +123,7 @@ list to walk through.
 
 ## The route and the arrow
 
+- **26.53.306** Auto goes by your Low-level quests tick: those in the zone it works are taken and done before it moves on; with the tick off, the line at the quest giver says so and a click ticks it (not checked in game yet). *The Flow menu, Route, Low-level quests*
 - **26.53.299** A quest you died at to an elite waits only after two deaths where you're high enough, says so once with "Keep it on my route", and is back when you go back and fight (not checked in game yet). *The line in chat; right-click the quest in Flow Quest Log or the Flow Router*
 - **26.53.299** Auto says how many quests of a zone only wait ("1 quest waits: too hard alone") and doesn't count them as ones to do (not checked in game yet). *Auto's menu: click its name under the arrow or the Flow Tracker*
 - **26.53.297** The line under the arrow that says Auto or Shortest path comes up only while the mouse is on the arrow; a custom route, professions mode, a dungeon run or one quest only always says so (not checked in game yet). *Point at the arrow, click the line*

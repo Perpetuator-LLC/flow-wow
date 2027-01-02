@@ -37,7 +37,7 @@ OR.POLL = 0.25
 -- Pure: why a quest isn't a step
 -------------------------------------------------------------------------------
 -- f = { step (it is one), here (an NPC has it on their window for you now), reading (the quest data isn't read yet), profs, custom, party,
---       runOnly, hidden, key, held (words), lean (words: it waits, LeanLog.lua), repeatable, logFull, level, myLevel, above,
+--       mode (a route mode's own words, and modeCode: "low" when it's your Low-level quests tick), runOnly, hidden, key, held (words), lean (words: it waits, LeanLog.lua), repeatable, logFull, level, myLevel, above,
 --       chosen (you picked it by name, or its quest line), class (your class's, for a spell),
 --       fit (D.Fit's answer when a dungeon decides about its level), why (Q:WhyNot's code), whyText,
 --       unpicked (D:Unpicked's answer: for a dungeon that isn't one of your runs), known (in the quest data), object (an object
@@ -60,7 +60,12 @@ function OR.Reason(f)
     if f.profs then return r("professions", "professions mode is on, and quests wait", nil, yours) end
     if f.hidden then return r("hidden", "you skipped it", nil, { quiet = true, fix = f.key and { unhide = f.key } or nil }) end
     if f.forNow then return r("fornow", f.forNow, nil, yours) end   -- (ForNow.lua)
-    if f.mode then return r("mode", tostring(f.mode), nil, yours) end   -- (26.52.51: Auto)
+    -- (26.53.306: "a low-level quest" named no tick, and in Auto it said "nothing needs it", with the tick on too.)
+    local function low() return r("low", ns.focusMode.LOW_OFF, "Flow Router, Route includes", { once = true, fix = tick("lowQuests") }) end
+    if f.mode then   -- (26.52.51: Auto)
+        if f.modeCode == "low" then return low() end
+        return r("mode", tostring(f.mode), nil, yours)
+    end
     if f.custom then return r("custom", "you're on a custom route", "clear it in the Flow Router", yours) end
     if f.runOnly then return r("runOnly", "your route is only your dungeon run", "Flow Router, Dungeons", yours) end
     if f.party then return r("party", "your party's route is only the quests you already have", nil, yours) end
@@ -98,9 +103,7 @@ function OR.Reason(f)
     end
     if f.newOn == false and not f.lowOn then return r("new", "New quests are off your route", "Flow Router, Route includes", { quiet = true, fix = tick("newQuests") }) end
     local isLow = type(f.level) == "number" and f.floor and f.level < f.floor and not f.chain
-    if isLow and not f.lowOn then
-        return r("low", "a low-level quest for you", "Flow Router, Route includes, Low-level quests", { once = true, fix = tick("lowQuests") })
-    end
+    if isLow and not f.lowOn then return low() end
     if f.newOn == false and not isLow then return r("new", "New quests are off your route", "Flow Router, Route includes", { quiet = true, fix = tick("newQuests") }) end
     local zone = tostring(f.zoneName or "its zone")
     if f.zoneOn == false then
@@ -238,7 +241,7 @@ function OR.Facts(id, offer)
     -- What you chose, and what the route is made of now.
     local planned = ns.flowPlan.Wants(id)
     f.profs = ns.profFocus.On() and not ns.profFocus.Teaches(id)
-    f.mode = not planned and ns.routeMode.Ask("refuses", id) or nil
+    if not planned then f.mode, f.modeCode = ns.routeMode.Ask("refuses", id) end
     local custom = ns.focus and ns.focus.Active and ns.focus.Active() or false
     local line = custom and ns.focus.Sets()[id] and true or false
     f.custom = custom and not line and not planned

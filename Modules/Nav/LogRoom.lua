@@ -77,7 +77,7 @@ end
 -- The quests to pick up, against the free slots
 -------------------------------------------------------------------------------
 -- Pure: is quest a worth its slot before b? { tier (1 your pick or one you were walking to, 2 a chain's next part, a class quest or a profession's, 3 the next dungeon's, 4 any
--- other), yards (to the nearest of the steps you have), key }
+-- other, 5 in Auto one there only for your Low-level quests tick), yards (to the nearest of the steps you have), key }
 function LR.Before(a, b)
     if a.tier ~= b.tier then return a.tier < b.tier end
     if a.yards ~= b.yards then return a.yards < b.yards end
@@ -89,7 +89,7 @@ function LR.Share(takes, free, spare, hands)
     table.sort(takes, LR.Before)
     local out = {}
     for i, e in ipairs(takes) do
-        local need = i - (e.tier == 4 and math.max(0, free - spare) or free)
+        local need = i - (e.tier >= 4 and math.max(0, free - spare) or free)
         out[e.key] = need <= 0 and 0 or need <= hands and need or false
     end
     return out
@@ -194,7 +194,7 @@ function LR.Fit(goals, o)
     if #takes == 0 or #takes <= o.free - spare then return goals, {} end
     for _, e in ipairs(takes) do
         e.tier, e.yards = o.tier(e.g, e.id), e.g.overlap and 0 or math.huge
-        if e.tier == 4 and e.yards > 0 then
+        if e.tier >= 4 and e.yards > 0 then
             for _, pt in ipairs(steps) do e.yards = math.min(e.yards, dist(e.pt.wx, e.pt.wy, pt.wx, pt.wy)) end
         end
     end
@@ -447,7 +447,8 @@ function LR.Tiers()
         if g.classQuest or g.takesQuest or type(raw) == "table" and ns.nav.QuestKind(raw) == "class" then return 2 end
         rules = rules or ns.quests.PickupRules() or NONE
         if type(raw) == "table" and rules.continues and rules.continues({ id = id, raw = raw }) then return 2 end
-        return ns.leanLog.ForNext(id) and 3 or 4
+        if ns.leanLog.ForNext(id) then return 3 end
+        return type(raw) == "table" and ns.routeMode.Ask("lowLast", id, raw.level) and 5 or 4
     end
 end
 

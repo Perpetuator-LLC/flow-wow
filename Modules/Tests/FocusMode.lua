@@ -67,6 +67,14 @@ ns:Register("test", "auto: which quests are on the route, and why the others are
     t:eq(j({ pickup = true, zone = "arathi", level = 32 }), "not: low", "the route's own limit for new ones")
     t:eq(j({ zone = "arathi", level = 32 }), "zone", "in your log it still pays in full")
     t:eq(j({ battleground = true }), "other", "a battleground's tick decides")
+    -- (26.53.306) With Low-level quests ticked.
+    c.low = true
+    t:eq(j({ pickup = true, zone = "arathi", level = 27 }), "zone", "ticked: a low one to take in its zone")
+    t:eq(j({ zone = "arathi", level = 27 }), "zone", "one in your log there")
+    t:eq(j({ zone = "hills", level = 27 }), "area", "and where you are")
+    t:eq(j({ pickup = true, zone = "hills", level = 27 }), "not: low", "a new one only in its zones, as any")
+    t:eq(j({ level = 27 }) .. j({ pickup = true, level = 27 }), "not: lownot: low", "none elsewhere")
+    t:eq(j({ pickup = true, zone = "arathi", level = 27, unpicked = true }), "not: run", "nor for a dungeon you haven't ticked")
 end)
 
 local function step(key, map, o)
@@ -143,8 +151,8 @@ end)
 
 -- fn(state, said, nav) with an Auto of the test's own that may lead, and made-up choices of yours. Nothing is gathered
 -- or printed; everything is put back, also after an error.
-local KEPT = { "zonesOn", "dungeonRun", "selectedKey", "sorter", "baseSorter", "focus", "zonesFirst", "hidden" }
-local MODS = { "all", "how", "aside", "left", "kept", "of", "gen", "area", "split", "none", "wants", "choosing", "weighed", "looking", "nothing", "noData", "ranked", "lookedAt", "loadedAt", "lookedLevel", "waits", "batch", "ranOut", "asked", "full", "held", "ids", "counting" }
+local KEPT = { "zonesOn", "dungeonRun", "selectedKey", "sorter", "baseSorter", "focus", "zonesFirst", "hidden", "kinds" }
+local MODS = { "all", "how", "aside", "left", "kept", "of", "gen", "area", "split", "none", "wants", "choosing", "weighed", "looking", "nothing", "noData", "ranked", "lookedAt", "loadedAt", "lookedLevel", "waits", "batch", "ranOut", "asked", "full", "held", "ids", "lowIds", "counting" }
 local function lead(fn)
     local N, nav = ns.nav, ns.db.nav
     local was, mods, said = {}, {}, {}
@@ -155,9 +163,12 @@ local function lead(fn)
     ns.db.plan = {}
     if ns.db.prof then ns.db.prof.focus = nil end
     nav.zonesOn, nav.sorter, nav.baseSorter, nav.focus, nav.selectedKey, nav.zonesFirst, nav.hidden = { [1413] = true }, "distance", "distance", {}, nil, false, {}
+    nav.kinds = {}   -- (your own ticks, but Low-level quests off: a test about it ticks it)
+    for k, v in pairs(was.kinds or {}) do nav.kinds[k] = v end
+    nav.kinds.lowQuests = false
     N.selection, FM.testing, FM.noData, FM.wants, FM.choosing, FM.all = nil, true, nil, nil, nil, nil
     FM.weighed, FM.looking = nil, nil
-    FM.held, FM.ids, FM.counting = {}, {}, nil
+    FM.held, FM.ids, FM.lowIds, FM.counting = {}, {}, {}, nil
     FM.how, FM.aside, FM.left, FM.waits, FM.area, FM.split, FM.none, FM.batch, FM.ranOut, FM.ranked = {}, {}, {}, {}, nil, nil, {}, nil, nil, nil
     local ok, err = pcall(function()
         with(N, "RequestCollect", function() end, function()
@@ -298,6 +309,155 @@ ns:Register("test", "auto: the cut keeps what's worth doing, sources' steps aren
     end)
 end)
 
+-- The cut of a made-up route at level 37, Auto on 1417. o: { ["key"] = { zone, level, more } } as a list. -> { [key] = step }
+local function cut(rows)
+    local N, list, kept = ns.nav, {}, nil
+    for i, r in ipairs(rows) do
+        local g = step(r[1], r[2], { level = r[3], provider = "questie" })
+        g.points[1].cont, g.points[1].wx, g.points[1].wy = 0, 0, 0
+        for k, v in pairs(r[4] or {}) do g[k] = v end
+        list[i] = g
+    end
+    with(ns.questPurpose, "For", function() return nil end, function()
+    with(ns.dungeons, "Unpicked", function() return nil end, function()
+    with(ns.quests, "GoalIsBattleground", function() return false end, function()
+    with(N, "PlayerPos", function() return { cont = 0, wx = 0, wy = 0, map = 1417 } end, function()
+    with(N, "AwayCont", function() return nil end, function()
+    with(N, "ZoneOf", function(map) return map end, function()
+    with(FM, "Level", function() return 37 end, function() kept = FM.Filter(list) end) end) end) end) end) end) end)
+    local on = {}
+    for _, g in ipairs(kept) do on[g.key] = g end
+    return on
+end
+local LOW = { { "pickup:900012", 1417, 22 }, { "900013:1", 1417, 22 }, { "900013:done", 1418, 22 }, { "pickup:900014", 1418, 22 }, { "900015:1", 1418, 22 },
+    { "900016:done", 1418, 22, { finished = true } }, { "900017:1", 1417, 36 } }
+
+ns:Register("test", "auto: Low-level quests ticked: done in the zone being worked, never a trip for one, and not one to drop", function(t)
+    lead(function(s, _, nav)
+        local on = cut(LOW)
+        t:ok(not on["pickup:900012"] and not on["900013:1"], "off: skipped, as ever")
+        t:eq(FM.left[1417], 1, "and not counted")
+        nav.kinds.lowQuests = true
+        on = cut(LOW)
+        t:ok(on["pickup:900012"] and not on["pickup:900012"].optional, "on: one to take in the zone is a step like any other")
+        t:ok(on["900013:1"] and on["900013:done"], "one in your log there too, and its hand-in")
+        t:ok(not on["pickup:900014"] and not on["900015:1"], "none in another zone")
+        t:ok(on["900016:done"] and on["900016:done"].optional, "a delivery elsewhere: when your way goes past it")
+        t:eq(FM.left[1417], 3, "the zone isn't done before they are")
+        t:ok(FM.Title():find("Arathi Highlands, 1 quest at your level and 2 low-level ones", 1, true), FM.Title())
+        with(FM, "Level", function() return 37 end, function()
+            local why, drop = FM.Parked(900015)
+            t:ok(drop and why:find("nothing needs it", 1, true), "one from elsewhere stays safe to drop: " .. tostring(why))
+            s.low = { [900015] = true }
+            why, drop = FM.Parked(900015)
+            t:ok(not drop and why:find("^parked: low%-level") ~= nil, "one the tick made it take isn't: " .. tostring(why))
+            nav.kinds.lowQuests = false
+            t:ok(select(2, FM.Parked(900015)), "until you untick it")
+        end)
+        -- One that waits for room in your log holds nothing up.
+        FM.Held({}, { { key = "pickup:900012", leanHeld = "log", blockedBy = "waits" } })
+        t:eq(FM.left[1417], 2, "held for a nearly full log: not counted")
+    end)
+end)
+
+ns:Register("test", "auto: a low-level quest you take is remembered while the tick is on, and forgotten when it leaves your log", function(t)
+    lead(function(s, _, nav)
+        local level = 22
+        with(ns.quests, "Source", function() return { get = function(id) return { id = id, level = level } end } end, function()
+        with(ns.questPurpose, "For", function() return nil end, function()
+        with(FM, "Level", function() return 37 end, function()
+            FM.Taken(900012)
+            t:eq(s.low, nil, "the tick off: nothing")
+            nav.kinds.lowQuests = true
+            FM.Taken(900012)
+            t:ok(FM.Took(900012), "taken with it on")
+            level = 36
+            FM.Taken(900013)
+            t:ok(not FM.Took(900013), "one at your level needs no remembering")
+            FM.Gone(900012)
+            t:ok(not FM.Took(900012), "gone from your log")
+        end) end) end)
+    end)
+end)
+
+ns:Register("test", "auto: a low-level quest offered to you: taken with the tick on; off, it says so and a click ticks it", function(t)
+    lead(function(_, _, nav)
+        local OR, q = ns.offRoute, { id = 900012, level = 22, zoneId = 8, starter = { zoneId = 7 } }
+        local run
+        local function asked()
+            local words, code = FM.Refuses(900012)
+            local r = words and OR.Reason({ mode = words, modeCode = code }) or nil
+            return r, code
+        end
+        with(ns.quests, "Source", function() return { get = function() return q end } end, function()
+        with(ns.questPurpose, "For", function() return nil end, function()
+        with(ns.dungeons, "Unpicked", function() return run end, function()
+        with(ns.zoneQuests, "UiOf", function(area) return area == 7 and 1417 or 1418 end, function()
+        with(ns.nav, "ZoneOf", function(map) return map end, function()
+        with(FM, "Level", function() return 37 end, function()
+            local r, code = asked()
+            t:eq(code, "low", "off: the tick is why")
+            t:eq(r.words, "it's low-level for you, and Low-level quests is off", "in words")
+            t:ok(r.fix and r.fix.kind == "lowQuests" and r.how and not r.quiet and r.once, "with what changes it, said once")
+            t:eq(ns.autoTurnIn.LeftWords({ kind = "list", list = { { title = "A Delivery", words = r.words, fix = r.fix } } }),
+                "A Delivery is left to you: it's low-level for you, and Low-level quests is off. Click to put low-level quests on your route.", "the line at the quest giver")
+            run = { words = "for a dungeon" }
+            t:eq((asked()), nil, "a dungeon you haven't ticked: that's said instead (OffRoute.lua)")
+            run = nil
+            nav.kinds.lowQuests = true
+            t:eq((asked()), nil, "on: one for the route, by where it's given, though it's filed under where it goes")
+            q.starter.zoneId = 8
+            r, code = asked()
+            t:ok(code == nil and r.code == "mode" and r.words:find("takes new quests only in", 1, true), "given in another zone: " .. r.words)
+            nav.kinds.lowQuests = false
+            t:eq((asked()).code, "mode", "and with the tick off that's the reason too: a tick wouldn't change it")
+        end) end) end) end) end) end)
+    end)
+end)
+
+ns:Register("test", "auto: with your quest log nearly full the low-level ones wait first, and only they", function(t)
+    lead(function(_, _, nav)
+        local LL, LR = ns.leanLog, ns.logRoom
+        local raws = { [900012] = { level = 22, ObjectiveData = { {} } }, [900018] = { level = 36, ObjectiveData = { {} } } }
+        nav.kinds.lowQuests = true
+        with(ns.questPurpose, "For", function() return nil end, function()
+        with(ns.quests, "QuestieGet", function(_, _, id) return raws[id] end, function()
+        with(ns.quests, "PickupRules", function() return { continues = function() return false end } end, function()
+        with(LL, "Next", function() return nil end, function()
+        with(LL, "Others", function() return nil end, function()
+        with(LL, "ForNext", function() return false end, function()
+        with(LL, "stand", { 20, 40 }, function()
+        with(FM, "Level", function() return 37 end, function()
+            t:eq(LL.Judge(), nil, "room: nothing waits")
+            LL.stand = { 8, 40 }
+            local judge = LL.Judge()
+            t:eq(judge and judge(900012, raws[900012]), LL.LOW_WORDS, "nearly full: the low one waits")
+            t:eq(judge and judge(900018, raws[900018]), nil, "one at your level is Auto's to choose, as before")
+            local tier = LR.Tiers()
+            t:ok(tier({ key = "pickup:900012" }, 900012) == 5 and tier({ key = "pickup:900018" }, 900018) == 4, "and it comes last for the slots there are")
+            LL.page = { title = "A Delivery", words = LL.LOW_WORDS }
+            t:eq(LL.PageLine(), "Your quest log is nearly full (32 of 40): Flow leaves low-level quests to you until there's room.", "the quest window")
+            nav.kinds.lowQuests = false
+            t:eq(judge and judge(900012, raws[900012]), nil, "the tick off: nothing of this")
+        end) end) end) end) end) end) end) end)
+        local share = LR.Share({ { key = "low", tier = 5, yards = 0 }, { key = "other", tier = 4, yards = 900 } }, 3, 2, 0)
+        t:ok(share.other == 0 and share.low == false, "one slot: not for the low one, however near")
+    end)
+end)
+
+ns:Register("test", "auto: the ticks of the route say what they do in Auto", function(t)
+    local N = ns.nav
+    local low = ns:Get("routeKind", "lowQuests")
+    with(FM, "On", function() return true end, function()
+        t:ok(N.KindTip(low) == low.autoTip and low.autoTip:find("no trip to another zone", 1, true) ~= nil, "Low-level quests")
+        for _, k in ipairs(N.Kinds()) do t:ok(type(N.KindTip(k.def)) == "string", k.key .. " has a tip") end
+        local tip
+        for _, it in ipairs(ns.menu.KindItems()) do if it.kind == "lowQuests" then tip = it.ctrlTip and it.ctrlTip(true) or { it.tip } end end
+        t:eq(tip and tip[#tip], low.autoTip, "in the menu")
+    end)
+    with(FM, "On", function() return false end, function() t:eq(N.KindTip(low), low.tip, "without Auto: as ever") end)
+end)
+
 ns:Register("test", "auto: a hand-in whose item is in the bank keeps its bank step, wherever that bank is", function(t)
     lead(function()
         local N, kept = ns.nav, nil
@@ -330,6 +490,8 @@ ns:Register("test", "auto: Flow Quest Log: parked with its reason, safe to drop,
     local word, why = QR.Verdict({ level = 36, myLevel = 37, modeWhy = "parked: Auto is on Arathi Highlands" })
     t:eq(word, "later", "parked"); t:eq(why, "parked: Auto is on Arathi Highlands", "why")
     t:eq((QR.Verdict({ level = 27, myLevel = 37, chainAfter = true, modeWhy = "nothing needs it", modeDrop = true })), "drop", "safe to drop")
+    t:eq((QR.Verdict({ level = 20, myLevel = 37 })), "drop", "far below you, on its own")
+    t:eq((QR.Verdict({ level = 20, myLevel = 37, took = true, modeWhy = "parked: low-level" })), "later", "not when your Low-level quests tick made Flow take it")
     t:eq((QR.Verdict({ level = 27, myLevel = 37, complete = true, modeWhy = "handed in", modeDrop = true })), "later", "finished: never")
     t:eq((QR.Verdict({ level = 40, myLevel = 37, heldAt = 39, heldWhy = "level", modeWhy = "parked" })), "later", "held for its level")
     t:ok(select(2, QR.Verdict({ level = 40, myLevel = 37, heldAt = 39, heldWhy = "level", modeWhy = "parked" })):find("39", 1, true), "and that's what it says")
