@@ -23,7 +23,8 @@ ns.editFrames = EF
 ns:OnLoad(function(db) db.editScale = db.editScale or {} end)
 
 ns:Register("editFrame", "tracker", { name = "Flow Tracker", frame = "FlowTracker", home = function() ns.routeTracker.Home() end })
-ns:Register("editFrame", "arrow", { name = "the arrow", frame = "FlowNavArrow", home = function() ns.nav.ArrowHome() end })
+ns:Register("editFrame", "arrow", { name = "the arrow", frame = "FlowNavArrow", home = function() ns.nav.ArrowHome() end,
+    sample = function() ns.arrowSample.Sample() end })    -- (a made-up step when there is none)
 ns:Register("editFrame", "meters", { name = "Flow Meters", frame = "FlowMeters", home = function() ns.meters.Home() end,
     sample = function() ns.meters.Update() end })        -- (they stand while it's on: M.Wanted)
 -- (0.35.1037) Flow Top Bar: a handle only while it's free (docked at the top or bottom it spans the screen and
@@ -36,7 +37,8 @@ ns:Register("editFrame", "topbar", { name = "Flow Top Bar", frame = "FlowInfoBar
     end })
 -- (0.35.1037) Flow Look has a handle of its own (Ctrl, Nav/Look.lua); it stands in Flow Edit Mode too (editAlso)
 -- and is selected like the rest: listed here for its pane, its handle kept.
-ns:Register("editFrame", "look", { name = "Flow Look", frame = "FlowLookButton", own = true })
+ns:Register("editFrame", "look", { name = "Flow Look", frame = function() return ns.look.Standing() end, own = true,
+    sample = function() ns.look.Sample() end, home = function() ns.look.Home() end })   -- (put away: a picture of it, LookSample.lua)
 
 function EF.Saved(key)
     ns.db.editScale = ns.db.editScale or {}
@@ -60,8 +62,8 @@ function EF.Ensure()
     local n = 0
     for key, def in ns:Each("editFrame") do
         local f = EF.FrameOf(def)
-        if f and not EF.handles[key] and def.own then
-            EF.handles[key] = f.handle   -- (its own: nil until that file made it)
+        if f and def.own then
+            EF.handles[key] = f.handle   -- (its own: nil until that file made it; that of the one that stands, where there are two)
         elseif f and not EF.handles[key] then
             local wanted = def.wanted
             EF.handles[key] = ns:MoveHandle(f, { name = def.name, edit = true, pane = key,

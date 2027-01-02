@@ -200,6 +200,17 @@ local function build(frame)
     return t
 end
 
+-- The icon away, and the arrow in its own place and size again.
+function N.TravelOff(frame)
+    local arrow = frame.arrow
+    if not (frame.travel and frame.travel:IsShown()) then return end
+    frame.travel:Hide()
+    N.ScaleArrow(arrow)
+    arrow:SetAlpha(1)
+    arrow:ClearAllPoints()
+    arrow:SetPoint("CENTER")
+end
+
 -- Called at each arrow update with the step it leads to. frame: the arrow's.
 function N.ShowTravel(frame, key, pt, yards)
     if not (frame and frame.arrow) then return nil end
@@ -214,13 +225,7 @@ function N.ShowTravel(frame, key, pt, yards)
     N.travelAct, N.travelKey = act, key
     local arrow = frame.arrow
     if not act then
-        if frame.travel and frame.travel:IsShown() then
-            frame.travel:Hide()
-            N.ScaleArrow(arrow)
-            arrow:SetAlpha(1)
-            arrow:ClearAllPoints()
-            arrow:SetPoint("CENTER")
-        end
+        N.TravelOff(frame)
         return nil
     end
     frame.travel = frame.travel or build(frame)

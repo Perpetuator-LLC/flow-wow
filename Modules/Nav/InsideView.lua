@@ -363,7 +363,7 @@ function IV.Place()
         up = IV.Above({ top = high - top * k, arrow = high - bottom * k, tall = IV.Rest() * k, l = cx * k - half, r = cx * k + half,
             red = red, redL = redL, redR = redR, bar = ns.infoBar.Ends() })
     end
-    local look, box = _G.FlowLookButton, nil
+    local look, box = ns.look.Standing(), nil
     if look and look:IsShown() then box = ns.guides.RectOf(look) end
     return at, (up + IV.Aside(at, cx * k, (at == "TOP" and top or bottom) * k + up, half, box)) / k
 end

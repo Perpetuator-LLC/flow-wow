@@ -556,6 +556,32 @@ function L.Below(arrow, parent)
     if ok and cx and bottom then return cx, bottom - 24 end
     return pw / 2, ph - 140
 end
+-- To its place: where you put it, at your size, or under the arrow. (The button's only out of a fight; its sample's: LookSample.lua.)
+function L.Stand(f)
+    local d = db() or {}
+    ns.RestorePlace(f, d)
+    if d.point then return end
+    local x, y = L.Below(_G.FlowNavArrow, UIParent)
+    local s = f:GetScale()
+    f:ClearAllPoints()
+    f:SetPoint("TOP", UIParent, "BOTTOMLEFT", x / s, y / s)
+end
+-- Its picture with the edge, and the line under it: f.icon, f.text.
+function L.DrawFace(f)
+    f:SetSize(L.SIZE, L.SIZE)
+    f.icon = f:CreateTexture(nil, "ARTWORK")
+    f.icon:SetAllPoints()
+    f.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+    local edge = f:CreateTexture(nil, "BACKGROUND")
+    edge:SetPoint("TOPLEFT", -2, 2); edge:SetPoint("BOTTOMRIGHT", 2, -2)
+    local c = ns.theme.arrow
+    edge:SetColorTexture(c[1], c[2], c[3], 1)
+    f.text = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    f.text:SetPoint("TOP", f, "BOTTOM", 0, -3)
+end
+-- A button of yours does its work: this small one never comes up. (26.52.106: the button with "Out in the world" does it and Flow Look
+-- has no key of its own: that one shows it.)
+function L.StoodIn(host) return host ~= nil or (L.WorldButton() ~= nil and not L.KeyNow()) end
 -- (0.35.753) What tags it: a ranged, instant spell, from as far as it reaches. "I want it to be a ranged
 -- attack ... Faerie Fire will tag the mob for me, and that's 30-yard distance instant cast ... Moonfire
 -- ... much better than Shred, which I have to be within melee range." The first you know and can cast
@@ -1200,8 +1226,7 @@ function L.Apply()
     else L.ShowOnly(btn) end
     -- The key runs the macro (while it can be made; else it clicks the button, as before).
     setKeys(host, true, macroOk)
-    -- (26.52.106: the button with "Out in the world" does it and Flow Look has no key of its own: that one shows it.)
-    if host or (L.WorldButton() and not L.KeyNow()) then
+    if L.StoodIn(host) then
         if btn:IsShown() then btn:Hide() end
     elseif not btn:IsShown() then btn:Show() end
 end
@@ -1239,12 +1264,20 @@ function L.HostMenuItem()
         func = function() L.Menu() end }
 end
 
+-- Its handle's, and its sample's.
+function L.HandleOpts(onDone)
+    return { name = "Flow Look", save = function() return db() end, onDone = onDone,
+        pane = "look", editAlso = ns.ButtonsEditing,   -- (0.35.1037: Flow Edit Mode too)
+        tip = function(tt)
+            local dd = db() or {}
+            for i, r in ipairs(L.TipRows(dd.names, L.KeyNow(), "target", true)) do tt:AddLine(r, i == 1 and 1 or 0.8, i == 1 and 0.82 or 0.8, i == 1 and 0 or 0.8, i > 1) end
+        end }
+end
 build = function()
     if btn then return btn end
     -- (A secure button is placed and sized once, out of a fight: never in one.)
     if InCombatLockdown() then return nil end
     btn = CreateFrame("Button", "FlowLookButton", UIParent, "SecureActionButtonTemplate")
-    btn:SetSize(L.SIZE, L.SIZE)
     btn:SetFrameStrata("MEDIUM")
     btn:RegisterForClicks("AnyUp", "AnyDown")
     -- (0.35.746) Right-click never targets: it opens Flow Look's menu (as Flow's other buttons do).
@@ -1253,30 +1286,10 @@ build = function()
     -- anchored to the arrow makes the arrow protected too, and in a fight the game blocked its Show()
     -- ("An action was blocked in combat because of taint from Flow - FlowNavArrow:Show()").
     -- (0.35.746) Where you Ctrl-dragged it, once you have.
-    local d = db()
-    if d and d.point and ns.RestorePlace then ns.RestorePlace(btn, d)
-    else
-        local x, y = L.Below(_G.FlowNavArrow, UIParent)
-        btn:SetPoint("TOP", UIParent, "BOTTOMLEFT", x, y)
-    end
+    L.DrawFace(btn)
+    L.Stand(btn)
     -- Ctrl + drag moves it, Ctrl + mouse wheel resizes it (MoveHandle.lua), as every Flow button.
-    if ns.MoveHandle then
-        btn.handle = ns:MoveHandle(btn, { name = "Flow Look", save = function() return db() end,
-            pane = "look", editAlso = function() return ns.FlowEditing ~= nil and ns.FlowEditing() end,   -- (0.35.1037: Flow Edit Mode too)
-            tip = function(tt)
-                local dd = db() or {}
-                for i, r in ipairs(L.TipRows(dd.names, L.KeyNow(), "target", true)) do tt:AddLine(r, i == 1 and 1 or 0.8, i == 1 and 0.82 or 0.8, i == 1 and 0 or 0.8, i > 1) end
-            end })
-    end
-    btn.icon = btn:CreateTexture(nil, "ARTWORK")
-    btn.icon:SetAllPoints()
-    btn.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-    local edge = btn:CreateTexture(nil, "BACKGROUND")
-    edge:SetPoint("TOPLEFT", -2, 2); edge:SetPoint("BOTTOMRIGHT", 2, -2)
-    local c = ns.theme and ns.theme.arrow or { 1, 0.5, 0.1 }
-    edge:SetColorTexture(c[1], c[2], c[3], 1)
-    btn.text = btn:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    btn.text:SetPoint("TOP", btn, "BOTTOM", 0, -3)
+    btn.handle = ns:MoveHandle(btn, L.HandleOpts())
     -- (0.35.743) Its key beside it, as Flow's other buttons show theirs: "I bound F12 to my look key,
     -- but it doesn't show it."
     btn.keyText = btn:CreateFontString(nil, "OVERLAY")
@@ -1310,6 +1323,9 @@ build = function()
             C_Timer.After(0.6, function() if L.current == c then pcall(L.FinishPress) end end)
         end
     end)
+    -- (Its sample in Flow Edit Mode stands only while it doesn't.)
+    btn:HookScript("OnShow", function() L.Sample() end)
+    btn:HookScript("OnHide", function() L.Sample() end)
     btn:Hide()
     return btn
 end

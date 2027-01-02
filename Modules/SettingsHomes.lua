@@ -75,7 +75,7 @@ S.HOMES.arrow        = { title = "The arrow", order = 20, where = "right-click i
     rows = function() return ns.nav.ArrowRows() end }
 -- How the route is planned: nothing on the screen is the route, so it's in the menu every part of it opens.
 S.HOMES.route        = { title = "Your route", order = 25, where = "right-click the arrow or the Flow Tracker", whole = true,
-    sections = { ["Order"] = true, ["Route"] = true, ["How it's planned"] = true, ["Professions"] = true, ["Quests"] = true },
+    sections = { ["Order"] = true, ["Route"] = true, ["How it's planned"] = true, ["Professions"] = true, ["Quests"] = true, ["Party"] = true },
     rows = function() return ns.menu:RouteItems() end }
 S.HOMES.tracker      = { title = "Flow Tracker", order = 30, where = "right-click its title",
     rows = function() return ns.routeTracker.OwnRows() end }
@@ -131,6 +131,8 @@ home("route", "In one place", { "Do everything in an area", "Pick up quests done
 home("route", "Which quests first", { "Hold hard and elite quests", "Look ahead to the quests", "Start an escort before" })
 home("route", "On the way", { "Offer a quicker way", "Take a quicker way", "Learn how long my trips", "Ring your next step's flight master",
     "Say when you're in a zone" })
+
+home("route", "Party", { "Ask about a party's route" })   -- (the Flow menu, Party)
 
 -- Flow Tracker.
 home("tracker", nil, { "Show Questie's tracker", "Show WoW's quest tracker", "An eye beside mobs", "Nearby herbs and ore above" })

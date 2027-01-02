@@ -1002,7 +1002,7 @@ ns:Register("test", "menu: one choice ticked per group", function(t)
     -- (What the route includes is ticks, any number of them: "route kinds" test.)
     t:eq(ticked["Route"], 0, "route: ticks, not one choice (0.35.632: was Route includes)")
     t:eq(ticked.Order, 1, "order")
-    if ticked.Party then t:eq(ticked.Party, 1, "party: your route or the party route") end
+    if ns.party:InGroup() then t:eq(ticked.Party, 1, "party: your route or the party route") end   -- (alone: only whether you're asked about one)
 end)
 
 ns:Register("test", "tooltip: step details render", function(t)

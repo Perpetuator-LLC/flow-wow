@@ -33,7 +33,7 @@ end
 
 -- A page of this kind. def: the tab, with note, cards and dealt = fn(lines) where its choices stand in cards (ns.ui.ChoiceLines), every =
 -- seconds where its sample moves, rows = fn -> the menu's rows, sample = fn(box) (made once) and paint = fn(sample, box, moving): moving where
--- only the time has gone on. (The cast bar's: Rotation/CastPage.lua.)
+-- only the time has gone on, home = fn where it has a first place to go back to. (The cast bar's: Rotation/CastPage.lua.)
 local function page(key, def)
     local f
     function def.fill()
@@ -53,6 +53,10 @@ local function page(key, def)
         f.note = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         f.note:SetPoint("TOPLEFT", 14, -8)
         f.note:SetText(def.note)
+        if def.home then
+            f.home = P.HomeButton(f)
+            f.home:SetPoint("TOPRIGHT", -12, -5)
+        end
         f.box = CreateFrame("Frame", nil, f)
         f.box:SetPoint("TOPLEFT", 12, -R.BOX_Y)
         f.box:SetSize(P.W - 24, R.BOX_H)
@@ -105,7 +109,7 @@ local function coolingPaint(s, box)
     s:SetPoint("CENTER")
 end
 page("cooldowns", { name = ns.cooldowns.NAME, short = "Cooldowns", order = 2, icon = ICON .. "INV_Misc_PocketWatch_01",
-    sample = coolingSample, paint = coolingPaint, rows = function() return ns.cooldowns.MenuRows() end,
+    sample = coolingSample, paint = coolingPaint, rows = function() return ns.cooldowns.MenuRows() end, home = function() ns.cooldowns.Reset() end,
     note = "Your spells that are cooling, soonest ready first. The middle of this box is where the row starts on your screen." })
 
 local function buffSample(box)

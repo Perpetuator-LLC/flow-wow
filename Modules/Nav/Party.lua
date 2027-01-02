@@ -329,6 +329,21 @@ function P:Join(follow)
         or "kept your own route. The party route is there if you want it (under the arrow).")
 end
 
+-- (Tests.) fn(receive) as if nobody had shared a route and you were on none: receive(sender, message) is what comes in. Yours is back after it.
+function P._Fresh(fn)
+    local was, joined, prompt = offer, state.joined, P.prompt and P.prompt:IsShown()
+    offer, state.joined = nil, false
+    local ok, err = pcall(fn, received)
+    offer, state.joined = was, joined
+    if P.prompt then P.prompt:SetShown(prompt or false) end
+    if not ok then error(err, 0) end
+end
+-- In the route menu while somebody's shared steps wait for your answer. -> the row, or nil
+function P:OfferRow()
+    if not offer or state.joined then return nil end
+    return { text = "Follow the steps " .. offer.editor .. " shared", func = function() P:Join(true) end }
+end
+
 function P:Leave(quiet)
     state.joined, state.following = false, false
     wipe(state.stops)
@@ -367,13 +382,30 @@ ns:Register("navGoal", "party", {
 
 local button = ns.theme.PanelButton
 
-ns.notePlaces.Add("partyroute", { name = "Party route", says = "somebody shares theirs", w = 340, at = { "TOP", 0, -200 },
+-- (26.53.294) The two cards about a party's route, this one and PartyHelp.lua's "Join a party route": one switch for both. What they ask can
+-- be done by hand all the same (the route menu, "Party").
+P.ASK = "Ask about a party's route"
+function P.Asks() return ns.db.nav.partyAsk ~= false end
+function P.SetAsks(on)
+    if on then ns.db.nav.partyAsk = nil else ns.db.nav.partyAsk = false end
+    for _, who in ipairs({ P, ns.partyHelp }) do if not on and who.prompt then who.prompt:Hide() end end
+    for _, key in ipairs({ "partyroute", "partyjoin" }) do ns.notePlaces.Sample(key) end
+end
+ns.settings:AddCheck{ group = "group", topic = "party", label = P.ASK,
+    note = "(a card when somebody shares theirs or has Flow too)",
+    tip = "When somebody in your group shares their route, or has Flow too, a card asks whether you want to go along. Off: no card, so nothing tells you that "
+        .. "there's a route to join. You still can, any time you're in a group: right-click the arrow or the Flow Tracker, Party; or type /flow party join.",
+    synonyms = { "group", "join", "follow", "share", "card", "popup" },
+    get = P.Asks, set = P.SetAsks }
+
+ns.notePlaces.Add("partyroute", { name = "Party route", says = "somebody shares theirs", w = 340, at = { "TOP", 0, -200 }, tick = P.ASK, menu = true,
     save = function()
         ns.db.screen = ns.db.screen or {}
         ns.db.screen.partyRouteNote = ns.db.screen.partyRouteNote or {}
         return ns.db.screen.partyRouteNote
     end })
 function P:ShowPrompt(sender, n)
+    if not P.Asks() then return false end
     if not self.prompt then
         local f = CreateFrame("Frame", "FlowPartyPrompt", UIParent)
         f:SetSize(340, 78)
@@ -400,6 +432,7 @@ function P:ShowPrompt(sender, n)
     end
     self.prompt.text:SetText(string.format("%s's party route: %d steps.\nFollow it? You can switch back to your own any time.", sender, n))
     self.prompt:Show()
+    return true
 end
 
 function P:RefreshToggle()

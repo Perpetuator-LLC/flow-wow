@@ -18,6 +18,7 @@
 --   fill = fn()                    draws what's true now: each time it's shown, and after a change anywhere (P.Again, P.Follow)
 --   high = fn() -> height          for a page that isn't always P.PAGE_H
 --   at = fn(at)                    which part of it, before it's drawn (a button's number, whose frame was clicked)
+--   home = fn()                    back to its first place: the button P.HomeButton(page) asks it
 --   follow = true                  drawn again when a look they share changes (bars, plates, samples)
 -- Cooldowns and Buffs: RowPages.lua. Cast bar: Rotation/CastPage.lua. Unit frames: Frames/Page.lua. Nameplates: PlateThreatSample.lua. Buttons: ButtonsView.lua.
 -- The lines of choices are all ns.ui.ChoiceLines.
@@ -184,6 +185,19 @@ local function build()
 end
 function P.Window() return P.frame or build() end
 
+-- "Back to its first place": of what you're on, by its tab (home, above) or its "editFrame". The same button wherever it stands.
+local function wayHome()
+    local tab, fr = ns:Get("editPane", P.selected), ns:Get("editFrame", P.selected)
+    return tab and tab.home or fr and fr.home
+end
+function P.HomeButton(parent)
+    local b = ns.theme.PanelButton(parent, "Back to its first place", 170, 20)
+    b:SetScript("OnClick", function()
+        local home = wayHome()
+        if home then home(); P.Fill() end
+    end)
+    return b
+end
 -- An element with no tab: its name, its size, and back to its first size.
 local function plain(parent)
     local o = CreateFrame("Frame", nil, parent)
@@ -197,12 +211,8 @@ local function plain(parent)
     o.reset = ns.theme.PanelButton(o, "Reset size", 100, 20)
     o.reset:SetPoint("LEFT", o.size, "RIGHT", 12, 0)
     o.reset:SetScript("OnClick", function() P.ResetSize() end)
-    o.home = ns.theme.PanelButton(o, "Back to its first place", 170, 20)
+    o.home = P.HomeButton(o)
     o.home:SetPoint("TOPLEFT", 14, -88)
-    o.home:SetScript("OnClick", function()
-        local fr = ns:Get("editFrame", P.selected)
-        if fr and fr.home then fr.home(); P.Fill() end
-    end)
     return o
 end
 local function fillPlain(o, key)

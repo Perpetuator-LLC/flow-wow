@@ -27,7 +27,13 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.293; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.294; unchecked)
+- [ ] (26.53.294) With no route (Flow Tracker empty, or right after clearing it) `/flow edit`. **See:** the arrow, pointing up and to the right, with "A made-up step" and "120 yd"; drag it, Ctrl + wheel. Done: it's gone. With a route: your own step, as always. Nothing of the made-up one in the Flow Tracker or on the map. **(unchecked)**
+- [ ] (26.53.294) In a dungeon, `/flow edit`. **See:** Flow's panel in the arrow's place, and no arrow. With "In a dungeon, a panel in the arrow's place" unticked: the made-up arrow. **(unchecked)**
+- [ ] (26.53.294) `/flow look off`, then `/flow edit`. **See:** a picture of Flow Look's button under the arrow. A click on it opens its page and targets nothing. Drag it, Done, `/flow look` with a name: the button is where you put it. Click the picture again, "Back to its first place": under the arrow. **(unchecked)**
+- [ ] (26.53.294) In Flow Edit Mode when a fight starts, drag Flow Look's picture. **See:** no "blocked" message, in the fight or after; the button is there after it. **(unchecked)**
+- [ ] (26.53.294) Drag Flow Cooldowns away, or lock it to a frame, then `/flow hud cooldowns`, "Back to its first place" at the upper right. **See:** right of button 1 again, its size kept, and what hangs from it beside it. **(unchecked)**
+- [ ] (26.53.294) Right-click the arrow, Party, alone. **See:** only "Ask about a party's route", ticked. Untick it and join somebody who has Flow: no card. Party has the joining still. Tick it, and the next time somebody shares a route the card is there; a right-click on it has the same tick. **(unchecked)**
 - [ ] (26.53.293) `/flow edit`. **See:** strips named Flow Spells, Flow's zone note, Flow Dungeon Reminder, Party route, Join a party route, Profession reminder (Flow Boss Drops only when ticked), and Flow Meters though you're alone. Drag Profession reminder, Done, `/flow prof remind`: the card is there. Right-click the strip, "Back to its first place": it goes back. **(unchecked)**
 - [ ] (26.53.293) In Flow Edit Mode drag the Flow Tracker by its handle, Done, `/reload`. **See:** it's where you left it. Click it in Flow Edit Mode, "Back to its first place": under Questie's tracker, or at the right. **(unchecked)**
 - [ ] (26.53.292) `/flow hud castbar`. **See:** a tab "Cast bar" between Buffs and Unit frames; in the box a spell with its blue end and the next spell's icon at its end, then "Charred Wolf Meat 0/3" to 3/3 in the same bar, again and again, smooth. Untick each tick and pick a width and a height: the sample goes by it at once, and so does your real bar at the next cast. **(unchecked)**

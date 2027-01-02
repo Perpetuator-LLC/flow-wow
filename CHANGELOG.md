@@ -1,5 +1,14 @@
 # Changelog
 
+## 26.53.294
+
+Not checked in game yet:
+
+- **The arrow can be moved and sized in Flow Edit Mode at any time.** With no step to point at it stood nowhere, so there was nothing to drag. Now it stands there (`/flow edit`) with "A made-up step", and your next real one takes its place at once.
+- **Flow Look's small button too.** While it's put away, a picture of it stands in its place in Flow Edit Mode. Drag it, Ctrl + wheel for its size, or click it for "Back to its first place" in Flow HUD: the button comes up there. Moved in a fight, the button follows when the fight ends.
+- **Flow Cooldowns: "Back to its first place"**, on its tab of Flow HUD (`/flow hud cooldowns`) and on its right-click. Its size stays.
+- **"Ask about a party's route" can be switched off.** One tick for both cards: somebody shares a route, and somebody in your group has Flow too. Right-click either card, or right-click the arrow or the Flow Tracker, Party. With it off nothing tells you there's a route to join; you still can, in that same Party menu or with `/flow party join`. Steps somebody shared with you can be followed from there too.
+
 ## 26.53.293
 
 Not checked in game yet:

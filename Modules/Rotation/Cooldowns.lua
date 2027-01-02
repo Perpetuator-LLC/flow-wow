@@ -376,6 +376,13 @@ function CD.Home()
     ns.RestorePlace(CD.frame, cfg(), CD.First())
     CD.Layout()
 end
+-- (26.53.294) Back to it, whatever it's locked to; what hangs from the row goes along. (Its size: a choice of its own.)
+function CD.Reset()
+    cfg().point = nil
+    ns.ties.Home("cooldowns")
+    CD.Home()
+    paneAgain()
+end
 -- By its place: what it is when you haven't chosen, and what the choice says in brackets (26.53.248).
 function CD.ByPlace()
     if cfg().point == nil and select(3, CD.First()) and not ns.ties.Way(CD.frame, "row") then return "right" end
@@ -809,6 +816,9 @@ function CD.MenuRows()
                 func = function() CD.SetOn(not CD.On()) end }
         end,
         function() return ns.editPanes.MoveRow("cooldowns") end,
+        function()
+            return { kind = "cooldowns", key = "home", text = "Back to its first place", menuOnly = true, tip = "Right of button 1. Its size stays.", func = CD.Reset }
+        end,
         function()
             return { kind = "cooldowns", key = "settings", text = "Open in Flow HUD", menuOnly = true,
                 tip = "The same choices on one page, with a sample of how they look.",

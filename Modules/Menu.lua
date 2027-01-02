@@ -962,6 +962,15 @@ function Menu.PlanItems(...)
     return out
 end
 
+-- The route's ticks that stand in another part of its menu than "How it's planned": "Party".
+function Menu.UnderItems(under)
+    local S, out = ns.settings, {}
+    for _, def in ipairs(S.HomeChecks("route")) do
+        if S.Under(def) == under then out[#out + 1] = S.TickRow(def, "route") end
+    end
+    return out
+end
+
 -- "Route includes": one tick per kind of step (Nav.lua N.Kinds; Goals.lua
 -- registers Flow's), all or none in one click, and under Professions whether
 -- they ride on the route or on their own faint arrow. The ticks stay open so
@@ -1353,7 +1362,8 @@ function Menu:RouteItemsRaw()
     includes[#includes + 1] = { text = string.format("Clear all skips (%d)", nHidden), disabled = nHidden == 0,
         tip = "Every step you skipped is back on the route.", func = function() ns.commands.nav("unskip") end }
     section("Route", includes)
-    section("How it's planned", safe(Menu.PlanItems, order, includes))
+    local asks = safe(Menu.UnderItems, "Party")   -- (below)
+    section("How it's planned", safe(Menu.PlanItems, order, includes, asks))
     section("Professions", safe(Menu.ProfessionItems))
     -- How far above you a quest may be (0.35.379, QuestData.lua).
     -- (0.35.643: "Quests", was "Quest levels"; a grey heading inside says what its choices are.)
@@ -1414,9 +1424,10 @@ function Menu:RouteItemsRaw()
 
     -- In a group: your own route, the party route (one route for everyone's
     -- quests), or just one member's quests. Never switched for you.
+    -- (26.53.294: alone, only whether you're asked about one.)
     local P = ns.party
+    local party = {}
     if P and P:InGroup() then
-        local party = {}
         local H = ns.partyHelp
         if H then for _, it in ipairs(safe(H.MenuItems, H)) do party[#party + 1] = it end end
         -- (A hand-made route someone shared with /flow party share.)
@@ -1425,8 +1436,11 @@ function Menu:RouteItemsRaw()
                 func = function() P:SetFollowing(true) end }
             party[#party + 1] = { text = "Drop the shared steps", func = function() P:Leave() end }
         end
-        section("Party", party)
+        party[#party + 1] = P:OfferRow()
     end
+    if #party > 0 and #asks > 0 then party[#party + 1] = { rule = true } end
+    for _, it in ipairs(asks) do party[#party + 1] = it end
+    section("Party", party)
 
     -- (How many zones and steps the map draws: On the map, below. OnTheMap.lua)
     -- Your questing zones: a tick a zone, yours first, then the zones with

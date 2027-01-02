@@ -245,8 +245,7 @@ function H:MaybeAsk(name)
     if asked[name] or scope ~= "mine" or ns.party.IsMe(name) then return end
     local todo = H.ToDo(progress[name])
     if todo == 0 then return end
-    asked[name] = true
-    self:ShowPrompt(name, todo, joinedBy[name])
+    asked[name] = self:ShowPrompt(name, todo, joinedBy[name])
 end
 
 local function arrived(sender)
@@ -292,8 +291,7 @@ ns.party.handlers.J = function(sender, on)
         changed()
         ns:Print(sender .. (joinedBy[sender] and " joined the party route: their quests are on it now" or " left the party route"))
     elseif joinedBy[sender] and not askedJoin[sender] and progress[sender] then
-        askedJoin[sender] = true
-        H:ShowPrompt(sender, H.ToDo(progress[sender]), true)
+        askedJoin[sender] = H:ShowPrompt(sender, H.ToDo(progress[sender]), true)
     end
     H:RefreshToggle()
 end
@@ -557,14 +555,15 @@ end
 
 local button = ns.theme.PanelButton
 
-ns.notePlaces.Add("partyjoin", { name = "Join a party route", says = "somebody with Flow in your group", w = 400, at = { "TOP", 0, -290 },
+ns.notePlaces.Add("partyjoin", { name = "Join a party route", says = "somebody with Flow in your group", w = 400, at = { "TOP", 0, -290 }, tick = ns.party.ASK, menu = true,
     save = function()
         ns.db.screen = ns.db.screen or {}
         ns.db.screen.partyJoinNote = ns.db.screen.partyJoinNote or {}
         return ns.db.screen.partyJoinNote
     end })
--- The question. joined: they're on the party route already ("join them?").
+-- The question. joined: they're on the party route already ("join them?"). -> true when it was asked (Party.lua: P.Asks)
 function H:ShowPrompt(name, todo, joined)
+    if not ns.party.Asks() then return false end
     if not self.prompt then
         local f = CreateFrame("Frame", "FlowHelpPrompt", UIParent)
         f:SetSize(400, 84)
@@ -602,6 +601,7 @@ function H:ShowPrompt(name, todo, joined)
         f.text:SetText(string.format("%s is in your group with Flow: %d quest(s) to do.\nJoin the party route? Everyone on it gets one route for all their quests.", name, todo))
     end
     f:Show()
+    return true
 end
 
 -- The choices, for the route menu ("Party") and the line under the arrow.
@@ -647,6 +647,8 @@ function H:RefreshToggle()
         t:SetScript("OnClick", function()
             local items = { { title = true, text = "Party" } }
             for _, it in ipairs(H:MenuItems()) do items[#items + 1] = it end
+            items[#items + 1] = { sep = true }
+            for _, it in ipairs(ns.menu.UnderItems("Party")) do items[#items + 1] = it end
             ns.menu:Open(items)
         end)
         self.toggle = t

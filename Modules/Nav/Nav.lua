@@ -9515,14 +9515,22 @@ local function update()
         return
     end
     -- New to Flow: no arrow until you start walking (Reveal.lua).
-    if ns.reveal and not ns.reveal:Shown("arrow") then frame:Hide(); if ns.minimapPin then ns.minimapPin:Hide() end return end
+    -- (A made-up step stands in its place in Flow Edit Mode, here and wherever there's none to show: ArrowSample.lua.)
+    if ns.reveal and not ns.reveal:Shown("arrow") then
+        if not ns.arrowSample.Look(frame) then frame:Hide() end
+        if ns.minimapPin then ns.minimapPin:Hide() end
+        return
+    end
     if ns.Paused() then   -- (its place is InsideView.lua's in there: it draws itself, by the dungeon's own events)
-        frame:Hide()
+        if not ns.arrowSample.Look(frame) then frame:Hide() end
         if ns.minimapPin then ns.minimapPin:Hide() end
         return
     end
     local p = N:PlayerPos()
-    if not p then frame:Hide() return end
+    if not p then
+        if not ns.arrowSample.Look(frame) then frame:Hide() end
+        return
+    end
     if cfg.learn then
         record(p)
         ns.water.Track(p, GetTime())   -- (26.53.225: where the water is)
@@ -9549,6 +9557,7 @@ local function update()
 
     -- Dead: the arrow turns red and points back to your corpse.
     if UnitIsDeadOrGhost("player") and N:ShowCorpse(p) then
+        frame.sample = nil
         if frame.prof then frame.prof:Hide() end
         return
     end
@@ -9565,7 +9574,8 @@ local function update()
     if ns.minimapPin and not choice then pcall(ns.minimapPin.Update, ns.minimapPin, p, nil, nil) end
     -- Flow's (o) over the nameplates of the step's people and mobs: always the route's own names (RouteMarks.lua).
     if ns.routeMarks then pcall(ns.routeMarks.Check, choice) end
-    if ns.firstWay.Say(frame, choice, wait) then return end
+    if ns.firstWay.Say(frame, choice, wait) then frame.sample = nil return end
+    if ns.arrowSample.Look(frame, choice) then return end
     if not choice then
         -- Nothing on this continent, but the dungeon run's steps are on the
         -- other one: say where, and how to get there (Dungeons.lua).

@@ -5,7 +5,8 @@
 --
 --   ns.notePlaces.Add("newspell", { name = "Flow Spells", says = "a spell you've just learned", w = 440, at = { "TOP", 0, -140 },
 --       save = fn -> the table its place is kept in (point, scale), tick = the start of its switch's words in Flow Settings (none: no switch),
---       hang = which edge of the card stays where its place is ("TOP", "CENTER", "RIGHT"; nil: as in `at`), high = see NP.Moved })
+--       hang = which edge of the card stays where its place is ("TOP", "CENTER", "RIGHT"; nil: as in `at`), high = see NP.Moved,
+--       menu = true: a right-click on the card itself opens that menu too (one without clicks of its own there) })
 --   ns.notePlaces.Put("newspell", card)          as the card is made: from then on it stands at its place
 --
 -- A card's place is a slim frame that nobody sees. The card hangs from it, so it goes along while you drag, whatever its height is today. In Flow
@@ -94,6 +95,10 @@ function NP.Put(key, card)
     card:SetScale(s:GetScale())
     card:HookScript("OnShow", function() paint(key, d) end)
     card:HookScript("OnHide", function() paint(key, d) end)
+    if d.menu then
+        card:EnableMouse(true)
+        card:SetScript("OnMouseUp", function(_, button) if button == "RightButton" then NP.OpenMenu(key) end end)
+    end
     paint(key, d)
 end
 function NP.Strip(key) return NP.list[key].strip end
