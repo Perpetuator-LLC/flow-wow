@@ -16,6 +16,9 @@
 local _, ns = ...
 local Menu = {}
 ns.menu = Menu
+-- (26.53.297) The names other files say too: the rules the route goes by ("How it's planned" until then), what's on your screen
+-- ("What Flow shows": Flow Settings' group as well), and how much the world map draws ("On the map").
+Menu.PLANNER, Menu.SHOW, Menu.MAP = "Planner", "Show", "Map"
 -- (0.35.755) What each of Flow's windows is, for its entry under Windows (pointed at).
 Menu.WINDOW_TIPS = {
     Settings = "Flow Settings: what touches all of Flow, and a search that finds every other option on the thing it's about.",
@@ -250,7 +253,7 @@ end
 -- Flow's windows you can switch off (registry "window": { name, order,
 -- hidden(), show() }). While one is off, every Flow menu offers to show it
 -- again at the bottom (Yang: hide a Flow window, and the other menus bring
--- it back). Flow Settings has a box for each too.
+-- it back). Flow Settings has a box for each too. (26.53.297: not a menu that has Show in it, where each is a tick.)
 function Menu.HiddenWindowItems()
     local list = {}
     for _, w in ns:Each("window") do
@@ -260,9 +263,9 @@ function Menu.HiddenWindowItems()
     table.sort(list, function(a, b) return (a.order or 50) < (b.order or 50) end)
     local out = {}
     if #list == 0 then return out end
-    out[1] = { title = true, text = "Hidden Flow windows" }
+    out[1] = { title = true, text = "Hidden" }
     for _, w in ipairs(list) do
-        out[#out + 1] = { text = "Show " .. w.name, func = function() pcall(w.show) end }
+        out[#out + 1] = { text = "Show the " .. (w.short or w.name):lower(), func = function() pcall(w.show) end }
     end
     return out
 end
@@ -452,6 +455,34 @@ function Menu.ShowTip(row, it, inFly)
     tt:Show()
     return true
 end
+
+-- (26.53.297) A tip short enough to read at a glance: its first sentence, and the whole of it while Ctrl is held.
+Menu.TIP_SHORT = 120   -- letters that are short enough whole
+-- Pure: -> the short of it, and whether that leaves something out.
+function Menu.Brief(tip)
+    tip = tostring(tip or "")
+    if #tip <= Menu.TIP_SHORT then return tip, false end
+    local first = tip:match("^(.-[%.!?])%s") or tip
+    if #first > Menu.TIP_SHORT then
+        local head = first:match("^(.-)[:;] ")
+        if head and #head >= 20 then first = head .. "." end
+    end
+    return first, first ~= tip
+end
+-- Gives a row that tip, under a heading that says what it is in full (the row itself is a word or two). -> the row
+function Menu.ShortTip(it, heading, tip)
+    it.tip = nil
+    it.ctrlTip = function(ctrl)
+        local short, more = Menu.Brief(tip)
+        local out = { heading }
+        if tip then out[2] = ctrl and tip or short end
+        if more and not ctrl then out[3] = "|cff888888" .. Menu.CTRL_HINT .. "|r" end
+        return out
+    end
+    it.tipLines = it.ctrlTip(false)
+    return it
+end
+Menu.CTRL_HINT = "Ctrl: more"
 
 -- One strip of a panel: how many more rows there are that way. up: the one at the top.
 local function strip(f, up)
@@ -859,6 +890,7 @@ function Menu:Open(items, opts)
     elseif not okB then ns:Log("menu", "back rows: " .. tostring(back)) end
     -- Hidden Flow windows: "Show ..." at the end of every menu.
     local hidden = opts.under and {} or Menu.HiddenWindowItems()
+    for _, it in ipairs(items) do if it.title and it.text == Menu.SHOW then hidden = {} break end end
     if #hidden > 0 then
         local all = {}
         for _, it in ipairs(items) do all[#all + 1] = it end
@@ -918,6 +950,7 @@ function Menu.GroupItems(group)
     local gdef = ns:Get("routeKindGroup", group)
     if not (nav and gdef) then return {} end
     local items = {}
+    local short = ns.settings.Shorten
     items[#items + 1] = { text = gdef.label, tip = gdef.tip, kindGroup = group, stay = true,
         checked = nav:GroupOn(group),
         refresh = function(it) it.checked = nav:GroupOn(group) end,
@@ -925,17 +958,17 @@ function Menu.GroupItems(group)
     for _, k in ipairs(nav.Kinds()) do
         local key, def = k.key, k.def
         if def.group == group then
-            items[#items + 1] = { text = def.label, tip = def.tip, kind = key, stay = true, minor = true, indent = true,
+            items[#items + 1] = short({ text = def.label, tip = def.tip, kind = key, stay = true, minor = true, indent = true,
                 checked = nav:Includes(key),
                 refresh = function(it) it.checked = nav:Includes(key) end,
-                func = function() nav:SetKind(key, not nav:Includes(key)) end }
+                func = function() nav:SetKind(key, not nav:Includes(key)) end }, def.label, def.tip)
         end
     end
     return items
 end
 
--- "How it's planned" (26.53.210): the rules the route goes by, here from Flow's page in the game's Options: the ticks whose
--- home is the route (SettingsHomes.lua), a grey heading for each `under`. Those the menu has elsewhere (rows) stay there.
+-- "Planner" (26.53.210): the way into Flow Planner, then the rules the route goes by: the ticks whose home is the route
+-- (SettingsHomes.lua), a grey heading for each `under`. Those the menu has elsewhere (rows) stay there.
 function Menu.PlanItems(...)
     local have = {}
     for i = 1, select("#", ...) do
@@ -953,16 +986,17 @@ function Menu.PlanItems(...)
             table.insert(by[under], def)
         end
     end
-    local out = {}
-    for i, under in ipairs(parts) do
-        if i > 1 then out[#out + 1] = { rule = true } end
+    local out = { { text = "Open the planner...", planner = true, tip = "Flow Planner: your route as a few stops in order, each with why it comes there.",
+        func = function() ns.planView.Show() end } }
+    for _, under in ipairs(parts) do
+        out[#out + 1] = { rule = true }
         out[#out + 1] = { text = under, disabled = true, caption = true }
         for _, def in ipairs(by[under]) do out[#out + 1] = S.TickRow(def, "route") end
     end
     return out
 end
 
--- The route's ticks that stand in another part of its menu than "How it's planned": "Party".
+-- The route's ticks that stand in another part of its menu than "Planner": "Party".
 function Menu.UnderItems(under)
     local S, out = ns.settings, {}
     for _, def in ipairs(S.HomeChecks("route")) do
@@ -996,8 +1030,9 @@ function Menu.KindItems()
     local groupDone = {}
     for _, k in ipairs(nav.Kinds()) do
         local key, def = k.key, k.def
+        local name = ns.settings.ShortOf(def.label) or def.label
         if profsOnly and key ~= "professions" and PF.KindOf(def) ~= nil then
-            items[#items + 1] = { text = def.label .. " (professions mode instead)", kind = key, disabled = true, checked = nav:Includes(key),
+            items[#items + 1] = { text = name .. " (professions mode instead)", kind = key, disabled = true, checked = nav:Includes(key),
                 tip = "Professions mode is on: the route is the professions you ticked and their training. Your usual tick here comes back when you stop it." }
         elseif def.group then
             -- (0.35.807) A group of kinds (Flight paths: the ones to learn, flights on the route): its tick,
@@ -1007,13 +1042,13 @@ function Menu.KindItems()
                 for _, it in ipairs(Menu.GroupItems(def.group)) do items[#items + 1] = it end
             end
         elseif custom and F.Replaces(key) then
-            items[#items + 1] = { text = def.label .. " (your custom route instead)", kind = key, disabled = true, checked = false,
+            items[#items + 1] = { text = name .. " (your custom route instead)", kind = key, disabled = true, checked = false,
                 tip = "On a custom route the quest lines you picked are the quests on your route. Your usual tick here comes back when you clear it." }
         elseif key ~= "professions" then   -- (professions: a section of their own, Menu.ProfessionItems)
-            items[#items + 1] = { text = def.label, tip = def.tip, kind = key, stay = true,
+            items[#items + 1] = ns.settings.Shorten({ text = def.label, tip = def.tip, kind = key, stay = true,
                 checked = nav:Includes(key),
                 refresh = function(it) it.checked = nav:Includes(key) end,
-                func = function() nav:SetKind(key, not nav:Includes(key)) end }
+                func = function() nav:SetKind(key, not nav:Includes(key)) end }, def.label, def.tip)
         end
     end
     items[#items + 1] = { rule = true }   -- (a line above Select all, 0.35.226)
@@ -1064,24 +1099,23 @@ end
 --
 --   Order                 how the route is sorted
 --   Route includes        which kinds of steps are on it; clear your skips
---   How it's planned      the rules it goes by (26.53.210)
+--   Planner               Flow Planner, and the rules the route goes by (26.53.210)
 --   Professions           professions mode (the route is only them), and how they fit your usual route
 --   Go to the nearest...  repair, vendor, flight master, inn, mailbox, bank
 --   Waypoint              set one, follow someone, clear it
 --   Dungeons              (when a run fits your level)
 --   Party                 (in a group)
 --   Zones                 which zones to quest in
---   On the map            how much of the route it draws: zoomed out, how many zones; zoomed in, how many steps
---   Arrow                 its look
---   Keys                  binding them, listing them
---   Extras                NPCs read aloud (text-to-speech)
---   Windows               Settings, Improvements, Professions, Banker, Meters, Buttons, Look
+--   Map                   how much of the route it draws: zoomed out, how many zones; zoomed in, how many steps
+--   Show                  everything of Flow's on your screen, a tick each, in parts (ShowMenu.lua, 26.53.297)
+--   Windows               opens one: Settings, Improvements, Professions, Banker, Buttons, Look (never a tick)
 --
 -- Every entry is under a title (nothing loose at the bottom), and no entry
 -- is in two places. A section with nothing in it is left out. The menu
 -- folds each section into one row (Menu.Fold).
-Menu.SECTIONS = { "Flow is half loaded", "Professions mode", "Custom route", "Order", "Route", "How it's planned", "Professions", "Quests", "Nearest...", "Waypoint", "Dungeons", "Party",
-                  "Zones", "On the map", "Windows", "Dev" }   -- (0.35.1013: Dev, on a developer install only)
+-- (26.53.297) A row is the thing itself in a word or two, without "Flow" and without what it's for: that's its tip's.
+Menu.SECTIONS = { "Flow is half loaded", "Professions mode", "Custom route", "Order", "Route", Menu.PLANNER, "Professions", "Quests", "Nearest...", "Waypoint", "Dungeons", "Party",
+                  "Zones", Menu.MAP, Menu.SHOW, "Windows", "Dev" }   -- (0.35.1013: Dev, on a developer install only)
 
 -- Flow's buttons (0.35.564: "all those options for the buttons should just move to the buttons"):
 -- everything about them is in Flow Buttons (26.52.57); here, the way there.
@@ -1340,7 +1374,7 @@ function Menu:RouteItemsRaw()
     -- The dungeon key above the Flow Tracker (Flow's dungeon suggestions): a
     -- tick here too, where you choose what the route has (0.35.226).
     if D and D.Suggest then
-        includes[#includes + 1] = { text = "Dungeon key above the Flow Tracker (suggests runs)", stay = true, minor = true,
+        includes[#includes + 1] = { text = "Dungeon key above the tracker", stay = true, minor = true,
             checked = D:Suggest(),
             tip = "A gold key above your quest list when a dungeon run is worth doing at your level. Hover it for the run; click it to put the run's quests and its entrance on your route.",
             refresh = function(it) it.checked = D:Suggest() end,
@@ -1363,7 +1397,7 @@ function Menu:RouteItemsRaw()
         tip = "Every step you skipped is back on the route.", func = function() ns.commands.nav("unskip") end }
     section("Route", includes)
     local asks = safe(Menu.UnderItems, "Party")   -- (below)
-    section("How it's planned", safe(Menu.PlanItems, order, includes, asks))
+    section(Menu.PLANNER, safe(Menu.PlanItems, order, includes, asks))
     section("Professions", safe(Menu.ProfessionItems))
     -- How far above you a quest may be (0.35.379, QuestData.lua).
     -- (0.35.643: "Quests", was "Quest levels"; a grey heading inside says what its choices are.)
@@ -1389,20 +1423,20 @@ function Menu:RouteItemsRaw()
     -- Your waypoint; in a group, follow a party member (the arrow keeps
     -- pointing at them) or drop your waypoint where they are.
     local following = ns.follow and ns.follow:Target()
-    local way = { { text = "Set a waypoint (coordinates, or a party member's name)...",
-        tipLines = { "Set a waypoint", "A spot of your own. The arrow goes there first; when you arrive, or clear it, the arrow goes back to your route.", "Your route isn't changed by it." },
+    local way = { { text = "Set a waypoint...",
+        tipLines = { "Set a waypoint", "A spot of your own: coordinates, or a party member's name. The arrow goes there first; when you arrive, or clear it, the arrow goes back to your route.", "Your route isn't changed by it." },
         func = function() ns.waypoint:Prompt() end } }
     if ns.follow and ns.party and ns.party:InGroup() then
         for _, it in ipairs(safe(ns.follow.MenuItems, ns.follow)) do way[#way + 1] = it end
     end
-    way[#way + 1] = { text = "On the map, show only my waypoint while one is set", stay = true, minor = true,
+    way[#way + 1] = Menu.ShortTip({ text = "Only my waypoint on the map", stay = true, minor = true, same = "On the map, show only my waypoint while one is set",
         checked = ns.db.nav.mapWaypointOnly ~= false,
-        tip = "Only about what the world map draws: your route itself stays as it is. While you have a waypoint of your own, the map leaves out Flow's route, steps and areas and shows the waypoint alone. Clear the waypoint and they're back. Pointing at a step in the Flow Router or Flow Tracker still shows that step.",
         refresh = function(it) it.checked = ns.db.nav.mapWaypointOnly ~= false end,
         func = function()
             ns.db.nav.mapWaypointOnly = (ns.db.nav.mapWaypointOnly == false)
             if ns.mapOverlay and ns.mapOverlay.Redraw then pcall(ns.mapOverlay.Redraw, ns.mapOverlay) end
-        end }
+        end }, "On the map, show only my waypoint while one is set",
+        "Only about what the world map draws: your route itself stays as it is. While you have a waypoint of your own, the map leaves out Flow's route, steps and areas and shows the waypoint alone. Clear the waypoint and they're back. Pointing at a step in the Flow Router or Flow Tracker still shows that step.")
     way[#way + 1] = { text = following and ("Clear your waypoint (stop following " .. following .. ")") or "Clear your waypoint",
         disabled = ns.waypoint:Get() == nil and not following,
         func = function()
@@ -1442,7 +1476,7 @@ function Menu:RouteItemsRaw()
     for _, it in ipairs(asks) do party[#party + 1] = it end
     section("Party", party)
 
-    -- (How many zones and steps the map draws: On the map, below. OnTheMap.lua)
+    -- (How many zones and steps the map draws: Map, below. OnTheMap.lua)
     -- Your questing zones: a tick a zone, yours first, then the zones with
     -- quests for your level (WhereNext.lua), each with its levels and, in its
     -- tooltip, what it holds and how it levels. You pick; Flow suggests.
@@ -1456,10 +1490,10 @@ function Menu:RouteItemsRaw()
     -- (0.35.580: "get rid of the buttons menu item, and then under Flow windows, add a Flow
     -- Buttons ... and honestly, get rid of Flow on all those ... it should say improvements,
     -- professions, setup, banker, meters, and buttons." The section is Windows; Buttons is one of them.)
-    -- (0.35.987) A registry now: each window or bar registers its row in its own file ("menuWindow",
-    -- Modules/MenuWindows.lua): windows, a line, then the bars with a tick bound to their own setting.
-    local windows = safe(Menu.WindowItems)
-    section("Windows", windows)
+    -- (0.35.987) A registry now: each window registers its row in its own file ("menuWindow", Modules/MenuWindows.lua).
+    -- (26.53.297: "Flow windows, have the different windows. Show tells you whether or not to show things": the ticks are in Show.)
+    section(Menu.SHOW, safe(Menu.ShowItems))
+    section("Windows", safe(Menu.WindowItems))
     -- (0.35.1013) Developer mode only: every developer-only view and switch (DevMode.lua, "devItem").
     if Menu.DevItems and ns.Dev() then section("Dev", safe(Menu.DevItems)) end
     return items

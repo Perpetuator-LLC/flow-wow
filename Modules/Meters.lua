@@ -1150,5 +1150,5 @@ ns:On("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, spellID)
     end
 end)
 
--- The Flow menu, Windows (0.35.987: Modules/MenuWindows.lua). Its tick has three states (in combat, in a group, always): its own rows.
-ns:Register("menuWindow", "meters", { label = "Meters", title = "Flow Meters", kind = "bar", order = 20, items = M.MenuItems })
+-- The Flow menu, Show (0.35.987: Modules/MenuWindows.lua; 26.53.297: ShowMenu.lua). Its tick has three states (in combat, in a group, always): its own rows.
+ns:Register("menuWindow", "meters", { label = "Meters", title = "Flow Meters", kind = "bar", part = "main", order = 40, items = M.MenuItems })

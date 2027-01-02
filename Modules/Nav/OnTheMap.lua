@@ -1,6 +1,6 @@
 local _, ns = ...
 
--- "On the map" in the Flow menu: how much of the route the world map draws (26.52.81).
+-- "Map" in the Flow menu ("On the map" until 26.53.297): how much of the route the world map draws (26.52.81).
 --
 -- "You have that zones, and then under it, down in there, it says next zone and its steps, and then under
 -- steps, it has next step in its area, or next 3 steps ... those both need to be combined ... What do you show
@@ -13,7 +13,7 @@ local _, ns = ...
 local OM = {}
 ns.onMap = OM
 
-OM.TITLE = "On the map"
+OM.TITLE = ns.menu.MAP   -- "Map"
 OM.OUT, OM.IN = "Zoomed out (a continent): how many zones", "Zoomed in (a zone): how many steps"
 
 OM.OUT_TIP = "A continent's map (or the world's) draws one numbered mark for each zone, in the order you visit them, joined by lines. This is how many zones get a mark."

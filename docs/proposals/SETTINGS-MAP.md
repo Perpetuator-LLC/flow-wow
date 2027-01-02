@@ -18,7 +18,7 @@ Nothing was dead: every row still did something.
 
 "The Flow menu" is the right-click menu of the arrow and the Flow Tracker. A cog beside a window's title and a right-click on its title bar
 open the same menu. Flow HUD is one window with a tab for each: `/flow hud`, a right-click on the thing, or "Flow HUD..." beside the keys on the page.
-Four of its rows are the switch for something you can't see while it's off: those are on the page too, under "What Flow shows".
+Four of its rows are the switch for something you can't see while it's off: those are on the page too, under "Show".
 
 Three rows came after this list was made (26.53.207, "Hide the game's own party and raid frames", "... buffs", "... debuffs"): Flow HUD, Unit frames, "Hide WoW's"; the last two are in Flow Buffs' menu as well.
 
@@ -58,17 +58,17 @@ Three rows came after this list was made (26.53.207, "Hide the game's own party 
 | Ease off in raids, dungeons and battlegrounds | In a group | Stays | The same | every Flow window and the whole game |
 | Colour-blind route colours | Finding your way | Stays | On your screen | every colour of the route, on the arrow, the map, the minimap and the lists |
 | Hearthstone suggestions | Finding your way | Goes | Your route: right-click the arrow or the Flow Tracker, Route | a rule the route goes by: it isn't one thing on the screen, so it's in the menu every part of the route opens |
-| Hold hard and elite quests while solo | Finding your way | Moves | Your route: right-click the arrow or the Flow Tracker, How it's planned, Which quests first | a rule the route goes by: it isn't one thing on the screen, so it's in the menu every part of the route opens |
+| Hold hard and elite quests while solo | Finding your way | Moves | Your route: right-click the arrow or the Flow Tracker, Planner, Which quests first | a rule the route goes by: it isn't one thing on the screen, so it's in the menu every part of the route opens |
 | Finish each zone before leaving it | Finding your way | Goes | Your route: right-click the arrow or the Flow Tracker, Order | a rule the route goes by: it isn't one thing on the screen, so it's in the menu every part of the route opens |
 | The Flow key casts your teleport or hearthstone | Finding your way | Moves | Flow HUD, Buttons, Key rules | what your keys cast |
-| Plan a visit to each group of a quest's mobs | Finding your way | Moves | Your route: right-click the arrow or the Flow Tracker, How it's planned, In one place | a rule the route goes by: it isn't one thing on the screen, so it's in the menu every part of the route opens |
-| Do everything in an area together | Finding your way | Moves | Your route: right-click the arrow or the Flow Tracker, How it's planned, In one place | a rule the route goes by: it isn't one thing on the screen, so it's in the menu every part of the route opens |
-| Ring your next step's flight master on the flight map | Finding your way | Moves | Your route: right-click the arrow or the Flow Tracker, How it's planned, On the way | a rule the route goes by: it isn't one thing on the screen, so it's in the menu every part of the route opens |
-| Offer a quicker way while your route is held | Finding your way | Moves | Your route: right-click the arrow or the Flow Tracker, How it's planned, On the way | a rule the route goes by: it isn't one thing on the screen, so it's in the menu every part of the route opens |
-| Take a quicker way by itself after 5 seconds | Finding your way | Moves | Your route: right-click the arrow or the Flow Tracker, How it's planned, On the way | a rule the route goes by: it isn't one thing on the screen, so it's in the menu every part of the route opens |
-| Lead me from group to group in a quest's area | Finding your way | Moves | Your route: right-click the arrow or the Flow Tracker, How it's planned, In one place | a rule the route goes by: it isn't one thing on the screen, so it's in the menu every part of the route opens |
-| Learn how long my trips take, and plan by it | Finding your way | Moves | Your route: right-click the arrow or the Flow Tracker, How it's planned, On the way | a rule the route goes by: it isn't one thing on the screen, so it's in the menu every part of the route opens |
-| Say when you're in a zone you haven't picked | Finding your way | Moves | Your route: right-click the arrow or the Flow Tracker, How it's planned, On the way | a rule the route goes by: it isn't one thing on the screen, so it's in the menu every part of the route opens |
+| Plan a visit to each group of a quest's mobs | Finding your way | Moves | Your route: right-click the arrow or the Flow Tracker, Planner, In one place | a rule the route goes by: it isn't one thing on the screen, so it's in the menu every part of the route opens |
+| Do everything in an area together | Finding your way | Moves | Your route: right-click the arrow or the Flow Tracker, Planner, In one place | a rule the route goes by: it isn't one thing on the screen, so it's in the menu every part of the route opens |
+| Ring your next step's flight master on the flight map | Finding your way | Moves | Your route: right-click the arrow or the Flow Tracker, Planner, On the way | a rule the route goes by: it isn't one thing on the screen, so it's in the menu every part of the route opens |
+| Offer a quicker way while your route is held | Finding your way | Moves | Your route: right-click the arrow or the Flow Tracker, Planner, On the way | a rule the route goes by: it isn't one thing on the screen, so it's in the menu every part of the route opens |
+| Take a quicker way by itself after 5 seconds | Finding your way | Moves | Your route: right-click the arrow or the Flow Tracker, Planner, On the way | a rule the route goes by: it isn't one thing on the screen, so it's in the menu every part of the route opens |
+| Lead me from group to group in a quest's area | Finding your way | Moves | Your route: right-click the arrow or the Flow Tracker, Planner, In one place | a rule the route goes by: it isn't one thing on the screen, so it's in the menu every part of the route opens |
+| Learn how long my trips take, and plan by it | Finding your way | Moves | Your route: right-click the arrow or the Flow Tracker, Planner, On the way | a rule the route goes by: it isn't one thing on the screen, so it's in the menu every part of the route opens |
+| Say when you're in a zone you haven't picked | Finding your way | Moves | Your route: right-click the arrow or the Flow Tracker, Planner, On the way | a rule the route goes by: it isn't one thing on the screen, so it's in the menu every part of the route opens |
 | Modern | Finding your way | Doubled | The arrow: right-click it | the arrow's menu has the same four rows |
 | 3D (pillars) | Finding your way | Doubled | The arrow: right-click it | the arrow's menu has the same four rows |
 | Flat lines | Finding your way | Doubled | The arrow: right-click it | the arrow's menu has the same four rows |
@@ -82,8 +82,8 @@ Three rows came after this list was made (26.53.207, "Hide the game's own party 
 | Accept every quest for you | Quests | Goes | Flow's bar on the quest window: right-click it, or its cog | what Flow does at an NPC's window |
 | Wait for me before starting an escort | Quests | Moves | Flow's bar on the quest window: right-click it, or its cog | what Flow does at an NPC's window |
 | The Flow key uses a quest's item at its step | Quests | Moves | Flow HUD, Buttons, Key rules | what your keys cast |
-| Pick up quests done in the same place first | Quests | Moves | Your route: right-click the arrow or the Flow Tracker, How it's planned, In one place | a rule the route goes by: it isn't one thing on the screen, so it's in the menu every part of the route opens |
-| Start an escort before the steps along its path | Quests | Moves | Your route: right-click the arrow or the Flow Tracker, How it's planned, Which quests first | a rule the route goes by: it isn't one thing on the screen, so it's in the menu every part of the route opens |
+| Pick up quests done in the same place first | Quests | Moves | Your route: right-click the arrow or the Flow Tracker, Planner, In one place | a rule the route goes by: it isn't one thing on the screen, so it's in the menu every part of the route opens |
+| Start an escort before the steps along its path | Quests | Moves | Your route: right-click the arrow or the Flow Tracker, Planner, Which quests first | a rule the route goes by: it isn't one thing on the screen, so it's in the menu every part of the route opens |
 | Leave junk behind when looting | Loot and selling | Stays | The same | what Flow does at a corpse: nothing of its own to click |
 | Ask before wearing an upgrade worth real gold | Loot and selling | Moves | Flow Banker: right-click its title bar, or its cog, Your gear | about your bags and the bank |
 | Offer to destroy a grey item when your bags are full at a corpse | Loot and selling | Moves | Flow Banker: right-click its title bar, or its cog, Making room | about your bags and the bank |
@@ -102,9 +102,9 @@ Three rows came after this list was made (26.53.207, "Hide the game's own party 
 | Upgrade spell ranks on your bars | New spells and professions | Moves | Flow Spells: right-click its title bar, or its cog | about the spells you learn |
 | Profession reminders | New spells and professions | Moves | Flow Professions: right-click its title bar, or its cog | about your professions |
 | Put a form's new spells on that form's bar | New spells and professions | Moves | Flow Spells: right-click its title bar, or its cog | about the spells you learn |
-| Show the Flow Arrow | On your screen | Stays | What Flow shows | what's off can't be right-clicked |
-| Show the Flow Tracker | On your screen | Stays | What Flow shows | what's off can't be right-clicked |
-| Show the Flow target button | On your screen | Stays | What Flow shows | what's off can't be right-clicked |
+| Show the Flow Arrow | On your screen | Stays | Show | what's off can't be right-clicked |
+| Show the Flow Tracker | On your screen | Stays | Show | what's off can't be right-clicked |
+| Show the Flow target button | On your screen | Stays | Show | what's off can't be right-clicked |
 | A Copy button on the chat window (not checked in game yet) | On your screen | Stays | The same | on the game's own windows or chat, where Flow has nothing to right-click |
 | Clickable web addresses in chat (not checked in game yet) | On your screen | Stays | The same | on the game's own windows or chat, where Flow has nothing to right-click |
 | Your whispers back in chat after a reload | On your screen | Stays | The same | on the game's own windows or chat, where Flow has nothing to right-click |
@@ -115,7 +115,7 @@ Three rows came after this list was made (26.53.207, "Hide the game's own party 
 | Show threat on your own too | On your screen | Moves | Flow HUD, Nameplates | about the nameplates |
 | A small threat badge instead of the bar | On your screen | Moves | Flow HUD, Nameplates | about the nameplates |
 | Combo points on your target's nameplate | On your screen | Moves | Flow HUD, Nameplates | about the nameplates |
-| Flow's own slim nameplates | On your screen | Moves | Flow HUD, Nameplates; its switch also under What Flow shows | about the nameplates |
+| Flow's own slim nameplates | On your screen | Moves | Flow HUD, Nameplates; its switch also under Show | about the nameplates |
 | Flow buttons on WoW's windows | On your screen | Stays | The same | on the game's own windows or chat, where Flow has nothing to right-click |
 | Flow's menus open in a fight | On your screen | Stays | The same | every Flow window and the whole game |
 | Bar style | On your screen | Stays | The same | every bar of Flow's |
@@ -124,11 +124,11 @@ Three rows came after this list was made (26.53.207, "Hide the game's own party 
 | Bonus mode: extras just for fun | Just for fun | Stays | The same | sounds and words all over Flow |
 | Spoken (text-to-speech): NPCs read their words aloud | Just for fun | Stays | The same | sounds and words all over Flow |
 | Restart WoW's sound when your speakers change | More | Stays | On your screen | every Flow window and the whole game |
-| List my buffs and their time left | On their windows, Flow Buttons | Moves | Flow HUD, Buttons; its switch also under What Flow shows | about Flow Buffs |
+| List my buffs and their time left | On their windows, Flow Buttons | Moves | Flow HUD, Buttons; its switch also under Show | about Flow Buffs |
 | Show weapon enchants in that list (stones, oils, poisons) | On their windows, Flow Buttons | Moves | Flow HUD, Buttons | about Flow Buffs |
 | Show the modifier's spell on the big button | On their windows, Flow Buttons | Moves | Flow HUD, Buttons | about your buttons |
 | Out of range: a red flash on the target button | On their windows, Flow Buttons | Moves | Flow HUD, Buttons | about your buttons |
-| Cooldowns | On their windows, Flow Buttons | Moves | Flow HUD, Buttons; its switch also under What Flow shows | your cooldowns in a row |
+| Cooldowns | On their windows, Flow Buttons | Moves | Flow HUD, Buttons; its switch also under Show | your cooldowns in a row |
 | Show what a spell is waiting for on its icon | On their windows, Flow Buttons | Moves | Flow HUD, Buttons | about your buttons |
 | No healing suggestion above 90% health | On their windows, Flow Buttons | Moves | Flow HUD, Buttons | about your buttons |
 | Status icons above the key | On their windows, Flow Buttons | Moves | Flow HUD, Buttons | about your buttons |
@@ -167,9 +167,9 @@ Three rows came after this list was made (26.53.207, "Hide the game's own party 
 | The arrow's text always below it | On their windows, The arrow | Goes | The arrow: right-click it, Its text | how the arrow looks |
 | Faint profession arrow | On their windows, The arrow | Goes | The arrow: right-click it, Profession arrow | how the arrow looks |
 | Profession arrow beside the main one | On their windows, The arrow | Goes | The arrow: right-click it, Profession arrow | how the arrow looks |
-| Lead me to spread-out quests too | On their windows, The arrow | Moves | Your route: right-click the arrow or the Flow Tracker, How it's planned, In one place | a rule the route goes by: it isn't one thing on the screen, so it's in the menu every part of the route opens |
+| Lead me to spread-out quests too | On their windows, The arrow | Moves | Your route: right-click the arrow or the Flow Tracker, Planner, In one place | a rule the route goes by: it isn't one thing on the screen, so it's in the menu every part of the route opens |
 | In a dungeon, a panel in the arrow's place | On their windows, The arrow | Goes | The arrow: right-click it, More | how the arrow looks |
-| Look ahead to the quests a hand-in opens | On their windows, The arrow | Moves | Your route: right-click the arrow or the Flow Tracker, How it's planned, Which quests first | a rule the route goes by: it isn't one thing on the screen, so it's in the menu every part of the route opens |
+| Look ahead to the quests a hand-in opens | On their windows, The arrow | Moves | Your route: right-click the arrow or the Flow Tracker, Planner, Which quests first | a rule the route goes by: it isn't one thing on the screen, so it's in the menu every part of the route opens |
 | The game's own marker on your next step | On their windows, The arrow | Goes | The arrow: right-click it, More | how the arrow looks |
 | An eye beside mobs on the Flow Tracker | On their windows, Flow Tracker | Goes | Flow Tracker: right-click its title | about Flow Tracker |
 | Show Questie's tracker | On their windows, Flow Tracker | Goes | Flow Tracker: right-click its title | about Flow Tracker |
@@ -177,15 +177,15 @@ Three rows came after this list was made (26.53.207, "Hide the game's own party 
 | Nearby herbs and ore above your top step | On their windows, Flow Tracker | Goes | Flow Tracker: right-click its title | about Flow Tracker |
 | In a dungeon, the Flow Tracker shows its quests and bosses | On their windows, Flow Tracker | Goes | Flow Tracker: right-click its title, In a dungeon | about Flow Tracker |
 | Say what's left before you leave a dungeon | On their windows, Flow Tracker | Goes | Flow Tracker: right-click its title, In a dungeon | about Flow Tracker |
-| Show the route on the world map | On their windows, The world map | Stays | What Flow shows; also The world map: right-click the Flow button on it | what's off can't be right-clicked |
-| Map zoomed out: zones | On their windows, The world map | Goes | The world map: right-click the Flow button on it, How much of the route; also the Flow menu, On the map | what the world map draws |
-| Map zoomed in: steps | On their windows, The world map | Goes | The world map: right-click the Flow button on it, How much of the route; also the Flow menu, On the map | what the world map draws |
+| Show the route on the world map | On their windows, The world map | Stays | Show; also The world map: right-click the Flow button on it | what's off can't be right-clicked |
+| Map zoomed out: zones | On their windows, The world map | Goes | The world map: right-click the Flow button on it, How much of the route; also the Flow menu, Map | what the world map draws |
+| Map zoomed in: steps | On their windows, The world map | Goes | The world map: right-click the Flow button on it, How much of the route; also the Flow menu, Map | what the world map draws |
 | Path opacity | On their windows, The world map | Moves | The world map: right-click the Flow button on it, The path | what the world map draws |
 | Path moves along the route | On their windows, The world map | Moves | The world map: right-click the Flow button on it, The path | what the world map draws |
 | Clean trail on the world map | On their windows, The world map | Goes | The world map: right-click the Flow button on it | what the world map draws |
 | Walked tracks join within | On their windows, The world map | Moves | The world map: right-click the Flow button on it, The path | what the world map draws |
 | Step areas on the minimap | On their windows, The world map | Moves | The minimap: right-click the Flow button on the world map, Minimap | on the minimap |
-| Minimap frame | On their windows, The world map | Stays | What Flow shows; also The minimap: right-click the Flow button on the world map, Minimap, The frame | what's off can't be right-clicked |
+| Minimap frame | On their windows, The world map | Stays | Show; also The minimap: right-click the Flow button on the world map, Minimap, The frame | what's off can't be right-clicked |
 | Profession nodes near you | On their windows, The world map | Moves | The minimap: right-click the Flow button on the world map, Minimap | on the minimap |
 | Minimap frame marker: your step (not checked in game yet) | On their windows, The world map | Goes | The minimap: right-click the Flow button on the world map, Minimap, Markers on the frame | on the minimap |
 | Minimap frame marker: profession step (not checked in game yet) | On their windows, The world map | Goes | The minimap: right-click the Flow button on the world map, Minimap, Markers on the frame | on the minimap |
@@ -194,7 +194,7 @@ Three rows came after this list was made (26.53.207, "Hide the game's own party 
 | Minimap frame markers are small arrows, not dots | On their windows, The world map | Goes | The minimap: right-click the Flow button on the world map, Minimap, Markers on the frame | on the minimap |
 | Minimap frame is a thin ring (not checked in game yet) | On their windows, The world map | Goes | The minimap: right-click the Flow button on the world map, Minimap, The frame | on the minimap |
 | Shift+right-click the minimap for Flow's minimap options (not checked in game yet) | On their windows, The world map | Moves | The minimap: right-click the Flow button on the world map, Minimap | on the minimap |
-| Dungeons button on the minimap | On their windows, The world map | Stays | What Flow shows; also The minimap: right-click the Flow button on the world map, Minimap | what's off can't be right-clicked |
+| Dungeons button on the minimap | On their windows, The world map | Stays | Show; also The minimap: right-click the Flow button on the world map, Minimap | what's off can't be right-clicked |
 | Flight masters on the world map | On their windows, The world map | Goes | The world map: right-click the Flow button on it | what the world map draws |
 | Show the paths you've walked on the world map | On their windows, The world map | Goes | The world map: right-click the Flow button on it | what the world map draws |
 | Draw the walked paths made clean (roads) | On their windows, The world map | Goes | The world map: right-click the Flow button on it | what the world map draws |
@@ -205,12 +205,12 @@ Three rows came after this list was made (26.53.207, "Hide the game's own party 
 | World map: one mark a zone when zoomed out | On their windows, The world map | Goes | The world map: right-click the Flow button on it | what the world map draws |
 | World map: quest areas | On their windows, The world map | Goes | The world map: right-click the Flow button on it | what the world map draws |
 | Your professions at the top of the Flow Router | On their windows, The world map | Moves | The world map: right-click the Flow button on it | what the world map draws |
-| Flow Top Bar | On their windows, Flow Top Bar | Stays | What Flow shows; also Flow Top Bar: right-click it | what's off can't be right-clicked |
+| Flow Top Bar | On their windows, Flow Top Bar | Stays | Show; also Flow Top Bar: right-click it | what's off can't be right-clicked |
 | Flow Top Bar at the bottom of the screen | On their windows, Flow Top Bar | Goes | Flow Top Bar: right-click it | about the bar |
 | Hide the game's XP and reputation bars | On their windows, Flow Top Bar | Goes | Flow Top Bar: right-click it | about the bar |
 | Fold the game's bag buttons into one | On their windows, Flow Top Bar | Goes | Flow Top Bar: right-click it | about the bar |
 | Flow Top Bar at the top moves the game's frames down | On their windows, Flow Top Bar | Goes | Flow Top Bar: right-click it | about the bar |
-| Flow Unit Frames | On their windows, Flow Unit Frames | Moves | Flow HUD, Unit frames; its switch also under What Flow shows | about Flow Unit Frames |
+| Flow Unit Frames | On their windows, Flow Unit Frames | Moves | Flow HUD, Unit frames; its switch also under Show | about Flow Unit Frames |
 | Hide the game's own player and target frames | On their windows, Flow Unit Frames | Moves | Flow HUD, Unit frames | about Flow Unit Frames |
 | Lock Flow Unit Frames | On their windows, Flow Unit Frames | Moves | Flow HUD, Unit frames | about Flow Unit Frames |
 | Show Flow Buffs | On their windows, Flow Buffs | Moves | Flow HUD, Buffs, or right-click a buff | about Flow Buffs |
@@ -227,13 +227,13 @@ Three rows came after this list was made (26.53.207, "Hide the game's own party 
 | Icons up and down | On their windows, Flow Buffs | Moves | Flow HUD, Buffs, or right-click a buff | about Flow Buffs |
 | Debuffs | On their windows, Flow Buffs | Moves | Flow HUD, Buffs, or right-click a buff | about Flow Buffs |
 | How many debuffs | On their windows, Flow Buffs | Moves | Flow HUD, Buffs, or right-click a buff | about Flow Buffs |
-| Flow Cast Bar (26.53.272) | New | New | What Flow shows; its choices: Flow HUD, Cast bar (26.53.292), and right-click it | what's off can't be right-clicked |
+| Flow Cast Bar (26.53.272) | New | New | Show; its choices: Flow HUD, Cast bar (26.53.292), and right-click it | what's off can't be right-clicked |
 | Whole batch; Flow Crafting Bar (26.53.290) | New | New | Right-click Flow Cast Bar or Flow Crafting Bar | it changes what those show |
 | Show the cooldown row | On their windows, Flow Cooldowns | Moves | Flow HUD, Cooldowns, or right-click the row | about Flow Cooldowns |
 | Grow | On their windows, Flow Cooldowns | Moves | Flow HUD, Cooldowns, or right-click the row | about Flow Cooldowns |
 | Line up | On their windows, Flow Cooldowns | Moves | Flow HUD, Cooldowns, or right-click the row | about Flow Cooldowns |
 | Size | On their windows, Flow Cooldowns | Moves | Flow HUD, Cooldowns, or right-click the row | about Flow Cooldowns |
-| Flow Improvements: the ! button and its list in chat | On their windows, Flow Improvements | Stays | What Flow shows; also Flow Improvements: right-click the ! button | what's off can't be right-clicked |
+| Flow Improvements: the ! button and its list in chat | On their windows, Flow Improvements | Stays | Show; also Flow Improvements: right-click the ! button | what's off can't be right-clicked |
 | Mark one that's too far away | On their windows, Flow Look | Goes | Flow Look: right-click its eye or its window's title bar, Mark one that's too far away | about Flow Look |
 | In a group too | On their windows, Flow Look | Goes | Flow Look: right-click its eye or its window's title bar, Mark one that's too far away | about Flow Look |
 | Flow Look watches for the mob your step names | On their windows, Flow Look | Goes | Flow Look: right-click its eye or its window's title bar | about Flow Look |
@@ -242,7 +242,7 @@ Three rows came after this list was made (26.53.207, "Hide the game's own party 
 | Library books: a step to turn them in | On their windows, Flow Banker | Moves | Flow Banker: right-click its title bar, or its cog | about your bags and the bank |
 | A clear quality border on every bag item | On their windows, Flow Banker | Moves | Flow Banker: right-click its title bar, or its cog | about your bags and the bank |
 | "Keep set for" ticks on your bags | On their windows, Flow Banker | Moves | Flow Banker: right-click its title bar, or its cog | about your bags and the bank |
-| Gear set icons on your bags | On their windows, Flow Banker | Stays | What Flow shows; also Flow Banker: right-click its title bar, or its cog | what's off can't be right-clicked |
+| Gear set icons on your bags | On their windows, Flow Banker | Stays | Show; also Flow Banker: right-click its title bar, or its cog | what's off can't be right-clicked |
 | Flow Seller: auto-sell at vendors | On their windows, Flow Seller | Moves | Flow Seller: right-click its title bar, or its cog | about selling, or the vendor's window |
 | Flow Seller: auto-sell grey junk | On their windows, Flow Seller | Moves | Flow Seller: right-click its title bar, or its cog | about selling, or the vendor's window |
 | Flow Seller: auto-cleanup after selling | On their windows, Flow Seller | Moves | Flow Seller: right-click its title bar, or its cog | about selling, or the vendor's window |
@@ -253,7 +253,7 @@ Three rows came after this list was made (26.53.207, "Hide the game's own party 
 | Keep only your best bandage: a stack with you, a stack in the bank | On their windows, Flow Seller | Moves | Flow Seller: right-click its title bar, or its cog, What may be sold | about selling, or the vendor's window |
 | Keep only your best food and drink | On their windows, Flow Seller | Moves | Flow Seller: right-click its title bar, or its cog, What may be sold | about selling, or the vendor's window |
 | Let go of quest items no quest on your route needs | On their windows, Flow Seller | Moves | Flow Seller: right-click its title bar, or its cog, What may be sold | about selling, or the vendor's window |
-| Flow Seller under the vendor window | On their windows, Flow Seller | Stays | What Flow shows; also Flow Seller: right-click its title bar, or its cog | what's off can't be right-clicked |
+| Flow Seller under the vendor window | On their windows, Flow Seller | Stays | Show; also Flow Seller: right-click its title bar, or its cog | what's off can't be right-clicked |
 | Open a vendor's shop as soon as you talk to them | On their windows, Flow Seller | Moves | Flow Seller: right-click its title bar, or its cog | about selling, or the vendor's window |
 | Buy what my route needs | On their windows, Flow Auctions | Goes | Flow Auctions: right-click its title bar, or its cog | about the auction house |
 | Flow Trader: open with the deals it finds | On their windows, Flow Auctions | Moves | Flow Auctions: right-click its title bar, or its cog | about the auction house |

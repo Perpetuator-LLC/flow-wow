@@ -3648,7 +3648,7 @@ function M.ZonesShownLabel(n)
     if n == 1 then return "Next zone" end
     return string.format("Next %d zones", n)
 end
--- The choices, for the Flow menu (one choice, stays open): under "Zoomed out" in its section On the map (OnTheMap.lua).
+-- The choices, for the Flow menu (one choice, stays open): under "Zoomed out" in its section Map (OnTheMap.lua).
 function M.ZoneShownItems()
     local items = {}
     local function what(n)

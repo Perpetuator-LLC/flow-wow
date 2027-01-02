@@ -168,7 +168,7 @@ ns:Register("test", "click: professions mode's ticks start it, add to it and sto
             if it.profFocus == "stop" then stop = it end
         end
         t:eq(titles[1], "Professions mode", "the way out is the first thing in the Flow menu")
-        t:ok(table.concat(titles, ","):find("Route,How it's planned,Professions,Quests", 1, true) ~= nil, "Professions after Route and how it's planned: " .. table.concat(titles, ","))
+        t:ok(table.concat(titles, ","):find("Route," .. M.PLANNER .. ",Professions,Quests", 1, true) ~= nil, "Professions after Route and Planner: " .. table.concat(titles, ","))
         t:ok(stop and pcall(stop.func) and not PF.On(), "Stop professions mode: off")
         t:ok(has(said, "Professions mode is off"), "said in chat")
         pcall(row("Fishing").func)

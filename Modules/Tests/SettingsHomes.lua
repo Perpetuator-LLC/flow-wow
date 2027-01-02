@@ -86,11 +86,11 @@ ns:Register("test", "settings: every row on Flow's page says why it's global", f
         for _, def in ipairs(S.ExtrasFor(g.key, "use")) do if not S.General(def) then silent[#silent + 1] = tostring(def.label) end end
     end
     t:eq(#silent, 0, "ticks on the page without a reason (general in SettingsHomes.lua, or a home): " .. table.concat(silent, "; "))
-    for _, def in ipairs(S.ShowChecks()) do t:ok(S.Home(def) ~= nil, "under What Flow shows, and in its own menu: " .. tostring(def.label)) end
+    for _, def in ipairs(S.ShowChecks()) do t:ok(S.Home(def) ~= nil, "under Show, and in its own menu: " .. tostring(def.label)) end
     for label in pairs(S.SHOWS) do
         local found = false
         for _, def in ipairs(S.ShowChecks()) do found = found or def.label == label end
-        t:ok(found, "What Flow shows names a tick there is: " .. label)
+        t:ok(found, "Show names a tick there is: " .. label)
     end
     S._Build()
 end)
@@ -248,7 +248,7 @@ ns:Register("test", "settings: what has a tab of Flow HUD isn't on Flow's page, 
         for _, def in ipairs(S.extraChecks) do
             if hud[S.Home(def)] then
                 n = n + 1
-                t:eq(has[S.Plain(def.label)] or has[def.label] or false, S.Shows(def), def.label .. " (" .. filing .. "): on the page only under What Flow shows")
+                t:eq(has[S.Plain(def.label)] or has[def.label] or false, S.Shows(def), def.label .. " (" .. filing .. "): on the page only under Show")
             end
         end
         for _, d in ipairs(ns.keyRules.OWN) do t:ok(not has[d.label], d.label .. ": under Key rules, not on the page") end

@@ -433,7 +433,7 @@ If anything is there, fix it before other work, even if nobody mentioned it:
    topic = "travel.map", ... }` does it: `window` is a home of `S.HOMES` (`Modules/SettingsHomes.lua`), `under` the named section of
    its menu (none: the first, for the few everyday ones). The page's search finds it there by itself. Only what is **global** goes on
    the page: it touches many parts of Flow, or has nothing on the screen to click. Say which: `general = "why"`; a self-test fails on a
-   tick with neither. Whether a thing is shown at all may stand in both (`shows = true`, "What Flow shows"): what's off can't be clicked.
+   tick with neither. Whether a thing is shown at all may stand in both (`shows = true`, "Show"): what's off can't be clicked.
    On the page it stands in the group where a player would look for it while doing that thing (`S.GROUPS`), and by subject
    (`topic`, `S.TOPICS`, the other filing since 0.35.850, pull request 48). Give a tick both, wherever it lives: the search goes by them.
    One option, one place: a menu of your own that says it in shorter words says so with `same = "<the tick's label>"`.

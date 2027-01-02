@@ -1464,7 +1464,7 @@ if ns.settings and ns.settings.AddCheck then
     })
 end
 
--- The one switch (Flow Settings and the Flow menu's Windows tick, 0.35.987): saved, then shown or put away
+-- The one switch (Flow Settings and the Flow menu's tick under Show, 0.35.987): saved, then shown or put away
 -- at once (after the fight, if you're in one: UF.Apply waits).
 function UF.SetEnabled(on)
     db().unitFrames = on and true or false
@@ -1482,9 +1482,9 @@ function UF.SayOn(fight)
     if hides then d.unitFrameTold = true end
     if words then ns:Print(words) end
 end
--- The Flow menu, Windows (0.35.987: Modules/MenuWindows.lua). In a fight too (26.51.47): the tick is saved
+-- The Flow menu, Show (0.35.987: Modules/MenuWindows.lua; 26.53.297: ShowMenu.lua). In a fight too (26.51.47): the tick is saved
 -- at once and the frames, secure, follow as the fight ends (UF.Apply waits).
-ns:Register("menuWindow", "unitframes", { label = "Unit Frames", title = "Flow Unit Frames", kind = "bar", order = 60,
+ns:Register("menuWindow", "unitframes", { label = "Unit frames", title = "Flow Unit Frames", kind = "bar", part = "bars", order = 40, same = "Flow Unit Frames",
     tip = "Flow Unit Frames: your own frames for you, your target, your focus, their targets, your pet, your party and your raid. Not checked in game yet.",
     get = function() return UF.Enabled() end, set = function(on) UF.SetEnabled(on) end })
 -- The second tick: saved (false only when unticked: on at first), then the game's frames follow (after a fight).

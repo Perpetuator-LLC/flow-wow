@@ -1,4 +1,4 @@
--- The Flow menu's Windows section, built from a registry (0.35.987).
+-- The Flow menu's Windows section, and what has a tick in its Show, built from a registry (0.35.987).
 -- "We now have a cooldown bar and a buff bar, and those should be showing up under the windows on the
 -- Flow context menu": the section was a hand-written list in Menu.lua and every bar or window added
 -- since was missing. Now each feature registers its own row, in its own file:
@@ -12,13 +12,15 @@
 --       arm = function(row) end,        -- the mouse is on its row: a press the game itself has to get (ClickOpen.lua)
 --   })
 --   ns:Register("menuWindow", "buffs", {
---       label = "Buffs", kind = "bar", order = 30,
+--       label = "Buffs", kind = "bar", part = "bars", order = 20,
+--       same = "List my buffs and their time left",   -- its tick in Flow Settings, when that has one in other words
 --       get = function() return B.Shown() end, set = function(on) B.Set(on) end,   -- a bar: a tick
 --   })
 --
--- A bar's get/set are the very ones its own right-click and Flow Settings use: one saved state, and
--- turning it on shows it at once. A row may give items = fn instead (the meters' tick has three states).
--- Windows come first, then a line, then the bars; each list by order.
+-- (26.53.297) Windows only opens windows: "Flow windows, have the different windows. Show tells you whether or not to
+-- show things." A bar's tick stands in Show (ShowMenu.lua), in its `part`, by its order there. Its get/set are the very
+-- ones its own right-click and Flow Settings use: one saved state, and turning it on shows it at once. It may give
+-- items = fn instead (the meters' tick has three states).
 
 local _, ns = ...
 local Menu = ns.menu
@@ -44,10 +46,8 @@ function MW.Sorted(defs)
     return wins, bars
 end
 
--- (0.35.993) The menu's short names, where a registering file says it longer. (0.35.996: Cooldowns.lua itself says
--- "Cooldowns" now, the view is Flow Cooldowns; the entry here is kept in case.)
-MW.LABEL = { cooldowns = "Cooldowns" }
-function MW.Label(key, d) return MW.LABEL[key] or d.label or key end
+-- The menu's name for it: short, and without "Flow".
+function MW.Label(key, d) return d.label or key end
 
 local function fightNow() return InCombatLockdown and InCombatLockdown() or false end
 
@@ -69,28 +69,20 @@ function MW.Row(key, d, inFight)
     return { { text = MW.Label(key, d), tip = d.tip, disabled = off, func = d.open, arm = not off and d.arm or nil, menuWindow = key } }
 end
 
--- The Windows section's entries: windows, a line, bars. One failing row is logged and left out.
-function MW.Items()
+-- What's registered, as the two lists: windows, bars.
+function MW.All()
     local defs = {}
     for k, v in ns:Each("menuWindow") do defs[#defs + 1] = { key = k, value = v } end
-    local wins, bars = MW.Sorted(defs)
-    local inFight = fightNow()
-    local out = {}
-    local function add(list)
-        local any = false
-        for _, e in ipairs(list) do
-            local ok, rows = pcall(MW.Row, e.key, e.def, inFight)
-            if not ok then
-                if ns.Log then ns:Log("menu", "window row " .. tostring(e.key) .. " failed: " .. tostring(rows)) end
-            elseif rows then
-                for _, r in ipairs(rows) do out[#out + 1] = r; any = true end
-            end
-        end
-        return any
+    return MW.Sorted(defs)
+end
+-- The Windows section's entries. One failing row is logged and left out.
+function MW.Items()
+    local out, inFight = {}, fightNow()
+    for _, e in ipairs((MW.All())) do
+        local ok, rows = pcall(MW.Row, e.key, e.def, inFight)
+        if not ok then ns:Log("menu", "window row " .. tostring(e.key) .. " failed: " .. tostring(rows)) end
+        for _, r in ipairs(ok and rows or {}) do out[#out + 1] = r end
     end
-    local hadWins = add(wins)
-    local mark = #out
-    if add(bars) and hadWins then table.insert(out, mark + 1, { rule = true }) end
     return out
 end
 

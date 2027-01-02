@@ -505,7 +505,7 @@ end)
 -- The two ticks
 -------------------------------------------------------------------------------
 
-ns:Register("test", "click: 'On the map' in the Flow menu has the quest areas and your walked paths, the map button's own ticks", function(t)
+ns:Register("test", "click: 'Map' in the Flow menu has the quest areas and your walked paths, the map button's own ticks", function(t)
     local OM, MB = ns.onMap, ns.mapButton
     local by = {}
     for _, it in ipairs(OM.Items()) do if it.layer then by[it.layer] = it end end

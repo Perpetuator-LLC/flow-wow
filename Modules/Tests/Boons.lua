@@ -211,7 +211,8 @@ ns:Register("test", "click: Get my XP bonuses in the route menu turns the choice
     for _, it in ipairs(okI and items or {}) do if it.kind == XB.KIND then item = it end end
     t:ok(item ~= nil, "it has the Get my XP bonuses tick")
     if item then
-        t:ok(item.text:find("not checked in game yet", 1, true), "marked not checked in game yet")
+        local says = item.text .. " " .. table.concat(item.tipLines or {}, " ") .. " " .. tostring(item.tip)
+        t:ok(says:find("not checked in game yet", 1, true), "marked not checked in game yet: " .. says)
         local before = nav:Includes(XB.KIND)
         local ok, err = pcall(item.func)
         t:ok(ok, "the click runs: " .. tostring(err))

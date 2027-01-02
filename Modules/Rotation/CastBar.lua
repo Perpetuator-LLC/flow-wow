@@ -540,7 +540,7 @@ function FC.MenuRows()
 end
 function FC.OpenMenu() return ns.menu:Open(FC.MenuRows(), { again = FC.MenuRows }) end
 ns:Register("editFrame", "castbar", { name = FC.NAME, frame = "FlowCastBar", own = true, sample = function() FC.Sample() end })
-ns:Register("menuWindow", "castbar", { label = FC.NAME, kind = "bar", order = 31,
+ns:Register("menuWindow", "castbar", { label = "Cast bar", title = FC.NAME, kind = "bar", part = "bars", order = 30, same = FC.NAME,
     tip = "Your casts, in place of the game's bar, and from when on your next press counts. Unticked, the game's own.",
     get = function() return FC.Ticked() end, set = function(on) FC.SetOn(on) end })
 if ns.settings and ns.settings.AddCheck then

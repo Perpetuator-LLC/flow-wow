@@ -55,7 +55,9 @@ local MENUS = {
     { "Flow Top Bar, add-ons", function() return ns.infoBar.AddonRows() end },
     { "Flow Look", function() return ns.look.MenuItems({ names = { "Sparkle" } }) end },
     { "the profession arrow", function() return ns.nav.ProfMenuItems() end },
-    { "Flow Edit Mode's ticks", function() return ns.editMode.MenuItems() end },
+    { "Show", function() return ns.showMenu.Items() end },
+    { "Show, More", function() return ns.showMenu.MoreItems() end },
+    { "Auto", function() return ns.focusMode.MenuItems() end },
 }
 
 ns:Register("test", "click: no window's menu has the same row twice", function(t)

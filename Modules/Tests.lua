@@ -7520,12 +7520,17 @@ ns:Register("test", "a hidden Flow window shows up in every Flow menu", function
         t:eq(#M.HiddenWindowItems(), 0, "all shown: nothing extra in the menus")
         ns.db.tracker.enabled = false
         local items = M.HiddenWindowItems()
-        t:eq(items[1] and items[1].text, "Hidden Flow windows", "a hidden window: a section for it")
-        t:eq(items[2] and items[2].text, "Show Flow Tracker", "Show Flow Tracker")
+        t:eq(items[1] and items[1].text, "Hidden", "a hidden window: a section for it")
+        t:eq(items[2] and items[2].text, "Show the tracker", "Show the tracker")
         -- Any Flow menu gets it at the bottom.
         M:Open({ { title = true, text = "Your waypoint" }, { text = "Clear it", func = function() end } })
         local shown = M.items or {}
-        t:eq(shown[#shown] and shown[#shown].text, "Show Flow Tracker", "at the bottom of another menu")
+        t:eq(shown[#shown] and shown[#shown].text, "Show the tracker", "at the bottom of another menu")
+        -- (26.53.297) Not one that has Show in it: its tick is there.
+        M:Open({ { title = true, text = "Your waypoint" }, { text = "Clear it", func = function() end }, { title = true, text = M.SHOW }, { text = "Tracker", func = function() end } })
+        local again = false
+        for _, it in ipairs(M.items or {}) do again = again or it.text == "Hidden" end
+        t:ok(not again, "a menu with Show in it: not a second time")
         M:Close()
         t:ok(type(items[2].func) == "function", "clicking it shows the Flow Tracker again")
     end)
@@ -9223,7 +9228,7 @@ ns:Register("test", "settings: options are grouped by when you use them; WoW's o
     end)
     settingsPage(t, "use", function()
         local heads = table.concat(S:Headings(), " | ")
-        t:ok(heads:find("Easy keys | What Flow shows | In a group | Loot and selling | On your screen", 1, true) ~= nil, "headings by use, none of them empty: " .. heads)
+        t:ok(heads:find("Easy keys | " .. ns.menu.SHOW .. " | In a group | Loot and selling | On your screen", 1, true) ~= nil, "headings by use, none of them empty: " .. heads)
         local wow, screen = heads:find("Suggested WoW settings", 1, true), heads:find("On your screen", 1, true)
         t:ok(wow and screen and wow > screen, "WoW's own settings come last, under their own heading")
         local function has(label)
@@ -10840,17 +10845,18 @@ ns:Register("test", "flow menu: clean sections in one order, nothing loose, noth
             current = nil
         else
             if not current then loose = loose + 1 end
-            if it.text and texts[it.text] then twice = twice or it.text end
-            if it.text then texts[it.text] = true end
+            local words = not it.caption and it.text or nil   -- (a heading of a part says what its rows are, and may say what a window is called)
+            if words and texts[words] then twice = twice or words end
+            if words then texts[words] = true end
         end
     end
     t:eq(loose, 0, "no entry without a section")
     t:eq(twice, nil, "no section and no entry twice")
     t:ok(titles[1] == "Order" or (titles[1] == "Custom route" and titles[2] == "Order"), "Order first (after the way out of a custom route, while you're on one)")
     t:ok(seen.Order and seen["Route"] and seen["Nearest..."] and seen["Waypoint"]
-        and seen["On the map"] and not seen["Steps"] and seen["Windows"] and not seen.Buttons, "the sections every Flow menu has (0.35.580: Buttons is one of the Windows)")
+        and seen[M.MAP] and seen[M.SHOW] and not seen["Steps"] and seen["Windows"] and not seen.Buttons, "the sections every Flow menu has (0.35.580: Buttons is one of the Windows)")
     t:ok(not seen.Arrow and not seen.Keys and not seen.Extras, "the arrow's look is the arrow's; the keys and the extras are in Flow Settings")
-    t:ok(seen["How it's planned"] and texts["Hold hard and elite quests while solo"], "the rules the route goes by are in it (26.53.210)")
+    t:ok(seen[M.PLANNER] and texts["Hold hard quests while solo"], "the rules the route goes by are in it (26.53.210)")
     t:ok(texts["Settings"] and texts["Improvements"] and texts["Buttons"] and texts["Meters"], "Flow's windows are a click away, named without \"Flow\" (0.35.580)")
     local inSettings = {}
     for _, sec in ipairs(M.SettingsSections()) do
@@ -12597,7 +12603,7 @@ ns:Register("test", "map: with your own waypoint set, Flow's route stays off the
     local ok, items = pcall(ns.menu.RouteItemsRaw, ns.menu)
     local tick
     for _, it in ipairs(ok and items or {}) do
-        if type(it.text) == "string" and it.text:find("^On the map, show only my waypoint") then tick = it end
+        if type(it.text) == "string" and it.text == "Only my waypoint on the map" then tick = it end
     end
     t:ok(tick ~= nil, "the Flow menu has the tick, under Your waypoint")
     if not tick then return end
@@ -13527,7 +13533,7 @@ ns:Register("test", "click: Route includes has the dungeon key's tick and its tw
     for i, it in ipairs(sec) do
         if it.text == "Select all" then at.select = i end
         if type(it.text) == "string" and it.text:find("^Clear all skips") then at.unhide = i end
-        if type(it.text) == "string" and it.text:find("^Dungeon key above the Flow Tracker") then at.key = i end
+        if type(it.text) == "string" and it.text:find("^Dungeon key above the tracker") then at.key = i end
     end
     t:ok(at.select and sec[at.select - 1] and sec[at.select - 1].rule == true, "a line above Select all")
     t:ok(at.unhide and sec[at.unhide - 1] and sec[at.unhide - 1].rule == true, "a line above Clear all skips")
@@ -16493,16 +16499,16 @@ ns:Register("test", "where next: quests you could pick up are tallied by zone, t
 end)
 
 -------------------------------------------------------------------------------
--- 0.35.299: the menu's "Steps on the map" section was just "Steps"; 26.52.81: it is "On the map", with the zones too.
+-- 0.35.299: the menu's "Steps on the map" section was just "Steps"; 26.52.81: "On the map", with the zones too; 26.53.297: "Map".
 -------------------------------------------------------------------------------
 
-ns:Register("test", "menu: the section for how much the map draws is named On the map", function(t)
+ns:Register("test", "menu: the section for how much the map draws is named Map", function(t)
     local has, old = false, false
     for _, name in ipairs(ns.menu.SECTIONS) do
-        if name == "On the map" then has = true end
-        if name == "Steps on the map" or name == "Steps" then old = true end
+        if name == ns.menu.MAP then has = true end
+        if name == "On the map" or name == "Steps on the map" or name == "Steps" then old = true end
     end
-    t:ok(has and not old, "On the map, not Steps")
+    t:ok(has and not old, "Map, not Steps")
     local ok, items = pcall(function() return ns.menu:RouteItems() end)
     t:ok(ok, "the menu builds")
     local longTitle = false
@@ -26121,7 +26127,7 @@ ns:Register("test", "click: zone marks can be limited, and the trail by a point 
         items[2].refresh(items[2]); items[1].refresh(items[1])
         t:ok(items[2].checked and not items[1].checked, "and the menu's dot moves")
     end)
-    -- The Flow menu's section "On the map" carries them.
+    -- The Flow menu's section "Map" carries them.
     local ok, raw = pcall(ns.menu.RouteItemsRaw, ns.menu)
     local found = 0
     for _, it in ipairs(ok and raw or {}) do if it.zonesShown then found = found + 1 end end

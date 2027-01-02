@@ -1,4 +1,4 @@
--- Self-tests for the Flow menu's Windows section (Modules/MenuWindows.lua, 0.35.987). Same harness as
+-- Self-tests for the Flow menu's Windows section and the bars' ticks (Modules/MenuWindows.lua, 0.35.987; the ticks stand in Show since 26.53.297). Same harness as
 -- Modules/Tests.lua. Every saved switch a tick changes is put back after, and the bar shown or hidden again.
 
 local _, ns = ...
@@ -10,7 +10,7 @@ local function copy(v)
     return o
 end
 
-ns:Register("test", "menu windows: windows first, a line, then the bars, each in its order", function(t)
+ns:Register("test", "menu windows: it only opens windows, in their order, and nothing in it has a tick", function(t)
     local MW = ns.menuWindows
     local wins, bars = MW.Sorted({
         { key = "b", value = { label = "B", order = 20, open = function() end } },
@@ -24,21 +24,18 @@ ns:Register("test", "menu windows: windows first, a line, then the bars, each in
         "a title registered by its label or skipped is fine; one that's neither is named")
     -- The real section.
     local items = MW.Items()
-    local seen, rule, firstBar, lastWin = {}, nil, nil, nil
-    for i, it in ipairs(items) do
-        if it.rule then rule = rule or i end
+    local seen, ticks = {}, {}
+    for _, it in ipairs(items) do
         if it.text then seen[it.text] = it end
-        if it.menuWindow and ns:Get("menuWindow", it.menuWindow) then
-            if ns:Get("menuWindow", it.menuWindow).kind == "bar" then firstBar = firstBar or i else lastWin = i end
-        end
+        if it.checked ~= nil or it.radio then ticks[#ticks + 1] = tostring(it.text) end
+        t:ok(type(it.func) == "function" and not it.stay, tostring(it.text) .. ": a click opens it and the menu goes")
     end
+    t:eq(table.concat(ticks, ", "), "", "nothing under Windows has a tick: what shows is under Show (kind = \"bar\")")
     for _, label in ipairs({ "Settings", "Improvements", "Professions", "Banker", "Seller overrides", "Buttons", "Look",
-        "Quest Log", "Talents", "Deaths", "Whispers", "Feedback", "Tracker", "Meters", "Cooldowns", "Buffs",
-        "Top Bar", "Unit Frames" }) do
+        "Quest Log", "Talents", "Deaths", "Whispers", "Feedback", "HUD", "Planner", "Drop for Now", "Click Casting" }) do
         t:ok(seen[label] ~= nil, "Windows lists " .. label)
         t:ok(seen[label] and type(seen[label].tip) == "string" and seen[label].tip ~= "", label .. " says what it is")
     end
-    t:ok(rule and lastWin and firstBar and lastWin < rule and rule < firstBar, "a line between the windows and the bars")
     -- In the Flow menu itself.
     local okM, menu = pcall(ns.menu.RouteItemsRaw, ns.menu)
     local inMenu = false
@@ -66,7 +63,7 @@ ns:Register("test", "menu windows: every view with a title bar is in Windows or 
 end)
 
 -- Each bar's tick, clicked on and off: it flips the bar's own saved switch (the one Flow Settings reads).
-ns:Register("test", "click: each bar's tick in the Flow menu's Windows turns it on and off, one saved switch", function(t)
+ns:Register("test", "click: each bar's tick in the Flow menu's Show turns it on and off, one saved switch", function(t)
     local MW = ns.menuWindows
     local saved = { screen = copy(ns.db.screen), cooldowns = copy(ns.db.cooldowns), tracker = copy(ns.db.tracker) }
     local fight = InCombatLockdown and InCombatLockdown()

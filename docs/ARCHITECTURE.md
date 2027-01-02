@@ -114,9 +114,9 @@ for key, value in ns:Each(kind) do ... end   -- all of a kind, in load order
 | `dungeonMoment` | any (`left`, `tracker`) | `{ order, at = fn(whys, name), count = fn(name) }` | (26.53.81) What says something of the dungeon you're in: `at` at one of its few moments (`whys`: `came`, `wing`, `boss`, `quest`, `drops`, `out`; `name` nil once you're out), `count` when only a number of a quest's line went up. Never in a fight. It draws from `ns.dungeonMoments.Facts(name)`, and has no ticker, timer or event of its own (`Modules/Nav/DungeonMoments.lua`; "When a dungeon is worked out") |
 | `insidePause` | any (`route`, `promise`, `bags`, ...) | `{ came = fn(now), went = fn(now, secs) }` | (26.53.32) What has to happen when the player goes into a dungeon or a raid and comes out (`Modules/InsidePause.lua`): in there `ns.Paused()` says why the outside's work waits (nil: it doesn't). `secs`: how long they were in; `went` also runs at a reload or logout in there |
 | `firstUp` | any (`button 2`, `threat bars`, ...) | `{ order, keep = fn() -> plain values, run = fn(kept, fight, last) -> true when done, free, paint, live, words }` | (26.53.54) What works from the first frame after a load, in a fight too: put back from what was kept (`Modules/FirstUp.lua`; "What starts when") |
-| `routeMode` | any (`only`, `focus`) | `{ order, on, zones, runs, filter, title, menu, custom, ... }`: see `Modules/Nav/RouteMode.lua` | (26.52.51) What decides what's on the route for a while, laid over your own choices: its zones, runs and cut, and `why` a step is on it (26.52.63). It gets a line under the Flow Tracker and the arrow |
+| `routeMode` | any (`only`, `focus`) | `{ order, on, zones, runs, filter, title, menu, custom, ... }`: see `Modules/Nav/RouteMode.lua` | (26.52.51) What decides what's on the route for a while, laid over your own choices: its zones, runs and cut, and `why` a step is on it (26.52.63). It gets a line under the Flow Tracker and the arrow; `everyday = true` (26.53.297; an order says it too, `routeObjective`): an ordinary way to play, so the arrow's line comes up only while the mouse is there |
 | `goldGoal` | any (`riding`) | `{ order, check = fn() -> { what, need, level, from } or nil }` | (26.53.53) Something you save gold for: the target of the plan in Flow Auctions' Gold view (`Modules/Items/GoldPlan.lua`; riding: `Modules/Nav/Mounts.lua`). `need` in copper, `from` whose price it is, a sentence. The lowest `order` that has one is shown. |
-| `menuWindow` | any (`settings`, `buffs`, `infobar`, ...) | `{ label, tip, order, title, noCombat, open = fn, arm = fn(row) }` (a window) or `{ kind = "bar", get = fn, set = fn }` (a tick) or `{ items = fn }` (rows of its own, the meters) | (0.35.987) One row of the Flow menu's Windows section (`Modules/MenuWindows.lua`, `MW.Items()`): windows by `order`, a line, then bars by `order`. A bar's `get`/`set` are the same ones Flow Settings and its own right-click use (one saved state; on shows it at once). `noCombat`: greyed in a fight. `title`: its title bar's words; a view with a title bar must be registered or named in `MW.SKIP` (self-test "menu windows: every view with a title bar ..."). |
+| `menuWindow` | any (`settings`, `buffs`, `infobar`, ...) | `{ label, tip, order, title, noCombat, open = fn, arm = fn(row) }` (a window) or `{ kind = "bar", part, order, same, get = fn, set = fn }` (a tick in Show) or the same with `items = fn` (rows of its own, the meters) | (0.35.987) One row of the Flow menu's Windows section (`Modules/MenuWindows.lua`, `MW.Items()`), by `order`; it only opens windows, and a self-test refuses a tick there. A bar's tick is in Show (26.53.297, below), in its `part`; `same`: its tick in Flow Settings, when that one has other words. A bar's `get`/`set` are the same ones Flow Settings and its own right-click use (one saved state; on shows it at once). `noCombat`: greyed in a fight. `title`: its title bar's words; a view with a title bar must be registered or named in `MW.SKIP` (self-test "menu windows: every view with a title bar ..."). |
 | `barStyle` | any (`flat`, `soft`, `round`, ..., `shaded`) | `{ order, label, texture, thin, tip }` | (26.53.93, 26.53.252) A fill every bar of Flow's can have, picked once (`Modules/UI/Bar.lua`, `ns.bars`; "UI helpers" below). `order`: its place in the list; `thin`: its picture on bars of up to 6 pixels (`"flat"`: flat there; none: the same). Another one: a picture in greys, 32 rows high and alike from left to right (a formula in `tools/make-bar-fills.ps1`, which writes both files), and three lines in `Modules/UI/BarFills.lua` |
 | `barFont` | any (`game`, `narrow`, `round`) | `{ label, order, file = fn() -> path, tip }` | (26.53.174) The letters on nameplates and unit frames, picked once (`Modules/UI/Style.lua`, `ns.style`: with the colours; `ns.style.Letters(text, size)` sets them) |
 | `settingsSection` | any (`bars`, ...) | `{ group, topic, title, build = fn -> menu rows }` | (26.52.2) Menu rows that also stand on Flow's page in the game's Options, for what touches many things (`Menu.SettingsSections`, drawn by `Settings.lua` `drawSection`): a tick row is a tick, an action a button, a run of radio rows with the same `choice` one row of buttons (`S.ChoiceRuns`), `menuOnly` rows only in the menu. One thing's own rows are in its own menu or on its tab of Flow HUD, never here (26.53.226, "Where a setting lives"). Build the rows with `ns.menu.SafeRows(parts, area)`: one that fails is left out. |
@@ -871,7 +871,7 @@ hover; an objective in the bank goes by the bank step (`QP.Which`).
 `Modules/Nav/Leaving.lua` has both lines about leaving: training still to do here (your next step is in another zone), and, with a zone being finished,
 the quests you leave behind (`L.Depart`: a cast that takes you away, a flight of `L.LONG` yards, a crossing; once a departure; `L.Errand` when you'll be back).
 
-`Modules/Nav/OnTheMap.lua` (`ns.onMap`, 26.52.81) is the Flow menu's section "On the map", also in the Flow button's menu on the world map: how
+`Modules/Nav/OnTheMap.lua` (`ns.onMap`, 26.52.81) is the Flow menu's section "Map", also in the Flow button's menu on the world map: how
 many zones a continent's map marks (`nav.zonesShown`, MapOverlay.lua) and how many steps a zone's map draws (`nav.stopsShown`, Nav.lua).
 
 ### Flow Planner
@@ -966,7 +966,9 @@ Most XP was an order of its own until then. `X.Carry` turns a saved "xp" into "d
 Nobody's Auto is switched on for that: it would take their zones over. Shortest kept one part of it: quests `X.ABOVE` levels above you and more wait (`X.TooHigh`).
 
 **The zones menu** (`N.ZoneMenuItems`): `FM.TopItem` is always its first row, `FM.LineItem` under it says who picks and the zone of now, `FM.FreeItem` is the one
-click that clears your picks while Auto is on. With it on no zone is ticked but the ones you picked for it, and the rows that are about your own ticks are `gone`.
+click that clears your picks while Auto is on. Auto's own menu (`FM.MenuItems`, 26.53.297) says what it does now and who chose it (`FM.NowLines`), then "Skip <zone>" with the zone
+that would come next: `FM.Next` asks `FK.Pick` with that one left out, from counts at most `FM.WEIGHED` seconds old that `FM.LookAhead` makes over frames as the menu opens; then "Bring back <zone>" (`FM.BringBack`).
+**The arrow's line** (`RM.ArrowLine`, `RM.UpdateArrowLine`): with something `everyday` leading it's up for the mouse only (`RM.Peek`, gone `RM.PEEK_SECS` after it), in no other line's way (`RM.Peeking`, `N.LayoutLines`). With it on no zone is ticked but the ones you picked for it, and the rows that are about your own ticks are `gone`.
 
 ### Auto: Flow picks what's worth doing
 
@@ -3014,14 +3016,19 @@ general" fails on a tick with neither, and "settings: every row on Flow's page s
 
 - **The homes**: `S.HOMES[key] = { title, order, where, rows, bar, whole, sections, hud, open, parts }`. `where` is how you get there in words
   ("right-click its title"); `rows` its menu's own rows; the other fields are told above `S.Under` in Settings.lua. `route` is the one that
-  isn't a thing on the screen: how the route is planned, in the Flow menu (`Menu.PlanItems`, "How it's planned").
+  isn't a thing on the screen: how the route is planned, in the Flow menu (`Menu.PlanItems`, "Planner").
 - **Its menu**: the home's `rows`, then its ticks, each in the section `under` names (`S.UNDER_OF`; none: the first). `S:WindowItems(key)`
   gives the ticks for a menu built elsewhere, `S.HomeSection(key, title)` one section. A row that stands for a tick in shorter words has
   `same = "<label>"`, so it isn't listed twice. The cog and a right-click on a title bar (`ns.theme:TitleBar`, `S.HomeOfTitle`), and
   `S:OpenFor(key)`, open it (`S.OpenMenu(home, section, text)`).
 - **The search** on the page looks through the homes too (`S.Elsewhere`, `S.ElsewhereFind`) and lists at its foot what it finds there, with where
   it is ("Flow Tracker: right-click its title"); a click opens that menu. No list of its own: a tick or a row is found by being there (`find` adds words).
-- **What Flow shows**, the page's second group: is it on the screen at all? Those ticks are in their thing's menu too (`shows = true`, or
+- **The Flow menu's Show** (26.53.297, `Modules/ShowMenu.lua`, `ns.showMenu`): every tick for what's on your screen, once: the bars (`menuWindow`, `kind = "bar"`) and what
+  Flow Edit Mode can show (`E.Build`). `SM.ROWS` gives each its part, order and short name, by the start of its label; one without a line there stands behind More and a
+  self-test names it. A row says just the thing, without "Flow"; `SM.PART_MAX` rows a part at most, the seldom used in `SM.MORE_PARTS`. Nothing is saved there.
+- **Short names in menus** (26.53.297): `short{ "how the label starts", "its words in a menu", ... }` in SettingsHomes.lua (`S.SHORT_OF`, `S.Shorten`). The page and the search
+  keep the long label. A tip is its first words, the rest with Ctrl (`Menu.ShortTip`). The names of pop-outs other files mention are `ns.menu.PLANNER`, `.SHOW` and `.MAP`.
+- **Show**, the page's second group: is it on the screen at all? Those ticks are in their thing's menu too (`shows = true`, or
   `S.SHOWS`), since what's off can't be right-clicked.
 - **Flow HUD's tabs** (26.53.226, `hud = "<the tab's key>"`): the buttons, cooldowns, buffs, cast bar, unit frames and nameplates. Their choices are drawn by the tab
   (`editPane`), and a cog, their menu and the search open it (`S.OpenHud`; `open(section, text)` goes to one part: the tab Key rules, a job's options).
@@ -3225,7 +3232,7 @@ written first) say nothing but their version, and `Modules/HalfLoad.lua` (`ns.ha
   `wrote`); its names go into `ns.db.look.names` like typed ones, so everything else reads one state, and `E.Track()` is nil as soon as
   those are changed elsewhere. `/flow look` ends it through `E.Drop`. (26.52.102) Whose a name is: `ns.db.look.eyed` holds each name an eye set, with its step; the window saves through
   `E.TakeNames` (what Flow put in its box is `f.was`; only what differs is typed), nothing in `eyed` goes into `own` or the history, and `E.Weed` drops one still there when its step is over. `RT:Refresh` calls `E.Layout`; the
-  Flow Router only has `E.MenuItems`. (26.52.100) An eye is a switch: `E.Next` never touches the others unless Ctrl is held, `E.Adopt` keeps those lit by a typed name
+  Flow Router only has Show (`ns.showMenu.Items`). (26.52.100) An eye is a switch: `E.Next` never touches the others unless Ctrl is held, `E.Adopt` keeps those lit by a typed name
   or the step's mob lit, `E.QuestItems` is the menu's "Every mob of ...". Several kinds: `L.PickMob` gives the `kind` of the nearest free one (`L.NearOf`: the game says
   only 10 or 28 yards), `L.KeyBody` puts it first, so what a full macro leaves out (`L.macroDropped`, `L.NoRoom`) is never the one in sight.
   Which key to show anywhere: `L.KeyNow` (`L.KeyShown`, pure), never `d.key`; `L.PaintKey` writes it by the button, grey while the key is the player's own. The macro and the key go through `ns.AfterCombat`. `L.AlertHow` (pure, Look.lua) decides what a mob

@@ -24,6 +24,7 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **The Flow menu at a glance** (26.53.297, not checked in game yet): short names, everything you can show or hide in one place (Show), and Windows that only opens windows. The line under the arrow comes up when you point at it, and is always there only when something special leads. Auto's menu says what it's doing, which zone comes next if you skip this one, and brings a skipped one back
 - **Your buttons show what's of use where you are** (26.53.296, not checked in game yet): the button with Flow Look's key comes up when a mob it looks for is in sight or near, not a thousand yards off; its key works all the same. And a buff of yours that's off is on its key while you ride, too: a press casts it
 - **Making ten of something, on one bar** (26.53.290, not checked in game yet): Flow Cast Bar has the count, the time left for all of them and how far the whole is. No second bar under it; with the game's cast bar the second one stays, centred, and can be moved and sized in Flow Edit Mode
 - **Your buffs on others, just before they run out** (26.53.283, not checked in game yet): a small icon with the time left at the right of a friend's nameplate, from the moment your Buffs key would cast it again. Or always, so that no icon means they need it, or never: `/flow hud nameplates`, "Your buffs on others"
@@ -300,7 +301,7 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
   safe to drop. The first row under Order and under Zones in the Flow menu.
 - **Class training when it's worth the trip** (26.52.82, not checked in game yet): one row for all the spells waiting, with the best trainer, the way
   there and back and the minutes. Not worth a trip, it stays quiet and joins your route when you pass a trainer.
-- **The Flow menu says what a click does** (26.52.81, not checked in game yet): a box to tick on each dungeon's row and its name for its menu, "On the map"
+- **The Flow menu says what a click does** (26.52.81, not checked in game yet): a box to tick on each dungeon's row and its name for its menu, Map
   for how many zones zoomed out and steps zoomed in, what's really left in each zone you ticked, and a Flow Dungeon Map tab on the world map.
 - **Gear sets you can see and change from your bags** (26.52.83, not checked in game yet): point at a set's icon and what it would put on lights
   up in your bags, with a list of what replaces what. Drag the icons into your order; right-click one for its pieces, name and more.
@@ -635,7 +636,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   one with nothing to do now (button 1 with what its key casts at the pull); let go and the idle ones go
   again a moment later, every button's small icons with them (button 1's too, since 0.35.858). Moving
   them is edit mode's (above).
-- **Flow Edit Mode** (`/flow edit`, or the arrow's right-click menu, What Flow shows): everything Flow can
+- **Flow Edit Mode** (`/flow edit`, or the arrow's right-click menu, Show): everything Flow can
   show turns on at once with a box over each; click Hide on what you don't want. Done keeps it, Put back
   returns everything to how it was. It also shows a sample where the game's roll window comes up, to
   drag (below, "Move the roll window"). Its Edit buttons ends it and opens the buttons' own edit mode, where
@@ -1034,7 +1035,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
 - **A note when you're in a zone you haven't picked**: a bar at the top of the screen, its edge
   pulsing orange, says so and what the zone holds, with **Quest here** (it becomes one of your
   zones) and **No thanks** (Flow never asks about that zone again). It waits until you have been in the zone half a minute. Not on a flight, in a dungeon or in a
-  fight; Ctrl-drag moves it. Off in the Flow menu, How it's planned.
+  fight; Ctrl-drag moves it. Off in the Flow menu, Planner.
 - **Ready and out of range on the target button** (since 0.35.992 the sparks are on the one fight spell to press next, on any button): sparks run round the button while its spell can be
   pressed now; a red wash and edge pulse over it, on top of any cooldown, while your target is out of
   range. Each has a tick in Flow Settings.
@@ -1079,7 +1080,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
 - **Clean trail on the world map** (on; untick it with a right-click on the Flow button there, for the dots and labels): the route as
   still dashes, each step a numbered disc, a gold ring on the step you're heading to.
 - **Quest areas on the world map** (on; 26.52.109, whole regions since 26.53.37, not checked in game yet): the step you're on shows the region its mobs or things
-  are in, with a dot at each spot, and so does any step you point at, in either look. Where many stand close together it's thicker. Tick "Quest areas" in the Flow menu, under "On the map".
+  are in, with a dot at each spot, and so does any step you point at, in either look. Where many stand close together it's thicker. Tick "Quest areas" in the Flow menu, under Map.
 - **Hard and elite quests wait while you're solo**: a quest 3 or more levels above you, or an elite
   one, is held off the route (listed, locked) until you can do it or you're in a group.
 - **Steps among elites** (26.52.127, not checked in game yet): a step to pick something up, use something or talk to somebody where at least half
@@ -1271,7 +1272,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
 - **Escorts first, the steps along their path on the way**: an escort, or a caravan you travel
   with, comes before the steps of your quests that lie along its path (its NPC's walk in the quest
   data, else from the giver to where it ends), so you do them while you walk with it. A timed one
-  (the game says so once you've had it) is done on its own. The Flow menu, How it's planned; `/flow escorts`.
+  (the game says so once you've had it) is done on its own. The Flow menu, Planner; `/flow escorts`.
   An escort waits, solo, until you're within 2 levels of the strongest enemy that attacked it (learned in
   the fight, shared); its giver's step is where the escort's path starts, and names anyone else walking
   that path with a quest of their own (a caravan's other giver). If they aren't there within 2 minutes, the route
@@ -1366,7 +1367,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   on the map, then goes back to the route when you arrive or clear it.
 - **Looks ahead** (26.52.114, not checked in game yet): the route knows which quest a hand-in opens and where it's done. When
   that's the place of another step of yours, the hand-in goes first and one visit does both, if the trip is shorter or about
-  as long. The new quest isn't shown until you have it; the two steps say why they're in that order. The Flow menu, How it's planned.
+  as long. The new quest isn't shown until you have it; the two steps say why they're in that order. The Flow menu, Planner.
 - **Near first**: the route finishes the steps around you before it sends you far; far steps
   and item drops whose mobs are spread out wait (`/flow nearfirst on|off`).
 - **Hub business first**: in a quest hub the route turns in every finished quest there and
@@ -1415,7 +1416,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   paths you've walked; the zone info card) and to open Flow Dungeon Map, Flow Quest Log or Flow
   Router. Any part of Flow that draws on the map adds its own tick (registry `mapLayer`). A Flow Dungeon Map
   tab stands beside Flow Quest Log's on top of the map: one click opens it, another closes it. An optional **Dungeons button** (off until
-  ticked, there or in Flow Settings, What Flow shows) goes on the minimap's rim; click for Flow Dungeon Map, right-click to pick a dungeon.
+  ticked, there or in Flow Settings, Show) goes on the minimap's rim; click for Flow Dungeon Map, right-click to pick a dungeon.
 - **Flight masters on the world map** (a tick in the Flow button's menu): green rings for the flight paths you have, light blue for the
   ones you don't have yet (free: talk to them once), and the flight your next step is quicker by
   in the route's colour, joined by a line. Hover one for who and what. Click one for where you
@@ -1451,7 +1452,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   your Flow key uses the item too.
   Its right-click menu (and Flow Settings) shows or hides the other two quest lists: Questie's
   tracker and WoW's own (which comes back at a /reload once Questie's is off).
-- **Steps**: the route plans up to 30 steps ahead. "On the map" in the arrow's right-click menu (and Flow Settings) says how much of it
+- **Steps**: the route plans up to 30 steps ahead. Map in the arrow's right-click menu (and Flow Settings) says how much of it
   the world map draws: zoomed out, a mark on your next zone, the next 3, 5 or 10, or all; zoomed in, and in the Flow Tracker, your next
   step and its area, the next 3, 5 or 10, or all (`/flow nav steps 1|3|5|10|all`). The Flow Router always lists
   the whole route.
@@ -1676,7 +1677,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   Bear Form, Cat Form or a stance is moved to that form's bar.
 - **Flow Improvements in colour**: white for worth doing, yellow for close to a limit or important,
   red when you're losing something until it's done (a profession at its cap, full bags). It stays on unless
-  you turn it off (0.35.967: a tick in Flow Settings, What Flow shows, and in the ! button's menu, or
+  you turn it off (0.35.967: a tick in Flow Settings, Show, and in the ! button's menu, or
   `/flow advice off`); off, nothing is said in chat by itself either, and `/flow advice` still lists it.
 - **Quest items in your bags** (`/flow questbags`): what clears each one. With nearly full bags a
   finished quest's hand-in always stays on the route, comes early and says how many slots it frees;
@@ -1788,7 +1789,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   loots everything but grey items and closes the window, with a note by your cursor naming what
   it left; open the corpse again to take it by hand. Not for skinners: a corpse with junk still
   on it can't be skinned, and Flow says so when you have Skinning.
-- **Flow Seller** (on top of the vendor window, or under it with a tick in Flow Settings, What Flow shows; fold it with its title bar; your overrides anywhere: Windows, Seller overrides): at a vendor Flow auto-sells grey junk and everything else it marks "sell"
+- **Flow Seller** (on top of the vendor window, or under it with a tick in Flow Settings, Show; fold it with its title bar; your overrides anywhere: Windows, Seller overrides): at a vendor Flow auto-sells grey junk and everything else it marks "sell"
   (outgrown gear, food and drink you've outgrown...), 12 a visit, the size of the buyback tab.
   One item at a time, all the junk first, so your own items are the last sold and the ones the
   buyback tab keeps; "Buy back" lists only what the vendor still holds. With your bags nearly full it offers
@@ -1839,7 +1840,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   debuffs and buffs: off, above, below, left or right, four sizes, how many, and all, yours or what your class can remove. (26.53.175) Your raid too, in groups of five, and on party and raid the buffs you give: there, missing (red) or not known (a question mark). (26.53.176) Bosses, and your party's pets if you tick them; Copy from makes one frame like another; the level on or off for each. `/flow frames`, the page Unit frames, has a sample of each and its choices; All is what they share with the nameplates. Move and size them in edit mode (right-click a Flow button, Edit buttons: drag,
   mouse wheel). The game's own player and target frames go while they're on (0.35.993); untick "Hide the game's own player and target frames" (or `/flow frames game show`) to keep them, or
   switch Flow Unit Frames off: they come back as they were. (26.52.19) Each goes only while Flow's own stands in for it, and is kept away; combo points, totems, a druid's mana in a form and the pet's happiness stay. Flow Edit Mode stands them up to drag too, each drawn as it will look, with its name on it; a click on one shows its choices on that same page, where "Casting" and "Full of buffs and debuffs" work on the frames on your screen as well (26.53.205). The click-casting card (hold Shift, Ctrl or Alt) comes up over them as over the game's (0.35.994). Frames set against each other are locked together and move as one, the party, pets and bosses from the start (26.53.211). Which frames show, lock and First places are under All; right-click a frame's handle in Flow Edit Mode for its size and its first place (`/flow frames menu target` opens its choices; "Lock Flow Unit Frames"); "Edit Flow's frames" in the menu of a right-click on anybody's frame goes there too, and "Hide WoW's" under All has a tick each for the game's unit frames, party and raid frames, buffs, debuffs and the raid's strip (26.53.207); kept per character (0.35.1004). Not checked in game yet.
-- **Flow Top Bar** (0.35.979; off until you tick it: Flow Settings, What Flow shows, or `/flow infobar on`; not
+- **Flow Top Bar** (0.35.979; off until you tick it: Flow Settings, Show, or `/flow infobar on`; not
   checked in game yet): a bar at the top or bottom, or one you place yourself, with the items you pick: gold,
   bag room, durability, experience, the clock and more. Click an item for its options; right-click the bar to
   choose items and where it sits. A second tick, also off, moves the minimap and buffs down under a bar at the top.
@@ -1883,11 +1884,11 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   character you're on. Settings, learned trails and NPC places are shared by all of them.
 - **Every option is on the thing it changes** (26.53.210, not checked in game yet): right-click the arrow, the Flow Tracker's title,
   Flow Top Bar, the Flow button on the world map (the minimap's are in its menu), Flow's bar on a quest window, or any Flow window's title bar (its cog
-  opens the same). How the route is planned is in the Flow menu, "How it's planned". Your buttons and what your keys cast, cooldowns, buffs, unit frames and
+  opens the same). How the route is planned is in the Flow menu, "Planner". Your buttons and what your keys cast, cooldowns, buffs, unit frames and
   nameplates are in Flow HUD (`/flow hud`, 26.53.226).
 - **Options > AddOns > Flow**, and under it a sub-page for each subject and for Suggested WoW settings
   (0.35.1046; `/flow settings gear` opens one): what's global, grouped by when you use it
-  (or, picked at the top of the page, filed by subject). "What Flow shows" has what's on your screen at all. The search box finds every option: one that's somewhere else says where, and a click opens it. Kept apart, Flow's suggested WoW
+  (or, picked at the top of the page, filed by subject). "Show" has what's on your screen at all. The search box finds every option: one that's somewhere else says where, and a click opens it. Kept apart, Flow's suggested WoW
   settings (auto loot, nameplates, target of target, camera zoom, the camera staying where you
   put it, the low-health warning, health and mana numbers on your and your target's frames,
   the Interact key reaching objects, timestamps...) with a "Use

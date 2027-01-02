@@ -2530,7 +2530,7 @@ ns:On("PLAYER_DEAD", function()
 end)
 
 -- A Flow window you can switch off (/flow rot off): the menus offer it back (Menu.lua).
-ns:Register("window", "easybutton", { name = "Flow target button", order = 30,
+ns:Register("window", "easybutton", { name = "Flow target button", short = "Target button", order = 30,
     hidden = function() return ns.db.rotation.enabled == false end,
     show = function() ns.commands.rot("on") end,
     hide = function() ns.commands.rot("off") end })

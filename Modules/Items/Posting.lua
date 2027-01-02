@@ -803,7 +803,7 @@ function P.CostLines(c, coin, full)
     elseif not whole then add("That's what the letters of your sales here showed. Flow measures what really leaves your purse as you post.") end
     return out
 end
-P.CTRL_HINT = "Ctrl: more"
+P.CTRL_HINT = ns.menu.CTRL_HINT
 local function ctrlHeld() return ns.hands.Ctrl() end
 -- Onto the tooltip that's open: for a row, one of it or all (never the whole list: the game is asked for this one's deposit).
 function P.AddCost(row, one)

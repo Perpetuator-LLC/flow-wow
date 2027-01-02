@@ -106,6 +106,7 @@ end
 --       weigh = function(goal, ctx) return m end,   -- optional: weight x m
 --                                                -- (< 1 = worth a longer walk)
 --       keep  = function(goal, ctx) return bool end, -- optional: route only these
+--       everyday = true, name = "Shortest path",   -- nothing out of the ordinary: under the arrow only while you point there (RouteMode.lua)
 --       led = true,                             -- only while a route mode asks for it (its `objective`): never your saved order
 --   })
 --   ctx = { level = your level, ref = typical quest XP at your level }
@@ -142,7 +143,7 @@ ns:Register("routeObjective", "auto", {
     end,
 })
 ns:Register("routeObjective", "distance", {
-    label = "Shortest", tip = "Shortest path: nearest steps first. Quests 3 or more levels above you wait.",
+    label = "Shortest", name = "Shortest path", everyday = true, tip = "Shortest path: nearest steps first. Quests 3 or more levels above you wait.",
     weigh = function(g) return X.TooHigh(g.levelsAbove) end,   -- (26.53.228: from Most XP, so nobody who had that is sent to them)
 })
 

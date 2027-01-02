@@ -41,7 +41,7 @@
 -- is looked for at once. And it can be moved when nothing is cooling: in
 -- edit mode (0.35.858; it was Ctrl over a Flow button) it shows greyed, as
 -- the buttons do, to drag.
--- "Cooldowns" in Flow Settings (What Flow shows) turns it off. On by
+-- "Cooldowns" in Flow Settings (Show) turns it off. On by
 -- default since 0.35.847 (Spells coming back was), unless you had turned
 -- either one off.
 --
@@ -790,7 +790,7 @@ ns:On("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, spellID)
     if type(name) == "string" and not seen[name] then casts[name] = { at = GetTime(), base = base / 1000 } end
 end)
 
--- The one switch (Flow Settings and the Flow menu's Windows tick, 0.35.987): saved, then shown at once.
+-- The one switch (Flow Settings and the Flow menu's tick under Show, 0.35.987): saved, then shown at once.
 function CD.SetOn(on)
     if on then cfg().enabled = true else cfg().enabled = false end
     rescanKnown()
@@ -808,9 +808,9 @@ function CD.MenuRows()
     local C = CD.CHOICES
     local parts = {
         function() return { title = true, text = CD.NAME } end,
-        function()   -- (the same switch as "Cooldowns" in Flow Buttons and the Flow menu's Windows)
+        function()   -- (the same switch as "Cooldowns" in Flow Buttons and the Flow menu's Show)
             return { kind = "cooldowns", key = "shown", text = "Show the cooldown row", stay = true,
-                tip = "Untick to hide it. To show it again: the Flow menu, Windows, Cooldowns; or Flow Settings.",
+                tip = "Untick to hide it. To show it again: the Flow menu, Show, Cooldowns; or Flow Settings.",
                 checked = CD.On(),
                 refresh = function(it) it.checked = CD.On() end,
                 func = function() CD.SetOn(not CD.On()) end }
@@ -846,8 +846,8 @@ end
 function CD.OpenMenu()
     return ns.menu:Open(CD.MenuRows(), { again = CD.MenuRows })
 end
--- The Flow menu, Windows (0.35.987: Modules/MenuWindows.lua).
-ns:Register("menuWindow", "cooldowns", { label = "Cooldowns", kind = "bar", order = 30,
+-- The Flow menu, Show (0.35.987: Modules/MenuWindows.lua; 26.53.297: ShowMenu.lua).
+ns:Register("menuWindow", "cooldowns", { label = "Cooldowns", kind = "bar", part = "bars", order = 10, same = "Cooldowns",
     tip = "A row of faces for your spells on their own cooldown, soonest ready first. Untick: no row.",
     get = function() return CD.On() end, set = function(on) CD.SetOn(on) end })
 
@@ -923,6 +923,6 @@ ns.commands.cooldowns = function()
 end
 ns:Register("help", "cooldowns", { order = 47.5, title = "Flow Cooldowns", lines = {
     "/flow cooldowns: whether the row is on, how many of your spells it watches, and which faces are up now.",
-    "On unless you turn it off: /flow hud cooldowns, or Flow Settings, What Flow shows. To move it: right-click a face or a Flow button, Flow Edit Mode.",
+    "On unless you turn it off: /flow hud cooldowns, or Flow Settings, Show. To move it: right-click a face or a Flow button, Flow Edit Mode.",
     "Right-click a face for its options: which way it grows, from the first icon or centered, its size, show or hide it.",
 } })

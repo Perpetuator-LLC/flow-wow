@@ -1,5 +1,5 @@
 -- Self-tests for the Flow Router's menu saying what it does (26.52.81): rows with a box and a menu (Menu.lua Menu.Tick), the
--- Dungeons section's ticks, "On the map" (Nav/OnTheMap.lua), what's left in the zones you ticked (Nav/ZonesLeft.lua),
+-- Dungeons section's ticks, "Map" (Nav/OnTheMap.lua), what's left in the zones you ticked (Nav/ZonesLeft.lua),
 -- and the Flow Dungeon Map tab on the world map (Nav/GroupFinderTab.lua).
 -- Same harness as Modules/Tests.lua (ns:Register("test", ...)); anything they touch is put back.
 
@@ -101,7 +101,7 @@ ns:Register("test", "click: 'Only those I have quests for' unticks the dungeons 
 end)
 
 -- "What do you show in a continent view? What do you show in a zone view?"
-ns:Register("test", "click: 'On the map' has how many zones zoomed out and how many steps zoomed in, and marks the open map's", function(t)
+ns:Register("test", "click: 'Map' has how many zones zoomed out and how many steps zoomed in, and marks the open map's", function(t)
     local OM, MO, N = ns.onMap, ns.mapOverlay, ns.nav
     local text, now = OM.Heading("out", "out", true)
     t:ok(text == OM.OUT and now, "a continent's map open: the first heading is marked")

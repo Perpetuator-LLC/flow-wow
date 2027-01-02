@@ -74,7 +74,7 @@ ns:Register("test", "click: the route menu's Flight paths tick and the two under
         end
         t:ok(group and group.text == "Flight paths" and group.checked, "a Flight paths tick, ticked")
         t:ok(learn and learn.text:find("Ones to learn", 1, true) and learn.checked and learn.indent, "Ones to learn under it, ticked")
-        t:ok(fly and fly.text == "Add flights to the route" and fly.checked and fly.indent, "Add flights to the route under it, ticked")
+        t:ok(fly and fly.text == "Flights on the route" and fly.checked and fly.indent, "Add flights to the route under it, ticked")
         t:ok(at.group and at.learn and at.fly and at.group < at.learn and at.learn < at.fly, "the group first, its two right under it")
         local n = 0
         for _, it in ipairs(items) do if it.kind == "flights" then n = n + 1 end end

@@ -48,6 +48,8 @@
 --     ended = "Auto is off...",     -- what the chat says first when you choose another order
 --     color = fn() -> { hex = },    -- its own colour where its name stands (the Flow Router, the menu); gold without one
 --     row = true,                   -- it has a row of its own under Order in the Flow menu: no second one
+--     everyday = true,              -- (26.53.297) what you usually go by, nothing out of the ordinary: its line under the arrow is there
+--                                   --   only while the mouse is on the arrow, its words or the line
 --     last = fn(shown, held) -> shown,   -- the last word on what's on the route (26.53.130): a step that says why there's none })
 --
 -- With a mode on, the route's other kinds of step (trainers, repairs, the bank...) go by the custom route's ticks
@@ -285,27 +287,82 @@ function RM.UpdateBar()
     bar:SetShown(def ~= nil)
 end
 
+-- The line under the arrow. "We don't need that line on the bottom of the arrow in Auto" (26.53.297): what you go by every day is
+-- said only while the mouse is on the arrow, its words or the line itself, and it stays long enough to move onto it and click.
+-- Anything out of the ordinary is always said: professions mode, a dungeon run and a custom route have a line of their own.
+RM.PEEK_SECS, RM.PEEK_EVERY = 0.7, 0.1
+-- -> { text, menu = fn, hover = only while the mouse is there }, or nil: none
+function RM.ArrowLine()
+    local mode = RM.On()
+    if mode then
+        if mode.custom or changed(mode) then return nil end
+        local c = RM.Ask("color")
+        return { text = "|cff" .. (c and c.hex or "ffd200") .. tostring(RM.Ask("short") or RM.Ask("title")) .. "|r", menu = openMenu, hover = mode.everyday or nil }
+    end
+    local order, D = RM.Order(), ns.dungeons
+    if order == nil or ns.focus.State() or D.ToggleShows(D:Prepared() ~= nil, D:RunOnly()) then return nil end
+    -- (Ticked, and it hasn't chosen yet or waits: what it says under the Flow Tracker.)
+    local def, words = RM.Said()
+    if def and def.everyday and def.objective == order then return { text = "|cff999999" .. words .. "|r", menu = openMenu, hover = true } end
+    local own = ns:Get("routeObjective", order)
+    if not (own and own.everyday) then return nil end
+    return { text = ns.theme:ModeText(order, own.name or own.label), hover = true, menu = function()
+        local items = ns.menu.OrderItems()
+        table.insert(items, 1, { title = true, text = "Order" })
+        ns.menu:Open(items)
+    end }
+end
+-- Is the mouse on the arrow, its words or the line?
+function RM.OverArrow()
+    local arrow = _G.FlowNavArrow
+    for _, f in ipairs({ arrow, arrow and arrow.textHit, RM.toggle }) do
+        if f:IsVisible() and f:IsMouseOver() then return true end
+    end
+    return false
+end
+-- The mouse came onto one of them: the line is up. (Nav.lua, the arrow's OnEnter.)
+function RM.Peek()
+    RM.peek = 0
+    RM.UpdateArrowLine()
+    ns.nav.LayoutLines(_G.FlowNavArrow)   -- (in its place at once, not with the next look a fifth of a second on)
+end
+-- While it's up for the mouse: gone a moment after the mouse is.
+function RM.PeekTick(dt)
+    if not RM.peek then return end
+    RM.peek = RM.OverArrow() and 0 or RM.peek + dt
+    if RM.peek >= RM.PEEK_SECS then RM.peek = nil; RM.UpdateArrowLine() end
+end
+-- The line when it's up only for the mouse: it takes no place from the others (N.LayoutLines). nil: it's one of them, or not there.
+function RM.Peeking() return RM.toggle and RM.toggle:IsShown() and RM.toggle.hover and RM.toggle or nil end
+
 function RM.UpdateArrowLine()
     local arrow = _G.FlowNavArrow
     if not arrow then return end
-    local mode = RM.On()
-    local on = mode ~= nil and not mode.custom and not changed(mode)
+    local line = RM.ArrowLine()
+    local on = line ~= nil and (not line.hover or RM.peek ~= nil)
     if not RM.toggle then
         if not on then return end
         local t = CreateFrame("Button", nil, arrow)
         t:SetSize(260, 16)
         t.text = t:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
         t.text:SetAllPoints(); t.text:SetWordWrap(false)
-        t:SetScript("OnClick", openMenu)
+        t:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        t:SetScript("OnClick", function() if t.menu then t.menu() end end)
         RM.toggle = t
     end
+    local t = RM.toggle
     -- (Where it sits: with the arrow's other lines, by length. Nav.lua N.LayoutLines.)
-    if RM.toggle:GetNumPoints() == 0 then RM.toggle:SetPoint("TOP", arrow, "BOTTOM", 0, -66) end
+    if t:GetNumPoints() == 0 then t:SetPoint("TOP", arrow, "BOTTOM", 0, -66) end
     if on then
-        local c = RM.Ask("color")
-        RM.toggle.text:SetText("|cff" .. (c and c.hex or "ffd200") .. tostring(RM.Ask("short") or RM.Ask("title")) .. "|r  |cff888888(click: change)|r")
+        t.text:SetText(line.text .. "  |cff888888(click: change)|r")
+        t.menu = line.menu
     end
-    RM.toggle:SetShown(on)
+    local hover = on and line.hover or nil
+    if hover ~= t.hover then
+        t.hover = hover
+        ns.perf.SetOnUpdate(t, hover and function(_, dt) RM.PeekTick(dt) end or nil, hover and RM.PEEK_EVERY or nil)   -- (nothing runs while it isn't up)
+    end
+    t:SetShown(on)
 end
 function RM.Update()
     ns.orderRow.Paint()

@@ -308,27 +308,7 @@ ns:On("PLAYER_LOGIN", function()
     ns.perf.After(2, function() E.Restore() end, "see")
 end)
 
--------------------------------------------------------------------------------
--- The menu rows: in the arrow's right-click menu (Nav.lua), and anywhere else.
--------------------------------------------------------------------------------
-
--- skip: a place left out (the arrow's menu lists the Arrow's own ticks just above).
-function E.MenuItems(skip)
-    local items = { { title = true, text = "What Flow shows" } }
-    items[#items + 1] = { text = "Edit mode: show everything, pick what stays",
-        tip = "Turns on everything Flow can show, with a box over each window and button: click Hide on what you "
-            .. "don't want. Done keeps it; Put back returns everything to how it was. In a fight too: Flow's buttons come up as it ends. Also /flow edit.",
-        func = function() E.Begin() end }
-    for _, e in ipairs(E.Build()) do
-        if e.place ~= skip then
-            items[#items + 1] = { text = e.label, tip = e.tip, stay = true, setting = "editmode",
-                checked = E.IsOn(e),
-                refresh = function(it) it.checked = E.IsOn(e) end,
-                func = function() E.Choose(e, not E.IsOn(e)) end }
-        end
-    end
-    return items
-end
+-- (Its rows in the Flow menu: Show, ShowMenu.lua.)
 
 -------------------------------------------------------------------------------
 -- What you see: the boxes and the panel.
@@ -559,5 +539,5 @@ end
 
 ns:Register("help", "editmode", { order = 12.5, title = "Edit mode: pick what Flow shows", lines = {
     "/flow edit: everything Flow can show turns on, with a box over each window and button. Click Hide on what you don't want.",
-    "Done keeps it; Put back (or /flow edit back) returns everything to how it was. Also in the arrow's right-click menu: What Flow shows.",
+    "Done keeps it; Put back (or /flow edit back) returns everything to how it was. Also in every Flow menu: Show.",
 } })

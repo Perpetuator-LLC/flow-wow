@@ -160,26 +160,24 @@ end)
 
 -- "We can attach this to the arrow for when you right click it ... The visibility options should show up in the
 -- right click menu from the arrow"
-ns:Register("test", "click: the arrow's right-click menu has What Flow shows, and its edit mode row opens edit mode", function(t)
+ns:Register("test", "click: the arrow's right-click menu has Show, and its edit mode row opens edit mode", function(t)
     local E, M, N = ns.editMode, ns.menu, ns.nav
     local state = { a = true, b = false, c = false }
     with(E, "Build", function() return fakes(state) end, function()
-        local items = E.MenuItems()
-        t:ok(items[1] and items[1].title and items[1].text == "What Flow shows", "its own section, What Flow shows")
-        t:ok(items[2] and items[2].text:find("^Edit mode"), "edit mode first in it")
-        t:eq(#items, 5, "then a tick for each feature")
-        t:ok(items[3].checked and not items[4].checked, "ticked as they are")
-        items[4].func()
+        local items, by = ns.showMenu.MoreItems(), {}
+        for _, it in ipairs(items) do if it.show then by[#by + 1] = it end end
+        t:eq(#by, 3, "a tick for each feature, one without a place of its own behind More")
+        t:ok(by[1].checked and not by[2].checked, "ticked as they are")
+        by[2].func()
         t:ok(state.b, "a click on a tick turns it on")
-        items[4].refresh(items[4])
-        t:ok(items[4].checked, "and the tick shows it")
-        items[4].func()
+        by[2].refresh(by[2])
+        t:ok(by[2].checked, "and the tick shows it")
+        by[2].func()
         t:ok(not state.b, "and off again")
-        local began = 0
-        with(E, "Begin", function() began = began + 1 end, function() items[2].func() end)
+        local first, began = ns.showMenu.Items()[1], 0
+        t:eq(first.text, "Edit mode", "edit mode first in Show")
+        with(E, "Begin", function() began = began + 1 end, function() first.func() end)
         t:eq(began, 1, "the edit mode row opens edit mode")
-        local skipped = E.MenuItems("On your screen")
-        t:eq(#skipped, 2, "a place left out is left out")
     end)
     local f = N and N.arrowFrame
     if f and f:GetScript("OnClick") and not InCombatLockdown() then
@@ -189,10 +187,10 @@ ns:Register("test", "click: the arrow's right-click menu has What Flow shows, an
         end)
         local title, row
         for _, it in ipairs(got or {}) do
-            if it.title and it.text == "What Flow shows" then title = true end
-            if it.text == "Edit mode: show everything, pick what stays" then row = it end
+            if it.title and it.text == M.SHOW then title = true end
+            if it.text == "Edit mode" then row = it end
         end
-        t:ok(title, "a right-click on the arrow: What Flow shows is in its menu")
+        t:ok(title, "a right-click on the arrow: Show is in its menu")
         t:ok(row, "with the edit mode row")
         local began = 0
         with(E, "Begin", function() began = began + 1 end, function() if row then row.func() end end)

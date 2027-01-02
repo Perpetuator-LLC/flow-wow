@@ -1645,7 +1645,7 @@ ns:Register("test", "click: the arrow's menu in groups, choices as round radio b
         for i, it in ipairs(got or {}) do
             local text = it.text or ""
             if text == "Colour by distance" then at.colour = i end
-            if text == "The arrow's text always above it" then at.above = at.above or i; above = above + 1 end
+            if text == "Text above" then at.above = at.above or i; above = above + 1 end
             if text == "Profession steps" and it.caption then at.prof = i end
             if it.profMode then at.ways = (at.ways or 0) + 1; at.firstWay = at.firstWay or i end
             if text == "Profession steps" and it.kind == "professions" then at.label = i end   -- (0.35.773: was "Professions")
@@ -1664,7 +1664,7 @@ ns:Register("test", "click: the arrow's menu in groups, choices as round radio b
     -- Its text side ticks, clicked.
     local was = ns.db.nav.textSide
     local row
-    for _, it in ipairs(N:ArrowMenuItems(true)) do if it.text == "The arrow's text always below it" then row = it end end
+    for _, it in ipairs(N.ArrowRows()) do if it.text == "Text below" then row = it end end
     t:ok(row and pcall(row.func) and N.TextSide() == "below", "a click locks it below")
     t:ok(row and pcall(row.func) and N.TextSide() == nil, "a click again: by where the arrow is")
     N.SetTextSide(was)

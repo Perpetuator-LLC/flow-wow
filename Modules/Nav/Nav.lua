@@ -2689,7 +2689,7 @@ function N.ZoneMenuItems()
             return N.ZoneChoiceTip(c)
         end })
     end
-    items[#items + 1] = { text = "|cff888888Cities aren't picked: Flow brings in what you need from them|r", disabled = true, cityLine = true,
+    items[#items + 1] = { text = "|cff888888Cities aren't picked|r", disabled = true, cityLine = true,
         tipLines = N.CITY_TIP }
     local W = ns.whereNext
     if W and W.scanning then
@@ -4321,7 +4321,7 @@ local function arrowLines(f, oneLine)
     -- The lines other parts of Flow hang on the arrow: buttons with a .text.
     for _, pair in ipairs({ { "party", ns.party }, { "partyHelp", ns.partyHelp }, { "dungeon", ns.dungeons }, { "custom", ns.focus }, { "profMode", ns.profFocus }, { "routeMode", ns.routeMode } }) do
         local t = pair[2] and pair[2].toggle
-        if t and t.text then add(pair[1], t, t.text) end
+        if t and t.text and t ~= ns.routeMode.Peeking() then add(pair[1], t, t.text) end
     end
     return out
 end
@@ -4369,6 +4369,22 @@ function N.ArrowEdgeYs(f)
     return N.EdgeSnapYs(UIParent:GetHeight() or 768, (top - cy) * k, (cy - bottom) * k, need.above * k, need.below * k, N.TextSide())
 end
 
+-- Pure: the side the line that comes up for the mouse goes to: under the arrow and what hangs there, unless the screen ends first.
+-- bottom: the arrow's lower edge; below: how far what hangs there reaches; h: the line's height
+function N.PeekSide(bottom, below, h) return bottom - below - h >= 0 and "below" or "above" end
+-- The arrow's tooltip, off the line under it (26.53.297): under that line, or beside the arrow when the screen ends there. Only where
+-- Flow's tooltips open by the mouse: at WoW's own spot it's in nobody's way.
+function N.ClearOfLine(tt, f)
+    local line = ns.routeMode.toggle
+    if ns.TipsAtGameSpot() or not (line and line:IsShown() and line:GetBottom()) then return false end
+    local k = (line:GetEffectiveScale() or 1) / (UIParent:GetEffectiveScale() or 1)
+    tt:ClearAllPoints()
+    if (line:GetBottom() or 0) * k - 4 >= (tt:GetHeight() or 0) then tt:SetPoint("TOP", line, "BOTTOM", 0, -4)
+    elseif ns.TipBeside(f, "ANCHOR_RIGHT", (tt:GetWidth() or 0) + 130) == "ANCHOR_LEFT" then tt:SetPoint("RIGHT", f, "LEFT", -130, 0)
+    else tt:SetPoint("LEFT", f, "RIGHT", 130, 0) end
+    return true
+end
+
 -- Places the arrow's lines. Cheap when nothing changed (called a few times a second).
 function N.LayoutLines(f)
     if not (f and f.text and f.sub and f:IsVisible()) then return false end
@@ -4406,6 +4422,9 @@ function N.LayoutLines(f)
     if echo > 0 then parts[#parts + 1] = "echo:" .. math.floor(echo + 0.5) end   -- (the lines on the other side move with it too)
     for _, l in ipairs(lines) do parts[#parts + 1] = string.format("%s:%d:%d", l.key, math.floor(l.w + 0.5), math.floor(l.h + 0.5)) end
     for _, l in ipairs(other) do parts[#parts + 1] = string.format("o:%s:%d:%d", l.key, math.floor(l.w + 0.5), math.floor(l.h + 0.5)) end
+    -- (26.53.297) The line that's up only while the mouse is here: after the others, so none of them moves for it.
+    local peek = ns.routeMode.Peeking()
+    if peek then parts[#parts + 1] = "peek:" .. math.floor((peek.text:GetStringWidth() or 0) + 0.5) end
     local sig = table.concat(parts, "|")
     f.stackSide, f.stackFirst, f.stackOrder, f.stackOther, f.stackOtherFirst = side, first, lines, other, otherFirst
     if sig == f.stackSig then return false end
@@ -4428,7 +4447,14 @@ function N.LayoutLines(f)
         return total
     end
     local total = place(lines, side, first)
-    place(other, side == "above" and "below" or "above", otherFirst)
+    local otherTotal = place(other, side == "above" and "below" or "above", otherFirst)
+    if peek then
+        local below, above = side == "below" and total or otherTotal, side == "above" and total or otherTotal
+        local where = N.PeekSide(f:GetBottom() or 0, below, 16)
+        peek:SetSize(math.max(60, peek.text:GetStringWidth() or 0), 16)
+        peek:ClearAllPoints()
+        if where == "below" then peek:SetPoint("TOP", f, "BOTTOM", 0, -below) else peek:SetPoint("BOTTOM", f, "TOP", 0, above) end
+    end
     -- The part of the stack that clicks like the arrow: over the lines, on their side.
     if f.textHit then
         f.textHit:ClearAllPoints()
@@ -8726,13 +8752,8 @@ local function buildArrow()
                 -- (0.35.632: the profession steps' four ways are under Route, Professions, in the menu below:
                 -- "arrow probably doesn't need those profession steps. Those can just go into the route options.")
             end
-            -- What Flow shows: edit mode, and every Flow window and on-screen feature as a tick (EditMode.lua;
-            -- the Arrow's own are just above). "The visibility options should show up in the right click menu
-            -- from the arrow."
-            if ns.editMode and ns.editMode.MenuItems then
-                local okE, shows = pcall(ns.editMode.MenuItems, "Arrow")
-                for _, it in ipairs(okE and shows or {}) do items[#items + 1] = it end
-            end
+            -- ("The visibility options should show up in the right click menu from the arrow": Show, in the menu below,
+            -- since 26.53.297; ShowMenu.lua.)
             for _, it in ipairs(ns.menu:RouteItems()) do items[#items + 1] = it end
             ns.menu:Open(items)
         elseif panel and panel:IsShown() then
@@ -8754,7 +8775,9 @@ local function buildArrow()
     -- Hover the arrow (or ring, or its text): the step's details, e.g. quest progress.
     local function tip(owner)
         if not current or (panel and panel:IsShown()) then return end   -- the drawer already shows it
-        ns.Tip(owner, "ANCHOR_BOTTOM")
+        local line = ns.routeMode.toggle
+        ns.Tip(owner, line and line:IsShown() and "ANCHOR_NONE" or "ANCHOR_BOTTOM")
+        N.ClearOfLine(GameTooltip, f)   -- (somewhere, before its words; and where it fits once they're in, below)
         ns.stepTip.Keep(owner, tip)
         if N.arrived and not N.MoreHeld() then
             -- (The rest you're in the area for, as far as the overview has room.)
@@ -8765,6 +8788,7 @@ local function buildArrow()
             end
             ns.stepTip.Overview(GameTooltip, current.goal, { also = also, footer = true })
             GameTooltip:Show()
+            N.ClearOfLine(GameTooltip, f)
             return
         end
         N:FillTooltip(GameTooltip, current.goal, not N.arrived and "Click: details and the trip. Right-click: options." or nil)
@@ -8786,12 +8810,14 @@ local function buildArrow()
             GameTooltip:AddLine("You're there. Click: details. Right-click: options.", 0.55, 0.55, 0.55, true)
         end
         GameTooltip:Show()
+        N.ClearOfLine(GameTooltip, f)
     end
     -- Hovering shows a tooltip (not the drawer: a click opens that).
     local function leave() GameTooltip:Hide() end
-    f:SetScript("OnEnter", function() tip(f) end)
+    local function enter() ns.routeMode.Peek(); tip(f) end   -- (the line with the order's name comes up: RouteMode.lua)
+    f:SetScript("OnEnter", enter)
     f:SetScript("OnLeave", leave)
-    f.textHit:SetScript("OnEnter", function() tip(f) end)
+    f.textHit:SetScript("OnEnter", enter)
     f.textHit:SetScript("OnLeave", leave)
     -- The faint arrow's text: left-click opens that step, right-click the
     -- arrow's menu, hover its details.
@@ -10477,7 +10503,7 @@ function N.ArrowRows()
     local inEcho = false
     for _, it in ipairs(N:ArrowMenuItems(true)) do
         if it.rule then inEcho = true
-        elseif sides[it.text] then text[#text + 1] = it
+        elseif sides[it.text] then text[#text + 1] = ns.settings.Shorten(it, it.text, it.tip)
         elseif it.text == "Drawer next to the arrow (again)" then first[#first + 1] = it
         elseif inEcho then if not it.caption then echo[#echo + 1] = it end
         else first[#first + 1] = it end
@@ -10486,7 +10512,7 @@ function N.ArrowRows()
     return first
 end
 
-ns:Register("window", "arrow", { name = "Flow Arrow", order = 10,
+ns:Register("window", "arrow", { name = "Flow Arrow", short = "Arrow", order = 10,
     hidden = function() return ns.db.nav.enabled == false end,
     show = function() ns.commands.nav("on") end,
     hide = function() ns.commands.nav("off") end })

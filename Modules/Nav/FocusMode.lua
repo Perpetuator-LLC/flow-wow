@@ -170,8 +170,13 @@ local function placeOf(g, c)
     return first, cont
 end
 
--- (Kept through a logout: without it the zone you log in to while crossing it would be the area at once.)
-function FM.AreaZone() return FM.area and FM.area.zone or S().area end
+-- (Kept through a logout: without it the zone you log in to while crossing it would be the area at once. 26.53.297: never one you
+-- skipped: you're standing in it, and it would hold the route all the same.)
+function FM.AreaZone()
+    local s = S()
+    local zone = FM.area and FM.area.zone or s.area
+    return not (s.skip and s.skip[zone or 0]) and zone or nil
+end
 local function context()
     local N, me = ns.nav, ns.nav:PlayerPos()
     return { zones = FM.Zones(), area = FM.AreaZone(), level = FM.Level(),
@@ -523,15 +528,24 @@ function FM.Here()
     return me and me.map and ns.nav.ZoneOf(me.map) or nil
 end
 
+-- What it would pick from those counts. without: a zone left out, as if you had skipped it. -> FK.Pick's
+local function pickFrom(list, full, without)
+    local all, picks, known, skip = {}, {}, {}, FM.Skips()
+    for zone, name in pairs(FM.Picks()) do if zone ~= without then picks[zone] = name end end
+    if without then skip[without] = true end
+    for i, z in ipairs(list) do all[i] = z; known[z.zone] = true end
+    for zone, name in pairs(picks) do   -- (one you ticked that has nothing at your level: listed, and last)
+        if not known[zone] then all[#all + 1] = { zone = zone, name = name } end
+    end
+    local first = (S().zones or {})[1]
+    return FK.Pick(all, { full = full, skip = skip, picks = next(picks) and picks or nil, here = FM.Here(), work = first and first.zone })
+end
+
 -- The zones picked now. list, full: FM.Tally's; why: what set it off, in words; left: the zone just done, or nil
 function FM.Take(list, full, why, left)
-    local s, picks, known = S(), FM.Picks(), {}
-    for _, z in ipairs(list) do known[z.zone] = true end
-    for zone, name in pairs(picks) do   -- (one you ticked that has nothing at your level: listed, and last)
-        if not known[zone] then list[#list + 1] = { zone = zone, name = name } end
-    end
+    local s = S()
     local first = s.zones and s.zones[1]
-    local out, ranked = FK.Pick(list, { full = full, skip = FM.Skips(), picks = next(picks) and picks or nil, here = FM.Here(), work = first and first.zone })
+    local out, ranked = pickFrom(list, full)
     local same = first ~= nil and #out == #s.zones
     for i, z in ipairs(out) do same = same and s.zones[i].zone == z.zone end
     s.zones, s.weighed = {}, {}
@@ -544,6 +558,7 @@ function FM.Take(list, full, why, left)
     FM.ranOut = nil
     if same then   -- (you ticked a zone for later: nothing moves)
         note(why .. ": still " .. FM.Names())
+        if left then ns:Print(string.format("%s: %s. Still on %s.", FM.NAME, why, FM.Names())) end   -- (you asked: it says where it stands)
         return ns.routeMode.Update()
     end
     if #out == 0 then
@@ -557,8 +572,24 @@ function FM.Take(list, full, why, left)
     if ns.menu.IsUp() then pcall(ns.menu.Redraw, ns.menu) end   -- (the zones menu, still open from the tick: "choosing" becomes the zone)
 end
 
--- Looks for the zones, a few milliseconds a frame, once the quest data has been counted for your level. FM.Tick comes
--- back until it is.
+-- Counts what there is in each zone, a few milliseconds a frame, then done(true, list, full), or done(false, the error).
+local function weigh(done)
+    local step = ns.nav.Sliced(function(pause)
+        local list, full = FM.Tally(pause)
+        return { list = list, full = full }
+    end)
+    step = ns.perf.Wrap("Auto: weighing the zones", step)
+    local function go()
+        local ok, fin, res = pcall(step)
+        if ok and not fin then ns.perf.Later(0, go) return end
+        if not ok then return done(false, fin) end
+        FM.weighed = { list = res.list, full = res.full, at = GetTime(), level = FM.Level() }
+        done(true, res.list, res.full)
+    end
+    ns.perf.Later(0, go)
+end
+
+-- Looks for the zones once the quest data has been counted for your level. FM.Tick comes back until it is.
 function FM.Choose(why, left)
     FM.wants = FM.wants or { why = why, left = left }
     if FM.choosing then return end
@@ -568,24 +599,47 @@ function FM.Choose(why, left)
     if W.stale and #W.zones > 0 then W.Recount() return end
     if not QP.ready then QP.Start() return end
     FM.choosing = true
-    local step = ns.nav.Sliced(function(pause)
-        local list, full = FM.Tally(pause)
-        return { list = list, full = full }
-    end)
-    step = ns.perf.Wrap("Auto: weighing the zones", step)
-    local function go()
-        local ok, fin, res = pcall(step)
-        if ok and not fin then ns.perf.Later(0, go) return end
+    weigh(function(ok, list, full)
         local want = FM.wants or {}
         FM.choosing, FM.wants = nil, nil
         if not ok then   -- (again in FM.AGAIN seconds)
             FM.nothing, FM.lookedAt = true, GetTime()
-            ns.fallBack.Slip("auto", fin)
+            ns.fallBack.Slip("auto", list)
             return
         end
-        if S().on then ns.fallBack.Run("auto", FM.Take, res.list, res.full, want.why or "chosen", want.left) end
-    end
-    ns.perf.Later(0, go)
+        if S().on then ns.fallBack.Run("auto", FM.Take, list, full, want.why or "chosen", want.left) end
+    end)
+end
+
+-- (26.53.297) The zone that would come after one you skip, for the menu: what Auto itself would pick from the same counts with that one
+-- left out. Nothing is changed by asking. The counts are kept FM.WEIGHED seconds; when they're older, LookAhead has them made
+-- over some frames (only from quest data that's ready: it never starts a reading), and the menu says it once they're in.
+FM.WEIGHED = 60
+local function counts()
+    local w = FM.weighed
+    return w and w.level == FM.Level() and GetTime() - w.at < FM.WEIGHED and w or nil
+end
+function FM.LookAhead()
+    local W = ns.whereNext
+    if counts() or FM.looking or FM.choosing or not FM.On() then return false end
+    if W.forLevel ~= FM.Level() or W.scanning or W.recounting or W.stale or not QP.ready then return false end
+    FM.looking = true
+    weigh(function(ok, err)
+        FM.looking = nil
+        if not ok then ns:Log("auto", "what comes next: " .. tostring(err)) return end
+        if ns.menu.IsUp() then ns.menu:Redraw() end
+    end)
+    return true
+end
+-- -> its name, or nil: not known now
+function FM.Next(zone)
+    local zones = S().zones or {}
+    if not FM.Zones()[zone] then return zones[1] and zones[1].name end   -- (only the one you're in: the one being worked is next)
+    for _, z in ipairs(zones) do if z.zone ~= zone then return z.name end end
+    local w = counts()
+    if not w then return nil end
+    local out = pickFrom(w.list, w.full, zone)
+    return out[1] and out[1].name or nil
 end
 
 -- One of its zones, or one you ticked for later, is behind you: it's ticked no longer.
@@ -682,7 +736,7 @@ function FM.Tick()
         FM.area = FK.Area(FM.area or (was and { zone = was }), zone, lead and N.GoalZone(lead), now,
             { settle = FM.SETTLE, out = FM.OUT, carried = ns.carried.Here(zone) })
         s.area = FM.area.zone
-        if FM.area.zone ~= was then N.RequestCollect("Auto: you're in " .. tostring(N.ZoneNameOf(FM.area.zone))) end
+        if FM.AreaZone() ~= was then N.RequestCollect("Auto: you're in " .. tostring(N.ZoneNameOf(FM.area.zone))) end
     end
     FM.none = FM.none or {}
     local W = ns.whereNext
@@ -756,16 +810,34 @@ function FM.CanLead()
     local _, key = ns.routeMode.On()
     return (ns.profFocus and ns.profFocus.On()) or customLeads(s) or (key ~= nil and key ~= "focus")
 end
--- "Not this zone": on to the next.
+-- "Skip Arathi Highlands": on to the next. Also the one you're in, while it's finished before the one being worked.
 function FM.Skip(zone)
     local s = S()
     local z
     for _, e in ipairs(s.zones or {}) do if e.zone == zone or zone == nil then z = z or e end end
-    if not z then return end
+    local here = not z and zone ~= nil and zone == FM.AreaZone() and { zone = zone, name = tostring(ns.nav.ZoneNameOf(zone)) } or nil
+    if not (z or here) then return end
     s.skip = s.skip or {}
-    s.skip[z.zone] = z.name
+    s.skip[(z or here).zone] = (z or here).name
     yours(s)
-    FM.Leave(z.zone, "not " .. z.name .. ", as you said", "a zone skipped")
+    if z then return FM.Leave(z.zone, z.name .. " skipped", "a zone skipped") end
+    note(here.name .. " skipped")
+    ns:Print(string.format("%s: %s skipped. On with %s.", FM.NAME, here.name, FM.Names()))
+    FM.Changed("a zone skipped")
+end
+-- "Bring back Arathi Highlands": it may be picked again, and Auto looks where to go now. With zones of your own ticked it goes only
+-- by those, so it's ticked again.
+function FM.BringBack(zone)
+    local s = S()
+    local name = s.skip and s.skip[zone]
+    if not name then return end
+    if next(FM.Picks()) then
+        FM.SetPick(zone, true, name)
+        ns:Print(string.format("%s: %s is back, one of your zones again.", FM.NAME, name))
+        return
+    end
+    FM.Unskip(zone)
+    FM.Choose(name .. " is back", zone)
 end
 -- Your ticks (26.53.216). "Why can't I just tell it, I want to do Arathi Highlands, I want to do Stranglethorn Vale ... and it can
 -- just guide me through those." Each click is kept at once; the zone is chosen once, when you've stopped ticking (FM.Settle).
@@ -1003,23 +1075,60 @@ function FM.FreeItem()
     end)
 end
 FM.ZONE_TIP = "Ticked: one of the zones Flow takes you through, one at a time. None ticked: Flow picks."
+FM.BACK_MAX = 2   -- (more skipped zones than this are in a pull-out)
 -- Its own menu's list of zones: the Flow menu's, so there's one list with one set of ticks.
 function FM.ZoneItems()
     local items = { { title = true, text = "Zones" } }
     for _, it in ipairs(ns.nav.ZoneMenuItems()) do items[#items + 1] = it end
     return items
 end
+-- (26.53.297) "When I go there it says not Arathi Highlands. Pick another. What does that mean?" First what it's doing now and who chose
+-- that, then what a click does, with where it would take you.
+function FM.NowLines()
+    local s, out, area = S(), {}, FM.split and not FM.Zones()[FM.split.zone] and FM.split.zone or nil
+    if not FM.On() then return { { text = FM.Waits() or "Now: choosing your zone..." } } end
+    if FM.wants then return { { text = "Now: looking for the next zone..." } } end
+    if area then
+        out[1] = { zone = area, name = tostring(ns.nav.ZoneNameOf(area)), tip = "The route doesn't leave while there's something to do here." }
+        out[1].text = "Now: " .. out[1].name .. " (you're in it)"
+    end
+    for i, z in ipairs(s.zones) do
+        out[#out + 1] = { zone = z.zone, name = tostring(z.name), tip = z.why and z.why .. "." or nil,
+            text = (i > 1 and "And: " or area and "Then: " or "Now: ") .. tostring(z.name) .. (FM.Picks()[z.zone] and " (you ticked it)" or " (" .. FM.NAME .. "'s pick)") }
+    end
+    return out
+end
 function FM.MenuItems()
-    local s, items = S(), { { title = true, text = FM.NAME } }
+    local items = { { title = true, text = FM.NAME } }
     local function add(text, func, tip, more)
         local it = { text = text, func = func, tip = tip }
         for k, v in pairs(more or {}) do it[k] = v end
         items[#items + 1] = it
     end
-    for _, z in ipairs(FM.On() and s.zones or {}) do
-        add("Not " .. z.name .. ": pick another", function() FM.Skip(z.zone) end, "Flow goes on with the next zone, and doesn't pick this one again until you do.")
+    local lines = FM.NowLines()
+    for _, l in ipairs(lines) do add(l.text, nil, l.tip, { label = true, now = true }) end
+    items[#items + 1] = { rule = true }
+    for _, l in ipairs(lines) do
+        if l.zone then
+            local function words(it)
+                local to = FM.Next(l.zone)
+                it.text = "Skip " .. l.name .. (to and "  |cff888888next: " .. to .. "|r" or "")
+                it.tip = (to and "On to " .. to .. "." or FM.NAME .. " picks the next.") .. " It isn't picked again until you bring it back, in this menu."
+            end
+            add("", function() FM.Skip(l.zone) end, nil, { skipZone = l.zone, refresh = words })
+            words(items[#items])
+        end
     end
+    local back = {}
+    for zone, name in pairs(S().on and S().skip or {}) do   -- (also with every zone skipped: it can do nothing then, and this is the way out)
+        back[#back + 1] = { text = tostring(name), backZone = zone, func = function() FM.BringBack(zone) end, tip = "You skipped it. " .. FM.NAME .. " may pick it again." }
+    end
+    table.sort(back, function(a, b) return a.text < b.text end)
+    if #back > FM.BACK_MAX then items[#items + 1] = { section = true, entry = true, text = "Bring back", sub = back }
+    else for _, it in ipairs(back) do it.text = "Bring back " .. it.text; items[#items + 1] = it end end
+    FM.LookAhead()
     if FM.On() then
+        if not items[#items].rule then items[#items + 1] = { rule = true } end
         add("Choose the zones yourself", function() C_Timer.After(0.05, function() ns.menu:Open(FM.ZoneItems()) end) end,
             "Tick one or several: Flow takes you through them one at a time.", { opens = true })
         add("What's parked, and why", function() ns.questHere.ShowAll() end,
@@ -1056,7 +1165,7 @@ local function safely(fn, otherwise)
 end
 
 ns:Register("routeMode", "focus", {
-    order = 20, word = FM.NAME, on = FM.On, zones = FM.Zones, pick = FM.TakePick,
+    order = 20, word = FM.NAME, everyday = true, on = FM.On, zones = FM.Zones, pick = FM.TakePick,
     filter = safely(function(list) return FM.Filter(list) end, function(list) return list end),
     objective = "auto", start = function() FM.Start() end, started = function() return S().on == true end, lit = FM.Lit, choosing = FM.Choosing,
     ended = FM.NAME .. " is off, and your own zones are back.", color = function() return ns.theme:ModeColor("auto") end,

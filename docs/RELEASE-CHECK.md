@@ -27,7 +27,16 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.296; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.297; unchecked)
+
+- [ ] (26.53.297) Right-click the arrow. **See:** pop-outs named Planner, Map, Show and Windows, in short words. Planner: "Open the planner..." first. Show: Edit mode, then Main, Buttons, Bars and frames,
+  Minimap, Bags and windows, a line between, no row with "Flow"; tick and untick Tracker, Top bar, Buffs and Meters: each comes and goes at once and the menu stays. More...: the seldom used ones. Windows: no tick
+  anywhere. Point at a few rows. **See:** a short tip, more with Ctrl. **(unchecked)**
+- [ ] (26.53.297) In Auto, look at the arrow without touching it. **See:** no "(click: change)" line. Move the mouse onto the arrow, then slowly down onto the line that comes up, and click it. **See:** it stays until
+  you're on it, nothing else moves, the arrow's tooltip doesn't lie on it, and Auto's menu opens. Again with the arrow near the bottom of the screen and near a side. The same with Shortest path. Then "Only this quest",
+  professions mode and a custom route: the line is there all the time. **(unchecked)**
+- [ ] (26.53.297) Auto's menu. **See:** "Now: <zone> (Auto's pick)", "Skip <zone>" with "next: <zone>" in grey within a second or so. Click it. **See:** one line in chat with that same zone, and the route goes there;
+  the menu now has "Bring back <zone>", which undoes it. **(unchecked)**
 - [ ] (26.53.296) Flow Look's key on button 4, your buffs on, and a step to kill something far away. **See:** button 4 is gone; its key still works. Walk there: it comes up about 150 yards from the first of them, and stays while you go to and fro there. Hold Ctrl over it: "... is ... yd away". Walk off: gone at about 200 yards. **(unchecked)**
 - [ ] (26.53.296) `/flow look` and a name no step has. **See:** the button stays up wherever you are. **(unchecked)**
 - [ ] (26.53.296) Take two of your buffs off and run in Travel Form (or Ghost Wolf). **See:** the first is on the key with Buffs, the second on a small icon beside it; neither comes and goes as you stop and start. The tip says "takes you out of Travel Form". Press: it's cast, then the next, then "Back into Travel Form". Food and elixirs stay away while you run. **(unchecked)**
@@ -188,7 +197,7 @@ master. Parts 1 to 4 are the ones that must pass.
 - [ ] (26.53.227) Flow Edit Mode, right-click your target's frame: press + three times, then - once, then "Back to 100%" (130% for a slim one). The same on party 2, and with Ctrl + wheel on both. **See:** the percent changes in the menu, which stays; the target grows round its middle and doesn't move; party 2 stays right under party 1, and 3 and 4 follow. **(unchecked)**
 - [ ] (26.53.227) `/flow hud unitframes`, Target: change its width, its picture and a colour or two, and its size. "Reset to default". **See:** it asks and says what goes; yes, and all of it is Flow's default, its place the same. "Undo". **See:** every bit of it is back. Close the window and open it again. **See:** no Undo. **(unchecked)**
 - [ ] (26.53.227) Flow Edit Mode opened and closed a few times with the unit frames on. **See:** no stutter; the frames come and go within a moment. In the next diagnostics "unit frames: edit mode" has no run over 16 ms. **(unchecked)**
-- [ ] (26.53.226) `/reload`, Options, AddOns, Flow. **See:** the keys, then "Flow HUD...", Your role, and short groups with no empty heading; no "On their windows" on the page or in the list at the left; each page listed there has something on it. Under What Flow shows, tick and untick Cooldowns, Flow's own slim nameplates and your buffs' list. **See:** each comes and goes at once. Filed by subject: the same. **(unchecked)**
+- [ ] (26.53.226) `/reload`, Options, AddOns, Flow. **See:** the keys, then "Flow HUD...", Your role, and short groups with no empty heading; no "On their windows" on the page or in the list at the left; each page listed there has something on it. Under Show, tick and untick Cooldowns, Flow's own slim nameplates and your buffs' list. **See:** each comes and goes at once. Filed by subject: the same. **(unchecked)**
 - [ ] (26.53.226) In that page's search type "auto attack", "threat badge", "icon size", "tune heals", and click what it finds. **See:** "Flow HUD, ..." beside each; Flow HUD opens over the game's Options (not behind them) at that tab: Key rules, Nameplates, Buffs, and for the last a button with Heal, its options open. The same in a fight, from `/flow settings`. **(unchecked)**
 - [ ] (26.53.226) Your choices from before the update (heal yourself key, a seal, key rules, buffs' size, nameplate ticks) in Flow HUD. **See:** all as you left them. Right-click a buff and the cooldown row, "Open in Flow HUD". **See:** their tabs. "Blocked actions" is empty after a `/reload`. **(unchecked)**
 - [ ] (26.53.225) Swim 50 yards or more along a way you've walked before, then pick a step back on the other side of the water. **See:** the arrow's line ends in "a swim: ... yd", about what you swam, less as you go. After a `/reload` the diagnostics' "--- paths" says "water ... of ... yd" for that continent and your swimming speed. **(unchecked)**
@@ -231,10 +240,10 @@ master. Parts 1 to 4 are the ones that must pass.
 - [ ] (26.53.211) Drag your focus under your target, then Flow Cooldowns under Flow Buffs, then move your target and Flow Buffs. **See:** each pair goes together. On your target's page raise the size and number of its buffs. **See:** your focus moves down to make room, at once. `/reload`. **See:** all of it where it was. **(unchecked)**
 - [ ] (26.53.211) With Flow Buffs locked to your frame, fight something and gain and lose buffs and debuffs. **See:** nothing moves, Flow Buffs goes on, and "Blocked actions" is empty after a `/reload`. Switch Flow Unit Frames off. **See:** Flow Buffs stays where it is. **(unchecked)**
 - [ ] (26.53.211) If you had moved some frames before this version: **See:** those are exactly where you left them. **(unchecked)**
-- [ ] (26.53.210) Options, AddOns, Flow. **See:** about half as long; "What Flow shows" near the top; a line near the top says the rest is on the thing itself; no empty heading. Switch "Settings filed" to the other way and back, and open each sub-page. **See:** no empty one, nothing twice. **(unchecked)**
+- [ ] (26.53.210) Options, AddOns, Flow. **See:** about half as long; "Show" near the top; a line near the top says the rest is on the thing itself; no empty heading. Switch "Settings filed" to the other way and back, and open each sub-page. **See:** no empty one, nothing twice. **(unchecked)**
 - [ ] (26.53.210) In its search box type "opacity", then "junk", "escort", "hearthstone". **See:** at the foot of the page what's on Flow's own things, each with where it is ("The world map: right-click the Flow button on the world map, The path"). Click one. **See:** that menu opens with the option in sight. Do it once in a fight, in Flow's own settings window. **(unchecked)**
 - [ ] (26.53.210) Right-click the title bar of Flow Banker, Flow Seller, Flow Auctions, Flow Quest Log, Flow Dungeon Map, Flow Spells, Flow Professions and Flow Click Casting, then click each one's cog. **See:** the same menu both ways, with that window's settings and nothing else's; the window still drags by its bar, folds and closes, and the buttons that stand on the bar still click. Flow Router's cog: the world map's. **(unchecked)**
-- [ ] (26.53.210) Right-click the arrow. **See:** the arrow's look and its text first; the Flow menu's "How it's planned" has the route's rules in three parts. Right-click the Flow Tracker's title, Flow Top Bar, the Flow button on the world map and its Minimap. **See:** a few everyday rows first, the rest in named groups, nothing twice. **(unchecked)**
+- [ ] (26.53.210) Right-click the arrow. **See:** the arrow's look and its text first; the Flow menu's "Planner" has the route's rules in three parts. Right-click the Flow Tracker's title, Flow Top Bar, the Flow button on the world map and its Minimap. **See:** a few everyday rows first, the rest in named groups, nothing twice. **(unchecked)**
 - [ ] (26.53.210) Talk to a quest giver and right-click Flow's bar on the quest window, or its cog. **See:** turning in, accepting, waiting before an escort, and "Pick the only line". Left-clicks on its two ticks still work, and a click beside them doesn't close the quest. **(unchecked)**
 - [ ] (26.53.210) Change one thing in each of those menus, then `/reload`. **See:** it's kept; whatever you had chosen before is as it was; "Blocked actions" is empty. **(unchecked)**
 - [ ] (26.53.209) Fishing on "Enough for the zone I'm in", quest over three minutes in a zone whose water asks more than you have. **See:** the line in Flow Improvements, and a step "Fish ... -> ..., any water in" the same place, taken in only when that's close to your way; its card says the zone and both numbers; no lure to buy. Go there when the arrow leads to it, fish, `/reload`. **See:** the step stays until your skill is enough. **(unchecked)**
@@ -777,7 +786,7 @@ master. Parts 1 to 4 are the ones that must pass.
 - [ ] (26.53.37) Look at the top of the Flow Router. **See:** "On your way", your profession tabs, under them up to three steps done in passing and "and N more on the way"; click that and the rest opens. None of them is in the numbered list. Rest on one:
   what's left, and where most of them are. Click the heading: it folds away. **(unchecked)**
 - [ ] (26.53.37) Look at the Flow Tracker in the same place. **See:** no "Finishing ... first" line; under your steps "On your way" with the same three, and a line of herbs, ore or beasts by name, those near you first. In a city with nothing to do in passing: no heading. **(unchecked)**
-- [ ] (26.53.37) Right-click the Flow button at the minimap, "On the map". **See:** "Quest areas" and "Paths you've walked", ticked as in the map button's own menu. Untick each with the map open: the regions, then the paths, are gone. Tick them again. **(unchecked)**
+- [ ] (26.53.37) Right-click the Flow button at the minimap, "Map". **See:** "Quest areas" and "Paths you've walked", ticked as in the map button's own menu. Untick each with the map open: the regions, then the paths, are gone. Tick them again. **(unchecked)**
 - [ ] (26.53.36) At an auction house, while the bar fills, press pause at its right end. **See:** "Paused." and how far; the button turns into an arrow. Post something from Flow Auctions, Sell. **See:** a row with an old price says "old price: Post looks it up first",
   the first press looks it up, the next posts. Press the arrow. **See:** the read goes on. The bar's words never run under its buttons, over Flow Auctions and over the game's own window. **(unchecked)**
 - [ ] (26.53.36) Press the X. **See:** the bar goes; posting still works. Press Read prices. **See:** the bar again. **(unchecked)**
@@ -1098,7 +1107,7 @@ master. Parts 1 to 4 are the ones that must pass.
   When it's done chat says so and names the next zone. Write down any step that took you away early.
 - [ ] (26.52.85) Open Flow Quest Log with Auto on. **See:** quests elsewhere read "parked: ..." with the reason, low ones nothing needs read "Could drop", a
   finished one never does. Open the card of a low quest that's on the route. **See:** "It's needed for ...".
-- [ ] (26.52.85) Click the Auto line. **See:** "Not <zone>: pick another", "Choose the zones yourself", "Turn Auto off"; each does what it says.
+- [ ] (26.52.85) Click the Auto line. **See:** what it's doing now, "Skip <zone>", "Choose the zones yourself", "Turn Auto off"; each does what it says.
 - [ ] (26.52.85) With Auto on add a step to your custom route. **See:** the custom route leads and the line says Auto waits. Clear it. **See:** Auto goes on.
   Turn Auto off. **See:** the zones you had ticked are ticked as before.
 - [ ] (26.52.85) After a while with it on, `/flow perf`. **See:** "Auto: weighing the zones" and "quest purposes" at a few ms a frame, no new hitch in "--- problems".
@@ -1110,7 +1119,7 @@ master. Parts 1 to 4 are the ones that must pass.
 - [ ] (26.52.81) Right-click the Flow Tracker, Dungeons. **See:** a box at the left of each dungeon, empty when it's off. Click one. **See:** it ticks and the
   menu stays. Ctrl + click a name. **See:** the same. Click a name. **See:** that dungeon's own menu; "< Dungeons" goes back.
 - [ ] (26.52.81) In the same section point at "Only those I have quests for". **See:** which it unticks and which stay. Click it. **See:** those boxes empty.
-- [ ] (26.52.81) Open the world map on a zone, right-click the Flow Tracker, On the map. **See:** two headings, "your map now" on the zoomed in one. Zoom the
+- [ ] (26.52.81) Open the world map on a zone, right-click the Flow Tracker, Map. **See:** two headings, "your map now" on the zoomed in one. Zoom the
   map out to the continent and open it again. **See:** it's on the other. Pick 3 zones, then 5 steps. **See:** three marks zoomed out, five steps zoomed in.
 - [ ] (26.52.81) In the same menu, Zones. **See:** no map choices there; Mulgore and Ashenvale say "done: ... far below you" or what waits, not "20 left".
   Point at Thousand Needles. **See:** which quest opens the waiting ones, and where. Point at "Untick the ... zones with nothing for you now", then click it.
@@ -1449,7 +1458,7 @@ master. Parts 1 to 4 are the ones that must pass.
 - [ ] (26.52.20) Stand by quest givers on your route while the step first is over 800 yd off, and `/reload`. **See:** the
   quests beside you are first after it too; "--- logout and login" says kept first ("after the steps beside you"). Then
   walk 150 yd toward a far step, `/reload`: the arrow still leads there, and "beside you first" says "under way".
-- [ ] (26.52.19) Turn Flow Unit Frames on (Flow menu, Windows). **See:** WoW's own player frame goes, and its target frame with a target up;
+- [ ] (26.52.19) Turn Flow Unit Frames on (Flow menu, Show). **See:** WoW's own player frame goes, and its target frame with a target up;
   one chat line says they're hidden and where to bring them back. They stay gone after: another target, a fight, a zone or a
   dungeon, a `/reload`, opening and closing WoW's Edit Mode, joining and leaving a party. Clicking where they were does nothing.
   A druid's or rogue's combo points still show. Right-click a frame's handle in Flow Edit Mode: untick "Your party" and WoW's party frames are back;
@@ -1775,7 +1784,7 @@ master. Parts 1 to 4 are the ones that must pass.
   Improvements or on the class trainer step; take the talent: "Train Insect Swarm at your class trainer" shows.
 - [ ] (0.35.1041) Developer mode off at the auction house. **See:** no "reading every listing" lines in chat.
 - [ ] (0.35.1009, 0.35.998) Flow Top Bar's "hide the game's XP, reputation and bag buttons" ticks. **See:** they hide
-  them. Flow menu, Windows: Meters unticked while set to "in combat only"; one tick shows them always.
+  them. Flow menu, Show: Meters unticked while set to "in combat only"; one tick shows them always.
 
 ## 0z. Settings sub-pages; Flow Look's key alone (0.35.1046 to 0.35.1048; unchecked)
 
@@ -2069,9 +2078,9 @@ master. Parts 1 to 4 are the ones that must pass.
   the action bars.
 - [ ] D2. **(0.35.993)** In a dungeon, Flow Meters on Run: no Taking part column. Right-click, tick Taking part
   (this run). **See:** "Name (4/6)" after each name, no wider window; hover a heading: what it means. Tick
-  Flow Unit Frames (Flow menu, Windows, Unit Frames). **See:** the game's player and target frames gone;
+  Flow Unit Frames (Flow menu, Show, Unit frames). **See:** the game's player and target frames gone;
   untick "Hide the game's own player and target frames" in Flow Settings: back. Open Flow Edit Mode with no
-  target. **See:** every unit frame up with its handle, draggable on the first try. Flow menu, Windows: Cooldowns, Buffs, Top Bar.
+  target. **See:** every unit frame up with its handle, draggable on the first try. Flow menu, Show: Cooldowns, Buffs, Top bar.
 - [ ] D1. **(0.35.987)** Right-click the Flow Tracker, point at Windows. **See:** the windows first (Settings to
   Feedback), a line, then ticks for Tracker, Meters, Cooldowns, Buffs, Top Bar, Unit Frames. Tick
   Flow Buffs and Top Bar: each shows at once, and Flow Settings shows them ticked; untick: gone. In a fight,

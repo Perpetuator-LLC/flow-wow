@@ -29,7 +29,7 @@ Q.ABOVE = {
     -- (short: what the Flow menu shows beside "Quest levels" while it's closed.)
     { n = 0, short = "+0", label = "Your level and below" },
     { n = 1, short = "+1", label = "Up to 1 level above you" },
-    { n = 2, short = "+2", label = "Up to 2 above (yellow in your quest log; as Flow comes)" },
+    { n = 2, short = "+2", label = "Up to 2 above (yellow)" },
     { n = 3, short = "+3", label = "Up to 3 above (orange)" },
     { n = 4, short = "+4", label = "Up to 4 above (orange)" },
     { n = Q.ANY_ABOVE, short = "any", label = "Any level (red ones too)" },

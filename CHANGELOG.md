@@ -1,5 +1,19 @@
 # Changelog
 
+## 26.53.297
+
+Not checked in game yet:
+
+- **The Flow menu in short words** (right-click the arrow or the Flow Tracker). Nothing is gone and every choice you made is kept; some things moved:
+  - **Show** (was "What Flow shows") has every tick for what's on your screen, once, in parts: Main, Buttons, Bars and frames, Minimap, Bags and windows, and More for what you seldom turn. The ticks for the tracker, meters, top bar, buffs, cooldowns, cast bar and unit frames came over from Windows. A row says just the thing: "Tracker", "Arrow". Point at it for what it is, with Ctrl for the rest.
+  - **Windows** only opens windows.
+  - **Planner** (was "How it's planned") opens Flow Planner with its first row; the rules the route goes by are under it.
+  - **Map** (was "On the map") is as it was.
+  - In Flow Settings the group is called Show too. The long names are still there, and its search finds both.
+- **The line under the arrow is gone until you want it.** "Auto: Arathi Highlands (click: change)" comes up while the mouse is on the arrow, and stays long enough to be clicked. The same for Shortest path, which has its name and choices there now. In professions mode, on a dungeon run, with one quest only or a custom route the line is always there, as before.
+- **Auto's menu says what it does.** "Not Arathi Highlands: pick another" is now **Skip Arathi Highlands**, with the zone that comes next beside it. Above it: what Auto is doing now, and whether it picked that or you did. **Bring back Arathi Highlands** is in the same menu after you skip it, and chat says in one line where you're going.
+- You can skip the zone you stand in, too, when Auto wants to finish it before it goes on: it no longer holds the route then.
+
 ## 26.53.296
 
 Not checked in game yet:

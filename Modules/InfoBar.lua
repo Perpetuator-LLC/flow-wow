@@ -2458,7 +2458,7 @@ function IB.BarRows()
     parts[#parts + 1] = function()
         return { kind = "hide", text = "Hide " .. IB.NAME, same = IB.LABEL, func = function()
             IB.SetShown(false)
-            ns:Print(IB.NAME .. " is hidden. To show it again: Flow Settings, What Flow shows; or /flow infobar on.")
+            ns:Print(IB.NAME .. " is hidden. To show it again: Flow Settings, Show; or /flow infobar on.")
         end }
     end
     return rowsFrom(parts)
@@ -3168,7 +3168,7 @@ ns.commands.infobar = function(arg)
         table.concat(IB.Chosen(), " "), table.concat(names, " ")))
 end
 
--- The Flow menu, Windows (0.35.987: Modules/MenuWindows.lua). The same saved switch as Flow Settings, its right-click and /flow infobar.
-ns:Register("menuWindow", "infobar", { label = "Top Bar", title = "Flow Top Bar", kind = "bar", order = 50,
+-- The Flow menu, Show (0.35.987: Modules/MenuWindows.lua; 26.53.297: ShowMenu.lua). The same saved switch as Flow Settings, its right-click and /flow infobar.
+ns:Register("menuWindow", "infobar", { label = "Top bar", title = "Flow Top Bar", kind = "bar", part = "main", order = 30, same = "Flow Top Bar",
     tip = "Flow Top Bar: gold, bag room, durability, experience and the clock across the top. Off unless you tick it.",
     get = function() return IB.Shown() end, set = function(on) IB.SetShown(on) end })

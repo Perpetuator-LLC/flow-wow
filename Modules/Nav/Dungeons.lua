@@ -2489,7 +2489,7 @@ function D:RouteItem()
         name = best and best.name
     end
     if not name then
-        return { text = "|cff777777Only the dungeon run (prepare one under Dungeons, below)|r", disabled = true }
+        return { text = "|cff777777Only the dungeon run|r", disabled = true, tip = "Prepare a run first: under Dungeons, in this menu." }
     end
     return { text = "Only the dungeon run: " .. name, checked = self:RunOnly(),
              tip = "Only this run's steps: its quests, then the entrance. Click again to go back to what you ticked above.",

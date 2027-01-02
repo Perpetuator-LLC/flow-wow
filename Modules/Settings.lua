@@ -14,7 +14,7 @@
 --                  key) or pick another. Movement keys get an extra warning.
 --                  Then what the key does with Shift and Alt, and at
 --                  fishing and gathering steps.
---   What Flow shows
+--   Show
 --                  The things on your screen that can't be right-clicked while
 --                  they're off: the arrow, the Flow Tracker, the bar, the map.
 --   In a group     Ctrl + key on a friend, group buffs, invites.
@@ -81,7 +81,7 @@ local frame
 -- shows when a file added a tick naming neither a group nor a subject.
 S.GROUPS = {
     { key = "key",    title = "Easy keys",                  note = "your buttons' keys, and your role" },
-    { key = "show",   title = "What Flow shows",            note = "what's off can't be right-clicked: turn it on here" },
+    { key = "show",   title = ns.menu.SHOW,                 note = "what's off can't be right-clicked: turn it on here" },
     { key = "group",  title = "In a group",                 note = "playing with other people" },
     { key = "route",  title = "Finding your way",           note = "the arrow, the route and the map" },
     { key = "quests", title = "Quests",                     note = "at the NPC" },
@@ -310,7 +310,8 @@ S.HOMES = {}         -- [key] = { title, order }: the windows (SettingsHomes.lua
 S.HOME_OF = {}       -- { { prefix, home } }: a tick's home by the start of its words
 S.GENERAL_OF = {}    -- { { prefix, why } }: why a tick stays in Flow Settings
 S.UNDER_OF = {}      -- { { prefix, section } }: the section of its window's menu a tick stands in
-S.SHOWS = {}         -- { [label] = true }: also on the page, under "What Flow shows"
+S.SHORT_OF = {}      -- { { prefix, words } }: what it's called in the Flow menu (S.Shorten)
+S.SHOWS = {}         -- { [label] = true }: also on the page, under "Show"
 -- (26.52.47) Each answer is kept for as long as the list has as many entries: the windows' order asks for every
 -- tick once a window, against some hundred beginnings each, and it was a sixth of all the self-tests' own work.
 local prefixKept = setmetatable({}, { __mode = "k" })   -- [list] = { n = its entries, by = { [label] = the answer or false } }
@@ -408,12 +409,22 @@ function S.Sections(items)
     end
     return out
 end
+-- (26.53.297) A label's words in the Flow menu, where a row is the thing in a word or two (S.SHORT_OF, SettingsHomes.lua); nil:
+-- its own. The long label stays on the page, in the search and as the heading of the row's tip.
+function S.ShortOf(label) return byPrefix(S.SHORT_OF, label) end
+-- Gives a row those words, if it has any. tip: its tip. -> the row
+function S.Shorten(it, label, tip)
+    local short = S.ShortOf(label)
+    if not short then return it end
+    it.text, it.same = short, label
+    return ns.menu.ShortTip(it, label, tip)
+end
 -- One tick as a menu's row.
 function S.TickRow(def, window)
-    return { text = def.label, tip = def.tip, stay = true, setting = window, def = def,
+    return S.Shorten({ text = def.label, tip = def.tip, stay = true, setting = window, def = def,
         checked = def.get() and true or false,
         refresh = function(it) it.checked = def.get() and true or false end,
-        func = function() def.set(not def.get()) end }
+        func = function() def.set(not def.get()) end }, def.label, def.tip)
 end
 -- Pure (but for the ticks' own get and set): an element's settings as menu rows, under `title`.
 --   defs: the ticks (S.extraChecks); extra: rows to put first (the window's own, like the arrow's look).
@@ -560,12 +571,13 @@ function S.ElsewhereIn(window)
                     local def = it.def
                     local words = h.title .. " " .. tostring(title) .. " " .. (caption or "")
                     if def then words = words .. " " .. S.PlaceWords(S.PlaceOf(def, "use")) .. " " .. S.PlaceWords(S.PlaceOf(def, "subject")) end
-                    local label = S.Plain(it.text)
+                    local label = S.Plain(S.ShortOf(it.same) and it.same or it.text)   -- (found under its whole words)
                     local more = {}
                     for _, w in ipairs(it.find or {}) do more[#more + 1] = w end
                     for _, w in ipairs(S.SearchSynonymsFor(def and def.label or label) or {}) do more[#more + 1] = w end
                     if def and def.label ~= it.text then more[#more + 1] = S.Plain(def.label) end
-                    out[#out + 1] = { label = label, text = it.text, tip = it.tip or it.tipLines and table.concat(it.tipLines, " "), synonyms = more,
+                    if it.same and it.same ~= it.text then more[#more + 1] = S.Plain(it.same) end
+                    out[#out + 1] = { label = label, text = it.text, tip = it.tip or it.ctrlTip and table.concat(it.ctrlTip(true), " ") or it.tipLines and table.concat(it.tipLines, " "), synonyms = more,
                         home = window, section = i > 1 and title or nil, groupWords = words }
                 end
             end
@@ -597,7 +609,7 @@ function S.ElsewhereFind(list, words, onPage)
     return out
 end
 
--- "What Flow shows": something on the screen whose off leaves nothing to right-click. It stands on the page too.
+-- "Show": something on the screen whose off leaves nothing to right-click. It stands on the page too.
 function S.Shows(def)
     return type(def) == "table" and (def.shows == true or S.SHOWS[def.label] == true)
 end
@@ -1289,7 +1301,7 @@ local function build(parent, filing, only, into)   -- (into: the table a main pa
     -- by subject (pull request 48). Both stay: which reads better is a
     -- matter of taste.
     f.filingRow, y = choices(f, -58, "Settings filed",
-        "By when you use them (the usual): Easy keys, What Flow shows, In a group, Loot and selling, On your screen. "
+        "By when you use them (the usual): Easy keys, Show, In a group, Loot and selling, On your screen. "
             .. "By subject: General and Appearance, Combat and Class, Gear and Loot, "
             .. "Professions and Crafting, Party and Dungeons, Advanced and Diagnostics. The same settings either way; only the order changes.",
         { { "By when you use them", "use", 150 }, { "By subject", "subject", 90 } },
@@ -1688,7 +1700,7 @@ local function build(parent, filing, only, into)   -- (into: the table a main pa
             function(on) ns.lootFilter:SetEnabled(on) end)
     end)
 
-    -- What Flow shows: Flow's windows (registry "window"), then the ticks
+    -- Show: Flow's windows (registry "window"), then the ticks
     -- that have no element to click while they're off (S.Shows). On your
     -- screen: what other files add, then the tooltips.
     addRow("show", "general.windows", "what's off can't be right-clicked", function()
@@ -1697,7 +1709,7 @@ local function build(parent, filing, only, into)   -- (into: the table a main pa
         table.sort(wins, function(a, b) return (a.order or 50) < (b.order or 50) end)
         for _, w in ipairs(wins) do
             _, y = check(f, y, "Show the " .. w.name, "(hidden ones: Show in any Flow menu)",
-                "Off hides it. While it's hidden, every Flow right-click menu offers \"Show " .. w.name .. "\" at the bottom.",
+                "Off hides it. While it's hidden, every Flow right-click menu offers to show it again.",
                 function() local ok, h = pcall(w.hidden); return not (ok and h) end,
                 function(on) pcall(on and w.show or w.hide) end)
         end

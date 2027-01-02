@@ -9,7 +9,7 @@
 --   field is). One more, from any file: ns.settings.HOMES.mine = { title = , order = , where = , rows = }.
 -- home(): a tick's place by the start of its words, and the section of that menu it stands in (none: the first,
 --   with the everyday ones). A tick that says so itself (`window`, `under`) needs no line here.
--- general(): why a tick stays on the page. shows(): one that is on the page too, under "What Flow shows".
+-- general(): why a tick stays on the page. shows(): one that is on the page too, under "Show".
 -- The settings self-tests fail on a tick with neither a home nor a reason. Only the first match counts, so a longer
 -- prefix goes before a shorter one.
 
@@ -75,7 +75,7 @@ S.HOMES.arrow        = { title = "The arrow", order = 20, where = "right-click i
     rows = function() return ns.nav.ArrowRows() end }
 -- How the route is planned: nothing on the screen is the route, so it's in the menu every part of it opens.
 S.HOMES.route        = { title = "Your route", order = 25, where = "right-click the arrow or the Flow Tracker", whole = true,
-    sections = { ["Order"] = true, ["Route"] = true, ["How it's planned"] = true, ["Professions"] = true, ["Quests"] = true, ["Party"] = true },
+    sections = { ["Order"] = true, ["Route"] = true, [ns.menu.PLANNER] = true, ["Professions"] = true, ["Quests"] = true, ["Party"] = true },
     rows = function() return ns.menu:RouteItems() end }
 S.HOMES.tracker      = { title = "Flow Tracker", order = 30, where = "right-click its title",
     rows = function() return ns.routeTracker.OwnRows() end }
@@ -124,7 +124,7 @@ home("arrow", "Its text", { "The arrow's text always", "A dark band behind the a
 home("arrow", "Profession arrow", { "Faint profession arrow", "Profession arrow beside" })
 home("arrow", "More", { "Alignment lines while you move", "The game's own marker on your", "In a dungeon, a panel in the arrow's" })
 
--- Your route: the Flow menu, How it's planned (Menu.PlanItems).
+-- Your route: the Flow menu, Planner (Menu.PlanItems).
 home("route", nil, { "Arrow follows paths", "Finish each zone before leaving it", "Hearthstone suggestions" })   -- (Order and Route have these)
 home("route", "In one place", { "Do everything in an area", "Pick up quests done", "Plan a visit to each group", "Lead me from group to group",
     "Lead me to spread-out quests" })
@@ -133,6 +133,22 @@ home("route", "On the way", { "Offer a quicker way", "Take a quicker way", "Lear
     "Say when you're in a zone" })
 
 home("route", "Party", { "Ask about a party's route" })   -- (the Flow menu, Party)
+
+-- (26.53.297) What they're called in the Flow menu: the thing in a word or two, the rest in its tip.
+local function short(list) for i = 1, #list, 2 do S.SHORT_OF[#S.SHORT_OF + 1] = { list[i], list[i + 1] } end end
+short{ "The arrow's text always above", "Text above", "The arrow's text always below", "Text below", "A dark band behind the arrow's", "Dark band behind it",
+    "Faint profession arrow", "Faint arrow", "Profession arrow beside", "Beside the main one",
+    "Alignment lines while you move", "Alignment lines", "In a dungeon, a panel in the arrow's", "Panel in dungeons",
+    "The game's own marker on your", "WoW's marker on your step" }
+short{ "Hold hard and elite quests", "Hold hard quests while solo", "Start an escort before", "Escorts first", "Look ahead to the quests", "Look ahead past a hand-in",
+    "Plan a visit to each group", "Visit each group of mobs", "Lead me to spread-out quests", "Spread-out quests too",
+    "Pick up quests done", "Pick up quests done there first", "Do everything in an area", "Do an area together", "Lead me from group to group", "Lead me from group to group",
+    "Ring your next step's flight master", "Ring the next flight master", "Offer a quicker way", "Offer a quicker way",
+    "Take a quicker way", "Take it after 5 seconds", "Learn how long my trips", "Learn my travel times", "Say when you're in a zone", "Say when a zone isn't picked" }
+-- The route's kinds of steps (registry "routeKind").
+short{ "Get my XP bonuses", "XP bonuses", "Low-level quests", "Low-level quests", "Trainers", "Trainers", "Repair, selling", "Repair, selling",
+    "Repeatable hand-ins", "Repeatable hand-ins", "The bank (", "Banking", "Ones to learn", "Ones to learn", "Add flights to the route", "Flights on the route",
+    "Crossing to another continent", "Zeppelins and boats", "Battlegrounds", "Battlegrounds" }
 
 -- Flow Tracker.
 home("tracker", nil, { "Show Questie's tracker", "Show WoW's quest tracker", "An eye beside mobs", "Nearby herbs and ore above" })

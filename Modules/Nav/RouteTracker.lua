@@ -1118,7 +1118,7 @@ RT._draw = ns.perf.Wrap("Flow Tracker", RT.Refresh)
 RT.Refresh = function(self) ns.fallBack.Run("tracker", RT._draw, self) end
 
 -- A Flow window you can switch off (its menu, /flow tracker off): the menus offer it back (Menu.lua).
-ns:Register("window", "tracker", { name = "Flow Tracker", order = 20,
+ns:Register("window", "tracker", { name = "Flow Tracker", short = "Tracker", order = 20,
     hidden = function() return ns.db.tracker.enabled == false end,
     show = function() ns.commands.tracker("on") end,
     hide = function() ns.commands.tracker("off") end })
@@ -1246,8 +1246,8 @@ ns:Register("testAside", "bars under the Flow Tracker", {
     end,
 })
 
--- The Flow menu, Windows (0.35.987: Modules/MenuWindows.lua). The same switch as its own menu and /flow tracker.
-ns:Register("menuWindow", "tracker", { label = "Tracker", title = "Flow Tracker", kind = "bar", order = 10,
+-- The Flow menu, Show (0.35.987: Modules/MenuWindows.lua; 26.53.297: ShowMenu.lua). The same switch as its own menu and /flow tracker.
+ns:Register("menuWindow", "tracker", { label = "Tracker", title = "Flow Tracker", kind = "bar", part = "main", order = 20, same = "Show the Flow Tracker",
     tip = "The Flow Tracker: your next steps and quests. Untick to hide it; its own menu brings it back too.",
     get = function() return ns.db.tracker.enabled ~= false end,
     set = function(on) ns.commands.tracker(on and "on" or "off") end })
