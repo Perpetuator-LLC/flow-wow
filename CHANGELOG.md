@@ -1,5 +1,13 @@
 # Changelog
 
+## 26.53.301
+
+Not checked in game yet:
+
+- **WoW's own cast bar stays away when you break off a cast.** With Flow Cast Bar on, a cast you broke by jumping brought the game's bar up as well: it appeared, shook and faded away. Now there's nothing of it to see, from the first moment; the same when a cast fails or a channel is cut short. Flow Cast Bar still says "Interrupted".
+- The same goes for everything of the game's that Flow keeps out of sight: an animation of its own can't bring it up. WoW's XP bar fades itself in that way.
+- **Switch Flow Cast Bar off, and WoW's is as it was, shake included**, also in a fight or after an error of Flow's. And it no longer stands there full, from a cast long over, until your next one.
+
 ## 26.53.300
 
 Not checked in game yet:

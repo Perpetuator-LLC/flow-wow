@@ -31,7 +31,6 @@ local function play(fn)
         end },
         { ns.fade, "Give", function(key) if key == "cast bar" then g.gone[#g.gone + 1] = "back" else g.others = g.others + 1 end return true end },
         { ns.frameChoices, "Changed", function(kind) ns.fade.Set("unitFrames", {}, true) return changed(kind) end },
-        { ns.fade, "Again", function() return false end },
     }
     function g.cast(secs, ago, o)
         o = o or {}
@@ -197,9 +196,8 @@ ns:Register("test", "cast bar: finished, interrupted and failed", function(t)
         t:ok(f:IsShown() and f.bar:GetValue() > 1.99, "finished: full for a moment")
         FC.Look(GetTime() + FC.HOLD - 0.05)
         t:ok(f:IsShown(), "so a kept spell follows without a blink")
-        t:ok(FC.Look(GetTime() + FC.HOLD + 0.01), "the game's bar is watched a little longer")
+        t:ok(not FC.Look(GetTime() + FC.HOLD + 0.01), "over: nothing runs any more")
         t:ok(not f:IsShown() and FC.Shown() == nil, "then it's gone")
-        t:ok(not FC.Look(GetTime() + 5), "and nothing runs any more")
         for _, order in ipairs({ { "OnInterrupted", "OnStop" }, { "OnStop", "OnInterrupted" } }) do
             g.cast(2, 1); g.stop()
             FC[order[1]](g.guid); FC[order[2]](g.guid)
@@ -314,26 +312,6 @@ ns:Register("test", "cast bar: off, a frame you took the cast bar out of stays w
         FC.SetOn(false)
         t:ok(C.Get("player", "cast") == false and C.Spec("player").cast == false, "still out")
     end)
-end)
-
-ns:Register("test", "cast bar: a game frame that an animation shows is put out of sight again", function(t)
-    local alpha, playing, stops, fight = 1, false, 0, false
-    local fr = { IsPlaying = nil }
-    function fr:SetAlpha(a) if not playing then alpha = a end end
-    function fr:GetAlpha() return alpha end
-    local group = {}
-    function group:IsPlaying() return playing end
-    function group:Stop() playing = false; stops = stops + 1 end
-    function fr:GetAnimationGroups() return group end
-    local K = ns.fade.New({ get = function() return fr end, fight = function() return fight end })
-    K.Set("x", { "Made259" }, true)
-    t:ok(alpha == 0 and not K.Again("Made259"), "out of sight: nothing to do")
-    playing, alpha, fight = true, 0.8, true
-    t:ok(K.Again("Made259") and alpha == 0 and stops == 1, "shown by an animation: stopped, in a fight too")
-    playing, fight = false, false
-    K.Give("x")
-    alpha = 1
-    t:ok(not K.Again("Made259") and alpha == 1, "given back: left alone")
 end)
 
 ns:Register("test", "click: Flow Cast Bar's menu, and your frame's own cast bar", function(t)

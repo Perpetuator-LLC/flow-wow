@@ -35,6 +35,18 @@ local _, ns = ...
 -- minimap button, couldn't be seen, and a tip like that left up blocks the game's bars in fights. Why not Hide() on the
 -- button, so that Questie puts its hint on the world map instead: hiding it closes a tip that's there, in Flow's name, and that
 -- lays Flow's own mark on the game's list of tips. Nor is a tip itself ever touched, its mouse included.
+--
+-- (26.53.301) AN ANIMATION OF THE FRAME'S OWN draws over its alpha and calls no SetAlpha: "when I break a cast by jumping, WoW's cast bar
+-- appears, shakes and fades away". Its HoldFadeOutAnim holds the bar at 1 for a second and fades it for 0.3 s; while it ran GetAlpha still said 0, so
+-- looking at it in every frame (26.53.272) had caught it 0 times in 4 casts. The XP bar's container fades itself in the same way. So while a frame is away
+-- the two ends (from, to) of every such animation are 0. It plays as long as ever and ends as ever, and what the game does at its end (that is
+-- what hides its cast bar) is done; only there's nothing to see, from its first frame on. Put back, the ends are what they were.
+--   - Why it leaves no mark: the two ends are kept by the animation itself, as an alpha by its frame: not in a Lua field, and nothing of the game's
+--     reads them of these frames. Not protected, so they come back in a fight too. Stopping it, or emptying the game's own playCastFX, would
+--     leave its bar up for good or have its code run on Flow's value.
+--   - The game's OnPlay and OnFinished are hooked (HookScript: after the game's own, in place of nothing) to count them for the diagnostics, and for the
+--     alpha such an animation leaves the frame with, which is what it gets when it's put back.
+--   - Only what an animation does to the frame itself: its parts' glows and shakes are see-through with it.
 -------------------------------------------------------------------------------
 local F = {}
 ns.fade = F
@@ -91,6 +103,7 @@ end
 
 -- One keeper. world: how it reaches the game, so a test can hand it frames of its own:
 --   get(name) -> frame; fight() -> bool; hook(frame, fn): fn(frame, alpha) after each SetAlpha;
+--   plays(group, starts, ends): starts() when one of a frame's animation groups begins to play, ends() when it has played to its end;
 --   note(name, why): a frame that should be away has been showing; who() -> what called (words), if it can tell;
 --   held(stays, frames, how) -> the set of frames a help tip hangs from, or nil (stays: frames that stay in sight by
 --   themselves; frames: those asked away; how: where to look for new tips, HelpTips.lua, F.Look; nil: nowhere now).
@@ -149,6 +162,88 @@ function F.New(world)
             if not ok or no then return nil end
         end
         return fr
+    end
+
+    -- One frame's work. An error is told of (world.slip), and costs the others nothing.
+    local function one(fn, ...)
+        local ok, err = pcall(fn, ...)
+        if not ok then
+            if world.slip then world.slip(err) else error(err, 0) end
+        end
+    end
+
+    -- (26.53.301) The animations of a frame's own that change its alpha, kept at nothing while it's away.
+    -- All that a method gives, as a list; one that errors or isn't there: none.
+    local function all(rec, obj, method)
+        local ok, list = pcall(function()
+            local fn = native(obj, method)
+            return type(fn) == "function" and { fn(obj) } or {}
+        end)
+        if ok then return list end
+        rec.failed = rec.failed or {}
+        rec.failed[method] = { n = (rec.failed[method] and rec.failed[method].n or 0) + 1, err = tostring(list) }
+        return {}
+    end
+    -- Those of one group: both ends at 0, what they were kept. Again each time it plays: the game may have set others. -> how many
+    local function still(rec, g)
+        local n = 0
+        for _, anim in ipairs(all(rec, g, "GetAnimations")) do
+            if anim.SetFromAlpha and anim.GetTarget and read(rec, anim, "GetTarget") == rec.frame then
+                local from, to = read(rec, anim, "GetFromAlpha"), read(rec, anim, "GetToAlpha")
+                if finite(from) and finite(to) then       -- (an end the game hides couldn't be put back: left alone)
+                    n = n + 1
+                    local was = rec.anims[anim]
+                    if not was or from > 0 or to > 0 then
+                        rec.anims[anim] = { (not was or from > 0) and from or was[1], (not was or to > 0) and to or was[2] }
+                        call(rec, anim, "SetFromAlpha", 0)
+                        call(rec, anim, "SetToAlpha", 0)
+                        from, to = read(rec, anim, "GetFromAlpha"), read(rec, anim, "GetToAlpha")
+                        rec.loud = rec.loud or not (from == 0 and to == 0)
+                    end
+                end
+            end
+        end
+        return n
+    end
+    local function stirs(rec, g)
+        if still(rec, g) == 0 then return end
+        rec.tried = rec.tried + 1
+        rec.by = g.GetParentKey and read(rec, g, "GetParentKey") or rec.by
+    end
+    -- It has played to its end. What it leaves its frame with (the last one's end) is what the frame has when it's put back.
+    local function settles(rec, g)
+        if still(rec, g) == 0 then return end
+        rec.ended = rec.ended + 1
+        if not g.IsSetToFinalAlpha or read(rec, g, "IsSetToFinalAlpha") ~= true then return end
+        local last, a = -1, nil
+        for _, anim in ipairs(all(rec, g, "GetAnimations")) do
+            local order = rec.anims[anim] and read(rec, anim, "GetOrder")
+            if finite(order) and order >= last then last, a = order, rec.anims[anim][2] end
+        end
+        if a then rec.alpha = a end
+    end
+    local function hush(name, rec)
+        for _, g in ipairs(all(rec, rec.frame, "GetAnimationGroups")) do
+            if still(rec, g) > 0 and world.plays and not listened[g] then
+                listened[g] = true
+                local function when(fn)
+                    return function()
+                        local now = changed[name]
+                        if now and now.frame == rec.frame and not now.given then one(fn, now, g) end
+                    end
+                end
+                local ok, err = pcall(world.plays, g, when(stirs), when(settles))
+                if not ok then rec.failed = rec.failed or {}; rec.failed.HookScript = { n = 1, err = tostring(err) } end
+            end
+        end
+    end
+    -- As they were. (An end the game has set since is the game's.)
+    local function loud(rec)
+        for anim, was in pairs(rec.anims) do
+            if read(rec, anim, "GetFromAlpha") == 0 then call(rec, anim, "SetFromAlpha", was[1]) end
+            if read(rec, anim, "GetToAlpha") == 0 then call(rec, anim, "SetToAlpha", was[2]) end
+        end
+        rec.anims = {}
     end
 
     -- The mouse of one frame off, how it was kept (clicks and hovering apart: a buff on the game's target
@@ -224,7 +319,7 @@ function F.New(world)
     end
 
     local function fade(name, fr)
-        local rec = { frame = fr, mouse = {}, loose = {}, back = 0, showing = 0 }
+        local rec = { frame = fr, mouse = {}, loose = {}, anims = {}, back = 0, showing = 0, tried = 0, ended = 0 }
         local a = read(rec, fr, "GetAlpha")
         rec.alpha = finite(a) and a or 1
         changed[name] = rec
@@ -237,12 +332,16 @@ function F.New(world)
             if not ok then rec.failed = { hook = { n = 1, err = tostring(err) } } end
         end
         away(rec)
+        hush(name, rec)
         mouseOff(rec, fr)
     end
     local function partsBack(rec) for c in pairs(rec.loose) do call(rec, c, "SetIgnoreParentAlpha", true) end end
     local function restore(name)
         local rec = changed[name]
-        setAlpha(rec, rec.alpha)
+        if not rec.given then             -- (else it has been since, and what the game did with it in the meantime counts)
+            loud(rec)
+            setAlpha(rec, rec.alpha)
+        end
         mouseBack(rec)
         partsBack(rec)
         changed[name] = nil
@@ -257,14 +356,6 @@ function F.New(world)
             fr = up
         end
         return false
-    end
-
-    -- One frame's work. An error is told of (world.slip), and costs the others nothing.
-    local function one(fn, ...)
-        local ok, err = pcall(fn, ...)
-        if not ok then
-            if world.slip then world.slip(err) else error(err, 0) end
-        end
     end
 
     -- (26.53.259) Whose parts are gone through now, of those asked away with their parts. deep: true: all; "fight": those that came up since
@@ -343,7 +434,7 @@ function F.New(world)
             local step = F.Step(want, changed[n] ~= nil)
             -- (26.53.171) Each by itself: one that errors doesn't leave the frames after it out of sight.
             if step == "restore" then one(restore, n) elseif step == "fade" and fr then one(fade, n, fr)
-            elseif want and changed[n] and changed[n].given then changed[n].given = nil; away(changed[n]) end
+            elseif want and changed[n] and changed[n].given then changed[n].given = nil; away(changed[n]); hush(n, changed[n]) end
         end
         local roots, skip = {}, {}
         for _, rec in pairs(changed) do roots[rec.frame] = true; skip[rec.frame] = true end
@@ -395,6 +486,7 @@ function F.New(world)
         for n, rec in pairs(changed) do
             if not F.Wanted(askers, n) then
                 rec.given = true
+                loud(rec)
                 setAlpha(rec, rec.alpha)
                 one(partsBack, rec)
                 if not kept[n] and inside(rec.frame, roots) then
@@ -435,14 +527,15 @@ function F.New(world)
                 local drawn = read(rec, rec.frame, "GetEffectiveAlpha")
                 local seen = read(rec, rec.frame, "IsVisible") == true and not (finite(drawn) and drawn <= F.SEEN)
                 rec.showing = seen and rec.showing + 1 or 0
-                -- (Not through SetAlpha, or the hook would have had it: an animation. One whose alpha never followed
-                -- Flow's call wasn't put back by anything.)
+                -- (Not through SetAlpha, or the hook would have had it: an animation that's over, made since the last look for them. One whose
+                -- alpha never followed Flow's call wasn't put back by anything.)
                 if not rec.deaf then putBack(rec, "with no SetAlpha call seen") end
                 away(rec)
             else
                 rec.showing = 0
                 if a == nil then setAlpha(rec, 0) end   -- (a value the game hides)
             end
+            if looks % F.DEEP == 0 and not rec.given then hush(n, rec) end   -- (one made since)
             if rec.showing >= F.SHOWS and not rec.noted then
                 rec.noted = true
                 if world.note then
@@ -452,20 +545,6 @@ function F.New(world)
             end
         end
         if not world.fight() then K.Apply(looks % F.DEEP) end
-    end
-
-    -- (26.53.272) One that an animation of the game's own shows, though its alpha is set to nothing: a cast bar as it fades out. Stopped, and
-    -- it's see-through again. Cheap while it is, so it may be asked in every frame. -> was it showing?
-    function K.Again(name)
-        local rec = changed[name]
-        if not rec or rec.given then return false end
-        local a = read(rec, rec.frame, "GetAlpha")
-        if not finite(a) or a <= F.SEEN then return false end
-        if rec.frame.GetAnimationGroups then
-            for _, g in ipairs({ rec.frame:GetAnimationGroups() }) do if g:IsPlaying() then g:Stop() end end
-        end
-        away(rec)
-        return true
     end
 
     function K.Busy() return next(askers) ~= nil or next(changed) ~= nil end
@@ -501,10 +580,16 @@ function F.New(world)
         if rec then
             local n = 0
             for _ in pairs(rec.mouse) do n = n + 1 end
+            local ends = 0
+            for _ in pairs(rec.anims) do ends = ends + 1 end
             out[#out + 1] = string.format("%s (mouse off on %d), put back by the game %d time(s)%s%s%s%s",
                 rec.given and "given back, its clicks when the fight is over" or "hidden by Flow", n, rec.back,
                 rec.how and (", last " .. rec.how) or "", rec.mixin and ", has a SetAlpha of its own" or "",
                 rec.deaf and ", its alpha doesn't follow SetAlpha" or "", rec.noted and ", KEEPS SHOWING" or "")
+            if ends > 0 or rec.tried > 0 then
+                out[#out + 1] = string.format("%d animation(s) of its own %s, tried to show it %d time(s)%s, played to the end %d", ends,
+                    rec.loud and "NOT KEPT AT 0" or "kept at 0", rec.tried, rec.by and (", last " .. tostring(rec.by)) or "", rec.ended)
+            end
         elseif keep then
             out[#out + 1] = "kept by Flow, though the frame it sits in is hidden"
         elseif K.spared[name] then
@@ -523,10 +608,12 @@ end
 -------------------------------------------------------------------------------
 -- The one the game's frames go through
 -------------------------------------------------------------------------------
+function F.Plays(group, starts, ends) group:HookScript("OnPlay", starts); group:HookScript("OnFinished", ends) end
 local real = F.New({
     get = function(name) return _G[name] end,
     fight = function() return InCombatLockdown() and true or false end,
     hook = function(frame, fn) hooksecurefunc(frame, "SetAlpha", fn) end,
+    plays = F.Plays,
     who = function() return debugstack and F.Caller(debugstack(2)) or nil end,
     ms = debugprofilestop,
     held = function(stays, frames, how)
@@ -539,7 +626,7 @@ local real = F.New({
         if ns.problems then ns.problems.Note("game frame", name, "should be out of sight while Flow stands in for it, and kept showing: " .. why) end
     end,
 })
-F.Changed, F.Say, F.Spared, F.Again = real.Changed, real.Say, real.Spared, real.Again
+F.Changed, F.Say, F.Spared = real.Changed, real.Say, real.Spared
 
 -- The timer runs only while something is faded.
 local ticker

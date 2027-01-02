@@ -26,7 +26,8 @@
 -- is. No blue end while you make things: no next press of yours is part of that.
 -- (26.53.295) Its icon is the thing you make, of a single one too where Flow knows it (CB.Picture), from the first to the last.
 --
--- THE GAME'S BAR is out of sight while this one is on (Fade.lua), and back at once when it's off or has an error (registry "fallBack").
+-- THE GAME'S BAR is out of sight while this one is on (Fade.lua, its own fading away too: 26.53.301), and back at once when it's off or has an
+-- error (registry "fallBack").
 -- Nothing here runs while nobody casts.
 -------------------------------------------------------------------------------
 
@@ -43,10 +44,9 @@ FC.HOLD = 0.25           -- it stays this long after a cast: a kept spell follow
 FC.SAY = 0.8             -- how long "Interrupted" stands
 FC.SAY_BATCH = 1.5       -- and "Stopped at 3/10"
 FC.REST = 3.5            -- between two of a batch: gone after this long, whatever anybody says (the batch itself is over sooner: CB.IDLE)
-FC.STOCK_AFTER = 1.5     -- the game's bar fades away by itself for about this long after a cast
 FC.DIM = 0.42            -- how much of its blue the stretch has until you're in it
 FC.X, FC.Y = 0, -230     -- from the middle of the screen, where the game's own bar can't say where it stands
-FC.stats = { casts = 0, hidden = 0, stock = 0 }
+FC.stats = { casts = 0, hidden = 0 }
 
 -------------------------------------------------------------------------------
 -- Yours
@@ -330,7 +330,7 @@ function FC.PutAway()
     f:Hide()
 end
 
--- One frame of a cast, and of the moment after it.
+-- One frame of a cast, and of the moment its word stands. -> is there more to come?
 function FC.Look(now)
     local c = now1
     if c and c.batch and not c.stopped and not c.word then whole(c, now) end
@@ -338,7 +338,6 @@ function FC.Look(now)
         if c.rest and ns.craftBar.Running() ~= c.batch then c.rest, endsAt = nil, math.min(endsAt, now + FC.HOLD) end
         if now >= endsAt then
             FC.PutAway()
-            FC.quietAt = now + FC.STOCK_AFTER
             FC.Sample()
         end
     elseif c then
@@ -347,9 +346,7 @@ function FC.Look(now)
         paint(c, long > 0 and own and now >= c.finish / 1000 - long)
         if c.kind == "gcd" and now >= c.finish / 1000 then FC.End("over") end
     end
-    -- (The game's own bar shows by an animation as it fades away, whatever its alpha is set to.)
-    for _, name in ipairs(FC.STOCK) do if ns.fade.Again(name) then FC.stats.stock = FC.stats.stock + 1 end end
-    return now1 ~= nil or now < (FC.quietAt or 0)
+    return now1 ~= nil
 end
 ns.perf.SetOnUpdate(driver, function(self)
     local ok, more = ns.fallBack.Must("cast bar", FC.Look, GetTime())
@@ -418,12 +415,13 @@ function FC.Stock()
     if on then ns.fade.Set("cast bar", FC.STOCK, true) else ns.fade.Give("cast bar"); FC.Stale() end
     FC.away = on or nil
 end
--- Its fading away was stopped while it was out of sight, so it may still be up from a cast long over. The game shows it at the next one.
+-- (26.53.301) At the end of a cast that went well the game lets its bar fade away only if its alpha isn't 0, so behind Flow's it stays up, full, from a cast
+-- long over. See-through then, as it is after a fade of its own; the game gives it its alpha at the next cast. Not Hide(): that has the
+-- game lay out what stands along the screen's foot in Flow's name, which it may refuse in a fight.
 function FC.Stale()
     local stock = FC.StockFrame()
-    if FC.stats.stock == 0 or not (stock and stock:IsShown()) or stock.isInEditMode or (stock.IsProtected and stock:IsProtected()) then return false end
-    if ns.castLine.Read({}, "player") then return false end
-    stock:Hide()
+    if not FC.away or not (stock and stock:IsShown()) or stock.isInEditMode or ns.castLine.Read({}, "player") then return false end
+    stock:SetAlpha(0)
     return true
 end
 -- After any choice: everything as it's chosen now.
@@ -463,7 +461,7 @@ function FC.Reset()
     FC.Refresh()
 end
 ns:Register("fallBack", "cast bar", { name = FC.NAME, stands = FC.Ticked, back = {
-    { "the game's cast bar in sight", function() ns.fade.Give("cast bar"); FC.away = nil; FC.Stale() end, fight = true },
+    { "the game's cast bar in sight", function() ns.fade.Give("cast bar"); FC.Stale(); FC.away = nil end, fight = true },
     { "Flow's out of the way", function() FC.PutAway(); driver:Hide() end, fight = true },
     { "a batch's own bar, under the game's", function() ns.craftBar.Refresh() end, fight = true },
     { "your own frame's cast bar, if it had one", function() ns.frameChoices.Changed("player") end },
@@ -480,7 +478,7 @@ ns:Register("testAside", "cast bar", {
         ns.db.screen = ns.db.screen or {}
         local that = { ns.db.screen, ns.db.screen.castBar, FC.first, now1, endsAt, FC.stats, FC.away }
         ns.db.screen.castBar, FC.first, FC.testing, now1, endsAt, FC.away = nil, false, true, nil, nil, nil
-        FC.stats = { casts = 0, hidden = 0, stock = 0 }
+        FC.stats = { casts = 0, hidden = 0 }
         return that
     end,
     back = function(that)
@@ -569,6 +567,6 @@ function FC.Lines()
     local p = cfg().point
     return { string.format("  Flow Cast Bar: %s%s, %d x %d, %s; next press %s, icon %s, seconds %s, instants %s", FC.On() and "on" or "off", cfg().on == nil and " (not chosen)" or "", w, h,
         p and "moved by you" or "where the game's stands", tostring(FC.Has("next")), tostring(FC.Has("icon")), tostring(FC.Has("secs")), tostring(FC.Has("instant"))),
-        string.format("  casts on it %d, with hidden times %d%s; the game's own kept out of sight as it faded %d time(s)", st.casts, st.hidden,
-            st.refused and ("; no blue end for one: " .. st.refused) or "", st.stock) }
+        string.format("  casts on it %d, with hidden times %d%s", st.casts, st.hidden, st.refused and ("; no blue end for one: " .. st.refused) or ""),
+        "  the game's: " .. ns.fade.Say(_G[FC.STOCK[1]] and FC.STOCK[1] or FC.STOCK[2]) }
 end

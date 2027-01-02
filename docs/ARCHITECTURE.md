@@ -279,7 +279,7 @@ and `SQ.Gap`. A press's record is `ns.spellQueueLog` (`L.Keep`, `L.Verdict`, `L.
 the cast's: as long as the cast, filled with the window from its end, so the game works out its width and nothing hidden is compared; the line hangs from that fill. Pure: `FC.Length`
 (the same moment as `SQ.Open`, held against it in a test). `SQ.Watched()` is true while the buttons or the bar want the queue followed; `SQ.Paint` hands the press to `FC.Next`, `SQ.Tick` a global
 cooldown to `FC.Global`, and both draw the same icon (`SQ.NewMark`, `SQ.Dress`). The game's bar goes through `ns.fade` (key "cast bar") and comes back by the `fallBack` "cast bar", at the first error
-(`Must`); its own fading out is an animation that shows it whatever its alpha is, so `ns.fade.Again` stops that, asked only while Flow's shows and 1.5 s after. `FC._driver` runs only then.
+(`Must`); its own fading away after a broken cast is an animation, kept at nothing by `ns.fade` (26.53.301, below at `ns.fade.Set`). `FC._driver` runs only while Flow's shows. `FC.Stale`: a bar the game left up from a cast long over is see-through when it's given back.
 One choice, two places: your own frame's `cast` reads "own" while it's on (`C.Get`), and `C.Spec` draws none there. Not chosen: on for a developer's install, off on a release (`FC.First`).
 **A whole batch** (26.53.290; `Modules/Crafting/CraftBar.lua`, `ns.craftBar`, CB, keeps the count and the time). Its icon is the thing made (26.53.295, `CB.Picture`: the batch's, else of the item `R.Makes(name)` finds by the recipe's name; none: the game's), of a single craft too. `FC.Holds()` (on, and "Whole batch" ticked): it's shown in Flow Cast Bar, name with
 the count, seconds for all of them, the whole as a thin line (`CF.Whole`); else on Flow Crafting Bar, tied under the cast bar that shows (`ns.ties.FIRST`) until it's moved. `CB.Owned(spell)` says whether a cast
@@ -1164,6 +1164,11 @@ yet: [UI.md](UI.md). A new shared part goes in `Modules/UI/`; `tools/lint.ps1` c
   tests; `F.Say(name)` is a frame's diagnostics line (own alpha, drawn alpha, what put it back last), printed for every frame Flow Top Bar
   faded and for the unit frames. (26.52.24) Its calls go to the widget's own method (`native`), past a mixin's of the same name: the
   game's item buttons have a `SetAlpha` that dims only their picture. A problem is a frame that is up and drawn (`GetEffectiveAlpha`). Forever's own UI source, to check a frame's name, parent or what sets it: GitHub, Gethe/wow-ui-source, branch `forever` (read it, don't copy it). Flow Top Bar's strips: `IB.DrawProgress`, `IB.ProgressParts`, `IB.FadeGame`.
+  (26.53.301) *Animations of the frame's own* draw over its alpha without a `SetAlpha` call, and `GetAlpha` doesn't tell while they play (the game's cast bar after a broken cast, the XP bar's
+  container fading in). While a frame is away both ends of every alpha animation whose target is the frame itself are 0 (`SetFromAlpha`, `SetToAlpha`: kept by the animation, not by a Lua field, so no
+  taint; not protected, so they come back in a fight): it plays as long as ever, and what the game does at its end is done. Never stop one, and never touch a switch of the game's such as
+  `playCastFX`: its bar would stay up. `world.plays` (`HookScript` on `OnPlay` and `OnFinished`) sets ends the game has changed, counts for `F.Say`, and learns the alpha it leaves the frame with. One
+  made later is found within `F.DEEP` looks. Glows and shakes of its parts are left alone: they're see-through with the frame. Tests: `Modules/Tests/Fade.lua`.
   (26.53.79) What a help tip hangs from isn't faded, or is put back, till the tip is gone (known tips looked at once a second, new ones looked for every `F.DEEP` seconds, out of a fight): `world.held(stays, frames, deep)`, `K.Spared()`, for everyone who fades by `ns.fade`.
   (0.35.1014) The minimap with Flow Top Bar: `IB.MinimapMode` (game, at first: untouched; popup: faded by
   `IB.PopFadeGame` and moved under the location item by `IB.PopMove`, out of a fight, closed on `GLOBAL_MOUSE_DOWN`

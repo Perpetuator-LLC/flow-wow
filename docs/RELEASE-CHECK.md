@@ -27,7 +27,11 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.300; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.301; unchecked)
+
+- [ ] (26.53.301) With Flow Cast Bar on, start a cast and jump; then a channel, and jump; once in a fight too. **See:** "Interrupted" on Flow's bar, and nothing of the game's: no bar, no shake, no flash. Then `/reload` and read "--- cast bar": "animation(s) of its own kept at 0, tried to show it N time(s), last HoldFadeOutAnim", N as often as you jumped. N above 0 with nothing seen is the proof; "0 animation(s)", or none named, means the cause was another. **(unchecked)**
+- [ ] (26.53.301) `/flow castbar off` while you don't cast, then start a cast and jump. **See:** no bar until the cast; then the game's own, which shakes and fades away as it always did. On again in a fight, and off. **See:** no "blocked" message, and "Blocked actions" empty after a `/reload`. **(unchecked)**
+- [ ] (26.53.301) Untick "Hide the game's XP and reputation bars", with Flow Top Bar's XP on, and tick it again. **See:** the game's XP bar is there, then gone. **(unchecked)**
 
 - [ ] (26.53.300) `/flow hud nameplates`, and watch for twenty seconds. **See:** under Tanking and under Not tanking three lengths that grow smoothly, the top one longest; the third of each turns once (the words beside it say so), then they start again. No seam or jump in a band as it grows. **(unchecked)**
 - [ ] (26.53.300) A dungeon as a cat, a pull of three or more. **See:** short gray bands at first, growing with the tank's threat and longer on the one the tank hits; your line inside each; the one with the most bare gray can take the most. Where your line reaches the end it turns on you. Are they still apart after half a minute, and on a boss? Say if all look full, or all look short. **(unchecked)**
