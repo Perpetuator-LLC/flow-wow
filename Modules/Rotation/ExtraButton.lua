@@ -905,13 +905,14 @@ X.PRESS_NAME = { "its key", "Shift", "Ctrl", "Alt", "Ctrl + Shift" }
 -- "heal", which read as a heal kept ready, so a button with the Rest job never came up for them ("it's
 -- not suggesting food"). Second result: every due press's id ("spell:Mark of the Wild"), for the rule
 -- that lets a due thing go quiet (ButtonsStay.lua); nil with an enemy targeted (that isn't a job waiting).
+-- (26.53.296) s.away: Flow Look's, with none of those it looks for near (Nav/LookWorld.lua): its key has it, and it keeps nothing up.
 function X.DueWhy(list, hostile, deadFriend)
     if not list then return nil end
     if hostile then return next(list) ~= nil and "an enemy is targeted (a fight is near)" or nil end
     local first, ids, urgent, due = nil, {}, false, {}
     for i = 1, 5 do   -- key, Shift, Ctrl, Alt, Ctrl + Shift
         local s = list[i]
-        if s and (s.spell or s.item or ns.stepPress.Id(s)) and not (s.idle or s.standby or s.faded or s.pinned) then
+        if s and (s.spell or s.item or ns.stepPress.Id(s)) and not (s.idle or s.standby or s.faded or s.pinned or s.away) then
             local what = string.format("%s on %s", tostring(s.spell or s.label or s.item), X.PRESS_NAME[i])
             local why
             if s.kind == "rez" then
@@ -969,6 +970,8 @@ function X.UpLines(now)
             for i = #u.log - 1, 1, -1 do out[#out + 1] = "    before: " .. u.log[i] end
         end
     end
+    local okW, where = pcall(ns.look.NearLine)   -- (26.53.296)
+    if okW and where then out[#out + 1] = "  Flow Look: " .. where end
     out[#out + 1] = "  buttons unlocked to move: " .. tostring(not (ns.db and ns.db.rotation and ns.db.rotation.locked))
         .. "; shown for edit mode now: " .. tostring(ns.buttonPreview and ns.buttonPreview.active or false)
     -- (0.35.948: going quiet, staying after a press, always show.)
@@ -977,13 +980,16 @@ function X.UpLines(now)
     for _, l in ipairs(okL and lines or {}) do out[#out + 1] = l end
     return out
 end
--- Pure: the host button's reason to be up. looking: Flow Look has a name to look for; why, quiet: what its
--- jobs say (X.DueWhy, ButtonsStay.lua). -> why, quiet
-X.LOOK_WHY = "Flow Look has a name to look for"
-function X.HostWhy(looking, why, quiet)
-    if looking and (not why or quiet) then return X.LOOK_WHY, false end
+-- Pure: the host button's reason to be up. near: why a press of Flow Look's key can be of use here, in words
+-- (Nav/LookNear.lua L.Near), or nil: it can't, or there's nothing to look for; why, quiet: what its jobs say
+-- (X.DueWhy, ButtonsStay.lua). -> why, quiet
+-- (26.53.296: it was up for any name to look for. "Why does button 4 stay active all the time?": the mob was 1,296 yd away.)
+function X.HostWhy(near, why, quiet)
+    if near and (not why or quiet) then return near, false end
     return why, quiet
 end
+-- Pure: why it's hidden, and that Flow Look's key is no reason either just now. away: Nav/LookNear.lua L.AwayWords.
+function X.AwayWords(words, away) return away and (words .. "; " .. away) or words end
 -- The button's show or hide out of a fight (pure: due, unlocked, previewing -> shown?).
 function X.Wanted(due, unlocked, previewing) return (due or unlocked or previewing) and true or false end
 local function deadFriendTarget()
@@ -1047,15 +1053,19 @@ local function refresh()
                 local okK, k = pcall(BS.KeptWhy, b, GetTime())
                 kept = okK and k or nil
             end
-            -- (The host button is up while Flow Look has something to look for, as the small button was: a
-            -- name to look for isn't a due job, so it never goes quiet, nor when another job of the button
-            -- has: its key is the way to target the mob. With nothing to look for it follows the button's
-            -- own rules: hidden, or "Always show" keeps it, dim, with Flow Look's picture.)
-            why, quiet = X.HostWhy(isHost and ns.look and ns.look.HasName and ns.look.HasName() or false, why, quiet)
+            -- (The host button is up while one Flow Look looks for is in sight or near, as the small button is: that
+            -- isn't a due job, so it never goes quiet, nor when another job of the button has: its key is the way to
+            -- target the mob. With nothing to look for, or none near, it follows the button's own rules: hidden, or
+            -- "Always show" keeps it with Flow Look's picture. Its key is the same either way.)
+            local near, nearWhy
+            if isHost then near, nearWhy = ns.look.Near() end
+            why, quiet = X.HostWhy(near and nearWhy or nil, why, quiet)
             local want = X.Wanted(why ~= nil and not quiet, unlocked, previewing or kept ~= nil)
             -- (0.35.935: which press, or what else, keeps it up.)
             local words = (why and not quiet and why) or (unlocked and "the buttons are unlocked to move") or (previewing and "edit mode shows every button")
                 or kept or (quiet and BS.QuietWords(why)) or ns.buffButton.NothingWords(b)
+            -- (Words that stay the same as you walk: the log has a line for each change. The yards: X.UpLines.)
+            if not want then words = X.AwayWords(words, (isHost or (list and list[1] and list[1].away)) and ns.look.AwayWords() or nil) end
             if X.NoteUp(b, want, words, GetTime(), date("%H:%M:%S")) or want ~= btn:IsShown() then
                 ns:Log("buttons", string.format("button %d %s: %s", b, want and "shown" or "hidden", words))
             end

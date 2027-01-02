@@ -83,6 +83,7 @@ local JOBS = {
             .. "The key only: a mouse click on the button does nothing (the game doesn't let an add-on's button run a macro). "
             .. "Flow keeps a macro of this character's named \"Flow Look\" for it, and that macro may also cast your tag spell on the mob, as Flow Look does. "
             .. "The button's other jobs stay on Shift, Ctrl, Alt and Ctrl + Shift; out of a fight, what's due now (a buff that's off, food, a cure) has the key until it's done. "
+            .. "For Flow Look the button comes up where a press can be of use: one of those it looks for is in sight or near, or Flow knows no place for it. The key works everywhere. "
             .. "Nothing changes until the button has a key. (Not checked in game yet.)",
         note = function(b)
             local L = ns.look

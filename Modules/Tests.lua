@@ -6439,7 +6439,7 @@ ns:Register("test", "target button: buffs your group, the right buff for each pe
     for class, c in pairs(every) do
         for _, me in ipairs({ { travel = "Travel Form", moving = true }, { mounted = true, moving = true }, { stealthed = true }, { busy = true }, { taxi = true } }) do
             BC.stand = me
-            t:eq(run(c.def, c.knows, {}), nil, class .. ": they wait (" .. tostring(BC.HeldNow(nil)) .. ")")
+            t:eq(run(c.def, c.knows, {}), nil, class .. ": they wait (" .. tostring(BC.OthersHeld(nil)) .. ")")
         end
         for _, me in ipairs({ {}, { travel = "Travel Form" }, { mounted = true }, { form = "Cat Form", moving = true } }) do
             BC.stand = me

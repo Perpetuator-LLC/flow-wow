@@ -468,14 +468,15 @@ ns:Register("testAside", "your buffs as last read", {
 })
 -- Pure: why your buff items and Well Fed food aren't offered this moment, or nil. held: BB.HeldBuff's; inFight: your buffs
 -- were last read in a fight that's over (for a tick after it nothing was known to be off, and the fish had the key).
-function BB.ItemsWaitFor(held, inFight)
+-- riding (26.53.296): BC.RidingNow's. Your own buffs don't wait for that any more; these do, as they did.
+function BB.ItemsWaitFor(held, inFight, riding)
     if inFight then return "a fight has just ended: your own buffs are looked at first" end
     if held then return "your own buffs come first (" .. held .. ")" end
-    return nil
+    return riding
 end
 function BB.ItemsWait()
     if not holds() then return nil end
-    return BB.ItemsWaitFor(liveHeld, liveFight and not InCombatLockdown())
+    return BB.ItemsWaitFor(liveHeld, liveFight and not InCombatLockdown(), ns.buffCycle.RidingNow())
 end
 -- Pure: the due buffs after the one the button already has (first: the step shown, or nil).
 function BB.MoreBuffs(all, first)
@@ -1484,8 +1485,13 @@ local function tick()
         end
         local what = BB.IdleWhat({ fill = BB.FillKey(), always = BB.NextBuff(), standby = standby, heal = heal, hostile = hostile,
             key = planKey and (planKey.spell or planKey.item) and planKey or nil })
+        -- (26.53.296) Flow Look's key with none of them near: no reason to be up, but up for another it's still what the key does.
+        local away = planKey and planKey.away
+        if away and (what ~= "hide" or BB.FillKey()) then what, s = "look", planKey end
         BB.keyWhy = (gone or "nothing due") .. ": " .. what .. (standby and (" (ready spell " .. standby.spell .. ")") or "")
-        if what == "standby" then
+        if what == "look" then
+            BB.keyWhy = "this button is kept up: Flow Look's key"
+        elseif what == "standby" then
             s = standby
         elseif what == "key" then
             s = {}
@@ -1512,7 +1518,7 @@ local function tick()
             elseif not keep then
                 BB.hiddenWith = nil
             end
-            setKeyCommand(nil)
+            setKeyCommand(away and ns.stepPress.Command(planKey) or nil)
             -- (0.35.736) A modifier just let go while the button still shows (Ctrl keeps it up to move it
             -- for a moment): the key's own spell again, never the press that was held ("if I let go, it's
             -- supposed to be Regrowth, and it just keeps it as Rejuvenation").
@@ -1532,7 +1538,7 @@ local function tick()
             pressed = okP and pressed or false
             if btn:IsShown() and not (keptUp or pressed) then btn:Hide() end   -- (0.35.577: not while Ctrl shows it to move)
             BB.NoteUp((keptUp or pressed) and btn:IsShown() or false,
-                (keptUp and "edit mode shows every button") or (pressed and BS.PRESSED_WORDS) or gone or BB.NothingWords(2))
+                (keptUp and "edit mode shows every button") or (pressed and BS.PRESSED_WORDS) or gone or ns.extraButtons.AwayWords(BB.NothingWords(2), away))
             return
         end
     end

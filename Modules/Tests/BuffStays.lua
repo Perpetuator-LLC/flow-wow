@@ -131,7 +131,7 @@ ns:Register("test", "buff stays: each reason a buff waits ends by itself, with n
     local def = { priority = { rule("Test Ward"), rule("Test Skin") } }
     local ctx = { fightType = "solo" }
     with(E, "Knows", function() return true end, function() with(E, "Ready", function() return ready end, function() with(BB, "OnAction", function() return false end, function()
-        for _, w in ipairs({ { stealthed = true }, { mounted = true, moving = true }, { travel = "Test Form", moving = true }, { taxi = true }, { busy = true }, { hostile = true, near = true } }) do
+        for _, w in ipairs({ { stealthed = true }, { taxi = true }, { busy = true }, { hostile = true, near = true } }) do
             now = w
             local name = next(w)
             t:eq(#BB.DueBuffs(def, ctx), 0, name .. ": they wait")
@@ -141,6 +141,16 @@ ns:Register("test", "buff stays: each reason a buff waits ends by itself, with n
             t:ok(#due == 2 and due[1].keepUp and due[2].keepUp, name .. " over: both due at the next look, as buffs to keep up")
             t:eq(BB.HeldBuff(def, ctx), nil, name .. " over: nothing waits")
         end
+        -- (26.53.296) On the move on a mount or in a form to travel in: both are due, and stay so as you start and stop.
+        for _, w in ipairs({ { mounted = true }, { travel = "Test Form" } }) do
+            for _, moving in ipairs({ true, false, true }) do
+                now = { mounted = w.mounted, travel = w.travel, moving = moving }
+                local due = BB.DueBuffs(def, ctx)
+                t:ok(#due == 2 and due[1].spell == "Test Ward" and due[2].spell == "Test Skin", (w.travel or "riding") .. (moving and ", moving" or ", still") .. ": both due, in their order")
+                t:eq(BB.HeldBuff(def, ctx), nil, "none waits")
+            end
+        end
+        now = {}
         ready = false
         t:eq(#BB.DueBuffs(def, ctx), 0, "no mana, or a cooldown: they wait")
         t:eq(BB.HeldBuff(def, ctx), nil, "and food or an elixir may be offered meanwhile")
@@ -153,6 +163,7 @@ ns:Register("test", "buff stays: each reason a buff waits ends by itself, with n
     t:eq(BB.ItemsWaitFor(nil, false), nil, "nothing of yours off: buff items as before")
     has(t, BB.ItemsWaitFor("Test Ward: you're hidden", false), "your own buffs come first", "one waits: the items wait with it")
     has(t, BB.ItemsWaitFor(nil, true), "fight has just ended", "just after a fight: your buffs are read first")
+    t:eq(BB.ItemsWaitFor(nil, false, "you're riding"), "you're riding", "on the move on a mount: food and elixirs wait, whatever of yours is off")
 end)
 
 ns:Register("test", "buff stays: an enemy you target holds them only where the key is your opener's", function(t)

@@ -27,7 +27,11 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.295; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.296; unchecked)
+- [ ] (26.53.296) Flow Look's key on button 4, your buffs on, and a step to kill something far away. **See:** button 4 is gone; its key still works. Walk there: it comes up about 150 yards from the first of them, and stays while you go to and fro there. Hold Ctrl over it: "... is ... yd away". Walk off: gone at about 200 yards. **(unchecked)**
+- [ ] (26.53.296) `/flow look` and a name no step has. **See:** the button stays up wherever you are. **(unchecked)**
+- [ ] (26.53.296) Take two of your buffs off and run in Travel Form (or Ghost Wolf). **See:** the first is on the key with Buffs, the second on a small icon beside it; neither comes and goes as you stop and start. The tip says "takes you out of Travel Form". Press: it's cast, then the next, then "Back into Travel Form". Food and elixirs stay away while you run. **(unchecked)**
+- [ ] (26.53.296) The same on a mount: does the press cast the buff and take you off? If the game refuses, `/reload`: "presses with a buff" in the diagnostics has "from your mount" and what it said. **(unchecked)**
 - [ ] (26.53.295) With Flow Cast Bar on, make three or more bandages, then one alone, then an enchantment if you have one. **See:** the bandage as its icon the whole time, between two as well; the game's own for the enchantment. "Heavy Silk Bandage 3/7" stands whole, with the time at the right. **(unchecked)**
 - [ ] (26.53.294) With no route (Flow Tracker empty, or right after clearing it) `/flow edit`. **See:** the arrow, pointing up and to the right, with "A made-up step" and "120 yd"; drag it, Ctrl + wheel. Done: it's gone. With a route: your own step, as always. Nothing of the made-up one in the Flow Tracker or on the map. **(unchecked)**
 - [ ] (26.53.294) In a dungeon, `/flow edit`. **See:** Flow's panel in the arrow's place, and no arrow. With "In a dungeon, a panel in the arrow's place" unticked: the made-up arrow. **(unchecked)**
@@ -502,7 +506,7 @@ master. Parts 1 to 4 are the ones that must pass.
 - [ ] (26.53.100) The same in Cat Form, Bear Form, no form and mounted, and with a second class. **See:** button 1 is up as long as the enemy is targeted, and a press casts the spell it shows. **(unchecked)**
 - [ ] (26.53.100) Pull something from a distance and walk up to it. **See:** no line along the top of the buttons until you're in reach, then it fills with each swing; step away: gone. Point at the badge: it says what the line is. "swing timer:" in the diagnostics says how often the game told whether you're in reach. **(unchecked)**
 - [ ] (26.53.100) In a fight, button 2 docked under button 1 and not, with the small icons on the left and on the right. **See:** the crossed swords on the top left corner, big enough to see, over none of the words or the countdown. **(unchecked)**
-- [ ] (26.53.100) Out in the world, stand still, right-click Mark of the Wild (or another buff of yours) off and wait half a minute. **See:** its button comes up within two seconds and stays until you cast it. Ride off without casting it. **See:** it waits, and "what's missing" in the diagnostics says "you're riding", not "that button isn't on screen". **(unchecked)**
+- [ ] (26.53.100) Out in the world, stand still, right-click Mark of the Wild (or another buff of yours) off and wait half a minute. **See:** its button comes up within two seconds and stays until you cast it. Ride off without casting it. **See:** it's still there (since 26.53.296). **(unchecked)**
 - [ ] (26.53.99) `/flow threat config`: click each size, Dashes and Dots, tick Casting and Threat in numbers. **See:** all twelve samples change at once; the lines are even, none missing, at every size; the spell and its seconds fit the line; no words run into the next column. **(unchecked)**
 - [ ] (26.53.99) Tick "Use these nameplates" beside a few enemies, then walk about, change target, move the mouse over them. **See:** only Flow's lines: no second name or health bar behind them, not for a moment; clicking one still targets it; raid marks, quest marks and your debuffs still show. Untick it. **See:** the game's nameplates at once, as they were. **(unchecked)**
 - [ ] (26.53.99) Fight casters with them on, alone and in a dungeon. **See:** the spell's name in the name's line, seconds counting down, amber or grey, and the name back when it's over or interrupted. A boss, a player and a friend keep the game's nameplate. **(unchecked)**
@@ -756,7 +760,7 @@ master. Parts 1 to 4 are the ones that must pass.
 - [ ] (26.53.41) Out in the world, let a buff of yours run out or right-click it off, and don't press anything for two minutes. **See:** the button with Buffs shows
   that buff on its plain key all the time, its edge pulsing; its tooltip is the spell's. Target a mob near you without attacking. **See:** still the buff (with Buffs on button 1: your opener). **(unchecked)**
 - [ ] (26.53.41) Two buffs off, standing where a quest's item is used. **See:** press, press: the two buffs, then the item, and it stays there while you read the quest. **(unchecked)**
-- [ ] (26.53.41) A buff off: prowl or ride, then stop. **See:** no fish or elixir on the key meanwhile, and the buff on it at once after, no fight in between. Into a city: the button
+- [ ] (26.53.41) A buff off: prowl, then stop. **See:** no fish or elixir on the key meanwhile, and the buff on it at once after, no fight in between. Into a city: the button
   goes after half a minute; out of it: back. **(unchecked)**
 - [ ] (26.53.41) After an evening's play, `/reload` and read "your buffs" in the diagnostics. **See:** for each buff, most of its time off "on a key you see", and no "buffs" line under problems. **(unchecked)**
 - [ ] (26.53.40) In a fight, open your bags and click the icon of a set you aren't wearing. **See:** a pulsing gold glow round it and a small clock in its corner, one line in chat; at the smallest icon size too (right-click, Icon size), and it can't be
@@ -874,7 +878,7 @@ master. Parts 1 to 4 are the ones that must pass.
 - [ ] (26.53.5) Get every page of one chapter. **See:** its hand-in on the route, the other chapters waiting ("3 pages to get").
 - [ ] (26.53.4) As a druid out of a city, alone, in Cat Form, with Mark of the Wild and Thorns off (after a death, or right-click them away): press your buffs key (F), and again. **See:** the button up with its edge pulsing; Mark of the
   Wild, then Thorns, then Cat Form, one a press. With "Flow Look's key" on that button: after the last one F targets your step's mob again, and in a fight it did so all along.
-- [ ] (26.53.4) The same in Travel Form with Thorns off: running, nothing; stand still a second. **See:** Thorns on the key, then "Back into Travel Form".
+- [ ] (26.53.4) The same in Travel Form with Thorns off, running or standing (since 26.53.296). **See:** Thorns on the key, then "Back into Travel Form".
 - [ ] (26.53.4) In a group before a dungeon, press the key over and over. **See:** each person's name under it in turn, Mark of the Wild for all, then Thorns for all, your own target unchanged. Send one far away: the others go on. Low on
   mana: a chat line says who still lacks one. Then `/reload`: the diagnostics' "the buff cycle" have each press with "cast".
 - [ ] (26.53.4) Eat a buff food, let it run out near a kill step. **See:** that food on the key, not another kind; with it on, no elixir or scroll after it unless you used them together.

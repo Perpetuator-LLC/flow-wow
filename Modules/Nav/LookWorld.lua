@@ -12,6 +12,7 @@
 --   When   one is in sight: before crafting and things to use, after looting, skinning, a dead friend, your weapon and a line
 --          that's out. It's your target: after a quest's item too (which may be for it). None in sight: after all the rest
 --          (a herb in front of you), so none of it waits.
+--   Up     with none in sight, only where one may be: a press of its key does the same everywhere (LookNear.lua, 26.53.296).
 --   Never  on button 1 (its key is your fights'), in a dungeon with what was set outside (L.Rests), in a fight (the game
 --          changes no key there: each button is its own again as one starts), or for a person targeted and marked: done.
 -------------------------------------------------------------------------------
@@ -64,7 +65,8 @@ local function step(want)
         local now = L.WorldNow({ looking = L.HasName(), macro = L.macroOk, rests = L.keyRests, pick = L.lastPick })
         if now ~= want then return nil end
         local pic, words = L.Face()
-        return { type = "look", icon = pic, label = words, urgent = want ~= "look" or nil }
+        -- (26.53.296) away: none of them is near (LookNear.lua). Its key does it as ever, but that alone keeps no button up.
+        return { type = "look", icon = pic, label = words, urgent = want ~= "look" or nil, away = want == "look" and L.AwayWords() or nil }
     end
 end
 ns:Register("action", "look:seen", { order = 35, get = step("seen") })

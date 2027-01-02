@@ -831,7 +831,9 @@ function BP.Candidates(fight)
     -- (0.35.880) In a fight: never a spell the game won't cast in one (Prowl, NoFight.lua).
     local NF = ns.noFight
     -- (26.53.4) May something due take you out of your form for its press now?
+    -- (26.53.296: a buff of your own in a form to travel in too, on the move; a cure or a res waits until you stand still.)
     local through = drops ~= nil and not fight and ns.buffCycle.HeldNow(E.lastCtx) == nil
+    local others = through and ns.buffCycle.RidingNow() == nil
     local function add(step, kind, score, rare, due, from)
         if fight and step and step.spell and NF and NF.No(step.spell) then return end
         if step and BP.Id(step) then
@@ -839,7 +841,7 @@ function BP.Candidates(fight)
                 drops = (drops and step.spell and drops(step.spell, kind)) or nil, from = from,
                 -- (0.35.948: it takes its button's key, BP.Allocate; 0.35.956: a buff that's off too, "soft")
                 now = (due and ((BP.PASSING[from or ""] and true) or (BP.KEY_WHEN_DUE[from or ""] and "soft"))) or nil }
-            if through and out[#out].drops and out[#out].now == "soft" then out[#out].through = true end
+            if through and (others or from == "buff") and out[#out].drops and out[#out].now == "soft" then out[#out].through = true end
             return out[#out]
         end
         return nil
@@ -1345,7 +1347,8 @@ function BP.Plan(fight, keyStep)
         if okW and w then
             world, worldB = w, to
             -- (26.53.4: what may wait, a form to travel in or tracking, after your missing buffs.)
-            table.insert(cands, 1, { step = w, kind = "world", score = w.canWait and 60 or 200, due = true, from = "route", now = true, to = to })
+            -- (26.53.296: w.away, Flow Look's with none near: it has the key as ever, and is no reason for the button to be up.)
+            table.insert(cands, 1, { step = w, kind = "world", score = w.canWait and 60 or 200, due = not w.away or nil, from = "route", now = true, to = to })
         end
         local ctx = E.lastCtx
         BP.BuffsFirst(cands, { low = not E.HealthFine(ctx) and E.QuiteHurt(ctx), near = ctx == nil or (ctx.hostile and ctx.near ~= false),

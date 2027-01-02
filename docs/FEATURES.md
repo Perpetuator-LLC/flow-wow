@@ -23,6 +23,8 @@ list to walk through.
 
 ## The easy buttons (what to press)
 
+- **26.53.296** The button with Flow Look's key (or "Out in the world") comes up for Flow Look only where a press can be of use: one it looks for in sight or within 150 yards, or no place known for it; the key works everywhere (not checked in game yet). *Just happens; the button's tip says how far*
+- **26.53.296** A buff of yours that's off is on its key while you ride or run in a form to travel in, and a press casts it; food, elixirs and others' buffs wait until you stop (not checked in game yet). *The button with the job Buffs*
 - **26.53.272** Flow Cast Bar: your casts and channels in place of the game's bar, with a blue end from which your next press already counts, the spell that waits at its end, and the seconds a hit cost you (not checked in game). *`/flow castbar on` or Flow Settings; right-click the bar; Flow HUD, Cast bar (`/flow hud castbar`)*
 - **26.53.100** Button 1 stays on the screen with an enemy targeted, with auto attack on and in a fight, in every form and for every class: what the key opens with, or in grey why it can't ("Leave Travel Form to cast"); the auto-attack badge beside it can be clicked on and off, the swing line shows only in a fight and in reach, and the crossed swords in a fight are bigger (not checked in game yet). *Just happens.*
 - **26.53.84** A cat's advice in a group: Rake whenever its bleed is missing, Faerie Fire while your energy comes back, Cower when your target turns on you though someone tanks, Shred only where it gives more for the energy than Claw. For every class, "several on you" in a group counts the enemies on you, not all your tank holds (not checked in game yet). *Just happens; `/flow rot why` says how many are on you*

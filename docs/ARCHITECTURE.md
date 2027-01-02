@@ -176,7 +176,8 @@ row's frame stays one face in size, its saved place the first face's; `CD.box` (
 the row's history in "cooldowns row". A press you filled in yourself (`s.pinned`) never keeps a button up.
 (26.53.4) **The buff cycle** is `ns.buffCycle` (`Modules/Rotation/BuffCycle.lua`): what's missing out of a fight, one thing a press on
 the key of the button with Buffs. The order is the plan's (`BP.KEY_ORDER`, the scores in `BP.Candidates`). `BC.Held(s)` is the one rule
-for when a buff waits (`E.HeldInFight`, `E.GroupCan`), read by `BC.HeldNow`; `ctx.near` (true, false, nil = not said) is `BC.EnemyNear`.
+for when a buff waits (`E.HeldInFight`), read by `BC.HeldNow`; (26.53.296) `BC.Riding(s)`, on the move on a mount or in a form to travel in, holds only
+other people's (`BC.OthersHeld`, read by `E.GroupCan`), a cure or a res that drops your form, and buff items (`BB.ItemsWait`), and `BC.TakesOff(step)` is the tip's line on what it costs; `ctx.near` (true, false, nil = not said) is `BC.EnemyNear`.
 `BC.AfterForm` / `BC.BackStep` are the way back into a form; `BC.Pressed` (called by Audit.lua) and the cast events note what a press did.
 In the plan a candidate with `through` may leave your form for the key, `keyOnly` takes no other press, and `btn.lend` lends Flow Look's
 key (`BP.Lend`, `X.Lend`, `X.LooksKey`, `L.KeyPlan`'s fifth argument). `E.GroupNext` picks the person; `BI.Suggest` the one buff item, by
@@ -3211,6 +3212,10 @@ written first) say nothing but their version, and `Modules/HalfLoad.lua` (`ns.ha
   pure) of the type `look`, whose key command is the macro itself (`SP.COMMAND.look`; a secure button can't run one). `L.WorldButton` is that button (never 1, nor with the job "Flow Look's key" ticked
   on one), `L.AnyKey` the key to show. A person an eye looks for (`E.IsFriend`) is `friend` in the candidates and the macro's entries: `L.KeyBody` writes `/tm` for them, no cast, and none once
   they're `marked` (`RAID_TARGET_UPDATE`); such a one is done with, so everyone else in sight comes before it (`L.Band`). An add-on may not mark: only the macro.
+- **Is a press of Flow Look's key of use here?** (`Modules/Nav/LookNear.lua`, 26.53.296). `L.Near()` -> yes or no, why, and what's known; only what is shown goes by it, never the key or the macro. `L.NearStep` (pure but for its
+  state) has the rule: in sight (and `L.NEAR_SEEN` seconds after), within `L.NEAR_COME` yards (`N.HERE_YARDS`) and until `L.NEAR_GO`, or no place known. `L.NearSteps` finds the steps behind the names, `L.NearPlace` the nearest
+  of their points; yards are looked at once in `L.NEAR_LOOK` seconds, who's in sight each time. Read by `X.HostWhy` (the job's button), the action `look:look` (`away` on its step: it has the key and isn't `due`, so `X.DueWhy` and
+  `BP.RowDue` pass it over) and `L.SmallUp` (the small button; `L.NearTick`). A new thing that shows for Flow Look asks `L.Near` too.
 - **The areas of your steps on the world map** (`Modules/Nav/MapAreas.lua`, 26.52.109, `ns.mapAreas`): one switch (`ns.db.nav.mapAreas`, on by default), apart from the look (`MapTrail.lua`, which drew none until
   then). `MA.Plan` (pure) says whose areas are drawn, how solid and in what order; `MapOverlay.lua` draws them. Players differ on it, so it's a setting: don't flip the default (`MA.Default`: off only with Z-Flow
   installed and the clean trail on).

@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **Your buttons show what's of use where you are:** the button that targets your mob comes up when one is in sight or near, and a missing buff is on its key while you ride, too (not checked in game yet).
 - **Making ten of something, on one bar:** Flow Cast Bar has the count, the time left for all of them and how far the whole is; with the game's cast bar, a second one under it says so, and you can move and size it (not checked in game yet).
 - **Your buffs on others, just before they run out:** a small icon with the time left beside a friend's nameplate, from the moment your Buffs key would cast it again; or always, or never (not checked in game yet).
 - **Threat you can read at a glance:** under each enemy's health a gray band is the other player's threat, the thinner line in its middle is yours: green, yellow when it's close, red when it's trouble. The same whether you tank or not (not checked in game yet).

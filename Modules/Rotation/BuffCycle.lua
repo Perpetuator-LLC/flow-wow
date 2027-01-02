@@ -9,6 +9,9 @@
 -- "Thorns" was off for 32 minutes and never on the key: 24 in Travel Form, 3 because casting it leaves Cat Form, and
 -- all the while the key was Flow Look's. So here are the rules in one place, for every class:
 --   BC.Held      why a buff must wait this moment (one rule for yours, your group's and a friend's), or nil
+--   BC.Riding    the one more reason a buff for somebody else, food and an elixir wait, and yours don't: you're on the move on
+--                a mount or in a form to travel in
+--   BC.TakesOff  what casting one costs you there, for the button's tip
 --   BC.EnemyNear is the enemy you target near enough to pull?
 --   BC.Back      the form casting took you out of, offered again when nothing is missing
 --   BC.Sent...   what a press cast, on whom, and the game's answer: the next one stands there at once, and someone who
@@ -40,19 +43,32 @@ function BC.PullFirst()
     local J = ns.buttons
     return not (J and J.Where) or J.Where("buffs") <= 1
 end
--- Pure. s: { inCombat, taxi, busy (you eat, drink or bandage), stealthed, mounted, travel = the name of a form with no
--- fight of its own, moving, hostile, near = true | false | nil (the game won't say: counts as near) }.
+-- Pure. s: { inCombat, taxi, busy (you eat, drink or bandage), stealthed, hostile, near = true | false | nil (the game won't say: counts as near) }.
 -- A form you fight from (or a stance) doesn't hold it: casting takes you out, as a heal does, and the way back is next.
+-- (26.53.296) Nor does riding, or a form to travel in, hold your own: "I was just riding around and it wasn't telling me to buff
+-- even though I don't have my buffs on." It waited until you stood still, so that no press took you off by surprise (26.53.4): now
+-- the key shows which buff it is, its tip says what it costs (BC.TakesOff), and the way back into the form is offered after.
 -- -> why not now, in words, or nil
 function BC.Held(s)
     if s.inCombat then return "you're in a fight" end
     if s.taxi then return "you're on a flight" end
     if s.stealthed then return "you're hidden: casting it would show you" end
     if s.busy then return "you're eating, drinking or channelling: casting it would stop that" end
-    if s.moving and s.mounted then return "you're riding: it waits until you stand still a moment" end
-    if s.moving and s.travel then return "you're on the move in " .. tostring(s.travel) .. ": it waits until you stand still a moment" end
     if s.hostile and s.near ~= false then return BC.NEAR_WORDS end
     return nil
+end
+-- Pure: and for a buff on somebody else, a cure that would take you out of your form, food, a drink and an elixir: not on the
+-- move on a mount or in a form to travel in. None of those is worth getting off for.
+function BC.Riding(s)
+    if s.moving and s.mounted then return "you're riding: it waits until you stand still a moment" end
+    if s.moving and s.travel then return "you're on the move in " .. tostring(s.travel) .. ": it waits until you stand still a moment" end
+    return nil
+end
+-- Pure: what casting it takes you off or out of, as a sentence for the tip, or nil. drops: it takes you out of the form you're in.
+function BC.TakesOffWords(s, drops)
+    if s.mounted then return "Casting it takes you off your mount." end
+    local form = s.travel or (drops and s.form)
+    return form and ("Casting it takes you out of " .. tostring(form) .. ".") or nil
 end
 
 -- Pure: near enough to pull? interact: the game's "within 28 yards"; inRange: your pull reaches it. nil: not said.
@@ -127,7 +143,16 @@ ns:Register("testAside", "body", {
 function BC.HeldNow(c)
     local s = read()
     return BC.Held({ inCombat = c and c.inCombat, hostile = c and c.hostile and BC.PullFirst(), near = c and c.near, taxi = s.taxi, busy = s.busy,
-                     stealthed = s.stealthed, mounted = s.mounted, travel = s.travel, moving = s.moving })
+                     stealthed = s.stealthed })
+end
+-- The same for a buff on somebody else (and what else BC.Riding holds).
+function BC.OthersHeld(c) return BC.HeldNow(c) or BC.Riding(read()) end
+function BC.RidingNow() return BC.Riding(read()) end
+-- A press's step (the button's tip): a buff of yours or a friend's. -> a sentence, or nil
+function BC.TakesOff(step)
+    if not (type(step) == "table" and step.spell and step.kind == "buff") or InCombatLockdown() then return nil end
+    local ok, drops = pcall(ns.buttonPlan.DropsNow)
+    return BC.TakesOffWords(read(), ok and drops and drops(step.spell, step.kind) or false)
 end
 
 -------------------------------------------------------------------------------
@@ -218,7 +243,7 @@ function BC.Pressed(b, spell, unit)
     local okG, guid = pcall(UnitGUID, unit or "player")
     local okN, name = pcall(UnitName, unit or "player")
     pressed = { b = b, spell = spell, unit = unit, at = now, guid = other and okG and A.Safe(guid) or nil, name = other and okN and A.Safe(name) or nil }
-    pressed.answer = { at = date("%H:%M:%S"), b = b, spell = spell, who = other and (pressed.name or unit) or "you", unit = unit, form = A.Form and A.Form() or nil }
+    pressed.answer = { at = date("%H:%M:%S"), b = b, spell = spell, who = other and (pressed.name or unit) or "you", unit = unit, form = A.Form and A.Form() or read().mounted and "your mount" or nil }
     BC.answers[#BC.answers + 1] = pressed.answer
     while #BC.answers > BC.ANSWERS do table.remove(BC.answers, 1) end
 end
@@ -383,7 +408,9 @@ function BC.Lines()
     local n = BC.nearSaid
     out[#out + 1] = string.format("    is the enemy you target near? the game said near %d, far %d, nothing %d time(s) (nothing counts as near)", n.near, n.far, n.unknown)
     local held = BC.HeldNow(E.lastCtx)
-    out[#out + 1] = "    your buffs now: " .. (held and ("waiting: " .. held) or "may be cast") .. (BC.back and ("; the way back: " .. BC.back.form) or "")
+    local off = BC.TakesOffWords(read())
+    out[#out + 1] = "    your buffs now: " .. (held and ("waiting: " .. held) or "may be cast") .. (off and (" (" .. off:sub(1, 1):lower() .. off:sub(2, -2) .. ")") or "")
+        .. (BC.RidingNow() and "; other people's, food and elixirs wait: you're on the move" or "") .. (BC.back and ("; the way back: " .. BC.back.form) or "")
     if E.groupStop then out[#out + 1] = "    your group's: " .. E.groupStop end
     for _, l in ipairs(ns.buffItems.UsedLines()) do out[#out + 1] = l end
     return out

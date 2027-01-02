@@ -24,6 +24,7 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Your buttons show what's of use where you are** (26.53.296, not checked in game yet): the button with Flow Look's key comes up when a mob it looks for is in sight or near, not a thousand yards off; its key works all the same. And a buff of yours that's off is on its key while you ride, too: a press casts it
 - **Making ten of something, on one bar** (26.53.290, not checked in game yet): Flow Cast Bar has the count, the time left for all of them and how far the whole is. No second bar under it; with the game's cast bar the second one stays, centred, and can be moved and sized in Flow Edit Mode
 - **Your buffs on others, just before they run out** (26.53.283, not checked in game yet): a small icon with the time left at the right of a friend's nameplate, from the moment your Buffs key would cast it again. Or always, so that no icon means they need it, or never: `/flow hud nameplates`, "Your buffs on others"
 - **Threat you can read at a glance** (26.53.276, not checked in game yet): on each enemy's nameplate a gray band is the other player's threat and the thinner line in its middle is yours. Green is fine, yellow is close, red is trouble, and where the shorter one catches up the enemy turns. The same whether you tank or not; `/flow hud nameplates` shows each.

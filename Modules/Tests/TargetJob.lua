@@ -142,17 +142,18 @@ ns:Register("test", "button plan: a button whose key is Flow Look's keeps its jo
     t:ok(l[1] == nil and l[2] == b2, "the host's list: the key is left to Flow Look, the presses stay where they are")
     t:eq(X.HostSteps({ a }), nil, "only a key step: nothing left")
     t:eq(X.HostSteps(nil), nil, "nothing to start with")
-    -- Staying up (ButtonsStay.lua): a name to look for keeps it, and never goes quiet; none: the button's own rules.
-    local why, quiet = X.HostWhy(true, nil, false)
-    t:ok(why == X.LOOK_WHY and quiet == false, "a name to look for keeps the host up with nothing else due")
-    why, quiet = X.HostWhy(true, "Thorns on Shift is due (buff)", true)
-    t:ok(why == X.LOOK_WHY and quiet == false, "and when a due buff has gone quiet: the key is how you target the mob")
-    why, quiet = X.HostWhy(true, "Thorns on Shift is due (buff)", false)
+    -- Staying up (ButtonsStay.lua): one near keeps it, and never goes quiet; none near (26.53.296, LookNear.lua): the button's own rules.
+    local NEAR = "Test Ogre is near"
+    local why, quiet = X.HostWhy(NEAR, nil, false)
+    t:ok(why == NEAR and quiet == false, "one of them near keeps the host up with nothing else due, and says so")
+    why, quiet = X.HostWhy(NEAR, "Thorns on Shift is due (buff)", true)
+    t:ok(why == NEAR and quiet == false, "and when a due buff has gone quiet: the key is how you target the mob")
+    why, quiet = X.HostWhy(NEAR, "Thorns on Shift is due (buff)", false)
     t:ok(why:find("Thorns", 1, true) ~= nil and quiet == false, "a due job that isn't quiet keeps its own words")
-    why, quiet = X.HostWhy(false, "Thorns on Shift is due (buff)", true)
-    t:ok(why:find("Thorns", 1, true) ~= nil and quiet == true, "nothing to look for: it goes quiet as any button")
-    why = X.HostWhy(false, nil, false)
-    t:eq(why, nil, "nothing to look for, nothing due: hidden (or kept by Always show)")
+    why, quiet = X.HostWhy(nil, "Thorns on Shift is due (buff)", true)
+    t:ok(why:find("Thorns", 1, true) ~= nil and quiet == true, "nothing to look for, or none near: it goes quiet as any button")
+    why = X.HostWhy(nil, nil, false)
+    t:eq(why, nil, "and with nothing due: hidden (or kept by Always show)")
 end)
 
 -- What each key is bound to: with a host and nothing to look for, the host's key stays Flow's (it does

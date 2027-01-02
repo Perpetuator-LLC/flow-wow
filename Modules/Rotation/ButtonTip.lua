@@ -118,12 +118,14 @@ function BT.Rows(b, info, full)
         local key = (info.key and info.key ~= "") and info.key or "key"
         add(BT.PressLine(BT.PressName(held.mod) .. " + " .. key, held.step, info.ownTip), 0.4, 1, 0.4)
         if held.step.reason then add(held.step.reason, 1, 1, 1) end
+        if held.takes then add(held.takes, 1, 0.82, 0) end
         if s then add("Let go: " .. (BT.Name(s) or "?") .. BT.On(s), 0.8, 0.8, 0.8) end
     elseif s then
         local does = info.ownTip and BT.Does(s, BT.ItemName(s))
         if not info.ownTip then add((BT.Name(s) or "?") .. BT.On(s), 1, 0.82, 0)
         elseif does then add(does, 1, 0.82, 0) end
         if s.reason then add(s.reason, 1, 1, 1) end
+        if info.takes then add(info.takes, 1, 0.82, 0) end   -- (26.53.296: off your mount, out of your form)
     else
         add("Nothing to press right now.", 0.8, 0.8, 0.8)
     end
@@ -182,6 +184,9 @@ function BT.Fill(tt, b, full)
     info = okI and info or {}
     if full == nil then full = IsControlKeyDown and IsControlKeyDown() or false end
     info.held = BT.Held(info, BT.HeldNow())
+    local BC = ns.buffCycle
+    info.takes = BC.TakesOff(info.step)
+    if info.held then info.held.takes = BC.TakesOff(info.held.step) end
     -- The spell's own tooltip first: it's what the button casts (or, a modifier held, what that press casts).
     info.ownTip = BT.Own(tt, info.held and info.held.step or info.step)
     local rule = ns.itemTip and ns.itemTip.RULE or " "

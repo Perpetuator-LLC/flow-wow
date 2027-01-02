@@ -14,11 +14,16 @@ ns:Register("test", "buff cycle: when a buff waits, for every class: each form, 
     t:eq(H({ form = "Cat Form", moving = true }), nil, "a form you fight from, running: now (casting takes you out, the way back is next)")
     has(t, H({ inCombat = true }), "fight", "a fight: never")
     has(t, H({ stealthed = true }), "hidden", "prowling: never")
-    has(t, H({ travel = "Travel Form", moving = true }), "Travel Form", "Travel Form on the move: it waits")
-    t:eq(H({ travel = "Travel Form" }), nil, "standing still a moment: now")
-    t:eq(H({ travel = "Ghost Wolf" }), nil, "a shaman's the same")
-    has(t, H({ mounted = true, moving = true }), "riding", "riding: it waits")
-    t:eq(H({ mounted = true }), nil, "standing still on your mount: now")
+    -- (26.53.296) "I was just riding around and it wasn't telling me to buff": yours don't wait for that, moving or still.
+    local R = ns.buffCycle.Riding
+    for _, s in ipairs({ { travel = "Travel Form" }, { travel = "Ghost Wolf" }, { mounted = true } }) do
+        local name = s.travel or "on a mount"
+        t:ok(H(s) == nil and R(s) == nil, name .. ", standing still: now, for anybody")
+        s.moving = true
+        t:eq(H(s), nil, name .. ", on the move: yours, now")
+        has(t, R(s), "stand still", name .. ", on the move: somebody else's, food and elixirs wait")
+    end
+    t:eq(R({ form = "Cat Form", moving = true }), nil, "in a form you fight from nothing waits for that")
     has(t, H({ taxi = true }), "flight", "on a flight: no")
     has(t, H({ busy = true }), "eating", "eating: it would stop it")
     has(t, H({ hostile = true, near = true }), "pull comes first", "an enemy near enough to pull")

@@ -10,9 +10,9 @@ ns:Register("test", "tests: each starts standing still in no form, however you a
     t:eq(BC.HeldNow(nil), nil, "nothing of yours holds a buff in a test")
     local mine, way = { travel = "Travel Form", moving = true }, { form = "Cat Form", at = GetTime() }
     BC.stand, BC.back = mine, way
-    t:ok(BC.HeldNow(nil) ~= nil, "running in Travel Form: they wait")
+    t:ok(BC.OthersHeld(nil) ~= nil, "running in Travel Form: a friend's wait")
     A.Take()
-    local held, back = BC.HeldNow(nil), BC.back
+    local held, back = BC.OthersHeld(nil), BC.back
     BC.stand, BC.back = { taxi = true }, { form = "Bear Form", at = 0 }
     A.Back()
     t:ok(held == nil and back == nil, "during a test: standing still, no way back into a form")

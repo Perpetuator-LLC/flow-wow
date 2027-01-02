@@ -449,6 +449,7 @@ end)
 -- The game's own marks on the minimap (rares, treasures): their names and where they are.
 local function vignettes()
     local names, exact, fromStep = L.Names()
+    L.markSeen = nil   -- (the one marked there now: LookNear.lua)
     if not (#names > 0 and C_VignetteInfo and C_VignetteInfo.GetVignettes) then return end
     local okL, list = pcall(C_VignetteInfo.GetVignettes)
     if not (okL and type(list) == "table") then return end
@@ -459,6 +460,7 @@ local function vignettes()
         local hit = L.Match(name, names, exact)
         if hit then
             L.seen.vignettes = L.seen.vignettes + 1
+            L.markSeen = name
             if L.Learn then pcall(L.Learn, hit, name) end
             local x, y
             if map and C_VignetteInfo.GetVignettePosition then
@@ -1226,9 +1228,10 @@ function L.Apply()
     else L.ShowOnly(btn) end
     -- The key runs the macro (while it can be made; else it clicks the button, as before).
     setKeys(host, true, macroOk)
-    if L.StoodIn(host) then
-        if btn:IsShown() then btn:Hide() end
-    elseif not btn:IsShown() then btn:Show() end
+    -- (26.52.106: the button with "Out in the world" does it and Flow Look has no key of its own: that one shows it.)
+    -- (26.53.296: or none it looks for is near, until you get there: LookNear.lua. Its key does the same all the while.)
+    local up = L.SmallUp(L.StoodIn(host), (L.Near()), d ~= nil and d.shown == true)
+    if up ~= btn:IsShown() then btn:SetShown(up) end
 end
 -- What it would do at the next press, as its small button shows it. -> picture, words
 function L.Face()
@@ -1243,9 +1246,9 @@ function L.HostView()
         return L.ICON, "Key: targets the mob your step names, or a name from /flow look. Nothing to look for now, so the key does nothing. A buff that's off or food you need takes it while it's due."
     end
     local why = L.whyAt and GetTime() - L.whyAt < 30 and L.whyText or nil   -- (the last press cast nothing)
-    return pic, "Key: target " .. L.Few(names, 6) .. (fromStep and " (the mob your step names)." or ".") .. (why and (" Last press: " .. why .. ".") or "")
+    return pic, "Key: target " .. L.Few(names, 6) .. (fromStep and " (the mob your step names)." or ".") .. (why and (" Last press: " .. why .. ".") or "") .. L.NearTip()
 end
--- (The job "Flow Look's key") Does it have something to look for now? (The host button stays up while it has.)
+-- (The job "Flow Look's key") Does it have something to look for now? (The host button wears its picture while it has; whether it is up: LookNear.lua.)
 function L.HasName() local names = L.Names(); return #names > 0 end
 -- Pure: what the job's tip adds about now. active: the button has the job and a key; macroError: why the
 -- macro couldn't be made (L.macroError); macroOk: it was made. -> text, or nil (nothing to add)
@@ -1573,6 +1576,8 @@ function L.Lines()
     local spec = L.StepNow()
     out[#out + 1] = string.format("  the mob your step names: %s; this step names %s%s", L.StepWatched() and "watched" or "not watched",
         (spec and spec.name or "none") .. (spec and spec.picked and " (from the quest you selected)" or ""), (spec and #(d.names or {}) > 0) and " (your own names come first)" or "")
+    local where = L.NearLine()
+    if where then out[#out + 1] = "  how near: " .. where end
     if L.applyError then out[#out + 1] = "  setting its button failed: " .. L.applyError end
     out[#out + 1] = string.format("  its macro (\"%s\", the key runs it): %s%s", L.MACRO, L.macroOk and "made" or "not made", L.macroError and (" (" .. L.macroError .. ")") or "")
     if L.macroBody then out[#out + 1] = "  its lines: " .. (L.macroBody:gsub("\n", " | ")) end

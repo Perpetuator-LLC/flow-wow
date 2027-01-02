@@ -112,13 +112,13 @@ Press the key of the button with Buffs, and the next missing thing stands there:
 everybody, then the next buff), one buff item, the way back into your form. Its edge pulses as for a heal that's wanted.
 It goes by the job, so with Buffs on button 1 the same runs there. `Modules/Rotation/BuffCycle.lua` (`ns.buffCycle`).
 
-**When a buff waits** (`BC.Held`; one rule for yours, your group's and a friend's, for every class):
+**When a buff waits** (`BC.Held`; one rule for yours, your group's and a friend's, for every class; `BC.Riding` is the one more reason theirs wait and yours don't):
 
 | You're | The key |
 |---|---|
 | in a fight, dead, on a flight, hidden (Prowl, Stealth) | no buffs |
 | in a form you fight from, or a stance | offers them, though casting takes you out of a form; the way back is offered next |
-| in a form for travel (one your class has no spell list for, `FormsNoList.lua`), or mounted | not while you move; once you've stood still a second (`BI.Moving`) |
+| in a form for travel (one your class has no spell list for, `FormsNoList.lua`), or mounted | offers yours, moving or not (26.53.296): the tip says it takes you off your mount or out of the form, and the way back into the form is offered next. Your group's and a friend's, and food and elixirs, not while you move; once you've stood still a second (`BI.Moving`) |
 | eating, drinking, bandaging, fishing | not until you're done (it would stop that) |
 | targeting an enemy | offers them; with Buffs on button 1 (26.53.41: only there) not while it's near enough to pull: within 28 yards, or in reach of your pull; an answer the game doesn't give counts as near |
 | in a city or an inn | nothing is missing there, as before |
@@ -132,6 +132,9 @@ It goes by the job, so with Buffs on button 1 the same runs there. `Modules/Rota
   (a kill step, just after a fight, in a dungeon) and not in a city.
 - **After a press** the buff counts as on for 2 s whatever the game's list still says (`BC.JUST`), so the next press is
   the next thing.
+- **Up for Flow Look only where a press can be of use** (26.53.296, `Modules/Nav/LookNear.lua`): one of those it looks for is in sight (and 10 s after), or you're
+  within 150 yards of one of the step's places for it; it goes at 200. A name with no place known keeps it up. The same for the button with "Out in
+  the world" and Flow Look's small button (one you opened with `/flow look` stays). The key and its macro are the same, near or far.
 - **Flow Look's key is lent.** With "Flow Look's key" on the same button (`BP.Lend`, `X.Lend`), the key casts what's due
   while something is, and targets your step's mob again when nothing is and from the pull on. Your route's steps take it
   only for a corpse, herb or ore in reach, or when Flow Look has nothing to look for. Its Shift, Ctrl, Alt and Ctrl +
@@ -420,7 +423,7 @@ still decides something after 0.35.990; the last column says what it is in the r
 | A debuff you can remove | the cure is due (score 86, else 60) | `ButtonPlan.lua:384` (`BP.Cures`) | a due thing: Cures |
 | The route's step needs a press | it goes first on the key of the button with Out in the world, whatever the step does (`StepPress.lua`, `SP.Owner`: the first of its buttons with a key; nobody's: button 1). The campfire's go by Rest. An urgent one (your line is out) comes before a buff, a cure, food and a spell you gave that key | button 1: `Display.lua` (`X:Current`); 2 to 4: `ButtonPlan.lua` (`BP.WorldStep`, score 200, `BP.ForUrgent`) | a due thing: the route's |
 | Nothing due on button 2 | Prowl as standby, the next buff (only with the Buffs job on button 2: `BB.NextBuff`, 26.52.25), the plan's key, or hidden | `BuffButton.lua` (`BB.IdleWhat`, `BB.Standby`, `tick`) | still there: see "Not done yet" |
-| You're moving | food, drink, a bandage and the campfire aren't offered, nor buffs in a travel form or mounted | `BuffItems.lua` (`BI.Moving`, `BI.Offer`), `BuffCycle.lua` | part of the due thing Rest |
+| You're moving | food, drink, a bandage and the campfire aren't offered, nor, in a travel form or mounted, elixirs and buffs for others (your own are, 26.53.296) | `BuffItems.lua` (`BI.Moving`, `BI.Offer`), `BuffCycle.lua` (`BC.Riding`) | part of the due thing Rest |
 | You pressed the button less than 2 s ago | nothing that gets used up moves onto it | `ButtonPlan.lua` (`BP.JustPressed`) | delays only |
 | Fishing pole in your hands (`[equipped:Fishing Poles]`) | the first press puts your weapon back in a fight | `BuffButton.lua:1487` | kept as it is (one override) |
 | Dead or a ghost | button 2 holds nothing | `BuffButton.lua:632` | kept |

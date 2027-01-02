@@ -1572,7 +1572,7 @@ end
 -- buffs, whatever your class: BuffCycle.lua BC.Held. A fight and an enemy targeted are E.GroupHeld's.)
 function E.GroupCan(list)
     if not list then return true end
-    local held = ns.buffCycle.HeldNow(nil)
+    local held = ns.buffCycle.OthersHeld(nil)   -- (26.53.296: and while you ride, which holds none of yours)
     if held then return held end
     if list.canCast then return list.canCast() and true or false end
     return true

@@ -1,5 +1,13 @@
 # Changelog
 
+## 26.53.296
+
+Not checked in game yet:
+
+- **The button with Flow Look's key goes away when the mob is far.** It was on your screen for as long as there was a name to look for, with the mob 1,296 yards off. Now it comes up within 150 yards of one of the places the step has for it, and goes at 200, so it doesn't blink at the edge. One in sight brings it up anywhere: a nameplate, your target, under your mouse, a mark on the minimap. A name you typed that Flow knows no place for keeps it up, as before. The key itself works everywhere, up or not. The button's tip says how far the nearest is.
+- The same for the button with "Out in the world" while it does Flow Look, and for Flow Look's own small button (one you opened with `/flow look` stays). "Always show" keeps a button up, as before.
+- **Your missing buffs are on their key while you ride, too.** On a mount or in a form to travel in (Travel Form, Ghost Wolf and the like) they waited until you stood still. Now the button shows the one that's off, moving or not, and a press casts it. Its tip says that it takes you off your mount or out of the form; after Travel Form the key offers the way back into it. Two are off: the second is on its own press beside it. Food, drink, elixirs and buffs for others still wait until you stop.
+
 ## 26.53.295
 
 Not checked in game yet:
