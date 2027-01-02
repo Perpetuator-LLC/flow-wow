@@ -1,5 +1,11 @@
 # Changelog
 
+## 26.53.311
+
+Not checked in game yet:
+
+- Four more self-tests no longer go by your screen: how many pixels a unit is at your UI scale (the threat bar on nameplates, the unit frames' full look), the hair by which the game rounds a width, and which half of the screen your buttons are in. Nothing in Flow was broken, and nothing you see changes.
+
 ## 26.53.310
 
 Not checked in game yet:

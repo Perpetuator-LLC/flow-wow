@@ -777,7 +777,7 @@ ns:Register("test", "nameplates: numbers in the bars: health, threat and the spe
         local now = GetTime() * 1000
         S.Cast(f, { name = ("A spell with a very long name "):rep(3), start = now, finish = now + 1800, locked = false })
         t:ok(f.name:IsShown() and at(f.spell) == f.cast and at(f.right) == f.cast and f.right:GetText() == "1.8s", "casting: the spell at the left of its bar, the seconds at the right; the name stays")
-        t:ok(f.spell:GetWidth() + f.right:GetWidth() + 2 * S.INSET <= f.wide + 0.01 and f.right:GetWidth() >= S.Column("secsIn", f.font), "a long one is cut, never its seconds")
+        t:ok(f.spell:GetWidth() + f.right:GetWidth() + 2 * S.INSET <= f.wide + 0.01 and f.right:GetWidth() >= S.Column("secsIn", f.font) - 0.01, "a long one is cut, never its seconds")
         S.CastOver(f)
         S.Wide(f, 60); f.tell(f)
         t:ok(f.what ~= "full" and S.Column(f.what, f.font) <= 60 - 2 * S.INSET or f.what == "percent", "a narrow plate: less of it, never cut")

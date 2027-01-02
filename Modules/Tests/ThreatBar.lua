@@ -419,21 +419,31 @@ ns:Register("test", "threat bar: it steps into the health bar while the mob cast
     health:SetSize(110, 10); health:SetPoint("CENTER")
     plate.UnitFrame = { healthBar = health }
     local f = B.New(plate, 10)
-    local casting = false
-    with(PC, { Casting = function() return casting end }, function()
+    local casting, k = false, 1
+    -- As high as it's meant to be, in whole pixels of any screen: 4 is 7 of them, 3.89, at 1.8 pixels a unit. (Exactly 4 was asked for until 26.53.311.)
+    local function high(want, words)
+        local px = f:GetHeight() * k
+        t:near(px, math.floor(px + 0.5), 0.01, string.format("%s, whole pixels at %.2f", words, k))
+        t:ok(math.abs(px - want * k) <= 0.51 or math.abs(px - B.LEAST) < 0.01, string.format("%s: %.2f pixels at %.2f", words, px, k))
+    end
+    with(PC, { Casting = function() return casting end }, function() with(ns.barParts, { PixelsOf = function() return k end }, function()
+        for _, one in ipairs({ 0.71, 1.35, 1.8, 2.4, 1 }) do
+            k = one
+            B.Place(f, plate, "nameplate1", false); high(B.HEIGHT, "slim")
+            B.Place(f, plate, "nameplate1", true); high(B.TARGET_HEIGHT, "your target's a little higher")
+        end
         B.Place(f, plate, "nameplate1", false)
         local point, on, to, _, y = f:GetPoint(1)
         t:ok(point == "TOPLEFT" and on == health and to == "BOTTOMLEFT" and y == -B.DROP, "right under the health bar")
-        t:near(f:GetHeight(), B.HEIGHT, 0.1, "slim")
         casting = true
         B.Place(f, plate, "nameplate1", true)
         point, on, to, _, y = f:GetPoint(1)
         t:ok(point == "BOTTOMLEFT" and on == health and to == "BOTTOMLEFT" and y == 0, "casting: on the edge inside it, the cast bar left alone")
-        t:near(f:GetHeight(), B.TARGET_HEIGHT, 0.1, "your target's a little higher")
+        high(B.TARGET_HEIGHT, "as high as before")
         casting = false
         B.Place(f, plate, "nameplate1", true)
         t:eq((f:GetPoint(1)), "TOPLEFT", "and back")
-    end)
+    end) end)
     t:ok(B.DROP + B.TARGET_HEIGHT + 1 + PC.DROP + PC.HEIGHT + 1 <= 18, "the bar and the dots fit the room the game keeps for a cast bar")
     B.Off(f); plate:Hide()
 end)

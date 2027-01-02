@@ -14083,7 +14083,10 @@ ns:Register("test", "buttons: docked, the modifier is above the key bind and the
         t:ok(tp == "BOTTOMLEFT" and trel == BB._keyText and trp == "TOPLEFT", "the self button's modifier is written above its bind")
         if BB.Docked() and not InCombatLockdown() then
             local kp, krel, krp = BB._keyText:GetPoint(1)
-            t:ok(kp == "LEFT" and krel == _G.FlowBuffButton and krp == "RIGHT", "docked: its bind at the middle of its right side")
+            -- (Your buttons in the right half of the screen: all of it the other way round.)
+            local near, far = "LEFT", "RIGHT"
+            if BB.placedSide == "right" then near, far = far, near end
+            t:ok(kp == near and krel == _G.FlowBuffButton and krp == far, "docked: its bind at the middle of the side toward the middle of the screen")
         end
     end
     local held = ns.careKeys.HeldStep

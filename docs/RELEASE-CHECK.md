@@ -27,7 +27,9 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.310; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.311; unchecked)
+
+- [ ] (26.53.311) Type each: `/flow test threat bar`, `/flow test frames: the full look`, `/flow test nameplates: numbers`, `/flow test buttons: docked`, then `/reload`. **See:** 0 failed each time, at your usual UI scale and once at another. **(unchecked)**
 
 - [ ] (26.53.310) With Auto on and no zone ticked open the Flow menu, Zones. **See:** one row at the top, "Let Auto manage zones", ticked; the zones grey without a tick, only the one you're on gold with its arrow. Point at a grey one. **See:** its tip ends with what a click does. Click it. **See:** the menu stays, that zone is ticked, the top tick is off, the rows are in their usual colours. **(unchecked)**
 - [ ] (26.53.310) Tick a second zone, tick "Let Auto manage zones", close the menu, open it again. **See:** grey and no ticks, and the arrow's step is the same. Take the tick off. **See:** your two ticks are back. Untick both. **See:** "Tick a zone (<zone> goes on until you do)" in gold; the route isn't empty. Close the menu and open it a few seconds later. **See:** the top tick is on again. **(unchecked)**
