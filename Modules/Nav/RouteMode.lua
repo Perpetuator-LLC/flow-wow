@@ -14,6 +14,8 @@
 --     -- (26.53.216) A mode with zones of its own to tick: while it's on, every zone tick is one of these and yours aren't touched.
 --     picks = fn() -> { [zone] = any },  setZone = fn(zone, on),  setZones = fn({ [zone] = true }),
 --     doneZones = fn() -> { [zone] = true },  zoneLine = fn() -> who chooses the zone, in words,
+--     flowPicks = fn() -> bool,     -- (26.53.307) it picks them itself now: their rows are dimmed (N.ZoneDim), and a click on one makes them yours to tick
+--     zoneTip = fn(zone) -> what its tick means now, or what a click does,
 --     choosing = fn() -> bool,      -- it's ticked and about to lead, its zone not chosen yet: the ticks are its own already (RM.Zoned)
 --     filter = fn(steps) -> steps,  aside = fn() -> every step before the cut, words,
 --     asideBy = fn(words) -> who, how to undo it,         -- for Flow Quest Log, when the words are its own

@@ -2489,6 +2489,11 @@ function N.AheadNote(above)
         above, above == 1 and "" or "s")
 end
 
+-- (26.53.307) While Flow picks the zones (Auto, FM.Mine) a zone's row is dimmed and still takes a click: nil, or true. Not the one it's on.
+function N.ZoneDim(zone)
+    local RM = ns.routeMode
+    return RM.AskZoned("flowPicks") == true and not (RM.Ask("zones") or {})[zone] or nil
+end
 -- "Every zone, by continent" (0.35.523): every zone with quests you haven't
 -- done, whatever their levels, under its continent (yours first), the
 -- lowest first; a tick picks it. Pure but for the lookups, which the tests
@@ -2506,11 +2511,13 @@ function N.EveryZoneItems(rows, myCont, isOn, here)
         for _, r in ipairs(N.NotCities(g.zones, N.IsCity)) do   -- (0.35.789: cities aren't picked)
             local levels = (r.min and r.max) and (r.min == r.max and (" level " .. r.min) or string.format(" levels %d-%d", r.min, r.max)) or ""
             local zone = r.zone
+            local function tip()
+                return string.format("%d quest%s you haven't done. ", r.quests or 0, (r.quests or 0) == 1 and "" or "s") .. (ns.routeMode.AskZoned("zoneTip", zone) or "Ticked: one of your zones.")
+            end
             items[#items + 1] = { text = tostring(r.name) .. ":" .. levels .. (zone == here and " (you're here)" or ""), stay = true, every = zone,
-                checked = isOn(zone),
-                tip = string.format("%d quest%s you haven't done. Ticked: one of your zones.", r.quests or 0, (r.quests or 0) == 1 and "" or "s"),
+                checked = isOn(zone), dim = N.ZoneDim(zone), tip = tip(),
                 func = function() N.SetZoneOn(zone, not N.ZoneTicked(zone)) end,
-                refresh = function(it) it.checked = N.ZoneTicked(zone) end }
+                refresh = function(it) it.checked, it.dim, it.tip = N.ZoneTicked(zone), N.ZoneDim(zone), tip() end }
         end
     end
     -- (0.35.814: "< Your zones" is the first row now, and every pop-out's: Menu.lua's back rows.)
@@ -2542,7 +2549,8 @@ function N.ZoneLines()
     local choices = N.ZoneChoicesNow()
     if #choices == 0 then return { "zones: none with quests for you yet" } end
     local who = ns.routeMode.AskZoned("zoneLine")
-    local out = { who and (who .. ". Zones, [x] yours:") or string.format("your questing zones, [x] picked (%d quest steps left out of the route now%s):", N.zoneLeftOut or 0,
+    local flow = ns.routeMode.AskZoned("flowPicks") == true
+    local out = { who and (who .. (flow and ". The zones with something for you:" or ". The zones, [x] ticked:")) or string.format("your questing zones, [x] picked (%d quest steps left out of the route now%s):", N.zoneLeftOut or 0,
         N.ZonesFirstOn() and "; finishing the picked zones first" or "") }
     -- (26.51.21) The zones being worked now, as the Flow Tracker says it.
     if N.ZonesFirstOn() and N.zoneNote then out[#out + 1] = "  now: " .. N.zoneNote end
@@ -2553,7 +2561,8 @@ function N.ZoneLines()
         out[#out + 1] = "  " .. (c.on and "[x] " or "[ ] ") .. N.ZoneChoiceText(c)
         if c.left then out[#out + 1] = "        " .. ns.zonesLeft.SplitText(c.left) end   -- (26.52.81: which quests those are)
     end
-    out[#out + 1] = "  /flow zones on <zone> picks a zone; /flow zones off <zone> leaves it out; /flow zones all | none | here; /flow zones first (on or off)"
+    out[#out + 1] = who and "  /flow zones on <zone>: only the zones you tick, this one too; /flow zones off <zone> unticks it; /flow zones here: only this one; /flow zones none: Flow picks the zones"
+        or "  /flow zones on <zone> picks a zone; /flow zones off <zone> leaves it out; /flow zones all | none | here; /flow zones first (on or off)"
     return out
 end
 ns.commands.zones = function(arg)
@@ -2634,7 +2643,7 @@ function N.UntickItem(always)   -- (always: the row also when there's nothing to
     if it.disabled and not always then return nil end
     return it
 end
--- The Flow menu's entries: "Auto: Flow manages your zones", then a tick a zone (your zones, then the suggested,
+-- The Flow menu's entries: "Auto: Flow manages your zones", while it leads who picks the zones, then a tick a zone (your zones, then the suggested,
 -- then the rest, each with its levels and a tooltip of what it holds), then
 -- (under a line) the quick choices. ("Finish each zone before leaving it" is
 -- under Order.)
@@ -2664,7 +2673,9 @@ function N.ZoneMenuItems()
         it.refresh(it)
         items[#items + 1] = it
     end
-    items[1], items[2] = top, FM.LineItem()
+    items[1] = top
+    items[2], items[3] = FM.ChoiceItems()
+    items[4] = FM.LineItem()
     local spent = N.UntickItem(true)
     local had = not spent.disabled   -- (after its click it stays, and says there's nothing more)
     yours(spent, function(row) had = had or not row.disabled return had end)
@@ -2673,14 +2684,14 @@ function N.ZoneMenuItems()
     -- city gives you instead, for anyone looking for the Undercity.
     for _, c in ipairs(choices) do
         local function zoneTip()
-            return RM.Zoned() and FM.ZONE_TIP or N.ZonesFirstOn() and "Ticked: new quests from it are on your route, once what you started is done. Unticked: none are. The quests you started there count either way: the route finishes one zone at a time."
+            return RM.AskZoned("zoneTip", c.zone) or N.ZonesFirstOn() and "Ticked: new quests from it are on your route, once what you started is done. Unticked: none are. The quests you started there count either way: the route finishes one zone at a time."
                 or "Ticked: you quest here, and its quests are on your route. Unticked: left out (quests in your log stay there)."
         end
-        local it = { text = N.ZoneChoiceText(c), stay = true, checked = N.ZoneTicked(c.zone), zoneRow = true, tip = zoneTip(),
+        local it = { text = N.ZoneChoiceText(c), stay = true, checked = N.ZoneTicked(c.zone), dim = N.ZoneDim(c.zone), zoneRow = true, tip = zoneTip(),
             func = function() N.SetZoneOn(c.zone, not N.ZoneTicked(c.zone)) end,
             refresh = function(row)
                 c = asNow(c)
-                row.checked, row.text, row.tip = N.ZoneTicked(c.zone), N.ZoneChoiceText(c), zoneTip()
+                row.checked, row.text, row.tip, row.dim = N.ZoneTicked(c.zone), N.ZoneChoiceText(c), zoneTip(), N.ZoneDim(c.zone)
             end }
         -- (Its tooltip is made when it's asked for: with Ctrl held or not, and with what has been read by then.)
         items[#items + 1] = setmetatable(it, { __index = function(_, key)
@@ -2708,7 +2719,6 @@ function N.ZoneMenuItems()
     end
     -- ("Select all zones", not "Select all": Route includes has a Select all
     -- of its own, and no entry may be in the Flow menu twice.)
-    items[#items + 1] = FM.FreeItem()
     yours({ text = "Select all zones", stay = true, func = function() N.SelectZones("all") end })
     yours({ text = "Select no zones", stay = true, func = function() N.SelectZones("none") end,
         tip = "Untick every zone, then tick the ones you want." })

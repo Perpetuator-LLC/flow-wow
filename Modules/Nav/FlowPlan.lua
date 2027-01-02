@@ -88,7 +88,11 @@ function FP.SetZone(zone, on, name)
     local N = ns.nav
     local was = N.ZoneTicked(zone) and true or false
     if was == on then return end
-    note(onOff(name, on), function() N.SetZoneOn(zone, was) end)
+    local flow = ns.routeMode.AskZoned("flowPicks") == true   -- (Auto picked the zones: undone, it does again)
+    note(onOff(name, on), function()
+        N.SetZoneOn(zone, was)
+        if flow and ns.routeMode.Zoned() then ns.routeMode.AskZoned("setZones", {}) end
+    end)
     N.SetZoneOn(zone, on)
 end
 FP.Over = over
@@ -514,6 +518,10 @@ FP.KINDS = { "quests", "newQuests", "lowQuests" }
 function FP.Choices()
     local N, F = ns.nav, ns.focus
     local o = { leads = FP.Leads(), kinds = {}, lines = nil, zones = FP.Zones(), quests = FP.Quests(), zonesFirst = N.ZonesFirstOn() }
+    if ns.routeMode.Zoned() then   -- (Auto's ticks: in its own words)
+        o.zoneHead = ns.routeMode.AskZoned("flowPicks") and "Zones: Flow picks them" or "Zones: only the ones you tick"
+        o.zoneTip = function(zone) return ns.routeMode.AskZoned("zoneTip", zone) end
+    end
     for i, key in ipairs(FP.KINDS) do
         local def = ns:Get("routeKind", key)
         o.kinds[i] = { key = key, name = ns.whyHere.TickName(def.label), tip = def.tip, on = N:YourTick(key) and true or false }

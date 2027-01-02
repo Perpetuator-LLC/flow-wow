@@ -78,12 +78,12 @@ function V.Wishes(o)
         end
         if #o.dungeons == 0 then add({ say = "None at your level." }) end
     end
-    add({ head = o.zonesFirst and "Zones: new quests from the ticked ones" or "Zones: only the ticked ones" })
+    add({ head = o.zoneHead or o.zonesFirst and "Zones: new quests from the ticked ones" or "Zones: only the ticked ones" })
     local does = o.zonesFirst and "Ticked: its new quests are on your route, once what you started is done. Not ticked: none are, but the quests you started there count."
         or "Ticked: its quests are on your route. Not ticked: they aren't."
     for _, z in ipairs(o.zones) do
         add({ text = z.name, right = z.words, on = z.on, stale = z.stale, zone = z.zone, set = function() FP.SetZone(z.zone, not z.on, z.name) end,
-            tip = { z.name, z.names, does .. (z.suggested and " Flow suggests it at your level." or "") .. (z.take == nil and " How many quests there are to pick up isn't known yet." or "") } })
+            tip = { z.name, z.names, (o.zoneTip and o.zoneTip(z.zone) or does) .. (z.suggested and " Flow suggests it at your level." or "") .. (z.take == nil and " How many quests there are to pick up isn't known yet." or "") } })
     end
     if #o.zones == 0 then add({ say = "None known yet." }) end
     return out

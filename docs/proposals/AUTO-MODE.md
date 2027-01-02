@@ -41,11 +41,13 @@ through those." Tick them in the Flow menu, Zones: Flow works only through those
 there now, and the most of them on a tie. None ticked: Flow picks.
 
 - A click adds or removes one. Flow chooses once, when you've stopped ticking and the menu is closed; the zone being worked goes on when it's still yours.
-- "Untick my 3 zones: Flow picks again" clears them all and finishes the zone it's on. Unticking the one being worked by hand moves on.
+- Two choices at the top of the Zones menu say which of the two it is (26.53.307): "Flow picks the zones", with the zones dimmed and no tick shown, and "Only the zones I tick". A click on
+  a dimmed zone is the second with that zone ticked. Back to the first finishes the zone it's on and keeps the ticks for the next time. The second with none ticked asks for one; closed like that, Flow picks.
+  Unticking the one being worked by hand moves on.
 - A zone with nothing left for you, or only quests far below you (with Low-level quests ticked, those are done first), unticks itself: the Zones list's own "done for now" (`N.ZoneWork`, `N.SpentZones`), three
   gatherings and ten seconds in a row. Chat says it once, its row says it, and it's offered again when there's a quest to take there or you've gained a level.
 - The ticks are Auto's own. The zones you ticked before aren't written while it's on, and count again when it's off.
-- The list's top line says who chooses and which zone is on now; that zone has its own sign, the ticks are yours.
+- The zone it's on now has its own sign in the list; the ticks are yours.
 
 It stays there until nothing you can do is left (three gatherings and ten seconds in a row), or a minute with quests to take and no
 step for them. A level gained or a better zone never moves you. You can say "not this zone", or tick your own.

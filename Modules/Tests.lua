@@ -16077,7 +16077,7 @@ ns:Register("test", "click: quest steps are counted by zone, and a zone can be l
         ns.db.nav.zonesOn = { [1] = true, [2] = true }
         local items = N.ZoneMenuItems()
         local ticks = 0
-        for _, it in ipairs(items) do if it.checked ~= nil and not it.autoRow then ticks = ticks + 1 end end
+        for _, it in ipairs(ns.menu.Here(items)) do if it.checked ~= nil and not it.autoRow then ticks = ticks + 1 end end
         t:eq(ticks, 2, "the Flow menu has a tick a zone")
         local tick
         for _, it in ipairs(items) do if it.text and it.text:find("^Stonetalon") then tick = it end end   -- (the line under them has no words)

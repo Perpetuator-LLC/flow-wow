@@ -1,5 +1,16 @@
 # Changelog
 
+## 26.53.307
+
+Not checked in game yet:
+
+- **The Zones menu says who picks the zones while Auto is on.** Two choices at the top, one of them always lit: "Flow picks the zones" and "Only the zones I tick". While Flow picks, the zones are grey and show no ticks; only the one you're on stands out.
+- **Click a grey zone and it's yours to choose**: "Only the zones I tick" lights up with that zone ticked, and Auto stays in the zones you tick, one at a time. Point at a zone to see what a click does.
+- **Your ticks aren't lost.** Go back to "Flow picks the zones" and they're kept; choose "Only the zones I tick" again and they're back, but for zones you skipped or finished since. What you had ticked in Auto before this version is still ticked.
+- With no zone ticked the menu says "Tick a zone", and your route goes on where it is. Close the menu like that and Flow picks again, as it does after your last ticked zone is done.
+- "Untick my 3 zones: Flow picks again" and the line that said who was choosing are gone: the two choices say it.
+- The Auto tick's tip says how it differs from Shortest. The Flow Tracker's tip, Flow Planner and `/flow zones` use the same words. With Shortest or a custom route the menu is as it was.
+
 ## 26.53.306
 
 Not checked in game yet:

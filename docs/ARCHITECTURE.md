@@ -972,8 +972,11 @@ buttons (`SORTS`, MapOverlay.lua) and the Flow menu's Order (`Menu.OrderItems`) 
 Most XP was an order of its own until then. `X.Carry` turns a saved "xp" into "distance" once, and `X.SayGone` says so in chat to the first character without Auto.
 Nobody's Auto is switched on for that: it would take their zones over. Shortest kept one part of it: quests `X.ABOVE` levels above you and more wait (`X.TooHigh`).
 
-**The zones menu** (`N.ZoneMenuItems`): `FM.TopItem` is always its first row, `FM.LineItem` under it says who picks and the zone of now, `FM.FreeItem` is the one
-click that clears your picks while Auto is on. Auto's own menu (`FM.MenuItems`, 26.53.297) says what it does now and who chose it (`FM.NowLines`), then "Skip <zone>" with the zone
+**The zones menu** (`N.ZoneMenuItems`): `FM.TopItem` is always its first row. While Auto leads (`RM.Zoned`) two choices stand under it, one always lit (`FM.ChoiceItems`, 26.53.307): "Flow picks the
+zones" (`FM.LetFlow`) and "Only the zones I tick" (`FM.OnlyMine`); `FM.Mine()` is the one answer to which it is, and the mode's `flowPicks` / `zoneTip` for other files. While Flow picks, `N.ZoneDim` dims every
+zone's row but the one being worked (a menu row's `dim`: grey, and it takes a click), and a click on one is the second choice with it ticked. The ticks wait in `ns.db.focusMode.kept` meanwhile (`FM.Kept`). The second choice
+with none ticked is `FM.asking`, never saved: it stands while the menu is open, the route goes on where it is, and a closed menu is Flow's choice again. `FM.LineItem` shows only what no other row says: tick a zone, it's
+choosing, it starts when the menu closes, what Auto waits for. `FM.PickLine` has the same words for the chat, Flow Planner and the diagnostics. Auto's own menu (`FM.MenuItems`, 26.53.297) says what it does now and who chose it (`FM.NowLines`), then "Skip <zone>" with the zone
 that would come next: `FM.Next` asks `FK.Pick` with that one left out, from counts at most `FM.WEIGHED` seconds old that `FM.LookAhead` makes over frames as the menu opens; then "Bring back <zone>" (`FM.BringBack`; `skipTicked`: one you had ticked is ticked again). An area being finished first (`FM.split`) is a line and a Skip of its own (26.53.298).
 **The arrow's line** (`RM.ArrowLine`, `RM.UpdateArrowLine`): with something `everyday` leading it's up for the mouse only (`RM.Peek`, gone `RM.PEEK_SECS` after it), in no other line's way (`RM.Peeking`, `N.LayoutLines`). With it on no zone is ticked but the ones you picked for it, and the rows that are about your own ticks are `gone`.
 
@@ -993,7 +996,7 @@ old name, so who had it on has it on. Every name a player reads is `FM.NAME` and
 - `Modules/Nav/Carried.lua` (`ns.carried`, 26.53.291): did you bring yourself to this zone, and not because the route asked (your own hearthstone, a portal, a flight you chose)? `CA.Look`
   sees a place you couldn't have walked to since you last stood somewhere (`CA.Jumped`) and that no trip was held for (`CA.Asked`); `CA.Here(zone)` is the answer. Then the zone is the one
   you're in at once: `FK.Area` doesn't wait its 30 s or 5 min (unless the next step is in a third zone), nor does `FZ.Settled` its minute, and `FZ.Look` takes no craft at hand for an errand.
-- The player's ticks under Auto (26.53.216) are `ns.db.focusMode.pin`, read only through `FM.Picks()`. `FM.SetPick`, `FM.SetPicks` and `FM.LetFlow` change
+- The player's ticks under Auto (26.53.216) are `ns.db.focusMode.pin`, read only through `FM.Picks()`. `FM.SetPick`, `FM.SetPicks`, `FM.OnlyMine` and `FM.LetFlow` change
   them; `FM.Settle` chooses once, after the last click with the menu closed. `FM.Watched` is what `FM.Tick` asks "done?" of: the zones worked, and the
   ticked ones that wait, by `N.ZoneWork` and `N.SpentZones` on the counts `FM.Filter` made (`FM.waits`).
 - `Modules/Nav/FocusMode.lua` (`ns.focusMode`, saved per character in `ns.db.focusMode`) is the route mode. `FM.Filter` cuts, on copies: a source's own

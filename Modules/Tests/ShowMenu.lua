@@ -235,7 +235,7 @@ ns:Register("test", "auto menu: what it's doing now and who chose it, then skip 
         with(FM, "LookAhead", function() return false end, function() with(FM, "Here", function() return nil end, function()
             local items = FM.MenuItems()
             local now, at = find(items, "now", true)
-            t:eq(now and now.text, "Now: Arathi Highlands (Auto's pick)", "what it does now")
+            t:eq(now and now.text, "Now: Arathi Highlands (Flow's pick)", "what it does now")
             local skip, after = find(items, "skipZone", 1417)
             t:ok(at == 2 and after == at + 2, "first, then a line and the skip: " .. rows(items))
             t:eq(skip and plain(skip.text), "Skip Arathi Highlands", "not weighed yet: no guess")
@@ -325,7 +325,7 @@ ns:Register("test", "click: auto menu: finishing one zone and then another: both
         with(FM, "LookAhead", function() return false end, function() with(FM, "Here", function() return nil end, function()
             with(ns.nav, "ZoneNameOf", function(z) return ({ [1417] = "Arathi Highlands", [1434] = "Stranglethorn Vale" })[z] or tostring(z) end, function()
                 local items, finish, later = two(s, said)
-                t:eq(items[2].text .. " / " .. items[3].text, "Now: finishing Arathi Highlands (2 quests) / Next: Stranglethorn Vale (Auto's pick)", "both, in the order they come")
+                t:eq(items[2].text .. " / " .. items[3].text, "Now: finishing Arathi Highlands (2 quests) / Next: Stranglethorn Vale (Flow's pick)", "both, in the order they come")
                 t:eq(plain(finish.text), "Skip Arathi Highlands  next: Stranglethorn Vale", "the one being finished")
                 t:ok(finish.tip:find("Leave now, on to Stranglethorn Vale. Its quests wait, none is dropped", 1, true), finish.tip)
                 t:eq(plain(later.text), "Skip Stranglethorn Vale  next: Badlands", "the one after it")
@@ -352,7 +352,7 @@ ns:Register("test", "click: auto menu: finishing one zone and then another: both
                 FM.split = { zone = 1417, n = 2 }
                 local one, n = FM.MenuItems(), 0
                 for _, it in ipairs(one) do if it.skipZone then n = n + 1 end end
-                t:ok(one[2].text == "Now: Arathi Highlands (Auto's pick)" and one[3].rule and n == 1, "the same zone is said once: " .. rows(one))
+                t:ok(one[2].text == "Now: Arathi Highlands (Flow's pick)" and one[3].rule and n == 1, "the same zone is said once: " .. rows(one))
             end)
         end) end)
     end)

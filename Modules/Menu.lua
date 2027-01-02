@@ -2,6 +2,7 @@
 --   ns.menu:Open(items)   at the cursor
 -- items: { text, func, checked = bool|nil, radio = bool, disabled = bool, right = fn (a right-click),
 --          title = bool, sep = true, stay = bool, tip = "...", refresh = fn,
+--          dim = true (grey as one that's disabled, but it takes a click: something else decides now, and a click changes that; 26.53.307),
 --          step = fn(1 or -1), says = fn -> words (a row with - and + at its right and a value between them, Menu.Step; 26.53.227),
 --          swatch = fn(texture) (paints the strip at the row's right: a pick by eye, ns.ui.Drop), try = fn(on) (pointed at, and no longer
 --          or the menu gone: shown where it counts, nothing saved; 26.53.252),
@@ -581,6 +582,8 @@ layout = function(f, list, items, at)
                 r.text:SetText("|cffffd200" .. (it.text or "") .. "|r")
             elseif it.disabled then
                 r.text:SetText("|cff777777" .. (it.text or "") .. "|r")
+            elseif it.dim then   -- (all of it: no colour of its own stands out)
+                r.text:SetText("|cff777777" .. Menu.Plain(it.text or "") .. "|r")
             else
                 r.text:SetText(it.text or "")
             end

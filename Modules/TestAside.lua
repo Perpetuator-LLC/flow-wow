@@ -57,6 +57,7 @@ ns:Register("testAside", "nav", {
 })
 -- (26.53.215) Auto as you have it: its zones, and what you had put first before it. What a test clicks is said to one that's off.
 ns:Register("testAside", "focus", { of = function() return ns.db end, empty = { "focusMode" } })
+ns:Register("testAside", "focus, a zone asked for", { of = function() return ns.focusMode end, none = { "asking" } })   -- (26.53.307)
 -- (26.53.149) The flight or the ship you're on: Going.lua says you stand on the ground, and a plan made with that would be the one
 -- kept for your landing. (taxiTrip and lastSpeed, above: the flight itself, and how fast you last moved.)
 ns:Register("testAside", "aloft", { of = function() return ns.aloftPlan end, none = { "state", "aboard" } })

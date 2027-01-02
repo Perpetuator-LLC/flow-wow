@@ -152,7 +152,7 @@ end)
 -- fn(state, said, nav) with an Auto of the test's own that may lead, and made-up choices of yours. Nothing is gathered
 -- or printed; everything is put back, also after an error.
 local KEPT = { "zonesOn", "dungeonRun", "selectedKey", "sorter", "baseSorter", "focus", "zonesFirst", "hidden", "kinds" }
-local MODS = { "all", "how", "aside", "left", "kept", "of", "gen", "area", "split", "none", "wants", "choosing", "weighed", "looking", "nothing", "noData", "ranked", "lookedAt", "loadedAt", "lookedLevel", "waits", "batch", "ranOut", "asked", "full", "held", "ids", "lowIds", "counting" }
+local MODS = { "all", "how", "aside", "left", "kept", "of", "gen", "area", "split", "none", "wants", "choosing", "weighed", "looking", "nothing", "noData", "ranked", "lookedAt", "loadedAt", "lookedLevel", "waits", "batch", "ranOut", "asked", "full", "held", "ids", "lowIds", "counting", "asking" }
 local function lead(fn)
     local N, nav = ns.nav, ns.db.nav
     local was, mods, said = {}, {}, {}
@@ -168,7 +168,7 @@ local function lead(fn)
     nav.kinds.lowQuests = false
     N.selection, FM.testing, FM.noData, FM.wants, FM.choosing, FM.all = nil, true, nil, nil, nil, nil
     FM.weighed, FM.looking = nil, nil
-    FM.held, FM.ids, FM.lowIds, FM.counting = {}, {}, {}, nil
+    FM.held, FM.ids, FM.lowIds, FM.counting, FM.asking = {}, {}, {}, nil, nil
     FM.how, FM.aside, FM.left, FM.waits, FM.area, FM.split, FM.none, FM.batch, FM.ranOut, FM.ranked = {}, {}, {}, {}, nil, nil, {}, nil, nil, nil
     local ok, err = pcall(function()
         with(N, "RequestCollect", function() end, function()
@@ -503,7 +503,7 @@ local function drawn(items)
     local m = { rows = {}, n = 0, seen = {} }
     for _, it in ipairs(ns.menu.Here(items)) do
         m.n = m.n + 1
-        if it.autoRow then m.auto = it elseif it.whoPicks then m.line = it elseif it.letFlow then m.free = it elseif it.untick then m.untick = it
+        if it.autoRow then m.auto = it elseif it.whoPicks then m.line = it elseif it.kind == "zonesBy" then m[it.choice] = it elseif it.untick then m.untick = it
         elseif it.zoneRow then m.rows[#m.rows + 1] = it; m[it.text:match("Arathi") or it.text:match("Strangle") or "?"] = it
         elseif it.text and it.text:find("^Select") then m.select = (m.select or 0) + 1
         elseif it.text and it.text:find("^Quest in") then m.here = it end
@@ -678,6 +678,165 @@ ns:Register("test", "auto: the row stands first under Order in the Flow menu, an
 end)
 
 -------------------------------------------------------------------------------
+-- Who picks the zones: two choices, one always lit (26.53.307)
+-------------------------------------------------------------------------------
+local NAMES = { [1417] = "Arathi Highlands", [1434] = "Stranglethorn Vale", [1418] = "Badlands" }
+-- fn(items, state, said, nav, menu): the Zones menu of an Auto that's on Arathi, two zones in the list. menu.up: is it open?
+local function zonesMenu(fn)
+    lead(function(s, said, nav)
+        local N, W, menu = ns.nav, ns.whereNext, { up = true }
+        local function row(name) return { name = name, quests = 5, take = 4, xp = 9000, min = 36, max = 40, class = 0, kinds = {} } end
+        local where = { [1417] = row(NAMES[1417]), [1434] = row(NAMES[1434]) }
+        with(W, "ByZone", function() return where end, function() with(W, "byUi", where, function() with(W, "EveryByZone", function() return {} end, function()
+        with(N, "zoneSummary", {}, function() with(ns.zoneRewards, "Look", function() return false end, function() with(N, "PlayerPos", function() return nil end, function()
+        with(FM, "Here", function() return 1417 end, function() with(ns.menu, "IsUp", function() return menu.up end, function()
+        with(N, "ZoneNameOf", function(z) return NAMES[z] or tostring(z) end, function()
+            fn(N.ZoneMenuItems(), s, said, nav, menu)
+        end) end) end) end) end) end) end) end) end)
+    end)
+end
+-- The choice that's lit, "flow" or "mine"; both, or neither: in words.
+local function lit(m) return (m.flow and m.flow.checked and "flow" or "") .. (m.mine and m.mine.checked and "mine" or "") end
+
+ns:Register("test", "click: auto: Flow picks the zones, or only the ones you tick: your ticks are there again when you switch back", function(t)
+    zonesMenu(function(items, s, _, nav)
+        local m = drawn(items)
+        t:eq(lit(m), "flow", "none ticked: Flow's choice")
+        t:eq(ns.menu.Here(items)[2], m.flow, "right under Auto")
+        t:eq(ns.menu.Here(items)[3], m.mine, "and the other under it")
+        m.Strangle.func()
+        m = drawn(items)
+        t:ok(lit(m) == "mine" and m.Strangle.checked and not m.Strangle.dim, "a click on a dimmed zone: yours, that one ticked")
+        m.flow.func()
+        m = drawn(items)
+        t:ok(lit(m) == "flow" and not m.Strangle.checked and m.Strangle.dim and s.pin == nil, "back to Flow: no tick shows")
+        t:ok(m.Arathi.tip:find("Stranglethorn Vale as before", 1, true), "a zone's tip names what comes with it: " .. tostring(m.Arathi.tip))
+        local n = s.n
+        m.flow.func()
+        t:ok(s.n == n and s.kept and s.kept[1434], "a click on the one that's lit changes nothing")
+        m.mine.func()
+        m = drawn(items)
+        t:ok(lit(m) == "mine" and m.Strangle.checked and not m.Arathi.checked and s.kept == nil, "yours again: the same tick")
+        -- A dimmed zone clicked with ticks kept: those and this one. One of those: it's ticked, not taken off.
+        m.flow.func()
+        drawn(items).Arathi.func()
+        t:ok(s.pin[1434] and s.pin[1417], "the kept one and the one clicked")
+        m.flow.func()
+        drawn(items).Arathi.func()
+        t:ok(s.pin[1434] and s.pin[1417], "clicked while it's among the kept: ticked")
+        -- Kept, and skipped or done since: not ticked again.
+        m.flow.func()
+        s.skip = { [1434] = "Stranglethorn Vale" }
+        m.mine.func()
+        t:ok(s.pin and s.pin[1417] and not s.pin[1434], "one you said no to since stays away")
+        t:ok(nav.zonesOn[1413] and next(nav.zonesOn, 1413) == nil, "your zones without Auto are as they were")
+        FM.Stop()
+        m = drawn(items)
+        t:ok(lit(m) == "" and m.select == 2 and not m.Strangle.dim and not m.Arathi.dim, "Auto off: the menu as it was")
+        FM.Start()
+        t:ok(lit(drawn(items)) == "flow" and s.kept == nil, "on again: Flow picks")
+    end)
+end)
+
+ns:Register("test", "click: auto: only the zones you tick, and none ticked: it asks for one, the route goes on, and a closed menu is Flow's choice", function(t)
+    zonesMenu(function(items, s, said, _, menu)
+        local m = drawn(items)
+        m.mine.func()
+        m = drawn(items)
+        t:eq(lit(m), "mine", "chosen, with nothing ticked")
+        t:eq(plain(m.line and m.line.text), "Tick a zone (Arathi Highlands goes on until you do)", "it says what to do")
+        t:ok(not m.Strangle.dim and not m.Strangle.checked, "the zones are to be ticked")
+        t:ok(FM.Names() == "Arathi Highlands" and ns.nav.ZonesSel()[1417] and FM.On(), "the route is as it was")
+        m.Strangle.func()
+        m = drawn(items)
+        t:ok(m.Strangle.checked and not plain(m.line and m.line.text or ""):find("Tick a zone", 1, true), "one ticked: no longer asked")
+        m.Strangle.func()
+        m = drawn(items)
+        t:ok(lit(m) == "mine" and plain(m.line.text):find("^Tick a zone"), "your last one unticked in the menu: asked again, so you can tick another")
+        menu.up = false
+        t:eq(FM.Mine(), true, "closed just now: a click a moment later still counts")
+        FM.asking = GetTime() - FM.PICK_SECS - 1
+        t:eq(lit(drawn(items)), "flow", "closed with none ticked: Flow picks, and the menu says so")
+        t:ok(not said.choose, "nothing was chosen anew for it")
+        -- The same from chat: no menu that waits for a tick.
+        ns.commands.zones("on strangle")
+        t:ok(s.pin and s.pin[1434] and said[#said]:find("^Only the zones you tick: "), "/flow zones on: " .. tostring(said[#said]))
+        ns.commands.zones("off strangle")
+        t:ok(not FM.Mine() and said[#said]:find("^Flow picks the zones: "), "/flow zones off, the last one: " .. tostring(said[#said]))
+        ns.commands.zones("on strangle"); ns.commands.zones("none")
+        t:ok(not FM.Mine() and s.kept and s.kept[1434], "/flow zones none: Flow picks, and the tick is kept")
+        local lines = table.concat(ns.nav.ZoneLines(), "\n")
+        t:ok(lines:find("^Flow picks the zones: ") and not lines:find("[x] Str", 1, true), "/flow zones: " .. lines:sub(1, 90))
+    end)
+end)
+
+ns:Register("test", "auto: who picks: a zone that runs out or is skipped, the zone you're in only, and ticks saved before", function(t)
+    zonesMenu(function(items, s, said)
+        s.pin = { [1417] = NAMES[1417], [1434] = NAMES[1434] }
+        t:eq(lit(drawn(items)), "mine", "ticks there from before this version: yours")
+        FM.Leave(1434, "Stranglethorn Vale is done for now", "a zone done")
+        t:eq(lit(drawn(items)), "mine", "one done: the other is still yours")
+        FM.Leave(1417, "Arathi Highlands is done for now", "a zone done")
+        t:ok(lit(drawn(items)) == "flow" and said.choose, "the last one: Flow picks")
+        s.pin = 1434
+        t:eq(lit(drawn(items)), "mine", "one zone's number, from long ago: yours")
+        s.pin = nil
+        t:eq(lit(drawn(items)), "flow", "none saved: Flow's")
+        s.pin = { [1417] = NAMES[1417] }
+        FM.Skip(1417)
+        t:eq(lit(drawn(items)), "flow", "your only zone skipped: Flow picks another")
+        s.pin, s.skip, s.kept = nil, nil, { [1434] = NAMES[1434] }
+        ns.routeMode.AskZoned("setZones", { [1417] = true })
+        t:ok(lit(drawn(items)) == "mine" and s.pin[1417] and not s.pin[1434] and s.kept == nil, "Current zone only: that one and no other")
+    end)
+end)
+
+ns:Register("test", "click: auto: Every zone, by continent is dimmed too while Flow picks, and its click is the same", function(t)
+    zonesMenu(function(items, s)
+        local N, list = ns.nav, {}
+        local rows = { { zone = 1417, name = NAMES[1417], quests = 3, cont = 0 }, { zone = 1418, name = NAMES[1418], quests = 1, cont = 0 } }
+        for _, it in ipairs(N.EveryZoneItems(rows, 0, N.ZoneTicked, nil)) do if it.every then list[it.every] = it end end
+        t:ok(list[1418] and list[1418].dim and not list[1418].checked and not list[1417].dim, "dimmed, but for the one it's on")
+        t:ok(list[1418].tip:find("1 quest you haven't done. Flow picks the zones now. Click: ", 1, true), list[1418].tip)
+        list[1418].func()
+        list[1418].refresh(list[1418])
+        t:ok(list[1418].checked and not list[1418].dim and s.pin[1418] and lit(drawn(items)) == "mine", "a click: yours, with it ticked")
+    end)
+end)
+
+ns:Register("test", "auto: Flow Planner says who picks the zones, and its Undo gives Flow's choice back", function(t)
+    zonesMenu(function(items, s, _, _, menu)
+        local FP, back = ns.flowPlan, nil
+        menu.up = false
+        s.kept = { [1418] = NAMES[1418] }
+        with(ns.planMoves, "Note", function(_, fn) back = fn end, function() FP.SetZone(1434, true, NAMES[1434]) end)
+        t:ok(s.pin and s.pin[1434] and s.pin[1418], "ticked there: with the kept one")
+        t:eq(ns.routeMode.AskZoned("flowPicks"), false, "yours")
+        back()
+        t:ok(lit(drawn(items)) == "flow" and s.kept and s.kept[1418] and not s.kept[1434], "undone: Flow picks, and what was kept is")
+        local head
+        for _, l in ipairs(ns.planView.Wishes({ kinds = {}, quests = {}, dungeons = {}, zoneHead = "Zones: Flow picks them", zoneTip = FM.ZoneTip,
+            zones = { { zone = 1434, name = NAMES[1434], words = "4", names = "x" } } })) do
+            if l.head and l.head:find("^Zones") then head = l.head end
+            if l.zone then t:ok(l.tip[3]:find("^Flow picks the zones now"), "a zone's tip: " .. l.tip[3]) end
+        end
+        t:eq(head, "Zones: Flow picks them", "over its zones")
+    end)
+end)
+
+ns:Register("test", "menu: a dimmed row is grey all through, and takes a click", function(t)
+    local clicked
+    local items = { { text = "|cffffd200Zone|r - |cffffd100suggested|r", dim = true, stay = true, func = function() clicked = true end } }
+    if ns.menu:Open(items) == false then return end   -- (menus don't open in a fight, if they chose that)
+    local words
+    for _, r in ipairs(ns.menu._Rows and ns.menu._Rows() or {}) do if r.item == items[1] then words = r.text:GetText() end end
+    ns.menu.Click(items[1])
+    ns.menu:Close()
+    if words then t:eq(words, "|cff777777Zone - suggested|r", "one grey") end
+    t:ok(clicked, "a click runs")
+end)
+
+-------------------------------------------------------------------------------
 -- Several zones of yours, one at a time (26.53.216)
 -------------------------------------------------------------------------------
 ns:Register("test", "auto: your zones in order: where you are, the one being worked, then the lowest level, the most quests on a tie", function(t)
@@ -809,20 +968,24 @@ ns:Register("test", "click: auto: the Zones menu: its tick on top takes every ti
             local m = drawn(items)
             t:ok(items[1] == m.auto and plain(m.auto.text) == "Auto: Flow manages your zones" and not m.auto.checked, "the first row, always there")
             t:ok(m.auto.text:find(ns.theme:ModeColor("auto").hex, 1, true), "in its colour")
-            t:ok(not m.line and not m.free and m.select == 2, "off: no line under it; Select all and Select no zones")
-            t:ok(m.Strangle.checked and not m.Arathi.checked, "your own tick")
+            t:ok(not m.line and not m.flow and not m.mine and m.select == 2, "off: no choice and no line under it; Select all and Select no zones")
+            t:ok(m.Strangle.checked and not m.Arathi.checked and not m.Strangle.dim and not m.Arathi.dim, "your own tick, nothing dimmed")
+            t:ok(m.auto.tipLines[2] == FM.VS and FM.VS:find("Shortest goes by distance", 1, true), "its tip says how it differs from Shortest")
             t:eq(ns.menu.SectionState(items), "1 of 2", "the folded row counts them")
             -- On: in the same open menu.
             t:runs("a click on it", m.auto.func)
             m = drawn(items)
             t:ok(s.on and not FM.On() and m.auto.checked, "ticked at once")
             t:ok(not m.Strangle.checked and not m.Arathi.checked, "no zone shows a tick, before it has chosen one too")
-            t:eq(plain(m.line and m.line.text), "Managed by Flow: choosing your zone...", "the line under it")
+            t:ok(m.flow and m.flow.checked and m.mine and not m.mine.checked, "the two choices, Flow's lit")
+            t:eq(plain(m.line and m.line.text), "Choosing one...", "the line under them")
             s.zones = { { zone = ARATHI, name = "Arathi Highlands", why = "made up", now = 9 } }
             FM.Changed("a test")
             m = drawn(items)
-            t:eq(plain(m.line.text), "Managed by Flow: Arathi Highlands now", "then the zone of now")
-            t:ok(not m.select and not m.untick and not m.here and not m.free, "nothing about your own ticks, and nothing to clear")
+            t:ok(m.line == nil and FM.PickLine() == "Flow picks the zones: Arathi Highlands now", "chosen: its own row says it, so no line; the chat's words: " .. FM.PickLine())
+            t:ok(not m.select and not m.untick and not m.here, "nothing about your own ticks")
+            t:ok(m.Strangle.dim and not m.Arathi.dim, "the zones are dimmed, not the one it's on")
+            t:ok(m.Strangle.tip:find("^Flow picks the zones now%. Click: only the zones you tick, with this one ticked%.$"), "what a click does: " .. tostring(m.Strangle.tip))
             t:eq(ns.menu.SectionState(items), "Auto", "the folded row says it too")
             t:ok(m.Arathi.text:find(N.NOW_SIGN, 1, true) == 1 and not m.Arathi.checked, "the zone of now has its sign, not a tick")
             t:ok(m.Arathi.text:find("4 to pick up", 1, true), "its count stays: " .. m.Arathi.text)
@@ -833,19 +996,18 @@ ns:Register("test", "click: auto: the Zones menu: its tick on top takes every ti
             t:runs("a click on a zone", m.Strangle.func)
             m = drawn(items)
             t:ok(m.Strangle.checked and m.auto.checked, "ticked, and Auto stays on")
-            t:ok(plain(m.line.text):find("^Flow works in your zone: it starts"), "the line: " .. m.line.text)
-            t:eq(m.free and m.free.text, "Untick my zone: Flow picks again", "one click clears it")
+            t:ok(m.mine.checked and not m.flow.checked and not m.Strangle.dim and not m.Arathi.dim, "the other choice is lit, and no zone is dimmed")
+            t:ok(plain(m.line.text):find("^It starts "), "the line: " .. m.line.text)
             t:runs("a click on another", m.Arathi.func)
             m = drawn(items)
             t:ok(m.Arathi.checked and m.Strangle.checked, "both ticked")
-            t:eq(plain(m.line.text), "Flow works through your 2 zones: Arathi Highlands now", "the line")
-            t:eq(m.free.text, "Untick my 2 zones: Flow picks again", "and the way back")
+            t:ok(m.line == nil and FM.PickLine() == "Only the zones you tick: Arathi Highlands now", "nothing more to say: " .. FM.PickLine())
             t:eq(m.twice, nil, "no two rows say the same")
             t:runs("a second click", m.Strangle.func)
             t:ok(s.pin[ARATHI] and not s.pin[VALE], "only that one is unticked")
-            t:runs("Flow picks again", m.free.func)
+            t:runs("Flow picks again", m.flow.func)
             m = drawn(items)
-            t:ok(s.pin == nil and not m.free and m.auto.checked and not m.Arathi.checked, "none ticked, Auto goes on")
+            t:ok(s.pin == nil and m.flow.checked and not m.mine.checked and m.auto.checked and not m.Arathi.checked and m.Strangle.dim, "none ticked, Auto goes on")
             t:ok(nav.zonesOn[VALE] and next(nav.zonesOn, VALE) == nil, "the zones you ticked before: as they were")
             -- Its own menu has the same list.
             for _, it in ipairs(FM.ZoneItems()) do if it.zoneRow and it.text:find("Strangle") then t:runs("a click there", it.func) end end

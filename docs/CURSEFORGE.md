@@ -27,6 +27,7 @@ each marked "not checked in game yet": reports are very welcome.
 ## New lately
 
 - **Flow Look follows your steps:** one click on the eye in the Flow Tracker's title bar, and the mobs of the steps where you are come and go by themselves: one key targets them, nothing to type. Names you set yourself stay, and come first (not checked in game yet).
+- **Who picks the zones in Auto, at a glance:** "Flow picks the zones" or "Only the zones I tick", at the top of the Zones menu. Click a greyed zone and it's yours to choose; your ticks are kept when you go back (not checked in game yet).
 - **Which enemy is safe to hit:** under each enemy's health a gray band grows with the tank's threat, and your own line runs inside it. Hit the one with the most bare gray in front of your line; where the line reaches the end, the enemy turns on you. While you tank, the shortest line needs you next (not checked in game yet).
 - **The Flow menu at a glance:** short names, everything you can show or hide in one place (Show), and Windows that only opens windows. The line under the arrow is there only when you point at it, unless something special leads; Auto's menu says which zone comes next if you skip this one (not checked in game yet).
 - **Your buttons show what's of use where you are:** the button that targets your mob comes up when one is in sight or near, and a missing buff is on its key while you ride, too (not checked in game yet).
