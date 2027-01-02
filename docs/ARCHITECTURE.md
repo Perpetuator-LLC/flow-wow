@@ -1595,7 +1595,8 @@ yet: [UI.md](UI.md). A new shared part goes in `Modules/UI/`; `tools/lint.ps1` c
   `editPlace`: the panel section), Show or Hide each, Done keeps it, Put back returns it. Only ticks
   whose off hides something belong there.
 - Tooltips (`Core.lua`, 0.35.815): open every Flow tooltip with `ns.Tip(owner, anchor)` (the game's
-  tooltip spot, or beside the owner on the side with room, `ns.TipSide`; kept on the screen) and add
+  tooltip spot, or beside the owner on the side with room, `ns.TipSide`; always beside it with `owner.flowTipBeside = true`, 26.53.305, for a
+  button of Flow's among things of the game's that have theirs beside them; kept on the screen) and add
   its words with `ns.TipLine(tt, text, r, g, b)` / `ns.TipLines(tt, { heading, lines... }, tip)`: every
   line wraps. **How wide it is** (26.53.257, `Modules/UI/TipWidth.lua`, `ns.tipWidth`): as its words when they're short, `ns.TIP_WIDTH`
   (some 55 letters a line) with sentences, `ns.TIP_WIDE` (some 85) with Ctrl or when it would be higher than half the screen; never over
@@ -1948,6 +1949,9 @@ one line that spends money), `W.Came` waits for it in your bags, `W.Stop` ends i
 (a hook after `MerchantItemButton_BuyMultipleStacks`) opens a box for any number (`W.Pick`); the game's `StackSplitFrame` is never touched. Nothing with an
 extended cost, nor what the game would ask about first (`W.Plain`, `W.HIGH`). If the client blocks `BuyMerchantItem` for Flow, the button is gone on
 that version (`ns.db.vendorBuy.refused`). Tests stand in for `W.Buy`, `W.Item`, `W.Have`, never the game's. "--- vendor buying" in the diagnostics.
+What it says (26.53.305): `W.Words` gives the button's words, longest first, and `W.Fit` takes what fits: the name goes before the number, its end is cut, the
+price never (`W.Wide` measures; tests stand in for it). Pointing at it (`W.Over`) opens the item's own tooltip; Flow's lines (`W.TipLines`, `W.Then` for the next
+clicks, `W.For` for what the steps want it for) are the `itemTipPart` "vendorButton", so they come back when the game fills the tooltip again (Ctrl, an item just loaded).
 
 An item's name (26.53.128, `Modules/Items/ItemName.lua`, `ns.itemName`): the game has it only a moment after it's first asked for,
 so nothing says `"item " .. id` (lint refuses it). `IN.Say(id)` is the game's name, else what Flow knows (`IN.Known`: `itemSource`,

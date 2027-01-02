@@ -1,5 +1,15 @@
 # Changelog
 
+## 26.53.305
+
+Not checked in game yet:
+
+- **The Buy button at a vendor says what you get.** Point at it: the item's own tooltip comes up, and under it what this click buys and for how much, in how many purchases when it's more than a stack, and what it's for ("For your Cooking"). Its tooltip used to come up where the game shows its own, often far from the vendor's window; now it's beside the button, as it is for the vendor's own items.
+- **All your route wants from that vendor is listed**: "Then 2 Hot Spices, 72c, with the next click", each with its number and price, and what it comes to in all. One click still buys one thing.
+- Can't buy it, or not all of it? The first line says why: "Not enough money: 1 costs 1g 20s, you have 95s".
+- **The button itself names the item** also at a vendor with pages, where it only said "Buy 1: 1.2g": now "Recipe: Tender Wolf Steak 1.2g". A name that's too long ends in "...", the price is always whole. The item's picture stands beside it where there's room.
+- Why your route wants it, and the rest of a long list, with Ctrl.
+
 ## 26.53.304
 
 Not checked in game yet:

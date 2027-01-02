@@ -10,9 +10,15 @@
 --   Buy 32 Hot Spices: 3s 20c
 -- and buys 20, then 12. Shift-click an item, as for the game's box, and the same place has a box for any number.
 --
+-- (26.53.305) "It'd be nice if when I hovered, it tells me all the things it's going to buy. It shows the total amount, but it's
+-- not showing me what I'm going to get." Two things: between the page buttons it said "Buy 1: 1.2g" without the item, and its
+-- tooltip came up where the game shows its own (far from the vendor's window on a big screen), while the vendor's items have
+-- theirs beside them. Now the button keeps the item's name (W.Words, W.Fit), and pointing at it opens the item's own tooltip
+-- beside it, with what this click buys, what it's for, and what the next clicks would buy (W.TipLines).
+--
 -- What it keeps to:
---   * a purchase only ever comes from your click on a button that names the number and the price, and the click
---     buys exactly that: what it would buy is worked out again at the click, and if it changed the button says
+--   * a purchase only ever comes from your click on a button that names the thing and the price (its tooltip, and the button
+--     where there's room, the number), and the click buys exactly that: what it would buy is worked out again at the click, and if it changed the button says
 --     the new number instead of buying;
 --   * plain money only. Nothing that costs tokens or other items, nothing the game asks "are you sure" about;
 --   * your money, the room in your bags, what the vendor has left, and things sold several at a time;
@@ -34,6 +40,9 @@ W.REST = 1         -- seconds after a click's purchases before the next click co
 W.SETTLE = 10      -- seconds before the same item is offered for a step again: the route counts it first
 W.WIDE, W.NARROW, W.TALL = 300, 186, 20   -- the button's place; narrow: between the vendor's page buttons
 W.BOX = 40
+W.ICON = 16         -- the item's picture, left of the button, where there's room
+W.SMALL = 0.85      -- words drawn this much smaller still count as fitting (TextFit.lua's smallest step draws them)
+W.ROWS = 4          -- what the next clicks buy: lines without Ctrl
 W.SOLD_OUT, W.FULL, W.POOR = "stock", "bags", "money"
 
 ns:OnLoad(function(db) db.vendorBuy = db.vendorBuy or {} end)
@@ -95,31 +104,119 @@ end
 
 W.PART = { stock = "all they have", bags = "bags full", money = "all you can pay" }
 W.NONE = { stock = "None left here", bags = "Bags full", money = "Not enough money", dear = "Too dear for one click" }
--- Pure: the button's words, the longest first. coin(copper) -> text
-function W.Words(p, name, coin)
+-- Pure: the button's words, the longest first; then what's left to cut: the name, between head and tail (W.Fit). alone: what
+-- to say when there's no room for a name. The price is in all of them, and so is what's in the way when nothing can be bought.
+-- coin(copper) -> text; short: the same for the shorter ones (nil: coin)
+function W.Words(p, name, coin, short)
     if p.want <= 0 then return { "How many?" } end
     if p.n <= 0 then
         local why = W.NONE[p.why] or "Can't buy it"
-        return { string.format("%s: %d %s", why, p.want, name), why }
+        return { string.format("%s: %d %s", why, p.want, name), why .. ": " .. name, head = why .. ": ", tail = "", alone = why }
     end
-    local price = coin(p.cost)
+    local price, brief = coin(p.cost), (short or coin)(p.cost)
     if p.n >= p.want then
-        return { string.format("Buy %d %s: %s", p.n, name, price), string.format("Buy %d: %s", p.n, price) }
+        local out = { string.format("Buy %d %s: %s", p.n, name, price), head = "", tail = " " .. brief }
+        if p.n > 1 then out[2] = string.format("%d %s %s", p.n, name, brief) end
+        out[#out + 1] = name .. " " .. brief
+        return out
     end
-    local why = W.PART[p.why] or "not all"
-    return { string.format("Buy %d of %d %s (%s): %s", p.n, p.want, name, why, price),
-             string.format("Buy %d of %d (%s): %s", p.n, p.want, why, price) }
+    local head = string.format("%d of %d ", p.n, p.want)
+    return { string.format("Buy %s%s (%s): %s", head, name, W.PART[p.why] or "not all", price), head .. name .. " " .. brief, head = head, tail = " " .. brief }
 end
--- Pure: the button's tooltip, its first line gold. o: what's offered (W.Offer).
-function W.TipLines(o, coin)
+-- Pure: the words that fit. texts: W.Words'; room: the width for them; wide(text) -> its width (nil: not known, taken to fit).
+-- -> the text, "whole", "small" (whole, in smaller letters) or "cut" (the name's end is "...")
+function W.Fit(texts, name, room, wide)
+    for _, s in ipairs(texts) do
+        local w = wide(s)
+        if not w or w <= room then return s, "whole" end
+    end
+    local last = texts[#texts]
+    if not texts.head or wide(last) * W.SMALL <= room then return last, "small" end
+    local letters = {}
+    for c in name:gmatch("[\1-\127\194-\244][\128-\191]*") do letters[#letters + 1] = c end
+    local function cut(n) return texts.head .. table.concat(letters, "", 1, n):gsub("%s+$", "") .. "..." .. texts.tail end
+    local low, high = 0, #letters - 1   -- (low fits, as far as is known)
+    while low < high do
+        local mid = math.ceil((low + high) / 2)
+        if wide(cut(mid)) <= room then low = mid else high = mid - 1 end
+    end
+    if low < 3 and texts.alone then return texts.alone, "cut" end
+    return cut(math.max(low, 1)), "cut"
+end
+
+-- Pure: what the clicks after this one would buy, with what this one leaves of your money and bags. o: an offer with its
+-- list (all your route's, in order). -> { { name, plan } }: what can be bought first
+function W.Then(o)
+    local money, free = o.have.money, o.have.free
+    local function take(x, p)
+        money = money and money - p.cost
+        if free then free = math.max(0, free - math.ceil(math.max(0, p.n - (x.have.room or 0)) / (x.have.size or x.max or 1))) end
+    end
+    take(o, o.plan)
+    local can, cant = {}, {}
+    for _, x in ipairs(o.list or {}) do
+        if x ~= o then
+            local p = W.Plan(x.need, x.it, x.max, { money = money, free = free, room = x.have.room, size = x.have.size })
+            if p.n > 0 then take(x, p) end
+            local to = p.n > 0 and can or cant
+            to[#to + 1] = { name = x.name, plan = p }
+        end
+    end
+    for _, r in ipairs(cant) do can[#can + 1] = r end
+    return can
+end
+-- Pure: this click in words, what's in the way first. own: the item's own tooltip is above, with its name.
+function W.ClickLine(o, coin, own)
     local p = o.plan
-    local out = { W.Words(p, o.name, coin)[1] }
-    if #p.lots > 1 then out[#out + 1] = string.format("One click: Flow buys %s. A purchase takes %d at most.", W.LotWords(p.lots), p.lots[1]) end
+    local what = own and "" or " " .. o.name
+    if p.want <= 0 then return "Type how many" .. (own and "" or " " .. o.name) .. " in the box." end
+    if p.n <= 0 then
+        local all = coin(math.floor(p.want / math.max(1, o.it.stack or 1) * o.it.price + 0.5))
+        local tail = p.why == W.POOR and string.format(": %d%s cost%s %s%s", p.want, what, p.want == 1 and "s" or "", all, o.have.money and ", you have " .. coin(o.have.money) or "")
+            or p.why == W.SOLD_OUT and (own and "" or ":" .. what) or p.why == W.FULL and string.format(": no room for %d%s", p.want, what)
+            or string.format(": %d%s, %s", p.want, what, all)
+        return (W.NONE[p.why] or "Can't buy it") .. tail .. "."
+    end
+    if p.n < p.want then
+        local why = W.PART[p.why] or "not all"
+        return string.format("%s: this click buys %d of %d%s for %s.", why:sub(1, 1):upper() .. why:sub(2), p.n, p.want, what, coin(p.cost))
+    end
+    return string.format("This click buys %d%s for %s.", p.n, what, coin(p.cost))
+end
+-- Pure: the button's tooltip, its first line gold. o: what's offered (W.Look); own: the item's own tooltip is above.
+-- -> lines, and those for Ctrl
+function W.TipLines(o, coin, own)
+    local p = o.plan
+    local out, more = { W.ClickLine(o, coin, own) }, {}
+    if #p.lots > 1 then
+        out[#out + 1] = string.format("In %d purchases: %s.", #p.lots, W.LotWords(p.lots))
+        more[#more + 1] = string.format("The game sells %d at most in one purchase. Flow makes the next when the last is in your bags.", p.lots[1])
+    end
     if (o.it.stack or 1) > 1 then
         out[#out + 1] = string.format("Sold %d at a time%s.", o.it.stack, p.want > (o.need or p.want) and string.format(", so %d for the %d you need", p.want, o.need) or "")
     end
-    if o.text then out[#out + 1] = "For your route: " .. o.text .. "." end
-    return out
+    local w = o.wanted
+    if w then
+        out[#out + 1] = #w.fors > 0 and "For " .. table.concat(w.fors, " and ") .. "." or w.whys[1] or "For your route."
+        for _, s in ipairs(w.whys) do if s ~= out[#out] then more[#more + 1] = s end end
+    end
+    -- (One click buys one thing: the others are named with the click they'd take.)
+    local rows, sum, buys = {}, p.cost, p.n > 0 and 1 or 0
+    for i, r in ipairs(W.Then(o)) do
+        local q = r.plan
+        if q.n > 0 then
+            sum, buys = sum + q.cost, buys + 1
+            rows[i] = string.format("Then %s %s, %s%s%s.", q.n < q.want and q.n .. " of " .. q.want or q.n, r.name, coin(q.cost),
+                q.n < q.want and " (" .. (W.PART[q.why] or "not all") .. ")" or "", i == 1 and ", with the next click" or "")
+        else
+            rows[i] = string.format("Can't buy %d %s: %s.", q.want, r.name, q.why == W.POOR and "not enough money" .. (p.n > 0 and " left" or "") or (W.NONE[q.why] or "can't buy it"):lower())
+        end
+    end
+    local short, left = ns.tipRows.Cut(rows, W.ROWS)
+    for _, s in ipairs(short) do out[#out + 1] = s end
+    if buys > 1 then out[#out + 1] = string.format("In all: %s.", coin(sum)) end
+    if left > 0 then for i = #short, #rows do more[#more + 1] = rows[i] end end
+    return out, more
 end
 -- Pure: the line on the item at the vendor, when Flow wants more than a purchase takes. button: Flow's button is there for it.
 function W.NeedLine(need, max, bundle, button)
@@ -128,15 +225,29 @@ function W.NeedLine(need, max, bundle, button)
     return string.format("Flow needs %d: buy %s%s", need, W.LotWords(lots), button and ". The button below does it in one click" or "")
 end
 
+-- Pure: what steps want a thing for. steps: BS.Merge's. -> { fors = { "your Cooking" }, whys = { a sentence each } }
+function W.For(steps)
+    local out, seen = { fors = {}, whys = {} }, {}
+    local function add(list, s)
+        if type(s) == "string" and s ~= "" and not seen[s] then seen[s] = true; list[#list + 1] = s end
+    end
+    for _, s in ipairs(steps) do
+        local g, profs = s.g, s.f.profs or {}
+        for _, prof in ipairs(profs) do add(out.fors, "your " .. prof) end
+        if #profs == 0 then add(out.fors, g.title) end
+        add(out.whys, type(g.because) == "table" and g.because.words or g.because)
+    end
+    return out
+end
 -- Pure: what the route's steps still want from vendors. goals: steps; gained(f) -> how many came into your bags since the
--- step was made (f: its goal.buys). -> { { id, name, need, text } }, in the steps' order
+-- step was made (f: its goal.buys). -> { { id, name, need, wanted = W.For's } }, in the steps' order
 function W.Wants(goals, gained)
     local out = {}
     for _, it in ipairs(ns.buySteps.Merge(goals, nil, "vendor")) do
         local came = 0
         for _, s in ipairs(it.steps) do came = math.max(came, gained(s.f) or 0) end
         local need = it.need - came
-        if need > 0 then out[#out + 1] = { id = it.id, name = it.name, need = need, text = it.texts[1] } end
+        if need > 0 then out[#out + 1] = { id = it.id, name = it.name, need = need, wanted = W.For(it.steps) } end
     end
     return out
 end
@@ -191,6 +302,13 @@ function W.Have(id)
     return { money = W.Money(), free = ns.lootRoom and ns.lootRoom.Free(true) or nil, room = room, size = size }
 end
 function W.Coin(c) return ns.MoneyIcons(c, 11) end
+function W.Icon(id) return A.ItemIcon and A.ItemIcon(id) or nil end
+-- How wide a text would be on button b, at full size (nil: the game doesn't say).
+function W.Wide(b, text)
+    b:SetText(text)
+    local fs = b:GetFontString()
+    return fs and fs.GetUnboundedStringWidth and A.Safe(fs:GetUnboundedStringWidth()) or nil
+end
 local function build()
     local ok, v, b = pcall(function() return GetBuildInfo() end)
     return ok and (tostring(v) .. "." .. tostring(b)) or "?"
@@ -211,13 +329,14 @@ end
 -------------------------------------------------------------------------------
 W.bought = {}   -- [item ID] = when a click last bought it
 
--- One offer: n of the vendor's item i. -> { index, id, name, need, it, max, plan, text }, or nil when Flow can't buy it
-function W.Offer(i, n, name, text)
+-- One offer: n of the vendor's item i. wanted: what for (W.For's; nil: your own number).
+-- -> { index, id, name, need, it, max, have, plan, wanted }, or nil when Flow can't buy it
+function W.Offer(i, n, name, wanted)
     local it = W.Item(i)
     if not W.Plain(it) then return nil end
-    local max = W.Max(i)
-    return { index = i, id = it.id, name = name or ns.buySteps.NameOf(it.id), need = n, it = it, max = max, text = text,
-             plan = W.Plan(n, it, max, W.Have(it.id)) }
+    local max, have = W.Max(i), W.Have(it.id)
+    return { index = i, id = it.id, name = name or ns.buySteps.NameOf(it.id), need = n, it = it, max = max, have = have, wanted = wanted,
+             plan = W.Plan(n, it, max, have) }
 end
 -- What your route wants that this vendor sells: offers, in the route's order.
 function W.ForRoute()
@@ -230,11 +349,11 @@ function W.ForRoute()
     end
     for _, w in ipairs(wants) do
         local was = W.bought[w.id]
-        if at[w.id] and not (was and W.Now() - was < W.SETTLE) then out[#out + 1] = W.Offer(at[w.id], w.need, w.name, w.text) end
+        if at[w.id] and not (was and W.Now() - was < W.SETTLE) then out[#out + 1] = W.Offer(at[w.id], w.need, w.name, w.wanted) end
     end
     return out
 end
--- What the button is for now: the item you Shift-clicked, else your route's.
+-- What the button is for now: the item you Shift-clicked, else your route's (list: all it wants here).
 function W.Look()
     if not (W.On() and W.Open()) or W.Refused() then return nil end
     local k = W.picked
@@ -243,7 +362,10 @@ function W.Look()
         if it and it.id == k.id then return W.Offer(k.index, k.n, k.name) end
         W.picked = nil   -- (another page of the vendor's list, or it's sold out)
     end
-    return W.First(W.ForRoute())
+    local list = W.ForRoute()
+    local o = W.First(list)
+    if o then o.list = list end
+    return o
 end
 
 -------------------------------------------------------------------------------
@@ -362,38 +484,89 @@ function W.Build(parent)
     if f.go.SetMotionScriptsWhileDisabled then f.go:SetMotionScriptsWhileDisabled(true) end
     f.go:SetScript("OnClick", function() W.Click(f.offer) end)
     ns.priceChart.AltClick(f.go, function() return f.offer and f.offer.id end)
-    ns.TipOnHover(f.go, function() return f.offer and W.TipLines(f.offer, W.Coin) or { "" } end)
+    f.go.flowTipBeside = true   -- (as the vendor's own items have theirs: ns.Tip)
+    f.go.flowVendorBuy = f
+    f.go:SetScript("OnEnter", W.Over)
+    f.go:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    f.icon = f.go:CreateTexture(nil, "ARTWORK")
+    f.icon:SetSize(W.ICON, W.ICON)
+    f.icon:SetPoint("RIGHT", f.go, "LEFT", -3, 0)
+    f.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     f:Hide()
     return f
 end
 
--- The longest of the words that fits the button (TextFit.lua draws the shortest smaller if it must).
-local function say(b, texts)
-    local room = (b:GetWidth() or 0) - 12
-    for i, text in ipairs(texts) do
-        b:SetText(text)
-        local fs = b:GetFontString()
-        local w = fs and fs.GetUnboundedStringWidth and fs:GetUnboundedStringWidth()
-        if i == #texts or not w or w <= room then return end
+-------------------------------------------------------------------------------
+-- Pointing at it
+-------------------------------------------------------------------------------
+-- Flow's lines, into tt. full: with those for Ctrl. -> how many without them
+function W.WriteTip(tt, f, own, full)
+    local r, o = W.run, f.offer
+    local lines, more
+    if r then lines, more = { string.format("Buying%s: %d of %d are in your bags.", own and "" or " " .. r.name, r.got, r.n) }, {}
+    else lines, more = W.TipLines(o, W.Coin, own) end
+    if own then tt:AddLine(ns.itemTip.RULE) end
+    for i, s in ipairs(lines) do tt:AddLine(s, 1, i == 1 and 0.82 or 1, i == 1 and 0 or 1, true) end
+    if full then for _, s in ipairs(more) do tt:AddLine(s, 0.8, 0.8, 0.8, true) end end
+    return #lines + (own and 1 or 0)
+end
+-- The mouse over the button. Flow's lines go in as a part of the item's tooltip (below), so they're there again when the game
+-- fills it a second time: an item it hadn't loaded, Ctrl. Where no part is asked (the item isn't known yet), they go in here.
+function W.Over(b)
+    local f = b.flowVendorBuy
+    if not f.offer then return end
+    ns.Tip(b, "ANCHOR_RIGHT")
+    W.wrote = nil
+    local own = ns.buttonTip.Own(GameTooltip, { item = f.offer.id })
+    if not W.wrote then W.WriteTip(GameTooltip, f, own, ns.hands.Ctrl()) end
+    GameTooltip:Show()
+    local x, y = A.Safe(GameTooltip:GetLeft()), A.Safe(GameTooltip:GetTop())
+    W.tip = string.format("%s, %s, %s lines, %s%s", f.offer.name, own and "the item's own and Flow's" or "Flow's lines only", tostring(A.Safe(GameTooltip:NumLines())),
+        GameTooltip:IsShown() and "shown" or "NOT shown", x and y and string.format(" at %.0f, %.0f (the button's right edge %.0f)", x, y, A.Safe(b:GetRight()) or 0) or "")
+end
+
+-- Puts the words on the button, and the item's picture beside it where that costs none of them. room: the width for both.
+-- Worked out again only when something of it changed.
+local function say(f, texts, name, icon, room)
+    local key = table.concat(texts, "\n") .. "\n" .. room .. tostring(icon)
+    if f.said == key then return end
+    local function fit(w) return W.Fit(texts, name, w - 12, function(s) return W.Wide(f.go, s) end) end
+    local width, text, how = room, fit(room)
+    if icon then
+        local small = room - W.ICON - 3
+        if how == "whole" and fit(small) == text then width = small else icon = nil end
     end
+    f.icon:SetTexture(icon)
+    f.icon:SetShown(icon ~= nil)
+    f.go:SetHitRectInsets(icon and -W.ICON - 3 or 0, 0, 0, 0)   -- (the picture is part of the button)
+    f.go:SetWidth(width)
+    f.go:SetText(text)
+    f.said, f.how = key, how
+end
+local function away(f)
+    f.offer = nil
+    f:Hide()
+    ns.TipAgain(f.go)   -- (its tooltip goes with it)
 end
 -- Draws the button for what there is now, in f (nil: the vendor window's own).
 function W.Draw(f)
     local r = W.run
     local o = not r and W.Look() or nil
-    if not (r or o) then f.offer = nil; f:Hide() return end
+    if not (r or o) then return away(f) end
     local picked = not r and W.picked ~= nil
     local wide = W.Total() > (MERCHANT_ITEMS_PER_PAGE or 10) and W.NARROW or W.WIDE
     f:SetWidth(wide)
-    f.go:SetWidth(picked and wide - W.BOX - 12 or wide)
     f.box:SetShown(picked)
     if picked and not f.box:HasFocus() then ns.ui.Put(f.box, W.picked.n) end
     f.offer = o or f.offer
+    local texts, name
     if r then
-        say(f.go, { string.format("Buying %s: %d of %d", r.name, r.got, r.n), string.format("Buying: %d of %d", r.got, r.n) })
+        local of = string.format(": %d of %d", r.got, r.n)
+        texts, name = { "Buying " .. r.name .. of, r.name .. of, head = "", tail = of }, r.name
     else
-        say(f.go, W.Words(o.plan, o.name, W.Coin))
+        texts, name = W.Words(o.plan, o.name, W.Coin, ns.Money), o.name
     end
+    say(f, texts, name, W.Icon(r and r.id or o.id), picked and wide - W.BOX - 12 or wide)
     f.go:SetEnabled(not r and o.plan.n > 0 and W.Now() >= (W.rest or 0))
     f:Show()
     ns.TipAgain(f.go)
@@ -402,7 +575,7 @@ local frame
 function W.Paint()
     if not W.Open() then
         W.picked = nil
-        if frame then frame:Hide() end
+        if frame then away(frame) end
         return
     end
     if not frame then
@@ -434,6 +607,14 @@ function W.TipFor(owner, id)
     end
     return nil
 end
+-- Under Flow's button: what the click buys, right under the item's own lines.
+ns:Register("itemTipPart", "vendorButton", { order = 12, top = true, write = function(tt, _, id)
+    local owner = tt:GetOwner()
+    local f = type(owner) == "table" and owner.flowVendorBuy
+    if not (f and f.offer and f.offer.id == id) then return end
+    tt.flowTop = W.WriteTip(tt, f, true, true)
+    W.wrote = true
+end })
 ns:Register("itemTipPart", "vendorBuy", { order = 12, write = function(tt, _, id)
     local line = W.TipFor(tt:GetOwner(), id)
     if line then tt:AddLine(line, 1, 0.82, 0, true) end
@@ -467,7 +648,7 @@ end
 ns:On("MERCHANT_CLOSED", function()
     W.Stop("the vendor closed")
     W.picked = nil
-    if frame then frame:Hide() end
+    if frame then away(frame) end
 end)
 ns:On("UI_ERROR_MESSAGE", function(_, msg)
     if not W.run then return end
@@ -495,5 +676,6 @@ end
 -- The diagnostics ("--- vendor buying"): one line.
 function W.Lines()
     return { string.format("  %s; last click: %s", not W.On() and "off" or W.Refused() and "the game refused Flow a purchase: no button on this version"
-        or "on", W.last or "none this session") }
+        or "on", W.last or "none this session"),
+        "  the button pointed at, last: " .. (W.tip or "not this session") }
 end

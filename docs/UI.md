@@ -26,6 +26,7 @@ protected. They have their own rules: "Blocked actions" and "WoW: Forever quirks
 | A menu, or a pick from a list | `ns.menu:Open(items)` | `Modules/Menu.lua` |
 | A tooltip with fixed lines | `ns.TipOnHover(region, lines)`; a line that is `{ left, right }` has its second part at the right edge (26.53.173) | `Core.lua` |
 | A tooltip you fill yourself | `ns.Tip(region, anchor)`, then `GameTooltip` | `Core.lua` |
+| A tooltip beside a button in one of the game's windows, whatever "Tooltips where WoW shows them" says | `button.flowTipBeside = true`, then `ns.Tip` or `ns.TipOnHover` (26.53.305) | `Core.lua` |
 | How wide a tooltip is | nothing: `ns.Tip` and `ns.TipOnHover` do it, wider with Ctrl (26.53.257). One that calls `SetOwner` itself: `ns.TipOwn(tip, owner)` right after it, before the lines. Let long lines wrap, and never set a width by hand | `Modules/UI/TipWidth.lua` |
 | A tooltip that follows a click | `ns.TipAgain(rows, cells, button)` as the last line of the function that fills a list or grid: the tooltip on screen, if it's one of theirs, is written again for what's under the mouse now | `Core.lua` |
 | A route step's tooltip | `ns.nav:FillTooltip(tip, goal, footer)`, and `ns.stepTip.Keep(owner)` so Ctrl changes it at once | `Modules/Nav/StepTip.lua` |

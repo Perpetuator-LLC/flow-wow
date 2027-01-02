@@ -457,6 +457,7 @@ list to walk through.
 
 ## Bags, vendors and the bank
 
+- **26.53.305** The Buy button at a vendor shows the item's own tooltip beside it, what the click buys, for how much and what for, and what the next clicks would buy; the button names the item at every vendor (not checked in game yet). *At a vendor: point at the button under the items; Ctrl for why*
 - **26.53.190** Food whose tooltip says it raises experience is kept while you level: a stack of the one that suits your spec with you, the rest in the bank, offered before a fight and not eaten just to heal (not checked in game yet). *Just happens; point at the food in your bags for why*
 - **26.53.109** The (o) on everything in your bags to read or use now: the books for your next profession tier, recipes you can learn, what a step you can do here uses, a parcel that holds a quest's thing; its tooltip says why, and Flow Banker leaves it with you (not checked in game yet). *Your bags; point at one*
 - **26.53.106** What you sell by hand is that one sale, and Flow Seller says so, with "Always sell it"; a choice that lasts (always sold, always kept, never sold again) says so as you make it, with "Undo" (not checked in game yet). *Flow Seller, under what was sold; Flow Banker, over the grid after a Shift-click; all of them: Seller overrides*

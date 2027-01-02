@@ -27,7 +27,10 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.304; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.305; unchecked)
+
+- [ ] (26.53.305) A vendor with pages who sells what your route wants (a recipe). **See:** between the page buttons its name and price, "Recipe: Tender Wolf Steak 1.2g", nothing over the page buttons or their words. Point at it. **See:** beside the button, not in the corner of the screen, the recipe's own tooltip, then "This click buys 1 for ..." in gold and "For your Cooking." Hold Ctrl and let go. **See:** Flow's lines stay, with why it's wanted under Ctrl. `/reload`: "--- vendor buying" says where the tooltip was. **(unchecked)**
+- [ ] (26.53.305) A vendor who sells two or three things your route wants. **See:** the tooltip names each with its price, "with the next click" at the second, and the total. Click once. **See:** only the first is bought; a second later the button and the tooltip under your mouse are for the next. Once with too little money: the first line says so. **(unchecked)**
 
 - [ ] (26.53.304) Two or more steps to kill something near you. Click the eye on the Flow Tracker's title bar. **See:** it lights up, and so do the eyes of those steps; nothing in chat. Finish one, walk to the next place, skip one. **See:** a few seconds later its eye is out and the new ones are lit, and Flow Look's key targets the new mob. Your button comes up only where one is near or in sight. **(unchecked)**
 - [ ] (26.53.304) Click one lit eye off. **See:** it stays off while you go on, and its tooltip says why; click it on again: lit. Then Ctrl + click another: only that one, the title bar's eye is out. Click the title bar's eye: all back. **(unchecked)**

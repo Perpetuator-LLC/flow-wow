@@ -148,7 +148,7 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
   By itself for what a person sent, what the auction house gave back and gear that binds when equipped; hold Ctrl for the rest.
 - **What to do at a step, and your custom route in one click** (26.53.91, not checked in game yet): at a step the arrow says "Talk to Nerrist" or "Open the mailbox" where it said "You're here". Your profession step's tab in the Flow Router
   has "Do this first"; with Ctrl it's your whole route. What the step waits for (the bank, the spices) comes with it, first.
-- **Buy 32 of something in one click** (26.53.92, not checked in game yet): at a vendor who sells what a step wants, a button in the vendor's window names the number and the price, and buys 20, then 12.
+- **Buy 32 of something in one click** (26.53.92, not checked in game yet): at a vendor who sells what a step wants, a button in the vendor's window names the number and the price, and buys 20, then 12. Point at it for all your route wants there (26.53.305).
   Shift-click an item there for any other number. It says before the click when your bags, your money or the vendor's stock allow only part.
 - **Threat on every enemy from the first hit** (26.53.87, not checked in game yet): a thin bar under each enemy's health bar as soon as anyone in the group fights it. Combo points are small dots
   under it, green when a finisher is ready. `/flow hud nameplates` shows each picture.
@@ -1588,7 +1588,9 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   "Best for Bear: +6 (you put Bear first)".
 - **A number of something at a vendor** (26.53.92): the game takes one stack a purchase at most. With a step such as "Buy 32 Hot Spices",
   a button under the vendor's items buys the number you still need in one click, a stack at a time, each once the last is in your bags. Shift-click an
-  item for a box that takes any number. The button names the number and the price, and says when only part can be bought ("Buy 20 of 32 (bags full)").
+  item for a box that takes any number. The button names the item and the price, and the number where there's room (always when only part can be bought).
+  Point at it (26.53.305, not checked in game yet) for the item's own tooltip, what this click buys and what for, what's in the way, and what the
+  next clicks would buy when your route wants more there.
   Only for plain money, never without your click; it stops at the first error. The item's tooltip says "Flow needs 32: buy 20, then 12".
   Off: Flow Seller's cog.
 - **Upgrades at vendors**: the same badge on gear a vendor sells, and one line in chat when

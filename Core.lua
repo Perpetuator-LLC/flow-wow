@@ -503,9 +503,11 @@ function ns.MouseWords(f)
     return "hover AND EVERY CLICK"
 end
 
+-- (26.53.305) owner.flowTipBeside: a thing of Flow's among the game's own in one of its windows, where those have their
+-- tooltips beside them (a vendor's items): its own comes there too, whatever the setting says.
 function ns.Tip(owner, anchor, tooltip)
     tooltip = tooltip or GameTooltip
-    if ns.TipsAtGameSpot() and GameTooltip_SetDefaultAnchor then
+    if ns.TipsAtGameSpot() and GameTooltip_SetDefaultAnchor and not (type(owner) == "table" and owner.flowTipBeside) then
         GameTooltip_SetDefaultAnchor(tooltip, owner)
     else
         -- Beside it: on the side with room for the words (0.35.814).

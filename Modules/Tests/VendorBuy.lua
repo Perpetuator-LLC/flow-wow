@@ -64,12 +64,14 @@ local function atVendor(v, fn)
             coming = { id = v.items[i].id, n = n, each = v.items[i].price / v.items[i].stack }
             if v.onBuy then v.onBuy() end
         end },
+        -- (Six to a letter, a coin as two: the same words fit at every screen and in every font.)
+        { W, "Wide", function(_, s) return #(s:gsub("|T.-|t", "mm")) * 6 end }, { W, "Icon", function() return "Interface\\Icons\\INV_Misc_Food_15" end },
         { W, "Paint", function() if f then W.Draw(f) end end },
         { BS, "Gained", function(b) return b.came or 0 end }, { BS, "NameOf", function(id) return id == SPICE and "Hot Spices" or "Water" end },
         { ns.perf, "Later", function(_, fn2) v.later[#v.later + 1] = fn2 end },
         { ns, "Print", function(_, s) v.said[#v.said + 1] = s end },
         { ns.db, "vendorBuy", {} },
-        { W, "run", nil }, { W, "picked", nil }, { W, "rest", nil }, { W, "bought", {} }, { W, "last", nil },
+        { W, "run", nil }, { W, "picked", nil }, { W, "rest", nil }, { W, "bought", {} }, { W, "last", nil }, { W, "tip", nil },
     }, function() fn(W) end)
 end
 
@@ -96,10 +98,10 @@ ns:Register("test", "vendor buy: your money, your bags and the vendor's stock se
     local p = W.Plan(32, spice(), 20, rich)
     t:ok(p.n == 32 and p.cost == 320 and p.why == nil, "nothing in the way: all of it")
     t:eq(words(p), "Buy 32 Hot Spices: 320c", "its number and its price")
-    t:eq(W.Words(p, "Hot Spices", coin)[2], "Buy 32: 320c", "shorter, where that doesn't fit: still both")
+    t:eq(W.Words(p, "Hot Spices", coin)[2], "32 Hot Spices 320c", "shorter, where that doesn't fit: still both")
     p = W.Plan(32, spice(), 20, { money = 100000, free = 1, room = 0, size = 20 })
     t:eq(words(p), "Buy 20 of 32 Hot Spices (bags full): 200c", "one free slot")
-    t:eq(W.Words(p, "Hot Spices", coin)[2], "Buy 20 of 32 (bags full): 200c", "and shorter")
+    t:eq(W.Words(p, "Hot Spices", coin)[2], "20 of 32 Hot Spices 200c", "and shorter")
     p = W.Plan(32, spice(), 20, { money = 100000, free = 1, room = 8, size = 20 })
     t:ok(p.n == 28 and #p.lots == 2, "a stack you've begun has room for 8 more")
     p = W.Plan(32, spice(), 20, { money = 100000, free = 0, room = 0, size = 20 })
@@ -317,6 +319,135 @@ ns:Register("test", "click: vendor buy: Shift-click an item, type 45, one click 
         t:runs("Escape", f.box:GetScript("OnEscapePressed"), f.box)
         t:ok(W.picked == nil and not f.box:IsShown(), "Escape puts the box away")
         ns.tests.AltClicks(t, "the vendor's Buy button", f.go, SPICE)
+    end)
+    f:Hide()
+end)
+
+local RECIPE = 18046
+local TENDER = "Recipe: Tender Wolf Steak"
+local function recipeStep() return { key = "buy:18046", kind = "merchant", text = "Buy " .. TENDER .. " from a vendor in Tanaris (1.2g)", because = "You're taking Cooking to its cap.",
+    buys = { item = RECIPE, name = TENDER, need = 1, price = 12000, from = "vendor", profs = { "Cooking" } } } end
+local function waterStep(n) return { key = "buy:159", kind = "merchant", text = "Buy water", title = "Water Pouch Bounty",
+    buys = { item = WATER, name = "Spring Water", need = n, from = "vendor" } } end
+local function steak(more) return spice({ id = RECIPE, price = 12000, available = more or -1 }) end
+local function tip(o, own) local a, b = ns.vendorBuy.TipLines(o, coin, own) return table.concat(a, " | "), table.concat(b, " | ") end
+
+ns:Register("test", "vendor buy: its tooltip says what this click buys, what for, and what the next clicks would", function(t)
+    atVendor({ items = { steak() }, goals = { recipeStep() } }, function(W)
+        local said, ctrl = tip(W.Look(), true)
+        t:eq(said, "This click buys 1 for 12000c. | For your Cooking.", "one thing, under the item's own tooltip")
+        t:eq(ctrl, "You're taking Cooking to its cap.", "why: with Ctrl")
+        t:ok(tip(W.Look()):find("^This click buys 1 " .. TENDER .. " for 12000c%.") ~= nil, "no tooltip of its own yet: it names the thing")
+    end)
+    local three = { steak(), spice(), spice({ id = WATER, price = 25, stack = 5 }) }
+    atVendor({ items = three, goals = { recipeStep(), step(2), waterStep(12) } }, function(W)
+        t:eq((tip(W.Look(), true)), "This click buys 1 for 12000c. | For your Cooking. | Then 2 Hot Spices, 20c, with the next click. | Then 15 Spring Water, 75c. | In all: 12095c.",
+            "three things: each with its number and price, which click, and the total")
+    end)
+    atVendor({ items = three, goals = { recipeStep(), step(3), waterStep(5) }, money = 12020 }, function(W)
+        t:eq((tip(W.Look(), true)), "This click buys 1 for 12000c. | For your Cooking. | Then 2 of 3 Hot Spices, 20c (all you can pay), with the next click. | "
+            .. "Can't buy 5 Spring Water: not enough money left. | In all: 12020c.", "with what this click leaves of your money")
+    end)
+    atVendor({ items = { spice() }, goals = { step(32) } }, function(W)
+        local said, ctrl = tip(W.Look(), true)
+        t:eq(said, "This click buys 32 for 320c. | In 2 purchases: 20, then 12. | For your route.", "more than a stack")
+        t:ok(ctrl:find("20 at most", 1, true) ~= nil, "and why in two: with Ctrl")
+    end)
+    local many = {}
+    for i = 1, 8 do many[i] = { id = i, name = "Thing " .. i, need = 1 } end
+    atVendor({ items = { spice() } }, function(W)
+        for _, x in ipairs(many) do x.it, x.max, x.have = spice({ id = x.id }), 20, { money = 1000, free = 9, size = 20 }; x.plan = W.Plan(1, x.it, 20, x.have) end
+        many[1].list = many
+        local said, ctrl = tip(many[1], true)
+        t:ok(said:find("Thing 4", 1, true) ~= nil and not said:find("Thing 5", 1, true) and said:find("and 4 more | In all: 80c.", 1, true) ~= nil, "eight things: a few of them: " .. said)
+        t:ok(ctrl:find("Thing 5", 1, true) ~= nil and ctrl:find("Thing 8", 1, true) ~= nil, "the rest with Ctrl")
+    end)
+end)
+
+ns:Register("test", "vendor buy: its tooltip says first what's in the way", function(t)
+    local function first(v, own) local s atVendor(v, function(W) s = tip(W.Look(), own) end) return s:match("^[^|]*[^| ]") end
+    local goals = { recipeStep() }
+    t:eq(first({ items = { steak() }, goals = goals, money = 900 }, true), "Not enough money: 1 costs 12000c, you have 900c.", "too little money")
+    t:eq(first({ items = { steak() }, goals = goals, money = 900 }), "Not enough money: 1 " .. TENDER .. " costs 12000c, you have 900c.", "and its name when nothing else says it")
+    t:eq(first({ items = { steak() }, goals = goals, free = 0 }, true), "Bags full: no room for 1.", "no room")
+    t:eq(first({ items = { spice({ available = 0 }) }, goals = { step(3) } }, true), "None left here.", "sold out")
+    t:eq(first({ items = { spice() }, goals = { step(32) }, money = 155 }, true), "All you can pay: this click buys 15 of 32 for 150c.", "money for a part")
+    atVendor({ items = { steak(0), spice() }, goals = { recipeStep(), step(2) } }, function(W)
+        t:eq((tip(W.Look(), true)), "This click buys 2 for 20c. | For your route. | Can't buy 1 " .. TENDER .. ": none left here.", "the first is sold out: the click is for the second, and it says so")
+    end)
+end)
+
+ns:Register("test", "vendor buy: short of room, the button keeps the item's name before the number, and always the price", function(t)
+    local W = ns.vendorBuy
+    local rich = { money = 1000000, free = 10, room = 0, size = 20 }
+    local wide = function(s) return #s * 6 end
+    local function fit(n, name, it, have, room)
+        local s, how = W.Fit(W.Words(W.Plan(n, it, 20, have), name, coin), name, room, wide)
+        return s .. " / " .. how
+    end
+    t:eq(fit(1, TENDER, steak(), rich, 288), "Buy 1 " .. TENDER .. ": 12000c / whole", "room for all of it")
+    t:eq(fit(1, TENDER, steak(), rich, 200), TENDER .. " 12000c / whole", "less: its name and its price")
+    t:eq(fit(1, TENDER, steak(), rich, 170), TENDER .. " 12000c / small", "a little too long: in smaller letters")
+    t:eq(fit(1, TENDER, steak(), rich, 130), "Recipe: Ten... 12000c / cut", "too long: the name is cut, never the price")
+    t:eq(fit(32, "Hot Spices", spice(), rich, 120), "32 Hot Spices 320c / whole", "a number that fits stays")
+    t:eq(fit(32, "Hot Spices", spice(), rich, 95), "Hot Spices 320c / whole", "else the name goes before it")
+    t:eq(fit(32, "Hot Spices", spice(), { money = 155, free = 10, size = 20 }, 140), "15 of 32 Hot Spices 150c / small", "a part of it: always how many")
+    t:eq(fit(1, TENDER, steak(), { money = 9 }, 160), "Not enough money: Recip... / cut", "what's in the way is never cut")
+    t:eq(fit(1, TENDER, steak(), { money = 9 }, 110), "Not enough money / cut", "and stands alone when no name fits")
+    t:eq(fit(1, "\195\156\195\156\195\156\195\156\195\156\195\156\195\156\195\156", spice(), rich, 66), "\195\156\195\156... 10c / cut", "never half a letter")
+    t:eq((W.Fit({ "a", "b" }, "x", 10, function() return nil end)), "a", "a width the game doesn't say: the whole")
+end)
+
+ns:Register("test", "click: vendor buy: pointing at the button shows the item and Flow's lines beside it; narrow or wide", function(t)
+    local f = ns.vendorBuy.Build(host())
+    local v = { items = { steak(), spice(), spice({ id = WATER }) }, goals = { recipeStep(), step(2), waterStep(4) }, frame = f }
+    local function lines()
+        local out = {}
+        for i = 1, GameTooltip:NumLines() or 0 do
+            local fs = _G["GameTooltipTextLeft" .. i]
+            out[i] = fs and ns.api.Safe(fs:GetText()) or ""
+        end
+        return table.concat(out, "\n")
+    end
+    atVendor(v, function(W)
+        local asked, anchor
+        swaps({ { ns.buttonTip, "Own", function(tt, s) asked = s.item; tt:AddLine("its own"); return true end }, { W, "Coin", coin },
+                { ns, "TipOwn", function(tt) anchor = tt.GetOwner and tt:GetOwner() end }, { ns, "TipsAtGameSpot", function() return true end } }, function()
+            local side
+            ns.Tip(f.go, "ANCHOR_RIGHT", { SetOwner = function(_, _, a) side = a end })
+            t:ok(side == "ANCHOR_RIGHT" or side == "ANCHOR_LEFT", "beside the button, as the vendor's items have theirs, also with tooltips where the game shows them: " .. tostring(side))
+            v.total = 14
+            W.Paint()
+            t:near(f:GetWidth(), W.NARROW, 0.5, "a vendor with pages: between the page buttons")
+            t:eq(f.go:GetText(), TENDER .. " 1.2g", "the name and the price")
+            t:ok(not f.icon:IsShown(), "its picture goes when the name needs the room")
+            t:runs("the mouse over it", f.go:GetScript("OnEnter"), f.go)
+            t:ok(asked == RECIPE and anchor == f.go, "the item's own tooltip, on the button")
+            local said = lines()
+            for _, s in ipairs({ "its own", "This click buys 1 for 12000c.", "Then 2 Hot Spices, 20c, with the next click.", "Then 4 Spring Water, 40c.", "In all: 12060c." }) do
+                t:ok(said:find(s, 1, true) ~= nil, "it says: " .. s .. " in " .. said)
+            end
+            t:ok(W.Lines()[2]:find(TENDER, 1, true) ~= nil, "the diagnostics say it came up: " .. W.Lines()[2])
+            -- The game fills an item's tooltip again by itself (Ctrl, an item just loaded): Flow's lines are a part of it.
+            local rec = ns.itemTip.Recorder({ GetOwner = function() return f.go end })
+            ns:Get("itemTipPart", "vendorButton").write(rec, nil, RECIPE)
+            t:ok(#rec.lines == rec.flowTop + 1 and rec.lines[2].text == "This click buys 1 for 12000c.", "the same lines there, the last for Ctrl")
+            rec = ns.itemTip.Recorder({ GetOwner = function() return f.go end })
+            ns:Get("itemTipPart", "vendorButton").write(rec, nil, SPICE)
+            t:eq(#rec.lines, 0, "not on another item's")
+            v.total = 3
+            W.Paint()
+            t:ok(math.abs(f:GetWidth() - W.WIDE) < 0.5 and f.go:GetText():find("^Buy 1 " .. TENDER) ~= nil and f.icon:IsShown(), "no pages: all of it, with its picture: " .. tostring(f.go:GetText()))
+            t:near(f.go:GetWidth(), W.WIDE - W.ICON - 3, 0.5, "the picture beside the words")
+            f.go:GetScript("OnClick")(f.go, "LeftButton")
+            t:eq(table.concat(v.bought, " "), "1x1", "the click buys the first only")
+            f.go:GetScript("OnEnter")(f.go)
+            t:ok(lines():find("Buying: 0 of 1 are in your bags.", 1, true) ~= nil, "while it buys it says how far: " .. lines())
+            v.arrive()
+            t:ok(f.offer.id == SPICE and #v.bought == 1, "then the next is offered, not bought")
+            t:runs("the mouse leaves", f.go:GetScript("OnLeave"), f.go)
+            t:eq(GameTooltip:IsShown(), false, "and the tooltip goes")
+        end)
     end)
     f:Hide()
 end)
