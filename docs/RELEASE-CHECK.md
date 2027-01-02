@@ -27,7 +27,11 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.311; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.312; unchecked)
+
+- [ ] (26.53.312) In a zone you've walked a lot, open the world map, right-click its Flow button and tick "Walked paths", then "Made clean (roads)". **See:** your paths stay; the row says "working, N%" and counts up while the menu is open; within a few minutes the paths turn into fewer, smoother roads by themselves. No stutter while it works. Afterwards `/flow paths` (and "--- paths" in the diagnostics) says when it was made, from how many trails, and how long it took. **(unchecked)**
+- [ ] (26.53.312) With it ticked open the map of a zone on the other continent. **See:** your walked paths, and roads in their place a few minutes later; never an empty map. **(unchecked)**
+- [ ] (26.53.312) Open the Flow menu, Map, and beside it the menu of the world map's Flow button (right-click). **See:** the same ticks in the same order and words from "Show Flow on the map" down; none twice. Untick "Quest areas" in one: it's off in the other, and the areas leave the map. **(unchecked)**
 
 - [ ] (26.53.311) Type each: `/flow test threat bar`, `/flow test frames: the full look`, `/flow test nameplates: numbers`, `/flow test buttons: docked`, then `/reload`. **See:** 0 failed each time, at your usual UI scale and once at another. **(unchecked)**
 

@@ -24,6 +24,7 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Your walked paths as roads** (26.53.312, not checked in game yet): "Made clean (roads)" turns the tracks you walked side by side into one road each. It works while you play and says how far it is; until then, and wherever there is no road, your paths stay on the map. Every tick for the world map is in the Flow menu's Map too.
 - **"Let Auto manage zones"** (26.53.310, not checked in game yet): one tick at the top of the Zones menu while Auto is on. Ticked, the zones are dimmed; click one and it's ticked, the top tick comes off, and Auto stays in the zones you tick. Tick it again and Auto manages them; your ticks are kept for next time.
 - **What a dungeon run asks of you, at a glance** (26.53.308, not checked in game yet): point at the gold key above the Flow Tracker, or at the Dungeons button on the minimap: which dungeon and why, how long it takes, what to get first and where; every quest with Ctrl. Click it onto your route, or off again; Ctrl + click opens its map.
 - **Flow Look follows your steps** (26.53.304, not checked in game yet): click the eye on the Flow Tracker's title bar and Auto is on: the mobs of the steps where you are come and go by themselves, and one key targets them. Names you typed and eyes you clicked stay, and come first; an eye you click off stays off until its step is done
@@ -1945,7 +1946,8 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   walked close together join into one path in their middle (how close: "Walked tracks join within",
   8 to 40 yd), so your walks shrink to a few clean paths, which the arrow follows. The route's dotted
   line on the map follows them too, and a path you walk often is followed even round to a gate. Flow Settings'
-  "Draw the walked paths made clean (roads)" draws them as roads instead (tracks side by side as one). `/flow paths`,
+  "Draw the walked paths made clean (roads)" ("Made clean (roads)" under that tick) draws them as roads instead (tracks side by side as one),
+  made while you play; a path with no road is drawn as walked (26.53.312). `/flow paths`,
   `/flow paths tidy`, `/flow paths clean`. Where two paths cross but you never got from the one to the other (a bridge, a tunnel,
   a hall over a passage), the second is pale blue, rose or sage round that spot, until a walk of yours joins them (26.53.170, not
   checked in game yet; the arrow doesn't go by it yet).

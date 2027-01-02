@@ -1,5 +1,15 @@
 # Changelog
 
+## 26.53.312
+
+Not checked in game yet:
+
+- **"Made clean (roads)" no longer empties the map.** What it drew was made once, weeks ago, and had nothing of the places you've walked since: in such a zone every path went. Now your walked paths stay on the map until roads that fit them are ready, and wherever there's a path without a road, the path is drawn beside the roads.
+- **Tick it and the roads are made at once**, a little at a time while you play and never in a fight. The row says how far it is: "Made clean (roads): working, 40%". The map changes over by itself when they're done. They're made again when you've walked a good deal more, and the old ones stay up until then.
+- Roads are a little thicker and easier to see, and one you walk often or that joins two places is on top. It's still off until you tick it.
+- **Map in the Flow menu has everything the Flow button on the world map has**: show Flow on the map at all, the route, one mark a zone, the clean trail, quest areas, flight masters, walked paths and the rest, in the same words and order. Under them: how much of the route, how the path looks, the minimap. Each row stands there once, and a tick in one menu is the tick in the other.
+- The flight masters' row is called **"Flight masters on the map"**. "Flight paths", in Route, is whether your route learns and takes flights; each one's tip names the other.
+
 ## 26.53.311
 
 Not checked in game yet:

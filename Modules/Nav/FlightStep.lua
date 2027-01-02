@@ -35,7 +35,8 @@ FS.KEEP = 120    -- seconds: a flight taken this soon after its step was on the 
 ns:Register("routeKindGroup", "flights", { default = true,
     label = "Flight paths", short = "flight paths",
     tip = "Steps at flight masters: learning the paths you pass, and walking to the flight the route takes you on. "
-        .. "Untick for nothing about flight paths on the route at all; the two ticks under it choose which." })
+        .. "Untick for nothing about flight paths on the route at all; the two ticks under it choose which. "
+        .. "Flight masters drawn on the world map: Map, \"Flight masters on the map\"." })
 
 -- (0.35.812) Once: a self-test's Clear all on a custom route unticked Flight paths at every /reload from
 -- 0.35.807 on (N:SetAllKinds no longer does). The tick goes back to its default, on. Pure: nav -> changed.

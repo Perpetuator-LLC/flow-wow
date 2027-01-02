@@ -831,6 +831,15 @@ function Menu.CtrlChanged()
     end
     return true
 end
+-- (26.53.312) A row that says what it's busy with (marked live; "Made clean (roads): working, 40%") has news: the menu on the
+-- screen gets it. -> was there one
+function Menu.LiveChanged()
+    if not (frame and frame:IsShown()) then return false end
+    for _, it in ipairs(Menu.items or {}) do
+        if it.live then Menu:Redraw() return true end
+    end
+    return false
+end
 ns:On("MODIFIER_STATE_CHANGED", function(key)
     if type(key) == "string" and key:find("CTRL") then pcall(Menu.CtrlChanged) end
 end)
@@ -1109,7 +1118,7 @@ end
 --   Dungeons              (when a run fits your level)
 --   Party                 (in a group)
 --   Zones                 which zones to quest in
---   Map                   how much of the route it draws: zoomed out, how many zones; zoomed in, how many steps
+--   Map                   what Flow draws on the world map, how much of the route, how the path looks, the minimap (the map button's menu)
 --   Show                  everything of Flow's on your screen, a tick each, in parts (ShowMenu.lua, 26.53.297)
 --   Windows               opens one: Settings, Improvements, Professions, Banker, Buttons, Look (never a tick)
 --

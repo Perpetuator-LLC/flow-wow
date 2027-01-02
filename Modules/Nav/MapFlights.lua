@@ -790,10 +790,11 @@ end)
 
 MF.TIP = "Green: flight paths you have. Light blue: ones you don't have yet (free: talk to them once). "
     .. "Joined by a line in the route's colour: the flight your next step is quicker by. Click a flight master: "
-    .. "the flights from it; right-click one: point Flow's arrow there."
+    .. "the flights from it; right-click one: point Flow's arrow there. Only what the map shows: whether your route learns and "
+    .. "takes flights is \"Flight paths\" under Route in the Flow menu."
 ns:Register("mapLayer", "flights", {
     order = 20,
-    label = "Flight masters", same = "Flight masters on the world map",
+    label = "Flight masters on the map", same = "Flight masters on the world map",
     tip = MF.TIP,
     get = MF.On,
     set = MF.Set,

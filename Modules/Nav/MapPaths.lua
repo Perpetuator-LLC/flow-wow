@@ -279,12 +279,27 @@ function P.OverLook(l)
 end
 
 -- (0.35.634) The paths made clean (PathClean.lua) instead of the trails as walked: "I would expect us
--- to ... create the walkways ... We want the optimal paths between things." On by default; Flow
--- Settings turns it back to the trails as walked.
+-- to ... create the walkways ... We want the optimal paths between things."
 -- (0.35.644: off unless you turn it on: "the new paths is way worse, go back to what we originally had".)
+-- (26.53.312) Until there are roads that fit your trails, the trails are drawn as walked; and with them, every trail no road is near.
 function P.CleanOn() return (ns.db and ns.db.nav and ns.db.nav.mapPathsClean == true) and true or false end
+-- Ticked (in either menu, or found by Flow Settings' search): they're made at once, for the map that's open, or where you are.
+function P.AskClean()
+    if not (P.On() and P.CleanOn()) then return false end
+    local cont = P.ContOf(P.MapNow())
+    if not cont then
+        local p = ns.nav:PlayerPos()
+        cont = p and p.cont
+    end
+    return ns.pathClean.Ask(cont)
+end
+function P.SetClean(on)
+    ns.db.nav.mapPathsClean = on and true or nil
+    P.AskClean()
+    P.Again()
+end
 P.KEPT_THICK, P.KEPT_ALPHA = 3, 0.95     -- a way between places
-P.OTHER_THICK, P.OTHER_ALPHA = 1.5, 0.4  -- a path no trip between two places takes (0.35.641: was 1.2, 0.22: "a bit too much clean up")
+P.OTHER_THICK, P.OTHER_ALPHA = 2, 0.6    -- a path no trip between two places takes (26.53.312: was 1.5, 0.4, hard to see on sand)
 -- Pure: how a clean join looks. -> thickness, opacity
 function P.CleanLook(e)
     if e.keep then
@@ -293,51 +308,64 @@ function P.CleanLook(e)
     end
     return P.OTHER_THICK, P.OTHER_ALPHA
 end
-local cproj = { key = nil, pts = {} }   -- each clean join's points on the map shown
-local function line()
-    nLines = nLines + 1
-    local l = lines[nLines]
-    if not l then l = host:CreateLine(nil, "ARTWORK"); lines[nLines] = l end
-    l.fThick, l.fAlpha, l.fCol = nil, nil, nil   -- (the clean paths set their own look: the walked draw sets it again)
-    l.fsx = nil                                   -- (and their own ends: P.DrawSlice places it again)
-    if l.fTop then l.fTop = nil; l:SetDrawLayer("ARTWORK", 0) end
-    return l
+P.ROAD_SHARE = 2500   -- a road's bends are drawn to a share of the map's width: under a pixel of a big map
+-- Pure: the roads as lines on a map. k: the map's six numbers (P.Affine; nil: put(x, y) -> u, v asks the game for each).
+-- -> { { [8] to [11] = its two ends, [5] = thickness, [6] = opacity } }, the faint ones first, so the ways between places lie on top
+function P.Roads(edges, k, put, rest)
+    local PC = ns.pathClean
+    local tol = k and math.max(PC.SIMPLE / 5, 1 / math.max(1e-9, math.sqrt(k[2] * k[2] + k[3] * k[3])) / P.ROAD_SHARE) or PC.SIMPLE / 5
+    put = k and function(x, y) return P.Apply(k, x, y) end or put
+    local faint, bright = {}, {}
+    for _, e in ipairs(edges) do
+        if rest then rest() end
+        local p, seen = e.pts, false
+        for i = 1, #p, 2 do
+            if inside(put(p[i], p[i + 1])) then seen = true break end
+        end
+        if seen then
+            local xs, ys = {}, {}
+            for i = 1, #p, 2 do xs[#xs + 1] = p[i]; ys[#ys + 1] = p[i + 1] end
+            if tol < PC.SIMPLE * 2 then xs, ys = PC.Smooth(xs, ys, PC.SMOOTH) end
+            local thick, alpha = P.CleanLook(e)
+            local to, lx, ly = e.keep and bright or faint, nil, nil
+            for _, n in ipairs(PC.Simplify(xs, ys, tol)) do
+                local x, y = put(xs[n], ys[n])
+                if lx and x then to[#to + 1] = { [5] = thick, [6] = alpha, [8] = lx, [9] = ly, [10] = x, [11] = y } end
+                lx, ly = x, y
+            end
+        end
+    end
+    for _, l in ipairs(bright) do faint[#faint + 1] = l end
+    return faint
 end
-local function drawClean(clean, cont, mapID, c, M)
-    local key = table.concat({ mapID, tostring(cont), clean.at or 0, #clean.e }, ":")
-    if cproj.key ~= key then
-        cproj.key, cproj.pts = key, {}
-        for n, e in ipairs(clean.e) do
-            local pts = {}
-            for i = 1, #e.pts, 2 do
-                local ok, _, pos = pcall(C_Map.GetMapPosFromWorldPos, cont, CreateVector2D(e.pts[i], e.pts[i + 1]), mapID)
-                if ok and pos then pts[#pts + 1], pts[#pts + 2] = pos:GetXY() else pts = nil break end
-            end
-            cproj.pts[n] = pts
-        end
+function P.RoadLook(l) return l[5], l[6], ns.theme.walked end
+
+-- The roads to draw on this map, with the joins that have none, or nil (none that fit your trails: as walked). Each part is kept
+-- until what it's made from changes. pr: project's; joins: P.JoinsOf's.
+local roadKept = {}
+function P.RoadsOf(g, cont, mapID, pr, joins, rest)
+    local PC, K = ns.pathClean, roadKept
+    local clean = PC.Of(cont)
+    if not PC.Fits(clean) then return nil end
+    if K.clean ~= clean then
+        K.clean, K.near, K.joins, K.lines = nil, PC.Near(clean.e, rest), nil, nil
+        K.clean = clean
     end
-    local w, h, scale = c:GetWidth(), c:GetHeight(), M.CanvasScale()
-    local col = ns.theme.walked or { 1, 0.95, 0.8 }
-    -- (The faint ones first, so the ways between places lie on top.)
-    for pass = 1, 2 do
-        for n, e in ipairs(clean.e) do
-            local pts = cproj.pts[n]
-            if pts and ((pass == 2) == (e.keep == true)) then
-                local thick, alpha = P.CleanLook(e)
-                for i = 1, #pts - 3, 2 do
-                    local ax, ay, bx, by = pts[i], pts[i + 1], pts[i + 2], pts[i + 3]
-                    if (inside(ax, ay) or inside(bx, by)) and nLines < P.MAX_LINES then
-                        local l = line()
-                        l:SetThickness(thick / scale)
-                        l:SetColorTexture(col[1], col[2], col[3], alpha)
-                        l:SetStartPoint("TOPLEFT", c, ax * w, -ay * h)
-                        l:SetEndPoint("TOPLEFT", c, bx * w, -by * h)
-                        l:Show()
-                    end
-                end
-            end
-        end
+    if K.joins ~= joins or K.g ~= g then
+        K.joins = nil
+        K.gaps, K.lack, K.all = PC.Gaps(g, joins, K.near, rest)
+        K.joins, K.g = joins, g
     end
+    local fits = PC.Fits(clean, PC.Due(cont) ~= nil, K.lack, K.all)
+    P.roadSaid = { cont = cont, fits = fits, lack = K.lack, all = K.all }
+    if not fits then return nil end
+    local key = tostring(mapID) .. ":" .. tostring(cont) .. (pr.k and "" or ":asked")
+    if K.lines == nil or K.key ~= key then
+        K.lines = nil
+        local lines = P.Roads(clean.e, pr.k, function(x, y) return gamePos(cont, x, y, mapID) end, rest)
+        K.lines, K.key = lines, key
+    end
+    return K.lines, K.gaps
 end
 
 -- (26.51.30) The lines of a draw, a slice at a time: "world map (walked paths)" was 200 ms and more five times
@@ -350,7 +378,8 @@ P.SLICE_MS = 6
 P.CHECK_EVERY = 32   -- joins between looks at the clock
 -- Pure (the lines and the clock passed in): draws job's joins from job.i on, into pool[job.n + 1 ...] (make()
 -- makes a line), until `budget` ms have gone by clock(), or all are drawn, or P.MAX_LINES.
---   job: { joins, i, n, pr = { x, y }, c, w, h, scale, col, paint (P.PaintOf, or nil) }  -> done, lines drawn so far
+--   job: { joins, i, n, pr = { x, y }, c, w, h, scale, col, paint (P.PaintOf, or nil), look (its lines' look: P.OverLook) }
+--   -> done, lines drawn so far
 --   (26.53.170: then paint's lines, over the others, however many those are)
 function P.DrawSlice(job, pool, make, budget, clock)
     local t0 = clock()
@@ -358,6 +387,7 @@ function P.DrawSlice(job, pool, make, budget, clock)
     local w, h, scale, col = job.w, job.h, job.scale, job.col
     local px, py = pr.x, pr.y
     local hide, over = job.paint and job.paint.hide, job.paint and job.paint.lines
+    local look = job.look or P.OverLook
     local i, n, nj = job.i, job.n, #joins
     local last = nj + (over and #over or 0)
     while i <= last do
@@ -375,7 +405,7 @@ function P.DrawSlice(job, pool, make, budget, clock)
             local l = pool[n]
             if not l then l = make(); pool[n] = l end
             local thick, alpha, ink
-            if top then thick, alpha, ink = P.OverLook(j) else thick, alpha = P.Look(j[3]); ink = col end
+            if top then thick, alpha, ink = look(j) else thick, alpha = P.Look(j[3]); ink = col end
             if (l.fTop or false) ~= top then l.fTop = top; l:SetDrawLayer("ARTWORK", top and 1 or 0) end
             -- (only what changed: most lines keep their look, and their place, from one draw to the next)
             thick = thick / scale
@@ -407,7 +437,7 @@ function P.Continue()
     end
     for i = n + 1, job.old do lines[i]:Hide() end
     nLines = n
-    P.shown = { lines = n, points = job.points, cont = job.cont, map = job.map }
+    P.shown = { lines = n, points = job.points, cont = job.cont, map = job.map, clean = job.clean }
     job = nil
     return n
 end
@@ -415,17 +445,18 @@ function P.Drawing() return job ~= nil end
 local function versionOf(cont) return ns.nav.graphVersion and ns.nav.graphVersion[cont] or nil end
 -- The map that's open, or nil.
 function P.MapNow() return WorldMapFrame and WorldMapFrame:IsShown() and WorldMapFrame:GetMapID() or nil end
--- The clean paths, if they're to be drawn and there are any.
-local function cleanOf(cont)
-    local clean = P.CleanOn() and ns.pathClean and ns.pathClean.Of(cont)
-    return clean and clean.e and #clean.e > 0 and clean or nil
-end
+
 local readyMark = ns.perf.Marker("world map (walked paths)")     -- (by part in /flow perf)
--- What a draw is made of: the points' places, the joins in order, the second ways. rest: as P.Joins'; nil: all in this frame.
+-- What a draw is made of: the points' places, the joins in order, the second ways, or the roads. rest: as P.Joins'; nil: all in this frame.
 function P.Ready(g, cont, mapID, rest)
     if not rest then readyMark() end
     local pr = project(g, cont, mapID, rest)
     if not rest then readyMark("placing points") end
+    if P.CleanOn() then
+        local roads, gaps = P.RoadsOf(g, cont, mapID, pr, P.JoinsOf(g, versionOf(cont), rest), rest)
+        if not rest then readyMark("roads") end
+        if roads then return { pr = pr, joins = gaps, paint = { lines = roads }, look = P.RoadLook, clean = true } end
+    end
     local paint, joins = P.PaintOf(g, cont, versionOf(cont), rest)
     paint = place(paint, pr, cont, mapID, rest)
     if not rest then readyMark("joins and second ways") end
@@ -441,7 +472,8 @@ function P.DrawSoon()
     local mapID = P.MapNow()
     local cont = P.ContOf(mapID)
     local g = graphOf(cont)
-    if not ns.planJob.On() or cleanOf(cont) or not (g and g.x and #g.x > 1) then P.Draw() return end
+    if P.CleanOn() then ns.pathClean.Check(cont) end   -- (made, or made again, if it's due: PathClean.lua)
+    if not ns.planJob.On() or not (g and g.x and #g.x > 1) then P.Draw() return end
     local mine
     local version = versionOf(cont)
     mine = ns.perf.Spread("world map (walked paths)", function(rest) return P.Ready(g, cont, mapID, rest) end, function(ok, got)
@@ -478,15 +510,6 @@ function P.Draw(got)
     local level, how = P.UnderPins(c)
     host:SetFrameLevel(level)
     if P.levelHow ~= how then P.levelHow = how; ns:Log("paths", string.format("drawn at frame level %d (%s; the map's canvas is %d)", level, how, c:GetFrameLevel())) end
-    local clean = cleanOf(cont)
-    if clean then
-        local old = nLines
-        nLines, job = 0, nil
-        drawClean(clean, cont, mapID, c, M)
-        for i = nLines + 1, old do lines[i]:Hide() end
-        P.shown = { lines = nLines, points = #g.x, cont = cont, map = mapID, clean = true }
-        return nLines
-    end
     got = got or P.Ready(g, cont, mapID)
     drawMark()
     local w, h, scale = c:GetWidth(), c:GetHeight(), M.CanvasScale()
@@ -495,7 +518,7 @@ function P.Draw(got)
     -- were drawing it": each join a line, bold where walked often.)
     -- (26.51.30) Drawn a slice a frame (P.Continue): the lines on screen from before stay until each is drawn
     -- again or the draw ends. P.shown says this map from the start, so another map chosen meanwhile stops it.
-    job = { joins = got.joins, i = 1, n = 0, pr = got.pr, c = c, w = w, h = h, scale = scale, col = col, paint = got.paint,
+    job = { joins = got.joins, i = 1, n = 0, pr = got.pr, c = c, w = w, h = h, scale = scale, col = col, paint = got.paint, look = got.look, clean = got.clean,
             old = nLines, points = #g.x, cont = cont, map = mapID }
     P.shown = { lines = 0, points = #g.x, cont = cont, map = mapID, drawing = true }
     local n = P.Continue()
@@ -517,6 +540,7 @@ function P.Again()
 end
 function P.Set(on)
     ns.db.nav.mapPaths = on and true or false
+    P.AskClean()
     P.Again()
 end
 
@@ -604,7 +628,12 @@ function P.Lines()
         end
     end
     out[#out + 1] = "  on the world map: " .. (P.On() and "shown" or "hidden") .. (P.shown and string.format(" (%d lines last drawn)", P.shown.lines) or "")
-    out[#out]   = out[#out] .. (P.CleanOn() and ", made clean" or ", as walked")
+    out[#out] = out[#out] .. (P.CleanOn() and ", made clean ticked" or ", as walked")
+    local R = P.CleanOn() and P.roadSaid
+    if R then
+        out[#out + 1] = string.format("  roads at the last draw of continent %s: %s; %.0f of %.0f yd of trails have none within %d yd (%.0f%%)", tostring(R.cont),
+            R.fits and "drawn, the rest as walked" or "not drawn, they lack too much: as walked", R.lack, R.all, ns.pathClean.GAP, 100 * R.lack / math.max(1, R.all))
+    end
     for _, l in ipairs(ns.pathClean and ns.pathClean.Lines() or {}) do out[#out + 1] = l end
     for _, l in ipairs(ns.water.Lines()) do out[#out + 1] = l end
     return out
@@ -656,9 +685,11 @@ ns:Register("mapLayer", "paths", {
 ns:Register("mapLayer", "pathsClean", {
     order = 31, under = "paths",
     label = "Made clean (roads)", same = "Draw the walked paths made clean (roads)",
-    tip = "Your walked paths as roads: tracks side by side as one, wanders off them gone. Off: every track as you walked it.",
+    tip = "Your walked paths as roads: tracks side by side as one, wanders off them gone. Off: every track as you walked it. "
+        .. "Making them takes a minute or so beside your playing, and waits while you fight; until then the map shows your tracks as you walked them.",
     get = P.CleanOn,
-    set = function(on) ns.db.nav.mapPathsClean = on and true or nil; P.Again() end,
+    set = P.SetClean,
+    state = function() return P.CleanOn() and ns.pathClean.State() or nil end,
 })
 
 if ns.settings and ns.settings.AddCheck then
@@ -673,5 +704,5 @@ if ns.settings and ns.settings.AddCheck then
             .. "and the ways between places you go (your steps, the NPCs Flow knows, flight masters) bright; the rest faint. "
             .. "Off: every track as you walked it. The arrow follows your trails either way. /flow paths clean makes them again now.",
         get = P.CleanOn,
-        set = function(on) ns.db.nav.mapPathsClean = on and true or nil; P.Again() end }
+        set = P.SetClean }
 end

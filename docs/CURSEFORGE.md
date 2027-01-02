@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **Your walked paths as roads:** the world map can show where you have walked, tidied into clean roads that are made while you play. Every choice for the world map is in the Flow menu, under Map, too (not checked in game yet).
 - **What a dungeon run asks of you, at a glance:** the gold key above the Flow Tracker and the Dungeons button on the minimap say which dungeon is worth doing now and why, how long it takes, and which quests to get first and where. A click puts it on your route, Ctrl + click opens its map (not checked in game yet).
 - **Flow Look follows your steps:** one click on the eye in the Flow Tracker's title bar, and the mobs of the steps where you are come and go by themselves: one key targets them, nothing to type. Names you set yourself stay, and come first (not checked in game yet).
 - **"Let Auto manage zones":** one tick at the top of the Zones menu while Auto is on. Click a greyed zone and it's yours to choose: Auto stays in the zones you tick. Your ticks are kept when you hand it back (not checked in game yet).

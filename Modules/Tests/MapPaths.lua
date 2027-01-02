@@ -107,13 +107,13 @@ ns:Register("test", "clean paths: tracks side by side become one road, a short w
     idx = PC.Simplify({ 0, 50, 100 }, { 0, 40, 0 }, 3)
     t:eq(#idx, 3, "a bend: kept")
     local segs = {}
-    for x = 0, 290, 10 do
+    for x = 0, 190, 10 do
         segs[#segs + 1] = { x, 0, x + 10, 0, 1 }      -- one track
         segs[#segs + 1] = { x, 8, x + 10, 8, 1 }      -- and one beside it
-        segs[#segs + 1] = { x, 600, x + 10, 600, 1 }  -- far away, nowhere near a place
+        segs[#segs + 1] = { x, 160, x + 10, 160, 1 }  -- far off, nowhere near a place
     end
-    segs[#segs + 1] = { 150, 8, 150, 18, 1 }          -- a short wander off it (0.35.641: dead ends under 20 yd go)
-    local out = PC.Build(segs, { { 0, 4 }, { 300, 4 } })
+    segs[#segs + 1] = { 100, 8, 100, 18, 1 }          -- a short wander off it (0.35.641: dead ends under 20 yd go)
+    local out = PC.Build(segs, { { 0, 4 }, { 200, 4 } })
     local main, far, wander = 0, 0, false
     for _, e in ipairs(out.edges) do
         local y = e.pts[2]
@@ -126,18 +126,16 @@ ns:Register("test", "clean paths: tracks side by side become one road, a short w
             t:ok(not e.keep, "the far one isn't on a way between places")
         end
     end
-    t:ok(main > 240 and main < 340, "one road, about 300 yd long (not two): " .. main)
-    t:ok(far > 150, "the far track is still a path")
+    t:ok(main > 140 and main < 240, "one road, about 200 yd long (not two): " .. main)
+    t:ok(far > 80, "the far track is still a path")
     t:ok(not wander, "the wander off it is gone")
     t:ok(out.stats.pruned >= 0 and out.stats.onRoad == 2, "both places on the road")
     t:eq(select(2, P.CleanLook({ keep = true, w = 1 })), P.KEPT_ALPHA, "kept: bright")
     t:eq(select(2, P.CleanLook({ w = 20 })), P.OTHER_ALPHA, "not kept: faint, however walked")
-    t:ok(PC.Sig({ tidy = { at = 5 } }, 299) ~= PC.Sig({ tidy = { at = 5 } }, 300), "enough new walking: made again")
-    t:eq(PC.Sig({ tidy = { at = 5 } }, 10), PC.Sig({ tidy = { at = 5 } }, 20), "a few steps: not yet")
 end)
 
 -- 0.35.641: "a bit too much clean up and too blocky - can we have smooth continuous paths?"
-ns:Register("test", "clean paths: joins are smoothed, their ends kept; made again only when the trails really grow", function(t)
+ns:Register("test", "clean paths: joins are smoothed, their ends kept", function(t)
     local PC = ns.pathClean
     local xs, ys = PC.Smooth({ 0, 10, 20 }, { 0, 10, 0 }, 1)
     t:eq(#xs, 4, "a corner cut: two points where it was")
@@ -145,10 +143,165 @@ ns:Register("test", "clean paths: joins are smoothed, their ends kept; made agai
     t:ok(ys[2] < 10 and ys[3] < 10, "the sharp corner rounded")
     local sx = PC.Smooth({ 0, 5 }, { 0, 0 }, 2)
     t:eq(#sx, 2, "a straight join: as it was")
-    local g1, g2 = { x = {}, tidy = { at = 1 } }, { x = {}, tidy = { at = 2 } }
-    for i = 1, 300 do g1.x[i] = i; g2.x[i] = i end
-    g2.x[301] = 301
-    t:eq(PC.Sig(g1, 10), PC.Sig(g2, 10), "a tidy after login and one new point: not made again")
+end)
+
+-- 26.53.312: "when I click made clean, it still just makes them all disappear. So I don't think that's working still."
+-- What was drawn was a month old and had nothing of the zone on the screen.
+local CONT = 987655
+-- A continent of two places walked, far apart: one join after another along y = 0 and along y = 5000, and a cave at y = 9000.
+local function walked()
+    local g = { x = {}, y = {}, w = {}, adj = {}, indoor = {} }
+    for row, y in ipairs({ 0, 5000, 9000 }) do
+        for i = 0, 20 do
+            local n = #g.x + 1
+            g.x[n], g.y[n], g.w[n], g.adj[n] = i * 15, y, row, {}
+            if row == 3 then g.indoor[n] = true end
+            if i > 0 then table.insert(g.adj[n], n - 1); table.insert(g.adj[n - 1], n) end
+        end
+    end
+    return g
+end
+local function road(y, x1) return { pts = { 0, y, x1 or 300, y }, w = 2, len = 300 } end
+-- A walk of n points that began at `when`.
+local function track(when, n) return { t = when, s = ns.walks.Start(0, 0, false) .. ns.walks.Step(6, 0):rep(n - 1) } end
+-- Runs fn with that continent's saved things, and nothing of yours.
+local function onCont(clean, tracks, fn)
+    local P, PC, nav = ns.mapPaths, ns.pathClean, ns.db.nav
+    local g = walked()
+    with(nav, "graphs", { [CONT] = g }, function() with(nav, "walks", { [CONT] = { tracks = tracks, n = 0 } }, function()
+    with(nav, "clean", { [CONT] = clean }, function() with(nav, "mapPaths", true, function() with(nav, "mapPathsClean", true, function()
+    with(P, "roadSaid", nil, function() with(PC, "job", nil, function() with(PC, "failed", {}, function()
+        fn(g, P.Joins(g))
+    end) end) end) end) end) end) end) end)
+end
+local SIX = { 0, 1 / 10000, 0, 0, 0, 1 / 10000 }   -- (a map 10,000 yards across, its corner at 0, 0)
+
+ns:Register("test", "made clean: an old network, none, one that fits, and a zone it lacks: never an empty map", function(t)
+    local P, PC = ns.mapPaths, ns.pathClean
+    local V = PC.RECIPE
+    local function draw(g, joins, rest) return P.RoadsOf(g, CONT, 1, { k = SIX }, joins, rest) end
+    onCont(nil, {}, function(g, joins)
+        t:eq(draw(g, joins), nil, "none made: the trails as walked")
+        t:eq(PC.Due(CONT), "not made yet", "and it's to be made")
+    end)
+    onCont({ sig = "r3:28:4", at = 5, e = { road(0) } }, {}, function(g, joins)
+        t:eq(draw(g, joins), nil, "made in an older way: as walked")
+        t:ok(PC.Due(CONT), "and made again")
+    end)
+    onCont({ v = V, from = 100, e = {} }, {}, function(g, joins) t:eq(draw(g, joins), nil, "one with no road at all: as walked") end)
+    onCont({ v = V, from = 100, e = { road(0), road(5000) } }, { track(50, 40) }, function(g, joins)
+        local lines, gaps = draw(g, joins)
+        t:eq(PC.Due(CONT), nil, "up to date: not made again")
+        t:ok(lines and #lines == 2, "up to date: the roads are drawn: " .. tostring(lines and #lines))
+        t:near(lines and lines[1][10] or 0, 0.03, 1e-6, "at their place on the map")
+        t:eq(gaps and #gaps, 20, "with the cave as walked: no roads are made indoors")
+        t:eq(P.roadSaid.lack, 0, "nothing lacking outdoors")
+        local again = draw(g, joins)
+        t:ok(again == lines, "kept for the next draw")
+    end)
+    -- Up to date, but one zone of it has no road: that zone keeps its trails.
+    onCont({ v = V, from = 100, e = { road(0) } }, {}, function(g, joins)
+        local lines, gaps = draw(g, joins)
+        t:ok(lines and #lines == 1, "the road there is")
+        local there = 0
+        for _, j in ipairs(gaps or {}) do if g.y[j[1]] == 5000 then there = there + 1 end end
+        t:eq(there, 20, "and every trail of the zone without")
+        t:near(P.roadSaid.lack, 300, 0.01, "300 yards of it")
+    end)
+    -- Walked on a lot since: it stands in while it lacks little, and not when it lacks a zone.
+    local long = { track(50, 40), track(200, PC.REDO) }
+    onCont({ v = V, from = 100, e = { road(0), road(5000, 270) } }, long, function(g, joins)
+        t:eq(PC.Due(CONT), "you've walked on since", "to be made again")
+        local lines, gaps = draw(g, joins)
+        t:ok(lines and #gaps >= 20, "the old roads stay until then, with what they lack as walked")
+    end)
+    onCont({ v = V, from = 100, e = { road(0) } }, long, function(g, joins)
+        t:eq(draw(g, joins), nil, "half of the trails lacking: as walked until the new one is made")
+        t:eq(P.roadSaid.fits, false, "and the diagnostics say so")
+    end)
+    onCont({ v = V, from = 100, e = { road(0) } }, { track(200, PC.REDO - 100) }, function() t:eq(PC.Due(CONT), nil, "walked a little: not made again") end)
+end)
+
+ns:Register("test", "click: 'Made clean (roads)' starts at once, says how far it is, and the map shows it when it's done", function(t)
+    local P, PC, MB, TU = ns.mapPaths, ns.pathClean, ns.mapButton, ns.turns
+    local def = ns:Get("mapLayer", "pathsClean")
+    local fn, done, began, drawn, told = nil, nil, 0, 0, 0
+    local function row() local it = MB.LayerItem("pathsClean", def) return it, it.text end
+    local function run()
+        onCont(nil, { track(50, 40) }, function()
+            ns.db.nav.mapPathsClean = nil
+            PC.Check(CONT)
+            began, PC.job = 0, nil
+            local it, words = row()
+            t:eq(words, def.label, "off: its name alone")
+            t:runs("a click", it.func)
+            t:ok(P.CleanOn() and began == 1 and PC.job and PC.job.cont == CONT, "made at once, where you are")
+            t:ok(drawn == 1, "the map is drawn again")
+            it.refresh(it)
+            t:eq(it.text, def.label .. ": working, 0%", "the row says it's working")
+            PC.job.share = 0.404
+            for _, r in ipairs(ns.onMap.Items()) do if r.layer == "pathsClean" then t:eq(r.text, def.label .. ": working, 40%", "the Flow menu's too") end end
+            t:ok(not PC.Check(CONT) and began == 1, "one at a time")
+            local got = fn(function() end)
+            t:ok(told > 0, "the menu on the screen is told as it goes")
+            t:ok(PC.job.share >= PC.PARTS.graph and got and #got.edges >= 2, "two roads")
+            local gen = PC.gen or 0
+            done(true, got)
+            t:ok(PC.job == nil and PC.gen == gen + 1, "done: the map draws it with its next look")
+            it.refresh(it)
+            t:eq(it.text, def.label, "its name alone again")
+            t:ok(PC.Of(CONT).v == PC.RECIPE and PC.Of(CONT).trails == 1 and not PC.Due(CONT), "saved, with how many trails it's from")
+            t:ok(table.concat(PC.Lines(), " "):find("of 1 trails; walked since and not in it: 0 trail(s)", 1, true), "the diagnostics say so")
+            t:runs("off again", it.func)
+            t:ok(not P.CleanOn() and began == 1, "off: nothing made")
+            -- One that fails: as walked, and tried again only when you ask.
+            ns.db.nav.clean[CONT] = nil
+            it.func()
+            t:eq(began, 2, "ticked again")
+            done(false, "broken on purpose")
+            t:ok(not PC.Check(CONT) and began == 2, "failed: not again at each look")
+            it.refresh(it)
+            t:ok(it.text:find("as walked", 1, true), "the row says so")
+            P.SetClean(true)
+            t:eq(began, 3, "asked again: tried again")
+        end)
+    end
+    for _, s in ipairs({ { ns.perf, "Spread", function(_, f, d) began, fn, done = began + 1, f, d return {} end }, { P, "Again", function() drawn = drawn + 1 end },
+        { P, "MapNow", function() return nil end }, { ns.nav, "PlayerPos", function() return { cont = CONT, wx = 0, wy = 0 } end }, { ns.nav, "Goals", function() return {} end },
+        { ns.nav, "profGoals", {} }, { ns.db, "places", {} }, { ns.db, "flights", {} }, { TU, "Once", function(_, f) told = told + 1; f() end }, { MB, "AllOn", function() return true end } }) do
+        local inner = run
+        run = function() with(s[1], s[2], s[3], inner) end
+    end
+    run()
+end)
+
+ns:Register("test", "made clean: with rests it's the same network; a road's bends are as fine as the map shows them", function(t)
+    local P, PC = ns.mapPaths, ns.pathClean
+    local segs, rests, shares = {}, 0, {}
+    for x = 0, 190, 10 do segs[#segs + 1] = { x, 30 * math.sin(x / 40), x + 10, 30 * math.sin((x + 10) / 40), 1 } end
+    segs[#segs + 1] = { 100, 0, 100, 120, 3 }
+    local function said(out) local n, yd = #out.edges, 0 for _, e in ipairs(out.edges) do yd = yd + e.len end return n .. " " .. yd .. " " .. out.stats.middle end
+    with(PC, "LOOK", 50, function()
+        local one = PC.Build(segs, {})
+        local other = PC.Build(segs, {}, { rest = function() rests = rests + 1 end, share = function(k) shares[#shares + 1] = k end })
+        t:eq(said(other), said(one), "the same")
+        t:ok(rests > 100, "with a rest now and then: " .. rests)
+        for i = 2, #shares do t:ok(shares[i] >= shares[i - 1] and shares[i] <= 1, "never backwards: " .. shares[i]) end
+        local near = P.Roads(one.edges, { 0, 1 / 1000, 0, 0.5, 0, 1 / 1000 })
+        local far = P.Roads(one.edges, { 0, 1 / 40000, 0, 0.5, 0, 1 / 40000 })
+        t:ok(#far >= 1 and #far < #near, string.format("a continent's map: fewer lines (%d, and %d up close)", #far, #near))
+        t:eq(#P.Roads(one.edges, { 5, 1 / 1000, 0, 0.5, 0, 1 / 1000 }), 0, "off the map shown: none")
+    end)
+    -- Drawn by the walked paths' own hand, after the joins that have no road.
+    local lines = P.Roads({ { pts = { 0, 0, 100, 0 }, w = 1, len = 100 }, { pts = { 0, 10, 100, 10 }, w = 9, keep = true, len = 100 } }, { 0, 1 / 1000, 0, 0.5, 0, 1 / 1000 })
+    t:ok(lines[1][6] == P.OTHER_ALPHA and lines[2][6] >= P.KEPT_ALPHA, "a way between places on top")
+    local pool = {}
+    local function make() return { SetThickness = function(l, v) l.thick = v end, SetColorTexture = function(l, _, _, _, a) l.a = a end, SetDrawLayer = function() end,
+        SetStartPoint = function() end, SetEndPoint = function() end, Show = function(l) l.up = true end } end
+    local ok, n = P.DrawSlice({ joins = { { 1, 2, 1 } }, i = 1, n = 0, pr = { x = { 0.1, 0.2 }, y = { 0.1, 0.1 } }, c = {}, w = 100, h = 100, scale = 1, col = { 1, 1, 1 },
+        paint = { lines = lines }, look = P.RoadLook }, pool, make, 100, function() return 0 end)
+    t:ok(ok and n == 3 and pool[3].up, "the trail and both roads")
+    t:ok(pool[1].a == P.FAINT and pool[2].a == P.OTHER_ALPHA and pool[2].thick == P.OTHER_THICK, "each in its own look")
 end)
 
 -- 0.35.649: "go back to the original pathing data and how you were drawing it" and "paths going all over the place,

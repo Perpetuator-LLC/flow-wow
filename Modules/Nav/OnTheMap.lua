@@ -1,6 +1,7 @@
 local _, ns = ...
 
--- "Map" in the Flow menu ("On the map" until 26.53.297): how much of the route the world map draws (26.52.81).
+-- "Map" in the Flow menu ("On the map" until 26.53.297): what Flow draws on the world map, then how much of the route it
+-- draws (26.52.81).
 --
 -- "You have that zones, and then under it, down in there, it says next zone and its steps, and then under
 -- steps, it has next step in its area, or next 3 steps ... those both need to be combined ... What do you show
@@ -80,28 +81,8 @@ function OM.StepItems()
     return items
 end
 
--- (26.53.37) Two of the Flow button's ticks on the world map (MapButton.lua), here as well: "somewhere just a toggle that
--- says ... follow paths I walked ... and another option that shows like areas for the quests". They were there and in
--- Flow Settings, and weren't found. The same registration, so the same words and the same setting.
-OM.TICKS = { "areas", "paths" }
--- Ticked: it's drawn (with the Flow button on the map off, nothing of Flow's is, whatever its own tick says; ticking it
--- here turns that on again).
-function OM.TickItem(key)
-    local MB, def = ns.mapButton, ns:Get("mapLayer", key)
-    local it = { text = def.label, tip = def.tip, stay = true, layer = key }
-    local function on() return MB.Shows(key) and (not def.under or MB.Shows(def.under)) end
-    it.refresh = function(row) row.checked = on() end
-    it.func = function()
-        local want = not on()
-        if want and def.under and not MB.Ticked(ns:Get("mapLayer", def.under)) then MB.SetLayer(def.under, true) end
-        MB.SetLayer(key, want)
-    end
-    it.refresh(it)
-    return it
-end
-
--- The menu's section: a heading and its choices, twice, then the two ticks.
-function OM.Items()
+-- How much of the route: a heading and its choices, twice.
+function OM.RouteItems()
     local items = { heading("out") }
     if ns.mapOverlay.OverviewOn() then
         for _, it in ipairs(ns.mapOverlay.ZoneShownItems()) do items[#items + 1] = it end
@@ -109,7 +90,37 @@ function OM.Items()
     items[#items + 1] = { rule = true }
     items[#items + 1] = heading("in")
     for _, it in ipairs(OM.StepItems()) do items[#items + 1] = it end
-    items[#items + 1] = { rule = true }
-    for _, key in ipairs(OM.TICKS) do items[#items + 1] = OM.TickItem(key) end
     return items
+end
+
+-- Pure: a menu of titled sections as one section: a line between them, and a section's title as a grey heading, unless its
+-- first row is a heading itself. leave(it): a row that isn't for here.
+function OM.AsOne(items, leave)
+    local out, line = {}, false
+    local function add(it)
+        if it.rule then line = #out > 0 return end
+        if line then out[#out + 1] = { rule = true } end   -- (never two lines together, nor one at an end)
+        line = false
+        out[#out + 1] = it
+    end
+    for i, sec in ipairs(ns.settings.Sections(items)) do
+        local rows = {}
+        for _, it in ipairs(sec.rows) do if not leave(it) then rows[#rows + 1] = it end end
+        if i > 1 and #rows > 0 then
+            add({ rule = true })
+            if sec.title and not rows[1].caption then add({ text = sec.title.text, disabled = true, caption = true }) end
+        end
+        for _, it in ipairs(rows) do add(it) end
+    end
+    return out
+end
+
+-- (26.53.312) The menu's section: the map button's own menu (MapButton.lua), row for row. "I think we should have the show
+-- flight paths setting there. I can right click on it over on the actual map ... but it doesn't show in the actual route." It
+-- had two of the map's ticks (26.53.37). Left out is what this menu has elsewhere: Flow's windows (Windows), and the few of
+-- the minimap's that stand in Show.
+function OM.Items()
+    local shown = {}
+    for _, it in ipairs(ns.showMenu.Items()) do if it.same then shown[it.same] = true end end
+    return OM.AsOne(ns.mapButton.SafeMenuItems(), function(it) return it.view or shown[it.same or it.text or ""] end)
 end

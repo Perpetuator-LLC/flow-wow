@@ -23,11 +23,13 @@
 -- Registries (add one from any file; the menu is built from them):
 --   ns:Register("mapLayer", "flights", {
 --       order = 20,                  -- place in the menu
---       label = "Flight masters", tip = "...",
+--       label = "Flight masters on the map", tip = "...",
 --       get = function() return on end, set = function(on) ... end,
 --       under = "route",             -- optional: a choice under another tick (indented)
 --       refresh = function() ... end,-- optional: the Flow button turned on or off: show or hide what you drew
---   })
+--       state = function() ... end,  -- optional: what it's busy with, after its name ("working, 40%"); nil: nothing. When it
+--   })                               --   changes, ns.menu.LiveChanged() gives a menu on the screen its new words
+--   (The Flow menu's Map has the same rows, made here: OnTheMap.lua.)
 --   ns:Register("mapView", "dungeonMap", {
 --       order = 10, label = "Flow Dungeon Map", tip = "...",
 --       open = function() ... end,   -- the menu's "Open <label>"
@@ -177,10 +179,16 @@ end
 -- The right-click menu
 -------------------------------------------------------------------------------
 
+-- Pure: a layer's words: its name, and what it's busy with.
+function MB.LayerText(key, def)
+    local ok, state
+    if def.state then ok, state = pcall(def.state) end
+    return tostring(def.label or key) .. (ok and state and ": " .. tostring(state) or "")
+end
 -- Pure: a layer's row. on: its tick; parentOn: the tick it's under (nil: none).
 function MB.LayerRow(key, def, on, parentOn)
     local under = def.under ~= nil
-    return { text = tostring(def.label or key), tip = def.tip, checked = on and true or false, stay = true,
+    return { text = MB.LayerText(key, def), live = def.state ~= nil or nil, tip = def.tip, checked = on and true or false, stay = true,
              indent = under or nil, minor = under or nil, disabled = (under and parentOn == false) or nil, layer = key }
 end
 function MB.LayerItem(key, def)
@@ -193,6 +201,7 @@ function MB.LayerItem(key, def)
     it.func = function() MB.SetLayer(key, not MB.Ticked(def)) end
     it.refresh = function(row)
         row.checked = MB.Ticked(def)
+        if def.state then row.text = MB.LayerText(key, def) end
         local p = parentOn()
         row.disabled = (def.under and p == false) or nil
     end
@@ -208,9 +217,10 @@ function MB.ViewItem(key, def)
     return it
 end
 
--- Every row; one failing entry is logged and left out, and the menu still opens.
-function MB.MenuItems()
-    local items = { { title = true, text = "Flow " .. tostring(ns.Version and ns.Version() or "") .. " on the world map" } }
+-- What Flow draws on the map: all of it at once, then a tick each. One failing entry is logged and left out.
+-- (26.53.312) Both menus have these rows from here, so a layer registered later is in both by itself.
+function MB.LayerItems()
+    local items = {}
     items[#items + 1] = { text = "Show Flow on the map", checked = MB.AllOn(), stay = true, all = true,
         tip = "Everything below at once: the same as a click on the Flow button.",
         func = MB.Toggle, refresh = function(row) row.checked = MB.AllOn() end }
@@ -220,6 +230,12 @@ function MB.MenuItems()
         if ok and it then items[#items + 1] = it
         else ns:Log("menu", "the Flow map button's " .. tostring(e.key) .. ": " .. tostring(it)) end
     end
+    return items
+end
+-- Every row; one failing entry is logged and left out, and the menu still opens.
+function MB.MenuItems()
+    local items = { { title = true, text = "Flow " .. tostring(ns.Version and ns.Version() or "") .. " on the world map" } }
+    for _, it in ipairs(MB.LayerItems()) do items[#items + 1] = it end
     local views = MB.List("mapView")
     if #views > 0 then items[#items + 1] = { rule = true } end
     for _, e in ipairs(views) do
@@ -237,10 +253,7 @@ function MB.AllRows()
         items[#items + 1] = { title = true, text = title }
         for _, it in ipairs(rows) do if not it.title then items[#items + 1] = it end end
     end
-    local route = {}
-    for _, it in ipairs(ns.onMap.Items()) do if not it.layer then route[#route + 1] = it end end   -- (its two ticks are above)
-    if route[#route] and route[#route].rule then route[#route] = nil end
-    part("How much of the route", route)
+    part("How much of the route", ns.onMap.RouteItems())
     part("The path", ns.mapOverlay.PathRows())
     return items
 end

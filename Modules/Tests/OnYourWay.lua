@@ -502,42 +502,83 @@ ns:Register("test", "ui: a drawer: its bar, its panel, folded, and written again
 end)
 
 -------------------------------------------------------------------------------
--- The two ticks
+-- "Map" in the Flow menu
 -------------------------------------------------------------------------------
 
-ns:Register("test", "click: 'Map' in the Flow menu has the quest areas and your walked paths, the map button's own ticks", function(t)
-    local OM, MB = ns.onMap, ns.mapButton
-    local by = {}
-    for _, it in ipairs(OM.Items()) do if it.layer then by[it.layer] = it end end
-    local saved = { ns.db.nav.mapRoute, ns.db.nav.mapLines }
-    with(ns.mapOverlay, "Redraw", function() end, function()
-        for _, key in ipairs({ "areas", "paths" }) do
-            local it, def = by[key], ns:Get("mapLayer", key)
-            t:ok(it ~= nil and it.text == def.label and it.tip == def.tip and it.stay, key .. ": there, in the same words")
-            if it then
-                local was = MB.Ticked(def)
-                MB.SetLayer("route", true); MB.SetLayer(key, false); it.refresh(it)
-                t:ok(not it.checked, key .. ": off")
-                t:runs(key .. ": a click", it.func); it.refresh(it)
-                t:ok(it.checked and MB.Ticked(def), key .. ": on, the same setting")
-                -- Hidden with everything of Flow's: not ticked, and a tick shows it.
-                MB.SetAll(false); it.refresh(it)
-                t:ok(not it.checked, key .. ": Flow off the map: not shown, not ticked")
-                t:runs(key .. ": clicked then", it.func); it.refresh(it)
-                t:ok(it.checked and MB.Shows(key), key .. ": shown")
-                t:runs(key .. ": off again", it.func)
-                t:ok(not MB.Ticked(def), key .. ": off")
-                pcall(def.set, was)
+-- (26.53.312) "I think we should have the show flight paths setting there. I can right click on it over on the actual map ...
+-- but it doesn't show in the actual route, like the flows map options."
+ns:Register("test", "click: 'Map' in the Flow menu has every row the map button has, in the same words, none twice", function(t)
+    local OM, MB, late = ns.onMap, ns.mapButton, { on = false }
+    local def = { order = 99, label = "A layer of a later day", tip = "x", get = function() return late.on end, set = function(on) late.on = on end }
+    local get, list = ns.Get, MB.List
+    local saved = { ns.db.nav.mapRoute, ns.db.nav.mapFlights }
+    local function read(items)
+        local o = { layers = {}, by = {}, texts = {} }
+        for _, it in ipairs(items) do
+            if it.layer then o.layers[#o.layers + 1] = it.layer .. "=" .. it.text; o.by[it.layer] = it end
+            if it.all then o.all = it end
+            if it.text and it.func and not it.radio then
+                local words = it.same or it.text
+                t:ok(not o.texts[words], "not twice: " .. words)
+                o.texts[words] = true
             end
         end
-    end)
-    ns.db.nav.mapRoute, ns.db.nav.mapLines = saved[1], saved[2]
-    MB.Refresh()
-    t:eq(ns:Get("mapLayer", "areas").label, "Quest areas", "the game's words")
-    local found
-    for _, it in ipairs(ns.menu:RouteItems()) do
-        for _, sub in ipairs(it.sub or it.items or it.menu or {}) do found = found or sub.layer == "areas" end
-        found = found or it.layer == "areas"
+        return o
     end
+    with(MB, "List", function(kind)
+        local out = list(kind)
+        if kind == "mapLayer" then out[#out + 1] = { key = "late", def = def } end
+        return MB.Sorted(out)
+    end, function() with(ns, "Get", function(self, kind, key) if kind == "mapLayer" and key == "late" then return def end return get(self, kind, key) end, function()
+        local flow, map = read(OM.Items()), read(MB.SafeMenuItems())
+        t:eq(table.concat(flow.layers, "; "), table.concat(map.layers, "; "), "the same layers, in the same order and words")
+        for key in ns:Each("mapLayer") do t:ok(flow.by[key], "a tick for " .. key) end
+        t:ok(flow.by.late and map.by.late, "one registered later: in both by itself")
+        t:ok(flow.all and map.all, "and all of it at once, in both")
+        -- A tick in the one is the tick of the other.
+        MB.SetAll(true)
+        for _, two in ipairs({ { flow.by.late, map.by.late }, { map.by.late, flow.by.late }, { flow.by.flights, map.by.flights } }) do
+            local a, b = two[1], two[2]
+            b.refresh(b)
+            local was = b.checked
+            t:runs("a click", a.func)
+            a.refresh(a); b.refresh(b)
+            t:ok(b.checked == not was and a.checked == b.checked, a.text .. ": ticked in one, ticked in the other")
+            a.func()
+        end
+        MB.SetAll(false)
+        t:runs("a click while Flow is off the map", flow.by.late.func)
+        t:ok(late.on and MB.AllOn(), "shows it again")
+    end) end)
+    ns.db.nav.mapRoute, ns.db.nav.mapFlights = saved[1], saved[2]
+    MB.Refresh()
+    -- What the map draws first, then how much of the route, the path, the minimap.
+    local at, items = {}, OM.Items()
+    for i, it in ipairs(items) do
+        if it.layer then at.layers = i end
+        if it.mapView then at.route = at.route or i end
+        if it.text == "Path opacity" then at.path = i end
+        if it.text == "Minimap" then at.minimap = i end
+        t:ok(not it.view and not it.title, "no window's row, and no title inside the section")
+        t:ok(not (it.rule and (i == 1 or i == #items or items[i - 1].rule)), "no line at an end, no two together")
+    end
+    t:ok(at.layers < at.route and at.route < at.path and at.path < at.minimap, "in that order")
+    t:eq(ns:Get("mapLayer", "areas").label, "Quest areas", "the game's words")
+    -- Flight masters on the map, and flights on the route: told apart by their words.
+    t:ok(ns:Get("mapLayer", "flights").label:find("on the map", 1, true) and not ns:Get("routeKindGroup", "flights").label:find("on the map", 1, true), "two things, two names")
+    local found
+    for _, it in ipairs(ns.menu:RouteItems()) do found = found or it.layer == "flights" end
     t:ok(found, "in the menu the Flow Router and the arrow open")
+end)
+
+ns:Register("test", "map menu: a menu of sections as one: a heading a section, but for one that has its own", function(t)
+    local function said(items, leave)
+        local o = {}
+        for i, it in ipairs(ns.onMap.AsOne(items, leave or function() return false end)) do o[i] = it.rule and "-" or (it.caption and "#" or "") .. it.text end
+        return table.concat(o, " ")
+    end
+    local R = { rule = true }
+    t:eq(said({ { title = true, text = "T" }, R, { text = "a" }, R, R, { text = "b" }, R, { title = true, text = "U" }, { text = "c" }, R,
+        { title = true, text = "V" }, { text = "own", caption = true }, { text = "d" }, R }), "a - b - #U c - #own d", "lines between, never two")
+    t:eq(said({ { text = "a" }, { title = true, text = "U" }, { text = "c" } }, function(it) return it.text == "c" end), "a", "a section with nothing left: gone, its heading too")
 end)
