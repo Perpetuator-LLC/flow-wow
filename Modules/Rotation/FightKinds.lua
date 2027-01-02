@@ -17,13 +17,15 @@
 -- Now every fight spell has a kind (registry "fightKind", FK.Of), and each kind
 -- has its place (FK.Layout), the same for every class:
 --   button 1   key: the opener, then the builder (the pull's lock, as before);
---              Shift and Ctrl: the debuffs you keep up (dots, Faerie Fire, Sunder,
+--              Shift and Alt: the debuffs you keep up (dots, Faerie Fire, Sunder,
 --              curses), then more builders
---   button 2   key, Shift, Ctrl: the finishers (what spends combo points)
+--   button 2   key, Shift, Alt: the finishers (what spends combo points)
 --   then       fillers and builders, debuffs, interrupts, holds, cooldowns on the
 --              easy presses left; the rare kinds (getting away, staying alive,
---              closing in) on Alt and Ctrl + Shift, never Ctrl
--- With one Fight button: key, then a debuff on Shift and a finisher on Ctrl.
+--              closing in) on Ctrl and Ctrl + Shift, never Alt
+-- With one Fight button: key, then a debuff on Shift and a finisher on Alt.
+-- (26.53.313: until then Ctrl and Alt the other way round. Which press is easy is said in
+-- one place, FightOrder.lua FO.PRESS; here only which kind goes on an easy one.)
 -- And each spell keeps the press it was given (FK.Keep): a spell joining the
 -- list takes a free press, one leaving frees its own; the others stay.
 -- The names below are the game's; the kinds are Flow's own reading.
@@ -34,7 +36,7 @@ local FK = {}
 ns.fightKinds = FK
 
 FK.KINDS = { "opener", "builder", "finisher", "debuff", "filler", "cooldown", "control", "interrupt", "gapcloser", "escape", "defensive", "stealth" }
--- The ones a fight seldom needs: Alt and Ctrl + Shift ("Dash ... for getting away, a rare case").
+-- The ones a fight seldom needs: Ctrl and Ctrl + Shift ("Dash ... for getting away, a rare case").
 FK.RARE = { escape = true, defensive = true, gapcloser = true }
 -- Never given a press by the layout (Prowl and Stealth have their own place: button 2's standby).
 FK.NONE = { stealth = true, none = true }   -- (none: it would take you out of your form)
@@ -147,19 +149,19 @@ end
 -------------------------------------------------------------------------------
 -- The layout
 -------------------------------------------------------------------------------
--- The lanes: which kinds each press takes first. Two Fight buttons or more:
+-- The lanes: which kinds each press takes first. b: the first, the second Fight button; at: how easy the press
+-- is (FightOrder.lua FO.PLACES: near is Shift, thumb is Alt). Two Fight buttons or more:
 FK.LANES_TWO = {
-    { b = 1, slot = "shift", kinds = { "debuff", "builder", "opener" } },
-    { b = 1, slot = "ctrl", kinds = { "debuff", "builder", "opener" } },
-    { b = 2, slot = "key", kinds = { "finisher" } },
-    { b = 2, slot = "shift", kinds = { "finisher" } },
-    { b = 2, slot = "ctrl", kinds = { "finisher" } },
+    { b = 1, at = "near", kinds = { "debuff", "builder", "opener" } },
+    { b = 1, at = "thumb", kinds = { "debuff", "builder", "opener" } },
+    { b = 2, at = "key", kinds = { "finisher" } },
+    { b = 2, at = "near", kinds = { "finisher" } },
+    { b = 2, at = "thumb", kinds = { "finisher" } },
 }
 FK.LANES_ONE = {
-    { b = 1, slot = "shift", kinds = { "debuff", "finisher", "builder" } },
-    { b = 1, slot = "ctrl", kinds = { "finisher", "debuff", "builder" } },
+    { b = 1, at = "near", kinds = { "debuff", "finisher", "builder" } },
+    { b = 1, at = "thumb", kinds = { "finisher", "debuff", "builder" } },
 }
-FK.EASY = { key = true, shift = true, ctrl = true }
 
 -- Pure: the presses of the buttons with Fight as "b:slot" -> true. buttons: FightOrder's FO.Cells input.
 -- Button 1's key is never one of them: it's the pull's lock (the opener, then the builder).
@@ -198,11 +200,13 @@ function FK.Layout(order, buttons, kindOf, reserved, taken)
     local function put(p, id) out[p.spell] = id; used[id] = true; p.done = true end
     -- 1. The lanes: debuffs on button 1, finishers on button 2.
     local lanes = (#(buttons or {}) >= 2) and FK.LANES_TWO or FK.LANES_ONE
-    local bs = {}
-    for n, btn in ipairs(buttons or {}) do bs[n] = btn.b end
+    local function at(btn, place)   -- (nil: a healing button's heal or potion has it)
+        local slot = btn and FO.PressAt(place, btn.heals)
+        return slot and (btn.b .. ":" .. slot) or nil
+    end
     for _, lane in ipairs(lanes) do
-        local id = tostring(bs[lane.b]) .. ":" .. lane.slot
-        if bs[lane.b] and free(id) then
+        local id = at(buttons and buttons[lane.b], lane.at)
+        if id and free(id) then
             local pick
             for _, kind in ipairs(lane.kinds) do
                 for _, p in ipairs(pending) do
@@ -213,10 +217,10 @@ function FK.Layout(order, buttons, kindOf, reserved, taken)
             if pick then put(pick, id) end
         end
     end
-    -- 2. The rare ones: Alt, then Ctrl + Shift, button by button.
+    -- 2. The rare ones: Ctrl, then Ctrl + Shift, button by button.
     local rareCells = {}
-    for _, slot in ipairs({ "alt", "more" }) do
-        for _, b in ipairs(bs) do rareCells[#rareCells + 1] = b .. ":" .. slot end
+    for _, place in ipairs(FO.RARE_PLACES) do
+        for _, btn in ipairs(buttons or {}) do rareCells[#rareCells + 1] = at(btn, place) end
     end
     for _, p in ipairs(pending) do
         if not p.done and FK.RARE[p.kind] then
@@ -237,7 +241,7 @@ function FK.Layout(order, buttons, kindOf, reserved, taken)
     for pass = 1, 2 do
         for _, c in ipairs(all) do
             local id = c.b .. ":" .. c.slot
-            if free(id) and (FK.EASY[c.slot] and true or false) == (pass == 1) then
+            if free(id) and (FO.EASY[c.at] and true or false) == (pass == 1) then
                 for _, p in ipairs(rest) do
                     if not p.done then put(p, id) break end
                 end

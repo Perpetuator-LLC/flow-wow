@@ -1,5 +1,14 @@
 # Changelog
 
+## 26.53.313
+
+Not checked in game yet:
+
+- **Two of your Fight buttons' presses have changed places: Alt and Ctrl.** What you press often is on Alt now, where your thumb lands, and what you seldom need is on Ctrl. As a cat: Faerie Fire and Shred on Alt, Dash and Cower on Ctrl. The key, Shift and Ctrl + Shift are as they were.
+- **For every class and form, in the same way**: the debuffs you keep up and your finishers on Shift and Alt; getting away, staying alive and closing in on Ctrl and Ctrl + Shift. The layouts you have change over by themselves, once, with nothing to set up.
+- **What you put on a press yourself stays there**, and the rest goes round it. Buttons without the job Fight keep their presses (heals, cures, buffs, food), and so does a button that both fights and heals: its Alt is your potion's.
+- Want one the old way? In Flow Buttons, click that press and choose the spell: the two trade places, and it stays yours.
+
 ## 26.53.312
 
 Not checked in game yet:

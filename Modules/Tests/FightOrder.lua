@@ -22,13 +22,13 @@ local function dealFor(class, form, buttons)
     return FO.Deal(order, buttons or TWO), order, lock
 end
 
-ns:Register("test", "fight order: two Fight buttons fill Q, E, Shift + Q, Shift + E, then Ctrl", function(t)
+ns:Register("test", "fight order: two Fight buttons fill Q, E, Shift + Q, Shift + E, then Alt", function(t)
     local FO = ns.fightOrder
     local cells = FO.Cells(TWO)
-    local want = { "1key", "2key", "1shift", "2shift", "1ctrl", "2ctrl", "1more", "2more", "1alt", "2alt" }
+    local want = { "1key", "2key", "1shift", "2shift", "1alt", "2alt", "1more", "2more", "1ctrl", "2ctrl" }
     for i, w in ipairs(want) do t:eq(cells[i] and (cells[i].b .. cells[i].slot), w, "press " .. i) end
     local plan = FO.Deal({ "A", "B", "C", "D", "E" }, TWO)
-    t:ok(plan[1].key == "A" and plan[2].key == "B" and plan[1].shift == "C" and plan[2].shift == "D" and plan[1].ctrl == "E",
+    t:ok(plan[1].key == "A" and plan[2].key == "B" and plan[1].shift == "C" and plan[2].shift == "D" and plan[1].alt == "E",
         "the order fills the easiest presses first, button by button")
     -- A button that also heals keeps Shift and Alt for its heal and your potion.
     local healing = FO.Cells({ { b = 1, heals = true } })
@@ -132,8 +132,8 @@ ns:Register("test", "fight order: FO.FormKeys hands the form handler the presses
         local dealt = FO.FormKeys(keys, def, { { b = 1, heals = false } }, nil, nil, slots, ns.buttonPlan.UTILITY)
         local _, plan = C.FormPlan({ { name = "Cat Form", index = 3 } }, dealt, nil, slots)
         local cat = plan[3]
-        t:ok(cat and cat.key == "Claw" and cat.shift == "Rake" and cat.ctrl == "Ferocious Bite",
-            "one Fight button, Cat Form in a fight: Claw, Shift Rake (a debuff), Ctrl Ferocious Bite (a finisher) (" .. tostring(cat and cat.shift) .. ", " .. tostring(cat and cat.ctrl) .. ")")
+        t:ok(cat and cat.key == "Claw" and cat.shift == "Rake" and cat.alt == "Ferocious Bite",
+            "one Fight button, Cat Form in a fight: Claw, Shift Rake (a debuff), Alt Ferocious Bite (a finisher) (" .. tostring(cat and cat.shift) .. ", " .. tostring(cat and cat.alt) .. ")")
         local two = FO.FormKeys(keys, def, TWO, nil, nil, slots, ns.buttonPlan.UTILITY)
         local _, plan2 = C.FormPlan({ { name = "Cat Form", index = 3 } }, two, nil, slots)
         t:ok(plan2[3] and plan2[3].shift == "Rake", "two Fight buttons: button 1's Shift is the debuff (Rake)")

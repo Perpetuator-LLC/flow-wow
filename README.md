@@ -566,7 +566,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   fight), Heal (each Heal button on a friendly target, else you, or on whoever your mouse is over), Cures, Buffs, Rest (eat, drink, bandage) and Out in the world
   (your route's things to use, looting and skinning, gathering, fishing and reeling in). Any job on any button; one job on two buttons splits
   its spells, the easiest press first: button 1's key, button 2's key, then each one's Shift, Ctrl,
-  Ctrl + Shift and Alt (rare ones like Rebirth or a potion on the last two). A tick, off at first, keeps a job
+  Ctrl + Shift and Alt (rare ones like Rebirth or a potion on the last two; what you fight with goes on Alt before Ctrl, below). A tick, off at first, keeps a job
   on one button instead ("A job is on one button only", 0.35.977: ticking it on another button moves it there;
   Fight, and Heal on whoever your mouse is over, can always be on several). A class's own buffs (a paladin's blessings, seals,
   aura, Righteous Fury) belong to the Buffs job. Button 3 or 4 can take "Flow Look's key" as a job (0.35.978,
@@ -623,13 +623,14 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   Settings' Easy keys has the same two keys for buttons 1 to 4, with "Add a button".
 - **Fight presses by kind, kept where they are** (0.35.988, not checked in game yet): every fight spell has a
   kind (opener, builder, finisher, debuff, filler, cooldown, hold, interrupt, gap closer, escape, defensive),
-  the same for every class. Button 1's key: the opener, then the builder; its Shift and Ctrl: the debuffs to
-  keep up; button 2's key, Shift and Ctrl: the finishers; the rare kinds on Alt and Ctrl + Shift, never Ctrl.
+  the same for every class. Button 1's key: the opener, then the builder; its Shift and Alt: the debuffs to
+  keep up; button 2's key, Shift and Alt: the finishers; the rare kinds on Ctrl and Ctrl + Shift, never Alt
+  (26.53.313: your thumb lands on Alt; before, Ctrl and Alt were the other way round).
   Each keeps its press (saved per character and form) until you untick "Keep my fight presses where they
   are"; each press's tooltip names its kind. A spell your form can't cast (Feral Charge needs Bear Form) is
   on that form's presses only.
 - **Fight spells best first on the easiest presses** (0.35.983, not checked in game yet): with Fight on
-  several buttons your fight spells go Q, E, Shift + Q, Shift + E, then Ctrl, Ctrl + Shift and Alt, the
+  several buttons your fight spells go Q, E, Shift + Q, Shift + E, then Alt, Ctrl + Shift and Ctrl, the
   highest priority on the easiest press; button 1's key holds the first for the fight, for every class
   (from the class's own list where its first rotation is off). The one to press next is ringed in orange:
   a damage over time still on the target steps aside. Warlocks and hunters can have button 1's key send

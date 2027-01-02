@@ -23,6 +23,7 @@ list to walk through.
 
 ## The easy buttons (what to press)
 
+- **26.53.313** On Fight buttons what you press often is on Alt and what's rare on Ctrl, for every class and form: a cat's Faerie Fire and Shred on Alt, Dash and Cower on Ctrl. Presses you chose stay (not checked in game yet). *Just happens; to have one the old way, Flow Buttons, click the press*
 - **26.53.302** The small icons beside every Flow button, and the presses in Flow Buttons, show the spell's or item's own tooltip, then the press by its key, who it goes on and why; the rest with Ctrl (not checked in game yet). *Point at one; hold Ctrl*
 - **26.53.296** The button with Flow Look's key (or "Out in the world") comes up for Flow Look only where a press can be of use: one it looks for in sight or within 150 yards, or no place known for it; the key works everywhere (not checked in game yet). *Just happens; the button's tip says how far*
 - **26.53.296** A buff of yours that's off is on its key while you ride or run in a form to travel in, and a press casts it; food, elixirs and others' buffs wait until you stop (not checked in game yet). *The button with the job Buffs*
@@ -49,7 +50,7 @@ list to walk through.
 - **0.35.1044** Buttons 2 to 4 change with your form in a fight, as button 1 does; and a swing timer along the top of every press. *Flow Settings, Your easy key: "Change the key with your form in a fight", "Swing timer on every press"* (not checked in game).
 - **0.35.1037** Flow Edit Mode also stands up Flow Top Bar (when free and unlocked) and Flow Look. *Flow Edit Mode.*
 - **0.35.1029** A step that asks you to open a profession's window ("Open your Cooking window") puts it on button 1's key: "Press to open Cooking" (not checked in game). *Just happens, out of a fight*
-- **0.35.1023** Flow Buttons: a press your swap moved (Dash to Ctrl when you put Faerie Fire on Alt) has a blue edge and the note "Moved here when you put ..."; the grid fits inside the window. *Flow Edit Mode, Flow Buttons.*
+- **0.35.1023** Flow Buttons: a press your swap moved (Faerie Fire to Ctrl when you put Dash on Alt) has a blue edge and the note "Moved here when you put ..."; the grid fits inside the window. *Flow Edit Mode, Flow Buttons.*
 - **0.35.1020** Flow Edit Mode's options window follows what you click: Flow Buttons, Flow Cooldowns, Flow Buffs, Flow Unit Frames (a switcher on its title bar); Cooldowns and Buffs: Grow up, down, left or right. *Flow Edit Mode, click an element.*
 - **0.35.1018** One Flow Edit Mode: buttons, cooldowns, buffs, unit frames, Flow Tracker, arrow and Flow Meters all stand with a quiet outline; drag to move, Ctrl + wheel to size; the note shows only on hover. *Right-click a Flow button, Flow Edit Mode.*
 - **0.35.1000** Flow Look targets the mob it picked by its nameplate: off at first, not tested. *Right-click Flow Look's eye*
@@ -60,7 +61,7 @@ list to walk through.
 - **0.35.991** Every button's presses for any situation, at once: pick it, change a press (castable spells first), Copy to another, Reset one or all, and a list of all situations. *Right-click a Flow button, Edit buttons: the Situation line under the keys*
 - **0.35.990** One rule for a press: your choice for the situation you're in (your form or hidden, in a fight or out), else Flow's default; the old "Always" and per-form choices are written into each situation. *Flow Buttons: click a press; `/flow buttons situations`; docs/BUTTONS.md*
 - **0.35.989** A button never shows a spell its key won't cast (a pull from Prowl emptied a key while its icon stayed). *Just happens*
-- **0.35.988** Fight presses by kind and kept where they are: opener then builder on Q, debuffs on Shift + Q and Ctrl + Q, finishers on E, Shift + E, Ctrl + E, rare ones on Alt and Ctrl + Shift; prowling changes only Q; the tooltip says each press's kind (not checked in game). *Flow HUD, Buttons: "Keep my fight presses where they are"*; diagnostics "fight order", "by kind"
+- **0.35.988** Fight presses by kind and kept where they are: opener then builder on Q, debuffs on Shift + Q and Alt + Q, finishers on E, Shift + E, Alt + E, rare ones on Ctrl and Ctrl + Shift (Ctrl and Alt the other way round until 26.53.313); prowling changes only Q; the tooltip says each press's kind (not checked in game). *Flow HUD, Buttons: "Keep my fight presses where they are"*; diagnostics "fight order", "by kind"
 - **0.35.983** Fight spells in priority order across your Fight buttons: Q, E, Shift + Q, Shift + E ...; button 1's key holds the first for the fight, for every class (not checked in game). *Flow HUD, Buttons: "Fight spells in priority order across your Fight buttons"*
 - **0.35.983** The fight spell to press next is ringed in orange; a dot still ticking steps aside (not checked in game). *Flow HUD, Buttons: "Ring the fight spell to press next"*
 - **0.35.983** Send your pet as you press button 1's key (warlock, hunter; off; not checked in game). *Flow HUD, Buttons: "Send my pet as I press button 1's key"*; diagnostics "pet"

@@ -27,7 +27,11 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.312; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.313; unchecked)
+
+- [ ] (26.53.313) A druid in Cat Form, buttons 1 and 2 on Fight, no press of your own. `/reload`. **See:** button 1: Shift Rake, Alt Faerie Fire, Ctrl Dash, Ctrl + Shift Feral Charge (Cat); button 2: Shift Rip, Alt Shred, Ctrl Cower, Ctrl + Shift War Stomp; the small icons still Shift, Ctrl, Alt, Ctrl + Shift in that order. `/reload` again, and again after a fight. **See:** the same, never back. **(unchecked)**
+- [ ] (26.53.313) Target a mob as a cat. Press Alt with button 1's key, then Ctrl. **See:** Faerie Fire on the mob, then Dash. Open from Prowl: only the key is another (Ravage). Change to Bear Form in the fight. **See:** Alt Moonfire or a debuff, Ctrl Challenging Roar (button 1); button 2's Alt Bash, Ctrl Feral Charge; back as a cat, the cat's again. **(unchecked)**
+- [ ] (26.53.313) Flow Buttons, Cat Form in a fight: click button 1's Ctrl and choose Faerie Fire. **See:** it's on Ctrl, Dash on Alt, and both stay so over a fight and a `/reload`. "Flow's default" on both gives the new way back. A button with Heal, Cures, Buffs or Rest and no Fight has the presses it had. **(unchecked)**
 
 - [ ] (26.53.312) In a zone you've walked a lot, open the world map, right-click its Flow button and tick "Paths you've walked", then "Made clean (roads)". **See:** your paths stay; the row says "working, N%" and counts up while the menu is open; within a few minutes the paths turn into fewer, smoother roads by themselves. No stutter while it works. Afterwards `/flow paths` (and "--- paths" in the diagnostics) says when it was made, from how many trails, and how long it took. **(unchecked)**
 - [ ] (26.53.312) With it ticked open the map of a zone on the other continent. **See:** your walked paths, and roads in their place a few minutes later; never an empty map. **(unchecked)**
@@ -1752,16 +1756,15 @@ master. Parts 1 to 4 are the ones that must pass.
 - [ ] (26.51.18) Cast Thorns from button 4's Alt, then `/reload`. **See:** if a lower rank went off, Flow Problems'
   "spell rank" line says "a Flow press: button 4's Alt" (or "not a Flow press" when you used your action bars), and
   the diagnostics' "--- spell ranks" lists it.
-- [ ] (26.51.17) A druid in Cat Form, with button 1's Alt given Faerie Fire for "Cat Form, in a fight" (as it was).
-  `/reload`. Open Flow Buttons out of a fight in Cat Form. **See:** button 1: Alt Faerie Fire, Ctrl Feral Charge,
-  Ctrl + Shift Dash, each with your colour; click Alt: "Yours: Faerie Fire (from Cat Form, in a fight)". Prowl and
+- [ ] (26.51.17) A druid in Cat Form, with button 1's Alt given Dash for "Cat Form, in a fight".
+  `/reload`. Open Flow Buttons out of a fight in Cat Form. **See:** button 1: Alt Dash in your colour, Ctrl Faerie Fire (moved there by it),
+  Ctrl + Shift Feral Charge; click Alt: "Yours: Dash (from Cat Form, in a fight)". Prowl and
   look again (or View: "Hidden, in a fight"). **See:** the same three presses; the key Ravage.
-- [ ] (26.51.17) Fight a few mobs, some opened from Prowl, some not. **See:** Faerie Fire only ever on Alt, Dash only
-  on Ctrl + Shift, Feral Charge on Ctrl, never Ravage on a modifier. `/reload` and read the diagnostics' "--- pull":
+- [ ] (26.51.17) Fight a few mobs, some opened from Prowl, some not. **See:** Dash only ever on Alt, Faerie Fire only
+  on Ctrl, Feral Charge on Ctrl + Shift, never Ravage on a modifier. `/reload` and read the diagnostics' "--- pull":
   the "presses kept" line after the pulls (and the lines under it) list no v26.51.17 move and no spell on two presses; "--- problems" has no new "press" entry.
 - [ ] (26.51.17) In Flow Buttons, click button 1's Alt for "Cat Form, out of a fight" and choose "Flow's default".
-  **See:** Faerie Fire leaves Alt out of a fight only; in a fight and hidden it stays. Put it back with
-  "Yours"/Faerie Fire.
+  **See:** Dash leaves Alt out of a fight only; in a fight and hidden it stays. Then "Flow's default" in a fight too.
 - [ ] (26.51.16) Open a profession (the game's profession window). **See:** the Flow Professions tab with a gear-and-tools
   icon and the Flow Batch tab with an anvil-and-hammer icon left of its words, Flow Batch standing just left of Flow
   Professions without overlapping it. Open the talent window, the spellbook and the character window. **See:** Flow Talents
@@ -1893,7 +1896,7 @@ master. Parts 1 to 4 are the ones that must pass.
 
 ## 0s. What a swap moved; the grid fits (0.35.1023; unchecked)
 
-- [ ] Flow Edit Mode, View: Cat Form, in a fight. Put Faerie Fire on button 1's Alt. **See:** Alt orange-edged, Ctrl (Dash) blue-edged, the status line "Dash: moved here when you put Faerie Fire on Alt"; Ctrl's tooltip says the same.
+- [ ] Flow Edit Mode, View: Cat Form, in a fight. Put Dash on button 1's Alt. **See:** Alt orange-edged, Ctrl (Faerie Fire) blue-edged, the status line "Faerie Fire: moved here when you put Dash on Alt"; Ctrl's tooltip says the same.
 - [ ] **See:** the View picker, Copy to..., Reset, All and the C+S column all inside the window's right edge (try UI scale 0.64 and 1).
 
 ## 0r. One options window; Grow (0.35.1020; unchecked)
@@ -1961,7 +1964,7 @@ master. Parts 1 to 4 are the ones that must pass.
 ## 0j. The editor: swap, View, no special button (0.35.996; unchecked)
 
 - [ ] Edit buttons. **See:** "View" and a dropdown naming your mode where "Casts (click to choose)" was; it fits inside the window.
-- [ ] View: Cat Form, in a fight. Click button 1's Alt, choose Faerie Fire. **See:** Faerie Fire on Alt, Dash on Ctrl, neither anywhere else. Pull as a cat: Alt casts Faerie Fire, Ctrl casts Dash.
+- [ ] View: Cat Form, in a fight. Click button 1's Alt, choose Dash. **See:** Dash on Alt, Faerie Fire on Ctrl, neither anywhere else. Pull as a cat: Alt casts Dash, Ctrl casts Faerie Fire.
 - [ ] Click button 1's key, choose a spell. Out of a fight in that mode the key shows and casts it; "Follow Flow's pick" gives it back.
 - [ ] Click another button's key, "Follow Flow's pick": it shows what button 1's key shows, and follows it.
 - [ ] "Using my changes" clicked: it reads "Using Flow's choices", the grid is Flow's layout; clicked again: yours are back.
@@ -2010,8 +2013,8 @@ master. Parts 1 to 4 are the ones that must pass.
 ## 0a. Fight order, the ring, the pet, the first-time set-up (0.35.983; all unchecked)
 
 - [ ] F0. (0.35.988) Cat druid, buttons 1 and 2 on Fight (Q and E), level 30+. **See:** Q Claw (Ravage
-  while you prowl), Shift + Q Rake, Ctrl + Q Faerie Fire, E Ferocious Bite, Shift + E Rip, Dash and Cower on
-  Alt or Ctrl + Shift (not Ctrl). Prowl, then pull: only Q changes; over a whole fight and the next pull no
+  while you prowl), Shift + Q Rake, Alt + Q Faerie Fire, E Ferocious Bite, Shift + E Rip, Dash and Cower on
+  Ctrl or Ctrl + Shift (not Alt; 26.53.313). Prowl, then pull: only Q changes; over a whole fight and the next pull no
   other press moves. Hover a press: its tooltip starts with its kind ("Finisher: ..."). Bear Form: Feral
   Charge on a press; in Cat Form the diagnostics' "fight order" says "known, placed only in their form".
   Untick and tick "Keep my fight presses where they are": the presses are laid out afresh.

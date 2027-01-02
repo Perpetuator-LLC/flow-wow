@@ -4,7 +4,7 @@
 -- never the character playing.
 --   "in the middle of the fight E becomes Rake, and that's really bad"   -> stealth changes only button 1's key
 --   "E should be the combo finisher and Q, button 1, builds combo points" -> FK.LANES_TWO
---   "Ctrl becomes Dash, not useful mid-fight"                            -> FK.RARE on Alt and Ctrl + Shift
+--   "Ctrl becomes Dash, not useful mid-fight"                            -> FK.RARE on Ctrl and Ctrl + Shift (26.53.313: Ctrl is the one pressed on purpose)
 --   "Feral Charge ... Requires Bear Form"                                -> FK.Needs, FO.Order drops it in Cat Form
 
 local _, ns = ...
@@ -89,25 +89,25 @@ ns:Register("test", "fight kinds: a form's spell is read from the game's text (F
     t:ok(bound:find("Feral Charge (Bear Form", 1, true) ~= nil, "the diagnostics name it, known and placed only in Bear Form: " .. bound)
 end)
 
-ns:Register("test", "fight kinds: the cat of 13 Dec: Q Claw, Shift+Q Rake, Ctrl+Q Faerie Fire, E Ferocious Bite, Shift+E Rip", function(t)
+ns:Register("test", "fight kinds: the cat of 13 Dec: Q Claw, Shift+Q Rake, Alt+Q Faerie Fire, E Ferocious Bite, Shift+E Rip", function(t)
     local rows, order = layoutOf("DRUID", "Cat Form", "Claw", "Claw", TWO, catKnows, catKind)
     local r1, r2 = rows[1] or {}, rows[2] or {}
     local where = show(rows) .. " (" .. table.concat(order, ",") .. ")"
     t:eq(r1.key, nil, "button 1's key isn't dealt: it's the pull's lock")
     t:eq(r1.shift, "Rake", "Shift + Q: Rake, the dot " .. where)
-    t:eq(r1.ctrl, "Faerie Fire", "Ctrl + Q: Faerie Fire")
+    t:eq(r1.alt, "Faerie Fire", "Alt + Q: Faerie Fire")
     t:eq(r2.key, "Ferocious Bite", "E: the finisher")
     t:eq(r2.shift, "Rip", "Shift + E: the other finisher")
-    t:eq(r2.ctrl, "Shred", "Ctrl + E: Shred, a builder")
+    t:eq(r2.alt, "Shred", "Alt + E: Shred, a builder")
     for b = 1, 2 do
         for slot, s in pairs(rows[b] or {}) do
             local k = ns.fightKinds.Of(s)
-            if ns.fightKinds.RARE[k] then t:ok(slot == "alt" or slot == "more", s .. " (" .. k .. ") only on Alt or Ctrl + Shift") end
+            if ns.fightKinds.RARE[k] then t:ok(slot == "ctrl" or slot == "more", s .. " (" .. k .. ") only on Ctrl or Ctrl + Shift") end
             t:ok(not CAT_DROPS[s], s .. ": nothing that drops Cat Form has a press")
         end
     end
-    t:eq(r1.alt, "Dash", "Alt + Q: Dash")
-    t:eq(r2.alt, "Cower", "Alt + E: Cower")
+    t:eq(r1.ctrl, "Dash", "Ctrl + Q: Dash")
+    t:eq(r2.ctrl, "Cower", "Ctrl + E: Cower")
 end)
 
 ns:Register("test", "fight kinds: Ravage from Prowl changes only button 1's key (the pulls #284 to #287 of 13 Dec)", function(t)
@@ -164,10 +164,10 @@ ns:Register("test", "fight kinds: a spell joining or leaving moves no other pres
     t:eq(moved.Rake, first.Rake, "button 1's own presses stay with one Fight button")
 end)
 
-ns:Register("test", "fight kinds: one Fight button: key, a debuff on Shift, a finisher on Ctrl", function(t)
+ns:Register("test", "fight kinds: one Fight button: key, a debuff on Shift, a finisher on Alt", function(t)
     local rows = layoutOf("DRUID", "Cat Form", "Claw", "Claw", ONE, catKnows, catKind)
     t:eq(rows[1] and rows[1].shift, "Rake", "Shift: Rake")
-    t:eq(rows[1] and rows[1].ctrl, "Ferocious Bite", "Ctrl: Ferocious Bite")
+    t:eq(rows[1] and rows[1].alt, "Ferocious Bite", "Alt: Ferocious Bite")
 end)
 
 ns:Register("test", "fight kinds: every class by the same rule (caster and bear druid, paladin, warlock, rogue, warrior)", function(t)
@@ -176,7 +176,7 @@ ns:Register("test", "fight kinds: every class by the same rule (caster and bear 
         for b = 1, 2 do
             for slot, s in pairs(rows[b] or {}) do
                 local k = FK.Of(s)
-                if FK.RARE[k] then t:ok(slot == "alt" or slot == "more", name .. ": " .. s .. " (" .. k .. ") on Alt or Ctrl + Shift") end
+                if FK.RARE[k] then t:ok(slot == "ctrl" or slot == "more", name .. ": " .. s .. " (" .. k .. ") on Ctrl or Ctrl + Shift") end
                 if k == "finisher" then t:eq(b, 2, name .. ": " .. s .. " on button 2") end
             end
         end
@@ -195,7 +195,7 @@ ns:Register("test", "fight kinds: every class by the same rule (caster and bear 
     local lock = layoutOf("WARLOCK", nil, "Corruption", nil)
     check("warlock", lock)
     t:eq(lock[1] and lock[1].shift, "Curse of Agony", "warlock: the dots on button 1 " .. show(lock))
-    t:eq(lock[1] and lock[1].ctrl, "Immolate", "warlock: Immolate on Ctrl + Q")
+    t:eq(lock[1] and lock[1].alt, "Immolate", "warlock: Immolate on Alt + Q")
     t:eq(lock[2] and lock[2].key, "Shadow Bolt", "warlock: E Shadow Bolt")
     local rogue = layoutOf("ROGUE", nil, "Sinister Strike", nil)
     check("rogue", rogue)

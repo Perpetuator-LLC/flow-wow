@@ -22,7 +22,7 @@
 -- own pick (the fight's, your rotation's, your route's): the plan keeps off it.
 -- (0.35.983) The fight's own spells go first, in their priority order, onto the
 -- easiest presses of every button with Fight (FightOrder.lua): each key, then
--- each Shift, Ctrl, Ctrl + Shift, Alt. Button 1's key holds the first of them.
+-- each Shift, Alt, Ctrl + Shift, Ctrl. Button 1's key holds the first of them.
 -------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -38,8 +38,10 @@ local mark = ns.perf.Marker(BP.PERF)
 
 BP.SLOTS = { "key", "shift", "ctrl", "alt", "more" }   -- the key, then Shift, Ctrl, Alt, Ctrl + Shift
 -- (0.35.843) The order a job's spells are dealt in, easiest first: the key, Shift, Ctrl, Ctrl + Shift,
--- then Alt (the thumb's stretch). Rare ones only on the last two.
+-- then Alt. Rare ones only on the last two. (26.53.313: a fight's own spells on a button with Fight go by FightOrder.lua's
+-- FO.SPLIT and FO.RARE instead: Alt before Ctrl. Your heals, cures and buffs stay where your fingers know them.)
 BP.SPLIT = { "key", "shift", "ctrl", "more", "alt" }
+BP.RARE = { "alt", "more" }
 BP.RARE_SLOTS = { more = true, alt = true }
 
 -- Pure (0.35.694): the situation as a buff button sees it: an enemy targeted doesn't hold a buff for a friend.
@@ -328,17 +330,20 @@ function BP.Allocate(cands, buttons, seen, homes, fight)
     -- Has this one a press you learn (a buff, a cure, a res), and not just any spell filling an empty press (c.filler)?
     local function keeps(c) return BP.KEEPS_PRESS[c.kind] and not c.filler and true or false end
     -- (0.35.983) The fight's spells in their order (c.order: FightOrder.lua), best first onto the easiest
-    -- presses of every button with Fight: each key, then each Shift, Ctrl, Ctrl + Shift, Alt. "Button 1 Q is
+    -- presses of every button with Fight: each key, then each Shift, Alt, Ctrl + Shift, Ctrl. "Button 1 Q is
     -- the highest priority ... button 2 the second, E, then shift Q the third, and shift E the fourth." The
     -- one the key holds for the fight (c.lock) is button 1's key's: it takes no other press. A press you gave
     -- a spell is passed over, and a spell you put somewhere stays only there. Button 1's key out of a fight
     -- is Flow's pick of the moment, so its spell may also be on its own press (the presses stay put).
+    local FO = ns.fightOrder
+    local ordered = {}
+    for _, e in ipairs(list) do if e.c.order then ordered[#ordered + 1] = e.c end end
+    local function healing(btn) return btn.kinds and btn.kinds.heal and true or false end
+    -- (26.53.313) Are this button's presses the fight's, Alt before Ctrl (FightOrder.lua FO.PRESS)?
+    local function thumbs(btn) return #ordered > 0 and btn.fights and not healing(btn) and true or false end
     do
-        local ordered = {}
-        for _, e in ipairs(list) do if e.c.order then ordered[#ordered + 1] = e.c end end
         if #ordered > 0 then
             table.sort(ordered, function(x, y) return x.order < y.order end)
-            local FO = ns.fightOrder
             local placed, keyId = {}, nil
             for _, btn in ipairs(buttons) do
                 if btn.keyHeld and btn.pinned then keyId = keyId or BP.Id(btn.pinned.key) end
@@ -352,7 +357,7 @@ function BP.Allocate(cands, buttons, seen, homes, fight)
             -- leaving moves no other. c.cell false: none (the builder after the opener, Prowl, no room).
             local byNum = {}
             for _, btn in ipairs(buttons) do byNum[btn.b] = btn end
-            local function takes(btn, slot) return not (FO and FO.Takes and not FO.Takes(slot, btn.kinds and btn.kinds.heal and true or false)) end
+            local function takes(btn, slot) return FO.Takes(slot, healing(btn)) end
             local waiting = {}
             for _, c in ipairs(ordered) do
                 local id = BP.Id(c.step)
@@ -394,13 +399,12 @@ function BP.Allocate(cands, buttons, seen, homes, fight)
                     if not c.drops and not placed[id] and (not seen[id] or id == keyId) then return c end
                 end
             end
-            for _, slot in ipairs(BP.SPLIT) do
-                for _, btn in ipairs(buttons) do
-                    local heals = btn.kinds and btn.kinds.heal and true or false
-                    if btn.fights and open(btn, slot) and not (FO and FO.Takes and not FO.Takes(slot, heals)) then
-                        local c = nextOne()
-                        if c then take(btn, slot, c, "order"); placed[BP.Id(c.step)] = true end
-                    end
+            local fighting = {}
+            for _, btn in ipairs(buttons) do if btn.fights then fighting[#fighting + 1] = { b = btn.b, heals = healing(btn) } end end
+            for _, cell in ipairs(FO.Cells(fighting)) do
+                if open(byNum[cell.b], cell.slot) then
+                    local c = nextOne()
+                    if c then take(byNum[cell.b], cell.slot, c, "order"); placed[BP.Id(c.step)] = true end
                 end
             end
         end
@@ -408,11 +412,16 @@ function BP.Allocate(cands, buttons, seen, homes, fight)
     -- (0.35.878) Each spell back on its own press, if it's free and the spell still fits the button.
     local byB = {}
     for _, btn in ipairs(buttons) do byB[btn.b] = btn end
+    -- The two presses for what's rare: Ctrl and Ctrl + Shift for a fight's own on a Fight button, else Alt and Ctrl + Shift.
+    local function rareOn(btn, slot, mine)
+        for _, s in ipairs(mine and thumbs(btn) and FO.RARE or BP.RARE) do if s == slot then return true end end
+        return false
+    end
     local function fits(btn, c, slot)
         if slot == "key" and btn.keyHeld then return false end
         if slot == "key" and not BP.KeyOK(c, fight) then return false end   -- (0.35.995: never a cure by default)
-        if c.rare and not BP.RARE_SLOTS[slot] then return false end   -- (a rare one stays on Alt or Ctrl + Shift)
         local mine = btn.kinds and btn.kinds[c.kind] and true or false
+        if c.rare and not rareOn(btn, slot, mine) then return false end   -- (a rare one stays on the two for it)
         if c.drops and (not mine or BP.Fights(c.kind)) then return false end
         if mine then return true end
         return not btn.only and not BP.JOB_ONLY[c.kind] and (btn.fights or not BP.Fights(c.kind)) and true or false
@@ -459,9 +468,10 @@ function BP.Allocate(cands, buttons, seen, homes, fight)
         end
     end
     -- Rare ones of each button's jobs: Alt, then Ctrl + Shift ("Rebirth ... a very rare one, so it
-    -- should be down on like one of the CS or alt").
-    for _, slot in ipairs({ "alt", "more" }) do
+    -- should be down on like one of the CS or alt"); a fight's: Ctrl, then Ctrl + Shift.
+    for i = 1, #BP.RARE do
         for _, btn in ipairs(buttons) do
+            local slot = (thumbs(btn) and FO.RARE or BP.RARE)[i]
             if open(btn, slot) and not reserved(btn, slot, true) then
                 local c = best(btn, true, true)
                 if c then take(btn, slot, c, "rare") end
@@ -469,9 +479,22 @@ function BP.Allocate(cands, buttons, seen, homes, fight)
         end
     end
     -- Each job's own, press by press across the buttons that have it: button 1's key, button 2's key,
-    -- then each one's Shift, Ctrl, Ctrl + Shift, Alt.
-    for _, slot in ipairs(BP.SPLIT) do
+    -- then each one's Shift, Ctrl, Ctrl + Shift, Alt. (26.53.313: on a button that only fights its leftovers go by the
+    -- fight's order. A buff, a cure or a filler on a Fight button never takes the thumb's Alt while another press is free: it
+    -- stays where it was, and one that goes on a friend or you isn't cast with the game's own "on yourself" key held.)
+    local function waysOf(filling)
+        local out2 = {}
         for _, btn in ipairs(buttons) do
+            local own = not filling
+            for kind in pairs(own and btn.kinds or {}) do if not (BP.Fights(kind) or BP.JOB_ONLY[kind]) then own = false end end
+            out2[btn.b] = thumbs(btn) and (own or not open(btn, "alt")) and FO.SPLIT or BP.SPLIT
+        end
+        return out2
+    end
+    local ways = waysOf(false)
+    for i = 1, #BP.SPLIT do
+        for _, btn in ipairs(buttons) do
+            local slot = ways[btn.b][i]
             if open(btn, slot) and not reserved(btn, slot, true) then
                 local c = best(btn, true, false, slot)
                 if c then take(btn, slot, c, "deal") end
@@ -571,8 +594,10 @@ function BP.Allocate(cands, buttons, seen, homes, fight)
     -- What's left: the best of any other job, on a button without "Only these jobs" (plain ones from
     -- the key down, rare ones on the last two presses). (0.35.579, 0.35.838: never a fight spell on a
     -- button that isn't for fighting: a heal button filled with Prowl, Dash and Cower was no use.)
-    for _, slot in ipairs(BP.SPLIT) do
+    ways = waysOf(true)
+    for i = 1, #BP.SPLIT do
         for _, btn in ipairs(buttons) do
+            local slot = ways[btn.b][i]
             if not btn.only and open(btn, slot) and not reserved(btn, slot) then
                 local c = best(btn, false, false, slot) or (BP.RARE_SLOTS[slot] and best(btn, false, true)) or nil
                 if c then take(btn, slot, c, "fill") end
@@ -616,27 +641,27 @@ function BP.Allocate(cands, buttons, seen, homes, fight)
     end
     local function pinnedHere(btn, slot) return btn.pinned and btn.pinned[slot] ~= nil and out[btn.b][slot] == btn.pinned[slot] end
     for _, btn in ipairs(buttons) do
-        local mine = out[btn.b]
+        local mine, split = out[btn.b], thumbs(btn) and FO.SPLIT or BP.SPLIT
         if not mine.key and not btn.keyHeld then
             local from, isDefault
             for _, e in ipairs(list) do
                 if not from and e.c.now == "soft" then
-                    for _, slot in ipairs(BP.SPLIT) do
+                    for _, slot in ipairs(split) do
                         if not from and slot ~= "key" and mine[slot] == e.c.step and not pinnedHere(btn, slot) then from = slot end
                     end
                 end
             end
             -- (0.35.995) The button's default first: of your buffs, the one that comes off next.
-            for _, slot in ipairs(from and {} or BP.SPLIT) do
+            for _, slot in ipairs(from and {} or split) do
                 local s = mine[slot]
                 if slot ~= "key" and s and default[s] and not barred[s] and not pinnedHere(btn, slot) then from, isDefault = slot, true break end
             end
-            for _, slot in ipairs(from and {} or BP.SPLIT) do
+            for _, slot in ipairs(from and {} or split) do
                 local s = mine[slot]
                 if slot ~= "key" and s and not rareStep[s] and not barred[s] and not pinnedHere(btn, slot) then from = slot break end
             end
             if not from then
-                for _, slot in ipairs(BP.SPLIT) do
+                for _, slot in ipairs(split) do
                     if slot ~= "key" and mine[slot] and not barred[mine[slot]] and not pinnedHere(btn, slot) then from = slot break end
                 end
             end

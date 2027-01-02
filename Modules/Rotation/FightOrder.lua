@@ -16,8 +16,8 @@
 --
 -- The rule now, for every class: the fight's spells have one order, best first
 -- (FO.Order), and they fill the easiest presses first across the buttons with
--- Fight, in button order: every key, then every Shift, then Ctrl, Ctrl + Shift
--- and Alt (FO.Deal; ButtonPlan.lua's BP.Allocate does the same among your pins).
+-- Fight, in button order: every key, then every Shift, then Alt, Ctrl + Shift
+-- and Ctrl (FO.Deal; ButtonPlan.lua's BP.Allocate does the same among your pins).
 -- Button 1's key holds the first of them for the fight: what the pull locks it to
 -- (the class's pullLock where it has one, else the first of the order).
 --
@@ -49,24 +49,41 @@ function FO.On() return not (ns.db and ns.db.buttonsFightOrder == false) end
 function FO.KeepOn() return not (ns.db and ns.db.buttonsFightKeep == false) end
 ns:PerCharacter("fightKeep")   -- (your presses are your character's)
 
--- The presses in the order they're easiest to reach (ButtonPlan.lua BP.SPLIT).
-FO.SPLIT = { "key", "shift", "ctrl", "more", "alt" }
--- A button that also heals keeps Shift and Alt for its heal and your potion (BP.ClassSlots, as the
--- key's form handler leaves them).
-FO.HEAL_KEEPS = { shift = true, alt = true }
+-- (26.53.313) How easy each press of a Fight button is, said here and nowhere else. "Alt ... my thumb naturally lands there";
+-- "control becomes this kind of harder one to hit": so what a fight presses often is on Alt, and what it seldom needs on Ctrl.
+-- Until then it was the other way round. The places, easiest first, and the press each one is. What lays out a fight asks for
+-- a place (FightKinds.lua's lanes, FO.Cells, ButtonPlan.lua), and your spells are saved by place (ns.db.fightKeep: "1:thumb").
+-- The other jobs' buttons keep their own order (BP.SPLIT), as do the class's own lists (formKeys, fightKeys: used as presses only
+-- with "Fight spells in priority order" off, or when no plan can be made).
+FO.PLACES = { "key", "near", "thumb", "more", "far" }
+FO.PRESS = { key = "key", near = "shift", thumb = "alt", more = "more", far = "ctrl" }
+-- A button that also heals keeps Shift and Alt for its heal and your potion (BP.ClassSlots, as the key's form handler
+-- leaves them), so Ctrl is the easy one left there, as it always was.
+FO.PRESS_HEALS = { key = "key", thumb = "ctrl", more = "more" }
+FO.EASY = { key = true, near = true, thumb = true }
+FO.RARE_PLACES = { "far", "more" }   -- getting away, staying alive, closing in: the harder ones, in this order
+-- Pure: the press that is this place on a button, or nil (its heal's or potion's). heals: the button has the job Heal.
+function FO.PressAt(place, heals) return (heals and FO.PRESS_HEALS or FO.PRESS)[place] end
+-- The presses of a button that only fights, easiest first; and the two for what is rare.
+FO.SPLIT, FO.RARE = {}, {}
+for i, place in ipairs(FO.PLACES) do FO.SPLIT[i] = FO.PRESS[place] end
+for i, place in ipairs(FO.RARE_PLACES) do FO.RARE[i] = FO.PRESS[place] end
 
 -- Pure: may the order take this press of a button? heals: the button has the job Heal.
 function FO.Takes(slot, heals)
-    return not (heals and FO.HEAL_KEEPS[slot])
+    if not heals then return true end
+    for _, s in pairs(FO.PRESS_HEALS) do if s == slot then return true end end
+    return false
 end
 
 -- Pure: the presses in dealing order. buttons: the ones with Fight, in number order:
--- { { b = 1, heals = bool } }. -> { { b, slot }, ... }
+-- { { b = 1, heals = bool } }. -> { { b, slot, at = its place }, ... }
 function FO.Cells(buttons)
     local out = {}
-    for _, slot in ipairs(FO.SPLIT) do
+    for _, place in ipairs(FO.PLACES) do
         for _, btn in ipairs(buttons or {}) do
-            if FO.Takes(slot, btn.heals) then out[#out + 1] = { b = btn.b, slot = slot } end
+            local slot = FO.PressAt(place, btn.heals)
+            if slot then out[#out + 1] = { b = btn.b, slot = slot, at = place } end
         end
     end
     return out
@@ -88,7 +105,7 @@ function FO.Deal(order, buttons)
 end
 
 -- Pure: what isn't a fight spell even when a class's press lists name it (they were filled so no
--- press sat empty): its buffs and heals, its cures, and the rare ones kept for Alt and Ctrl + Shift
+-- press sat empty): its buffs and heals, its cures, and the rare ones kept for Ctrl and Ctrl + Shift
 -- (Hibernate, Soothe Animal). -> { [spell] = true }
 function FO.Skips(def, rare)
     local out = {}
@@ -239,10 +256,41 @@ function FO.MateOf(def, form, knows, engine)
     return nil
 end
 
--- The saved presses for a form (FK.Keep's prev): { [spell] = "b:slot" }, per character.
+-- The saved presses for a form, per character: { [spell] = "b:place" } (FO.PLACES; FO.FromSaved reads them).
 function FO.Saved(formKey)
     if not (ns.db and FO.KeepOn()) then return nil end
     return type(ns.db.fightKeep) == "table" and ns.db.fightKeep[formKey] or nil
+end
+
+-- Until 26.53.313 they were saved by press ("1:ctrl"), and Ctrl was the easy one: read as the place that press was then. So each
+-- layout moves once by itself, for every form and class, Ctrl to Alt and Alt to Ctrl; written anew it says places, and nothing
+-- is left to move a second time.
+FO.WAS = { shift = "near", ctrl = "thumb", alt = "far" }
+-- Pure: a saved press as it's written now ("1:ctrl" and "1:thumb" -> "1:thumb"), or nil.
+function FO.SavedId(id)
+    local b, at = tostring(id):match("^(%d+):(%a+)$")
+    return b and (b .. ":" .. (FO.WAS[at] or at)) or nil
+end
+-- Pure: the saved presses of a form as FK.Keep takes them. -> { [spell] = "b:slot" } or nil
+function FO.FromSaved(saved, buttons)
+    if type(saved) ~= "table" then return nil end
+    local heals, out = {}, {}
+    for _, btn in ipairs(buttons or {}) do heals[btn.b] = btn.heals end
+    for spell, id in pairs(saved) do
+        local b, at = (FO.SavedId(id) or ""):match("^(%d+):(%a+)$")
+        local slot = b and FO.PressAt(at, heals[tonumber(b)])
+        if slot then out[spell] = b .. ":" .. slot end
+    end
+    return out
+end
+-- Pure: what to save: the layout by place, over what was saved before (a spell that's away keeps its claim).
+function FO.ToSaved(saved, layout, buttons, reserved)
+    local out, placeOf = {}, {}
+    for _, c in ipairs(FO.Cells(buttons)) do placeOf[c.b .. ":" .. c.slot] = c.b .. ":" .. c.at end
+    for spell, id in pairs(saved or {}) do out[spell] = FO.SavedId(id) end
+    for spell, id in pairs(layout or {}) do if id and placeOf[id] then out[spell] = placeOf[id] end end
+    for spell in pairs(reserved or {}) do out[spell] = nil end
+    return out
 end
 
 -- Pure: the kind a spell is laid out by: an opener has no press of its own ("none").
@@ -256,7 +304,7 @@ function FO.LayoutFor(order, buttons, lock, mate, form, save, drops)
     if lock then reserved[lock] = true end
     if mate then reserved[mate] = true end
     local formKey = tostring(form or "none")
-    local prev = FO.Saved(formKey)
+    local saved = FO.Saved(formKey)
     -- (drops(spell): it would take you out of your form, Moonfire as a cat: no press of its own here.)
     -- (0.35.995) An opener (Ravage, Cheap Shot: only from stealth) never takes a press of its own in a fight's
     -- layout: it's button 1's key while you're hidden, and the builder owns that key from the first press after.
@@ -264,14 +312,10 @@ function FO.LayoutFor(order, buttons, lock, mate, form, save, drops)
         if drops and drops(spell, "attack") then return "none" end
         return FO.PressKind(FK.Of(spell))
     end
-    local layout = FK.Keep(order, buttons, kindOf, reserved, prev)
+    local layout = FK.Keep(order, buttons, kindOf, reserved, FO.FromSaved(saved, buttons))
     if save and FO.KeepOn() and ns.db then
-        local keep = {}
-        for spell, id in pairs(prev or {}) do keep[spell] = id end   -- (a spell that's away keeps its claim)
-        for spell, id in pairs(layout) do if type(id) == "string" then keep[spell] = id end end
-        for spell in pairs(reserved) do keep[spell] = nil end
         ns.db.fightKeep = type(ns.db.fightKeep) == "table" and ns.db.fightKeep or {}
-        ns.db.fightKeep[formKey] = keep
+        ns.db.fightKeep[formKey] = FO.ToSaved(saved, layout, buttons, reserved)
     end
     return layout
 end
@@ -539,7 +583,7 @@ if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck{ group = "key", topic = "combat.rotation", window = "buttons", part = "fight",
         label = "Keep my fight presses where they are",
         tip = "Ticked: each fight spell keeps the press it was given, by what it's for: your opener then builder on button 1's key, "
-            .. "the debuffs you keep up on its Shift and Ctrl, your finishers on button 2, the rare ones (getting away, staying alive) on Alt "
+            .. "the debuffs you keep up on its Shift and Alt, your finishers on button 2, the rare ones (getting away, staying alive) on Ctrl "
             .. "and Ctrl + Shift. A spell you learn takes a free press; prowling changes only button 1's key. Untick and tick again to lay them out afresh.",
         synonyms = { "stable", "keep presses", "don't move", "fight layout" },
         get = function() return FO.KeepOn() end,
@@ -553,8 +597,8 @@ if ns.settings and ns.settings.AddCheck then
         end }
     ns.settings:AddCheck{ group = "key", topic = "combat.rotation", window = "buttons", part = "fight", short = "Fight spells best first across the buttons",
         label = "Fight spells in priority order across your Fight buttons",
-        tip = "Ticked: your fight spells go best first onto the easiest presses of every button with Fight: each button's key, then each one's Shift, then Ctrl, "
-            .. "Ctrl + Shift and Alt (two buttons on Q and E: Q, E, Shift + Q, Shift + E ...). Button 1's key holds the first for the whole fight. "
+        tip = "Ticked: your fight spells go best first onto the easiest presses of every button with Fight: each button's key, then each one's Shift, then Alt, "
+            .. "Ctrl + Shift and Ctrl (two buttons on Q and E: Q, E, Shift + Q, Shift + E ...). Button 1's key holds the first for the whole fight. "
             .. "Not ticked: button 1's presses are your class's own for your form and the other buttons take what's left, as before. "
             .. "Either way a spell you gave a press in Flow Buttons stays there.",
         synonyms = { "priority", "fight order", "rotation order", "spread", "distribute" },

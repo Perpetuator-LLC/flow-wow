@@ -54,9 +54,11 @@ The list is read from the game's bar (`S.Forms`), so a class Flow has no list fo
 
 - **In a fight** (`S.FightDefault(form)`, which is `FightOrder.lua` and `FightKinds.lua`): the form's
   fight spells laid out by what they're for. Button 1's key is the opener, then the builder; its Shift
-  and Ctrl are the debuffs you keep up; button 2 has the finishers; getting away and staying alive are
-  on Alt and Ctrl + Shift. Each spell keeps the press it was given. Buttons whose job isn't Fight keep
-  their job's spells (heals, cures).
+  and Alt are the debuffs you keep up; button 2 has the finishers; getting away and staying alive are
+  on Ctrl and Ctrl + Shift (26.53.313: until then Alt and Ctrl the other way round; the thumb lands on Alt).
+  Which press is easy is said once, `FO.PLACES` and `FO.PRESS`. Each spell keeps the press it was given.
+  Buttons whose job isn't Fight keep their job's spells (heals, cures), and one that also heals keeps
+  Shift and Alt for its heal and your potion, so there the second easy press is still Ctrl.
 - **Hidden, in a fight**: the form's own layout, with the opener (Ravage, Ambush) on button 1's key.
 - **Out of a fight**: the same fight presses (what you see before the pull is what the pull locks),
   and on the buttons with those jobs, the *due things* below.
@@ -287,8 +289,8 @@ presses at a glance, how many, where they go and how they look. With the presses
   - *A spell*: it's **swapped** in (`S.Swap`, `P.Choose`): what the press had goes to the press the chosen
     spell was on. A spell sits on one press only in a mode (`S.TableOf` takes a spell you placed off the
     press Flow's default had it on).
-  - *What a swap moved* (0.35.1023): the other half (Dash, sent to Ctrl when you put Faerie Fire on Alt) is
-    drawn with a **blue edge**, not your orange one, its tooltip says "Moved here when you put Faerie Fire on Alt",
+  - *What a swap moved* (0.35.1023): the other half (Faerie Fire, sent to Ctrl when you put Dash on Alt) is
+    drawn with a **blue edge**, not your orange one, its tooltip says "Moved here when you put Dash on Alt",
     and the window's status line says it at once. The mark is kept with the choice (`pin.moved`, `S.Swap`,
     `P.MovedOf`, `P.MovedNote`); choosing a spell on that press yourself clears it.
 - Every control shown is measured against the window's edge (`V.MeasureFit`): one past it goes on Flow Problems.
