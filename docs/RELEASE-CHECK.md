@@ -27,7 +27,12 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.299; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.300; unchecked)
+
+- [ ] (26.53.300) `/flow hud nameplates`, and watch for twenty seconds. **See:** under Tanking and under Not tanking three lengths that grow smoothly, the top one longest; the third of each turns once (the words beside it say so), then they start again. No seam or jump in a band as it grows. **(unchecked)**
+- [ ] (26.53.300) A dungeon as a cat, a pull of three or more. **See:** short gray bands at first, growing with the tank's threat and longer on the one the tank hits; your line inside each; the one with the most bare gray can take the most. Where your line reaches the end it turns on you. Are they still apart after half a minute, and on a boss? Say if all look full, or all look short. **(unchecked)**
+- [ ] (26.53.300) The same as a bear. **See:** your green line is long on the one you hit and short on the others; Swipe moves them all; the gray in each is the closest of the others. One that gets away: red, as long as the threat of whoever has it. **(unchecked)**
+- [ ] (26.53.300) After that, `/reload`, and "the scale" under "--- threat" in the diagnostics. **See:** "an empty part ends where it begins: yes" (known from the second fight on), no "one straight part", and how often the amount was hidden or nobody could say. **(unchecked)**
 
 - [ ] (26.53.299) The character that died to a Boulderfist Shaman: `/reload`. **See:** Call to Arms is on the route again, in the Flow Tracker too, and its ogres have Flow's (o) beside the quest's sign. **(unchecked)**
 - [ ] (26.53.299) Alone, die twice at the same step to an elite three levels below you or more. **See:** nothing changes after the first; after the second one chat line, "... waits until level ...: you died there twice to ...",
@@ -97,8 +102,8 @@ master. Parts 1 to 4 are the ones that must pass.
 - [ ] (26.53.278) `/flow look`: bind something of yours to Ctrl + the key in the game's key bindings, open the window again. **See:** it says what has it, and that press still does your thing. Then a Look key with Ctrl in it. **See:** the lines say Shift. After a `/reload` read "--- look": mark-only presses, and "a spell went with 0". **(unchecked)**
 - [ ] (26.53.277) Words: Above, thin bars, the smallest Thin lines, Casting ticked. **See:** the cast's line is as high as the threat line. **(unchecked)**
 - [ ] (26.53.276) `/flow hud nameplates`. **See:** three samples under Tanking and three under Not tanking: gray bands with a thinner coloured line through the middle, each with two or three words; gray to be seen over and under the line at every size under Thin lines and every choice of Words. **(unchecked)**
-- [ ] (26.53.276) A dungeon as a cat, with a tank in the group. **See:** gray from end to end on each enemy the tank has; your line in it grows from the left, green, yellow as it gets near the end, red just before it turns on you; on you: a red line from end to end, the tank's gray behind it. Is a red line seen soon enough in a big pull? Say if not. **(unchecked)**
-- [ ] (26.53.276) The same as a bear. **See:** a green line from end to end and the closest player's gray behind it; yellow when somebody is close. Let one go: gray from end to end, your line red with the rest of it dark red; Growl: green again. **(unchecked)**
+- [ ] (26.53.276) A dungeon as a cat, with a tank in the group. **See:** a gray band on each enemy the tank has; your line in it grows from the left, green, yellow as it gets near the end, red just before it turns on you; on you: a red line as long as it all is, the tank's gray behind it. Is a red line seen soon enough in a big pull? Say if not. **(unchecked)**
+- [ ] (26.53.276) The same as a bear. **See:** a green line and the closest player's gray behind it; yellow when somebody is close. Let one go: a gray band, your line red with the rest of it dark red; Growl: green again. **(unchecked)**
 - [ ] (26.53.276) In that fight go from cat to bear and back. **See:** every bar turns round at the change of form, not a second later. **(unchecked)**
 - [ ] (26.53.276) After that, `/reload`, then "--- threat" and "--- problems" in the diagnostics. **See:** "the bars fill", each kind drawn, and no "threat bar" row. **(unchecked)**
 - [ ] (26.53.275) Target a Syndicate Prowler, or any mob without mana, then a caster, and fight the caster until its mana is gone. **See:** the first has health alone and no "0/0" or "0%"; the caster has its bar with words, and an empty bar without words at the end. Then `/reload`: "power, as the game told it" names both with their class and kind of power (rage, mana), and what was hidden. **(unchecked)**

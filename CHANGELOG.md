@@ -1,5 +1,15 @@
 # Changelog
 
+## 26.53.300
+
+Not checked in game yet:
+
+- **The threat bar on nameplates is a race you can read across a whole pull.** Whoever has the enemy sets the length: the gray band is as long as the tank's threat on it, short when it's just pulled, and it grows. All enemies are on one scale, so the longest gray is the one the tank has most on. Your line runs inside it, and where it reaches the end the enemy turns on you. The bare gray in front of your line is your room: **hit the one with the most of it.** Until now every gray band was full from the first hit, so nothing told one enemy from the next.
+- **While you tank it's the mirror.** Your own line grows with your threat on each enemy, and the shortest is the one to hit next. The gray in it is the closest of the others, as far along your line as they've come.
+- **When an enemy is where it shouldn't be**, the same holds: its length is the threat of whoever has it, and the other is as far along as they've come. It's red as before, and never so short that you'd miss it.
+- The scale goes by your level, and a big share of it is for the first seconds, when it matters most who to hit. Lengths move smoothly. Colours, heights and "Threat 82%" are as they were, and there's no option for any of it.
+- In Flow HUD, Nameplates, the samples race: three enemies with a tank on them and three of your own, growing by themselves, and one of each turns.
+
 ## 26.53.299
 
 Not checked in game yet:

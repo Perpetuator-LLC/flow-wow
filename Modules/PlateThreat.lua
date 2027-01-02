@@ -1,7 +1,7 @@
 -- Your threat on each enemy's nameplate.
 --
 -- (26.52.88) What shows is a bar under the health bar (PlateThreatBar.lua, P.bar): the other player's threat as a gray band,
--- yours as a coloured line through it (who the tank is: PlateTank.lua). This file keeps when it shows, whether you're tanking, the settings and the diagnostics; and the small
+-- yours as a coloured line through it, as long as whoever has the mob has threat on it (who the tank is: PlateTank.lua). This file keeps when it shows, whether you're tanking, the settings and the diagnostics; and the small
 -- badge at the side, which was all there was before and is a choice now (P.Badge). The rest of this heading is
 -- about the badge.
 --
@@ -671,7 +671,7 @@ function P.SetBadge(on)
 end
 
 -- (Also on the page Nameplates of Flow HUD: PlateThreatSample.lua.)
-P.ALONE_TIP = "Alone, every mob you fight is yours and nobody can take it, so the bar is your own green line from end to end. With a pet out it shows anyway."
+P.ALONE_TIP = "Alone, every mob you fight is yours and nobody can take it, so the bar is your own green line, growing with your threat. With a pet out it shows anyway."
 P.BADGE_TIP = "The way it was before the bar: your own share as a number at the right of the nameplate, on a badge that turns yellow and red. "
     .. "It says 100% for as long as a mob is on you, so it can't show how close the next player is while the game hides the numbers."
 if ns.settings and ns.settings.AddCheck then
@@ -681,7 +681,8 @@ if ns.settings and ns.settings.AddCheck then
         note = "(in a group, in a fight)",
         tip = "A thin bar under each enemy's health bar, from the moment anyone in your group fights it.\n"
             .. "The gray band is the other player's threat: whoever has the enemy, or, when that's you, the closest behind you.\n"
-            .. "The coloured line through it is yours. Whoever has the enemy is the full width; where both ends meet, it turns.\n"
+            .. "The coloured line through it is yours. Both grow: whoever has the enemy sets the length, on one scale for every enemy; where both ends meet, it turns.\n"
+            .. "So the safest to hit is the one with the most bare gray in front of your line; tanking, the shortest needs you next.\n"
             .. "Not tanking: green is fine, yellow is close (75%), red is about to turn on you (90%), or it has.\n"
             .. "Tanking: green is yours, yellow when somebody is close (75%), red when somebody else has it.\n"
             .. "To see each one: /flow hud nameplates. Enemy nameplates must be on (V).",

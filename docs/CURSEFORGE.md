@@ -26,11 +26,11 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **Which enemy is safe to hit:** under each enemy's health a gray band grows with the tank's threat, and your own line runs inside it. Hit the one with the most bare gray in front of your line; where the line reaches the end, the enemy turns on you. While you tank, the shortest line needs you next (not checked in game yet).
 - **The Flow menu at a glance:** short names, everything you can show or hide in one place (Show), and Windows that only opens windows. The line under the arrow is there only when you point at it, unless something special leads; Auto's menu says which zone comes next if you skip this one (not checked in game yet).
 - **Your buttons show what's of use where you are:** the button that targets your mob comes up when one is in sight or near, and a missing buff is on its key while you ride, too (not checked in game yet).
 - **Making ten of something, on one bar:** Flow Cast Bar has the count, the time left for all of them and how far the whole is; with the game's cast bar, a second one under it says so, and you can move and size it (not checked in game yet).
 - **Your buffs on others, just before they run out:** a small icon with the time left beside a friend's nameplate, from the moment your Buffs key would cast it again; or always, or never (not checked in game yet).
-- **Threat you can read at a glance:** under each enemy's health a gray band is the other player's threat, the thinner line in its middle is yours: green, yellow when it's close, red when it's trouble. The same whether you tank or not (not checked in game yet).
 - **Mark a mob without leaving stealth:** Flow Look's key targets and tags the mob you look for; with Ctrl it only targets and marks it, so you can walk up and hit from behind (not checked in game yet).
 - **Flow Cast Bar:** your casts in place of the game's bar, with a blue end that says when your next press already counts, so you lose no time between two spells. `/flow castbar on` (not checked in game yet).
 - **See what comes after a step:** its tooltip says what to do, why in one line, and the rest of its quest with how far; hold Ctrl for everything, each thing once (not checked in game yet).

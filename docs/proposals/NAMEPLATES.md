@@ -9,10 +9,14 @@ off until ticked).** Step 2 has been used outdoors, not yet in a dungeon; step 3
 ## Step 1: slim bars on the game's own plates (built)
 
 - One threat bar, no words: a gray band, the other player's threat (the tank's, or while you tank the closest one's), and a thinner coloured line through
-  its middle, yours (26.53.276). Whoever has the mob is the full width; where the shorter one catches up, the mob turns. Green, yellow from 75%, red from 90% or
-  when it's on somebody it shouldn't be on.
+  its middle, yours (26.53.276). Green, yellow from 75%, red from 90% or when it's on somebody it shouldn't be on.
+- **The lengths are a race** (26.53.300): "the mob that has the highest amount of threat from the tank is what we were going for. So that we could pick the target I
+  wanted to attack." Whoever has the mob sets the length, by how much threat they have, on one scale for every mob; the other is as far along it as they've come,
+  and where the two ends meet it turns. 26.53.276 had whoever has it at the full width, so that three mobs looked alike.
+- The scale, from ten dungeon visits in the combat logs: the first 59% of the bar for up to 1 x level x level of threat, the rest up to 8 x. The numbers are in the heading of
+  `Modules/PlateThreatBar.lua`.
 - Before that the tank's threat was a blue bar to one scale for every mob, with yours in front in four shades, a tinted track, a red edge and flashing: too
-  much to learn. What went with it: the longest blue was the mob the tank had most on. Your own share says whether you can hit it.
+  much to learn. What went with it, until 26.53.300: the longest was the mob the tank had most on.
 - From the moment anyone in the group is on a mob's list, not only once you are.
 - Combo points as small dots under your target's bar, green when a finisher could be cast now.
 - While a mob casts, the bar stands inside the health bar's lower edge: the cast bar is left alone and the plate doesn't grow.

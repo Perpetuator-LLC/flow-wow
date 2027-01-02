@@ -15,7 +15,7 @@
 --
 -- In a raid only you and those with the Tank role are asked about, K.RAID_TANKS of them at most: 40 players times
 -- every mob in view is more than a plate is worth. With no role given out there, and not tanking yourself, every
--- mob is as good as on the tank: the gray band is full and your own line still warns.
+-- mob is as good as on the tank: the gray band is as long as the threat of whoever it has for a target, or half the bar, and your own line still warns.
 -------------------------------------------------------------------------------
 
 local _, ns = ...

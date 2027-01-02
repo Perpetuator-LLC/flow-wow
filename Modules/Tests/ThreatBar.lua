@@ -476,6 +476,227 @@ ns:Register("test", "threat bar: a cat who turns bear in a fight turns it round 
     if not ok then error(err, 0) end
 end)
 
+-------------------------------------------------------------------------------
+-- (26.53.300) The race: whoever has the mob sets the length, by how much threat they have
+-------------------------------------------------------------------------------
+-- How long a bar is, of all its room, as its ruler has it.
+local function long(f)
+    local at, all = 0, 0
+    for _, b in ipairs(f.ruler) do
+        if b:IsShown() then
+            local lo, hi = b:GetMinMaxValues()
+            local wide = f.laidWide and b:GetWidth() or 1
+            at, all = at + wide * (math.max(lo, math.min(hi, b:GetValue())) - lo) / (hi - lo), all + wide
+        end
+    end
+    return at / all
+end
+
+ns:Register("test", "threat bar: one scale for every mob, in two parts that meet, and three mobs stay apart on it (26.53.300)", function(t)
+    local B = ns.plateThreat.bar
+    for _, level in ipairs({ 10, 25, 43, 60 }) do
+        local s, was = B.Scale(level), 0
+        t:near(B.Length(s, 0), B.SHORT, 0.001, level .. ": nothing yet is the least length")
+        for i = 1, 40 do
+            local x = B.Length(s, s.ends[2] * i / 40)
+            t:ok(x > was and x <= 1.0001, level .. ": more threat is always longer")
+            was = x
+        end
+        t:near(B.Length(s, s.ends[2] * 5), 1, 0.001, level .. ": past the end it's full")
+        t:near(B.Length(s, s.ends[1] * 1.001) - B.Length(s, s.ends[1] * 0.999), 0, 0.002, level .. ": no jump where the parts meet")
+        for _, x in ipairs({ 0.2, 0.5, 0.7, 0.95 }) do t:near(B.Length(s, B.Amount(s, x)), x, 0.001, level .. ": and back") end
+    end
+    -- What tanks had (the heading), three mobs of one pull, in level x level; on a bar of 196 pixels.
+    local s = B.Scale(43)
+    for name, row in pairs({ ["5 s, a bear"] = { 0.8, 0.6, 0.4 }, ["5 s, others"] = { 0.45, 0.3, 0.2 }, ["30 s, a bear"] = { 2.7, 1.8, 1.1 }, ["30 s, others"] = { 1.3, 0.9, 0.6 }, ["a boss and two more"] = { 7, 3, 1.5 } }) do
+        for i = 1, 2 do
+            local gap = (B.Length(s, row[i] * 43 * 43) - B.Length(s, row[i + 1] * 43 * 43)) * 196
+            t:ok(gap >= 6, string.format("%s: number %d is %.0f pixels longer than the next", name, i, gap))
+        end
+    end
+    t:eq(B.Scale(nil).level, 60, "a level the game doesn't say")
+end)
+
+ns:Register("test", "threat bar: the ruler draws that length, in one part too, and at least enough to be seen (26.53.300)", function(t)
+    local B = ns.plateThreat.bar
+    with(B, { chains = true }, function()
+        alone(function(f)
+            local s = B.Now()
+            f.wide = 110
+            local function at(amount, mode) B.Paint(f, { mode = mode or "pull", amount = amount, mine = 40, n = 1, vals = { 100 } }, true); return long(f) end
+            for _, x in ipairs({ 0, 0.2, 0.9, 0.999, 1, 1.001, 2, 7.9, 8, 30 }) do
+                local amount = s.level * s.level * x
+                t:near(at(amount), B.Length(s, amount), 0.012, x .. " x level x level")
+            end
+            local _, mine = seen(f)
+            t:near(mine, 0.4, 0.01, "your line is out of that length, not of the bar's room")
+            t:ok(f.ruler[2]:GetPoint(1) == "TOPLEFT" and select(2, f.ruler[2]:GetPoint(1)) == f.ruler[1]:GetStatusBarTexture(), "the second part begins where the first one's fill ends")
+            t:ok(select(2, f.reach:GetPoint(2)) == f.ruler[2]:GetStatusBarTexture() and select(2, f.gray[1]:GetPoint(1)) == f.reach, "and all that's seen ends with them")
+            t:near(at(nil, "loose"), B.UNKNOWN, 0.012, "nobody can say how much: half")
+            for _, mode in ipairs({ "onyou", "lost" }) do t:near(at(0, mode), B.SHORT, 0.012, mode .. " with next to nothing: still seen") end
+            t:ok(B.SHORT * 110 >= 12, "that's a dozen units at least")
+            -- One part.
+            f.wide = false
+            t:near(at(s.straight), 1, 0.01, "a width nobody knows: one straight part, full at its end")
+            t:near(at(0), B.SHORT, 0.01, "as short at nothing")
+            t:near(at(nil), B.UNKNOWN, 0.01, "and half for what nobody can say")
+            t:ok(not f.ruler[2]:IsShown() and select(2, f.reach:GetPoint(2)) == f.ruler[1]:GetStatusBarTexture(), "the second part is out of it")
+            f.wide = 110
+            t:near(at(s.ends[1]), B.Length(s, s.ends[1]), 0.012, "and two again")
+        end)
+    end)
+    with(B, { chains = false }, function()
+        alone(function(f)
+            f.wide = 110
+            B.Paint(f, { mode = "pull", amount = B.Now().straight / 2, mine = 40, n = 1, vals = { 100 } }, true)
+            t:ok(not f.ruler[2]:IsShown() and long(f) > 0.5 and long(f) < 0.6, "a game whose empty bars don't end where they begin: one part")
+        end)
+    end)
+end)
+
+ns:Register("test", "threat bar: whoever has the mob sets the length, in every case (26.53.300)", function(t)
+    local B, r = ns.plateThreat.bar, {}
+    local cat = group{ main = "party1", units = { "party1", "party2" }, tanks = { "party1" } }
+    local bear = group{ tank = true, main = "player", units = { "party1", "party2" } }
+    local raid = group{ raid = true }
+    for _, c in ipairs({
+        { "the tank has it", cat, { player = { 0, 30, 250 }, party1 = { 3, 100, 900 } }, "pull", "party1", 900 },
+        { "the tank has it, you not on its list", cat, { party1 = { 3, 100, 40 } }, "pull", "party1", 40 },
+        { "on a third", cat, { player = { 1, 80, 400 }, party1 = { 0, 60, 90 }, party2 = { 3, 100, 380 } }, "loose", "party2", 380 },
+        { "on you", cat, { player = { 3, 100, 500 }, party1 = { 0, 70, 350 } }, "onyou", "player", 500 },
+        { "tanking, yours", bear, { player = { 3, 100, 800 }, party1 = { 0, 20, 100 } }, "hold", "player", 800 },
+        { "tanking, lost", bear, { player = { 0, 60, 300 }, party2 = { 3, 100, 520 } }, "lost", "party2", 520 },
+        { "on somebody nobody asked about: whoever it has for a target", raid, { player = { 0, 30, 100 }, nameplate1target = { 3, 100, 700 } }, "loose", "nameplate1target", 700 },
+        { "the same, and the game says nothing of them", raid, { player = { 0, 30, 100 } }, "loose", "nameplate1target", nil },
+        { "alone", group{}, { player = { 3, 100, 300 } }, "hold", "player", 300 },
+        { "hidden", cat, { player = { 0, HID, HID, on = HID, status = HID }, party1 = { 3, HID, HID, on = HID, status = HID } }, "pull", "party1", HID },
+        { "hidden, tanking", bear, { player = { 3, HID, HID, on = HID, status = HID } }, "hold", "player", HID },
+    }) do
+        asking(c[3], function()
+            t:ok(B.Read(r, "nameplate1", c[2]) and r.mode == c[4] and r.who == c[5] and rawequal(r.amount, c[6]), string.format("%s: %s by %s's %s", c[1], tostring(r.mode), tostring(r.who), tostring(r.amount)))
+        end)
+    end
+end)
+
+ns:Register("test", "threat bar: three mobs pulled: the longest is the one the tank has most on, and your line meets its end as it turns (26.53.300)", function(t)
+    local B = ns.plateThreat.bar
+    local r, lengths = {}, {}
+    local cat = group{ main = "party1", units = { "party1" }, tanks = { "party1" } }
+    local bear = group{ tank = true, main = "player", units = { "party1" } }
+    local function look(f, g, says)
+        asking(says, function() B.Read(r, "nameplate1", g); B.Paint(f, r, false) end)
+        return long(f)
+    end
+    with(B, { chains = true }, function()
+        alone(function(f)
+            f.wide = 196
+            local function gray() return (seen(f, B.DIM)) end
+            local function mine() return (select(2, seen(f, B.DIM))) end
+            for i, has in ipairs({ 1500, 900, 400 }) do
+                lengths[i] = look(f, cat, { player = { 0, 300 / (has * 1.1) * 100, 300 }, party1 = { 3, 100, has } })
+                t:near(gray(), 1, 0.01, "the gray is all of it")
+            end
+            t:ok(lengths[1] > lengths[2] + 0.05 and lengths[2] > lengths[3] + 0.05, string.format("the same damage on each, the tank's: %.2f, %.2f, %.2f", lengths[1], lengths[2], lengths[3]))
+            -- It grows with the tank's, and your line comes to its end.
+            local was = 0
+            for _, share in ipairs({ 20, 50, 80, 99, 100 }) do
+                local now = look(f, cat, { player = { 0, share, share * 11 }, party1 = { 3, 100, 800 + share * 2 } })
+                t:ok(now > was and math.abs(mine() - share / 100) < 0.01, share .. "%: longer than before, your line that far along")
+                was = now
+            end
+            local turned = look(f, cat, { player = { 3, 100, 1100 }, party1 = { 0, 91, 1000 } })
+            t:ok(turned >= was - 0.001 and math.abs(mine() - 1) < 0.01 and math.abs(gray() - 0.91) < 0.01, "it turns: your line is all of it, no shorter, and the tank right behind")
+            -- The tank's side: the shortest is the one to hit next.
+            for i, has in ipairs({ 1500, 900, 400 }) do
+                lengths[i] = look(f, bear, { player = { 3, 100, has }, party1 = { 0, 30, 100 } })
+                t:ok(math.abs(mine() - 1) < 0.01 and math.abs(gray() - 0.3) < 0.01, "yours is all of it, the closest of the others as far along as they've come")
+            end
+            t:ok(lengths[1] > lengths[2] and lengths[2] > lengths[3], "the one you have least on is the shortest")
+            -- A change of form turns it round; who has the mob hasn't changed, and so hasn't the length.
+            local says = { player = { 3, 100, 700 }, party1 = { 0, 60, 420 } }
+            local asCat = look(f, cat, says)
+            local first = select(3, seen(f, B.DIM))
+            t:near(look(f, bear, says), asCat, 0.001, "on you, a cat and then a bear: as long")
+            t:ok(first == "red" and select(3, seen(f, B.DIM)) == "green" and math.abs(gray() - 0.6) < 0.01, "red, then green")
+        end)
+    end)
+end)
+
+ns:Register("test", "threat bar: a hidden amount goes to the ruler and to nothing else; it glides, but never from one picture to another (26.53.300)", function(t)
+    local B = ns.plateThreat.bar
+    with(B, { chains = true }, function()
+        alone(function(f)
+            local got, glided = {}, {}
+            f.wide = 110
+            with(B, { Give = function(call, v, b) if hidden(v) then got[b] = true end glided[b] = call == ns.castLine.Eased return true end }, function()
+                local r = { mode = "pull", amount = HID, mine = 40, n = 1, vals = { 100 } }
+                B.Paint(f, r, true)
+                t:ok(got[f.ruler[1]] and got[f.ruler[2]] and not got[f.mine] and not got[f.gray[1]] and r.hidden, "both its parts, and only those")
+                t:ok(not glided[f.ruler[1]] and not glided[f.mine], "the first look: there at once")
+                B.Paint(f, r, true)
+                t:ok(glided[f.ruler[1]] and glided[f.ruler[2]] and glided[f.mine], "the next: it moves there")
+                r.mode, r.mine, r.vals[1] = "onyou", 100, 90
+                B.Paint(f, r, true)
+                t:ok(not glided[f.ruler[1]] and not glided[f.mine], "turned: at once")
+                B.Paint(f, r, true)
+                t:ok(glided[f.ruler[1]], "and on from there")
+                B.Off(f)
+                B.Paint(f, r, true)
+                t:ok(not glided[f.ruler[1]], "put away between: at once again")
+            end)
+        end)
+    end)
+end)
+
+ns:Register("test", "threat bar: the scale learns from numbers it may read, and only between fights (26.53.300)", function(t)
+    local B, db = ns.plateThreat.bar, ns.db.plateThreat
+    local base = B.Scale(40)
+    local function with1(level, i, much) return B.Scale(40, { [level] = { [i] = { much * level * level, "DRUID", 3 } } }) end
+    t:ok(not base.learned and not with1(40, 2, 3).learned and not with1(40, 4, 7.5).learned, "what fits changes nothing")
+    local late = with1(38, 4, 12)
+    t:ok(late.learned and math.abs(late.ends[2] - 12 * 1600) < 1 and late.ends[1] == base.ends[1], "past the end late in a fight: a longer last part")
+    local hundred = with1(40, 1, 60)
+    t:ok(hundred.learned and hundred.ends[1] > 10 * base.ends[1] and hundred.ends[2] >= 60 * 1600, "far past it in the first seconds: the game counts in something else, all of it is larger")
+    t:ok(not with1(20, 1, 60).learned, "another level, long ago: not yours")
+    -- In a fight.
+    with(B, { began = GetTime() - 3, readable = 0, taken = 0, sampled = {}, Probe = function() end }, function()
+        local s = B.Now()
+        local level = s.level
+        B.Keep(level * level * 20, "player")
+        B.Keep(level * level * 2, "player")
+        local x = db.read and db.read[level] and db.read[level][1]
+        t:ok(x and x[1] == level * level * 20 and x[3] == 3 and B.readable == 2, "the most is kept, with its seconds")
+        t:ok(B.Now() == s, "no bar gets shorter in the middle of a fight")
+        t:ok(table.concat(B.ScaleLines(), "\n"):find("most threat read at level " .. level, 1, true) ~= nil, "the diagnostics say it")
+        B.FightStarts()
+        t:ok(B.Now() ~= s and B.Now().learned and B.Now().ends[2] >= level * level * 20, "the next one goes by it")
+    end)
+end)
+
+ns:Register("test", "threat bar: the samples race: both lengths grow, the order holds, and one of each pull turns once (26.53.300)", function(t)
+    local X, B = ns.plateThreat.sample, ns.plateThreat.bar
+    local turned = {}
+    local was = {}
+    for secs = 0, X.SECS do
+        local row3 = {}
+        for i, row in ipairs(X.ROWS) do
+            if row.mode then
+                local r = X.Made(row, secs)
+                local now = B.Length(B.Now(), r.amount)
+                row3[#row3 + 1] = now
+                t:ok(not was[i] or now > was[i].length, "longer every second")
+                if was[i] and was[i].mode ~= r.mode then turned[i] = (turned[i] or 0) + 1 end
+                t:ok(r.mine <= 100 and r.vals[1] <= 100 and X.SAYS[r.mode .. " " .. B.Key(r)] ~= nil, "nobody past the end, and words for it")
+                was[i] = { length = now, mode = r.mode }
+            end
+        end
+        if secs > 0 then t:ok(row3[1] > row3[2] and row3[2] > row3[3] and row3[4] > row3[5] and row3[5] > row3[6], "the safest is the longest, all the way") end
+    end
+    t:ok(turned[3] == 1 and turned[7] == 1 and not (turned[1] or turned[2] or turned[5] or turned[6]), "one of each three turns, once")
+    local _, stops = X.NOTE:match("^(.-%.) "):gsub("%.", "")
+    t:eq(stops, 1, "one sentence says how to read it")
+end)
+
 ns:Register("test", "threat bar: it goes on while the others fight, and stops when nothing shows (26.53.87)", function(t)
     local P = ns.plateThreat
     t:ok(P.Goes(true, 0), "you're fighting")
@@ -527,21 +748,27 @@ ns:Register("test", "click: Flow Unit Frames shows every sample; its X, /flow th
         if p.dots and p.dots:IsShown() then dots = dots + 1 end
     end
     t:eq(dots, 1, "combo points on your target")
-    -- (26.53.276: three of a tank's, three of anybody else's, each in two or three words)
+    -- (26.53.276: three of a tank's, three of anybody else's, each in two or three words; 26.53.300: as their race ends)
+    X.at = X.SECS
+    t:runs("to the end of the race", X.Race)
     local says = {}
     for i, p in ipairs(X.page.plates) do
         local row = X.ROWS[i]
         if row.mode then
             local gray, mine, key = seen(p.bar, row.target and P2.COLORS or P2.DIM)
-            says[#says + 1] = row.mode .. " " .. key
-            t:near(mine, (row.mine or 0) / 100, 0.01, row.says .. " your line")
-            t:near(gray, math.max(unpack(row.vals)) / 100, 0.01, row.says .. " the gray")
-            local _, spaces = row.says:gsub(" ", "")
-            t:ok(spaces <= 2 and p.says:GetText():find(row.says, 1, true) == 1, "in two or three words: " .. row.says)
+            local r = X.Made(row, X.SECS)
+            says[#says + 1] = r.mode .. " " .. key
+            local word = X.SAYS[r.mode .. " " .. key] or "no words"
+            t:near(mine, r.mine / 100, 0.01, word .. " your line")
+            t:near(gray, math.max(unpack(r.vals, 1, r.n)) / 100, 0.01, word .. " the gray")
+            local _, spaces = word:gsub(" ", "")
+            t:ok(spaces <= 2 and p.says:GetText():find(word, 1, true) == 1, "in two or three words: " .. word)
             t:near(p.bar.tall, p.lay.threat, 0.01, "as high as its size has it")
         end
     end
     t:eq(table.concat(says, ", "), "hold green, hold yellow, lost red, pull green, pull yellow, onyou red", "fine, close and wrong, tanking and not")
+    X.Step(X.page, X.STAY + 0.1)
+    t:ok(X.at == 0 and X.page.plates[7].race.mode == "pull" and X.page.plates[7].bar:IsShown(), "then from the start again")
     t:ok(pcall(P.frame.close:GetScript("OnClick"), P.frame.close) and not X.Shown(), "the X closes it")
     local e = ns:Get("editEntry", "threatbars")
     t:ok(e and e.sample and pcall(e.set, true) and e.get() == true, "Flow Edit Mode shows it")

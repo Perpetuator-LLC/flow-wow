@@ -591,6 +591,7 @@ list to walk through.
 
 ## Fights, meters and nameplates
 
+- **26.53.300** The threat bar's length is the threat of whoever has the enemy, on one scale for all of them: the longest gray is the one the tank has most on, and the bare gray in front of your line is your room; while you tank the shortest line needs you next (not checked in game yet). *Just happens in a group; `/flow hud nameplates` shows the race*
 - **26.53.286** The (o) for your step at the right of a nameplate, right under what to do and your count; and Questie's own icon isn't shown where Flow's sign is, unless you want both (not checked in game yet). *By itself, with Flow's nameplates; `/flow hud nameplates`, Signs: Questie's icon too*
 - **26.53.283** A buff of yours on another player shows at the right of their nameplate when it's about to run out, with the time left; or always, or never. Your Buffs key offers it again from the same moment (not checked in game yet). *`/flow hud nameplates`, Your buffs on others*
 - **26.53.276** The threat bar on nameplates as one picture: gray is the other player's threat, the thinner line in its middle is yours, green, yellow or red (not checked in game yet). *Just happens in a group; `/flow hud nameplates` shows each*

@@ -24,11 +24,11 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Which enemy is safe to hit** (26.53.300, not checked in game yet): on each enemy's nameplate a gray band grows with the tank's threat, and your own line runs inside it. The longest gray with the most bare gray in front of your line is the safest; where your line reaches the end, the enemy turns on you. While you tank, your line is the length, and the shortest needs you next. `/flow hud nameplates` shows the race.
 - **The Flow menu at a glance** (26.53.297, not checked in game yet): short names, everything you can show or hide in one place (Show), and Windows that only opens windows. The line under the arrow comes up when you point at it, and is always there only when something special leads. Auto's menu says what it's doing, which zone comes next if you skip this one, and brings a skipped one back
 - **Your buttons show what's of use where you are** (26.53.296, not checked in game yet): the button with Flow Look's key comes up when a mob it looks for is in sight or near, not a thousand yards off; its key works all the same. And a buff of yours that's off is on its key while you ride, too: a press casts it
 - **Making ten of something, on one bar** (26.53.290, not checked in game yet): Flow Cast Bar has the count, the time left for all of them and how far the whole is. No second bar under it; with the game's cast bar the second one stays, centred, and can be moved and sized in Flow Edit Mode
 - **Your buffs on others, just before they run out** (26.53.283, not checked in game yet): a small icon with the time left at the right of a friend's nameplate, from the moment your Buffs key would cast it again. Or always, so that no icon means they need it, or never: `/flow hud nameplates`, "Your buffs on others"
-- **Threat you can read at a glance** (26.53.276, not checked in game yet): on each enemy's nameplate a gray band is the other player's threat and the thinner line in its middle is yours. Green is fine, yellow is close, red is trouble, and where the shorter one catches up the enemy turns. The same whether you tank or not; `/flow hud nameplates` shows each.
 - **Mark a mob without leaving stealth** (26.53.278, not checked in game yet): hold Ctrl with Flow Look's key and it only targets the mob and marks it, nothing is cast. Flow Top Bar says "(mark only)" while you hold it. And the eye stands beside everyone a step sends you to: a vendor, a trainer, a flight master.
 - **Flow Cast Bar: see when your next press already counts** (26.53.272, not checked in game yet): your casts in place of the game's bar, with a blue end. From its line on the game keeps your next press and casts it as soon as it can, so no time is lost between two spells. `/flow castbar on`
 - **Your custom route is one list, wherever you change it** (26.53.265, not checked in game yet): move, skip or add one thing in Flow Planner and it's your custom route; "Back to Auto" or "Back to Shortest" gives back what you had. Add a quest from Flow Quest Log and it lights up in the list, where it's the least way round.
@@ -1655,8 +1655,9 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
     lines. A run survives a death, a `/reload` and a step outside (the same dungeon within 30
     minutes); the last 5 are kept, to pick from in the right-click menu. `/flow meters runs`.
 - **A threat bar on enemy nameplates**: in a group, a thin bar under each enemy's health bar from the moment anyone
-  of you fights it (26.53.276, not checked in game yet). The gray band is the other player's threat: the tank's, or while you tank the closest one's. The thinner
-  line in its middle is yours. Whoever has the enemy fills the whole width, and where the shorter one catches up it turns. Your line is green when
+  of you fights it (26.53.300, not checked in game yet). The gray band is the other player's threat: the tank's, or while you tank the closest one's. The thinner
+  line in its middle is yours. Whoever has the enemy sets the length, by how much threat they have, on one scale for every enemy; where the other one's end
+  meets it, it turns. So the longest gray is the one the tank has most on, and while you tank the shortest is the one to hit next. Your line is green when
   all is well, yellow from 75%, red from 90% or when it's on somebody it shouldn't be on. It works where the game hides threat numbers
   (dungeons), and turns round at once when a druid changes form. `/flow threat on|off`, `/flow hud nameplates` to see each picture,
   `/flow threat badge` for a small number at the side instead.

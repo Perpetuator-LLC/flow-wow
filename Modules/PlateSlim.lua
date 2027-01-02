@@ -402,6 +402,7 @@ function S.New(parent, up, opts)
         f.has.power, f.has.threat = true, true
     else
         f.bar = B.New(f, 1, true)
+        f.bar.owner = f                                -- (how wide it is, and in which pixels: its ruler goes by it)
         f.bar:Hide()
         f.bar.away = true
     end

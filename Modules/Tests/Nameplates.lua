@@ -331,6 +331,7 @@ ns:Register("test", "click: every choice on the nameplates' page, and the namepl
     local X, back = ns.plateThreat.sample, ns.tests.HudWas()
     kept(function(db)
         ns.editPanes.Show("plates")
+        X.at = X.SECS; X.Race()                      -- (as their race ends)
         local f = X.page
         local function click(key, option)
             local c = f.lines:Find(key, option)
@@ -1209,6 +1210,7 @@ local function samples(t, fn)
         with(Q, { Portrait = function() end, Model = function() return true end, Seen = function() return true end, Info = function() return 32, 32 end }, function()
             Q.Forget()
             ns.editPanes.Show("plates")
+            X.at = X.SECS; X.Race()                  -- (as their race ends)
             fn(X.page, db, function(key, option)
                 local c = X.page.lines:Find(key, option)
                 t:ok(c ~= nil, "there: " .. key .. " " .. tostring(option or ""))
@@ -1230,7 +1232,8 @@ ns:Register("test", "nameplates: the samples: threat fine, close and lost, your 
         local modes = {}
         for i, p in ipairs(f.plates) do
             local row = X.ROWS[i]
-            modes[row.mode or row.who or "none"] = (modes[row.mode or row.who or "none"] or 0) + 1
+            local mode = row.race and row.race.turn and row.race.turn.mode or row.mode or row.who or "none"        -- (how it ends)
+            modes[mode] = (modes[mode] or 0) + 1
             t:ok((select(3, X.At(i)) ~= nil) == (X.HEADS[i] ~= nil), "a heading where there's room for one: sample " .. i)
             local _, on, _, x = p.says:GetPoint(1)
             t:ok(on == p and x > S.Past(p), "its words past all that stands beside it: sample " .. i)
